@@ -17,18 +17,18 @@ import {
   type Model,
 } from '@thrashplay/wishem-core'
 import { startConstruct, type Construct } from '@thrashplay/wishem-host-nodejs'
-import { InputRefusedError, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { InputRefusedError, type ModelSubsystem, type Port } from '@thrashplay/wishem-hub'
 import {
   attachPipelines,
   builtInDefinitions,
   FILE_TYPE,
+  PIPELINE_TYPE,
   readPipeline as readState,
   RECONCILER_SOURCE,
-  RESULT_TYPE,
   type StageType,
 } from '@thrashplay/wishem-image-pipeline'
 import { readStageFiles, stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
-import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
+import { FILE_FIELDS, PIPELINE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { propsMark } from '@thrashplay/wishem-image-pipeline/mark'
 import { STANDARD_FIELDS, type StandardName } from '@thrashplay/wishem-image-pipeline/stage-types'
 import { codeHash, parseScriptSidecar, SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
@@ -43,17 +43,19 @@ import { toolContext, waitFor, within } from '../test-support.js'
 import { startToolServer, type ToolServer } from '../tool-server.js'
 import { newWishId } from '../wish-id.js'
 import { AGENT_ID } from '../wishes/ids.js'
+import { addAsset } from './assets.js'
 import { agentInputs, createWishList, type AgentPart } from '../wishes/wish-list.js'
 import { newId } from './new-id.js'
 import {
   addImageAsset,
   addStage,
+  keepOutput,
   moveStage,
   readPipeline,
   removeStage,
   runStage,
   selectOutput,
-  setAssetSize,
+  setResult,
   setStage,
   stopStage,
 } from './pipeline.js'
@@ -71,6 +73,9 @@ const FLIP = 'ct_f0000000-1111-4111-8111-111111111111'
 const AXIS = 'fld_f0000000-2222-4222-8222-222222222222'
 const PAINT = 'ct_f0000000-3333-4333-8333-333333333333'
 const COLOR = 'fld_f0000000-4444-4444-8444-444444444444'
+const HIDDEN = 'ct_f0000000-5555-4555-8555-555555555555'
+const SHADE = 'fld_f0000000-6666-4666-8666-666666666666'
+const DIGEST = 'digest-1'
 const WISH = 'wish-test'
 const TEST_RESULT = 'test/result'
 
@@ -119,19 +124,32 @@ const userStage = (
 const flip = userStage(FLIP, 'Flip', { id: AXIS, label: 'axis' })
 const paint = userStage(PAINT, 'Paint', { id: COLOR, label: 'color' })
 
-const WORKBENCH_DEFINITIONS = [...builtInDefinitions, flip.definition, paint.definition]
+// A component type with the label of Flip and no key `stage` in its sidecar.
+const hidden = userStage(HIDDEN, 'Flip', { id: SHADE, label: 'shade' })
 
-const builtInType = async (name: 'File' | 'Result', componentType: Id): Promise<StageType> => {
+const WORKBENCH_DEFINITIONS = [...builtInDefinitions, hidden.definition, flip.definition, paint.definition]
+
+const builtInType = async (name: 'File' | 'Pipeline', componentType: Id): Promise<StageType> => {
   const file = `${name}.script.json`
   const sidecar = parseScriptSidecar(file, JSON.parse(await readFile(join(stagesFolder, file), 'utf8')))
   const stage = sidecar.stage as StageSidecar
   const code = codeHash(await readStageFiles(), name)
-  return { componentType, label: name, builtIn: true, stage, props: sidecar.props, cost: false, code }
+  return { componentType, label: name, builtIn: true, stage, props: sidecar.props, cost: false, code, offered: true }
 }
 
 const STAGE_TYPES: readonly StageType[] = [
   await builtInType('File', FILE_TYPE),
-  await builtInType('Result', RESULT_TYPE),
+  await builtInType('Pipeline', PIPELINE_TYPE),
+  {
+    componentType: HIDDEN,
+    label: 'Flip',
+    builtIn: false,
+    stage: {},
+    props: { ...hidden.standard, shade: SHADE },
+    cost: false,
+    code: 'fnv1a64-00000000000000b1',
+    offered: false,
+  },
   {
     componentType: FLIP,
     label: 'Flip',
@@ -140,6 +158,7 @@ const STAGE_TYPES: readonly StageType[] = [
     props: { ...flip.standard, axis: AXIS },
     cost: false,
     code: 'fnv1a64-00000000000000f1',
+    offered: true,
   },
   {
     componentType: PAINT,
@@ -149,6 +168,7 @@ const STAGE_TYPES: readonly StageType[] = [
     props: { ...paint.standard, color: COLOR },
     cost: true,
     code: 'fnv1a64-00000000000000a1',
+    offered: true,
   },
 ]
 
@@ -156,6 +176,7 @@ interface Entry {
   readonly status: 'idle' | 'working' | 'failed'
   readonly seq: number
   readonly timeLimit: number
+  readonly digest: string
   readonly error: string | null
   readonly props: Readonly<Record<string, PropValue>>
   readonly event: { readonly type: string; readonly values: Readonly<Record<string, PropValue>> }
@@ -187,7 +208,8 @@ const fakeTasks: ModelSubsystem<Readonly<Record<Id, Entry>>> = {
         ),
       )
       const event = { type: payload.name as string, values: payload.values ?? {} }
-      return { ...part, [id]: { status: 'working', seq: input.seq, timeLimit: 20, error: null, event, props } }
+      const entry = { status: 'working', seq: input.seq, timeLimit: 20, digest: DIGEST, error: null, event, props }
+      return { ...part, [id]: entry as Entry }
     }
     if (held?.status !== 'working') {
       throw new InputRefusedError([{ message: `The component ${id} has no working task.` }])
@@ -199,6 +221,16 @@ const fakeTasks: ModelSubsystem<Readonly<Record<Id, Entry>>> = {
 
 const typeOf = (componentType: Id): StageType =>
   STAGE_TYPES.find((type) => type.componentType === componentType) as StageType
+
+/**
+ * The part `update` of a loaded script set.
+ */
+const fakeUpdate: ModelSubsystem<{ digest: string }> = {
+  id: 'update',
+  inputs: [],
+  initial: { digest: DIGEST },
+  apply: (part) => part,
+}
 
 /**
  * The store also applies the writes of a result of the fake task runner, as the update subsystem does.
@@ -220,6 +252,11 @@ const withResults =
       return store.apply(model, { ...input, type, payload }, context)
     },
   })
+
+const MAGENTA = [255, 0, 255, 255] as const
+
+const blank = (width: number, height: number): Uint8Array =>
+  png.encode({ width, height, data: new Uint8Array(Array.from({ length: width * height }, () => MAGENTA).flat()) })
 
 const picture = (width: number, height: number, seed: number): Uint8Array =>
   png.encode({
@@ -246,8 +283,20 @@ interface Harness {
    */
   importImage: (seed?: number) => Promise<{ asset: Id; hash: string }>
   put: (target: 'workbench' | 'product', data: Uint8Array) => Promise<string>
+  /**
+   * The input port of the designer on the page.
+   */
+  person: Port
   holding: Set<Id>
   failing: Map<Id, string>
+  /**
+   * The number of pictures of each run of Paint.
+   */
+  batch: { paint: number }
+  /**
+   * Holds each copy of bytes of the reconciler until the call of the result.
+   */
+  holdCopies: () => () => void
   toolServer: () => Promise<ToolServer>
 }
 
@@ -283,6 +332,7 @@ const start = async (): Promise<Harness> => {
     wrapProduct: withResults('product'),
     subsystems: [
       fakeTasks,
+      fakeUpdate,
       createWishList(),
       createChangeList(),
       createByteIndex({ id: 'unused-bytes' }),
@@ -294,6 +344,18 @@ const start = async (): Promise<Harness> => {
   const bytes = { workbench: construct.bytes.store, product: construct.bytes.product }
   const holding = new Set<Id>()
   const failing = new Map<Id, string>()
+  const batch = { paint: 1 }
+  let copies = Promise.resolve()
+  const holdCopies = () => {
+    const held = Promise.withResolvers<undefined>()
+    copies = held.promise
+    const release = () => {
+      held.resolve(undefined)
+    }
+    // Before the close of the reconciler, which waits for its copy.
+    cleanups.push(release)
+    return release
+  }
 
   const runnerPort = hub.attach({ id: 'runner', kind: 'input' })
 
@@ -344,24 +406,35 @@ const start = async (): Promise<Harness> => {
         images.push(await putBoth(flipped))
       }
     } else if (component.type === PAINT) {
-      images.push(await putBoth(picture(2, 2, (runs += 1) + 100)))
+      for (let count = 0; count < batch.paint; count += 1) {
+        images.push(await putBoth(picture(2, 2, (runs += 1) + 100)))
+      }
     } else {
-      const size = typeof entry.event.values.size === 'string' ? entry.event.values.size : ''
-      const [width, height] = size === '' ? [32, 32] : size.split('x').map(Number)
-      const source = input.at(0)?.image
+      const { width, height, pick } = entry.props
+      const chosen = input.find(({ image }) => image === pick) ?? input.at(0)
+      const sized = typeof width === 'number' && typeof height === 'number'
       const result =
-        size === '' && source !== undefined ?
-          source
-        : await putBoth(picture(width, height, source === undefined ? 255 : 7))
-      const held = await read(result)
-      await bytes.product.put(held as Uint8Array)
+        sized ? await putBoth(chosen === undefined ? blank(width, height) : picture(width, height, 7))
+        : chosen === undefined ? await putBoth(blank(32, 32))
+        : chosen.image
+      await bytes.product.put((await read(result)) as Uint8Array)
       images.push(result)
       writes.pushed = result
-      writes.sized = size
-      product.push({
-        type: 'set-field',
-        payload: { component: component.fields[props.target] as Id, field: BYTES, value: result },
-      })
+      const target = component.fields[props.target] as Id
+      const held = (current.product as Model).assets
+        .flatMap((asset) => asset.components)
+        .find(({ id }) => id === target) as Component
+      product.push({ type: 'set-field', payload: { component: target, field: BYTES, value: result } })
+      for (const [field, value] of [
+        [WIDTH, width],
+        [HEIGHT, height],
+      ] as const) {
+        if (sized) {
+          product.push({ type: 'set-field', payload: { component: target, field, value: value as number } })
+        } else if (Object.hasOwn(held.fields, field)) {
+          product.push({ type: 'clear-field', payload: { component: target, field } })
+        }
+      }
     }
     const output: ImageItem[] = images.map((image, index) => ({ image, notes: { run, number: index + 1 } }))
     Object.assign(writes, {
@@ -405,6 +478,7 @@ const start = async (): Promise<Harness> => {
     input: hub.attach({ id: RECONCILER_SOURCE, kind: 'input' }),
     stageTypes: () => STAGE_TYPES,
     copyBytes: async (hash) => {
+      await copies
       await bytes.workbench.put((await read(hash)) as Uint8Array)
     },
     newId: (kind) =>
@@ -436,6 +510,8 @@ const start = async (): Promise<Harness> => {
             product: current.product as Model,
             workbench: current.store as Model,
             tasks: current[TASKS_ID],
+            digest: DIGEST,
+            files: (current[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined) ?? {},
             stageTypes: STAGE_TYPES,
           },
           asset,
@@ -486,8 +562,11 @@ const start = async (): Promise<Harness> => {
     settled,
     importImage,
     put,
+    person,
     holding,
     failing,
+    batch,
+    holdCopies,
     toolServer,
   }
 }
@@ -521,6 +600,7 @@ interface Stage {
   codeChanged: boolean
   status: string
   error?: string
+  input: Picture[]
   settings: Record<string, unknown>
   output: Picture[]
   runs: Picture[]
@@ -531,7 +611,10 @@ interface View {
   entity: Id
   active?: string
   size: { width?: number; height?: number }
+  pick?: string
   settled: boolean
+  problems: string[]
+  result: { component: Id; status: string; error?: string; input: Picture[]; output: Picture[] }
   stages: Stage[]
 }
 
@@ -551,20 +634,39 @@ const withStage = async (h: Harness, asset: Id, type: string) => {
   return added.component as Id
 }
 
+/**
+ * Runs a stage with the input of a person, not with a tool, and waits for the pipeline.
+ */
+const runByPerson = async (h: Harness, asset: Id, component: Id) => {
+  const outcome = await h.person.submit({ type: SEND_INPUT, payload: { component, name: 'run' } })
+  expect(outcome.ok).toBe(true)
+  await h.settled(asset)
+}
+
+const pipelineIdOf = async (h: Harness, asset: Id): Promise<Id> => (await view(h, asset)).result.component
+
+const imageSize = async (h: Harness, hash: string): Promise<[number, number]> => {
+  const { width, height } = png.decode((await h.construct.bytes.product.read(hash)) as Uint8Array)
+  return [width, height]
+}
+
+const activeOf = async (h: Harness, asset: Id): Promise<string> => (await view(h, asset)).active as string
+
 describe('readPipeline', () => {
   it(
-    'An imported image: gives the stages File and Result, and sends no input of the wish',
+    'An imported image: gives the stage File and the result, and sends no input of the wish',
     async () => {
       const h = await start()
       const { asset, hash } = await h.importImage()
       const pipeline = await view(h, asset)
-      expect(names(pipeline)).toEqual(['File', 'Result'])
+      expect(names(pipeline)).toEqual(['File'])
       expect(pipeline).toMatchObject({ asset, active: hash, size: {}, settled: true })
       expect(stage(pipeline, 'File').settings).toEqual({ file: hash })
-      expect(stage(pipeline, 'Result').settings).toMatchObject({ pick: null })
       const item = { label: 'File 1.1', image: hash, width: 4, height: 2, notes: { run: 1, number: 1 } }
       expect(stage(pipeline, 'File').output).toEqual([item])
       expect(stage(pipeline, 'File').runs).toEqual([item])
+      expect(pipeline.result.output).toEqual([{ ...item, label: 'Result 1.1' }])
+      expect(pipeline.result.input).toEqual([item])
       expect(h.sent()).toEqual([])
     },
     TEST_TIMEOUT,
@@ -587,8 +689,8 @@ describe('readPipeline', () => {
       const result = await readPipeline(h.context, {})
       const { assets } = values(result) as { assets: Record<string, unknown>[] }
       expect(assets).toEqual([
-        { asset: one.asset, file: expect.stringContaining('assets/'), size: {}, stages: 2, settled: true },
-        { asset: two.asset, file: expect.stringContaining('assets/'), size: {}, stages: 2, settled: true },
+        { asset: one.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true },
+        { asset: two.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true },
       ])
       expect(result.ok && result.text?.split('\n')).toHaveLength(2)
       expect(h.sent()).toEqual([])
@@ -607,7 +709,6 @@ describe('readPipeline', () => {
       expect(stages.map((stage) => [stage.typeLabel, stage.cost, stage.price, stage.codeChanged])).toEqual([
         ['File', false, undefined, false],
         ['Paint', true, 0.04, false],
-        ['Result', false, undefined, false],
       ])
       expect(stages.filter((stage) => 'run' in stage)).toEqual([])
     },
@@ -615,7 +716,7 @@ describe('readPipeline', () => {
   )
 
   it(
-    'An asset that is not an image: the error names the argument asset',
+    'An asset that is not an image: the error names the argument asset, also with wait',
     async () => {
       const h = await start()
       const id = newId('a')
@@ -623,10 +724,124 @@ describe('readPipeline', () => {
       await tester.submit(
         storeInputs('product').addAsset({ id, components: [{ id: newId('c'), type: SOUND, fields: {} }] }),
       )
-      expect(await readPipeline(h.context, { asset: id })).toEqual({
-        ok: false,
-        text: 'asset: The asset has no picture.',
-      })
+      const refused = { ok: false, text: 'asset: The asset has no picture.' }
+      expect(await readPipeline(h.context, { asset: id })).toEqual(refused)
+      expect(await within(readPipeline(h.context, { asset: id, wait: true }), WAIT)).toEqual(refused)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['the path of the asset', true, /^assets\/.+\.png$/],
+    ['the ID of the asset with no part product-asset-files', false, /^a_/],
+  ])(
+    'A stage in two pipelines: the problem gives %s',
+    async (_case, withFiles, file) => {
+      const h = await start()
+      const one = await h.importImage(1)
+      const two = await h.importImage(2)
+      const written = () => h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart
+      const tester = h.construct.hub.attach({ id: 'tester', kind: 'input' })
+      await waitFor(tester, () => (one.asset in written() ? true : undefined), WAIT)
+      const shared = stage(await view(h, one.asset), 'File').component
+      const own = stage(await view(h, two.asset), 'File').component
+      const component = await pipelineIdOf(h, two.asset)
+      const listed = await tester.submit(
+        storeInputs().setField({ component, field: PIPELINE_FIELDS.stages, value: [own, shared] }),
+      )
+      expect(listed.ok).toBe(true)
+      const read = h.context.port.read.bind(h.context.port)
+      const port = {
+        ...h.context.port,
+        read: () => {
+          const { [PRODUCT_ASSET_FILES_ID]: _files, ...rest } = read()
+          return rest
+        },
+      }
+      const context = withFiles ? h.context : { ...h.context, port }
+      const { problems } = values(await readPipeline(context, { asset: two.asset })) as unknown as View
+      expect(problems).toHaveLength(1)
+      const named = /^The stage File is a stage of the pipeline of (.+) too\.$/.exec(problems[0])?.[1]
+      expect(named).toMatch(file)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('readPipeline with wait', () => {
+  it(
+    'A read after a change: gives the settled pipeline, and the active picture has the new size',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      values(await setResult(h.context, { asset, width: 16, height: 16 }))
+      const pipeline = values(await within(readPipeline(h.context, { asset, wait: true }), WAIT)) as unknown as View
+      expect(pipeline.settled).toBe(true)
+      expect(await imageSize(h, pipeline.active as string)).toEqual([16, 16])
+      expect(h.sent()).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each<[string, number | undefined, number]>([
+    ['timeout seconds', 5, 5],
+    ['60 seconds with no timeout', undefined, 60],
+  ])(
+    'A pipeline that does not settle: gives the result after %s',
+    async (_case, timeout, seconds) => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      h.holding.add(PIPELINE_TYPE)
+      values(await setResult(h.context, { asset, width: 16, height: 16 }))
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      let result: ToolResult | undefined
+      const args = { asset, wait: true, ...(timeout === undefined ? {} : { timeout }) }
+      const call = readPipeline(h.context, args).then((value) => (result = value))
+      await vi.advanceTimersByTimeAsync(seconds * 1000 - 1000)
+      expect(result).toBeUndefined()
+      await vi.advanceTimersByTimeAsync(2000)
+      vi.useRealTimers()
+      await within(call, WAIT)
+      expect(values(result as ToolResult).settled).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'A new asset of addAsset: waits for the pipeline that the reconciler makes, and sends no input',
+    async () => {
+      const h = await start()
+      const hash = await h.put('product', picture(4, 2, 6))
+      const release = h.holdCopies()
+      const components = [{ type: IMAGE, fields: { [BYTES]: hash } }]
+      const added = values(await addAsset(h.context, { target: 'product', components }))
+      const asset = added.asset as Id
+      expect(await readPipeline(h.context, { asset })).toEqual({ ok: false, text: 'asset: The asset has no picture.' })
+      let result: ToolResult | undefined
+      const call = readPipeline(h.context, { asset, wait: true }).then((value) => (result = value))
+      await Promise.resolve()
+      expect(result).toBeUndefined()
+      release()
+      await within(call, WAIT)
+      const pipeline = values(result as ToolResult) as unknown as View
+      expect(names(pipeline)).toEqual(['File'])
+      expect(pipeline.settled).toBe(true)
+      expect(h.sent()).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'ends the wait when the wish session closes',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      h.holding.add(PIPELINE_TYPE)
+      values(await setResult(h.context, { asset, width: 16, height: 16 }))
+      const closed = Promise.withResolvers<undefined>()
+      const call = readPipeline({ ...h.context, whenClosed: closed.promise }, { asset, wait: true })
+      closed.resolve(undefined)
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: 'The wish session is closed.' })
     },
     TEST_TIMEOUT,
   )
@@ -643,7 +858,7 @@ describe('addImageAsset', () => {
       await h.settled(asset)
       const pipeline = await view(h, asset)
       expect(pipeline).toMatchObject({ entity: result.pipeline, active: hash })
-      expect(names(pipeline)).toEqual(['File', 'Result'])
+      expect(names(pipeline)).toEqual(['File'])
       expect(h.sent()).toMatchObject([
         { type: 'store/add-entity', source: WISH, payload: { entity: { id: result.pipeline } } },
         { type: 'product/add-asset', source: WISH, payload: { asset: { id: asset } } },
@@ -681,7 +896,7 @@ describe('addImageAsset', () => {
   )
 
   it(
-    'adds the type Name with the name when the product has none',
+    'adds the type Name with the name when the product has none, and an empty asset has no stage',
     async () => {
       const h = await start()
       const result = values(await addImageAsset(h.context, { source: 'empty', name: 'hero' }))
@@ -693,7 +908,7 @@ describe('addImageAsset', () => {
       ])
       const product = h.construct.hub.read().product as Model
       expect(product.definitions.map(({ label }) => label)).toContain('Name')
-      expect(names(await view(h, result.asset as Id))).toEqual(['Result'])
+      expect(names(await view(h, result.asset as Id))).toEqual([])
     },
     TEST_TIMEOUT,
   )
@@ -705,16 +920,18 @@ describe('the tools of the stages', () => {
     async () => {
       const h = await start()
       const { asset } = await h.importImage()
+      await withStage(h, asset, 'Flip')
+      const before = h.sent().length
       expect(errorOf(await moveStage(h.context, { asset, stage: 'File', position: 9 }))).toBe(
-        'position: The result stage is always the last stage.',
+        'position: The position is not from 0 to 1.',
       )
-      expect(h.sent()).toEqual([])
+      expect(h.sent()).toHaveLength(before)
     },
     TEST_TIMEOUT,
   )
 
   it(
-    'A step and a setting: adds Flip before the result stage and sets its axis',
+    'A step and a setting: adds Flip as the last stage and sets its axis',
     async () => {
       const h = await start()
       const { asset } = await h.importImage()
@@ -723,10 +940,15 @@ describe('the tools of the stages', () => {
       expect(set).toMatchObject({ ok: true, seq: expect.any(Number) })
       await h.settled(asset)
       const pipeline = await view(h, asset)
-      expect(names(pipeline)).toEqual(['File', 'Flip', 'Result'])
+      expect(names(pipeline)).toEqual(['File', 'Flip'])
       expect(stage(pipeline, 'Flip').settings).toEqual({ axis: 'vertical' })
       expect(h.sent()).toMatchObject([
         { type: 'store/add-component', source: WISH, payload: { component: { id: component, type: FLIP } } },
+        {
+          type: 'store/write-fields',
+          source: WISH,
+          payload: { writes: [{ type: 'set-field', payload: { field: PIPELINE_FIELDS.stages } }] },
+        },
         {
           type: 'store/write-fields',
           source: WISH,
@@ -752,15 +974,31 @@ describe('the tools of the stages', () => {
   )
 
   it(
-    'The result stage: removeStage refuses it, and the record holds no new input',
+    'A stage by its name: setStage changes the stage Flip 2, and not the stage Flip',
     async () => {
       const h = await start()
       const { asset } = await h.importImage()
-      expect(await removeStage(h.context, { asset, stage: 'Result' })).toEqual({
-        ok: false,
-        text: 'stage: The result stage cannot be removed.',
-      })
-      expect(h.sent()).toEqual([])
+      await withStage(h, asset, 'Flip')
+      await withStage(h, asset, 'Flip')
+      values(await setStage(h.context, { asset, stage: 'Flip 2', settings: { axis: 'x' } }))
+      await h.settled(asset)
+      const pipeline = await view(h, asset)
+      expect(stage(pipeline, 'Flip 2').settings).toEqual({ axis: 'x' })
+      expect(stage(pipeline, 'Flip').settings).toEqual({ axis: null })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'addStage takes the offered type of a label that a type with no key stage also has',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      await withStage(h, asset, 'Flip')
+      expect(stage(await view(h, asset), 'Flip').type).toBe(FLIP)
+      const before = h.sent().length
+      expect(errorOf(await addStage(h.context, { asset, type: HIDDEN }))).toBe(`type: "${HIDDEN}" is not a stage type.`)
+      expect(h.sent()).toHaveLength(before)
     },
     TEST_TIMEOUT,
   )
@@ -772,24 +1010,39 @@ describe('the tools of the stages', () => {
       (h: Harness, asset: Id) => addStage(h.context, { asset, type: 'Blur' }),
     ],
     [
+      'type',
+      'type: Pipeline is not a stage type.',
+      (h: Harness, asset: Id) => addStage(h.context, { asset, type: 'Pipeline' }),
+    ],
+    [
+      'position',
+      'position: The position is not from 0 to 1.',
+      (h: Harness, asset: Id) => addStage(h.context, { asset, type: 'Flip', position: 2 }),
+    ],
+    [
       'stage',
       'stage: The pipeline has no stage "Blur".',
       (h: Harness, asset: Id) => stopStage(h.context, { asset, stage: 'Blur' }),
     ],
     [
-      'enabled',
-      'enabled: The result stage cannot be turned off.',
+      'stage',
+      'stage: The pipeline has no stage "Result".',
       (h: Harness, asset: Id) => setStage(h.context, { asset, stage: 'Result', enabled: false }),
     ],
     [
       'name',
-      'name: The pipeline has a stage with the name "Result".',
+      'name: The name Result is the name of the result of the pipeline.',
       (h: Harness, asset: Id) => setStage(h.context, { asset, stage: 'File', name: 'Result' }),
     ],
     [
+      'name',
+      'name: The name of a stage is empty.',
+      (h: Harness, asset: Id) => setStage(h.context, { asset, stage: 'File', name: '  ' }),
+    ],
+    [
       'settings',
-      'settings: The stage type File has no setting "axis".',
-      (h: Harness, asset: Id) => setStage(h.context, { asset, stage: 'File', settings: { axis: 'x' } }),
+      'settings: The stage type File has no setting "target".',
+      (h: Harness, asset: Id) => setStage(h.context, { asset, stage: 'File', settings: { target: 'x' } }),
     ],
     [
       'pictures',
@@ -797,17 +1050,47 @@ describe('the tools of the stages', () => {
       (h: Harness, asset: Id) => selectOutput(h.context, { asset, stage: 'File', pictures: ['File 9.9'] }),
     ],
     [
+      'stage',
+      'stage: The stage File is not out of date.',
+      (h: Harness, asset: Id) => keepOutput(h.context, { asset, stage: 'File' }),
+    ],
+    [
+      'stage',
+      'stage: The pipeline has no stage "Blur".',
+      (h: Harness, asset: Id) => keepOutput(h.context, { asset, stage: 'Blur' }),
+    ],
+    [
       'width',
-      'width: The size of the asset is not from 1 to 1024 pixels.',
-      (h: Harness, asset: Id) => setAssetSize(h.context, { asset, width: 0, height: 4 }),
+      'width: The size is not from 1 to 1024 pixels.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, width: 16 }),
     ],
     [
       'height',
-      'height: The size of the asset is not from 1 to 1024 pixels.',
-      (h: Harness, asset: Id) => setAssetSize(h.context, { asset, width: 4 }),
+      'height: The size is not from 1 to 1024 pixels.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, height: 16 }),
+    ],
+    [
+      'width',
+      'width: The size is not from 1 to 1024 pixels.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, width: 0, height: 4 }),
+    ],
+    [
+      'height',
+      'height: The size is not from 1 to 1024 pixels.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, width: 4, height: 1025 }),
+    ],
+    [
+      'blank',
+      'blank: The color of the blank picture is not of the form #rrggbb.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, blank: 'green' }),
+    ],
+    [
+      'pick',
+      'pick: The picture File 9.9 is not an input of the result.',
+      (h: Harness, asset: Id) => setResult(h.context, { asset, pick: 'File 9.9' }),
     ],
   ])(
-    'names the argument %s in the error of a plan',
+    'names the argument %s in the error of a plan: %s',
     async (_argument, text, call) => {
       const h = await start()
       const { asset } = await h.importImage()
@@ -826,44 +1109,48 @@ describe('the tools of the stages', () => {
       await withStage(h, asset, 'Flip')
       values(await moveStage(h.context, { asset, stage: 'Flip 2', position: 1 }))
       await h.settled(asset)
-      expect(names(await view(h, asset))).toEqual(['File', 'Flip 2', 'Flip', 'Result'])
+      expect(names(await view(h, asset))).toEqual(['File', 'Flip 2', 'Flip'])
       values(await removeStage(h.context, { asset, stage: 'Flip' }))
       await h.settled(asset)
-      expect(names(await view(h, asset))).toEqual(['File', 'Flip 2', 'Result'])
+      expect(names(await view(h, asset))).toEqual(['File', 'Flip 2'])
     },
     TEST_TIMEOUT,
   )
 
   it(
-    'setStage refuses the target of the result stage, and the other asset keeps its picture',
-    async () => {
-      const h = await start()
-      const one = await h.importImage(1)
-      const two = await h.importImage(2)
-      const assets = (h.construct.hub.read().product as Model).assets
-      const target = assets.find(({ id }) => id === two.asset)?.components[0].id as Id
-      for (const value of [target, null]) {
-        const args = { asset: one.asset, stage: 'Result', settings: { target: value } }
-        expect(errorOf(await setStage(h.context, args))).toContain('The stage type Result has no setting "target".')
-      }
-      expect(h.sent()).toEqual([])
-      await h.settled(two.asset)
-      expect((await view(h, two.asset)).active).toBe(two.hash)
-    },
-    TEST_TIMEOUT,
-  )
-
-  it(
-    'stopStage stops the task of the stage',
+    'The last stage is removed: the pipeline has no stage, and the picture is the blank picture',
     async () => {
       const h = await start()
       const { asset } = await h.importImage()
-      h.holding.add(PAINT)
-      const component = values(await addStage(h.context, { asset, type: 'Paint' })).component as Id
-      values(await runStage(h.context, { asset, stage: 'Paint', wait: false }))
-      values(await stopStage(h.context, { asset, stage: 'Paint' }))
-      expect(h.sent().at(-1)).toEqual({ type: TASKS_STOP, payload: { component }, source: WISH })
-      expect(stage(await view(h, asset), 'Paint').status).toBe('failed')
+      values(await removeStage(h.context, { asset, stage: 'File' }))
+      await h.settled(asset)
+      const pipeline = await view(h, asset)
+      expect(names(pipeline)).toEqual([])
+      expect(await h.construct.bytes.product.read(pipeline.active as string)).toEqual(blank(32, 32))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'stopStage stops the task of the stage, and of the pipeline component with no stage',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      const component = await withStage(h, asset, 'Flip')
+      const result = await pipelineIdOf(h, asset)
+      h.holding.add(FLIP)
+      h.holding.add(PIPELINE_TYPE)
+      for (const [name, id] of [
+        ['Flip', component],
+        [undefined, result],
+      ] as const) {
+        const args = { asset, ...(name === undefined ? {} : { stage: name }) }
+        values(await runStage(h.context, { ...args, wait: false }))
+        values(await stopStage(h.context, args))
+        expect(h.sent().at(-1)).toEqual({ type: TASKS_STOP, payload: { component: id }, source: WISH })
+      }
+      expect(stage(await view(h, asset), 'Flip').status).toBe('failed')
+      expect((await view(h, asset)).result.status).toBe('failed')
     },
     TEST_TIMEOUT,
   )
@@ -874,8 +1161,8 @@ describe('the tools of the stages', () => {
       const h = await start()
       const { asset } = await h.importImage()
       const component = await withStage(h, asset, 'Paint')
-      values(await runStage(h.context, { asset, stage: 'Paint' }))
-      values(await runStage(h.context, { asset, stage: 'Paint' }))
+      await runByPerson(h, asset, component)
+      await runByPerson(h, asset, component)
       const before = stage(await view(h, asset), 'Paint')
       expect(before.runs.map(({ label }) => label)).toEqual(['Paint 1.1', 'Paint 2.1'])
       values(await selectOutput(h.context, { asset, stage: 'Paint', pictures: ['Paint 1.1'] }))
@@ -886,30 +1173,118 @@ describe('the tools of the stages', () => {
     },
     TEST_TIMEOUT,
   )
+})
 
+describe('setResult', () => {
   it(
-    'The size of the asset: the active picture has the size after the pipeline is settled',
+    'The size: one write of the pipeline component, and the active picture has that size',
     async () => {
       const h = await start()
       const { asset } = await h.importImage()
-      values(await setAssetSize(h.context, { asset, width: 16, height: 16 }))
+      const component = await pipelineIdOf(h, asset)
+      values(await setResult(h.context, { asset, width: 16, height: 16, blank: '#000000' }))
       await h.settled(asset)
       const pipeline = await view(h, asset)
       expect(pipeline.size).toEqual({ width: 16, height: 16 })
-      const active = png.decode((await h.construct.bytes.product.read(pipeline.active as string)) as Uint8Array)
-      expect([active.width, active.height]).toEqual([16, 16])
-      expect(h.sent()).toMatchObject([
+      expect(await imageSize(h, pipeline.active as string)).toEqual([16, 16])
+      expect(h.sent()).toEqual([
         {
-          type: 'product/write-fields',
+          type: 'store/write-fields',
           source: WISH,
           payload: {
             writes: [
-              { type: 'set-field', payload: { field: WIDTH, value: 16 } },
-              { type: 'set-field', payload: { field: HEIGHT, value: 16 } },
+              { type: 'set-field', payload: { component, field: PIPELINE_FIELDS.width, value: 16 } },
+              { type: 'set-field', payload: { component, field: PIPELINE_FIELDS.height, value: 16 } },
+              { type: 'set-field', payload: { component, field: PIPELINE_FIELDS.blank, value: '#000000' } },
             ],
           },
         },
       ])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'clears the size with the value null',
+    async () => {
+      const h = await start()
+      const { asset, hash } = await h.importImage()
+      values(await setResult(h.context, { asset, width: 16, height: 16 }))
+      await h.settled(asset)
+      expect(await activeOf(h, asset)).not.toBe(hash)
+      values(await setResult(h.context, { asset, width: null, height: null }))
+      await h.settled(asset)
+      expect((await view(h, asset)).size).toEqual({})
+      expect(await activeOf(h, asset)).toBe(hash)
+      expect(h.sent().at(-1)?.payload).toMatchObject({ writes: [{ type: 'clear-field' }, { type: 'clear-field' }] })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['a label', 'Paint 1.3'],
+    ['a hash', undefined],
+  ])(
+    'A pick by %s: pick is the hash of that picture, and null clears it',
+    async (_case, label) => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      h.batch.paint = 3
+      const component = await withStage(h, asset, 'Paint')
+      await runByPerson(h, asset, component)
+      const [first, , third] = stage(await view(h, asset), 'Paint').output
+      values(await setResult(h.context, { asset, pick: label ?? third.image }))
+      await h.settled(asset)
+      expect(await view(h, asset)).toMatchObject({ pick: third.image, active: third.image })
+      values(await setResult(h.context, { asset, pick: null }))
+      await h.settled(asset)
+      expect((await view(h, asset)).pick).toBeUndefined()
+      expect(await activeOf(h, asset)).toBe(first.image)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('keepOutput', () => {
+  it(
+    'A stage that costs money: one write of the wish, no run, no question, and the stage is not out of date',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      const component = await withStage(h, asset, 'Paint')
+      await runByPerson(h, asset, component)
+      values(await setStage(h.context, { asset, stage: 'Paint', settings: { color: 'red' } }))
+      await h.settled(asset)
+      expect(stage(await view(h, asset), 'Paint').outOfDate).toBe(true)
+      const before = h.sent().length
+      expect(values(await keepOutput(h.context, { asset, stage: 'Paint' }))).toEqual({
+        ok: true,
+        seq: expect.any(Number),
+      })
+      expect(h.sent().slice(before)).toMatchObject([
+        {
+          type: 'store/write-fields',
+          source: WISH,
+          payload: { writes: [{ type: 'set-field', payload: { component, field: paint.standard.made } }] },
+        },
+      ])
+      expect(h.construct.hub.record().filter(({ type }) => type === 'agent/ask')).toEqual([])
+      expect(stage(await view(h, asset), 'Paint').outOfDate).toBe(false)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'A stage with no output: the error names the argument stage, and the record holds no new input',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      await withStage(h, asset, 'Paint')
+      const before = h.sent().length
+      expect(errorOf(await keepOutput(h.context, { asset, stage: 'Paint' }))).toBe(
+        'stage: The stage Paint has no output.',
+      )
+      expect(h.sent()).toHaveLength(before)
     },
     TEST_TIMEOUT,
   )
@@ -991,7 +1366,7 @@ describe('the undo of a wish with the tools of the pipeline', () => {
       expect(await undo()).toMatchObject({ status: 'done', wish })
       await h.settled(asset)
       const after = await view(h, asset)
-      expect(names(after)).toEqual(['File', 'Result'])
+      expect(names(after)).toEqual(['File'])
       expect(after.active).toBe(hash)
     },
     TEST_TIMEOUT,
@@ -1045,19 +1420,38 @@ describe('the undo of the last change with the reconciler', () => {
 })
 
 describe('runStage', () => {
+  /**
+   * A settled pipeline with the stages File and Flip. No rule runs a current stage, so a run is only that of the tool.
+   */
+  const current = async (h: Harness) => {
+    const { asset } = await h.importImage()
+    const component = await withStage(h, asset, 'Flip')
+    return { asset, component }
+  }
+
   it(
-    'A run of a manual stage: waits until the pipeline is settled and each automatic stage after it ran',
+    'A run of a stage: waits until the pipeline is settled, and gives it as readPipeline does',
     async () => {
       const h = await start()
-      const { asset } = await h.importImage()
-      const component = await withStage(h, asset, 'Paint')
-      expect(stage(await view(h, asset), 'Paint').outOfDate).toBe(true)
-      const result = values(await runStage(h.context, { asset, stage: 'Paint' }))
+      const { asset, component } = await current(h)
+      const result = values(await runStage(h.context, { asset, stage: 'Flip' }))
       const pipeline = result.pipeline as View
       expect(pipeline.settled).toBe(true)
-      expect(stage(pipeline, 'Paint').outOfDate).toBe(false)
-      expect(pipeline.active).toBe(stage(pipeline, 'Paint').output[0].image)
+      expect(stage(pipeline, 'Flip').runs.map(({ label }) => label)).toEqual(['Flip 1.1', 'Flip 2.1'])
       expect(pipeline).toEqual(await view(h, asset))
+      expect(h.sent().at(-1)).toEqual({ type: SEND_INPUT, payload: { component, name: 'run' }, source: WISH })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs the pipeline component with no stage',
+    async () => {
+      const h = await start()
+      const { asset } = await current(h)
+      const component = await pipelineIdOf(h, asset)
+      const result = values(await runStage(h.context, { asset }))
+      expect((result.pipeline as View).settled).toBe(true)
       expect(h.sent().at(-1)).toEqual({ type: SEND_INPUT, payload: { component, name: 'run' }, source: WISH })
     },
     TEST_TIMEOUT,
@@ -1067,14 +1461,33 @@ describe('runStage', () => {
     'sends the values, and with wait false gives the result of the input with no wait',
     async () => {
       const h = await start()
-      const { asset } = await h.importImage()
-      const component = await withStage(h, asset, 'Paint')
-      h.holding.add(PAINT)
-      const result = values(await runStage(h.context, { asset, stage: 'Paint', values: { add: true }, wait: false }))
+      const { asset, component } = await current(h)
+      h.holding.add(FLIP)
+      const result = values(await runStage(h.context, { asset, stage: 'Flip', values: { add: true }, wait: false }))
       expect(result).toEqual({ ok: true, seq: expect.any(Number) })
       expect(h.sent().at(-1)?.payload).toEqual({ component, name: 'run', values: { add: true } })
-      expect(errorOf(await runStage(h.context, { asset, stage: 'Paint' }))).toBe('stage: The stage Paint works.')
-      expect(h.sent()).toHaveLength(2)
+      const before = h.sent().length
+      expect(errorOf(await runStage(h.context, { asset, stage: 'Flip' }))).toBe('stage: The stage Flip works.')
+      expect(h.sent()).toHaveLength(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'A run of a stage that failed: the pipeline is settled, and each stage after it that costs no money ran',
+    async () => {
+      const h = await start()
+      const { asset, hash } = await h.importImage()
+      h.failing.set(FLIP, 'The file is not a PNG.')
+      await withStage(h, asset, 'Flip')
+      expect(stage(await view(h, asset), 'Flip').status).toBe('failed')
+      h.failing.delete(FLIP)
+      const result = values(await runStage(h.context, { asset, stage: 'Flip' }))
+      const pipeline = result.pipeline as View
+      expect(pipeline.settled).toBe(true)
+      expect(stage(pipeline, 'Flip').outOfDate).toBe(false)
+      expect(pipeline.active).toBe(stage(pipeline, 'Flip').output[0].image)
+      expect(pipeline.active).not.toBe(hash)
     },
     TEST_TIMEOUT,
   )
@@ -1083,32 +1496,35 @@ describe('runStage', () => {
     'A failed run: gives the pipeline with the stage failed and its error',
     async () => {
       const h = await start()
-      const { asset } = await h.importImage()
-      await withStage(h, asset, 'Paint')
-      h.failing.set(PAINT, 'The file is not a PNG.')
-      const result = values(await runStage(h.context, { asset, stage: 'Paint' }))
-      expect(stage(result.pipeline as View, 'Paint')).toMatchObject({
+      const { asset } = await current(h)
+      h.failing.set(FLIP, 'The file is not a PNG.')
+      const result = values(await runStage(h.context, { asset, stage: 'Flip' }))
+      expect(stage(result.pipeline as View, 'Flip')).toMatchObject({
         status: 'failed',
         error: 'The file is not a PNG.',
       })
+      expect((result.pipeline as View).settled).toBe(true)
     },
     TEST_TIMEOUT,
   )
 
-  it(
-    'A failed run: ends the wait while a different stage works',
-    async () => {
+  it.each<[string, string | undefined, Id, Id]>([
+    ['a stage', 'Flip', FLIP, PIPELINE_TYPE],
+    ['the pipeline component', undefined, PIPELINE_TYPE, FLIP],
+  ])(
+    'A failed run of %s: ends the wait while a different component works',
+    async (_case, name, failed, working) => {
       const h = await start()
-      const { asset } = await h.importImage()
-      h.holding.add(FLIP)
-      values(await addStage(h.context, { asset, type: 'Flip' }))
-      values(await addStage(h.context, { asset, type: 'Paint' }))
-      h.failing.set(PAINT, 'The file is not a PNG.')
-      const result = values(await within(runStage(h.context, { asset, stage: 'Paint' }), WAIT))
+      const { asset } = await current(h)
+      h.holding.add(working)
+      values(await runStage(h.context, { asset, ...(working === FLIP ? { stage: 'Flip' } : {}), wait: false }))
+      h.failing.set(failed, 'The file is not a PNG.')
+      const args = { asset, ...(name === undefined ? {} : { stage: name }) }
+      const result = values(await within(runStage(h.context, args), WAIT))
       const pipeline = result.pipeline as View
       expect(pipeline.settled).toBe(false)
-      expect(stage(pipeline, 'Flip').status).toBe('working')
-      expect(stage(pipeline, 'Paint').status).toBe('failed')
+      const ran = name === undefined ? pipeline.result : stage(pipeline, name)
+      expect(ran.status).toBe('failed')
     },
     TEST_TIMEOUT,
   )
@@ -1117,18 +1533,17 @@ describe('runStage', () => {
     'gives the pipeline after the time limit of the task and 30 seconds',
     async () => {
       const h = await start()
-      const { asset } = await h.importImage()
-      await withStage(h, asset, 'Paint')
-      h.holding.add(PAINT)
+      const { asset } = await current(h)
+      h.holding.add(FLIP)
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       let result: ToolResult | undefined
-      const call = runStage(h.context, { asset, stage: 'Paint' }).then((value) => (result = value))
+      const call = runStage(h.context, { asset, stage: 'Flip' }).then((value) => (result = value))
       await vi.advanceTimersByTimeAsync(49_000)
       expect(result).toBeUndefined()
       await vi.advanceTimersByTimeAsync(2000)
       vi.useRealTimers()
       await within(call, WAIT)
-      expect(stage(values(result as ToolResult).pipeline as View, 'Paint').status).toBe('working')
+      expect(stage(values(result as ToolResult).pipeline as View, 'Flip').status).toBe('working')
     },
     TEST_TIMEOUT,
   )
@@ -1137,9 +1552,8 @@ describe('runStage', () => {
     'ends the wait when the wish session closes',
     async () => {
       const h = await start()
-      const { asset } = await h.importImage()
-      await withStage(h, asset, 'Paint')
-      h.holding.add(PAINT)
+      const { asset } = await current(h)
+      h.holding.add(FLIP)
       const closed = Promise.withResolvers<undefined>()
       const reader = h.construct.hub.attach({ id: 'closer', kind: 'output' })
       reader.subscribe((event) => {
@@ -1148,7 +1562,7 @@ describe('runStage', () => {
         }
       })
       expect(
-        await within(runStage({ ...h.context, whenClosed: closed.promise }, { asset, stage: 'Paint' }), WAIT),
+        await within(runStage({ ...h.context, whenClosed: closed.promise }, { asset, stage: 'Flip' }), WAIT),
       ).toEqual({
         ok: false,
         text: 'The wish session is closed.',
@@ -1165,7 +1579,7 @@ describe('the tools of a closed session', () => {
       const h = await start()
       const { asset } = await h.importImage()
       const context = { ...h.context, isOpen: () => false }
-      expect(await setAssetSize(context, { asset, width: 2, height: 2 })).toEqual({
+      expect(await setResult(context, { asset, width: 2, height: 2 })).toEqual({
         ok: false,
         text: 'The wish session is closed.',
       })

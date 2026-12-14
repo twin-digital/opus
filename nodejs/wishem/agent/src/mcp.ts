@@ -6,12 +6,13 @@ import { addAsset, removeAsset } from './tools/assets.js'
 import {
   addImageAsset,
   addStage,
+  keepOutput,
   moveStage,
   readPipeline,
   removeStage,
   runStage,
   selectOutput,
-  setAssetSize,
+  setResult,
   setStage,
   stopStage,
 } from './tools/pipeline.js'
@@ -75,7 +76,8 @@ import {
   setStageSchema,
   runStageSchema,
   selectOutputSchema,
-  setAssetSizeSchema,
+  setResultSchema,
+  stopStageSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
@@ -326,7 +328,7 @@ const TOOLS = [
   defineTool({
     name: 'readPipeline',
     description:
-      'Reads the image pipeline of an image asset of the product: the stages in their order, with their settings by name, their status, and their pictures with a label, a hash, a size, and notes. With no asset, gives one line for each image asset. Changes nothing.',
+      'Reads the image pipeline of an image asset of the product: the stages in their order, with their settings by name, their status, and their pictures with a label, a hash, a size, and notes, and the result. With no asset, gives one line for each image asset. With wait, waits until the pipeline is settled. Changes nothing.',
     schema: readPipelineSchema,
     run: readPipeline,
     readOnly: true,
@@ -339,22 +341,30 @@ const TOOLS = [
     run: addImageAsset,
   }),
   defineTool({
+    name: 'setResult',
+    description:
+      'Sets the result of the pipeline of an image asset: width and height in pixels, the blank color, and pick, the input picture that the result gives. The result crops or pads the picture to the size, and scales nothing. null clears a value.',
+    schema: setResultSchema,
+    run: setResult,
+    idempotent: true,
+  }),
+  defineTool({
     name: 'addStage',
     description:
-      'Adds a stage of a stage type to the pipeline of an image asset, before the result stage or at position. Gives the component ID of the stage.',
+      'Adds a stage of a stage type to the pipeline of an image asset, at the end or at position. Gives the component ID of the stage.',
     schema: addStageSchema,
     run: addStage,
   }),
   defineTool({
     name: 'removeStage',
-    description: 'Removes a stage of the pipeline of an image asset. The result stage cannot be removed.',
+    description: 'Removes a stage of the pipeline of an image asset.',
     schema: stageArgsSchema,
     run: removeStage,
     destructive: true,
   }),
   defineTool({
     name: 'moveStage',
-    description: 'Moves a stage of the pipeline of an image asset. The result stage is always the last stage.',
+    description: 'Moves a stage of the pipeline of an image asset.',
     schema: moveStageSchema,
     run: moveStage,
   }),
@@ -369,14 +379,14 @@ const TOOLS = [
   defineTool({
     name: 'runStage',
     description:
-      'Runs a stage of the pipeline of an image asset. A manual stage runs only with this tool. With wait (the default), gives the pipeline when it is settled or a task of it failed. Refused while the task of the stage works.',
+      'Runs a stage of the pipeline of an image asset, or with no stage its result. With wait (the default), gives the pipeline when it is settled or a task of it failed. Refused while the task works.',
     schema: runStageSchema,
     run: runStage,
   }),
   defineTool({
     name: 'stopStage',
-    description: 'Stops the task of a stage of the pipeline of an image asset.',
-    schema: stageArgsSchema,
+    description: 'Stops the task of a stage of the pipeline of an image asset, or with no stage that of its result.',
+    schema: stopStageSchema,
     run: stopStage,
   }),
   defineTool({
@@ -388,12 +398,11 @@ const TOOLS = [
     idempotent: true,
   }),
   defineTool({
-    name: 'setAssetSize',
+    name: 'keepOutput',
     description:
-      'Sets the size of an image asset: width and height in pixels. The result stage crops or pads the picture to this size, and scales nothing. With no width and no height, clears the size.',
-    schema: setAssetSizeSchema,
-    run: setAssetSize,
-    idempotent: true,
+      'Keeps the output of a stage that is out of date: the stage is current with no run, so it costs no money. Use it only when the wish asks to keep the output.',
+    schema: stageArgsSchema,
+    run: keepOutput,
   }),
   defineTool({
     name: 'addPackage',

@@ -25,9 +25,10 @@ import {
   replySchema,
   runStageSchema,
   selectOutputSchema,
-  setAssetSizeSchema,
+  setResultSchema,
   setStageSchema,
   stageArgsSchema,
+  stopStageSchema,
 } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
@@ -212,9 +213,10 @@ describe('image-pipeline', () => {
     moveStage: moveStageSchema,
     setStage: setStageSchema,
     runStage: runStageSchema,
-    stopStage: stageArgsSchema,
+    stopStage: stopStageSchema,
     selectOutput: selectOutputSchema,
-    setAssetSize: setAssetSizeSchema,
+    setResult: setResultSchema,
+    keepOutput: stageArgsSchema,
   }
 
   const calls = () =>
@@ -230,7 +232,18 @@ describe('image-pipeline', () => {
 
   it('The terms: gives each term of the pipeline', () => {
     const body = text('image-pipeline')
-    for (const term of ['pipeline', 'stage', 'stage type', 'result stage', 'active picture', 'label', 'out of date']) {
+    const terms = [
+      'pipeline',
+      'pipeline component',
+      'stage',
+      'stage type',
+      'active picture',
+      'label',
+      'source hash',
+      'out of date',
+      'costs money',
+    ]
+    for (const term of terms) {
       expect(body, term).toContain(`**${term}**`)
     }
     expect(body).toContain('Do not change the picture of an image asset with `setField` on the asset.')
@@ -239,12 +252,28 @@ describe('image-pipeline', () => {
   it('says what the reconciler does with a picture that changes outside its pipeline', () => {
     const body = text('image-pipeline')
     expect(body).toContain('changes outside its pipeline')
-    expect(body).toContain('a `File` stage and the result stage')
+    expect(body).toContain('exactly one `File` stage')
     expect(body).toContain('writes the result of the pipeline again')
   })
 
-  it('says that the stage types of Wishem cannot be changed', () => {
-    expect(text('image-pipeline')).toContain('The stage types of Wishem cannot be changed')
+  it('No automatic and no manual stage: holds no term of the two kinds, and no result stage', () => {
+    for (const term of [/result stage/i, /automatic/i, /manual/i]) {
+      expect(text('image-pipeline')).not.toMatch(term)
+    }
+  })
+
+  it('says that runStage asks the designer before a run that costs money', () => {
+    expect(text('image-pipeline')).toContain('`runStage` asks the designer before a run that costs money.')
+  })
+
+  it('The tool keepOutput: says that it starts no run, and when to call it', () => {
+    expect(text('image-pipeline')).toContain(
+      '`keepOutput` starts no run. Call it only when the wish asks to keep the output of a stage.',
+    )
+  })
+
+  it('says that no tool changes a type of Wishem', () => {
+    expect(text('image-pipeline')).toContain('No tool changes a type of Wishem.')
   })
 
   it('The example calls: has one call of each tool of the pipeline, and each passes its schema', () => {
@@ -257,6 +286,7 @@ describe('image-pipeline', () => {
 
   it('has a pointer from the topic assets', () => {
     expect(text('assets')).toContain('the topic `image-pipeline`')
+    expect(text('assets')).toContain('the pipeline component')
   })
 })
 

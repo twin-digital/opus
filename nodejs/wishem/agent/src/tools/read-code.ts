@@ -78,7 +78,7 @@ const read = (context: ToolContext, target: Target, name: string, kind: Kind): T
 }
 
 /**
- * The code of a stage type of Wishem from the package, or no value when the package has no such files.
+ * The code of a type of Wishem from the package, or no value when the package has no such files.
  */
 const readBuiltIn = async (name: string, kind: Kind): Promise<ToolResult | undefined> => {
   const textOf = (suffix: string) => readFile(join(stagesFolder, `${name}${suffix}`), 'utf8').catch(() => undefined)

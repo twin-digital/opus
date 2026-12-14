@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { codeInputs } from '@thrashplay/wishem-core'
-import { FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { wishCodeMark } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
@@ -49,10 +49,14 @@ import {
 } from './write-code-test-support.js'
 import type { Setup, Rig } from './write-code-test-support.js'
 
-describe('No tool changes a stage type of Wishem', () => {
+describe('No tool changes a type of Wishem', () => {
   const refusal = (argument: string, label: string) => ({
     ok: false,
     text: `${argument}: The stage type ${label} comes with Wishem and cannot be changed. Make a derived stage type.`,
+  })
+  const pipelineRefusal = (argument: string) => ({
+    ok: false,
+    text: `${argument}: The type Pipeline comes with Wishem and cannot be changed.`,
   })
   const code = 'export default {}\n'
   const edits = [{ old: 'a', new: 'b' }]
@@ -64,9 +68,9 @@ describe('No tool changes a stage type of Wishem', () => {
       (context: ToolContext) => writeScript(context, { target: 'workbench', name: 'File', code }),
     ],
     [
-      'editScript with the name Result',
-      refusal('name', 'Result'),
-      (context: ToolContext) => editScript(context, { target: 'workbench', name: 'Result', edits }),
+      'editScript with the name Pipeline',
+      pipelineRefusal('name'),
+      (context: ToolContext) => editScript(context, { target: 'workbench', name: 'Pipeline', edits }),
     ],
     [
       'writeView with the name File',
@@ -85,10 +89,10 @@ describe('No tool changes a stage type of Wishem', () => {
         writeScript(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: FILE_TYPE } }),
     ],
     [
-      'writeView with the component type of Result',
-      refusal('sidecar', 'Result'),
+      'writeView with the component type of Pipeline',
+      pipelineRefusal('sidecar'),
       (context: ToolContext) =>
-        writeView(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: RESULT_TYPE } }),
+        writeView(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: PIPELINE_TYPE } }),
     ],
   ])(
     '%s is refused, and no file changes',
@@ -101,10 +105,10 @@ describe('No tool changes a stage type of Wishem', () => {
   )
 
   it(
-    'does not refuse a script of the product with the name Result',
+    'does not refuse a script of the product with the name Pipeline',
     async () => {
       const r = await rig()
-      const result = await writeScript(r.context, { target: 'product', name: 'Result', code })
+      const result = await writeScript(r.context, { target: 'product', name: 'Pipeline', code })
       expect(result.ok ? '' : result.text).not.toContain('comes with Wishem')
     },
     TEST_TIMEOUT,

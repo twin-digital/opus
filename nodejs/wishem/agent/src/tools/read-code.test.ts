@@ -37,8 +37,8 @@ afterEach(() => {
   }
 })
 
-describe('the code of a stage type of Wishem', () => {
-  it.each(['File', 'Result'])('readScript gives the script %s of the package', async (name) => {
+describe('the code of a type of Wishem', () => {
+  it.each(['File', 'Pipeline'])('readScript gives the script %s of the package', async (name) => {
     const context = await contextOf()
     const folders = { workbench: { scripts: SCRIPTS } }
     expect(await readScript({ ...context, folders }, { target: 'workbench', name })).toEqual({

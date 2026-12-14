@@ -84,6 +84,7 @@ describe('tools/list', () => {
         'removeAsset',
         'readPipeline',
         'addImageAsset',
+        'setResult',
         'addStage',
         'removeStage',
         'moveStage',
@@ -91,7 +92,7 @@ describe('tools/list', () => {
         'runStage',
         'stopStage',
         'selectOutput',
-        'setAssetSize',
+        'keepOutput',
         'addPackage',
         'removePackage',
         'playTest',
@@ -112,6 +113,10 @@ describe('tools/list', () => {
       expect(schemaOf('listProjectFiles')?.required ?? []).toEqual([])
       expect(Object.keys(schemaOf('readProjectFile')?.properties ?? {})).toEqual(['path'])
       expect(schemaOf('readProjectFile')?.required).toEqual(['path'])
+      expect(schemaOf('runStage')?.required).toEqual(['asset'])
+      expect(schemaOf('stopStage')?.required).toEqual(['asset'])
+      expect(schemaOf('keepOutput')?.required).toEqual(['asset', 'stage'])
+      expect(Object.keys(schemaOf('readPipeline')?.properties ?? {})).toEqual(['asset', 'wait', 'timeout'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
@@ -141,7 +146,7 @@ describe('tools/list', () => {
             'putImage',
             'setStage',
             'selectOutput',
-            'setAssetSize',
+            'setResult',
           ].includes(tool.name),
         )
       }

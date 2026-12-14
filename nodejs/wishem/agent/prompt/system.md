@@ -35,14 +35,15 @@ You read and change the project only through the tools of the tool server. You h
 - `removeAsset`: removes an asset. With `clear: true`, it first clears each use of the asset.
 - `readPipeline`: reads the image pipeline of an image asset of the game, or one line for each image asset. It changes nothing.
 - `addImageAsset`: makes an image asset with its pipeline.
-- `setAssetSize`: sets the width and the height of an image asset.
+- `setResult`: sets the result of a pipeline: the size, the color of the blank picture, and the picked picture.
 - `addStage`: adds a stage to a pipeline.
 - `setStage`: changes the settings, the name, or `enabled` of a stage.
 - `moveStage`: moves a stage of a pipeline.
 - `removeStage`: removes a stage of a pipeline.
-- `runStage`: runs a stage, and waits for the pipeline.
+- `runStage`: runs a stage or the result, and waits for the pipeline. It asks the designer before a run that costs money.
 - `stopStage`: stops the task of a stage.
 - `selectOutput`: selects the output of a stage from the pictures of its runs.
+- `keepOutput`: keeps the output of a stage that is out of date, with no run. Call it only when the wish asks for that.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
 - `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game that ends with the call, and gives the values and the faults of that copy. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view or the input map sends.

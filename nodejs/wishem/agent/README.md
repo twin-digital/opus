@@ -607,26 +607,29 @@ The tools of the image pipeline read and change the pipeline of an image asset o
 
 | Tool            | Arguments                                          | Result                               |
 | --------------- | -------------------------------------------------- | ------------------------------------ |
-| `readPipeline`  | `asset?`                                           | The pipeline, or `assets`            |
+| `readPipeline`  | `asset?`, `wait?`, `timeout?`                      | The pipeline, or `assets`            |
 | `addImageAsset` | `source` (`empty` or `file`), `file?`, `name?`     | `seq`, `asset`, `pipeline`           |
+| `setResult`     | `asset`, `width?`, `height?`, `blank?`, `pick?`    | `seq`                                |
 | `addStage`      | `asset`, `type`, `position?`                       | `seq`, `component`                   |
 | `removeStage`   | `asset`, `stage`                                   | `seq`                                |
 | `moveStage`     | `asset`, `stage`, `position`                       | `seq`                                |
 | `setStage`      | `asset`, `stage`, `enabled?`, `name?`, `settings?` | `seq`                                |
-| `runStage`      | `asset`, `stage`, `values?`, `wait?`               | `seq`, `pipeline` (not with no wait) |
-| `stopStage`     | `asset`, `stage`                                   | `seq`                                |
+| `runStage`      | `asset`, `stage?`, `values?`, `wait?`              | `seq`, `pipeline` (not with no wait) |
+| `stopStage`     | `asset`, `stage?`                                  | `seq`                                |
 | `selectOutput`  | `asset`, `stage`, `pictures`                       | `seq`                                |
-| `setAssetSize`  | `asset`, `width?`, `height?`                       | `seq`                                |
+| `keepOutput`    | `asset`, `stage`                                   | `seq`                                |
 
-The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset.
+The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset. With `asset` and `wait`, `readPipeline` gives the pipeline when it is settled, or after `timeout` seconds (1 to 900, default 60). It also waits for the pipeline of an image asset that has none yet.
 
-A problem of a plan is an error result that starts with the name of the argument, for example `stage: The result stage cannot be removed.`. The tool then sends no input.
+`stage` is the name or the component ID of a stage. `runStage` and `stopStage` with no `stage` act on the pipeline component, which gives the result. `addStage` takes the label or the ID of a stage type that is offered. `pick` of `setResult` is the label or the hash of a picture of the input of the pipeline component, and `null` clears a value. `keepOutput` makes a stage that is out of date current with no run.
+
+A problem of a plan is an error result that starts with the name of the argument, for example `position: The position is not from 0 to 1.`. The tool then sends no input.
 
 Before the inputs of a plan, a tool copies each picture of the plan into the workbench byte storage with `read` and `put` of the `ByteWriter`. The picture can be in the product byte storage or in the workbench byte storage.
 
 With `wait` (the default), `runStage` ends when the pipeline is settled, when a task of the pipeline fails, or at the time limit of the task and 30 seconds.
 
-The stage types `File` and `Result` are in the package of Wishem. In the target `workbench`, `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse them. `readScript` gives their code from the package.
+The stage type `File` and the type `Pipeline` are in the package of Wishem. In the target `workbench`, `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse them. `readScript` gives their code from the package.
 
 ## The package tools
 

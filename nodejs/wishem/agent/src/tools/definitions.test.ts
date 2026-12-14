@@ -1,6 +1,6 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
-import { builtInDefinitions, FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { FILE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
@@ -48,7 +48,7 @@ const values = (result: ToolResult): Record<string, unknown> => {
 
 const definitionsOf = (fixtureValue: Fixture) => (fixtureValue.hub.read().product as Model).definitions
 
-describe('No tool changes a stage type of Wishem', () => {
+describe('No tool changes a type of Wishem', () => {
   const REFUSAL =
     'componentType: The stage type File comes with Wishem and cannot be changed. Make a derived stage type.'
 
@@ -78,12 +78,11 @@ describe('No tool changes a stage type of Wishem', () => {
     expect(f.hub.record()).toEqual([])
   })
 
-  it('names the type Result', async () => {
+  it('says that the type Pipeline cannot be changed', async () => {
     const f = await startWorkbench()
-    expect(await removeComponentType(toolContext(f.hub), { target: 'workbench', componentType: RESULT_TYPE })).toEqual({
-      ok: false,
-      text: REFUSAL.replace('File', 'Result'),
-    })
+    expect(
+      await removeComponentType(toolContext(f.hub), { target: 'workbench', componentType: PIPELINE_TYPE }),
+    ).toEqual({ ok: false, text: 'componentType: The type Pipeline comes with Wishem and cannot be changed.' })
   })
 })
 

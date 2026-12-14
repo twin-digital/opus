@@ -195,6 +195,16 @@ describe('the system prompt', () => {
     expect(prompt).toContain('Read the topic `image-pipeline` before you change the picture of an image asset.')
   })
 
+  it('says what setResult and keepOutput do, and names no result stage', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('setResult')).toContain('the size')
+    expect(line('keepOutput')).toContain('with no run')
+    for (const term of [/result stage/i, /automatic/i, /manual/i]) {
+      expect(prompt).not.toMatch(term)
+    }
+  })
+
   it('tells the agent to read the topic generators before it builds a generator', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('Read the topic `generators` before you build a generator.')

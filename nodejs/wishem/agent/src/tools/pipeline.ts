@@ -16,6 +16,7 @@ import {
   type PipelineState,
   type PipelineView,
   type Plan,
+  type RunView,
 } from '@thrashplay/wishem-image-pipeline'
 import { imageOf } from '@thrashplay/wishem-image-pipeline/actions'
 import type { StagePicture } from '@thrashplay/wishem-scripts'
@@ -28,9 +29,10 @@ import type {
   ReadPipelineArgs,
   RunStageArgs,
   SelectOutputArgs,
-  SetAssetSizeArgs,
+  SetResultArgs,
   SetStageArgs,
   StageArgs,
+  StopStageArgs,
 } from './schemas.js'
 import { NO_PRODUCT } from './target.js'
 import type { Tool, ToolContext, ToolResult } from './types.js'
@@ -43,6 +45,14 @@ const TASK_LIMIT_S = 120
  * The time that `runStage` waits after the time limit of the task, in seconds.
  */
 const RUN_MARGIN_S = 30
+/**
+ * The time that `readPipeline` with `wait` waits with no `timeout`, in seconds.
+ */
+const READ_LIMIT_S = 60
+/**
+ * The ID of the part of the update subsystem.
+ */
+const UPDATE_ID = 'update'
 
 const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
 
@@ -58,6 +68,8 @@ const stateOf = (context: ToolContext): PipelineState | undefined => {
         product,
         workbench: joined[context.stores.workbench] as Model,
         tasks: joined[TASKS_ID],
+        digest: (joined[UPDATE_ID] as { readonly digest: string } | undefined)?.digest ?? '',
+        files: (joined[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined) ?? {},
         stageTypes: context.stageTypes?.() ?? [],
       }
     )
@@ -80,27 +92,30 @@ const describePicture = (context: ToolContext, picture: StagePicture) => {
  */
 const describePipeline = (context: ToolContext, view: PipelineView) => {
   const pictures = (list: readonly StagePicture[]) => list.map((picture) => describePicture(context, picture))
+  const described = <T extends RunView>(run: T) => ({
+    ...run,
+    input: pictures(run.input),
+    output: pictures(run.output),
+    runs: pictures(run.runs),
+  })
   return {
     ...view,
+    result: described(view.result),
     stages: view.stages.map((stage) => ({
-      ...stage,
+      ...described(stage),
       settings: Object.fromEntries(stage.settings.map(({ name, value }) => [name, value ?? null])),
-      input: pictures(stage.input),
-      output: pictures(stage.output),
-      runs: pictures(stage.runs),
     })),
   }
 }
 
-const listPipelines = (context: ToolContext, state: PipelineState): ToolResult => {
-  const files = context.port.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined
+const listPipelines = (state: PipelineState): ToolResult => {
   const assets = state.product.assets.flatMap(({ id }) => {
     const image = imageOf(state, id)
     if (image === undefined) {
       return []
     }
     const view = pipelineView(state, id)
-    const file = files?.[id]?.[0]
+    const file = (state.files as Partial<AssetFilesPart>)[id]?.[0]
     const width = image.target.fields[image.fields.width]
     const height = image.target.fields[image.fields.height]
     return [
@@ -127,20 +142,72 @@ const listPipelines = (context: ToolContext, state: PipelineState): ToolResult =
   }
 }
 
-export const readPipeline: Tool<ReadPipelineArgs> = (context, args) => {
+/**
+ * The pipeline of the asset when `done` is true for it, or at the latest after `limitMs`. No value when the wish
+ * session closes first.
+ */
+const waitForPipeline = (
+  context: ToolContext,
+  asset: Id,
+  limitMs: number,
+  done: (view: PipelineView | undefined) => boolean,
+): Promise<PipelineView | undefined | 'closed'> =>
+  new Promise((resolve) => {
+    let ended = false
+    const read = (): PipelineView | undefined => {
+      const state = stateOf(context)
+      return state === undefined ? undefined : pipelineView(state, asset)
+    }
+    const end = (value: PipelineView | undefined | 'closed') => {
+      if (!ended) {
+        ended = true
+        clearTimeout(timer)
+        unsubscribe()
+        resolve(value)
+      }
+    }
+    const check = () => {
+      const view = read()
+      if (done(view)) {
+        end(view)
+      }
+    }
+    const timer = setTimeout(() => {
+      end(read())
+    }, limitMs)
+    const unsubscribe = context.port.subscribe((event) => {
+      if (event.type === 'stopping') {
+        end(read())
+      } else {
+        check()
+      }
+    })
+    void context.whenClosed.then(() => {
+      end('closed')
+    })
+    check()
+  })
+
+const readResult = (context: ToolContext, view: PipelineView | undefined): ToolResult =>
+  view === undefined ?
+    { ok: false, text: 'asset: The asset has no picture.' }
+  : { ok: true, value: describePipeline(context, view) }
+
+export const readPipeline: Tool<ReadPipelineArgs> = async (context, args) => {
   const state = stateOf(context)
   if (state === undefined) {
-    return Promise.resolve({ ok: false, text: NO_PRODUCT })
+    return { ok: false, text: NO_PRODUCT }
   }
-  if (args.asset === undefined) {
-    return Promise.resolve(listPipelines(context, state))
+  const { asset, wait, timeout = READ_LIMIT_S } = args
+  if (asset === undefined) {
+    return listPipelines(state)
   }
-  const view = pipelineView(state, args.asset)
-  return Promise.resolve(
-    view === undefined ?
-      { ok: false, text: 'asset: The asset has no picture.' }
-    : { ok: true, value: describePipeline(context, view) },
-  )
+  // An image asset with no pipeline yet gets one from the reconciler.
+  if (wait !== true || imageOf(state, asset) === undefined) {
+    return readResult(context, pipelineView(state, asset))
+  }
+  const view = await waitForPipeline(context, asset, timeout * 1000, (read) => read?.settled === true)
+  return view === 'closed' ? CLOSED : readResult(context, view)
 }
 
 /**
@@ -178,13 +245,14 @@ const hostOf = (context: ToolContext): PipelineHost => ({
  */
 const ARGUMENTS: readonly (readonly [RegExp, string])[] = [
   [/^The asset has no picture\./, 'asset'],
-  [/^The pipeline has no stage |^The result stage cannot be removed\.|^The stage .* works\./, 'stage'],
-  [/is not a stage type\.|^The pipeline has one result stage\./, 'type'],
-  [/^The result stage is always the last stage\./, 'position'],
-  [/^The result stage cannot be turned off\./, 'enabled'],
-  [/^The pipeline has a stage with the name |has no field Name\./, 'name'],
+  [/^The pipeline has no stage |^The stage .* works\./, 'stage'],
+  [/is not a stage type\./, 'type'],
+  [/^The position is not from /, 'position'],
+  [/^The pipeline has a stage with the name |^The name |has no field Name\./, 'name'],
   [/ has no setting "/, 'settings'],
   [/ has no picture "/, 'pictures'],
+  [/^The color of the blank picture /, 'blank'],
+  [/ is not an input of the result\./, 'pick'],
 ]
 
 const namedProblem = (problem: string, fallback: string): ToolResult => {
@@ -253,9 +321,10 @@ export const addImageAsset: Tool<AddImageAssetArgs> = async (context, args) => {
 
 export const addStage: Tool<AddStageArgs> = (context, args) =>
   change(context, 'addStage', 'type', (state) => {
+    // By ID, the action refuses a type that is not offered.
     const type =
       state.stageTypes.find(({ componentType }) => componentType === args.type) ??
-      state.stageTypes.find(({ label }) => label === args.type)
+      state.stageTypes.find(({ label, offered }) => offered && label === args.type)
     return actions.addStage(
       state,
       {
@@ -294,81 +363,56 @@ export const setStage: Tool<SetStageArgs> = (context, args) => {
   )
 }
 
-export const stopStage: Tool<StageArgs> = (context, args) =>
-  change(context, 'stopStage', 'stage', (state) => actions.stopStage(state, args))
+export const stopStage: Tool<StopStageArgs> = (context, { asset, stage }) =>
+  change(context, 'stopStage', 'stage', (state) =>
+    actions.stopStage(state, { asset, ...(stage === undefined ? {} : { stage }) }),
+  )
 
 export const selectOutput: Tool<SelectOutputArgs> = (context, args) =>
   change(context, 'selectOutput', 'pictures', (state) => actions.selectOutput(state, args, newPipelineId))
 
-const isSide = (value: number | undefined): boolean =>
-  value !== undefined && Number.isInteger(value) && value >= 1 && value <= 1024
+export const keepOutput: Tool<StageArgs> = (context, args) =>
+  change(context, 'keepOutput', 'stage', (state) => actions.keepOutput(state, args))
 
-export const setAssetSize: Tool<SetAssetSizeArgs> = (context, args) =>
-  change(context, 'setAssetSize', isSide(args.width) ? 'height' : 'width', (state) =>
-    actions.setAssetSize(state, {
-      asset: args.asset,
-      ...(args.width === undefined ? {} : { width: args.width }),
-      ...(args.height === undefined ? {} : { height: args.height }),
-    }),
-  )
+const isSide = (value: number): boolean => Number.isInteger(value) && value >= 1 && value <= 1024
 
 /**
- * The pipeline after the run that the input `seq` started: when it is settled, when a task of it failed since that
- * input, or at the latest after `limitMs`. No value when the wish session closes first.
+ * The argument of a problem of the size: the value that is not correct, or else the value that the call gives.
  */
-const afterRun = (
-  context: ToolContext,
-  asset: Id,
-  seq: number,
-  limitMs: number,
-): Promise<PipelineView | undefined | 'closed'> =>
-  new Promise((resolve) => {
-    let done = false
-    const read = (): PipelineView | undefined => {
-      const state = stateOf(context)
-      return state === undefined ? undefined : pipelineView(state, asset)
-    }
-    const end = (value: PipelineView | undefined | 'closed') => {
-      if (!done) {
-        done = true
-        clearTimeout(timer)
-        unsubscribe()
-        resolve(value)
-      }
-    }
-    const check = () => {
-      const view = read()
-      const tasks = context.port.read()[TASKS_ID]
-      const failed = view?.stages.some(
-        ({ component }) =>
-          taskView(tasks, component).status === 'failed' &&
-          (tasks as Record<Id, { seq: number }>)[component].seq >= seq,
-      )
-      if (view === undefined || view.settled || failed === true) {
-        end(view)
-      }
-    }
-    const timer = setTimeout(() => {
-      end(read())
-    }, limitMs)
-    const unsubscribe = context.port.subscribe((event) => {
-      if (event.type === 'stopping') {
-        end(read())
-      } else {
-        check()
-      }
+const sizeArgument = ({ width, height }: SetResultArgs): string => {
+  if (typeof width === 'number' && !isSide(width)) {
+    return 'width'
+  }
+  if (typeof height === 'number' && !isSide(height)) {
+    return 'height'
+  }
+  return width === undefined ? 'height' : 'width'
+}
+
+export const setResult: Tool<SetResultArgs> = (context, args) => {
+  const { asset, width, height, blank, pick } = args
+  return change(context, 'setResult', sizeArgument(args), (state) => {
+    const input = pipelineView(state, asset)?.result.input ?? []
+    const picture = input.find(({ label }) => label !== undefined && label === pick)?.image ?? pick
+    return actions.setResult(state, {
+      asset,
+      ...(width === undefined ? {} : { width }),
+      ...(height === undefined ? {} : { height }),
+      ...(blank === undefined ? {} : { blank }),
+      ...(picture === undefined ? {} : { pick: picture }),
     })
-    void context.whenClosed.then(() => {
-      end('closed')
-    })
-    check()
   })
+}
 
 export const runStage: Tool<RunStageArgs> = async (context, args) => {
   const { asset, stage, values } = args
   let component: Id | undefined
   const applied = await apply(context, 'runStage', values === undefined ? 'stage' : 'values', (state) => {
-    const plan = actions.runStage(state, { asset, stage, ...(values === undefined ? {} : { values }) }, newPipelineId)
+    const plan = actions.runStage(
+      state,
+      { asset, ...(stage === undefined ? {} : { stage }), ...(values === undefined ? {} : { values }) },
+      newPipelineId,
+    )
     component = plan.ok ? (plan.inputs[0].payload as { component: Id }).component : undefined
     return plan
   })
@@ -380,7 +424,21 @@ export const runStage: Tool<RunStageArgs> = async (context, args) => {
   }
   const entries = context.port.read()[TASKS_ID] as Readonly<Record<Id, { timeLimit?: number }>> | undefined
   const limit = entries?.[component as Id]?.timeLimit ?? TASK_LIMIT_S
-  const view = await afterRun(context, asset, applied.seq, (limit + RUN_MARGIN_S) * 1000)
+  // A task of the pipeline failed since the input of the run.
+  const failed = (view: PipelineView) => {
+    const tasks = context.port.read()[TASKS_ID]
+    return [...view.stages, view.result].some(
+      (run) =>
+        taskView(tasks, run.component).status === 'failed' &&
+        (tasks as Record<Id, { seq: number }>)[run.component].seq >= applied.seq,
+    )
+  }
+  const view = await waitForPipeline(
+    context,
+    asset,
+    (limit + RUN_MARGIN_S) * 1000,
+    (read) => read === undefined || read.settled || failed(read),
+  )
   if (view === 'closed') {
     return CLOSED
   }

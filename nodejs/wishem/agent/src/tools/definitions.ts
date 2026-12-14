@@ -22,7 +22,7 @@ const toField = (field: NewFieldArgs): FieldDefinition => ({
 })
 
 /**
- * Runs `change`, or refuses it for a stage type of Wishem in the workbench.
+ * Runs `change`, or refuses it for a type of Wishem in the workbench.
  */
 const unlessBuiltIn = (
   target: Target,
