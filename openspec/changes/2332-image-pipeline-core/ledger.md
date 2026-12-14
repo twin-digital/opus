@@ -89,3 +89,11 @@ The scan found no conflict.
 - Sublead 8 (brief `sublead-2332h.md`, sublead sonnet). "Before Task 8" done: merged `origin/main`, took the plan files of `main`, kept `ledger.md` and `triage.md`.
 - The old Task 7 has no task review. The reviews of the rework tasks cover its parts.
 - Task 8: complete (da73a5351, task review 0 Critical, 0 Important, 2 Minor, `.superpowers/T8-review.txt`). `update/src/run-task.ts` and `agent/src/tools/query.ts` needed no code change.
+- Task 9: not started, no code (`.superpowers/T9-report.md`).
+- STOP before task 9 code (plan gap, lead rules):
+  - `ProductPanel.tsx` gives `FieldRow` no texts for `component-list`, so each item shows `Not found` in the page. No task names the file.
+  - The `groups` of the select omit a target that does not meet `requires`. The spec gives `Not found` only for an item with no target.
+  - The spec gives no text for the button of the open list. `LongListLine` says `Show the last 8`, which is false for a list of the first 8.
+  - Proposal of the implementer: add `component-field.ts`, `ProductPanel.tsx`, `EntityInspector.tsx`, their tests, and `LongListLine.tsx`. `FieldRow` gets the text of each item as a prop. The open text is `Show the first 8`.
+  - Also for the ruling: a live value shows `Saved value` with no `Keep live value`. The axe test of step 9.2 is Playwright and runs only in CI.
+- For Task 14: `agent/README.md` still says "ten field types" (T8-M1).
