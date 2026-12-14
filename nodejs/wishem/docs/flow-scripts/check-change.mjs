@@ -34,7 +34,7 @@ import { fileURLToPath } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
-import { selectUi } from './ui-select.mjs'
+import { isDirect, selectUi } from './ui-select.mjs'
 import { browserContainer, checkRoom } from './ui-room.mjs'
 
 const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
@@ -42,6 +42,7 @@ const FORMAT = 3
 /** The most spec files in one UI part of a list. */
 export const UI_SPECS_PER_PART = 7
 const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
+const UI_RUN = 'nodejs/wishem/docs/flow-scripts/ui-run.mjs'
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 // Same as heavy.mjs
@@ -106,6 +107,8 @@ const UI_SPLITS = {
 // Packages whose `test` or `repeat` is longer than the 140 s cut of heavy.mjs: the least number of test groups.
 // The group times are an estimate, not measured. Groups are dealt out by file name, so one group can take longer than the average.
 export const TEST_SPLITS = { '@thrashplay/wishem-workbench-app': 6 }
+// The spec that the env parts of a split divide.
+const SPLIT_SPECS = { '@thrashplay/wishem-designer-driver': 'tests/driver.ui.test.ts' }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
 const KEY_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}$/
@@ -275,10 +278,11 @@ const uiCommands = (name) =>
 
 /**
  * Gives the UI parts of a selection: `all` is the full `test:ui`, a list is parts of at most UI_SPECS_PER_PART specs.
+ * `direct` is for a `node --test` package: its list parts run through `ui-run.mjs`.
  * A list with the style guide spec also gets the style guide shards of UI_SPLITS.
  * @returns {{ id: string, kind: 'ui', command: string[], specs?: string[], group?: { index: number, count: number } }[]}
  */
-export const uiParts = (name, selection) => {
+export const uiParts = (name, selection, direct = false) => {
   if (selection === 'none') return []
   if (selection === 'all') {
     const split = uiCommands(name)
@@ -299,14 +303,15 @@ export const uiParts = (name, selection) => {
     command,
   }))
   const count = Math.ceil(specs.length / UI_SPECS_PER_PART)
+  const split = specs.includes(SPLIT_SPECS[name]) ? UI_SPLITS[name] : undefined
   for (let at = 0; at < count; at += 1) {
     const files = specs.slice(at * UI_SPECS_PER_PART, (at + 1) * UI_SPECS_PER_PART)
-    parts.push({
-      id: `ui-specs:g${at + 1}of${count}`,
-      kind: 'ui',
-      specs: files,
-      command: [...commandFor('ui', name), '--', ...files],
-    })
+    const id = `ui-specs:g${at + 1}of${count}`
+    const command = direct ? ['node', UI_RUN, 'run', name, ...files] : [...commandFor('ui', name), '--', ...files]
+    if (split === undefined) parts.push({ id, kind: 'ui', specs: files, command })
+    else
+      for (const [index, { env }] of split.entries())
+        parts.push({ id: `${id}-env${index + 1}`, kind: 'ui', specs: files, command: ['env', ...env, ...command] })
   }
   return parts
 }
@@ -332,13 +337,13 @@ const uiNames = (packages, names, selection) => [
   ]),
 ]
 
-/** Gives the UI selection of a run or of a verify: `all` when the packages are given, else the map of the diff. */
+/** Gives the UI selection of a run or of a verify: `all` with `--ui-all`, else the changed specs of the diff. */
 const uiSelection = (io, packages, options, found) => {
   const given = options.values['--packages'] !== undefined
   const chosen = new Map()
-  const diff = given || found.files === undefined ? undefined : selectUi(packages, found.files, io.root)
-  for (const name of uiNames(packages, found.names, diff ?? new Map())) {
-    chosen.set(name, given || options.flags.has('--ui-all') ? 'all' : (diff?.get(name) ?? 'none'))
+  const diff = selectUi(packages, found.files ?? [], io.root)
+  for (const name of uiNames(packages, found.names, given ? new Map() : diff)) {
+    chosen.set(name, options.flags.has('--ui-all') ? 'all' : (diff.get(name) ?? 'none'))
   }
   return chosen
 }
@@ -400,7 +405,12 @@ const planParts = (root, packages, names, options) => {
       for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
     }
     if (!options.ui || !('test:ui' in pkg.scripts)) continue
-    for (const part of uiParts(name, options.selection?.get(name) ?? 'none')) plan.push({ package: name, ...part })
+    for (const part of uiParts(
+      name,
+      options.selection?.get(name) ?? 'none',
+      isDirect(packages.get(name).scripts['test:ui']),
+    ))
+      plan.push({ package: name, ...part })
   }
   return plan
 }
@@ -604,11 +614,12 @@ const classify = (io, packages, files, mergeBase, commit) => {
 /** Returns the checks that a change needs. `run` and `verify` both use it. */
 const needFor = (io, packages, options, commit) => {
   const given = options.values['--packages']
-  if (given !== undefined) return { names: listOf(given), reasons: [], explicit: true }
   const base = options.values['--base'] ?? 'origin/main'
   const mergeBase = gitText(io, ['merge-base', commit, base])
   const diff =
     mergeBase === undefined ? undefined : gitText(io, ['diff', '--name-only', '--no-renames', mergeBase, commit])
+  if (given !== undefined)
+    return { names: listOf(given), reasons: [], explicit: true, files: diff === undefined ? [] : lines(diff) }
   if (diff === undefined) return undefined
   const found = classify(io, packages, lines(diff), mergeBase, commit)
   const empty = found.names.length === 0 && found.scripts === undefined
@@ -1182,7 +1193,7 @@ const checkKind = (io, pkg, item, matching, needed, selection) => {
 
 /** Returns a reason when the passed list parts are not the parts of the list selection, or undefined. */
 const checkUiList = (pkg, item, passed, needed, selection) => {
-  const expected = uiParts(pkg.name, selection)
+  const expected = uiParts(pkg.name, selection, isDirect(pkg.scripts['test:ui']))
   const listed = passed.filter((part) => part.specs !== undefined)
   for (const part of expected) {
     const found = listed.find((own) => own.id === part.id)
@@ -1195,7 +1206,7 @@ const checkUiList = (pkg, item, passed, needed, selection) => {
   const same = (left, right) => [...left].sort().join('\n') === [...right].sort().join('\n')
   const held = listed.filter((part) => !part.group).flatMap((part) => part.specs)
   const wanted = expected.filter((part) => !part.group).flatMap((part) => part.specs)
-  if (listed.length !== expected.length || !same(held, wanted) || held.length !== new Set(held).size)
+  if (listed.length !== expected.length || !same(held, wanted))
     return `specs of part ${item.label} differ from the selection`
   return undefined
 }
