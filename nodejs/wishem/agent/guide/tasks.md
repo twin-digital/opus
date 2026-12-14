@@ -156,6 +156,8 @@ A script declares the names of its secrets in its sidecar, in `secrets`. Declare
 - The workbench shows `Needs a key` in the panel of the component type for each declared secret that the secret store does not hold.
 - The designer adds the key in the field `Key of <name>` of that panel. Never ask for the value of a key, and never write one into code, a field, a sidecar, or a reply.
 
+In the workbench, a task of a script with a secret starts only from an event that a person sends: a custom name of `update/send` from the page or from a wish. An `update/send` of a different source gets the refusal `The script <name> uses a secret. Only an action of a person starts its task.` Each other event, for example `start`, `changed`, and `time/advance`, starts no such task: the handler does not run, and the construct gets no fault.
+
 ### How a task reads a secret
 
 - A task reads the value in `context.secrets`, for example `context.secrets['fake-image']`. The object is frozen and holds only the names that the sidecar of the script declares. A handler that is not a task has no `secrets`.

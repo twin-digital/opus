@@ -217,13 +217,19 @@ The wait ends when the definition has each field of the prop map again, or when 
 }
 ```
 
-The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`; the path of the problem starts with `payload`, `values`), the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, the script has no handler of the name, or the handler is a task and the task of that component is working.
+The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`; the path of the problem starts with `payload`, `values`), the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, the script has no handler of the name, the handler is a task and the task of that component is working, or the handler is a task of a script with a secret and the source is not a person (see [A script with a secret](#a-script-with-a-secret)).
 
 `update/resume` clears a held fault with the rule of `time/set-running` with `running` `true`, and does not change the part `time`. With no held fault, it runs no handler and sets `writes` to an empty list. The part is the same object when `writes` is already empty.
 
 ## The tasks
 
 A handler that `task()` of `@thrashplay/wishem-scripts` marks is a task. The update subsystem never calls it. For each event of a task handler, it puts a `TaskMark` in `marks` of the part `update`: `component`, `entity`, `script`, `event`, a copy of the `props`, `version` and `digest` of the scripts, `timeLimit`, `seq` (the sequence number of the input), and `path` (the components of the chain that led to the mark: the path of a task result and then the component for a mark from a `changed` of that result, and the component only for each other mark). When the script declares secrets, the mark also has `secrets`: the declared names in the order of the sidecar. The mark of a script with no secret has no key `secrets`. A mark never holds a value. The input applies no write of that handler. A component gets at most one mark in one input.
+
+### A script with a secret
+
+The option `isPerson: (source: string) => boolean` says which source of an input is an action of a person. With the option, a script that declares one secret or more gets a task mark only from an `update/send` of a person. An `update/send` of a different source to a task handler of the script is refused with `The script <name> uses a secret. Only an action of a person starts its task.` Each other event (`start`, `changed`, also from a task result, `time/advance`, and the others) makes no mark for such a task handler: the handler does not run, and no fault is held. A script with no secret gets its marks from each source. A pure handler of each script runs as usual. With no option, each script gets its marks from each source.
+
+A replay of a record needs the same `isPerson`.
 
 The model subsystem `tasks` (`createTasks({ inputs: update.inputs, store? })`, ID `tasks`) holds the part `tasks`: one `TaskEntry` for each component that had a task, by the ID of the component. An entry has `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event` (`null` for an entry that a refused write made for a target with no task, and for an entry that `tasks/restore` made), `props`, `version`, `digest`, `timeLimit`, `seq`, `path`, `secrets` (only for a script with declared secrets), `pending`, `cycle`, `error`, `progress`, `made`, and `outOfDate`. A component with no entry is idle. Only an input changes the part. The part is empty at the start.
 

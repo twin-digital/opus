@@ -52,6 +52,10 @@ export type HostRequest =
       part: UpdatePart
       input: RecordedInput
       state: HostState
+      /**
+       * The result of `isPerson` for the source of the input, when the host has `isPerson`.
+       */
+      person?: boolean
     }
   /**
    * Starts the script process: the folder to load and the options of the watch.
@@ -68,6 +72,10 @@ export type HostRequest =
        */
       targets: readonly string[]
       byteIndex?: string
+      /**
+       * The update subsystem has the gate of `isPerson`: each `apply` has `person`.
+       */
+      gated?: boolean
       quietMs?: number
       warnEvery?: number
       /**

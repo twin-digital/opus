@@ -245,6 +245,36 @@ describe('the script process entry', () => {
     })
   })
 
+  describe('the gate of a gated start', () => {
+    const optionsOfSubsystem = () =>
+      hoisted.createUpdateSubsystem.mock.calls[0]?.[0] as { isPerson?: (source: string) => boolean }
+
+    it('gives the update subsystem the person of the current request', async () => {
+      const { receive } = await start({ gated: true })
+      const answers: (boolean | undefined)[] = []
+      hoisted.apply.mockImplementation((part) => {
+        answers.push(optionsOfSubsystem().isPerson?.('any'))
+        return part as unknown
+      })
+      for (const person of [true, false]) {
+        receive({
+          type: 'apply',
+          id: 4,
+          part: {},
+          input: { seq: 1, source: 's', type: 'x/y', payload: null },
+          state: { store: MODEL },
+          person,
+        } as unknown as HostRequest)
+      }
+      expect(answers).toEqual([true, false])
+    })
+
+    it('gives the update subsystem no isPerson with no gated start', async () => {
+      await start()
+      expect(Object.keys(optionsOfSubsystem())).not.toContain('isPerson')
+    })
+  })
+
   describe('the end', () => {
     it('closes the watch and ends with exit code 0 at the close message', async () => {
       const { exit, receive } = await start()

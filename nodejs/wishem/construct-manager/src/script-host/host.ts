@@ -65,6 +65,11 @@ export interface ScriptHostOptions {
    */
   targets?: readonly string[]
   /**
+   * The option `isPerson` of the update subsystem. The host calls it, and the script process gets the result with
+   * each input. Default: none, so each input starts the tasks.
+   */
+  isPerson?: (source: string) => boolean
+  /**
    * The byte services of the tasks. A task process calls it at each put and get, so it can resolve after the start
    * of the host. Default: a put or a get of a task rejects.
    */
@@ -350,6 +355,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       ...builtIn,
       targets: options.targets ?? [],
       ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+      ...(options.isPerson === undefined ? {} : { gated: true }),
       ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
       ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
       ...restart,
@@ -437,6 +443,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     call: (request, limitMs) => initialChild.bridge.callSync(request, limitMs),
     callTimeoutMs,
     ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+    ...(options.isPerson === undefined ? {} : { isPerson: options.isPerson }),
     ...(options.targets === undefined ? {} : { targets: options.targets }),
     onRefused: (input, problems) => {
       for (const listener of [...refusedListeners]) {

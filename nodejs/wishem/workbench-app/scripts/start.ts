@@ -93,7 +93,7 @@ import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
-import { attachWorkbenchPipelines, type WorkbenchPipelines } from './pipelines.ts'
+import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
@@ -362,7 +362,6 @@ const SIDECAR_SUFFIX = '.view.json'
 const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
-const PAGE_INPUT_ID = /^page-[0-9a-f]{16}-input$/
 
 /**
  * The sources of the inputs: the input port of the page (`hub-client.ts`), the storage of the product folder, and the agent.
@@ -1125,6 +1124,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         builtInScripts: stagesFolder,
         ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
+        isPerson,
         taskBytes: () => taskBytes,
         readSecrets: (names) => secretStore.get(names),
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),

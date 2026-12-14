@@ -6,7 +6,7 @@ import { FAKE_IMAGE_PATH, FAKE_PNG, startFakeImageService } from '@thrashplay/wi
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import type { Hub, Port } from '@thrashplay/wishem-hub'
+import type { Hub, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { TaskEntry, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -24,7 +24,19 @@ import { startScriptHost } from './host.js'
 import type { ScriptHost, ScriptHostOptions } from './host.js'
 import { SECRET_REFUSAL } from '../task-process.js'
 import { copyTaskScripts, product, requestOf, workbench } from '../task-process-support.js'
-import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
+import {
+  C1,
+  COUNT,
+  E1,
+  MODEL,
+  TITLE as WIDGET_TITLE,
+  WIDGET,
+  input,
+  makeScripts,
+  processesOf,
+  send,
+  untilNone,
+} from './host-test-support.js'
 
 /**
  * A task is a function with the registry symbol `wishem.task`.
@@ -33,6 +45,14 @@ const CODE = `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 5 } })
 export default {
   generate: task(async () => ({ title: 'made' })),
+}
+`
+
+const GATED_CODE = `
+const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 5 } })
+export default {
+  generate: task(async () => ({ title: 'made' })),
+  changed: task(async () => ({ title: 'changed' })),
 }
 `
 
@@ -119,6 +139,54 @@ describe('the part tasks in the workbench script process', () => {
       },
     })
     expect(applied.writes).toMatchObject([{ type: 'set-field', payload: { component: C1, value: 'made' } }])
+  }, 60_000)
+
+  it('gives the gate of isPerson to the script process, also after a restart', async () => {
+    const sidecar = { componentType: WIDGET, props: { title: WIDGET_TITLE, count: COUNT }, secrets: ['fake-image'] }
+    const folder = await makeScripts(GATED_CODE, JSON.stringify(sidecar))
+    folders.push(folder)
+    const host = await startScriptHost({
+      folder,
+      startTimeoutMs: START_MS,
+      isPerson: (source) => source === 'person',
+    })
+    hosts.push(host)
+    const read = { read: () => ({ store: MODEL }) }
+    const ofPerson = (recorded: RecordedInput): RecordedInput => ({ ...recorded, source: 'person' })
+    const refusal = [
+      expect.objectContaining({
+        message: 'The script Widget uses a secret. Only an action of a person starts its task.',
+      }),
+    ]
+    const problemsOf = (run: () => unknown) => {
+      try {
+        run()
+        return []
+      } catch (error) {
+        return (error as InputRefusedError).problems
+      }
+    }
+
+    const started = host.update.apply(host.update.initial, input('update/start'), read)
+    expect(problemsOf(() => host.update.apply(started, send('generate'), read))).toEqual(refusal)
+    const marked = host.update.apply(started, ofPerson(send('generate')), read)
+    expect(marked.marks).toMatchObject([{ component: C1, secrets: ['fake-image'] }])
+    const renamed = host.update.apply(
+      marked,
+      ofPerson(input('store/set-field', { component: C1, field: WIDGET_TITLE, value: 'B' })),
+      read,
+    )
+    expect(renamed.marks).toEqual([])
+
+    const next = await host.restart(renamed.version)
+    const reloaded = host.update.apply(
+      renamed,
+      input('update/reload', { version: next.version, digest: next.digest }),
+      read,
+    )
+    next.commit()
+    expect(problemsOf(() => host.update.apply(reloaded, send('generate'), read))).toEqual(refusal)
+    expect(host.update.apply(reloaded, ofPerson(send('generate')), read).marks).toHaveLength(1)
   }, 60_000)
 })
 

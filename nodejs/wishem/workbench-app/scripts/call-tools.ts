@@ -9,6 +9,7 @@ import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
 import { CONSTRUCTS_ID, type ConstructList, type PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { resolveArguments, UnresolvedReference, type Results } from '../src/test/call-references.ts'
+import { CALL_TOOLS_SOURCE } from './pipelines.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
 import { toolCallOf } from './tool-call.ts'
 import { topicCalls, TopicCallsError } from './topic-calls.ts'
@@ -107,7 +108,7 @@ export const inputSender = (hub: Pick<Hub, 'attach'>): InputSender => {
   let port: Port | undefined
   return {
     send: async (input) => {
-      const attached = (port ??= hub.attach({ id: 'call-tools', kind: 'input' }))
+      const attached = (port ??= hub.attach({ id: CALL_TOOLS_SOURCE, kind: 'input' }))
       const accepted = await attached.submit(input)
       if (!accepted.ok) {
         return failure(textOf(accepted))

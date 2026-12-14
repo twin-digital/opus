@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { newId } from '@thrashplay/wishem-agent/tools/new-id'
+import { isWishId } from '@thrashplay/wishem-agent/wishes'
 import { storeInputs, type ByteIndexPart, type CodePart, type Model } from '@thrashplay/wishem-core'
 import { CODE_ID, PRODUCT_BYTES_ID, type StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
@@ -13,6 +14,21 @@ import {
 } from '@thrashplay/wishem-image-pipeline'
 import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { parseScriptSidecar, type ScriptSidecar } from '@thrashplay/wishem-scripts'
+
+/**
+ * The source of the input port of the page (`hub-client.ts`).
+ */
+export const PAGE_INPUT_ID = /^page-[0-9a-f]{16}-input$/
+/**
+ * The source of the input port of `call-tools.ts`.
+ */
+export const CALL_TOOLS_SOURCE = 'call-tools'
+
+/**
+ * True for the source of an action of a person: the page, a wish, and `call-tools.ts`.
+ */
+export const isPerson = (source: string): boolean =>
+  PAGE_INPUT_ID.test(source) || isWishId(source) || source === CALL_TOOLS_SOURCE
 
 const SIDECAR_SUFFIX = '.script.json'
 const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const

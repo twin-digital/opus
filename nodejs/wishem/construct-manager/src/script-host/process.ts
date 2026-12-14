@@ -43,6 +43,8 @@ handleScriptErrors((line) => {
 let update: ModelSubsystem<UpdatePart> | undefined
 let byteIndex: string | undefined
 let targets: readonly string[] = []
+// The `person` of the current request.
+let person = false
 let watch: { close(): void } | undefined
 let startWatch: (() => Promise<void>) | undefined
 let loaded: ScriptLibrary | undefined
@@ -117,6 +119,7 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
       inScript: inLoadedScript,
       targets: targets.map((id) => createStore({ id, byteIndex: `${id}-bytes` })),
       invalidReference: 'refuse',
+      ...(message.gated === true ? { isPerson: () => person } : {}),
       ...(byteIndex === undefined ? {} : { byteIndex }),
     })
     if (earlier === undefined) {
@@ -176,6 +179,7 @@ const onApply = (request: ApplyRequest): void => {
       ),
     ),
   }
+  person = request.person === true
   try {
     const next = update.apply(request.part, request.input, { read: () => joined })
     send(next === request.part ? { id, type: 'same' } : { id, type: 'part', part: next })
