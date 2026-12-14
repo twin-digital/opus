@@ -4,6 +4,7 @@
 // The repository is that of the current folder, else WISHEM_REPO_DIR, else the main checkout of the repository of
 // the last refresh that succeeded (<state>/flow-repo.txt).
 // After the switch it records the control change with control.mjs.
+// It does not remove a folder that a live process holds (main-guard.mjs).
 // It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
 import { execFileSync } from 'node:child_process'
 import {
@@ -18,14 +19,13 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { isMain } from './main-guard.mjs'
+import { HELD, STAMP_NAME, isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
 const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
 const PATHS = [SCRIPTS, 'nodejs/wishem/docs/flow/agents']
 const KEEP_OLDER = 3
 const REPO_FILE = 'flow-repo.txt'
-const STAMP_NAME = /^flow-main-\d{8}T\d{15}Z$/
 
 const run = (cmd, args, cwd) =>
   execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 })
@@ -75,6 +75,24 @@ const repositoryOf = (cwd, stateDir) => {
   }
   if (!saved) throw new Error('no repository: run it from the repository or set WISHEM_REPO_DIR')
   return top(saved)
+}
+
+/** Returns true when a live process holds the folder of a copy. */
+const isHeld = (dir) => {
+  let pids
+  try {
+    pids = readdirSync(join(dir, HELD))
+  } catch {
+    return false
+  }
+  return pids.some((pid) => {
+    try {
+      process.kill(Number(pid), 0)
+      return true
+    } catch (error) {
+      return error.code === 'EPERM'
+    }
+  })
 }
 
 /** Records the control change. Returns the text to add to the output line: empty, or the fault. */
@@ -138,7 +156,7 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
   const keep = new Set([previous === undefined ? undefined : basename(previous), ...candidates.slice(-KEEP_OLDER)])
   let removed = 0
   for (const n of candidates) {
-    if (keep.has(n)) continue
+    if (keep.has(n) || isHeld(join(stateDir, n))) continue
     rmSync(join(stateDir, n), { recursive: true, force: true })
     removed += 1
   }

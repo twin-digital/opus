@@ -315,3 +315,38 @@ test(
     assert.equal(changes().length, 1)
   },
 )
+
+const STAMPS = [1, 2, 3, 4, 5].map((n) => `flow-main-2026010${n}T000000000000000Z`)
+
+test('retention keeps a folder that a live process holds, and removes one of a process that ended', T, () => {
+  for (const name of STAMPS) put(state, `${name}/marker`, name)
+  const ended = spawnSync('node', ['-e', ''], { timeout: 30000 }).pid
+  put(state, `${STAMPS[0]}/.held/${process.pid}`, '')
+  put(state, `${STAMPS[1]}/.held/${ended}`, '')
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  assert.match(output, /\(removed 1\)$/)
+  assert.deepEqual(folders().sort(), [STAMPS[0], ...STAMPS.slice(2), target()].sort())
+})
+
+test('a script that runs from a stamped folder holds the folder until it ends', T, () => {
+  const folder = join(state, STAMPS[0])
+  put(folder, `${SCRIPTS}/main-guard.mjs`, readFileSync(join(here, 'main-guard.mjs'), 'utf8'))
+  put(
+    folder,
+    `${SCRIPTS}/probe.mjs`,
+    `import { readdirSync } from 'node:fs'
+import { isMain } from './main-guard.mjs'
+if (isMain(import.meta.url)) console.log(process.pid, readdirSync(${JSON.stringify(join(folder, '.held'))}).join())
+`,
+  )
+  symlinkSync(STAMPS[0], join(state, 'flow-main'))
+  const result = spawnSync('node', [join(state, 'flow-main', SCRIPTS, 'probe.mjs')], {
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const [pid, held] = result.stdout.trim().split(' ')
+  assert.equal(held, pid)
+  assert.deepEqual(readdirSync(join(folder, '.held')), [])
+})

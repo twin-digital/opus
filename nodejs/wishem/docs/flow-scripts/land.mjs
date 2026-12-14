@@ -23,7 +23,9 @@
 // Work events (work-events.mjs): for each issue it writes `land-started` (after gate G3), `merged`, and `land-failed` (with the reason, for each exit code 1).
 // A fault of an event write does not change the output or the exit code. `--no-issue` writes no event.
 // `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
-// Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it prints `LAND <pr> NOT run: <reason>` (exit 1) and does nothing else.
+// Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it
+// refreshes flow-main and runs `land.mjs` of the new copy with the same arguments (self-refresh.mjs).
+// When the refresh fails or the check cannot decide, it prints `LAND <pr> NOT run: <reason>` (exit 1) and does nothing else.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMain } from './main-guard.mjs'
@@ -34,6 +36,7 @@ import { gateOn } from './limits.mjs'
 import { mergeWhenGreen } from './merge-when-green.mjs'
 import { execGh } from './rate-limit.mjs'
 import { readRecord } from './review-record.mjs'
+import { selfRefresh } from './self-refresh.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { watchRun } from './watch-run.mjs'
 import { appendEvent } from './work-events.mjs'
@@ -61,6 +64,7 @@ const names = (text) => text.split('\n').filter((line) => line !== '')
 
 const defaults = () => ({
   copyCheck: () => checkCopy(import.meta.dirname),
+  selfRefresh: (argv) => selfRefresh('land.mjs', argv),
   merge: mergeWhenGreen,
   after: afterMerge,
   watch: watchRun,
@@ -220,7 +224,11 @@ const landSteps = async (allArgs, deps) => {
   }
   if (!noIssue && rest.indexOf('--issue') === -1) return { output: USAGE, code: 2 }
   const copy = deps.copyCheck()
-  if (copy.state !== 'current') return { output: `LAND ${pr} NOT run: ${reasonOf(copy)}`, code: 1 }
+  if (copy.state !== 'current') {
+    const { result, failed } = copy.state === 'old' ? await deps.selfRefresh(allArgs) : {}
+    if (result) return result
+    return { output: `LAND ${pr} NOT run: ${reasonOf(copy)}${failed ? `; ${failed}` : ''}`, code: 1 }
+  }
   const log = []
   let note = ''
   const finish = (text, code) => {
@@ -277,6 +285,6 @@ const landSteps = async (allArgs, deps) => {
 
 if (isMain(import.meta.url)) {
   const { output, code } = await land(process.argv.slice(2))
-  console[code === 2 ? 'error' : 'log'](output)
+  if (output !== '') console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)
 }

@@ -123,6 +123,7 @@ const make = ({
   const deps = {
     repoRoot,
     copyCheck: () => CURRENT,
+    selfRefresh: async () => ({}),
     now: () => clock,
     sleep: (ms) => {
       clock += ms
