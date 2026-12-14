@@ -267,10 +267,20 @@ describe('Tabs', () => {
             type='button'
             data-drop=''
             onClick={() => {
-              setImages([])
+              setImages((before) => before.filter((id) => id !== 'ship'))
             }}
           >
             Drop
+          </button>
+          <button
+            type='button'
+            data-drop=''
+            data-drop-all=''
+            onClick={() => {
+              setImages([])
+            }}
+          >
+            Drop all
           </button>
         </>
       )
@@ -361,13 +371,25 @@ describe('Tabs', () => {
       expect(document.activeElement).toBe(tabOf('Game'))
     })
 
+    it('keeps the focus of a tab when the last tab with close leaves by another cause', () => {
+      view.draw(<CloseHarness start='game' />)
+      const game = tabOf('Game')
+      act(() => {
+        game?.focus()
+      })
+      click(view.container.querySelector('[data-drop-all]'))
+      expect(view.container.querySelectorAll('button[aria-label^="Close "]')).toHaveLength(0)
+      expect(tabOf('Game')).toBe(game)
+      expect(document.activeElement).toBe(game)
+    })
+
     it('adds the close button to the copy that measures a tab', () => {
       view.draw(<CloseHarness more='More' />)
       const copies = Array.from(view.container.querySelectorAll('div[aria-hidden="true"] button'))
       expect(copies.map((copy) => copy.textContent)).toEqual(['Game', 'ship×', 'hero×', 'Packages', 'More'])
     })
 
-    it('gives no close button to a tab in the menu More', async () => {
+    it('gives no close button to a tab in the menu More', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
         const width =
           this.tagName !== 'BUTTON' ? 399

@@ -110,9 +110,9 @@ const useCloseFocus = (
 
   return (id: string) => {
     const index = items.findIndex((item) => item.id === id)
-    const target = (items[index + 1] ?? items[index - 1])?.id
+    const target = items.at(index + 1 < items.length ? index + 1 : index - 1)?.id
     closing.current = { id, target }
-    items[index]?.close?.onClose()
+    items[index].close?.onClose()
     if (id === selected && target !== undefined) {
       onSelect(target)
     }
@@ -289,7 +289,12 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
   const { rowRef, copiesRef, sizes } = useSizes(hasMore)
   const tabOf = useCallback((id: string) => refs.current.get(id), [])
   const close = useCloseFocus(items, selected, onSelect, tabOf)
-  const closable = items.some((item) => item.close !== undefined)
+  const hasClose = items.some((item) => item.close !== undefined)
+  // The structure stays after the last closable item leaves, so that React keeps the tabs and their focus.
+  const [closable, setClosable] = useState(hasClose)
+  if (hasClose && !closable) {
+    setClosable(true)
+  }
   // The tabs and the close buttons are in two groups; the order of the row puts each button after its tab.
   const orderOf = (id: string) => (closable ? { order: 2 * items.findIndex((item) => item.id === id) } : undefined)
 
