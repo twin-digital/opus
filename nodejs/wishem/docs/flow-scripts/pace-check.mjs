@@ -21,7 +21,7 @@ export const STEPS = {
 }
 
 const WEEK_BAND_POINTS = 3
-// Slots that stay open while the window pace is low.
+// Slots that stay open while the window pace is low (owner rule R-051, until 2026-12-20T01:00Z).
 const LOW_SLOTS = 2
 const WINDOW_HOURS = 2
 const HOUR = 3600 * 1000
