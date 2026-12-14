@@ -2,12 +2,19 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createChangeList } from '@thrashplay/wishem-agent/changes/change-list'
 import { AGENT_ID, agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
-import { attachProblemList, createPackages, createProblems, createStore, storeInputs } from '@thrashplay/wishem-core'
+import {
+  attachProblemList,
+  createPackages,
+  createProblems,
+  createStore,
+  storeInputs,
+  type Model,
+} from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
-import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
+import type { InputPort, PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { act, use } from 'react'
+import { act, use, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LAYOUT_KEY } from './layout-store.js'
@@ -24,7 +31,18 @@ import { stubSecrets } from './test/fake-secrets.js'
 import { flush } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
 import { imagePage, stubStorage } from './test/image-drive.js'
-import { assets, HERO, HERO_HASH, imageParts, imagePort, productModel, SHIP, stageId } from './test/image-page.js'
+import {
+  assets,
+  FLIP,
+  HERO,
+  HERO_HASH,
+  imageParts,
+  imagePort,
+  productModel,
+  SHIP,
+  stageId,
+  workbenchModel,
+} from './test/image-page.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -1738,6 +1756,78 @@ describe('the image tabs of the page', () => {
       port.set(imageParts({ product: productModel(...left) }))
     })
   }
+
+  it.each(['app bar', 'tool tab', 'stage view'])(
+    'keeps the state of a view in the %s after a port change, and runs no mount effect again',
+    async (place) => {
+      const BAR = 'ct_bar'
+      const TOOL = 'ct_tool'
+      const type = { 'app bar': BAR, 'tool tab': TOOL, 'stage view': FLIP }[place] as string
+      const mounted = vi.fn()
+      const Counter = ({ wishem }: ViewProps) => {
+        const [count, setCount] = useState(0)
+        useEffect(() => {
+          mounted()
+        }, [])
+        return (
+          <>
+            <button
+              type='button'
+              data-count=''
+              onClick={() => {
+                setCount(count + 1)
+              }}
+            >
+              {count}
+            </button>
+            <button
+              type='button'
+              data-send=''
+              onClick={() => {
+                void wishem.send('go')
+              }}
+            >
+              Go
+            </button>
+          </>
+        )
+      }
+      const views = guardViews(
+        new Map([[type, { sidecar: './A.view.json', componentType: type, props: {}, view: Counter }]]),
+      )
+      const model = workbenchModel()
+      const store: Model = {
+        ...model,
+        definitions: [...model.definitions, ...[BAR, TOOL].map((id) => ({ id, label: id, fields: [] }))],
+        entities: [
+          ...model.entities,
+          { id: 'e_bar', enabled: true, components: [comp('e_bar', BAR)] },
+          { id: 'e_tool', enabled: true, components: [comp('e_tool', TOOL)] },
+        ],
+      }
+      const second = vi.fn(() => Promise.resolve({ ok: true as const, seq: 2 }))
+      const drawWith = (port: ReturnType<typeof imagePort>, input: InputPort) => {
+        screen.draw(<Page port={port} input={input} views={views} builtInTypes={new Set([BAR])} productViews={none} />)
+      }
+      const find = (name: string) => screen.container.querySelector<HTMLElement>(`[data-${name}]`)
+      drawWith(imagePort({ store }), { submit })
+      if (place === 'stage view') {
+        await page.edit(HERO)
+        await page.click(page.rows()[1])
+      }
+      await page.click(find('count'))
+      expect(find('count')?.textContent).toBe('1')
+      expect(mounted).toHaveBeenCalledTimes(1)
+
+      submit.mockClear()
+      drawWith(imagePort({ store }), { submit: second })
+      expect(find('count')?.textContent).toBe('1')
+      expect(mounted).toHaveBeenCalledTimes(1)
+      await page.click(find('send'))
+      expect(second).toHaveBeenCalledTimes(1)
+      expect(submit).not.toHaveBeenCalled()
+    },
+  )
 
   it('gives no tool tab and no app bar view to a pipeline entity', () => {
     draw()

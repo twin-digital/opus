@@ -8,11 +8,11 @@ import {
   type ViewProps,
   type ViewTable,
 } from '@thrashplay/wishem-renderer-react'
-import { act, useEffect, useLayoutEffect, type ComponentType } from 'react'
+import { act, createElement, useEffect, useLayoutEffect, useState, type ComponentType } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { comp } from '../test/components.js'
 import { useRender } from '../test/render.js'
-import { paidViews } from './paid-views.js'
+import { PaidPortContext, paidViews } from './paid-views.js'
 
 /**
  * jsdom gives no trusted event: the test says which clicks are trusted. The disposed listeners are counted.
@@ -93,9 +93,15 @@ describe('paidViews', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
+  const drawTable = (table: ViewTable, onPort: PortReader = port, onInput: InputPort = input) => {
+    screen.draw(
+      <PaidPortContext value={onPort}>
+        <Renderer port={onPort} input={onInput} views={paidViews(table)} />
+      </PaidPortContext>,
+    )
+  }
   const draw = (componentType: string, view: ComponentType<ViewProps>) => {
-    const views = paidViews(guardViews(tableOf(componentType, view), errors), port)
-    screen.draw(<Renderer port={port} input={input} views={views} />)
+    drawTable(guardViews(tableOf(componentType, view), errors))
   }
 
   const sent = () => submit.mock.calls.map((call) => (call as unknown[])[0])
@@ -179,11 +185,70 @@ describe('paidViews', () => {
     expect(errors).toHaveBeenCalled()
   })
 
-  it('gives one view one wrapper for each port, so that a new table keeps the state of the view', () => {
+  it('gives one entry one wrapper entry, so that each table and each guard keeps the state of the view', () => {
     const table = tableOf(PAID, Buttons)
-    const first = paidViews(table, port).get(PAID)?.view
-    expect(paidViews(new Map(table), port).get(PAID)?.view).toBe(first)
-    expect(paidViews(table, { ...port }).get(PAID)?.view).not.toBe(first)
+    const first = paidViews(table).get(PAID)
+    expect(paidViews(new Map(table)).get(PAID)).toBe(first)
+    expect(guardViews(paidViews(table)).get(PAID)).toBe(guardViews(paidViews(table)).get(PAID))
+  })
+
+  /**
+   * The port of a new link: `other` sends its input, and only the script of `costly` has a secret there.
+   */
+  const relink = (costly: typeof PLAIN | typeof PAID) => {
+    const secrets = (type: string) => (type === costly ? ['fake-image'] : undefined)
+    const next = {
+      ...state,
+      code: {
+        ...code,
+        'scripts/Plain.script.json': sidecar(PLAIN, secrets(PLAIN)),
+        'scripts/Paid.script.json': sidecar(PAID, secrets(PAID)),
+      },
+    }
+    const other = vi.fn(() => Promise.resolve({ ok: true as const, seq: 2 }))
+    return { port: { read: () => next, subscribe: () => () => undefined }, input: { submit: other }, other }
+  }
+
+  /**
+   * The button calls the tools of the first draw.
+   */
+  const Kept = (props: ViewProps) => {
+    const [first] = useState(() => props.wishem)
+    return createElement(Buttons, Object.assign({}, props, { wishem: first }))
+  }
+
+  it.each([
+    ['the tools of the last draw', Buttons],
+    ['the tools that it keeps', Kept],
+  ])('checks and sends with the new port after a port change, with %s', (_name, view) => {
+    const table = guardViews(tableOf(PLAIN, view), errors)
+    drawTable(table)
+    const paid = relink(PLAIN)
+    drawTable(table, paid.port, paid.input)
+    clicks.trusted = false
+    press()
+    expect(paid.other).not.toHaveBeenCalled()
+    expect(errors).toHaveBeenCalledWith('click', expect.stringContaining('starts only from a click.'))
+    clicks.trusted = true
+    press()
+    expect(paid.other).toHaveBeenCalledTimes(1)
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('sends with no click for a script that has no secret on the new port', () => {
+    const table = guardViews(tableOf(PAID, Buttons), errors)
+    drawTable(table)
+    const free = relink(PLAIN)
+    drawTable(table, free.port, free.input)
+    clicks.trusted = false
+    press()
+    expect(free.other).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends no update/send with no click when no port is given', () => {
+    const table = guardViews(tableOf(PLAIN, inEffect(sendRun, useEffect)), errors)
+    screen.draw(<Renderer port={port} input={input} views={paidViews(table)} />)
+    expect(submit).not.toHaveBeenCalled()
   })
 
   it('removes the listener of a view that goes away', () => {

@@ -13,7 +13,7 @@ import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { ImageTabTool } from './tools/ImageTabTool.js'
-import { paidViews } from './tools/paid-views.js'
+import { PaidPortContext, paidViews } from './tools/paid-views.js'
 import { PackagesTool } from './tools/PackagesTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
@@ -551,7 +551,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     [views, model, builtInTypes, opened, product, productPaths],
   )
   // Each view gets the money check of `paidSend`.
-  const checked = useMemo(() => (port ? paidViews(views, port) : views), [views, port])
+  const checked = useMemo(() => paidViews(views), [views])
   const onTab = useCallback(
     (tab: string) => {
       setLayout({ tab })
@@ -625,56 +625,58 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     setOpen(next)
   }
   return (
-    <div ref={root} className='flex h-screen flex-col'>
-      {port && (
-        // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
-        <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
-          <PagePartsContext value={port}>
-            <Renderer port={port} input={input} views={checked} entities={bar} />
-          </PagePartsContext>
-        </div>
-      )}
-      {port && <ScriptFault port={port} input={input} />}
-      {port && <ChangeUndoTool port={port} input={input} />}
-      {port ?
-        <Content
-          port={port}
-          input={input}
-          views={checked}
-          tools={tools}
-          images={images}
-          onCloseImage={onCloseImage}
-          onEditImage={onEditImage}
-          tab={tab}
-          productViews={productViews}
-          selection={selection}
-          onSelection={setSelection}
-          open={open}
-          onOpen={onOpen}
-          layout={layout}
-          onLayout={setLayout}
-        />
-      : <main className='min-h-48 flex-1 overflow-y-auto'>
-          <ZeroState label='Workbench' message='Nothing to show yet.' />
-        </main>
-      }
-      {port && (
-        <BottomDock
-          port={port}
-          input={input}
-          selection={selection}
-          productViews={productViews}
-          viewFailures={viewFailures}
-          height={layout.dockHeight}
-          folded={layout.dockFolded}
-          onHeight={(dockHeight) => {
-            setLayout({ dockHeight })
-          }}
-          onFold={(dockFolded) => {
-            setLayout({ dockFolded })
-          }}
-        />
-      )}
-    </div>
+    <PaidPortContext value={port}>
+      <div ref={root} className='flex h-screen flex-col'>
+        {port && (
+          // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
+          <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
+            <PagePartsContext value={port}>
+              <Renderer port={port} input={input} views={checked} entities={bar} />
+            </PagePartsContext>
+          </div>
+        )}
+        {port && <ScriptFault port={port} input={input} />}
+        {port && <ChangeUndoTool port={port} input={input} />}
+        {port ?
+          <Content
+            port={port}
+            input={input}
+            views={checked}
+            tools={tools}
+            images={images}
+            onCloseImage={onCloseImage}
+            onEditImage={onEditImage}
+            tab={tab}
+            productViews={productViews}
+            selection={selection}
+            onSelection={setSelection}
+            open={open}
+            onOpen={onOpen}
+            layout={layout}
+            onLayout={setLayout}
+          />
+        : <main className='min-h-48 flex-1 overflow-y-auto'>
+            <ZeroState label='Workbench' message='Nothing to show yet.' />
+          </main>
+        }
+        {port && (
+          <BottomDock
+            port={port}
+            input={input}
+            selection={selection}
+            productViews={productViews}
+            viewFailures={viewFailures}
+            height={layout.dockHeight}
+            folded={layout.dockFolded}
+            onHeight={(dockHeight) => {
+              setLayout({ dockHeight })
+            }}
+            onFold={(dockFolded) => {
+              setLayout({ dockFolded })
+            }}
+          />
+        )}
+      </div>
+    </PaidPortContext>
   )
 }
