@@ -564,6 +564,12 @@ const start = async (productDefinitions = PRODUCT_DEFINITIONS): Promise<Harness>
     )
     expect(added.ok).toBe(true)
     await settled(asset)
+    // The storage publishes the path of the file after its write job.
+    await waitFor(
+      reader,
+      () => (reader.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined)?.[asset]?.[0],
+      WAIT,
+    )
     return { asset, hash }
   }
 
@@ -705,9 +711,6 @@ describe('readPipeline', () => {
         storeInputs('product').addAsset({ id: newId('a'), components: [{ id: newId('c'), type: SOUND, fields: {} }] }),
       )
       expect(sound.ok).toBe(true)
-      // The asset files have their paths after the write job of the storage.
-      const written = () => h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart
-      await waitFor(tester, () => (one.asset in written() && two.asset in written() ? true : undefined), WAIT)
       const result = await readPipeline(h.context, {})
       const { assets } = values(result) as { assets: Record<string, unknown>[] }
       expect(assets).toEqual([
@@ -762,9 +765,7 @@ describe('readPipeline', () => {
       const h = await start()
       const one = await h.importImage(1)
       const two = await h.importImage(2)
-      const written = () => h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart
       const tester = h.construct.hub.attach({ id: 'tester', kind: 'input' })
-      await waitFor(tester, () => (one.asset in written() ? true : undefined), WAIT)
       const shared = stage(await view(h, one.asset), 'File').component
       const own = stage(await view(h, two.asset), 'File').component
       const component = await pipelineIdOf(h, two.asset)
