@@ -9,8 +9,8 @@ Read: design.md "Context", D1, D2, "Interfaces", "Tests and fixtures"; spec `wis
 Files: `hook-rules.json`, `hook-dispatch.mjs`, `hook-dispatch.test.mjs`
 Interfaces: produces `loadRules(file)`, `selectRules(rules, input)`, `scriptPath(rule, { table, state })`, and the table.
 
-- [ ] 1.1 Write the table tests of design.md "Tests and fixtures" (Table) in `hook-dispatch.test.mjs`, and show the failing run.
-- [ ] 1.2 Add `hook-rules.json` with the eleven rows of D1, and `loadRules`, `selectRules`, and `scriptPath` in `hook-dispatch.mjs`, with a header comment of at most 3 lines. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/hook-dispatch.test.mjs`.
+- [x] 1.1 Write the table tests of design.md "Tests and fixtures" (Table) in `hook-dispatch.test.mjs`, and show the failing run.
+- [x] 1.2 Add `hook-rules.json` with the eleven rows of D1, and `loadRules`, `selectRules`, and `scriptPath` in `hook-dispatch.mjs`, with a header comment of at most 3 lines. Verify with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test --test-timeout=30000 nodejs/wishem/docs/flow-scripts/hook-dispatch.test.mjs`.
 
 ## Task 2: The classification and the merge
 
