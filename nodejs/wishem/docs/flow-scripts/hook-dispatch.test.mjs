@@ -672,20 +672,21 @@ const events = (state) =>
     .map((line) => JSON.parse(line).ev)
 
 /** Replaces the state folder and each time with one token. */
-const neutral = (state, { code, out }) => ({
-  code,
-  out: out.replaceAll(state, '<state>').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?Z/g, '<time>'),
-})
+const neutral = (state, { code, out, err }) => {
+  const plain = (text) =>
+    text.replaceAll(state, '<state>').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?Z/g, '<time>')
+  return { code, out: plain(out), err: plain(err) }
+}
 
 /** Runs the script directly and the dispatcher, each with its own state folder made by `setup`. */
-const both = (script, input, setup = () => {}) => {
+const both = (script, input, setup = () => {}, rootOf = () => scripts) => {
   const [direct, dispatched] = [undefined, undefined].map(() => {
     const state = fresh()
     setup(state)
     return state
   })
   const inputOf = typeof input === 'function' ? input : () => input
-  const a = neutral(direct, start(join(scripts, script), direct, inputOf(direct)))
+  const a = neutral(direct, start(join(rootOf(direct), script), direct, inputOf(direct)))
   const b = neutral(dispatched, start(DISPATCH, dispatched, inputOf(dispatched)))
   assert.deepEqual(b, a)
   assert.deepEqual(logged(dispatched), logged(direct))
@@ -694,6 +695,26 @@ const both = (script, input, setup = () => {}) => {
 
 // The real table has a second rule for Bash and for SubagentStop, in the state folder.
 const silentKill = (state) => put(state, 'tools/container-kill-hook.mjs', '')
+
+// Stubs of the hooks that only the state folder holds, with their input, output, and exit code.
+const STUBS = {
+  'no-subagent-compact.mjs': `import { readFileSync } from 'node:fs'
+process.exit(JSON.parse(readFileSync(0, 'utf8')).agent_id === undefined ? 0 : 2)
+`,
+  'clock-hook.mjs': 'console.log(`UTC now: ${new Date().toISOString()}. Use this time.`)\n',
+  'tools/container-kill-hook.mjs': `import { readFileSync } from 'node:fs'
+if ((JSON.parse(readFileSync(0, 'utf8')).tool_input?.command ?? '').includes('sleep infinity')) {
+  console.error('Blocked: test')
+  process.exit(2)
+}
+`,
+}
+
+/** Runs a stub of the state folder directly and through the dispatcher. */
+const bothStub = (path, input) => {
+  const stubs = (state) => Object.entries(STUBS).forEach(([file, source]) => put(state, file, source))
+  return both(path, input, stubs, (state) => state).output
+}
 
 describe('the dispatcher gives the output of each hook of the real table', () => {
   it('flow-hook refuses an Agent call', SLOW, () => {
@@ -719,7 +740,7 @@ describe('the dispatcher gives the output of each hook of the real table', () =>
   })
 
   it('bash-hook gives no output for pkill of the lead', SLOW, () => {
-    assert.deepEqual(both('bash-hook.mjs', pkill, silentKill).output, { code: 0, out: '' })
+    assert.deepEqual(both('bash-hook.mjs', pkill, silentKill).output, { code: 0, out: '', err: '' })
   })
 
   it('flow-hook records the dispatch on PostToolUse', SLOW, () => {
@@ -729,7 +750,7 @@ describe('the dispatcher gives the output of each hook of the real table', () =>
       tool_input: { subagent_type: 'fixer', description: '#5 fixer', prompt: 'Issue: #5\nFix it.' },
       tool_response: { agentId: 'abc123' },
     })
-    assert.deepEqual(output, { code: 0, out: '' })
+    assert.deepEqual(output, { code: 0, out: '', err: '' })
     assert.deepEqual(events(direct), ['dispatched'])
     assert.deepEqual(events(dispatched), ['dispatched'])
   })
@@ -743,7 +764,7 @@ describe('the dispatcher gives the output of each hook of the real table', () =>
       )
     const input = { hook_event_name: 'SubagentStop', agent_id: 'aa70fd89' }
     const { output, direct, dispatched } = both('subagent-stop-hook.mjs', input, reap)
-    assert.deepEqual(output, { code: 0, out: '' })
+    assert.deepEqual(output, { code: 0, out: '', err: '' })
     assert.deepEqual(events(direct), ['returned'])
     assert.deepEqual(events(dispatched), ['returned'])
     assert.ok(existsSync(join(dispatched, 'reap.ran')))
@@ -758,6 +779,33 @@ describe('the dispatcher gives the output of each hook of the real table', () =>
       )
     const { output } = both('lead-slot-hook.mjs', { hook_event_name: 'Stop' }, agents)
     assert.match(output.out, /"decision":"block"/)
+  })
+
+  const compact = { hook_event_name: 'PreCompact', trigger: 'auto' }
+
+  it('no-subagent-compact stops the compact of a subagent', SLOW, () => {
+    const output = bothStub('no-subagent-compact.mjs', { ...compact, agent_id: 'a1' })
+    assert.deepEqual(output, { code: 2, out: '', err: '' })
+  })
+
+  it('no-subagent-compact permits the compact of the lead', SLOW, () => {
+    assert.deepEqual(bothStub('no-subagent-compact.mjs', compact), { code: 0, out: '', err: '' })
+  })
+
+  it('clock gives its line for UserPromptSubmit', SLOW, () => {
+    const output = bothStub('clock-hook.mjs', { hook_event_name: 'UserPromptSubmit', prompt: 'hi' })
+    assert.deepEqual(output, { code: 0, out: 'UTC now: <time>. Use this time.\n', err: '' })
+  })
+
+  const bash = (command) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } })
+
+  it('container-kill blocks a command of the lead', SLOW, () => {
+    const output = bothStub('tools/container-kill-hook.mjs', bash('pkill -f "sleep infinity"'))
+    assert.deepEqual(output, { code: 2, out: '', err: 'Blocked: test\n' })
+  })
+
+  it('container-kill gives no output for ls of the lead', SLOW, () => {
+    assert.deepEqual(bothStub('tools/container-kill-hook.mjs', bash('ls')), { code: 0, out: '', err: '' })
   })
 
   it('gives the context of a stub resume hook for SessionStart after a compact', SLOW, () => {
