@@ -346,6 +346,38 @@ test('paceCheck: an unknown header gives code 2 and leaves the file as it is', a
   assert.equal(readLog(dir), 'a,b,c\n')
 })
 
+/** One run from `soft` earlier caps. Gives the step and the new soft caps of the row. */
+const capsOfRun = async (soft, { weighted = 10, week = 5.1, hard = LIMITS.caps } = {}) => {
+  const dir = stateFolder({
+    limits: { ...LIMITS, caps: hard },
+    text: `${NEW_HEADER}\n2026-12-12T04:00Z,5.0,2,30,${soft},20,20,0,low,ahead,none,\n`,
+  })
+  const { row: added } = await paceCheck({}, fakeDeps(dir, { weighted, usage: { code: 0, json: status(week) } }).deps)
+  const cells = added.split(',')
+  return `${cells[11]} ${cells[4]},${cells[5]}`
+}
+
+test('paceCheck: a low window with the week ahead raises soft caps of 0/0 to 2/2', async () => {
+  assert.equal(await capsOfRun('0,0'), 'none 2,2')
+  assert.equal(await capsOfRun('1,5'), 'none 2,5')
+})
+
+test('paceCheck: a low window keeps two slots open in each week band', async () => {
+  assert.equal(await capsOfRun('0,0', { week: 0 }), 'up 2,2')
+  assert.equal(await capsOfRun('0,0', { week: -5 }), 'up 2,2')
+  assert.equal(await capsOfRun('0,0', { week: null }), 'up 2,2')
+})
+
+test('paceCheck: two slots do not lower higher soft caps or pass the hard caps', async () => {
+  assert.equal(await capsOfRun('5,9'), 'none 5,9')
+  assert.equal(await capsOfRun('0,0', { hard: { implementers: 1, total: 4 } }), 'none 1,2')
+})
+
+test('paceCheck: a window that is not low keeps soft caps of 0/0 with the week ahead', async () => {
+  assert.equal(await capsOfRun('0,0', { weighted: 60 }), 'down 0,0')
+  assert.equal(await capsOfRun('0,0', { weighted: 90 }), 'down 0,0')
+})
+
 /** Runs the command with each path of the run in one fixture folder. */
 const runCommand = (dir, args = []) => {
   mkdirSync(join(dir, 'home', '.claude', 'projects'), { recursive: true })
