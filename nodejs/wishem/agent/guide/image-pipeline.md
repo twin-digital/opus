@@ -16,6 +16,10 @@ An **image asset** is an asset of the product with a component of an image type:
 - **out of date**: the source hash is not the hash of the last run.
 - **costs money**: the script of the stage type has a secret.
 
+## The page
+
+The designer opens an image asset with `Edit image` (or a double click) and gets a tab of the asset. The tab has the list `Stages`, with the row `Result` for the pipeline component. The menu `Add step` adds a stage. The check box `<name> on` turns a stage off. The buttons `Move <name> up`, `Move <name> down`, and `Remove <name>` change the list. The panel of the stage type `File` has the button `Choose a file...`. The row `Result` has `Width`, `Height`, `Blank color`, and `Use` for each input. A stage that costs money has its run button, and `Keep the output` when it is out of date and has an output. The menu `Add image` has `Add image from file...` and `New image asset...`. Use these names when you tell the designer where a control is.
+
 ## The types of Wishem
 
 - The stage type `File`: its output is the picture of its setting `file`. It does not use its input.

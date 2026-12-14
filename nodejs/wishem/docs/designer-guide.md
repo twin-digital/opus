@@ -161,6 +161,7 @@ The app bar is above the main area. The left column has tabs, and the run area i
 
 - The tab `Game` holds the product panel and the component type panel.
 - Each tool of the workbench has one tab. A new tool selects its tab.
+- Each open image asset has a tab, after the tabs of the tools (see "The image tab").
 - The tab `Packages` holds the panel `Packages`, and the tab `Settings` holds the panel `Settings`.
 - When the tabs do not fit, the button `More` lists the other tools.
 
@@ -334,6 +335,8 @@ You add PNG, JPEG, and WebP files to your product with an import. Use one of the
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Open the menu `Add image` in the assets section, select `Add image from file...`, and select the files.
 
+To make an image with no file, open the menu `Add image` and select `New image asset...`. A dialog opens with the field `Name` and the fields `Width` and `Height` in pixels. Each field is optional. Give the two size fields together, each from 1 to 1024. With no size, the picture has 32 by 32 pixels. Press `Create`. The workbench makes the asset with a pipeline that has no stage, so its picture is magenta, and opens its image tab. Press `Cancel` or Escape to close the dialog with no asset.
+
 An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
 ```
@@ -344,7 +347,7 @@ When the `bytes` fields of your product do not accept the media type of a file, 
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
-Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
+Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset. For an image of your product, the button `Edit image` below the header opens the image tab of the asset. A double click on the asset in the assets section does the same.
 
 The pixel view below the header draws each pixel of the picture, with numbers for the columns and the rows. The numbers start at 0. They are the same as `x` and `y`. When the pixels show large, each column and row has a number. When they show small, only each 4th or 8th one has a number, and also the first and the last one. A 4th or 8th one that is too near the last one has no number. The pixel view shows images up to 64 × 64 pixels.
 
@@ -371,13 +374,49 @@ Each image of your product has a **pipeline**, which the workbench makes and kee
 
 The size of an image is a setting of its pipeline. The workbench writes it into the fields `width` and `height` of the image component, The workbench does not read these two fields. When you change them by hand, the next run of the pipeline component writes the size of the pipeline into them again. A new project has the two fields in the type `Image`. With a size, the pipeline crops a larger picture and pads a smaller picture with transparent pixels, each about its centre. It does not scale a picture. With no size, the picture keeps its size. With no picture from a stage, the pipeline gives a blank picture, which is magenta when you give no other color. A product whose image type has no field `width` and `height` has no pipelines.
 
-Ask the agent to read or change a pipeline. It can add a stage, change its settings, move it, turn it off, and remove it. It can set the size, the blank color, and the picture that the pipeline takes. It can run a stage, stop it, select the pictures that it gives, and keep its output. The page has no control for a pipeline.
+You change a pipeline in the image tab of the asset (see "The image tab"), or you ask the agent. The agent can add a stage, change its settings, move it, turn it off, and remove it. It can set the size, the blank color, and the picture that the pipeline takes. It can run a stage, stop it, select the pictures that it gives, and keep its output.
 
-A stage that is out of date runs by itself when it costs no money. A stage is out of date after a change of its settings, of its input, or of the code of its stage type. A stage **costs money** when its script declares a secret. Such a stage never runs by itself. Before the agent runs it, the turn of the wish shows the request `Run <stage> of <file>?` with the text `This stage costs money.` and the price, when the stage type gives one. Select `Allow` or `Deny`. The request expires after 10 minutes with no answer. An approval applies only to the run of its question. When the stage changes while the request waits, the agent asks again.
+A stage that is out of date runs by itself when it costs no money. A stage is out of date after a change of its settings, of its input, or of the code of its stage type. A stage **costs money** when its script declares a secret. Such a stage never runs by itself. You start it with its run button in the image tab. Before the agent runs it, the turn of the wish shows the request `Run <stage> of <file>?` with the text `This stage costs money.` and the price, when the stage type gives one. Select `Allow` or `Deny`. The request expires after 10 minutes with no answer. An approval applies only to the run of its question. When the stage changes while the request waits, the agent asks again.
 
 When you save a new picture over an asset file, the workbench does one of two things. A pipeline with exactly one stage, of the type `File`, takes your picture, and the result is your picture, cropped or padded to the size. Each other pipeline writes its own result over your file again, and the terminal shows `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`.
 
 A pipeline needs a product and workbench scripts. A start with no script of the workbench runs no pipeline.
+
+### The image tab
+
+The image tab shows one image asset and its pipeline. Press `Edit image` or double click the asset to open the tab. The tab has the name of the asset. Press `Close <name>` beside the tab, or press `Delete` on the tab, to close it. A tab also closes when its asset leaves the product. A reload of the page keeps the open image tabs and the selected stage of each tab.
+
+The head of the tab shows the picture, the name, the short ID, the media type, the size, and the number of uses. Press `Enlarged view` to see each pixel.
+
+The list `Stages` shows each stage in its order, then the row `Result`. A row shows the name of the stage, its type, the number of its pictures, and a badge: `Working`, `Failed`, `Out of date`, or `Off`. Use the arrow keys or click a row to select it. The panel of the selected row is beside the list. In a narrow column, the panel is below the list.
+
+- `Add step` adds a stage as the last stage.
+- The check box `<name> on` turns a stage on and off.
+- `Move <name> up` and `Move <name> down` move a stage.
+- `Remove <name>` removes a stage.
+
+The row `Result` has none of these controls.
+
+#### The panel of a stage
+
+The panel shows these parts:
+
+- The field `Name`, the type of the stage, and `costs money` for a stage that costs money.
+- The run controls. `Stop` ends a run that works. The run button shows for a stage that costs money, after a run that failed or stopped, and for a stage with a problem. The button of a stage that costs money has the name of its action, and the price when the stage type gives one, for example `Generate · about $0.02`.
+- The button `Keep the output`, for a stage that costs money, is out of date, and has an output. It keeps the pictures of the stage and runs nothing. The stage is then not out of date.
+- The view of the stage type. A stage type with no view shows one row for each setting. The stage type `File` shows the picture of its file and the button `Choose a file...`, which takes a PNG, JPEG, or WebP file.
+- The pictures of all runs, the newest first. The check box `In the output` puts a picture in the output of the stage.
+
+A view of a stage type can start a run that costs money only from a click.
+
+#### The row Result
+
+The panel of the row `Result` shows these parts:
+
+- The fields `Width` and `Height` in pixels, from 1 to 1024. Press Enter to set the size. Clear the two fields to remove the size.
+- The field `Blank color`, in the form `#rrggbb`. It is the color of the picture when no stage gives a picture.
+- `Input`: each picture of the last stage. The text `Result` marks the picture that the pipeline takes. Press `Use` to take a different picture.
+- The pictures of the result.
 
 ## Where each part of your product goes
 
