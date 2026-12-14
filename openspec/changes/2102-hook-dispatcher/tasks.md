@@ -21,6 +21,7 @@ Interfaces: produces `classify(result)` and `mergeResults(event, items)`, which 
 
 - [x] 2.1 Write the merge tests of design.md "Tests and fixtures" (Merge), and show the failing run.
 - [x] 2.2 Add `classify` and `mergeResults` (D3). Verify with the command of 1.2.
+- [x] 2.3 (ruling R1 of #2102) In `fault()`, take the first line of standard error that matches `^\w*Error\b`, else the first line (D4). Add the tests of design.md "Tests and fixtures" (Merge, the line of a fault), show the failing run, then verify with the command of 1.2.
 
 ## Task 3: The dispatcher process and the record of a fault
 

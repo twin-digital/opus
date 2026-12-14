@@ -183,6 +183,25 @@ describe('classify', () => {
     assert.equal(message({ code: 1, stderr: '\nlater' }), 'exit 1')
   })
 
+  it('gives the error line of a thrown error', () => {
+    const stderr = [
+      'file:///x/container-kill-hook.mjs:1',
+      'throw new TypeError("x is not a function")',
+      '^',
+      '',
+      'TypeError: x is not a function',
+      '    at file:///x/container-kill-hook.mjs:1:7',
+      '',
+      'Node.js v26.13.1',
+      '',
+    ].join('\n')
+    assert.equal(message({ code: 1, stderr }), 'exit 1: TypeError: x is not a function')
+  })
+
+  it('gives the first line when no line is an error line', () => {
+    assert.equal(message({ code: 1, stderr: 'boom\nmore' }), 'exit 1: boom')
+  })
+
   it('gives a fault for a signal', () => {
     assert.equal(message({ code: null, signal: 'SIGKILL' }), 'signal SIGKILL')
   })

@@ -99,7 +99,8 @@ const faultCause = ({ rule, code, signal, timedOut, error }) => {
 }
 
 const fault = (result, cause) => {
-  const line = result.stderr.split('\n')[0].trimEnd()
+  const lines = result.stderr.split('\n')
+  const line = (lines.find((l) => /^\w*Error\b/.test(l)) ?? lines[0]).trimEnd()
   const message = (line ? `${cause}: ${line}` : cause).slice(0, MAX_MESSAGE)
   return { kind: 'fault', result, message }
 }
