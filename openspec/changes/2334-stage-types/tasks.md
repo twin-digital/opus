@@ -8,8 +8,8 @@ Files: `scripts`: `src/script-types.ts`, `src/script-types.test.ts`, `README.md`
 
 Interfaces: produces the type `Settings` of `<Name>.script.gen.ts` for Tasks 2 and 4.
 
-- [ ] 1.1 In `src/script-types.test.ts`, write the tests of the two scenarios and of a script with no key `stage`. Show the failing run. Then write the type in the generator. Verify that each test passes.
-- [ ] 1.2 Change the README. Add the changeset (minor of `@thrashplay/wishem-scripts`). Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-scripts`, each in a slot.
+- [x] 1.1 In `src/script-types.test.ts`, write the tests of the two scenarios and of a script with no key `stage`. Show the failing run. Then write the type in the generator. Verify that each test passes.
+- [x] 1.2 Change the README. Add the changeset (minor of `@thrashplay/wishem-scripts`). Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-scripts`, each in a slot.
 
 ## Task 2: The tool addStageType and the sidecar argument
 
