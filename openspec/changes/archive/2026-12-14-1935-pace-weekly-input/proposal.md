@@ -15,7 +15,7 @@ The lead agent sets the soft caps from the units of the last 2 hours only. The w
   - It reads the units of the window (default 2 hours) from `token-log.mjs`.
   - It reads the weekly pace (points against an even use of the week) from `usage-report.mjs status`.
   - It gives one step (`down`, `none`, or `up`) from a table of the two inputs. A missing or old weekly report makes the step use the window pace only.
-  - It moves each soft cap by the step, from 1 to the hard cap.
+  - It moves each soft cap by the step, from 0 to the hard cap.
   - It appends one row to `<state>/pace-log.csv` with both inputs, the two bands, and the step. It moves a file with the earlier header to the new header, and keeps each earlier row.
 - New values of `pace` in `control/limits.json`: `weekBandPoints` (default 3) and `windowHours` (default 2).
 - The flow text (`flow/limits.md` "Hard caps and soft caps") gives the table of the steps and tells the lead agent to run the script. `flow/tokens.md`, `flow/scripts.md`, and `flow/concierge.md` name the script.
