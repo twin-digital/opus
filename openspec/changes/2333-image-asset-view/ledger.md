@@ -35,9 +35,10 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Task 4: complete (commits c6c1732d4..df86e6092, review clean after one fix round). Not run: the Playwright axe test (4.4), and the look at the dependency view in each theme (4.5, no SVG renderer). The five-runs rule does not apply (jsdom).
 - Ruling: after a close of the last image tab, the focus goes to `Packages` — the spec says "the tab at its place" — small change if wrong.
 - Task 5: steps 5.1 to 5.4 done (commits a5e0a5600..93b1f1834); T5-I1 and T5-I2 fixed and re-reviewed. Not run: the Playwright axe test and the changed Playwright specs.
+- Ruling: R1 — four MODIFIED requirements in three delta specs name `Add image`, so no main requirement names `Import images` after the archive (ruling agent) — a delta to change if wrong.
+- Ruling: R2 — components that run an action get the plain prop `state: PipelineState | undefined` (ruling agent) — a prop to change if wrong.
+- Ruling: R3 — the row controls are not children of the `listbox` `Stages` (ruling agent) — markup change if wrong.
+- Ruling: R4 — after a close of the last image tab, the focus goes to `Packages` (ruling agent) — small change if wrong.
+- Task 5: complete (commits a5e0a5600..6f2908465, T5-I3 fixed and re-reviewed). T5-M5: change 1448-import-audio-assets modifies the same requirements with `Import files`.
 
-## Stop
-
-T5-I3 (specification): the delta specs do not modify the main requirements that name `Import images` (`design-system/component-catalog` lines 1191 and 1618, `workbench/product-panel` 914-915, `workbench/import` 257). The correction changes the delta specs. It needs a ruling.
-
-Next: the ruling of T5-I3, then Task 6.
+Next: merge origin/main (#2332 is squash-merged), then Task 6.
