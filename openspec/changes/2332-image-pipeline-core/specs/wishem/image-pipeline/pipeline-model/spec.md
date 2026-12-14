@@ -54,7 +54,7 @@ A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of 
 
 ### Requirement: A stage is a component with the standard fields
 
-`readPipeline` SHALL skip an item of `stages` whose component type has no standard field of the correct type, with the problem `The stage type <label> has no field "<name>" of the type <type>.` A component whose type has each standard field SHALL be a stage, also when the sidecar of its script has no key `stage`.
+`readPipeline` SHALL skip an item of `stages` whose component type has no standard field of the correct type, with the problem `The stage type <label> has no field "<name>" of the type <type>.` A component whose type has each standard field SHALL be a stage, also when the sidecar of its script has no key `stage`. `readPipeline` SHALL skip an item whose component type has no script, with the problem `The stage type <label> has no script.`
 
 #### Scenario: A type with a missing field
 
@@ -65,6 +65,11 @@ A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of 
 
 - **WHEN** `stages` names a component whose type has the nine standard fields and a script with no key `stage`
 - **THEN** `readPipeline` gives the component as a stage
+
+#### Scenario: A type with no script
+
+- **WHEN** `stages` names a component whose type has the nine standard fields and no script
+- **THEN** `readPipeline` gives no stage for the item, and the problem `The stage type <label> has no script.`
 
 ### Requirement: Each stage type has the standard fields
 

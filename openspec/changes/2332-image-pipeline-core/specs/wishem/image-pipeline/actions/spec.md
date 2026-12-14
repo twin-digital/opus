@@ -149,7 +149,7 @@ Each action of `@thrashplay/wishem-image-pipeline` SHALL be a function of the st
 
 ### Requirement: The refusals of the actions of the stages
 
-The actions SHALL refuse a position that is not from 0 to the number of the stages, a type that is not a stage type, the type `Pipeline`, a name that a different stage has, the name `Result`, an empty name, and a setting that is not a setting of the type. A standard field and a field of state SHALL NOT be a setting.
+The actions SHALL refuse a position that is not from 0 to the number of the stages, a type that is not a stage type, the type `Pipeline`, a name that a different stage has, the name `Result`, an empty name (a name that holds only white space is empty), and a setting that is not a setting of the type. A standard field and a field of state SHALL NOT be a setting.
 
 #### Scenario: A position that is not valid
 
@@ -161,10 +161,20 @@ The actions SHALL refuse a position that is not from 0 to the number of the stag
 - **WHEN** a caller runs `addStage` with the type `Pipeline`
 - **THEN** the plan is the problem `Pipeline is not a stage type.`
 
+#### Scenario: A type with no key stage
+
+- **WHEN** a caller runs `addStage` with a type whose script sidecar has no key `stage`
+- **THEN** the plan is the problem `"<type ID>" is not a stage type.`
+
 #### Scenario: The name Result
 
 - **WHEN** a caller runs `setStage` with the name `Result`
 - **THEN** the plan is the problem `The name Result is the name of the result of the pipeline.`
+
+#### Scenario: An empty name
+
+- **WHEN** a caller runs `setStage` with the name `''` or `'   '`
+- **THEN** the plan is the problem `The name of a stage is empty.`
 
 #### Scenario: A setting that the type does not have
 

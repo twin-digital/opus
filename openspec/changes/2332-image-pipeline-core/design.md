@@ -48,7 +48,9 @@ A pipeline is one component of the component type `Pipeline`, on an entity of th
 
 `readPipeline` reads `stages` in order and keeps an item only when each rule holds. The actions refuse a change that would break a rule. An item is not a stage, with a problem of the pipeline (spec `pipeline-model`), when its ID names a component of the product, a pipeline component (also this pipeline), a stage of a pipeline before this one in the order of the model, or a component whose type has no standard field or one of a wrong type. An item that is gone or disabled is skipped with no problem.
 
-The key `stage` of a sidecar does not decide the membership: a component of a type with no key `stage` is a stage when the list holds it and its type has the standard fields. Its key reads as `{}`.
+`<file>` of the problem of a stage in two pipelines is the first path of the asset of the earlier pipeline in `files`, or the asset ID when the asset has no path.
+
+The key `stage` of a sidecar does not decide the membership: a component of a type with no key `stage` is a stage when the list holds it and its type has the standard fields. Its key reads as `{}`. `stageTypesOf` gives such a type with `offered: false`, and `addStage` refuses it. A component whose type has the standard fields and no script is not a stage: its type has no prop map and no code hash.
 
 ### D2. The key stage of a script sidecar
 
@@ -56,7 +58,7 @@ The key `stage` of a sidecar does not decide the membership: a component of a ty
 { "componentType": "ct_…", "props": { … }, "secrets": ["pixellab"], "stage": { "state": ["pushed"], "cost": 0.02, "action": "Generate" } }
 ```
 
-A **stage type** is a component type of the workbench with the standard fields (D3) whose script sidecar has the key `stage`. `Add step` and `addStage` offer the stage types. The label of the component type is the label of the stage type. The key holds:
+A **stage type** is a component type of the workbench with the standard fields (D3) whose script sidecar has the key `stage`. `Add step` and `addStage` offer the stage types. Each list of stage types for a person or for the agent shows only the types with `offered: true`. The label of the component type is the label of the stage type. The key holds:
 
 - `state`: the prop names that hold state and that are not settings (D4). `each: true`: the stage works on each picture alone (D14).
 - `cost`: the price of one run in US dollars, a number (owner, 2026-12-14), for the run button and for the question of the agent. It does not decide if the stage costs money.
@@ -293,20 +295,24 @@ export interface StageType {
   /** The script has one secret or more. */
   readonly cost: boolean
   readonly code: string
+  /** The sidecar has the key `stage`: `Add step` and `addStage` offer the type (D2). With no key, `stage` is `{}`. */
+  readonly offered: boolean
 }
 
-/** The stage types, and the type `Pipeline`, of a record of the files of a scripts folder. */
+/** The type of each script of a record of the files of a scripts folder whose type has a definition, with `offered` for a stage type (D2), and the type `Pipeline`. */
 export const stageTypesOf: (
   files: Readonly<Record<string, string>>,
   definitions: readonly ComponentTypeDefinition[],
   builtIn: boolean,
 ) => readonly StageType[]
 
-/** `tasks` is the part `tasks`. */
+/** `tasks` is the part `tasks`. `digest` is `digest` of the part `update`. `files` is the part `product-asset-files`. */
 export interface PipelineState {
   readonly product: Model
   readonly workbench: Model
   readonly tasks: unknown
+  readonly digest: string
+  readonly files: AssetFilesPart
   readonly stageTypes: readonly StageType[]
 }
 
