@@ -19,6 +19,7 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
 - Task 4: complete (commits 939a1e5..d66e4ca, review clean after fix round 1, T4-M1 and T4-M6 deferred)
   - The whole `test` of `workbench-app` exits 124 at the 140 s limit: not complete. Its new and changed test files pass.
 - Ruling: design step 6 and the undo scenario corrected (gate ruling R1)
+- Ruling: test guide steps 4 to 6 replaced with program checks (gate ruling 2 R1)
 
 ## For the lead agent
 
