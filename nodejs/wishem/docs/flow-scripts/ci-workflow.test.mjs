@@ -158,6 +158,14 @@ test('the scheduled workflow skips a passed commit and files a bug for a failed 
   assert.match(job('report', text), /ui-sweep\.mjs ci-report/)
 })
 
+test('the report job of the scheduled workflow runs after a failed or cancelled part', () => {
+  const condition = /^ {4}if: (.*)$/m.exec(job('report', SWEEP()))?.[1]
+  assert.equal(
+    condition,
+    "${{ always() && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}",
+  )
+})
+
 test('the full run has the parts style-guide, workbench-a, workbench-b, and other, with no affected filter', () => {
   const text = job('ui-part', SWEEP())
   assert.deepEqual([...matrix(text).keys()], ['style-guide', 'workbench-a', 'workbench-b', 'other'])

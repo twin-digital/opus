@@ -85,6 +85,12 @@ test('run stops at the first command that fails and gives its exit code', () => 
   assert.equal(made.calls.length, 1)
 })
 
+test('run of a node --test package gives the exit code of a failed test step', () => {
+  const made = world([])
+  made.io.exec = (command) => (command.includes('build') ? 0 : 3)
+  assert.equal(main(['run', '@thrashplay/wishem-bench', 'tests/frame-case.ui.test.ts'], made.io), 3)
+})
+
 test('a usage error gives exit code 2', () => {
   assert.equal(main(['run', PIXI], world([]).io), 2)
   assert.equal(main(['matrix'], world([]).io), 2)
