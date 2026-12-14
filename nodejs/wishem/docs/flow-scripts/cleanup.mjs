@@ -161,14 +161,17 @@ const worktreeRemove = (root, path, pr, ...flags) => {
     .slice(0, 200)
 }
 
-/** Returns true when no report is left to copy or the copy to the state folder passed. */
+/** Returns true when no report is left to copy or the copy to the state folder lost no report. */
 const copyReports = (path) => {
   if (!existsSync(join(path, '.superpowers'))) return true
   // A copy must not make a new state folder.
   if (!existsSync(STATE_DIR)) return false
   const name = basename(path)
   const dest = join(STATE_DIR, 'reports', /\d+/.exec(name)[0], name)
-  return attempt(() => agentReturn([path, dest]).code === 0, false)
+  return attempt(() => {
+    const { code, lost } = agentReturn([path, dest])
+    return code === 0 && lost === 0
+  }, false)
 }
 
 // The check comes first, so that a worktree that stays gets no copy.
@@ -177,6 +180,13 @@ const removal = (root, path, pr, remove) => {
   if (refusal !== undefined || !remove) return refusal
   return copyReports(path) ? worktreeRemove(root, path, pr) : 'the copy of its reports failed'
 }
+
+/** Returns the numbers of the issues with a running agent, or undefined when `work/state.json` cannot be read. */
+const runningIssues = () =>
+  attempt(() => {
+    const { current } = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8'))
+    return new Set(current.filter(({ agents }) => agents.length > 0).map(({ number }) => number))
+  }, undefined)
 
 /**
  * Returns `{ path, pr, keep }` for each linked worktree. With `remove`, it removes each worktree with no `keep`.
@@ -187,6 +197,7 @@ const sweepWorktrees = ({ cwd, processes, remove }) => {
   const here = realpathSync(cwd)
   const folder = join(root, '.claude', 'worktrees')
   const blocks = git(root, 'worktree', 'list', '--porcelain').split('\n\n').slice(1)
+  const running = runningIssues()
   return blocks.map((block) => {
     const lines = block.split('\n')
     const path = lines[0].slice('worktree '.length)
@@ -202,6 +213,8 @@ const sweepWorktrees = ({ cwd, processes, remove }) => {
         lines.some((line) => line === 'locked' || line.startsWith('locked ')) ? 'it is locked'
         : here === path || here.startsWith(`${path}${sep}`) ? 'it is the worktree of the current directory'
         : user ? `in use by process ${user.pid}`
+        : running === undefined && existsSync(join(path, '.superpowers')) ? 'work/state.json cannot be read'
+        : running?.has(Number(/\d+/.exec(basename(path))[0])) ? 'its issue has a running agent'
         : !headInPull(root, git(path, 'rev-parse', 'HEAD'), pr) ? 'its head is not in the pull request'
         : removal(root, path, pr.number, remove)
       return { path, pr: pr.number, keep: reason }

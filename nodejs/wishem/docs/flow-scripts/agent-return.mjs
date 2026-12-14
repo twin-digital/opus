@@ -33,22 +33,27 @@ const MAX_BYTES = 1024 * 1024
 const SKIPPED_FOLDERS = new Set(['ci', 'quiet', 'node_modules'])
 const isSkippedFolder = (name) => SKIPPED_FOLDERS.has(name) || name.startsWith('triage-test-')
 
-// Returns the files to copy and the number of files left out. A symbolic link is never followed.
+// `lost` counts the files left out that are not in a skipped folder. A symbolic link is never followed.
 const reportFiles = (folder) => {
   const found = []
   let leftOut = 0
+  let lost = 0
+  const leave = (skipping) => {
+    leftOut += 1
+    if (!skipping) lost += 1
+  }
   const walk = (dir, skipping) => {
     for (const name of readdirSync(dir).toSorted()) {
       const full = join(dir, name)
       const stat = lstatSync(full)
-      if (stat.isSymbolicLink()) leftOut += 1
+      if (stat.isSymbolicLink()) leave(skipping)
       else if (stat.isDirectory()) walk(full, skipping || isSkippedFolder(name))
-      else if (!stat.isFile() || skipping || stat.size > MAX_BYTES) leftOut += 1
+      else if (!stat.isFile() || skipping || stat.size > MAX_BYTES) leave(skipping)
       else found.push(full)
     }
   }
   walk(folder, false)
-  return { files: found, leftOut }
+  return { files: found, leftOut, lost }
 }
 
 // Returns the path of the new copy, or undefined when the destination has the same content already.
@@ -69,7 +74,7 @@ const copy = (source, target) => {
   return target
 }
 
-/** Returns `{ output, code }`. */
+/** Returns `{ output, code }`, and `lost` (see `reportFiles`) after a copy. */
 export const agentReturn = (argv) => {
   if (argv.length !== 2) return { output: USAGE, code: 2 }
   const worktree = resolve(argv[0])
@@ -88,7 +93,7 @@ export const agentReturn = (argv) => {
     return { output: `agent-return: ${dest} is inside the worktree`, code: 1 }
   }
   mkdirSync(dest, { recursive: true })
-  const { files, leftOut } = reportFiles(folder)
+  const { files, leftOut, lost } = reportFiles(folder)
   const copied = files
     .map((file) => copyOne(file, join(dest, dirname(relative(folder, file)))))
     .filter((path) => path !== undefined)
@@ -106,7 +111,7 @@ export const agentReturn = (argv) => {
   }
   const leftLine = `left out ${leftOut} file(s), copied ${copied.length} file(s)`
   const statusLines = cap(status.length === 0 ? ['git status: clean'] : status, MAX_LINES - copiedLines.length - 1)
-  return { output: [...copiedLines, leftLine, ...statusLines].join('\n'), code: 0 }
+  return { output: [...copiedLines, leftLine, ...statusLines].join('\n'), code: 0, lost }
 }
 
 if (isMain(import.meta.url)) {

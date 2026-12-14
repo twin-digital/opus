@@ -227,7 +227,9 @@ const cli = ({ base, root }, gh, args = [], env = {}) => {
   mkdirSync(tmp, { recursive: true })
   mkdirSync(proc, { recursive: true })
   const state = join(base, 'state')
-  mkdirSync(state, { recursive: true })
+  mkdirSync(join(state, 'work'), { recursive: true })
+  const snapshot = join(state, 'work', 'state.json')
+  if (!existsSync(snapshot)) writeFileSync(snapshot, JSON.stringify({ current: [] }))
   return spawnSync(process.execPath, [script, ...args], {
     cwd: root,
     encoding: 'utf8',
@@ -323,9 +325,75 @@ test('keeps a worktree with reports when the state folder does not exist', { tim
 
   const removed = cli(repo, gh, ['--remove'], { WISHEM_STATE_DIR: state })
   assert.equal(removed.status, 0, removed.stdout + removed.stderr)
-  assert.match(removed.stdout, /^keep 1 worktree: the copy of its reports failed$/m)
+  assert.match(removed.stdout, /^keep 1 worktree: work\/state\.json cannot be read$/m)
   assert.ok(existsSync(trees['11-nostate'].path))
   assert.ok(!existsSync(state))
+})
+
+const mergedRepo = (names) => {
+  const repo = makeRepo(names)
+  const pulls = names.map((name, index) => [name, { number: index + 1, head: repo.trees[name].head }])
+  return { repo, gh: fakeGh(Object.fromEntries(pulls)) }
+}
+
+test(
+  'keeps a worktree with a file that the copy leaves out, unless it is in a disposable folder',
+  { timeout: 120_000 },
+  () => {
+    const { repo, gh } = mergedRepo(['11-big', '12-link', '13-disposable'])
+    const { trees } = repo
+    for (const tree of Object.values(trees)) withReport(tree)
+    const big = 'x'.repeat(2 * 1024 * 1024)
+    writeFileSync(join(trees['11-big'].path, '.superpowers', 'big.log'), big)
+    symlinkSync('report.txt', join(trees['12-link'].path, '.superpowers', 'sdd', 'link'))
+    for (const folder of ['triage-test-a', 'ci', 'quiet', 'node_modules']) {
+      mkdirSync(join(trees['13-disposable'].path, '.superpowers', folder))
+      writeFileSync(join(trees['13-disposable'].path, '.superpowers', folder, 'big.log'), big)
+    }
+
+    const removed = cli(repo, gh, ['--remove'])
+    assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+    assert.match(removed.stdout, /^removed 1 worktree: #3$/m)
+    assert.match(removed.stdout, /^keep 2 worktrees: the copy of its reports failed$/m)
+    assert.ok(existsSync(join(trees['11-big'].path, '.superpowers', 'big.log')))
+    assert.ok(existsSync(trees['12-link'].path))
+    assert.ok(!existsSync(trees['13-disposable'].path))
+  },
+)
+
+test('keeps a worktree whose issue has a running agent in work/state.json', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-running', 'fix-12-idle'])
+  const { trees } = repo
+  const work = join(repo.base, 'state', 'work')
+  mkdirSync(work, { recursive: true })
+  const current = [
+    { number: 11, agents: [{ name: 'flow-review' }] },
+    { number: 12, agents: [] },
+  ]
+  writeFileSync(join(work, 'state.json'), JSON.stringify({ current }))
+
+  const listed = cli(repo, gh)
+  assert.match(listed.stdout, /^would remove 1 worktree: #2$/m)
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^keep 1 worktree: its issue has a running agent$/m)
+  assert.ok(existsSync(trees['11-running'].path))
+  assert.ok(!existsSync(trees['fix-12-idle'].path))
+})
+
+test('a work/state.json that cannot be read keeps each worktree with reports', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-reports', '12-bare'])
+  const { trees } = repo
+  withReport(trees['11-reports'])
+  const work = join(repo.base, 'state', 'work')
+  mkdirSync(work, { recursive: true })
+  writeFileSync(join(work, 'state.json'), '{')
+
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^removed 1 worktree: #2$/m)
+  assert.match(removed.stdout, /^keep 1 worktree: work\/state\.json cannot be read$/m)
+  assert.ok(existsSync(trees['11-reports'].path))
 })
 
 test('keeps a worktree that a process or the current directory uses, and a locked one', { timeout: 120_000 }, () => {
