@@ -120,7 +120,9 @@ export interface WorkbenchTabs {
 
 // src/components/ImageTabPanel.tsx
 export interface ImageTabPanelProps {
-  pipeline: PipelineView
+  /** With no value, the asset has no pipeline yet. */
+  pipeline: PipelineView | undefined
+  state: PipelineState | undefined
   stageTypes: readonly StageType[]
   /** The component ID of the selected stage. */
   selected: Id | undefined
@@ -292,9 +294,9 @@ Below 720 pixels of width of the column, the list of the stages is above the pan
 
 ### Keyboard and focus
 
-- An image tab is a tab of the tab list `Workbench`: the arrows move between the tabs. `Delete` on an image tab closes it, and its button `Close <name>` is the next stop of Tab. After a close, the focus goes to the tab at its place, or to `Game`.
+- An image tab is a tab of the tab list `Workbench`: the arrows move between the tabs. `Delete` on an image tab closes it, and its button `Close <name>` is the next stop of Tab. After a close, the focus goes to the tab at its place: the next image tab, or `Packages` after the last image tab.
 - `Edit image` moves the focus to the new tab.
-- The list of the stages is a `listbox` with the name `Stages`. The row `Result` is its last option. Arrow up and arrow down move the selection. The controls of a row are buttons with the names `Move <name> up`, `Move <name> down`, `Remove <name>`, and the check box `<name> on`.
+- The list of the stages is a `listbox` with the name `Stages`. The row `Result` is its last option. Arrow up and arrow down move the selection. The controls of a row are buttons with the names `Move <name> up`, `Move <name> down`, `Remove <name>`, and the check box `<name> on`. The controls of a row are not in the option: each enabled control is a stop of Tab after the list.
 - After a removal, the focus goes to the row that takes its place, or to `Add step`. After a move, the focus stays on the same button of the moved row, or on the other move button when it is disabled.
 - `Add step` and `Add image` are menu buttons of the toolkit. The dialog holds the focus, Escape closes it, and the focus goes back to `Add image`.
 - A new state of a stage (`Working`, `Failed`, `Out of date`) is said by a `status` region one time.

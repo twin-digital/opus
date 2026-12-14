@@ -24,6 +24,40 @@ The assets section SHALL have a menu button `Add image` with the items `Add imag
 - **WHEN** the designer imports `ring.png`, selects the new asset, and presses `Edit image`
 - **THEN** the image tab shows a pipeline with one file stage and the row `Result`
 
+### Requirement: The results of an import
+
+The assets section SHALL show a result for each file of the current import: `Waiting`, `Importing`, `Imported`, or the reason of the failure. A failed file SHALL NOT stop the files after it. A result of a refused `product/add-asset` SHALL say that the asset is not added and SHALL give the reason of the store. The results SHALL stay until the designer presses `Clear results` or starts an import with no file that waits or runs. After `Clear results`, the focus SHALL be on `Add image`.
+
+#### Scenario: A refused add-asset
+
+- **WHEN** the store refuses the `product/add-asset` input
+- **THEN** the result shows `The asset is not added.` and the problem, the model has no new asset, `assets/` has no new file, and the blob and the entry of `product-bytes` stay
+
+#### Scenario: A rewind between the upload and the asset
+
+- **WHEN** a rewind removes the entry of the hash before the page sends `product/add-asset`
+- **THEN** the store refuses the input, the result shows `The asset is not added.` and the problem, and a new drop of the file imports it
+
+#### Scenario: A second try
+
+- **WHEN** the designer drops the file again after that refusal
+- **THEN** the route gives the same hash, the hub records no second `product-bytes/add`, and the page sends a new `product/add-asset`
+
+#### Scenario: The hub stops after the upload
+
+- **WHEN** the link ends before the answer to `product/add-asset`
+- **THEN** the result shows `The connection ended before an answer. Look at the assets after it connects.`
+
+#### Scenario: The connection fails in the upload
+
+- **WHEN** the workbench process ends while a file uploads
+- **THEN** the result shows `The connection to the workbench ended. Try again.`, and the page continues to try its link
+
+#### Scenario: A name with markup
+
+- **WHEN** the name of the file is `<img src=x onerror=alert(1)>.png`
+- **THEN** the result shows the name as text
+
 ## ADDED Requirements
 
 ### Requirement: The dialog New image asset
