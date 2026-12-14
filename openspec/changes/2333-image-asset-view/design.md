@@ -306,7 +306,7 @@ Below 720 pixels of width of the column, the list of the stages is above the pan
 - An image tab hides the product panel of `Game`, but not the stage of the game, which is in the right column.
 - Many open image tabs fill the tab list. The menu `More` takes them, and each has `Close`.
 - A stage view of a wish runs in the panel of the image tab. The panel is the containing block of its `fixed` elements, as a tool panel is.
-- `1907-asset-row-actions` (in review) adds `Replace image` to an asset row. It sets the picture of the asset directly. For a plain image, the rule R7 of the core design then makes it the file of the file stage. For an image with a step, R7 writes the result again, so `Replace image` must set `file` of the file stage. Task 6 does it when `1907` is on `main`, and else records it in the report for the lead.
+- `1907-asset-row-actions` (in review) adds `Replace image` to an asset row. It sets the picture of the asset directly. For a plain image, the rule R7 of the core design then makes it the file of the file stage. For an image with a step, R7 writes the result again, so `Replace image` must set `file` of the file stage. Issue #2399 does it when `1907` is on `main`.
 
 ## Rules of the tests
 

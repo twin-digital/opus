@@ -45,6 +45,14 @@ describe('ImageTabHead', () => {
     expect(text()).toContain('none · none · 0 uses')
   })
 
+  it('lets the keyboard scroll the enlarged view', () => {
+    draw({ initialEnlarged: true })
+    const enlarged = screen.container.querySelector<HTMLElement>('[data-enlarged]')
+    expect(enlarged?.getAttribute('role')).toBe('region')
+    expect(enlarged?.getAttribute('aria-label')).toBe('Enlarged view')
+    expect(enlarged?.tabIndex).toBe(0)
+  })
+
   it('shows the enlarged picture from the button, and hides it again', () => {
     draw()
     expect(button()?.textContent).toBe('Enlarged view')

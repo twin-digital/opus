@@ -71,7 +71,14 @@ export const ImageTabHead = ({
         </div>
       </div>
       {enlarged && (
-        <div id={region} data-enlarged='' className='max-h-72 min-w-0 overflow-auto'>
+        <div
+          id={region}
+          data-enlarged=''
+          role='region'
+          aria-label='Enlarged view'
+          tabIndex={0}
+          className='max-h-72 min-w-0 overflow-auto st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-maker-text'
+        >
           <PixelView hash={hash} bytesUrl={bytesUrl} entry={entry} />
         </div>
       )}

@@ -47,3 +47,4 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Task 6: steps 6.1 to 6.4 done (commits ecfdbddc1..754ad92b5), five UI runs passed. 6.3: the code of 1907 is not on main, nothing changed. Review not passed (T6-C1, T6-I1).
 
 - Task 6: T6-C1 and T6-I1 fixed as ruled. Next: the re-review of Task 6.
+- Ruling: G1 — task 6.3 moves to issue #2399, and the change does not wait for #1907 (ruling agent) — a `Replace image` of a stepped image asset loses the picture if #1907 lands before #2399. G2 (READERS of check-change) is a separate pull request.
