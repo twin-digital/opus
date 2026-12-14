@@ -20,5 +20,10 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 ## Rulings
 
 - Ruling: T1-I1 is correct; the page reads the activation from a trusted click inside the body of the view while the click is dispatched (`viewClick`, Task 4) — D10 keeps the owner decision of Q4, only the mechanism changes — one page function to change if wrong.
+- Ruling: the components that call an action (`StageList`, `AddStepMenu`, `ResultPanel`, `ImageTabPanel`, later `StagePanel`) get the plain prop `state: PipelineState`; `use-pipeline.ts` exports `usePipelineState` — each action needs the state, the plan says plain props and `run(plan)`, so this is the one reading — a prop to change if wrong.
+- Ruling: the controls of a stage row are not children of the `listbox` `Stages`; CSS places them in their rows — ARIA permits no control in a `listbox`, and the design names the list and the controls only — markup change if wrong.
 
-Next: Task 2.
+## Progress
+
+- Task 2: step 2.2 done (1d750ca61). Steps 2.1, 2.3, 2.4 open.
+- For Task 4: the stages glob also needs `../../wishem-image-pipeline/stages/*` for the workbench archive layout; `Page.tsx` gives `PagePartsContext` to the image tab.
