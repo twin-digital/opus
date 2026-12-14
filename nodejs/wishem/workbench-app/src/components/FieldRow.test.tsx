@@ -2317,6 +2317,124 @@ describe('FieldRow', () => {
     })
   })
 
+  describe('a list of components', () => {
+    const stages: FieldDefinition = { id: 'f_stages', label: 'stages', type: 'component-list' }
+    const two = (value: number) => String(value).padStart(2, '0')
+    const stageItems = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `c_${two(index + 1)}`, text: `Stage ${two(index + 1)}` }))
+    const stageProps = (count: number, more: Partial<FieldRowProps> = {}): FieldRowProps => ({
+      field: stages,
+      value: stageItems(count).map((item) => item.id),
+      items: stageItems(count),
+      ...more,
+    })
+    const lines = () => Array.from(container.querySelectorAll('ol li'))
+    const lineTexts = () => lines().map((line) => line.textContent)
+    const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    const buttons = () => Array.from(container.querySelectorAll('button'))
+    const stops = () =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'),
+      ).filter((element) => element.tabIndex >= 0)
+    const click = (button: HTMLElement | null | undefined) => {
+      act(() => {
+        button?.click()
+      })
+    }
+    const referred = (element: Element | null, attribute: string) =>
+      (element?.getAttribute(attribute) ?? '')
+        .split(' ')
+        .filter((part) => part !== '')
+        .map((part) => document.getElementById(part)?.textContent ?? '')
+
+    it('shows one line for each of three items, in order, and `Not found` in `fg-muted` for an item with no text', () => {
+      draw({
+        field: stages,
+        value: ['c_a', 'c_b', 'c_c'],
+        items: [{ id: 'c_a', text: 'ship · File' }, { id: 'c_b', text: 'ship · Flip' }, { id: 'c_c' }],
+      })
+      expect(lineTexts()).toEqual(['ship · File', 'ship · Flip', 'Not found'])
+      expect(lines()[2]?.querySelector('.text-fg-muted')?.textContent).toBe('Not found')
+      expect(lines()[0]?.querySelector('.text-fg-muted')).toBeNull()
+    })
+
+    it('shows the label, the type, and a list that the label names', () => {
+      draw(stageProps(3))
+      expect(container.querySelector('.font-mono')?.textContent).toBe('component-list')
+      expect(referred(container.querySelector('ol'), 'aria-labelledby')).toEqual(['stages'])
+      expect(container.querySelector('label')?.htmlFor).toBe('')
+    })
+
+    it.each([
+      ['an empty list', [] as string[]],
+      ['no value', undefined],
+    ])('shows `No components.` for %s', (_, value) => {
+      draw({ field: stages, value, items: [], onClear: accept })
+      expect(container.textContent).toContain('No components.')
+      expect(container.textContent).not.toContain('no value')
+      expect(container.querySelector('ol')).toBeNull()
+      expect(buttons()).toEqual([])
+    })
+
+    it('has no control and no focus stop, also with functions that change a value', () => {
+      draw(stageProps(8, { onChange: accept, onListChange: accept, onClear: accept }))
+      expect(lines()).toHaveLength(8)
+      expect(buttons()).toEqual([])
+      expect(stops()).toEqual([])
+      expect(container.textContent).not.toContain('No components.')
+    })
+
+    it('shows the first 8 of twelve items and the button `Show all 12`, which is the only focus stop', () => {
+      draw(stageProps(12, { onClear: accept }))
+      expect(lineTexts()).toEqual(stageItems(8).map((item) => item.text))
+      expect(container.textContent).toContain('8 of 12 shown')
+      expect(toggle()?.textContent).toBe('Show all 12')
+      expect(toggle()?.ariaLabel).toBe('Show all 12 stages')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+      expect(toggle()?.getAttribute('aria-controls')).toBe(container.querySelector('ol')?.id)
+      expect(referred(container.querySelector('ol'), 'aria-describedby')).toEqual(['8 of 12 shown'])
+      expect(stops()).toEqual([toggle()])
+    })
+
+    it('shows each item and `Show the first 8` after a press, keeps the focus, and goes back', () => {
+      draw(stageProps(12))
+      const button = toggle()
+      act(() => {
+        button?.focus()
+      })
+      click(button)
+      expect(lineTexts()).toEqual(stageItems(12).map((item) => item.text))
+      expect(container.textContent).toContain('12 of 12 shown')
+      expect(toggle()?.textContent).toBe('Show the first 8')
+      expect(toggle()?.ariaLabel).toBe('Show the first 8 stages')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(button)
+      expect(stops()).toEqual([button])
+      click(button)
+      expect(lineTexts()).toEqual(stageItems(8).map((item) => item.text))
+      expect(toggle()?.textContent).toBe('Show all 12')
+      expect(document.activeElement).toBe(button)
+    })
+
+    it('returns to the first 8 items when the list grows again after it fell to 8 items', () => {
+      draw(stageProps(12, { initialShowAll: true }))
+      expect(lines()).toHaveLength(12)
+      draw(stageProps(8))
+      draw(stageProps(12))
+      expect(lines()).toHaveLength(8)
+    })
+
+    it('shows `Saved value: <n> items` and no button `Keep live value` for a different live value', () => {
+      draw(stageProps(3, { saved: { value: ['c_01', 'c_02'] }, onKeepLive: accept }))
+      expect(container.textContent).toContain('Saved value: 2 items')
+      expect(buttons()).toEqual([])
+      expect(referred(container.querySelector('ol'), 'aria-describedby')).toEqual([
+        'Live value',
+        'Saved value: 2 items',
+      ])
+    })
+  })
+
   describe('a long list', () => {
     const images: FieldDefinition = { id: 'f_images', label: 'images', type: 'image-list' }
     const outputs: FieldDefinition = { id: 'f_outputs', label: 'outputs', type: 'asset-list' }

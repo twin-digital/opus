@@ -8,6 +8,7 @@ import { liveRow } from './live-values.js'
 import {
   FieldRow,
   type ChangeOutcome,
+  type ComponentListItem,
   type ComponentOptionGroup,
   type ListChange,
   type ReferenceOption,
@@ -25,13 +26,19 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, by field ID.
-   * An `asset-list` entry and an `image-list` entry have `assets` and no `groups`.
+   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, and
+   * the items of each `component-list` field, by field ID. An `asset-list` entry and an `image-list` entry have `assets`
+   * and no `groups`. A `component-list` entry has `items` only.
    */
   targetFields?: Readonly<
     Record<
       Id,
-      { groups?: readonly ComponentOptionGroup[]; reference?: ReferenceState; assets?: readonly AssetOption[] }
+      {
+        groups?: readonly ComponentOptionGroup[]
+        reference?: ReferenceState
+        assets?: readonly AssetOption[]
+        items?: readonly ComponentListItem[]
+      }
     >
   >
 }
@@ -437,6 +444,7 @@ export const EntityInspector = ({
                 groups={targetFields?.[field.id]?.groups}
                 reference={targetFields?.[field.id]?.reference}
                 assets={targetFields?.[field.id]?.assets}
+                items={targetFields?.[field.id]?.items}
                 bytesUrl={bytesUrl}
                 onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
                 onListChange={onChange && ((change) => onChange(id, field.id, change))}

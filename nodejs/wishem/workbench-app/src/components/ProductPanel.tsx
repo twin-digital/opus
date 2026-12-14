@@ -4,6 +4,7 @@ import type {
   AddEntityPayload,
   ByteEntry,
   ClearFieldPayload,
+  Component,
   Entity,
   FieldValue,
   Id,
@@ -22,11 +23,12 @@ import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
 import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
-import { componentFieldView } from './component-field.js'
+import { componentFieldView, componentListView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
+import { liveRow } from './live-values.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { NewTypeForm, type NewType } from './NewTypeForm.js'
@@ -208,6 +210,10 @@ export const ProductPanel = ({
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
 
+  const liveValues = runMode ? live : undefined
+  // The value that the row shows: the live value in the run mode.
+  const shownValue = ({ id, fields }: Component, field: Id) => liveRow(fields, liveValues?.[id], field).value
+
   const inspectedComponents = (owner: Entity): InspectedComponent[] =>
     owner.components.flatMap((component): InspectedComponent[] => {
       const definition = model.definitions.find((candidate) => candidate.id === component.type)
@@ -222,6 +228,8 @@ export const ProductPanel = ({
                 definition.fields.flatMap((field): [Id, TargetField][] =>
                   field.type === 'component' ?
                     [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
+                  : field.type === 'component-list' ?
+                    [[field.id, { items: componentListView(scope, field, shownValue(component, field.id), files) }]]
                   : field.type === 'asset' ?
                     [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
                   : field.type === 'asset-list' || field.type === 'image-list' ?
