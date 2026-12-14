@@ -103,7 +103,11 @@ export const defaultTools = (root, exec = spawnSync, now = Date.now) => {
       ),
     render: () => heavy(['node', 'nodejs/wishem/docs/architecture/render.mjs', '--check']),
     finishCheck: () => heavy(['node', join(HERE, 'finish-check.mjs')]),
-    checkChange: () => spawn(process.execPath, [join(HERE, 'check-change.mjs'), 'run']),
+    checkChange: () =>
+      spawn(process.execPath, [join(HERE, 'check-change.mjs'), 'run'], root, {
+        ...process.env,
+        WISHEM_UNIT_DEFER: '1',
+      }),
     ship: (message, noPush) =>
       spawn(process.execPath, [join(HERE, 'ship.mjs'), message, ...(noPush ? ['--no-push'] : [])]),
   }
@@ -424,7 +428,7 @@ const runFinish = (argv, overrides) => {
         throw new Stop(7, [
           'check-change did not finish, log finish-' + change + '-checkChange.log',
           ...tail(result.out),
-          'Run the same command again.',
+          ...(result.out.includes('in its own Bash call') ? [] : ['Run the same command again.']),
         ])
       if (result.status !== 0) throw failed('checkChange', result)
       return 'ok'

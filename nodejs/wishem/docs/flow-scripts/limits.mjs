@@ -132,3 +132,12 @@ export const flowDifferences = (limits, text) => {
       : [`DIFFERS ${path}: limits.json gives ${value}, autonomous-flow.md gives ${found}`]
   })
 }
+
+export const HEAVY_TIMEOUT_MS = 140_000
+/** The time limit of a unit-test part of check-change.mjs. */
+export const UNIT_TIMEOUT_MS = 540_000
+
+/** Gives the time limit of a heavy.mjs run from its environment. */
+export const heavyTimeoutMs = (env) =>
+  Number.parseInt(env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) ||
+  (env.WISHEM_HEAVY_UNIT === '1' ? UNIT_TIMEOUT_MS : HEAVY_TIMEOUT_MS)

@@ -3,12 +3,19 @@
 //        node check-change.mjs verify <receipt> [--commit <sha>] [--packages a,b] [--base <ref>]
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
-// Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
+// Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages.
+// The tests run as unit-test parts, with no cache: one part for all packages but workbench-app (turbo --concurrency=4,
+// 4 vitest workers), then one part for workbench-app (8 workers). Each repeat has the same two parts. heavy.mjs gives such a
+// part 9 minutes, and runs one at a time on the machine. A unit-test part starts only in the first 30 seconds of the process, so
+// that the call ends within 10 minutes; else the run stops with exit code 3. With WISHEM_UNIT_DEFER=1 (ship.mjs and
+// finish-change.mjs), run does only the other parts, and exits 3 when a unit-test part remains. --test-groups above 1 runs each package alone
+// in file groups, with the limits of each other part.
+// Each unit-test part adds a line to <state>/unit-parts.csv: its time, peak anon memory of the container, and failed tests.
 // Before each try of a UI part, the room check of ui-room.mjs can refuse: the run waits, and the try counts as no slot.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
-// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
+// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes or a unit-test part rule,
 // 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
 // `verify` accepts a receipt of an earlier commit when only `.changeset/*.md` files differ since that commit.
 // `verify` exits 0 for a valid receipt, 1 for each other case, 2 for a usage error, 3 when no part is needed.
@@ -16,6 +23,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   mkdirSync,
@@ -47,6 +55,15 @@ const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 // Same as heavy.mjs
 const QUEUE_WAIT_MS = 100_000
+// From the process start: the 600 s of one call, less the 540 s of a unit-test part and the time to end it.
+const UNIT_START_MS = 30_000
+const WORKBENCH_APP = '@thrashplay/wishem-workbench-app'
+const UNIT_WORKERS = 4
+const APP_WORKERS = 8
+const UNIT_TURBO = ['--concurrency=4', '--log-prefix=task']
+const UNIT_LOG_HEADER = 'time,commit,part,packages,exit,duration_ms,peak_anon_mb,tests,failed,failed_packages'
+const CGROUP_DIR = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
+const SAMPLE_MS = 2000
 // One row of docker-host.csv.
 const ROOM_WAIT_MS = 60_000
 const MAX_LINES = 40
@@ -104,9 +121,6 @@ const UI_SPLITS = {
     env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
   })),
 }
-// Packages whose `test` or `repeat` is longer than the 140 s cut of heavy.mjs: the least number of test groups.
-// The group times are an estimate, not measured. Groups are dealt out by file name, so one group can take longer than the average.
-export const TEST_SPLITS = { '@thrashplay/wishem-workbench-app': 6 }
 // The spec that the env parts of a split divide.
 const SPLIT_SPECS = { '@thrashplay/wishem-designer-driver': 'tests/driver.ui.test.ts' }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
@@ -253,12 +267,18 @@ const groupsOf = (files, count) => {
   return Array.from({ length: size }, (_, index) => files.filter((_file, at) => at % size === index))
 }
 
-/** Returns the command (without heavy.mjs) of one part. `names` is a name or a list of names. */
+/**
+ * Returns the command (without heavy.mjs) of one part. `names` is a name or a list of names.
+ * A list makes the command of the unit-test part of more than one package.
+ */
 export const commandFor = (kind, names, files) => {
   const filters = [names].flat().flatMap((name) => ['--filter', name])
   const turbo = (task, extra = []) => ['pnpm', 'exec', 'turbo', 'run', task, ...filters, ...extra]
   if (kind === 'ui') return turbo('test:ui', NO_CACHE)
-  if (isTestKind(kind)) return turbo('test', [...NO_CACHE, ...(files ? ['--', ...files] : [])])
+  if (isTestKind(kind)) {
+    const unit = Array.isArray(names) ? UNIT_TURBO : []
+    return turbo('test', [...NO_CACHE, ...unit, ...(files ? ['--', ...files] : [])])
+  }
   return turbo(kind)
 }
 
@@ -321,13 +341,18 @@ const partId = (part) => {
   return part.group ? `${base}:g${part.group.index}of${part.group.count}` : base
 }
 
-const groupPart = (kind, packages, whole) => ({
-  package: GROUP,
-  kind,
-  packages,
-  id: whole ? kind : `${kind}:${sha256(packages.join(',')).slice(0, 6)}`,
-  command: commandFor(kind, packages),
-})
+const groupPart = (kind, packages, whole, repeat) => {
+  const base = repeat ? `repeat-${repeat}` : kind
+  return {
+    package: GROUP,
+    kind,
+    ...(repeat ? { repeat } : {}),
+    ...(isTestKind(kind) ? { unit: UNIT_WORKERS } : {}),
+    packages,
+    id: whole ? base : `${base}:${sha256(packages.join(',')).slice(0, 6)}`,
+    command: commandFor(kind, packages),
+  }
+}
 
 /** Returns the packages of the scope with `test:ui`, and each package outside it that the selection names. */
 const uiNames = (packages, names, selection) => [
@@ -383,15 +408,27 @@ const planParts = (root, packages, names, options) => {
         plan.push(groupPart(kind, group.slice(at, at + LINT_PACKAGES_PER_PART), false))
     } else if (group.length > 0) plan.push(groupPart(kind, group, true))
   }
+  const whole = options.groups === 1
+  if (whole && !uiOnly) {
+    const tested = active.filter((name) => 'test' in packages.get(name).scripts)
+    const shared = tested.filter((name) => name !== WORKBENCH_APP)
+    for (let index = 0; index <= options.repeat; index += 1) {
+      const kind = index === 0 ? 'test' : 'repeat'
+      if (shared.length > 0) plan.push(groupPart(kind, shared, true, index))
+      if (tested.includes(WORKBENCH_APP)) {
+        const base = { package: WORKBENCH_APP, kind, ...(index ? { repeat: index } : {}) }
+        plan.push({ ...base, id: partId(base), unit: APP_WORKERS, command: commandFor(kind, WORKBENCH_APP) })
+      }
+    }
+  }
   const uiExtra = uiNames(packages, names, options.selection ?? new Map()).filter((name) => !active.includes(name))
   for (const name of [...active, ...uiExtra]) {
     const pkg = packages.get(name)
     const add = (kind, repeat) => {
       const base = { package: name, kind, ...(repeat ? { repeat } : {}) }
-      const wanted = Math.max(options.groups, TEST_SPLITS[name] ?? 1)
-      const files = isTestKind(kind) && wanted > 1 ? testFiles(root, pkg.dir) : []
+      const files = testFiles(root, pkg.dir)
       if (files.length > 1) {
-        const groups = groupsOf(files, wanted)
+        const groups = groupsOf(files, options.groups)
         for (const [at, group] of groups.entries()) {
           const part = { ...base, group: { index: at + 1, count: groups.length }, files: group }
           plan.push({ ...part, id: partId(part), command: commandFor(kind, name, group) })
@@ -400,7 +437,7 @@ const planParts = (root, packages, names, options) => {
       }
       plan.push({ ...base, id: partId(base), command: commandFor(kind, name) })
     }
-    if ('test' in pkg.scripts && !uiOnly) {
+    if ('test' in pkg.scripts && !uiOnly && !whole) {
       add('test')
       for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
     }
@@ -683,6 +720,7 @@ const report = (io, state) => {
   const head =
     state.signal ?
       `CHECK STOPPED by ${state.signal}: the part ${pending[0].id} was not run. ${pending.length} parts remain. Run the same command again to resume.`
+    : state.deferred ? `CHECK DEFERRED: ${pending.length} unit-test part(s) left for their own call`
     : stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
     : failed.length > 0 ?
       `CHECK FAILED: ${failed.length} of ${total} parts failed${unknown.length > 0 ? `, ${unknown.length} not known` : ''}`
@@ -784,7 +822,7 @@ const fail = (io, text, code) => {
   return code
 }
 
-const run = async (options, io) => {
+const run = async (options, io, processStart) => {
   const usage = usageError(io, options)
   if (usage !== undefined) return fail(io, usage, 2)
   const packages = discoverPackages(io.root)
@@ -829,7 +867,8 @@ const run = async (options, io) => {
   const path = join(io.receiptsDir, `${key}.json`)
   if (!acquireLock(io, `${path}.lock`)) return fail(io, `another run writes ${path}`, 2)
   try {
-    return await runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection })
+    const context = { io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection, processStart }
+    return await runParts(context)
   } finally {
     unlinkSync(`${path}.lock`)
   }
@@ -841,19 +880,24 @@ const queueOf = (plan, parts, earlier) =>
     if (!item.packages) return [item]
     const done = new Set(
       parts
-        .filter((part) => part.kind === item.kind && part.packages?.every((name) => item.packages.includes(name)))
+        .filter(
+          (part) =>
+            part.kind === item.kind &&
+            part.repeat === item.repeat &&
+            part.packages?.every((name) => item.packages.includes(name)),
+        )
         .flatMap((part) => part.packages),
     )
     const rest = item.packages.filter((name) => !done.has(name))
     const failed = new Set(
       earlier
-        .filter((part) => part.kind === item.kind && part.result === 'failed')
+        .filter((part) => part.kind === item.kind && part.repeat === item.repeat && part.result === 'failed')
         .flatMap((part) => part.packages ?? []),
     )
     const lists = [rest.filter((name) => !failed.has(name)), rest.filter((name) => failed.has(name))]
     const queued = lists.filter((list) => list.length > 0)
     if (queued.length === 1 && queued[0].length === item.packages.length) return [item]
-    return queued.map((list) => groupPart(item.kind, list, false))
+    return queued.map((list) => groupPart(item.kind, list, false, item.repeat))
   })
 
 const plain = (raw) => raw.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
@@ -879,8 +923,33 @@ const summarize = (raw) => {
   const cached = /Cached:\s+(\d+) cached, (\d+) total/.exec(output)
   return {
     tests: total(counts, 'passed') + total(counts, 'failed'),
+    failed: total(counts, 'failed'),
     skipped: total(counts, 'skipped') + total(counts, 'todo'),
     cached: cached ? { hit: Number(cached[1]), total: Number(cached[2]) } : null,
+  }
+}
+
+/** Counts the tests of each package from the lines that turbo prefixes with `<package>:test:`. */
+const perPackage = (raw, names) => {
+  const all = plain(raw).split('\n')
+  return new Map(
+    names.map((name) => {
+      const prefix = `${name}:test:`
+      const own = all.filter((line) => line.startsWith(prefix)).map((line) => line.slice(prefix.length + 1))
+      const { tests, skipped, failed } = summarize(own.join('\n'))
+      return [name, { tests, skipped, failed }]
+    }),
+  )
+}
+
+const addUnitLog = (io, row) => {
+  if (!io.unitLog) return
+  try {
+    mkdirSync(dirname(io.unitLog), { recursive: true })
+    if (!existsSync(io.unitLog)) appendFileSync(io.unitLog, `${UNIT_LOG_HEADER}\n`)
+    appendFileSync(io.unitLog, `${row.join(',')}\n`)
+  } catch {
+    // The log must never stop a check.
   }
 }
 
@@ -904,7 +973,8 @@ const erroredPackages = (raw, names) => {
   return names.filter((name) => named.has(name))
 }
 
-const runParts = async ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection }) => {
+const runParts = async (context) => {
+  const { io, options, plan, found, packages, commit, tree, key, path, maxMinutes, selection, processStart } = context
   const { names } = found
   const started = io.now()
   const needed = requiredMajor(io.root)
@@ -913,13 +983,17 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
   const fits = (part) =>
     plan.some((item) =>
       item.packages ?
-        item.kind === part.kind && part.packages?.every((name) => item.packages.includes(name))
+        item.kind === part.kind &&
+        item.repeat === part.repeat &&
+        part.packages?.every((name) => item.packages.includes(name))
       : item.package === part.package && item.id === part.id,
     )
   const parts = kept.filter((part) => isPassed(part) && part.worktree === io.root && fits(part))
   const queue = queueOf(plan, parts, kept).filter(
     (item) => item.packages || !parts.some((part) => part.package === item.package && part.id === item.id),
   )
+  const deferred = io.deferUnits ? queue.filter((item) => item.unit) : []
+  for (const item of deferred) queue.splice(queue.indexOf(item), 1)
   const noScripts = names.filter((name) => !SCRIPT_KINDS.some((script) => script in packages.get(name).scripts))
   const logDir = join(io.receiptsDir, 'logs', key)
   const save = () => {
@@ -943,19 +1017,32 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     renameSync(temp, path)
   }
   const state = { parts, pending: queue, receipt: path, stopped: false, names, noScripts }
+  const keptCount = parts.length
   const finish = (code) => {
     save()
     report(io, state)
     return code
   }
+  const stop = (output) => {
+    if (parts.some((part) => !isPassed(part))) return finish(1)
+    state.stopped = true
+    const code = finish(3)
+    const held = output?.includes('wishem-unit.lock is held')
+    if (held) io.out('WAIT unit lock wishem-unit.lock is held; run the same command again')
+    else if (parts.length === keptCount) io.out('WAIT no part ended in this call; run the same command again')
+    return code
+  }
   mkdirSync(logDir, { recursive: true })
-  const queueWait = () => Math.min(QUEUE_WAIT_MS, maxMinutes * 60_000 - (io.now() - started) - PART_BUDGET_MS)
+  const queueWait = () =>
+    Math.min(
+      QUEUE_WAIT_MS,
+      queue[0].unit ?
+        UNIT_START_MS - (io.now() - processStart)
+      : maxMinutes * 60_000 - (io.now() - started) - PART_BUDGET_MS,
+    )
   while (queue.length > 0) {
     const item = queue[0]
-    if (queueWait() < 1000) {
-      state.stopped = true
-      return finish(3)
-    }
+    if (queueWait() < 1000) return stop()
     if (!isClean(io)) return finish(2)
     const begin = io.now()
     let result
@@ -973,7 +1060,8 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
           continue
         }
       }
-      result = await io.exec({ command: item.command, root: io.root, wait })
+      const env = item.unit ? { WISHEM_HEAVY_UNIT: '1', VITEST_MAX_WORKERS: String(item.unit) } : undefined
+      result = await io.exec({ command: item.command, root: io.root, wait, env })
       if (result.status !== 75 || io.stopSignal?.()) break
     }
     const signal = io.stopSignal?.()
@@ -986,10 +1074,10 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       return finish(128 + SIGNALS[signal])
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
-      state.stopped = true
-      return finish(3)
+      return stop(item.unit ? result?.output : undefined)
     }
-    if (result.status === 124 && item.packages?.length > 1) {
+    // A resume plans a unit-test part again, so a cut one is not split.
+    if (result.status === 124 && item.packages?.length > 1 && !item.unit) {
       const half = Math.ceil(item.packages.length / 2)
       queue.splice(
         0,
@@ -1011,6 +1099,7 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     const summary = summarize(result.output)
     const { skipped, cached } = summary
     const shard = item.kind === 'ui' && (item.group !== undefined || item.specs !== undefined)
+    const counts = item.packages && item.unit ? perPackage(result.output, item.packages) : undefined
     const tests = shard ? countUiTests(result.output) : summary.tests
     const counted = isTestKind(item.kind) || item.kind === 'scripts' || shard
     let outcome =
@@ -1020,24 +1109,35 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       : cleanAfter ? 'passed'
       : 'dirty'
     if (outcome === 'passed' && badNode) outcome = 'wrongnode'
-    if (outcome === 'passed' && counted && tests === 0)
-      outcome =
-        shard || item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
+    const empty = (name) => (hasTrackedTests(io, packages.get(name).dir) ? 'zero' : 'notests')
+    if (outcome === 'passed' && counted && !counts && tests === 0)
+      outcome = shard || item.kind === 'scripts' ? 'zero' : empty(item.package)
+    const results = new Map(
+      [...(counts ?? [])].map(([name, count]) => [
+        name,
+        outcome === 'passed' && count.tests === 0 ? empty(name) : outcome,
+      ]),
+    )
+    const zero = [...results].filter(([, verdict]) => verdict === 'zero').map(([name]) => name)
+    if (results.size > 0 && [...results.values()].every((verdict) => verdict === 'notests')) outcome = 'notests'
     const named = outcome === 'failed' && item.packages ? erroredPackages(result.output, item.packages) : []
+    const [apart, apartVerdict, rest] = named.length > 0 ? [named, 'failed', 'unknown'] : [zero, 'zero', 'passed']
     const split =
-      named.length > 0 && named.length < item.packages.length ?
+      apart.length > 0 && apart.length < item.packages?.length ?
         [
-          [groupPart(item.kind, named, false), 'failed'],
+          [groupPart(item.kind, apart, false, item.repeat), apartVerdict],
           [
             groupPart(
               item.kind,
-              item.packages.filter((name) => !named.includes(name)),
+              item.packages.filter((name) => !apart.includes(name)),
               false,
+              item.repeat,
             ),
-            'unknown',
+            rest,
           ],
         ]
-      : [[item, outcome]]
+      : [[item, zero.length > 0 && outcome === 'passed' ? 'zero' : outcome]]
+    const sum = (source, field) => counts && source.packages.reduce((total, name) => total + counts.get(name)[field], 0)
     for (const [source, verdict] of split)
       parts.push({
         package: source.package,
@@ -1053,7 +1153,20 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
         exit: result.status,
         start: new Date(begin).toISOString(),
         durationMs: io.now() - begin,
-        ...(counted ? { tests, skipped } : {}),
+        ...(counted ? { tests: sum(source, 'tests') ?? tests, skipped: sum(source, 'skipped') ?? skipped } : {}),
+        ...(counts ?
+          {
+            packageTests: Object.fromEntries(
+              source.packages.map((name) => [
+                name,
+                {
+                  ...counts.get(name),
+                  result: verdict === 'passed' || verdict === 'zero' ? results.get(name) : verdict,
+                },
+              ]),
+            ),
+          }
+        : {}),
         cached,
         log: logPath,
         logSha256: sha256(output),
@@ -1061,11 +1174,40 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
         cleanAfter,
         result: verdict,
       })
+    if (item.unit) {
+      const all = counts ? [...counts.values()] : [summary]
+      const total = (field) => all.reduce((count, entry) => count + entry[field], 0)
+      const bad =
+        outcome === 'passed' || outcome === 'notests' ? zero
+        : named.length > 0 ? named
+        : (item.packages ?? [item.package])
+      addUnitLog(io, [
+        new Date(io.now()).toISOString(),
+        commit.slice(0, 8),
+        item.id,
+        item.packages?.length ?? 1,
+        result.status,
+        io.now() - begin,
+        result.peakBytes === undefined ? '' : Math.round(result.peakBytes / 1024 ** 2),
+        total('tests'),
+        total('failed'),
+        bad.join(' '),
+      ])
+    }
     queue.shift()
     save()
     if (!cleanAfter) return finish(2)
   }
-  return finish(parts.some((part) => !isPassed(part)) ? 1 : 0)
+  const failed = parts.some((part) => !isPassed(part))
+  if (failed || deferred.length === 0) return finish(failed ? 1 : 0)
+  queue.push(...deferred)
+  state.stopped = true
+  state.deferred = true
+  const code = finish(3)
+  const [again, caller] =
+    options.flags.has('--lint-test') ? ['run --lint-test', 'ship.mjs'] : ['run', 'finish-change.mjs']
+  io.out(`run check-change.mjs ${again} in its own Bash call (timeout 600000 ms), then run ${caller} again`)
+  return code
 }
 
 /** True when `commit` is an ancestor of `target` and only `.changeset/*.md` files differ between them. */
@@ -1214,15 +1356,12 @@ const checkFull = (io, pkg, item, passed, needed) => {
   passed = passed.filter((part) => part.specs === undefined)
   const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
   const files = isTestKind(item.kind) ? testFiles(io.root, pkg.dir) : []
-  const least = files.length > 1 ? Math.min(TEST_SPLITS[pkg.name] ?? 1, files.length) : 1
-  // A package with a split has no whole `ui` part and no whole `test` part.
-  const whole = split || least > 1 ? undefined : passed.find((part) => part.group === undefined)
+  // A package with a split has no whole `ui` part.
+  const whole = split ? undefined : passed.find((part) => part.group === undefined)
   let used
   if (whole) used = [whole]
   else {
-    const counts = new Set(
-      passed.filter((part) => part.group && part.group.count >= least).map((part) => part.group.count),
-    )
+    const counts = new Set(passed.filter((part) => part.group).map((part) => part.group.count))
     for (const total of counts) {
       const set = Array.from({ length: total }, (_, at) =>
         passed.find((part) => part.group?.count === total && part.group.index === at + 1),
@@ -1237,12 +1376,23 @@ const checkFull = (io, pkg, item, passed, needed) => {
     const shard = item.kind === 'ui' && part.group !== undefined
     const base =
       !shard && part.command.includes('--') ? part.command.slice(0, part.command.indexOf('--')) : part.command
+    const grouped = GROUPED.includes(item.kind) || (isTestKind(item.kind) && part.packages !== undefined)
     const expected =
-      !shard ? commandFor(item.kind, GROUPED.includes(item.kind) ? (part.packages ?? [pkg.name]) : pkg.name)
+      !shard ? commandFor(item.kind, grouped ? (part.packages ?? [pkg.name]) : pkg.name)
       : split?.length === part.group.count ? split[part.group.index - 1]
       : []
-    if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
+    if (
+      base.join(' ') !== expected.join(' ') ||
+      (part.packages && !part.packages.includes(pkg.name)) ||
+      (grouped && isTestKind(item.kind) && part.packages.includes(WORKBENCH_APP))
+    )
       return `command of part ${item.label} differs from the expected command`
+    if (isTestKind(item.kind) && part.packages) {
+      const own = part.packageTests?.[pkg.name]
+      const ran = own?.result === 'passed' && own.tests > 0
+      const none = own?.result === 'notests' && !hasTrackedTests(io, pkg.dir)
+      if (!ran && !none) return `part ${item.label} has no passed result with a test count for the package`
+    }
     if (item.kind === 'lint' && (part.packages?.length ?? 1) > LINT_PACKAGES_PER_PART)
       return `part ${item.label} holds more than ${LINT_PACKAGES_PER_PART} packages`
   }
@@ -1284,12 +1434,13 @@ const verify = (options, io) => {
 
 /** Runs one command of the script. Returns the exit code, or for `run` a promise of it. */
 export const main = (argv, io) => {
+  const processStart = io.now?.()
   const [command, ...rest] = argv
   const options = parseOptions(rest)
   const stray = options.positional.slice(command === 'verify' ? 1 : 0)
   if ((command === 'run' || command === 'verify') && stray.length > 0)
     options.errors.push(`unexpected argument ${stray[0]}`)
-  if (command === 'run') return run(options, io)
+  if (command === 'run') return run(options, io, processStart)
   if (command === 'verify') return verify(options, io)
   io.out('usage: node check-change.mjs run [options] | verify <receipt> [options]')
   return 2
@@ -1366,6 +1517,20 @@ const removeBrowser = (packageDir) => {
   console.log(`CHECK: could not remove the browser container ${name}. Run: docker rm -f ${name}`)
 }
 
+/** The anon and shmem memory of the container, or undefined when the cgroup files do not exist. */
+const anonBytes = () => {
+  try {
+    const stat = Object.fromEntries(
+      readFileSync(join(CGROUP_DIR, 'memory.stat'), 'utf8')
+        .split('\n')
+        .map((line) => line.split(' ')),
+    )
+    return Number(stat.anon) + Number(stat.shmem ?? 0)
+  } catch {
+    return undefined
+  }
+}
+
 /** Makes `exec` and `stopSignal`: a signal to this process sends SIGTERM to the heavy.mjs of the running part. */
 const realRunner = (root) => {
   const mark = `${process.pid}:${root}`
@@ -1386,7 +1551,7 @@ const realRunner = (root) => {
       )
     })
   }
-  const exec = ({ command, wait }) =>
+  const exec = ({ command, wait, env }) =>
     new Promise((resolve) => {
       const node = nodeVersion()
       if (received) return resolve({ status: 1, output: '', node })
@@ -1395,16 +1560,26 @@ const realRunner = (root) => {
       // A group of its own: the signals reach heavy.mjs only from this process.
       child = spawn(process.execPath, [HEAVY, ...command], {
         cwd: root,
-        env: { ...process.env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1', WISHEM_HEAVY_WAIT_MS: String(wait) },
+        env: { ...process.env, ...env, [RUN_MARK]: mark, WISHEM_UI_GATE: '1', WISHEM_HEAVY_WAIT_MS: String(wait) },
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: true,
       })
+      let peakBytes
+      const sample = () => {
+        const bytes = anonBytes()
+        if (bytes !== undefined) peakBytes = Math.max(peakBytes ?? 0, bytes)
+      }
+      // Only a unit-test part records its peak.
+      const sampler = env ? setInterval(sample, SAMPLE_MS) : undefined
+      if (env) sample()
       child.stdout.on('data', (data) => out.push(data))
       child.stderr.on('data', (data) => err.push(data))
       child.on('close', (code) => {
         child = undefined
         clearTimeout(killTimer)
-        resolve({ status: code ?? 1, output: Buffer.concat([...out, ...err]).toString('utf8'), node })
+        clearInterval(sampler)
+        if (env) sample()
+        resolve({ status: code ?? 1, output: Buffer.concat([...out, ...err]).toString('utf8'), node, peakBytes })
       })
     })
   return { exec, stopSignal: () => received }
@@ -1420,6 +1595,9 @@ const isAlive = (pid) => {
 }
 
 if (isMain(import.meta.url)) {
+  // The parts that run do not get the variable.
+  const deferUnits = process.env.WISHEM_UNIT_DEFER === '1'
+  delete process.env.WISHEM_UNIT_DEFER
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
   const root = top.status === 0 ? top.stdout.trim() : process.cwd()
   const io = {
@@ -1429,6 +1607,8 @@ if (isMain(import.meta.url)) {
     ...realRunner(root),
     endOrphans: () => endOrphans(root),
     removeBrowser,
+    unitLog: join(STATE_DIR, 'unit-parts.csv'),
+    deferUnits,
     uiRoom: checkRoom,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     nodeVersion,
