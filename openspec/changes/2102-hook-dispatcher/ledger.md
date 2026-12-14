@@ -16,7 +16,7 @@
 ## Tasks
 
 - Task 1: complete (commits dae0d91..fb4f5d1, review clean, 2 Minor deferred).
-- Task 2: complete (commits 0f29b6a..7e93b6e, T2-I1 escalated, 3 Minor deferred). Draft PR #2381.
+- Task 2: complete (commits 0f29b6a..292b4f8, T2-I1 fixed and re-reviewed, 6 Minor deferred). Draft PR #2381.
 - Rulings of the ruling agent (/workspace/.agent/wishem/reports/2102/2102-rulings.txt), under Task 2:
   - R1 (T2-I1): D4 records the first line of standard error that matches `^\w*Error\b`, else the first line. Fixed in 292b4f8be.
   - R2 (Task 4.1): the table check goes in `refresh-flow-main.mjs`, with a test. Plan amended. Task 4 changes a flow script: its review is a code review, and after the merge the lead refreshes flow-main from a worktree copy of origin/main.
