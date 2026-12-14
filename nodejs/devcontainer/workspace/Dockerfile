@@ -31,13 +31,13 @@ RUN arch="$(dpkg --print-architecture)" \
   && rm -rf /tmp/aws /tmp/awscli.zip
 
 # yq (mikefarah).
-ARG YQ_VERSION=4.53.3
+ARG YQ_VERSION=4.55.1
 RUN arch="$(dpkg --print-architecture)" \
   && wget -q "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_${arch}" -O /usr/local/bin/yq \
   && chmod 0755 /usr/local/bin/yq
 
 # Terraform.
-ARG TERRAFORM_VERSION=1.10.5
+ARG TERRAFORM_VERSION=1.17.3
 RUN arch="$(dpkg --print-architecture)" \
   && curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${arch}.zip" -o /tmp/tf.zip \
   && unzip -q /tmp/tf.zip -d /usr/local/bin && rm -f /tmp/tf.zip && chmod 0755 /usr/local/bin/terraform
@@ -57,7 +57,7 @@ RUN arch="$(dpkg --print-architecture)" \
 # interactive shells. corepack provides the pnpm/yarn shims the monorepo uses.
 ENV NVM_DIR=/usr/local/share/nvm
 ENV PATH=${NVM_DIR}/current/bin:${PATH}
-ARG NVM_VERSION=0.40.1
+ARG NVM_VERSION=0.42.0
 ARG NODE_VERSION=26
 RUN mkdir -p "$NVM_DIR" \
   && curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh" | PROFILE=/dev/null bash \
@@ -65,7 +65,7 @@ RUN mkdir -p "$NVM_DIR" \
   && nvm install "$NODE_VERSION" \
   && nvm alias default "$NODE_VERSION" \
   && ln -s "$NVM_DIR/versions/node/$(nvm version default)" "$NVM_DIR/current" \
-  && npm install -g corepack@0.36.0 && corepack enable \
+  && npm install -g corepack@0.37.0 && corepack enable \
   && nvm cache clear \
   && printf '\nexport NVM_DIR=%s\n[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\n' "$NVM_DIR" >> /etc/bash.bashrc \
   && chown -R vscode:vscode "$NVM_DIR"
