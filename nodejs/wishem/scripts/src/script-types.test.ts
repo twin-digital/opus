@@ -189,6 +189,27 @@ describe('generateScriptTypes', () => {
     expect(members).toEqual(['target: string | undefined'])
   })
 
+  it('gives a component-list field as a list of strings or no value, with no member in Refs', async () => {
+    sidecar('Task', COUNTER, { stages: STEPS_FIELD })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          {
+            id: STEPS_FIELD,
+            label: 'stages',
+            type: 'component-list',
+            requires: [{ name: 'output', type: 'image-list' }],
+          },
+        ],
+      },
+    ])
+    const generated = text('Task.script.gen.ts')
+    expect(generated).toContain('  readonly stages: readonly string[] | undefined\n')
+    expect(generated).toContain('export type Refs = Record<string, never>\n')
+  })
+
   it('escapes the end of a comment in a label', async () => {
     sidecar('Color', COLOR, { color: COLOR_FIELD })
     await run([color('a */ b')])

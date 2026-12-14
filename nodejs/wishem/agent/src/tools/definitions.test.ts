@@ -7,6 +7,7 @@ import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from
 import type { Fixture } from '../test-support.js'
 import { addFieldSchema, setFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
+import { setField } from './entities.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
@@ -458,5 +459,39 @@ describe('the schema of an image-list value', () => {
   it('refuses an item with no notes and a note that is not a plain value', () => {
     expect(setFieldSchema.safeParse(call([{ image: HASH }])).success).toBe(false)
     expect(setFieldSchema.safeParse(call([{ image: HASH, notes: { size: { width: 1 } } }])).success).toBe(false)
+  })
+})
+
+describe('a field of the type component-list', () => {
+  it('adds the field with its requirement, and sets a list of component IDs', async () => {
+    const f = await start()
+    const context = toolContext(f.hub)
+    const requires = [{ name: 'output', type: 'image-list' }] as const
+    const added = values(
+      await addField(
+        context,
+        addFieldSchema.parse({
+          target: 'product',
+          componentType: COLOR,
+          label: 'stages',
+          type: 'component-list',
+          requires,
+        }),
+      ),
+    )
+    const color = definitionsOf(f).find((definition) => definition.id === COLOR)
+    expect(color?.fields.at(-1)).toEqual({ id: added.field, label: 'stages', type: 'component-list', requires })
+
+    const list = [COLOR_COMPONENT]
+    values(
+      await setField(
+        context,
+        setFieldSchema.parse({ target: 'product', component: COLOR_COMPONENT, field: added.field, value: list }),
+      ),
+    )
+    const component = (f.hub.read().product as Model).entities
+      .flatMap((entity) => entity.components)
+      .find((candidate) => candidate.id === COLOR_COMPONENT)
+    expect(component?.fields[added.field as string]).toEqual(list)
   })
 })

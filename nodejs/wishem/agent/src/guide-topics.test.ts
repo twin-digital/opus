@@ -620,7 +620,7 @@ describe('asset-list in the guide', () => {
   it('model-contract says that asset-list has requires', () => {
     expect(text('model-contract')).toMatch(/An `asset` field and an `asset-list` field can have `requires`\./)
     expect(text('model-contract')).toMatch(
-      /Only an `asset` field, an `asset-list` field, and a `component` field have `requires`\./,
+      /Only an `asset` field, an `asset-list` field, a `component` field, and a `component-list` field have `requires`\./,
     )
   })
 
@@ -657,6 +657,15 @@ describe('image-list in the guide', () => {
     expect(row).toContain('`image`')
     expect(row).toContain('`candidate`')
     expect(row).toContain('`notes`')
+  })
+
+  it('the table of view-api gives a list of strings in the row component-list', () => {
+    expect(text('view-api')).toMatch(/^\| `component-list` +\| `readonly string\[\] \\\| undefined`/m)
+  })
+
+  it('script-api says that a component-list prop is a list of IDs, and that ref and through do not take it', () => {
+    expect(text('script-api')).toContain('A `component-list` field gives a list of component IDs.')
+    expect(text('script-api')).toContain('`ref` and `through` do not take a `component-list` prop.')
   })
 
   it('the table of view-api gives the list type of the items in the row image-list', () => {

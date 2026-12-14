@@ -99,9 +99,10 @@ The type of a prop follows the type of its field:
 | `asset`          | `string \| undefined`                                                                                                                                    |
 | `asset-list`     | `readonly string[] \| undefined`                                                                                                                         |
 | `component`      | `string \| undefined`                                                                                                                                    |
+| `component-list` | `readonly string[] \| undefined`                                                                                                                         |
 | `image-list`     | `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string \| number \| boolean>> }[] \| undefined` |
 
-The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of an `image-list` prop is the list of the items, in the order of the value. The value of a `component` prop is the ID of the component. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
+The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of an `image-list` prop is the list of the items, in the order of the value. The value of a `component` prop is the ID of the component. The value of a `component-list` prop is the list of the IDs of the components, in the order of the value. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
 
 The prop of a smooth `number` field can hold a value between two values of the model. At most frames, a view gets a value that is not a value of the model. At the end of each tick, a view gets the value of the model. Do not compare such a prop with a value of the model for equality.
 

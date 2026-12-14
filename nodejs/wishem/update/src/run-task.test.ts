@@ -148,6 +148,34 @@ describe('runTask and undefined as a clear', () => {
   })
 })
 
+describe('runTask and a component-list prop', () => {
+  it('gives the prop to the task as a list of strings', async () => {
+    const STAGES = 'fld_66666666-6666-4666-8666-666666666666'
+    const model: Model = {
+      ...workbench,
+      definitions: [{ id: GEN, label: 'Generator', fields: [{ id: STAGES, label: 'stages', type: 'component-list' }] }],
+      entities: [
+        {
+          id: E1,
+          enabled: true,
+          components: [{ id: C1, type: GEN, enabled: true, fields: { [STAGES]: [C_SPRITE, C1] } }],
+        },
+      ],
+    }
+    let seen: unknown
+    const handler = asTask((props) => {
+      seen = (props as Record<string, PropValue>).stages
+      return Promise.resolve(undefined)
+    })
+    await runTask(
+      { ...scriptOf(handler), props: { stages: STAGES } },
+      { component: C1, mark: { ...entry, props: { stages: [C_SPRITE, C1] } }, state: { store: model, product } },
+      servicesOf(),
+    )
+    expect(seen).toEqual([C_SPRITE, C1])
+  })
+})
+
 describe('runTask and the sidecar of the script', () => {
   const sidecarOf = async (script: Partial<LoadedScript>) => {
     let sidecar: unknown

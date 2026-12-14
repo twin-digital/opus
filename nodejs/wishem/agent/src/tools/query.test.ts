@@ -698,6 +698,41 @@ describe('the warnings of the component references', () => {
     expect(result.componentTypes[0].fields[0]).toMatchObject({ type: 'component', requires: REQUIRES })
   })
 
+  it('gives the field of a list of components, its value, and a line for each item that is not valid', async () => {
+    const MISSING_COMPONENT = 'c_00000000-0000-4000-8000-000000000000'
+    const base = workbenchModel()
+    const model: Model = {
+      ...base,
+      definitions: [
+        {
+          id: GENERATOR,
+          label: 'Generator',
+          fields: [{ id: TARGET_FIELD, label: 'stages', type: 'component-list', requires: REQUIRES }],
+        },
+      ],
+      entities: [
+        {
+          id: 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b',
+          enabled: true,
+          components: [
+            {
+              id: 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a',
+              type: GENERATOR,
+              enabled: true,
+              fields: { [TARGET_FIELD]: [SPRITE_COMPONENT, MISSING_COMPONENT] },
+            },
+          ],
+        },
+      ],
+    }
+    const result = await value(contextOf(spriteModel('image'), false, model), { target: 'workbench' })
+    expect(result.componentTypes[0].fields[0]).toMatchObject({ type: 'component-list', requires: REQUIRES })
+    expect(result.entities[0]?.components[0]?.fields[0]).toMatchObject({ value: [SPRITE_COMPONENT, MISSING_COMPONENT] })
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain(MISSING_COMPONENT)
+    expect(result.warnings[0]).toContain('at the index 1')
+  })
+
   it('gives no line for a valid reference into the product', async () => {
     const result = await value(contextOf(spriteModel('image'), false, workbenchModel()), { target: 'workbench' })
     expect(result.warnings).toEqual([])

@@ -86,7 +86,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. A field of the type `image-list` holds a list of image items, and an item can name an asset as its candidate. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. A field of the type `image-list` holds a list of image items, and an item can name an asset as its candidate. See "Assets". A field of the type `component` is a relation that names a component. A field of the type `component-list` names a list of components. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -152,6 +152,8 @@ The scope of a reference: a value finds its target in its own model first. In th
 A reference that is not valid is a warning and not an error. The store accepts an input that sets a value that names no component, and an input that removes the target, a required field, or the asset of the target. The value stays. A value that is not a component ID (`c_` and a UUID) is an error. (**Agreed**)
 
 `checkComponentReference(scope, field, value)` gives the target and the map `props` from each name of the requirement to the ID of a field of the target. `componentTargets(scope, field)` gives each component that meets the requirement. A script that reads or writes through a reference uses `props`.
+
+A field of the type `component-list` holds a list of distinct component IDs, in an order that is part of the value. `[]` is a value that differs from no value. The definition can have `requires`, with the rules of a `component` field, and it applies to each item. An item with no target, or whose target does not meet the requirement, is a warning, and a reader skips it. A removal of a component does not depend on a list that names it. The check of a cycle does not follow a list. A script and a view get the value as a list of strings. `ref` and `through` do not take the field. (**Agreed**)
 
 #### Reads and writes
 

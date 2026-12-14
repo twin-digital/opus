@@ -158,7 +158,7 @@ const imageItemSchema = z
 const valueSchema = z
   .union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(imageItemSchema)])
   .describe(
-    'A field value: text, a number, true or false, a list of entity IDs or asset IDs, or for an "image-list" field a list of items { image, candidate?, notes }.',
+    'A field value: text, a number, true or false, a list of entity IDs, asset IDs, or component IDs, or for an "image-list" field a list of items { image, candidate?, notes }.',
   )
 
 const fieldValuesSchema = z
@@ -193,7 +193,7 @@ const newFieldShape = {
     .union([z.string(), z.array(requirementSchema)])
     .optional()
     .describe(
-      'For the type "asset" and the type "asset-list": the ID of a component type that each asset must have. For the type "component": a list of the fields that the target component must have, for example [{ "name": "image", "type": "bytes", "accept": "image/*" }].',
+      'For the type "asset" and the type "asset-list": the ID of a component type that each asset must have. For the type "component" and the type "component-list": a list of the fields that each target component must have, for example [{ "name": "image", "type": "bytes", "accept": "image/*" }].',
     ),
 }
 
