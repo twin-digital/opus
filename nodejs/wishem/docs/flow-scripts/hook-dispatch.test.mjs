@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { fresh } from './control-fixture.mjs'
+import { ENV, fresh } from './control-fixture.mjs'
 import { classify, loadRules, mergeResults, scriptPath, selectRules } from './hook-dispatch.mjs'
 
 const TABLE = join(import.meta.dirname, 'hook-rules.json')
@@ -365,5 +366,405 @@ describe('mergeResults', () => {
   it('joins two texts', () => {
     const items = [text('one\n\n'), none(), text('two\n')]
     assert.deepEqual(mergeResults('Stop', items), { stdout: 'one\ntwo', stderr: '', code: 0 })
+  })
+})
+
+const DISPATCH = join(import.meta.dirname, 'hook-dispatch.mjs')
+const RUN_MS = 8000
+const WAIT_MS = 5000
+const SLOW = { timeout: 20_000 }
+
+// Each folder that a script reads is in the state folder of the test.
+const envOf = (state, extra) => ({
+  ...process.env,
+  ...ENV,
+  WISHEM_STATE_DIR: state,
+  WISHEM_REPO_DIR: join(state, 'no-repo'),
+  WISHEM_PROJECTS_DIR: join(state, 'projects'),
+  WISHEM_PROC_DIR: join(state, 'no-proc'),
+  WISHEM_HOOK_RULES: undefined,
+  ...extra,
+})
+
+const start = (script, state, input, { env, cwd } = {}) => {
+  const raw = typeof input === 'string' ? input : JSON.stringify(input)
+  const options = { env: envOf(state, env), cwd, input: raw, encoding: 'utf8', timeout: RUN_MS, killSignal: 'SIGKILL' }
+  const run = spawnSync(process.execPath, [script], options)
+  if (run.error?.code === 'ETIMEDOUT') throw new Error(`${script} did not end in ${RUN_MS} ms`)
+  return { code: run.status, out: run.stdout, err: run.stderr }
+}
+
+const put = (state, path, source) => {
+  mkdirSync(join(state, path, '..'), { recursive: true })
+  writeFileSync(join(state, path), source)
+}
+
+const rule = (id, extra) => ({
+  id,
+  event: 'PreToolUse',
+  match: 'Bash',
+  script: `state:${id}.mjs`,
+  timeout: 10,
+  ...extra,
+})
+
+/** A state folder with a temporary table of one stub rule for each entry of `stubs`. */
+const stubbed = (stubs, extra = {}) => {
+  const state = fresh()
+  for (const [id, source] of Object.entries(stubs)) put(state, `${id}.mjs`, source)
+  put(state, 'rules.json', JSON.stringify(Object.keys(stubs).map((id) => rule(id, extra[id]))))
+  return state
+}
+
+const stubEnv = (state) => ({ WISHEM_HOOK_RULES: join(state, 'rules.json') })
+const dispatchStubs = (state, input = BASH, opts = {}) =>
+  start(DISPATCH, state, input, { env: stubEnv(state), ...opts })
+
+const BASH = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'ls' } }
+const DENY_TEXT = JSON.stringify({
+  hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'no' },
+})
+const DENY = `console.log(${JSON.stringify(DENY_TEXT)})`
+const DENIED = { code: 0, out: `${DENY_TEXT}\n`, err: '' }
+const SILENT = { code: 0, out: '', err: '' }
+
+const lines = (state, file) =>
+  existsSync(join(state, file)) ? readFileSync(join(state, file), 'utf8').split('\n').filter(Boolean) : []
+const rows = (state) => lines(state, 'hook-faults.csv').slice(1)
+const logged = (state) => lines(state, 'control/hook-errors.log')
+const TIME = String.raw`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z`
+
+/** One fault row and one log line for each reason, in order. */
+const assertFaults = (state, reasons) => {
+  const csv = rows(state)
+  const log = logged(state)
+  assert.equal(csv.length, reasons.length, csv.join('\n'))
+  assert.equal(log.length, reasons.length, log.join('\n'))
+  reasons.forEach((reason, i) => {
+    assert.match(csv[i], new RegExp(`^${TIME},hook-dispatch,crash,"`))
+    assert.ok(csv[i].includes(`,"${reason}`), csv[i])
+    assert.match(log[i], new RegExp(`^${TIME} hook-dispatch: `))
+    assert.ok(log[i].includes(` hook-dispatch: ${reason}`), log[i])
+  })
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const killGroup = (pid) => {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {}
+}
+
+const pidOf = (state, file) => (existsSync(join(state, file)) ? Number(readFileSync(join(state, file), 'utf8')) : 0)
+
+const until = async (done, what) => {
+  const end = Date.now() + WAIT_MS
+  while (!done()) {
+    assert.ok(Date.now() < end, `${what} did not occur in ${WAIT_MS} ms`)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+// A stub rule that records its PID as the hold point, then waits.
+const HOLD = `import { renameSync, writeFileSync } from 'node:fs'
+const dir = process.env.WISHEM_STATE_DIR
+writeFileSync(dir + '/rule.tmp', String(process.pid))
+renameSync(dir + '/rule.tmp', dir + '/rule.pid')
+setTimeout(() => {}, 20000)
+`
+
+describe('the dispatcher process', () => {
+  it('gives the deny, and records a fault for each rule that fails', SLOW, () => {
+    const state = stubbed({
+      crash: "process.stderr.write('boom\\nmore\\n'); process.exit(1)",
+      deny: DENY,
+      throws: 'throw new TypeError("x is not a function")',
+    })
+    assert.deepEqual(dispatchStubs(state), DENIED)
+    assertFaults(state, ['crash: exit 1: boom', 'throws: exit 1: TypeError: x is not a function'])
+  })
+
+  it('records a missing script and bad JSON output', SLOW, () => {
+    const state = stubbed({ gone: '', bad: "console.log('{bad')", deny: DENY })
+    rmSync(join(state, 'gone.mjs'))
+    assert.deepEqual(dispatchStubs(state), DENIED)
+    assertFaults(state, ['gone: exit 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find module', 'bad: bad JSON'])
+  })
+
+  it('gives the block of one rule with exit code 2', SLOW, () => {
+    const state = stubbed({ stop: "process.stderr.write('stop\\n'); process.exit(2)", quiet: '' })
+    assert.deepEqual(dispatchStubs(state), { code: 2, out: '', err: 'stop\n' })
+    assert.deepEqual(rows(state), [])
+  })
+
+  it('kills the group of a rule at its timeout and gives the other results', SLOW, async () => {
+    const child = `import { spawn } from 'node:child_process'
+const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'inherit' })
+writeFileSync(process.env.WISHEM_STATE_DIR + '/child.pid', String(child.pid))
+`
+    const state = stubbed({ slow: `${child}${HOLD}`, deny: DENY }, { slow: { timeout: 1 } })
+    try {
+      const begin = Date.now()
+      assert.deepEqual(dispatchStubs(state), DENIED)
+      assert.ok(Date.now() - begin < 5000, `${Date.now() - begin} ms`)
+      assertFaults(state, ['slow: timeout 1 s'])
+      await until(() => !alive(pidOf(state, 'child.pid')), 'the end of the child of the rule')
+    } finally {
+      const pid = pidOf(state, 'rule.pid')
+      if (pid) killGroup(pid)
+    }
+  })
+
+  it('does not wait for a detached child that keeps the pipes open', SLOW, () => {
+    const holder = `import { spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: 'inherit' })
+writeFileSync(process.env.WISHEM_STATE_DIR + '/holder.pid', String(child.pid))
+child.unref()
+console.log('{"systemMessage":"m"}')
+`
+    const state = stubbed({ holder })
+    try {
+      const begin = Date.now()
+      assert.deepEqual(dispatchStubs(state), { code: 0, out: '{"systemMessage":"m"}\n', err: '' })
+      assert.ok(Date.now() - begin < 5000, `${Date.now() - begin} ms`)
+      assert.ok(alive(pidOf(state, 'holder.pid')), 'the detached child stays')
+      assert.deepEqual(rows(state), [])
+    } finally {
+      const pid = pidOf(state, 'holder.pid')
+      if (pid) killGroup(pid)
+    }
+  })
+
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+    it(`kills the group of each running rule on ${signal} and exits 0`, SLOW, async () => {
+      const state = stubbed({ hold: HOLD })
+      const env = envOf(state, stubEnv(state))
+      const dispatcher = spawn(process.execPath, [DISPATCH], { env, stdio: ['pipe', 'ignore', 'ignore'] })
+      try {
+        dispatcher.stdin.end(JSON.stringify(BASH))
+        await until(() => existsSync(join(state, 'rule.pid')), 'the hold point of the rule')
+        dispatcher.kill(signal)
+        await until(() => dispatcher.exitCode !== null || dispatcher.signalCode !== null, 'the end of the dispatcher')
+        assert.deepEqual([dispatcher.exitCode, dispatcher.signalCode], [0, null])
+        await until(() => !alive(pidOf(state, 'rule.pid')), 'the end of the rule')
+        assert.throws(() => process.kill(pidOf(state, 'rule.pid'), 0), { code: 'ESRCH' })
+      } finally {
+        dispatcher.kill('SIGKILL')
+        const pid = pidOf(state, 'rule.pid')
+        if (pid) killGroup(pid)
+      }
+    })
+  }
+
+  it('runs the selected rules at the same time', SLOW, () => {
+    const meet = (me, other) => `import { existsSync, writeFileSync } from 'node:fs'
+const dir = process.env.WISHEM_STATE_DIR
+writeFileSync(dir + '/${me}.ready', '')
+const end = Date.now() + 5000
+const wait = () => {
+  if (existsSync(dir + '/${other}.ready')) console.log('${me}')
+  else if (Date.now() < end) setTimeout(wait, 10)
+  else process.exit(1)
+}
+wait()
+`
+    const state = stubbed({ a: meet('a', 'b'), b: meet('b', 'a') })
+    assert.deepEqual(dispatchStubs(state), { code: 0, out: 'a\nb', err: '' })
+  })
+
+  it('gives each rule the input, the working folder, and the environment of the dispatcher', SLOW, () => {
+    const state = stubbed({
+      echo: `import { readFileSync } from 'node:fs'
+console.log(JSON.stringify({ stdin: readFileSync(0, 'utf8'), cwd: process.cwd(), probe: process.env.WISHEM_PROBE }))
+`,
+    })
+    const raw = '{"hook_event_name":"PreToolUse",  "tool_name":"Bash", "note":"\u00e9\u20ac"}\n'
+    const cwd = join(state, 'control')
+    const result = dispatchStubs(state, raw, { env: { ...stubEnv(state), WISHEM_PROBE: 'seen' }, cwd })
+    assert.equal(result.code, 0)
+    assert.deepEqual(JSON.parse(result.out), { stdin: raw, cwd, probe: 'seen' })
+  })
+
+  it('permits a rule that ends before it reads a large input', SLOW, () => {
+    const state = stubbed({ early: 'process.exit(0)' })
+    assert.deepEqual(dispatchStubs(state, { ...BASH, big: 'x'.repeat(4_000_000) }), SILENT)
+    assert.deepEqual(logged(state), [])
+  })
+
+  it('runs a new row of the table at the next call', SLOW, () => {
+    const state = stubbed({})
+    const grep = { hook_event_name: 'PreToolUse', tool_name: 'Grep' }
+    assert.deepEqual(dispatchStubs(state, grep), SILENT)
+    put(state, 'new.mjs', "console.log('new')")
+    put(state, 'rules.json', JSON.stringify([rule('new', { match: 'Grep' })]))
+    assert.deepEqual(dispatchStubs(state, grep), { code: 0, out: 'new\n', err: '' })
+  })
+
+  it('gives no output and no record when no rule applies', SLOW, () => {
+    const state = fresh()
+    assert.deepEqual(start(DISPATCH, state, { hook_event_name: 'Notification' }), SILENT)
+    assert.deepEqual(logged(state), [])
+    assert.deepEqual(rows(state), [])
+  })
+
+  const badInputs = {
+    'input that is not JSON': ['not\njson', /is not valid JSON/],
+    'input with no hook_event_name': ['{"tool_name":"Bash"}', /hook_event_name is missing$/],
+    'input that is null': ['null', /hook_event_name is missing$/],
+  }
+  for (const [name, [input, message]] of Object.entries(badInputs)) {
+    it(`permits the call and logs one line for ${name}`, SLOW, () => {
+      const state = fresh()
+      assert.deepEqual(start(DISPATCH, state, input), SILENT)
+      const log = logged(state)
+      assert.equal(log.length, 1, log.join('\n'))
+      assert.match(log[0], new RegExp(`^${TIME} hook-dispatch: `))
+      assert.match(log[0], message)
+      assert.deepEqual(rows(state), [])
+    })
+  }
+
+  it('permits the call, runs no rule, and logs one line for a bad table', SLOW, () => {
+    const state = stubbed({ deny: DENY })
+    put(state, 'rules.json', '{}')
+    assert.deepEqual(dispatchStubs(state), SILENT)
+    const log = logged(state)
+    assert.equal(log.length, 1, log.join('\n'))
+    assert.match(log[0], new RegExp(`^${TIME} hook-dispatch: hook rules: the table is not an array$`))
+  })
+
+  it('ignores a write fault of the log', SLOW, () => {
+    const state = stubbed({ crash: 'process.exit(1)', deny: DENY })
+    rmSync(join(state, 'control'), { recursive: true })
+    writeFileSync(join(state, 'control'), 'a file')
+    assert.deepEqual(dispatchStubs(state), DENIED)
+    assert.deepEqual(start(DISPATCH, state, 'not json'), SILENT)
+    assert.equal(rows(state).length, 1)
+  })
+
+  it('gives a spawn error as the result of the rule', SLOW, async () => {
+    const { runRule } = await import('./hook-dispatch.mjs')
+    // One variable over the size limit of the kernel makes the spawn fail.
+    process.env.WISHEM_PROBE = 'x'.repeat(200_000)
+    try {
+      const run = await runRule(rule('a'), join(fresh(), 'a.mjs'), '{}')
+      assert.match(classify(run).message, /^spawn .*E2BIG/)
+    } finally {
+      delete process.env.WISHEM_PROBE
+    }
+  })
+})
+
+const scripts = import.meta.dirname
+const events = (state) =>
+  readdirSync(join(state, 'work'))
+    .filter((name) => name.endsWith('.jsonl'))
+    .flatMap((name) => lines(state, `work/${name}`))
+    .map((line) => JSON.parse(line).ev)
+
+/** Replaces the state folder and each time with one token. */
+const neutral = (state, { code, out }) => ({
+  code,
+  out: out.replaceAll(state, '<state>').replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?Z/g, '<time>'),
+})
+
+/** Runs the script directly and the dispatcher, each with its own state folder made by `setup`. */
+const both = (script, input, setup = () => {}) => {
+  const [direct, dispatched] = [undefined, undefined].map(() => {
+    const state = fresh()
+    setup(state)
+    return state
+  })
+  const inputOf = typeof input === 'function' ? input : () => input
+  const a = neutral(direct, start(join(scripts, script), direct, inputOf(direct)))
+  const b = neutral(dispatched, start(DISPATCH, dispatched, inputOf(dispatched)))
+  assert.deepEqual(b, a)
+  assert.deepEqual(logged(dispatched), logged(direct))
+  return { output: a, direct, dispatched }
+}
+
+// The real table has a second rule for Bash and for SubagentStop, in the state folder.
+const silentKill = (state) => put(state, 'tools/container-kill-hook.mjs', '')
+
+describe('the dispatcher gives the output of each hook of the real table', () => {
+  it('flow-hook refuses an Agent call', SLOW, () => {
+    const call = { subagent_type: 'sublead', model: 'opus', prompt: 'Run #897.' }
+    const { output } = both('flow-hook.mjs', { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: call })
+    assert.match(output.out, /"permissionDecision":"deny"/)
+  })
+
+  it('flow-hook refuses a Write into the control folder', SLOW, () => {
+    const input = (state) => ({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: { file_path: join(state, 'control/limits.json'), content: '{}' },
+    })
+    assert.match(both('flow-hook.mjs', input).output.out, /gate G4/)
+  })
+
+  const pkill = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'pkill node' } }
+
+  it('bash-hook refuses pkill of a subagent', SLOW, () => {
+    const { output } = both('bash-hook.mjs', { ...pkill, agent_id: 'a1' }, silentKill)
+    assert.match(output.out, /"permissionDecision":"deny"/)
+  })
+
+  it('bash-hook gives no output for pkill of the lead', SLOW, () => {
+    assert.deepEqual(both('bash-hook.mjs', pkill, silentKill).output, { code: 0, out: '' })
+  })
+
+  it('flow-hook records the dispatch on PostToolUse', SLOW, () => {
+    const { output, direct, dispatched } = both('flow-hook.mjs', {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Agent',
+      tool_input: { subagent_type: 'fixer', description: '#5 fixer', prompt: 'Issue: #5\nFix it.' },
+      tool_response: { agentId: 'abc123' },
+    })
+    assert.deepEqual(output, { code: 0, out: '' })
+    assert.deepEqual(events(direct), ['dispatched'])
+    assert.deepEqual(events(dispatched), ['dispatched'])
+  })
+
+  it('subagent-stop-hook records the return, and the reap rule runs', SLOW, () => {
+    const reap = (state) =>
+      put(
+        state,
+        'subagent-reap-hook.mjs',
+        "import { writeFileSync } from 'node:fs'\nwriteFileSync(process.env.WISHEM_STATE_DIR + '/reap.ran', '')\n",
+      )
+    const input = { hook_event_name: 'SubagentStop', agent_id: 'aa70fd89' }
+    const { output, direct, dispatched } = both('subagent-stop-hook.mjs', input, reap)
+    assert.deepEqual(output, { code: 0, out: '' })
+    assert.deepEqual(events(direct), ['returned'])
+    assert.deepEqual(events(dispatched), ['returned'])
+    assert.ok(existsSync(join(dispatched, 'reap.ran')))
+  })
+
+  it('lead-slot-hook blocks a stop with a free slot', SLOW, () => {
+    const agents = (state) =>
+      put(
+        state,
+        'tools/agents-lib.mjs',
+        'export const scanAgents=()=>({agents:[]});export const slotView=()=>({work:[]});export const softCaps=()=>({implementers:2})',
+      )
+    const { output } = both('lead-slot-hook.mjs', { hook_event_name: 'Stop' }, agents)
+    assert.match(output.out, /"decision":"block"/)
+  })
+
+  it('gives the context of a stub resume hook for SessionStart after a compact', SLOW, () => {
+    const state = fresh()
+    const out = JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'card' } })
+    put(state, 'resume-hook.mjs', `process.stdout.write(${JSON.stringify(out)})`)
+    const result = start(DISPATCH, state, { hook_event_name: 'SessionStart', source: 'compact' })
+    assert.deepEqual(result, { code: 0, out, err: '' })
   })
 })

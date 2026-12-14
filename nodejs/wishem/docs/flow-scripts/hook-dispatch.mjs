@@ -1,7 +1,13 @@
 // The hook dispatcher: reads the rule table hook-rules.json, selects the rules of a hook input, and merges their results.
+// Usage: node hook-dispatch.mjs < hook-input.json. It exits with code 0 or 2. `WISHEM_HOOK_RULES` replaces the table file.
+// The fault of a rule goes to `hook-faults.csv` and `control/hook-errors.log`. A fault of the dispatcher permits the call.
 // See openspec/specs/wishem/flow/hook-dispatch.
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { spawn } from 'node:child_process'
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join as joinPath, resolve } from 'node:path'
+import { appendFault } from './hook-faults.mjs'
+import { isMain } from './main-guard.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 
 /** @typedef {{ id: string, event: string, match?: string, script: string, timeout: number }} Rule */
 /**
@@ -25,6 +31,8 @@ const MAX_TIMEOUT = 25
 const MAX_MESSAGE = 200
 const TEXT_EVENTS = new Set(['SessionStart', 'UserPromptSubmit'])
 const DECISIONS = ['deny', 'ask', 'allow']
+const CLOSE_WAIT_MS = 200
+const STOP_SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP']
 
 const compiles = (match) => {
   if (typeof match !== 'string') return false
@@ -197,4 +205,115 @@ export const mergeResults = (event, items) => {
   if (values.length === 0) return { stdout: join(texts), stderr: '', code: 0 }
   const merged = mergeValues(event, values, TEXT_EVENTS.has(event) ? texts : [])
   return { stdout: JSON.stringify(merged), stderr: '', code: 0 }
+}
+
+// The PID of each rule that runs. Each rule leads its own process group.
+const running = new Set()
+
+const killGroup = (pid) => {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {}
+}
+
+/**
+ * Runs the script of one rule with `raw` on standard input. At the timeout of the rule, it kills the process group.
+ * @param {Rule} rule
+ * @param {string} path
+ * @param {string} raw
+ * @returns {Promise<RuleResult>}
+ */
+export const runRule = (rule, path, raw) =>
+  new Promise((done) => {
+    const result = { rule, code: null, signal: null, stdout: '', stderr: '', timedOut: false }
+    let child
+    try {
+      child = spawn(process.execPath, [path], { cwd: process.cwd(), env: process.env, detached: true })
+    } catch (error) {
+      done({ ...result, error })
+      return
+    }
+    child.on('error', (error) => done({ ...result, error }))
+    if (child.pid === undefined) return
+    running.add(child.pid)
+    for (const name of ['stdout', 'stderr']) {
+      child[name].setEncoding('utf8').on('data', (text) => (result[name] += text))
+    }
+    // A rule can end before it reads its input.
+    child.stdin.on('error', () => {})
+    child.stdin.end(raw)
+    const limit = setTimeout(() => {
+      result.timedOut = true
+      killGroup(child.pid)
+    }, rule.timeout * 1000)
+    child.on('exit', (code, signal) => {
+      clearTimeout(limit)
+      running.delete(child.pid)
+      const finish = () => {
+        clearTimeout(wait)
+        for (const stream of child.stdio) stream?.destroy()
+        done({ ...result, code, signal })
+      }
+      // A child of the rule can keep a pipe open.
+      const wait = setTimeout(finish, CLOSE_WAIT_MS)
+      child.on('close', finish)
+    })
+  })
+
+const logFault = (state, text) => {
+  try {
+    const folder = joinPath(state, 'control')
+    mkdirSync(folder, { recursive: true })
+    appendFileSync(joinPath(folder, 'hook-errors.log'), `${new Date().toISOString()} hook-dispatch: ${text}\n`)
+  } catch {}
+}
+
+/**
+ * Runs the rules of one hook input at the same time, records each fault, and merges the other results.
+ * Throws on an input or a table that it cannot read.
+ * @param {string} raw
+ * @param {{ table: string, state: string }} opts the table file and the state folder
+ * @returns {Promise<Output>}
+ */
+export const dispatch = async (raw, { table, state }) => {
+  const input = JSON.parse(raw)
+  if (typeof input?.hook_event_name !== 'string') throw new Error('hook_event_name is missing')
+  const dirs = { table: dirname(table), state }
+  const rules = selectRules(loadRules(table), input)
+  const results = await Promise.all(rules.map((rule) => runRule(rule, scriptPath(rule, dirs), raw)))
+  const items = results.map(classify)
+  for (const { kind, result, message } of items) {
+    if (kind !== 'fault') continue
+    const reason = `${result.rule.id}: ${message}`
+    appendFault(state, { hook: 'hook-dispatch', kind: 'crash', reason })
+    logFault(state, reason)
+  }
+  return mergeResults(
+    input.hook_event_name,
+    items.filter(({ kind }) => kind !== 'fault'),
+  )
+}
+
+const readStdin = async () => {
+  const chunks = []
+  for await (const chunk of process.stdin) chunks.push(chunk)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+if (isMain(import.meta.url)) {
+  for (const signal of STOP_SIGNALS) {
+    process.on(signal, () => {
+      running.forEach(killGroup)
+      process.exit(0)
+    })
+  }
+  try {
+    const table = process.env.WISHEM_HOOK_RULES ?? joinPath(import.meta.dirname, 'hook-rules.json')
+    const { stdout, stderr, code } = await dispatch(await readStdin(), { table, state: STATE_DIR })
+    process.stdout.write(stdout)
+    process.stderr.write(stderr)
+    process.exitCode = code
+  } catch (error) {
+    logFault(STATE_DIR, String(error?.message ?? error).replaceAll(/\s+/g, ' '))
+  }
 }

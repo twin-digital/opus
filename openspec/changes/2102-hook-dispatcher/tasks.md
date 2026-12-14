@@ -31,7 +31,7 @@ Files: `hook-dispatch.mjs`, `hook-dispatch.test.mjs`, `hook-faults.mjs` (JSDoc a
 Interfaces: consumes `loadRules`, `selectRules`, `scriptPath` (Task 1), `classify`, `mergeResults` (Task 2), `appendFault` of `hook-faults.mjs`, `STATE_DIR` of `state-dir.mjs`, `isMain` of `main-guard.mjs`; produces `runRule`, `dispatch`, and the script.
 
 - [ ] 3.1 Write the process tests and the equivalence tests of design.md "Tests and fixtures" (Process, Equivalence), and show the failing run.
-- [ ] 3.2 Add `runRule`, `dispatch`, the record of a fault (D4), and the main block (D2, guarded by `isMain`). Add `'hook-dispatch'` to the JSDoc type of `hook` and to the header comment of `hook-faults.mjs`. Verify with the command of 1.2, then the five repeat runs of design.md "Tests and fixtures".
+- [x] 3.2 Add `runRule`, `dispatch`, the record of a fault (D4), and the main block (D2, guarded by `isMain`). Add `'hook-dispatch'` to the JSDoc type of `hook` and to the header comment of `hook-faults.mjs`. Verify with the command of 1.2, then the five repeat runs of design.md "Tests and fixtures".
 
 ## Task 4: The docs and the test guide
 
