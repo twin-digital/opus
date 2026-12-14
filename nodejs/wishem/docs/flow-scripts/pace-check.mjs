@@ -21,6 +21,8 @@ export const STEPS = {
 }
 
 const WEEK_BAND_POINTS = 3
+// Slots that stay open while the window pace is low.
+const LOW_SLOTS = 2
 const WINDOW_HOURS = 2
 const HOUR = 3600 * 1000
 const COMMAND_TIMEOUT = 120_000
@@ -44,9 +46,9 @@ export const weekBand = (status, pace) => {
 /** 'down' | 'none' | 'up' */
 export const stepOf = (windowBand, weekBand) => STEPS[windowBand][weekBand]
 
-/** { implementers, total } */
-export const nextCaps = (earlier, hard, step) => {
-  const next = (kind) => Math.min(hard[kind], Math.max(0, earlier[kind] + DELTAS[step]))
+/** { implementers, total }. `floor` is the lowest soft cap. A hard cap has priority over `floor`. */
+export const nextCaps = (earlier, hard, step, floor = 0) => {
+  const next = (kind) => Math.min(hard[kind], Math.max(floor, earlier[kind] + DELTAS[step]))
   return { implementers: next('implementers'), total: next('total') }
 }
 
@@ -152,7 +154,7 @@ export const paceCheck = async (options, deps) => {
   const step = stepOf(inWindow, inWeek)
   const hard = loadLimits(limitsFile(deps.stateDir)).limits.caps
   const earlier = lastSoftCaps(log.text) ?? hard
-  const soft = nextCaps(earlier, hard, step)
+  const soft = nextCaps(earlier, hard, step, inWindow === 'low' ? LOW_SLOTS : 0)
   const time = `${new Date(now).toISOString().slice(0, 16)}Z`
   const weekPace = inWeek === 'unknown' ? undefined : status.pace
 
