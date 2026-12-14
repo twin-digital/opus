@@ -41,4 +41,11 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - Ruling: R4 — after a close of the last image tab, the focus goes to `Packages` (ruling agent) — small change if wrong.
 - Task 5: complete (commits a5e0a5600..6f2908465, T5-I3 fixed and re-reviewed). T5-M5: change 1448-import-audio-assets modifies the same requirements with `Import files`.
 
-Next: merge origin/main (#2332 is squash-merged), then Task 6.
+- Merge of origin/main: ecfdbddc1, no conflict (merge base 6bc144be2, so the code of #2332 is that of origin/main).
+- Task 6: steps 6.1 to 6.4 done (commits ecfdbddc1..754ad92b5), five UI runs passed. 6.3: the code of 1907 is not on main, nothing changed. Review not passed (T6-C1, T6-I1).
+
+## Stop
+
+T6-C1 (Critical): the Playwright project `image-tab` is in no `ui-part` of `.github/workflows/ci.yaml`, so `ci-workflow.test.mjs` fails. `.github/` is outside the places of R-003. T6-I1 (Important): `UI_MAP` of `nodejs/wishem/docs/flow-scripts/ui-select.mjs` has no `image-tab` entry.
+
+Next: the decision of the lead agent on T6-C1, then one fixer for T6-C1 and T6-I1, and the re-review of Task 6.
