@@ -25,3 +25,6 @@
 - STOP before Task 4. Open for the lead:
   1. Plan conflict (design.md "Tests and fixtures", Equivalence, and "The test guide" step 2): the tests copy the real `no-subagent-compact.mjs`, `clock-hook.mjs`, and `tools/container-kill-hook.mjs`. These files are only in the state folder, and tasks.md says that no test reads the state folder. The three cases are not written. Options: A, committed copies as fixtures; B, stubs with the output form of each hook, as for `resume` and `reap`; C, the test reads the three files and skips when they are absent. Proposal: B.
   2. Outside the scope: `appendFault` cuts the CSV reason at 160 characters, and D4 permits 200. The log line keeps the full message.
+- Merged origin/main (29c65a786) before task 4.
+- R3 of the ruling agent (/workspace/.agent/wishem/reports/2102/2102-rulings-2.txt): option B, the equivalence tests of the `state:` rules use stubs. Plan amended (71fe3adc8). Item 3.1 done (c2fb85a5c), re-review with 0 findings.
+- Task 3: complete (commits 513e3fe..c2fb85a, review and re-review clean, 4 Minor deferred). Item 1 of the STOP is closed by R3. Item 2 stays open for the lead.
