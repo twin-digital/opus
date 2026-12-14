@@ -27,18 +27,20 @@ export const noStartBlock = (text) => {
 
 /**
  * The sheet with one no-start line for each entry `[milestone, reason]`, in the no-start block.
- * Each earlier no-start line of these milestones is removed. The block is added when the sheet has none.
+ * Each earlier no-start line of these milestones in the block is removed. The block is added when the sheet has none.
  */
 export const writeNoStart = (text, entries, now) => {
   const numbers = new Set(entries.map(([number]) => number))
-  const lines = text.split('\n').filter((line) => !numbers.has(Number(NO_START_LINE.exec(line)?.[1])))
+  const lines = text.split('\n')
   if (!blockRange(lines)) {
     while (lines.at(-1) === '') lines.pop()
     lines.push('', NO_START_HEADING, '')
   }
   const { start, end } = blockRange(lines)
   const time = now.toISOString().slice(11, 16)
-  const kept = lines.slice(start + 1, end).filter((line) => line.trim() !== '')
+  const kept = lines
+    .slice(start + 1, end)
+    .filter((line) => line.trim() !== '' && !numbers.has(Number(NO_START_LINE.exec(line)?.[1])))
   const added = entries.map(([number, reason]) => `- M${number}: ${time}Z ${reason}`)
   lines.splice(start + 1, end - start - 1, '', ...kept, ...added, '')
   return lines.join('\n')
@@ -54,6 +56,6 @@ export const sheetForResume = (file, now = new Date()) => {
   const kept =
     newline === -1 ? `${new TextDecoder().decode(head, { stream: true })}\n` : head.toString('utf8', 0, newline + 1)
   const stamp = now.toISOString().slice(0, 16).replace(':', '')
-  const archive = join(dirname(file), 'archive', `lead-${stamp}Z.md`)
+  const archive = join(dirname(file), 'archive', `lead-${stamp}.md`)
   return `${kept}SHEET CUT: ${file} is ${bytes.length} bytes; the text above is only its start. Archive it with \`cp ${file} ${archive}\`, then cut the sheet to about 5 KB.`
 }

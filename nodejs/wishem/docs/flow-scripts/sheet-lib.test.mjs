@@ -16,9 +16,10 @@ test('writeNoStart replaces the lines of the same milestones in the block and ke
   assert.equal(out, `${HEAD}${NO_START_HEADING}\n\n- M51: 08:00Z kept\n- M45: 09:00Z new\n\n${TAIL}`)
 })
 
-test('writeNoStart removes an earlier line of the same milestone outside the block', () => {
-  const out = writeNoStart(`- M45: 07:00Z stray\n- M45: 2026-12-12T07:00:00Z stray\n${sheet}`, [[45, 'new']], NOW)
-  assert.equal(out, writeNoStart(sheet, [[45, 'new']], NOW))
+test('writeNoStart keeps a line of the same milestone outside the block', () => {
+  const outside = '- M45: 07:00Z stray\n- M45: 2026-12-12T07:00:00Z stray\n'
+  const out = writeNoStart(`${outside}${sheet}`, [[45, 'new']], NOW)
+  assert.equal(out, `${outside}${writeNoStart(sheet, [[45, 'new']], NOW)}`)
 })
 
 test('writeNoStart adds the block to a sheet that has none, one time', () => {
@@ -59,7 +60,7 @@ test('sheetForResume cuts a larger sheet at a line and adds one line with the si
   assert.ok(Buffer.byteLength(kept) > RESUME_SHEET_BYTES - 100)
   assert.ok(text.startsWith(kept))
   assert.ok(note.includes(`${Buffer.byteLength(text)} bytes`), note)
-  assert.ok(note.includes(`cp ${file} ${join(folder, 'archive', 'lead-2026-12-12T0900Z.md')}`), note)
+  assert.ok(note.includes(`cp ${file} ${join(folder, 'archive', 'lead-2026-12-12T0900.md')}`), note)
 })
 
 test('sheetForResume keeps whole characters when the sheet has one long line', () => {

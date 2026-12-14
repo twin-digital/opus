@@ -27,7 +27,7 @@ test('no-start writes the lines of the milestones and replaces the earlier ones'
   const folder = mkdtempSync(join(tmpdir(), 'sheet-no-start-test-'))
   try {
     const file = join(folder, 'lead.md')
-    writeFileSync(file, sheet)
+    writeFileSync(file, `${sheet}\n## Open promises\n\n- M45: 09:00Z wait\n`)
     const call = (...args) =>
       spawnSync(process.execPath, [script, 'no-start', ...args], {
         encoding: 'utf8',
@@ -43,7 +43,7 @@ test('no-start writes the lines of the milestones and replaces the earlier ones'
       .filter((line) => line.startsWith('- M'))
     assert.deepEqual(
       lines.map((line) => line.replace(/ \d\d:\d\dZ/, '')),
-      ['- M51: other', '- M45: second'],
+      ['- M45: wait', '- M51: other', '- M45: second'],
     )
     assert.doesNotMatch(readFileSync(file, 'utf8'), /2026-01-01/)
   } finally {

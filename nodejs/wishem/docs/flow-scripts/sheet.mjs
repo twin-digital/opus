@@ -1,5 +1,5 @@
 // Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...
-// `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines.
+// `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines in that block.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
 // `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
@@ -12,7 +12,7 @@
 // Each verb but `resume` needs a reason. A call that is not valid gives exit 2 and writes no event.
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeNoStart } from './sheet-lib.mjs'
+import { noStartBlock, writeNoStart } from './sheet-lib.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 import { appendEvent } from './work-events.mjs'
 
@@ -113,7 +113,9 @@ const change = (lines) => {
   if (command === 'no-start') {
     const text = writeNoStart(lines.join('\n'), entries, new Date())
     const numbers = new Set(entries.map(([number]) => `- M${number}:`))
-    const changed = text.split('\n').filter((line) => numbers.has(line.split(' ', 2).join(' ')))
+    const changed = noStartBlock(text)
+      .split('\n')
+      .filter((line) => numbers.has(line.split(' ', 2).join(' ')))
     return { text: stamped(text), changed: changed.join('\n') }
   }
   const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
