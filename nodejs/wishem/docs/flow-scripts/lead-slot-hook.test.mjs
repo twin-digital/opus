@@ -17,9 +17,10 @@ import { test } from 'node:test'
 import { briefHead } from './brief-head.mjs'
 import { fresh, run } from './control-fixture.mjs'
 import { NO_START_HEADING, writeNoStart } from './sheet-lib.mjs'
+import { testFolder } from './test-folders.mjs'
 
 // The drain files come from this state folder; each `hook` call takes its own `deps.state`.
-const DRAIN_STATE = resolve(mkdtempSync(join('.superpowers', 'drain-hook-test-')))
+const DRAIN_STATE = resolve(testFolder('drain-hook-test-'))
 mkdirSync(join(DRAIN_STATE, 'control'), { recursive: true })
 process.env.WISHEM_STATE_DIR = DRAIN_STATE
 process.env.WISHEM_PROJECTS_DIR = join(DRAIN_STATE, 'projects')

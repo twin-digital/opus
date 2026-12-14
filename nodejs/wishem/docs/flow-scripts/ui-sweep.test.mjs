@@ -2,10 +2,11 @@
 // No test starts a process, reads the real state folder, or calls GitHub: `io` is a fake.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { bugBody, HEADER, lastGreen, main, parseRows, prsInRange, sweepRow, testsOfPart } from './ui-sweep.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const SHA = 'abc1234def5678abc1234def5678abc1234def56'
 const GREEN = 'def5678abc1234def5678abc1234def5678abc12'
@@ -14,8 +15,7 @@ const SPEC_LOG = (specs) =>
   specs.map((spec, n) => `  ${n + 1}) [chromium] › ${spec}:10:5 › title of ${n} ───────────`).join('\n')
 
 const folder = () => {
-  mkdirSync('.superpowers', { recursive: true })
-  return resolve(mkdtempSync(join('.superpowers', 'ui-sweep-test-')))
+  return resolve(testFolder('ui-sweep-test-'))
 }
 
 /** Makes a fake `io`. `checks` is the list of results of check-change.mjs, one for each call. */

@@ -1,9 +1,10 @@
 // Usage: node --test triage-check.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'triage-check.mjs')
 const review = [
@@ -22,8 +23,7 @@ const good = [
 ]
 
 const run = (triage, reviews = [review]) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = mkdtempSync(join('.superpowers', 'triage-test-'))
+  const dir = testFolder('triage-test-')
   const triageFile = join(dir, 'triage.md')
   writeFileSync(triageFile, `# Triage\n\n${triage.join('\n')}\n`)
   const reviewFiles = reviews.map((text, i) => {

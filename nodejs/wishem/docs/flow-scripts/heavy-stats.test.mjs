@@ -1,13 +1,13 @@
 // Usage: node --test heavy-stats.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'heavy-stats.mjs')
-mkdirSync('.superpowers', { recursive: true })
-const state = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+const state = testFolder('heavy-stats-test-')
 writeFileSync(
   join(state, 'heavy-log.csv'),
   [
@@ -61,7 +61,7 @@ test('a time that is not valid gives exit code 2', () => {
 })
 
 test('light rows have their own line and change no slot number', () => {
-  const lightState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const lightState = testFolder('heavy-stats-test-')
   const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
   writeFileSync(
     join(lightState, 'heavy-log.csv'),
@@ -89,7 +89,7 @@ test('light rows have their own line and change no slot number', () => {
 })
 
 test('a period with light rows only prints the light line', () => {
-  const lightState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const lightState = testFolder('heavy-stats-test-')
   writeFileSync(
     join(lightState, 'heavy-log.csv'),
     'time,slot,wait_ms,run_ms,exit,slots,command\n2026-12-07T10:00:30.000Z,light,0,10000,0,3,"vitest run a.test.ts"\n',
@@ -104,7 +104,7 @@ test('a period with light rows only prints the light line', () => {
 })
 
 test('refused rows and light rows have their own lines and change no slot number', () => {
-  const mixState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const mixState = testFolder('heavy-stats-test-')
   const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
   writeFileSync(
     join(mixState, 'heavy-log.csv'),
@@ -140,7 +140,7 @@ test('refused rows and light rows have their own lines and change no slot number
 })
 
 test('a stopped row is not slot time and has its own line', () => {
-  const stopState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const stopState = testFolder('heavy-stats-test-')
   writeFileSync(
     join(stopState, 'heavy-log.csv'),
     [
@@ -161,7 +161,7 @@ test('a stopped row is not slot time and has its own line', () => {
 })
 
 test('a cpu-busy row is a CPU wait with its own line and changes no slot number', () => {
-  const cpuState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const cpuState = testFolder('heavy-stats-test-')
   const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
   writeFileSync(
     join(cpuState, 'heavy-log.csv'),
