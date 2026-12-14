@@ -134,12 +134,17 @@ The driver SHALL add one JSON line to `<project>/.wishem/driver/wishes.jsonl` fo
 
 ### Requirement: State prints the state of the panel and the stage
 
-`wishem-driver state` SHALL print the state of the page in the format of `page-driver.mjs`: the lines `entities:`, the rows, `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`.
+`wishem-driver state` SHALL print the state of the page in the format of `page-driver.mjs`: the lines `entities:`, the rows, `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. After these lines, it SHALL print `tasks: working` when the page holds a task status that works, and `tasks: idle` otherwise. The last line SHALL be `agent: busy` when the wish dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise.
 
 #### Scenario: The trial game after Run
 
 - **WHEN** the trial game runs and an agent runs `wishem-driver state`
 - **THEN** the output has a line that starts with `run: ` and a line that starts with `stage: `
+
+#### Scenario: A task works
+
+- **WHEN** a view on the page shows the `TaskStatus` of a working task and an agent runs `wishem-driver state`
+- **THEN** the output has the line `tasks: working`
 
 ### Requirement: Close stops the session
 
