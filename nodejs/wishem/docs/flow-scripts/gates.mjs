@@ -81,7 +81,7 @@ export const gateLines = () => {
     ...faults.map((fault) => `FAULT limits.json: ${fault} (the default of the code applies)`),
     `dispatch (dispatch-check.mjs): caps ${pairs(caps, ['implementers', 'total', 'fableSlots', 'milestoneSlot'])}; stops ${pairs(stops, ['anonPct', 'memoryPsi', 'minFreeGb', 'maxLogAgeMinutes'])}; switch: none`,
     `heavy-slot (heavy.mjs): ${heavySlotCount()} slots (heavySlots of limits.json: ${ownerSlots ?? 'not set'}; file heavy-slots: ${fileSlots ?? 'none'}); switch: none`,
-    `ui-runs (ui-start.mjs, check-change.mjs, ui-sweep.mjs): uiRuns ${caps.uiRuns}; switch: none`,
+    `ui-runs (ui-room.mjs: check-change.mjs UI parts, ui-sweep.mjs start): uiRuns ${caps.uiRuns}; stops ${pairs(stops, ['dockerMemPct', 'maxLogAgeMinutes'])}; switch: none`,
     'change-checks (check-change.mjs run, verify): the receipt is for the head commit; switch: none',
     'review-gate (review-gate.mjs): tasks, changesets, receipt, test guide, clean worktree; switch: none',
     'triage (triage-check.mjs): one disposition for each finding ID; switch: none',

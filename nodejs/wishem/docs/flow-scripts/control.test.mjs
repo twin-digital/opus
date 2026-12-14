@@ -190,7 +190,9 @@ test('gates prints each gate with its values and its switch', () => {
     line(first.out, 'heavy-slot'),
     /^heavy-slot \(heavy\.mjs\): 2 slots \(heavySlots of limits\.json: not set; file heavy-slots: none\); switch: none$/,
   )
-  assert.match(line(first.out, 'ui-runs'), /uiRuns 3/)
+  const uiRuns = (memPct) =>
+    `ui-runs (ui-room.mjs: check-change.mjs UI parts, ui-sweep.mjs start): uiRuns 4; stops dockerMemPct ${memPct}, maxLogAgeMinutes 3; switch: none`
+  assert.equal(line(first.out, 'ui-runs'), uiRuns(75))
   assert.match(line(first.out, 'hold'), /; switch control\/hold: off$/)
   assert.match(line(first.out, 'hook'), /; switch control\/hook-off: off$/)
   for (const id of ['G1', 'G2', 'G3', 'G4'])
@@ -198,6 +200,7 @@ test('gates prints each gate with its values and its switch', () => {
   assert.match(line(first.out, 'G2'), /; skips 0 \(lead 0, subagent 0\); /)
   control(dir, 'limit', 'caps.total', '7', '--by', 'owner')
   control(dir, 'limit', 'heavySlots', '3', '--by', 'owner')
+  control(dir, 'limit', 'stops.dockerMemPct', '85', '--by', 'owner')
   control(dir, 'limit', 'gates.G3', 'false', '--by', 'owner')
   control(dir, 'switch', 'hold', 'on', '--by', 'owner')
   writeFileSync(join(dir, 'heavy-slots'), '2\n')
@@ -207,6 +210,7 @@ test('gates prints each gate with its values and its switch', () => {
   )
   const next = control(dir, 'gates').out
   assert.match(line(next, 'dispatch'), /total 7,/)
+  assert.equal(line(next, 'ui-runs'), uiRuns(85))
   assert.match(line(next, 'heavy-slot'), /: 2 slots \(heavySlots of limits\.json: 3; file heavy-slots: 2\);/)
   assert.match(line(next, 'hold'), /; switch control\/hold: ON$/)
   assert.match(line(next, 'G3'), /; switch gates\.G3: OFF$/)

@@ -222,7 +222,7 @@ test('the command prints yes for each start with a high file cache and a low ano
   assert.equal(result.status, 0, result.stderr)
   const lines = result.stdout.trimEnd().split('\n')
   assert.ok(lines.length <= 8)
-  assert.match(lines[2], /^UI containers 1 of uiRuns 3: ok$/)
+  assert.match(lines[2], /^UI containers 1 of uiRuns 4: ok$/)
   for (const name of ['UI START yes', 'GATE START yes', 'AGENT START yes'])
     assert.ok(
       lines.some((line) => line.startsWith(name)),

@@ -1813,11 +1813,11 @@ test('a ui part that the time limit cuts has its browser container removed', asy
 })
 
 test('the real run refuses a UI part when the docker host has too many browser containers', async () => {
-  const names = 'wishem-playwright-a\\nwishem-playwright-b\\nwishem-playwright-c\\n'
+  const names = 'wishem-playwright-a\\nwishem-playwright-b\\nwishem-playwright-c\\nwishem-playwright-d\\n'
   const world = makeRealWorld({ holdTask: 'none', extraEnv: { DOCKER_PS: names } })
   const run = world.start()
   assert.deepEqual(await run.ended, { code: 3, signal: null })
-  assert.match(await run.done, /CHECK: UI start refused: 3 wishem-playwright containers run, uiRuns 3/)
+  assert.match(await run.done, /CHECK: UI start refused: 4 wishem-playwright containers run, uiRuns 4/)
   assert.equal(
     world.receipt().parts.some((part) => part.kind === 'ui'),
     false,

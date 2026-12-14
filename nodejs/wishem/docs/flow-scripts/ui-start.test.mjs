@@ -33,8 +33,8 @@ test('the start is refused when caps.uiRuns containers or more run', (t) => {
 })
 
 test('the cap without limits.json is the default of limits.mjs', (t) => {
-  assert.equal(check(t, 2, { csv: hostCsv(20) }).ok, true)
-  assert.equal(check(t, 3, { csv: hostCsv(20) }).ok, false)
+  assert.equal(check(t, 3, { csv: hostCsv(20) }).ok, true)
+  assert.equal(check(t, 4, { csv: hostCsv(20) }).ok, false)
 })
 
 test('an unknown container count refuses the start', (t) => {

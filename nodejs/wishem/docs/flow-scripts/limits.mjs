@@ -1,14 +1,14 @@
 // The numbers of the owner: `control/limits.json` of the state folder, with the values of this file as the defaults.
-// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots, `stops.anonPct`, and `testWorkers`), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
+// `dispatch-check.mjs` (the caps and the resource stops), `heavy.mjs` (the heavy slots, `stops.anonPct`, and `testWorkers`), `ui-room.mjs` (`caps.uiRuns`, `stops.dockerMemPct`, and `stops.maxLogAgeMinutes`), the gates G1 to G4, and the dispatch check of the hook (`gates.hookCheck`) read it.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
 
 /** The values that apply when `limits.json` does not give a value. */
 export const DEFAULT_LIMITS = {
-  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 3 },
+  caps: { implementers: 3, total: 9, fableSlots: 2, milestoneSlot: 1, uiRuns: 4 },
   heavySlots: 2,
-  stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3 },
+  stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3, dockerMemPct: 75 },
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
 }
 export const MAX_HEAVY_SLOTS = 10
@@ -105,6 +105,7 @@ export const FLOW_NUMBERS = [
   ['stops.memoryPsi', /a memory pressure below (\d+)/],
   ['stops.minFreeGb', /(\d+) GB free in `\/tmp`/],
   ['stops.maxLogAgeMinutes', /a resource log that is at most (\d+) minutes old/],
+  ['stops.dockerMemPct', /a Docker host memory above (\d+) %/],
 ]
 
 /** Returns the text of `autonomous-flow.md`: the file beside this folder, else the copy of the state folder. */
