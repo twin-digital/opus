@@ -13,3 +13,5 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
 - Task 1: complete (commits 0ead62b..382f5ae, review clean, T1-M1 deferred)
 - Task 2: complete (commits 06fb83c..cc22224, review clean, T2-M1 to T2-M6 deferred)
   - Ruling: the code check permits the value import `stage` of `@thrashplay/wishem-scripts`, with a `code-check` delta — the script of design "Examples" cannot pass `writeScript` without it — a wrong ruling costs one check rule and one delta.
+- Task 3: complete (commits fd49907..8a86ded, review clean, T3-M1 to T3-M4 deferred)
+  - Ruling: `deriveStageType` also refuses a name with no first letter, the name `File` or `Pipeline`, and an existing script or view of the name — the plan is silent and each prevents an overwrite or a broken file — a wrong ruling costs three refusals.
