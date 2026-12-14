@@ -2,7 +2,7 @@
 // Steps 3 to 12 of "The test guide" of the change 2332-image-pipeline-core, with the real processes of the workbench.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
@@ -121,11 +121,30 @@ const filesUnder = (folder: string): string[] =>
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as unknown
 
 /**
+ * The status lines of the workbench model of the checkout, and the hash of each listed file.
+ */
+const modelState = () => {
+  const status = spawnSync(
+    'git',
+    ['status', '--porcelain', '--untracked-files=all', '--', join('..', 'workbench', 'model')],
+    { cwd: packageRoot, encoding: 'utf8', timeout: GIT_MS, killSignal: 'SIGKILL' },
+  )
+  expect(status.status, status.stderr).toBe(0)
+  const lines = status.stdout.split('\n').filter((line) => line !== '')
+  // A porcelain path is relative to the root of the repository.
+  const files = lines.map((line) => {
+    const file = join(packageRoot, '..', '..', '..', line.slice(3))
+    return [line, existsSync(file) ? hashOf(readFileSync(file)) : undefined]
+  })
+  return Object.fromEntries(files) as Record<string, string | undefined>
+}
+
+/**
  * Expected times (local): start 2 s, each call under 1 s, a `readPipeline` with `wait` 2 s, a build 2 s, close 1 s.
  * Limits of the first test: start 30 s (2 starts), call 40 s (11 calls, and 2 connects), settled 30 s (2 reads of
- * steps 10 and 11), file 15 s (4 waits), build 60 s, close 20 s (2 closes). The sum of the waits is 790 s, and the
+ * steps 10 and 11), file 15 s (5 waits), build 60 s, close 20 s (2 closes). The sum of the waits is 815 s, and the
  * timeout is 900 s. A `wait` of a call has a limit of 30 s, below the limit of a call. The second test: start 30 s,
- * connect 40 s, close 20 s, git 15 s, and a timeout of 150 s. The hook has 2 closes of 20 s and a wait of 10 s for no
+ * connect 40 s, close 20 s, 2 reads of git of 15 s, and a timeout of 150 s. The hook has 2 closes of 20 s and a wait of 10 s for no
  * process, and its timeout is 75 s.
  */
 describe('the start of the workbench with the image pipeline', () => {
@@ -420,18 +439,12 @@ describe('the start of the workbench with the image pipeline', () => {
     async () => {
       const project = await newGame('checkout-game')
 
+      const before = modelState()
       // The model, the scripts, and the views are those of the checkout.
       await open({ product: project.productModel }, [])
       await stop()
 
-      const status = spawnSync('git', ['status', '--short', '--', join('..', 'workbench')], {
-        cwd: packageRoot,
-        encoding: 'utf8',
-        timeout: GIT_MS,
-        killSignal: 'SIGKILL',
-      })
-      expect(status.status, status.stderr).toBe(0)
-      expect(status.stdout).toBe('')
+      expect(modelState()).toEqual(before)
     },
   )
 })

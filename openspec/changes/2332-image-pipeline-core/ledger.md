@@ -140,3 +140,9 @@ The scan found no conflict.
   - Task review: 1 Critical, 2 Important, 2 Minor (`.superpowers/T15-review.txt`). No fix round.
 - STOP after the review of Task 15 (Critical, lead rules), T15-C1: the definition files of `File` and `Pipeline` in `workbench/model/definitions/` (step 15.2) break 2 tests of `@thrashplay/wishem-workbench` (`model.test.ts`, `start.test.ts`) and 6 tests of `@thrashplay/wishem-command` (component type counts). Also open: T15-I1 (`docs/designer-guide.md:372`) and T15-I2 (step 12 of `start.image-pipeline.test.ts`).
 - For the gate: `agent-packages.guide.test.ts` of `workbench-archive` was changed and not run (`test:ui`). Run also each `test:ui` test that reads the repository workbench model.
+- Sublead 14 (brief `fix-2332-t15.md`): the rulings of `2332-rulings-t15.txt` are applied.
+  - Ruling: R1 (T15-C1): the tests of `workbench` and of `command` count the two new definition files. `tasks.md` Task 15 names the files (Files and step 15.2).
+  - Ruling: R2 (T15-I1): `docs/designer-guide.md` gives the text of `design.md` about the size.
+  - Ruling: R3 (T15-I2): step 12 of `start.image-pipeline.test.ts` compares the status and the file hashes of `workbench/model` before and after the start. T15-M1 is corrected.
+  - Ruling: R4: keep ac1ba4ad3.
+  - For the lead: the lint of `workbench` fails on `model/definitions/ct_86f06e9d-5c41-48e8-88ae-4010db68521d.json` (step 15.2): the form of the store and the form of Prettier differ for `accept`. A probe shows that a start does not change the file in the form of Prettier. Not changed.
