@@ -408,7 +408,9 @@ const decide = async (input) => {
     if (result.refused !== undefined)
       return refuse(
         result.kind,
-        logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`,
+        logger === '' ?
+          result.refused
+        : `${result.refused}. ${logger}${logger.startsWith('RESOURCE LOG started') ? ' Dispatch again in about 10 s.' : ''}`,
       )
     checked = result.line
     drainLines = result.drainLine
