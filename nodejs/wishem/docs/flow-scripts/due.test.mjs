@@ -233,3 +233,27 @@ test('start records one stamp with the since of the item; an unknown id exits 1'
   )
   assert.match(due(dir, 'lines').out, /^DUE retro/)
 })
+
+test('sweepBugLines shows each open UI sweep bug as the first work', async () => {
+  const { sweepBugLines } = await import('./due.mjs')
+  const calls = []
+  const lines = sweepBugLines((args) => {
+    calls.push(args.join(' '))
+    return '2500\tUI sweep fails on main at abc1234\n'
+  })
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /^FIRST WORK.*#2500 UI sweep fails on main at abc1234.*fixer/)
+  assert.match(calls[0], /state=open.*labels=app:wishem/)
+})
+
+test('sweepBugLines gives no line with no bug, and names a failed read', async () => {
+  const { sweepBugLines } = await import('./due.mjs')
+  assert.deepEqual(
+    sweepBugLines(() => ''),
+    [],
+  )
+  const failed = sweepBugLines(() => {
+    throw new Error('gh: no credentials')
+  })
+  assert.match(failed[0], /^unknown: the read of the UI sweep bugs failed \(gh: no credentials\)/)
+})

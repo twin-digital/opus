@@ -1,4 +1,7 @@
 // Usage: node ui-sweep.mjs <start|run|bug|status> [--packages a,b]
+//        node ui-sweep.mjs ci-check | ci-report --logs <folder>   (the workflow `ui-sweep.yaml`)
+//   ci-check   write `skip=true` when the commit GITHUB_SHA already passed the workflow, else `skip=false`
+//   ci-report  file the bug of the failed run of GITHUB_SHA from the logs of the failed parts
 //   start    start a detached `run` and return (one run at one time; the lock is <state>/ui-sweep/run.lock); with no
 //            room (ui-room.mjs), start no run
 //   run      fetch origin/main, set the sweep worktree to it, install, run the full UI suite through
@@ -15,6 +18,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -422,6 +426,50 @@ const bug = (io) => {
   return 0
 }
 
+const WORKFLOW = 'ui-sweep.yaml'
+
+/** Returns the SHAs of the successful runs of the scheduled workflow on `main`, newest first. */
+const passedRuns = (io, ...fields) =>
+  JSON.parse(
+    io.gh([
+      'api',
+      '-X',
+      'GET',
+      `repos/${REPO_SLUG}/actions/workflows/${WORKFLOW}/runs`,
+      '-f',
+      'branch=main',
+      '-f',
+      'status=success',
+      '-f',
+      'per_page=1',
+      ...fields.flatMap((field) => ['-f', field]),
+      '--jq',
+      '[.workflow_runs[].head_sha]',
+    ]),
+  )
+
+const ciCheck = (io) => {
+  io.output(`skip=${passedRuns(io, `head_sha=${io.env.GITHUB_SHA}`).length > 0}`)
+  return 0
+}
+
+/** Files the bug of a failed scheduled run. `folder` holds the logs of the failed parts. */
+const ciReport = (io, folder) => {
+  const logs =
+    existsSync(folder) ? readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.log')) : []
+  const failing = logs.sort().flatMap((name) => testsOfPart({ id: name, log: join(folder, name) }))
+  let green
+  try {
+    green = passedRuns(io)[0]
+  } catch (error) {
+    io.out(`UI-SWEEP: no last green run: ${String(error.message).split('\n')[0]}`)
+  }
+  const number = bugFor(io, { sha: io.env.GITHUB_SHA, last_green: green }, failing)
+  if (number === undefined) return 1
+  io.out(`UI-SWEEP bug #${number}`)
+  return 0
+}
+
 const status = (io) => {
   const lock = readLock(io)
   io.out(
@@ -447,6 +495,8 @@ export const main = async (argv, io) => {
   if (command === 'run') return run(argv, io)
   if (command === 'bug') return bug(io)
   if (command === 'status') return status(io)
+  if (command === 'ci-check') return ciCheck(io)
+  if (command === 'ci-report' && argv[1] === '--logs' && argv[2]) return ciReport(io, argv[2])
   io.out('usage: node ui-sweep.mjs <start|run|bug|status> [--packages a,b]')
   return 2
 }
@@ -524,6 +574,10 @@ const realIo = async () => {
       return child.pid
     },
     out: (line) => console.log(line),
+    output: (line) => {
+      console.log(line)
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`)
+    },
   }
 }
 
