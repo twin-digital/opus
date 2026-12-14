@@ -83,7 +83,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 - No opus agent writes implementation code.
 - Start no break-test while the standing rule of the owner says so.
 - Run no pre-commit hook and no pre-push hook.
-- Use the REST API (`gh api repos/...`) before GraphQL. Do not poll with `gh pr checks`.
+- Use `gh` or `gh api repos/...`. With `gh pr view` and `gh issue view`, use `--json <fields>`. Do not poll with these commands or `gh pr checks`.
 - Each new package is private. Do not publish to npm.
 - Do not close or rewrite an issue that this work did not create.
 - Run each lint, type check, test, and build command through `heavy.mjs`.
