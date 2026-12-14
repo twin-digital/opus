@@ -1,11 +1,11 @@
 // Usage: node --test drain-lib.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const state = resolve(mkdtempSync(join('.superpowers', 'drain-lib-test-')))
+const state = resolve(testFolder('drain-lib-test-'))
 mkdirSync(join(state, 'control'), { recursive: true })
 mkdirSync(join(state, 'work'), { recursive: true })
 process.env.WISHEM_STATE_DIR = state
@@ -19,7 +19,7 @@ const addProc = (proc, pid, name, ppid, started) => {
   writeFileSync(join(proc, String(pid), 'stat'), `${pid} (${name}) S ${ppid} ${rest.join(' ')} 0 0\n`)
 }
 const reset = () => rmSync(lib.LEAD_PIDS_FILE, { force: true })
-const procDir = () => resolve(mkdtempSync(join('.superpowers', 'proc-')))
+const procDir = () => resolve(testFolder('proc-'))
 const pids = () => JSON.parse(readFileSync(lib.LEAD_PIDS_FILE, 'utf8'))
 
 test('claudeProcess: a direct parent, and a parent through a shell', () => {

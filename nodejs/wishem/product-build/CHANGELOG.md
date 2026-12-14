@@ -1,5 +1,17 @@
 # @thrashplay/wishem-product-build
 
+## 0.5.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-renderer-godot@0.3.4
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.5.0
 
 ### Minor Changes

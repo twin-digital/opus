@@ -1,9 +1,10 @@
 // Usage: node --test token-log.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'token-log.mjs')
 const call = (id) =>
@@ -14,8 +15,7 @@ const call = (id) =>
   })
 
 const home = () => {
-  mkdirSync('.superpowers', { recursive: true })
-  const root = mkdtempSync(join(process.cwd(), '.superpowers', 'token-test-'))
+  const root = resolve(testFolder('token-test-'))
   const sub = join(root, '.claude', 'projects', 'proj', 'session-1', 'subagents')
   mkdirSync(sub, { recursive: true })
   writeFileSync(join(root, '.claude', 'projects', 'proj', 'session-1.jsonl'), `${call('m0')}\n`)

@@ -1,12 +1,12 @@
 // Usage: node --test board-add.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const base = resolve(mkdtempSync(join('.superpowers', 'board-add-test-')))
+const base = resolve(testFolder('board-add-test-'))
 
 // Runs the script with a fake `gh` that records its arguments and its GH_ORG.
 const boardAdd = (args, fail) => {

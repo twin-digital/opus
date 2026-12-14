@@ -1,12 +1,12 @@
 // Usage: node --test ci-log.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const bin = resolve(mkdtempSync(join('.superpowers', 'ci-log-test-')))
+const bin = resolve(testFolder('ci-log-test-'))
 
 // A fake `gh` that refuses each GraphQL command.
 writeFileSync(

@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process'
 import { test } from 'node:test'
 import { fresh, mainRepo, run } from './control-fixture.mjs'
 import { appendEvent } from './work-events.mjs'
+import { testFolder } from './test-folders.mjs'
 
 // The dispatch check reads origin/main of this empty repository, not of the checkout.
 process.env.GIT_DIR = join(mainRepo(join(fresh(), 'repo')), '.git')
@@ -1024,7 +1025,7 @@ test('a hook-faults.csv that is a folder gives the same deny and one line in hoo
 })
 
 // --- the lead handover: the process record (D2) and the dispatch rules of a drain (D5) ---
-const PROCS = resolve(mkdtempSync(join('.superpowers', 'drain-proc-')))
+const PROCS = resolve(testFolder('drain-proc-'))
 const DRAIN_PROJECTS = join(PROCS, 'projects')
 process.env.WISHEM_PROC_DIR = join(PROCS, 'empty')
 process.env.WISHEM_PROJECTS_DIR = DRAIN_PROJECTS

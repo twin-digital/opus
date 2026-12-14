@@ -1,15 +1,15 @@
 // A state folder for a test of the control and mail scripts. It touches no real state, GitHub, or phone.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { testFolder } from './test-folders.mjs'
 
 const here = import.meta.dirname
 export const ENV = { WISHEM_NO_GITHUB: '1', WISHEM_NO_NOTIFY: '1', WISHEM_NO_WORK_BUILD: '1' }
 
 /** Makes a new state folder in `.superpowers/` with an empty control folder and a small `limits.json`. */
 export const fresh = () => {
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = resolve(mkdtempSync(join('.superpowers', 'control-test-')))
+  const dir = resolve(testFolder('control-test-'))
   mkdirSync(join(dir, 'control/rules'), { recursive: true })
   mkdirSync(join(dir, 'control/due'), { recursive: true })
   const limits = { caps: { total: 9 }, stops: { anonPct: 87 }, pace: { weekEnd: '2026-12-13T00:00Z' } }
