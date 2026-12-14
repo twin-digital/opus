@@ -458,7 +458,7 @@ const getSessionStorage = (): Storage | undefined => {
   }
 }
 
-const NO_TABS: WorkbenchTabs = { bar: [], tools: [] }
+const NO_TABS: WorkbenchTabs = { bar: [], tools: [], images: [] }
 
 /**
  * The selected tab of the left column: the stored tab while it exists, else `Game`.

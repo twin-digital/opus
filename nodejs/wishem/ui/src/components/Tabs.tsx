@@ -28,6 +28,11 @@ export interface TabItem {
    * Stays in the tab list when tabs do not fit. Only with `more`.
    */
   keep?: boolean
+  /**
+   * Gives the tab a button with the accessible name `label`, and the key `Delete`. The button is after the tab, outside
+   * the tab list. After the item leaves, the tab at its place has the focus, and is selected when the closed tab was.
+   */
+  close?: { label: string; onClose: () => void }
 }
 
 export interface TabsProps {
@@ -65,6 +70,54 @@ const tabClass = [
 ].join(' ')
 
 const restClass = 'border-transparent text-fg-muted st-hover:text-fg'
+
+const closeClass = [
+  '-mb-px -ms-1 border-b-2 px-1.5 py-1.5 text-ui font-medium text-fg-muted',
+  'st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text',
+].join(' ')
+
+const closeMark = <span aria-hidden='true'>×</span>
+
+/**
+ * The item that the person closed, and the tab at its place.
+ */
+interface Closing {
+  id: string
+  target: string | undefined
+}
+
+/**
+ * Gives the focus to the tab at the place of a closed item, after the item leaves.
+ */
+const useCloseFocus = (
+  items: readonly TabItem[],
+  selected: string,
+  onSelect: (id: string) => void,
+  tabOf: (id: string) => HTMLElement | undefined,
+) => {
+  const closing = useRef<Closing>(undefined)
+  useLayoutEffect(() => {
+    const pending = closing.current
+    if (pending === undefined) {
+      return
+    }
+    closing.current = undefined
+    if (!items.some((item) => item.id === pending.id) && pending.target !== undefined) {
+      // A tab that went into the menu has no element: the selected tab takes the focus.
+      ;(tabOf(pending.target) ?? tabOf(selected))?.focus()
+    }
+  })
+
+  return (id: string) => {
+    const index = items.findIndex((item) => item.id === id)
+    const target = (items[index + 1] ?? items[index - 1])?.id
+    closing.current = { id, target }
+    items[index]?.close?.onClose()
+    if (id === selected && target !== undefined) {
+      onSelect(target)
+    }
+  }
+}
 
 const contentOf = (item: TabItem) =>
   item.after === undefined ?
@@ -146,12 +199,16 @@ interface MoreMenuProps {
    * The tab of an ID, when it is in the tab list.
    */
   tabOf: (id: string) => HTMLElement | undefined
+  /**
+   * The place of the button in a row that orders its parts.
+   */
+  order?: number
 }
 
 /**
  * The button of the tabs that do not fit, and its menu. The menu is drawn in the nearest theme scope.
  */
-const MoreMenu = ({ label, items, onSelect, tabOf }: MoreMenuProps) => {
+const MoreMenu = ({ label, items, onSelect, tabOf, order }: MoreMenuProps) => {
   const scope = useThemeScopeElement()
   const chosenRef = useRef<string>(undefined)
 
@@ -182,7 +239,12 @@ const MoreMenu = ({ label, items, onSelect, tabOf }: MoreMenuProps) => {
         }
       }}
     >
-      <BaseMenu.Trigger className={`${tabClass} ${restClass} cursor-pointer`}>{moreContentOf(label)}</BaseMenu.Trigger>
+      <BaseMenu.Trigger
+        className={`${tabClass} ${restClass} cursor-pointer`}
+        style={order === undefined ? undefined : { order }}
+      >
+        {moreContentOf(label)}
+      </BaseMenu.Trigger>
       <BaseMenu.Portal container={scope ?? undefined}>
         <BaseMenu.Positioner side='bottom' align='end' sideOffset={4} className='z-10 outline-0'>
           <BaseMenu.Popup className={menuPopupClass} finalFocus={() => chosenRef.current === undefined}>
@@ -226,6 +288,10 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
   const filled = fill === true && panels !== undefined
   const { rowRef, copiesRef, sizes } = useSizes(hasMore)
   const tabOf = useCallback((id: string) => refs.current.get(id), [])
+  const close = useCloseFocus(items, selected, onSelect, tabOf)
+  const closable = items.some((item) => item.close !== undefined)
+  // The tabs and the close buttons are in two groups; the order of the row puts each button after its tab.
+  const orderOf = (id: string) => (closable ? { order: 2 * items.findIndex((item) => item.id === id) } : undefined)
 
   const ids = items.map((item) => item.id)
   const shownIds = new Set(
@@ -246,7 +312,13 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
     const enabled = shown.filter((item) => !item.disabled)
     const index = enabled.findIndex((item) => item.id === from)
     let target: TabItem
-    if (event.key === 'ArrowRight') {
+    if (event.key === 'Delete') {
+      if (items.find((item) => item.id === from)?.close) {
+        event.preventDefault()
+        close(from)
+      }
+      return
+    } else if (event.key === 'ArrowRight') {
       target = enabled[(index + 1) % enabled.length]
     } else if (event.key === 'ArrowLeft') {
       target = enabled[(index - 1 + enabled.length) % enabled.length]
@@ -265,8 +337,18 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
   const panelClass = filled ? 'min-h-0 flex-1 overflow-auto pt-3' : 'pt-3'
   const rowClass = `flex gap-1 border-b border-line${filled ? ' shrink-0' : ''}`
 
+  const inRow = hasMore || closable
   const tabList = (
-    <div role='tablist' aria-label={label} className={hasMore ? 'flex gap-1' : rowClass}>
+    <div
+      role='tablist'
+      aria-label={label}
+      className={
+        closable ? 'contents'
+        : hasMore ?
+          'flex gap-1'
+        : rowClass
+      }
+    >
       {shown.map((item) => {
         const isSelected = item.id === selected
         return (
@@ -285,6 +367,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
             aria-selected={isSelected}
             aria-controls={panels || isSelected ? panelId(item.id) : undefined}
             tabIndex={isSelected ? 0 : -1}
+            style={orderOf(item.id)}
             disabled={item.disabled}
             onClick={() => {
               onSelect(item.id)
@@ -309,22 +392,50 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
     <div
       className={[filled ? 'flex h-full min-h-0 flex-col' : '', hasMore ? 'min-w-0' : ''].join(' ').trim() || undefined}
     >
-      {hasMore ?
+      {inRow ?
         <div ref={rowRef} className={`relative ${rowClass}`}>
           {tabList}
-          {hidden.length > 0 && <MoreMenu label={more} items={hidden} onSelect={onSelect} tabOf={tabOf} />}
-          <div aria-hidden='true' className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
-            <div ref={copiesRef} className='flex w-max gap-1'>
-              {items.map((item) => (
-                <button key={item.id} type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
-                  {contentOf(item)}
+          {shown.map((item) =>
+            item.close === undefined ?
+              null
+            : <button
+                key={item.id}
+                type='button'
+                aria-label={item.close.label}
+                tabIndex={item.id === selected ? 0 : -1}
+                style={{ order: (orderOf(item.id)?.order ?? 0) + 1 }}
+                onClick={() => {
+                  close(item.id)
+                }}
+                className={`${closeClass} cursor-pointer st-hover:text-fg ${item.id === selected ? 'border-accent-text' : 'border-transparent'}`}
+              >
+                {closeMark}
+              </button>,
+          )}
+          {hidden.length > 0 && more !== undefined && (
+            <MoreMenu
+              label={more}
+              items={hidden}
+              onSelect={onSelect}
+              tabOf={tabOf}
+              order={closable ? 2 * items.length : undefined}
+            />
+          )}
+          {hasMore && (
+            <div aria-hidden='true' className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
+              <div ref={copiesRef} className='flex w-max gap-1'>
+                {items.map((item) => (
+                  <button key={item.id} type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
+                    {contentOf(item)}
+                    {item.close && <span className='-me-3 px-1.5'>{closeMark}</span>}
+                  </button>
+                ))}
+                <button type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
+                  {moreContentOf(more)}
                 </button>
-              ))}
-              <button type='button' tabIndex={-1} className={`${tabClass} border-transparent`}>
-                {moreContentOf(more)}
-              </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       : tabList}
       {panels ?

@@ -88,6 +88,8 @@ The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gi
 
 `TabItem.after` shows content after the label, inside the tab. Its text is a part of the name of the tab.
 
+`TabItem.close` gives the tab a button with the name `label`, after the tab and outside the tab list, and the key `Delete`. Only the button of the selected tab is in the Tab order. After the item leaves, the tab at its place has the focus. That tab is also selected when the closed tab was selected.
+
 With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It hides each panel of a tab that is not selected, and each tab has `aria-controls` of its own panel. With no `panels`, `Tabs` shows `children` as the panel of the selected tab.
 
 With `fill` and `panels`, `Tabs` takes the height of its container, and each panel scrolls by itself. With `more`, the tabs that do not fit go into a menu button with the label of `more` at the end of the tab list. A tab with `keep`, and the selected tab, stay in the tab list. A choice in the menu selects the tab and moves the focus to it.
