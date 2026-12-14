@@ -288,3 +288,30 @@ test('the CLI from the state folder with no repository source: FAILED, exit 1, n
   assert.deepEqual(changes(), [])
   assert.deepEqual(readdirSync(state), ['control'])
 })
+
+test('a refresh from a worktree saves the main checkout, which stays after the worktree is removed', T, () => {
+  const worktree = join(dirname(clone), 'wt')
+  git(clone, 'worktree', 'add', '-q', '--detach', worktree)
+  const first = refreshFlowMain({ stateDir: state, cwd: worktree })
+  assert.equal(first.code, 0, first.output)
+  assert.equal(readFileSync(join(state, 'flow-repo.txt'), 'utf8').trim(), clone)
+  git(clone, 'worktree', 'remove', worktree)
+  const result = fromState()
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test(
+  'a failed write of flow-repo.txt: the refresh stays, the control change is written, and the line says so',
+  T,
+  () => {
+    mkdirSync(join(state, 'flow-repo.txt'))
+    const { code, output } = refreshFlowMain({ stateDir: state, cwd: clone })
+    assert.equal(code, 0, output)
+    assert.ok(
+      output.startsWith(`refresh-flow-main: flow-main -> ${target()} (removed 0); flow-repo.txt NOT written: `),
+      output,
+    )
+    assert.equal(output.split('\n').length, 1)
+    assert.equal(changes().length, 1)
+  },
+)
