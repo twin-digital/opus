@@ -44,7 +44,7 @@ RUN arch="$(dpkg --print-architecture)" \
 
 # GitHub CLI. Install the real binary to /usr/bin/gh — the rootfs ships a devcred wrapper at
 # /usr/local/bin/gh (earlier on PATH) that injects the vended token and execs this one.
-ARG GH_VERSION=2.63.2
+ARG GH_VERSION=2.107.0
 RUN arch="$(dpkg --print-architecture)" \
   && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" -o /tmp/gh.tgz \
   && tar -xzf /tmp/gh.tgz -C /tmp \
