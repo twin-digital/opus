@@ -109,7 +109,8 @@ export const decide = (input, slots, lines = null) => {
     decision: 'block',
     reason:
       `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
-      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, ' +
+      'Dispatch work into each free slot now. The dispatch hook runs the check with the line `Check:` of the brief. ' +
+      'Choose the work by R-037. If no work can start, ' +
       `run \`node ${SHEET_SCRIPT} no-start <number> "<reason>" [<number> "<reason>"]...\` with each released milestone, ` +
       'in the order of control/milestones.json; then end the turn. Do not edit these lines by hand.' +
       `\nA valid brief head:\n${briefHead()}`,
