@@ -7,7 +7,7 @@ The package is private. It runs in Node.js.
 ## The command wishem-change-trial
 
 ```
-wishem-change-trial start <run folder> --project <copy> --requests <file> [--wishem <command>] [--driver <command>] [--test-limit <s>]
+wishem-change-trial start <run folder> --project <copy> [--requests <file>] [--wishem <command>] [--driver <command>] [--test-limit <s>]
 wishem-change-trial done <run folder>
 wishem-change-trial status <run folder>
 ```
@@ -18,6 +18,7 @@ wishem-change-trial status <run folder>
 | `done`   | Waits for a quiet state, runs the play tests and the checks, then shows the next request or one sentence of the fixed list. |
 | `status` | Shows the number of the request, the try, and the minutes and wishes that are left. It shows no later request and no total. |
 
+- Without `--requests`, `start` uses `requests.json` of the nearest folder above the run folder. A trial uses this form, so that the designer gets no name of the request file.
 - The request file is JSON. It must be outside the project and the run folder. `start` refuses it otherwise.
 - The request file has `requests` (each with `text`, `rules`, `references`, and optional `id` and `sentences`), optional `sentences`, and optional `limits` (`minutes`, `wishes`). `references` is a folder of PNG files, relative to the request file.
 - The sentence of a failed try comes from `sentences` of the request, then of the file. The keys are `damage`, the name of a failed rule, `play-tests`, and `default`.

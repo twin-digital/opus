@@ -17,6 +17,7 @@ const ROWS = [
   ['send-message', 'PreToolUse', 'SendMessage', 'flow:send-message-hook.mjs', 10],
   ['bash-rules', 'PreToolUse', 'Bash', 'flow:bash-hook.mjs', 10],
   ['container-kill', 'PreToolUse', 'Bash', 'state:tools/container-kill-hook.mjs', 10],
+  ['designer-guard', 'PreToolUse', 'Read|Grep|Bash', 'flow:designer-guard.mjs', 10],
   ['dispatched', 'PostToolUse', 'Agent', 'flow:flow-hook.mjs', 10],
   ['returned', 'SubagentStop', undefined, 'flow:subagent-stop-hook.mjs', 10],
   ['reap', 'SubagentStop', undefined, 'state:subagent-reap-hook.mjs', 10],
@@ -96,7 +97,7 @@ describe('selectRules', () => {
 
   it('gives the rows of the tool in table order', () => {
     const input = { hook_event_name: 'PreToolUse', tool_name: 'Bash' }
-    assert.deepEqual(ids(real(), input), ['bash-rules', 'container-kill'])
+    assert.deepEqual(ids(real(), input), ['bash-rules', 'container-kill', 'designer-guard'])
   })
 
   it('gives each row with no match for its event', () => {
