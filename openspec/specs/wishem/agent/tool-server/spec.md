@@ -977,7 +977,7 @@ For a stage whose stage type has a secret, `runStage` SHALL ask the designer bef
 
 ### Requirement: The question of runStage is a run request
 
-The question SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request.
+The question of `runStage` before a run that costs money SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request.
 
 #### Scenario: A call that ends while the request waits
 
@@ -986,7 +986,7 @@ The question SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list
 
 ### Requirement: An approval applies only to the run of its question
 
-An approval SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. When one of them is different directly before the tool sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.`
+An approval of a question of `runStage` SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. When one of them is different directly before `runStage` sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.`
 
 #### Scenario: A run that changed after the question
 

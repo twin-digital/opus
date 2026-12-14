@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This specification gives the stage types that come with Wishem: the stage type `File` and the type `Pipeline`.
+This specification gives the types that come with Wishem: the stage type `File` and the type `Pipeline`.
 
 ## Requirements
 

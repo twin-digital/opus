@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This specification gives the action functions of the image pipeline. The page and the agent use the same functions.
+This specification gives the action functions of the image pipeline.
 
 ## Requirements
 

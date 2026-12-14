@@ -60,7 +60,7 @@ A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of 
 
 ### Requirement: A pipeline of a gone asset does not hold a stage
 
-A pipeline whose `target` names no component of the product SHALL NOT count as a pipeline before this one for that rule.
+`readPipeline` skips a stage that a pipeline before, in the order of the entities of the model, has as a stage. For this rule, `readPipeline` SHALL NOT count a pipeline whose `target` names no component of the product.
 
 #### Scenario: A stage of a pipeline whose asset is gone
 
