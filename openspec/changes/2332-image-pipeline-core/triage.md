@@ -57,3 +57,8 @@ T9-M4 | M | step 9.2 is ticked but axe did not run | deferred | follow-up logged
 T10-M1 | M | design example shows reason refused, code gives invalid | deferred | follow-up logged by the reviewer
 T10-M2 | M | replay helper makes the update subsystem with no isPerson | deferred | follow-up logged by the reviewer
 T10-M3 | M | one proxy test passed before the code, not reported | deferred | follow-up logged by the reviewer
+T11-I3 | I | no test covers the part code in pipelines.ts | fixed | e25a14805, re-review 0 Important
+T11-M1 | M | stage error text names a missing key stage wrongly | deferred | follow-up logged by the reviewer
+T11-M2 | M | scripts README does not name sidecar member code | deferred | follow-up logged by the reviewer
+T11-M3 | M | no failing run for two loader and reader tests | deferred | follow-up logged by the reviewer
+T11-M4 | M | fix report quotes no failing line for first test | deferred | follow-up logged by the re-reviewer

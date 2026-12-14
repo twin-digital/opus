@@ -107,3 +107,6 @@ The scan found no conflict.
 - Task 10: complete (8d73b11e5, task review 0 Critical, 0 Important, 3 Minor, `.superpowers/T10-review.txt`). The 4 `workbench-app` shards pass after the commit.
 - For Task 15: the replay helper `src/test/replay-record.ts` has no `isPerson` (T10-M2).
 - For the lead: the gate is not authentication. A link client chooses its source ID (D15). View code can send with no user action until #2333.
+- Task 11: built (db5479f0a). Task review: 0 Critical, 3 Important, 3 Minor (`.superpowers/T11-review.txt`). Fix of T11-I3: e25a14805, re-review 0 Critical, 0 Important, 1 Minor (`.superpowers/T11-rereview-review.txt`).
+  - Ruling (sublead): T11-I1 and T11-I2 go into Task 12 as required tests. Task 12 replaces the code (`remember()`, the last try of D6). D4 and D6 give the correction. Their triage lines follow the review of Task 12.
+  - Not in scope: the part `code` has a total limit of 4194304 bytes and the loader checks each file only. A large scripts folder can give two code hashes (T11 fix report).
