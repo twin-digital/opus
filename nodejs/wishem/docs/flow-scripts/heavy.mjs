@@ -32,7 +32,8 @@
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_WAIT_MS sets the queue limit in milliseconds (at least 1000). check-change.mjs and finish-change.mjs set it; a test sets it.
 // WISHEM_HEAVY_CPU_WAIT_MARK is the path of a file that the run creates when it first waits for the CPU. Only a test sets it.
-// WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
+// WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). A test sets them.
+// A UI test run with a long wait sets WISHEM_HEAVY_TIMEOUT_MS (see ../flow/limits.md).
 // A UI run (`test:ui`, `test:ui:update`, `playwright test`, or a shell string with one) with no spec file, no --grep (-g), and
 // no --project is a full UI run. It runs only through check-change.mjs (the gate and the sweep): it sets WISHEM_UI_GATE=1 for each part.
 // Any other call exits 2 with no run and no slot, and logs the slot `refused`.
