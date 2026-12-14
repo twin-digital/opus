@@ -51,7 +51,7 @@ When the first line is the earlier header (`...,cap_total,note`), the script wri
 
 ### D5: The earlier soft caps
 
-The earlier soft caps are `soft_implementers` and `soft_total` of the last row, when both are whole numbers of 1 or more. Otherwise they are the hard caps (`loadLimits().limits.caps`). Each new cap is `min(hard, max(1, earlier + delta))`, with delta -1, 0, or +1. A cap above the hard cap (the owner lowered a hard cap) comes down to the hard cap, also at the step `none`.
+The earlier soft caps are `soft_implementers` and `soft_total` of the last row, when both are whole numbers of 0 or more. Otherwise they are the hard caps (`loadLimits().limits.caps`). Each new cap is `min(hard, max(0, earlier + delta))`, with delta -1, 0, or +1. A soft cap of 0 is a hold: the lead agent starts no new work of that kind (R-047 permits soft caps at or below the hard caps). A cap above the hard cap (the owner lowered a hard cap) comes down to the hard cap, also at the step `none`.
 
 ## Interfaces
 
@@ -141,8 +141,8 @@ Results are the results after the change. Run the steps from the root of the wor
 
 - `stepOf`: each of the 12 cells of D1, one test for each row of the table.
 - `windowBand` and `weekBand`: values on each limit (equal to a limit is the middle band), `pace` null, `reportDue` true, a null status, and the default of `weekBandPoints`.
-- `nextCaps`: up at the hard cap, down at 1, a cap above a lowered hard cap at `none`.
-- `lastSoftCaps`: no row, a row with an empty soft cap, a row with a note with commas.
+- `nextCaps`: up at the hard cap, down at 0 stays at 0, up from 0 gives 1, a cap above a lowered hard cap at `none`.
+- `lastSoftCaps`: no row, a row with an empty soft cap, a row with a note with commas, a last row with soft caps 0,0 that gives 0 and 0 and keeps them at `none`.
 - `migrate`: the earlier header with two rows (one note with commas), the new header (no change), an empty text, an unknown header.
 - `paceCheck` with fake `deps` (a temporary state folder, a fixed `now`, a `runJson` stub): the row of a full run; `--dry-run` writes no file; a `token-log` failure gives code 2 and no write; a usage-report code 3 with `reportDue` true gives `unknown`; missing `slotDownAbove`, `windowHours` 0, a string `slotDownAbove`, and `slotUpBelow` above `slotDownAbove` each give code 2 and no write; the `windowHours` value sets `--since` and the division; an earlier-header file with the row of test guide step 4 (the file has the new header, line 2 is `2026-12-09T21:09Z,39.2,2,21,3,7,5,9,,,,,one less, opus`, the new row has soft caps 4,8); an unknown header `a,b,c` (code 2, `out` is `pace-check: pace-log.csv has an unknown header: a,b,c`, the file bytes are unchanged).
 - One command test with `spawnSync` of the script, with `HOME`, `WISHEM_STATE_DIR`, and `WISHEM_UTILIZATION_FILE` in a temporary folder (no transcripts: window pace 0.0). `spawnSync` has `timeout: 20_000` (about 2 s expected, 3 times margin or more); the test has `{ timeout: 40_000 }`, above the spawn limit; it removes its temporary folder in `after`, also on a failure; `spawnSync` leaves no process. Task 2.1 verifies with 5 runs of the test file, 2 of them under load. No test reads the real state folder.
