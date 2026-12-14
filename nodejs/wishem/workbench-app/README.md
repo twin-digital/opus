@@ -87,7 +87,7 @@ The child process runs with the permission model: it reads only the code of the 
 
 #### The image pipeline
 
-With `--product` and with scripts, the workbench runs the image pipeline of `@thrashplay/wishem-image-pipeline`. The script process and the task process also load the folder of the stage types of Wishem (`builtInScripts`). At the start, the workbench adds each missing definition and field of `File` and `Result` to the store `store`, and attaches the reconciler. The source of these inputs is `reconciler`, so the undo of the last change skips them. The tool server gets the stage types: those of Wishem, and each script of the workbench whose sidecar has the key `stage` (`scripts/pipelines.ts`). The test `src/start.image-pipeline.test.ts` shows this with real processes.
+With `--product` and with scripts, the workbench runs the image pipeline of `@thrashplay/wishem-image-pipeline`. The script process and the task process also load the folder of the stage types of Wishem (`builtInScripts`). At the start, the workbench adds each missing definition and field of `File` and `Pipeline` to the store `store`, and attaches the reconciler. The source of these inputs is `reconciler`, so the undo of the last change skips them. The tool server gets the stage types: those of Wishem, and one for each script of the workbench with a component type, where `offered` is `true` for a sidecar with the key `stage` (`scripts/pipelines.ts`). The test `src/start.image-pipeline.test.ts` shows this with real processes.
 
 #### The start again after an install
 

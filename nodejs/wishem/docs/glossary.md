@@ -196,17 +196,21 @@ Terms in each group are in alphabetical order.
 
 **Active picture** (**Agreed**, the owner, 2026-12-13, #2332): The picture that an image asset has now, in the `bytes` field of its image component. A build of the product holds only the active picture.
 
-**Label** (of a picture) (**Agreed**, the owner, 2026-12-13, #2332): The name of one picture of a stage, `<stage name> <run>.<number>`, for example `Generate 3.2`. Not the same as the **Label** of a component type or a field.
+**Costs money** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The script of the stage type has a secret. Only an action of a person starts a run of such a stage.
 
-**Out of date** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): A stage whose settings or input changed after its last successful run. A result stage is also out of date when the size of its asset changed.
+**Label** (of a picture) (**Agreed**, the owner, 2026-12-13, #2332): The name of one picture of a stage or of the pipeline component, `<stage name> <run>.<number>`, for example `Generate 3.2`. The pipeline component has the name `Result`. Not the same as the **Label** of a component type or a field.
 
-**Pipeline** (**Agreed**, the owner, 2026-12-13, #2332): The list of the stages that makes the picture of one image asset, in order. It is one entity of the workbench model, and each stage is one component of the entity. Each image asset has one pipeline.
+**Out of date** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The **source hash** of the stage is not the hash that the output was made from. The pipeline component can also be out of date.
 
-**Result stage** (**Agreed**, the owner, 2026-12-13, #2332): The last stage of a pipeline, of the stage type `Result`. It writes the active picture into the asset.
+**Pipeline** (**Agreed**, the owner, 2026-12-13, #2332): The stages that make the picture of one image asset, in order, and the pipeline component. It is one entity of the workbench model. Each image asset has one pipeline.
 
-**Stage** (of a pipeline) (**Agreed**, the owner, 2026-12-13, #2332): One step of a pipeline. It gets pictures from the stage before it, and gives pictures to the stage after it. Not the same as the **Stage** of the workbench page.
+**Pipeline component** (**Agreed**, the owner, 2026-12-13, #2332): The component of the type `Pipeline` that gives the result of a pipeline. It holds the list of the stages and the size of the picture. It is not a stage.
 
-**Stage type** (**Agreed**, the owner, 2026-12-13, #2332): The kind of a stage: a component type of the workbench whose script sidecar has the key `stage`. The stage types `File` and `Result` come with Wishem.
+**Source hash** (**Agreed**, the owner, 2026-12-13, #2332): A hash of the settings, the input, and the code of the stage type of a stage.
+
+**Stage** (of a pipeline) (**Agreed**, the owner, 2026-12-13, #2332): One step of a pipeline: a component that the list of the pipeline component names. It gets pictures from the stage before it, and gives pictures to the stage after it. Not the same as the **Stage** of the workbench page.
+
+**Stage type** (**Agreed**, the owner, 2026-12-13, #2332): The kind of a stage: a component type of the workbench with the standard fields whose script sidecar has the key `stage`. The stage type `File` comes with Wishem.
 
 ## Checking
 
