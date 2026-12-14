@@ -1,11 +1,15 @@
 // Usage: node cleanup.mjs [--remove]
 // Lists the old temporary folders of Wishem tests and the worktrees of merged pull requests. --remove removes them.
+// --remove first copies the reports of a worktree to `reports/<issue>/<worktree>/` of the state folder.
 // Run it from a folder of the repository. WISHEM_CLEANUP_PROC replaces /proc (tests only).
 import { execFileSync, spawnSync } from 'node:child_process'
-import { lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
+import { agentReturn } from './agent-return.mjs'
+import { openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 
 const REPO = 'twin-digital/opus'
 const MIN_AGE_HOURS = 2
@@ -147,9 +151,9 @@ const headInPull = (root, head, pr) =>
   head === pr.head.sha ||
   attempt(() => gh(root, `repos/${REPO}/compare/${head}...${pr.head.sha}`).behind_by === 0, false)
 
-const removal = (root, path, pr, remove) => {
+const worktreeRemove = (root, path, pr, ...flags) => {
   const script = join(import.meta.dirname, 'worktree-remove.mjs')
-  const args = [script, path, '--pr', String(pr), ...(remove ? [] : ['--check'])]
+  const args = [script, path, '--pr', String(pr), '--reports-copied', ...flags]
   const result = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 120_000 })
   if (result.status === 0) return undefined
   return (result.stderr || String(result.error))
@@ -157,6 +161,36 @@ const removal = (root, path, pr, remove) => {
     .replaceAll(/\s+/g, ' ')
     .slice(0, 200)
 }
+
+/** Returns true when no report is left to copy or the copy to the state folder lost no report. */
+const copyReports = (path) => {
+  if (!existsSync(join(path, '.superpowers'))) return true
+  // A copy must not make a new state folder.
+  if (!existsSync(STATE_DIR)) return false
+  const name = basename(path)
+  const dest = join(STATE_DIR, 'reports', /\d+/.exec(name)[0], name)
+  return attempt(() => {
+    const { code, lost } = agentReturn([path, dest])
+    return code === 0 && lost === 0
+  }, false)
+}
+
+// The check comes first, so that a worktree that stays gets no copy.
+const removal = (root, path, pr, remove) => {
+  const refusal = worktreeRemove(root, path, pr, '--check')
+  if (refusal !== undefined || !remove) return refusal
+  return copyReports(path) ? worktreeRemove(root, path, pr) : 'the copy of its reports failed'
+}
+
+/** Returns the numbers of the issues with a running agent, or undefined when `work/state.json` or the event log cannot be read. */
+const runningIssues = () =>
+  attempt(() => {
+    const { current } = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8'))
+    return new Set([
+      ...current.filter(({ agents }) => agents.length > 0).map(({ number }) => number),
+      ...openClaims(join(STATE_DIR, 'work')).map(({ issue }) => issue),
+    ])
+  }, undefined)
 
 /**
  * Returns `{ path, pr, keep }` for each linked worktree. With `remove`, it removes each worktree with no `keep`.
@@ -167,6 +201,7 @@ const sweepWorktrees = ({ cwd, processes, remove }) => {
   const here = realpathSync(cwd)
   const folder = join(root, '.claude', 'worktrees')
   const blocks = git(root, 'worktree', 'list', '--porcelain').split('\n\n').slice(1)
+  const running = runningIssues()
   return blocks.map((block) => {
     const lines = block.split('\n')
     const path = lines[0].slice('worktree '.length)
@@ -182,6 +217,8 @@ const sweepWorktrees = ({ cwd, processes, remove }) => {
         lines.some((line) => line === 'locked' || line.startsWith('locked ')) ? 'it is locked'
         : here === path || here.startsWith(`${path}${sep}`) ? 'it is the worktree of the current directory'
         : user ? `in use by process ${user.pid}`
+        : running === undefined && existsSync(join(path, '.superpowers')) ? 'work/state.json cannot be read'
+        : running?.has(Number(/\d+/.exec(basename(path))[0])) ? 'its issue has a running agent'
         : !headInPull(root, git(path, 'rev-parse', 'HEAD'), pr) ? 'its head is not in the pull request'
         : removal(root, path, pr.number, remove)
       return { path, pr: pr.number, keep: reason }
