@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { checkRequest } from './check.js'
 import {
   MAX_TRIES,
@@ -33,7 +33,7 @@ export interface TrialClock {
 
 export interface StartOptions {
   project: string
-  requests: string
+  requests?: string
   wishem?: string
   driver?: string
   testLimit?: number
@@ -57,7 +57,8 @@ const DEFAULT_TEST_LIMIT = 600
 /**
  * The files that the lead agent puts in the run folder before the start.
  */
-const LEAD_FILES = new Set(['run.json', 'dispatch.md'])
+const LEAD_FILES = new Set(['run.json', 'dispatch.md', 'designer-guard.log'])
+const REQUESTS_NAME = 'requests.json'
 
 const real = (path: string): string => {
   try {
@@ -70,6 +71,21 @@ const real = (path: string): string => {
 const isInside = (inner: string, outer: string): boolean => {
   const path = relative(outer, inner)
   return path === '' || (!path.startsWith('..') && !path.startsWith('/'))
+}
+
+/**
+ * Gives `requests.json` of the nearest folder above the run folder.
+ */
+const findRequests = (run: string): string => {
+  for (let dir = dirname(run); ; dir = dirname(dir)) {
+    const file = join(dir, REQUESTS_NAME)
+    if (existsSync(file)) {
+      return file
+    }
+    if (dir === dirname(dir)) {
+      throw new TrialError(`no ${REQUESTS_NAME} in a folder above the run folder`)
+    }
+  }
 }
 
 const show = (state: RunState, request: TrialRequest, run: string): string =>
@@ -94,8 +110,8 @@ const current = (run: string): { state: RunState; file: RequestsFile; request: T
  */
 export const start = (run: string, options: StartOptions, clock: TrialClock): Reply => {
   const project = real(options.project)
-  const requests = real(options.requests)
   const runPath = real(run)
+  const requests = real(options.requests ?? findRequests(runPath))
   if (!existsSync(assetsOf(project))) {
     throw new TrialError(`${project} is not a project: it has no ${assetsOf(project)}`)
   }

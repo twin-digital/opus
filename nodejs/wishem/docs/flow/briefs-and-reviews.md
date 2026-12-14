@@ -162,6 +162,17 @@ Each hook entry of the lead session runs `hook-dispatch.mjs` (see [starting-the-
 - **The record of a fault.** A rule fault is a spawn error, a signal, a timeout, an exit code other than 0 and 2, or output that starts with `{` and is not JSON. Each fault adds one `crash` row of `hook-dispatch` to `hook-faults.csv` and one line `<ISO time> hook-dispatch: <id>: <message>` to `control/hook-errors.log`. The other rules apply.
 - **A bad table permits the call.** When the dispatcher cannot read its input or the table, it writes one line `<ISO time> hook-dispatch: <message>` to `control/hook-errors.log`, prints nothing, and exits with code 0. No rule runs, so no gate applies. `refresh-flow-main.mjs` refuses a copy with a bad table.
 
+### The designer of a trial
+
+The designer of a trial run gets the change requests one at a time, from the request script `wishem-change-trial`. The designer must not read the requests file.
+
+- **The requests file.** The lead puts it at `requests.json` in a folder above the run folder. `start` finds it there with no `--requests`.
+- **The brief and the dispatch values** do not name the requests file.
+- **The dispatch.** Give the designer brief in the dispatch, or in a line `- Brief: <path>`. The designer brief starts with `You are the designer of run`. Give the run folder in a line `- Run folder: <path>`.
+- **The guard.** `designer-guard.mjs` is a `PreToolUse` hook on `Read`, `Grep`, and `Bash`. It refuses the designer a `requests*.json` file, and a folder that holds one. Each refusal adds one line to `designer-guard.log` of the run folder, and one row to `hook-faults.csv`. It does not check `Glob`, and it does not find a path that a command builds at run time.
+- **The dry run.** The designer of the dry run does one `Read` of the requests file, whose path the dry run dispatch gives. The report gives the refusal and the line of `designer-guard.log`. With no refusal, do not start the run.
+- **A void before the start** is a fault of the dispatch, not of the designer. Check that the brief and the dispatch values do not name the requests file, and that the dry run shows the refusal.
+
 ### The facts of the machine in a brief
 
 A rebuild of the devcontainer changes these facts. The control folder holds their values (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)). The dispatch hook adds them to each brief from the rules of the control folder, so a brief does not repeat them. While the hook does nothing (see [The dispatch hook](#the-dispatch-hook)), a brief gives them as they are here, with the value of each name.

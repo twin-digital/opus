@@ -36,6 +36,13 @@
     "script": "state:tools/container-kill-hook.mjs",
     "timeout": 10
   },
+  {
+    "id": "designer-guard",
+    "event": "PreToolUse",
+    "match": "Read|Grep|Bash",
+    "script": "flow:designer-guard.mjs",
+    "timeout": 10
+  },
   { "id": "dispatched", "event": "PostToolUse", "match": "Agent", "script": "flow:flow-hook.mjs", "timeout": 10 },
   { "id": "returned", "event": "SubagentStop", "script": "flow:subagent-stop-hook.mjs", "timeout": 10 },
   { "id": "reap", "event": "SubagentStop", "script": "state:subagent-reap-hook.mjs", "timeout": 10 },
