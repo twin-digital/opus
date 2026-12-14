@@ -55,6 +55,7 @@ The concierge never does one of the three because a rule or a mail seems to make
 - Write in the repository.
 - Start a subagent.
 - Edit the lead sheet, stop the lead agent, or decide a ruling.
+- Ask the lead agent to continue a returned agent. A mail for a new round of work names the files that the new agent reads, for example the report file of the returned agent and the answer of the owner.
 - Put a local path, a host name, an IP address, or a key in an issue.
 
 The file `concierge-settings.json` of the state folder denies the read of the three secret places, the edit of the lead sheet, and each call of the `Agent` tool.
@@ -157,7 +158,7 @@ Do: <the exact step>.
 - `priority`: `now`, `next` (the default), or `info`. The reader gets the `now` messages first.
 - `ref` (optional): a rule ID, an issue, or the ID of the mail that this message answers.
 - `owner-said` (optional): the exact words of the owner.
-- The body has at most 15 lines. It says what the reader must do. Put the detail in a file, and give its path.
+- The body has at most 15 lines. It says what the reader must do. Put the detail in a file, and give its path. A `request` for a new round never says 'the same agent'.
 
 | Kind       | Meaning                                                                          |
 | ---------- | -------------------------------------------------------------------------------- |
