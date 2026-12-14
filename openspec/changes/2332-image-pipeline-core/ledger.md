@@ -118,3 +118,4 @@ The scan found no conflict.
 - Task 12 is complete: fix 9efe961cc (step 12.5, report `.superpowers/T12-fix-report.txt`), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T12-rereview-review.txt`).
 - For Task 14: `agent/src/tools/pipeline.ts` (`stateOf`) must pass `digest` of the part `update` (`PipelineState.digest` is required).
 - For the lead: step 12.5 (b) says `settled` is false before the reload; R1, D6 and the delta spec give true, and the test asserts true. After `update/reload-failed` or a refused run, a stage can stay not settled until a new load or a source change.
+- STOP before task 13 (plan gaps, lead rules), no code (`.superpowers/T13-report.md`): G1 `readPipeline` has no asset paths for the `<file>` of "a stage in two pipelines"; G2 `stageTypesOf` leaves out a sidecar with no key `stage`, which D1a makes a stage (also: a type with no script); G3 no problem text for an empty stage name. Tasks 14 and 15 depend on task 13.
