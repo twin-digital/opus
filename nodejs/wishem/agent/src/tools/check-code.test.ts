@@ -333,11 +333,11 @@ describe('the argument errors', () => {
 
 describe('the limits through the transport', () => {
   it('gives the error result of the time limit, and the next check gives its result', async () => {
-    const f = await start({ checker: { timeoutMs: 20_000 } })
+    const f = await start({ checker: { timeoutMs: 6000 } })
     const { connection } = await open(f)
     const slow = await call(connection, 'checkScript', { target: 'product', name: 'Color', code: UNION })
     expect(slow.isError).toBe(true)
-    expect(textOf(slow)).toMatch(/^The check did not end in 20 seconds, so it was stopped\./)
+    expect(textOf(slow)).toMatch(/^The check did not end in 6 seconds, so it was stopped\./)
     const code = await readFile(join(SCRIPTS, 'Color.ts'), 'utf8')
     const next = await call(connection, 'checkScript', { target: 'product', name: 'Color', code })
     expect(next.structuredContent).toMatchObject({ passes: true })

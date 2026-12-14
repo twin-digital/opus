@@ -29,13 +29,13 @@ describe('watchRunner', () => {
       import { watchRunner } from ${JSON.stringify(watch)}
       process.on('SIGTERM', () => {})
       process.on('exit', () => rmSync(${JSON.stringify(folder)}, { recursive: true }))
-      watchRunner(${String(runner.pid)})
+      watchRunner(${String(runner.pid)}, 500)
       setInterval(() => {}, 1000)
       process.send('ready')`,
     )
     try {
       await once(server, 'message', { signal: AbortSignal.timeout(20_000) })
-      const exit = once(server, 'exit', { signal: AbortSignal.timeout(40_000) })
+      const exit = once(server, 'exit', { signal: AbortSignal.timeout(6000) })
       runner.kill('SIGKILL')
       expect(await exit).toEqual([1, null])
       expect(existsSync(folder)).toBe(false)

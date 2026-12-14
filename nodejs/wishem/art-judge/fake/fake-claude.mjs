@@ -80,6 +80,18 @@ const reduce = (image) => {
   return { width, height, data }
 }
 
+// Each colour of an image converts one time.
+const distances = new Map()
+const paletteDistance = (r, g, b) => {
+  const key = (r << 16) | (g << 8) | b
+  let found = distances.get(key)
+  if (found === undefined) {
+    found = Math.min(...paletteRgb.map((p) => oklabDistance([r, g, b], p)))
+    distances.set(key, found)
+  }
+  return found
+}
+
 const quality = (file) => {
   const image = reduce(readPng(readFileSync(file)))
   const { width, height, data } = image
@@ -100,8 +112,7 @@ const quality = (file) => {
         continue
       }
       opaque++
-      const rgb = [data[i], data[i + 1], data[i + 2]]
-      distance += paletteRgb.length === 0 ? 0 : Math.min(...paletteRgb.map((p) => oklabDistance(rgb, p)))
+      distance += paletteRgb.length === 0 ? 0 : paletteDistance(data[i], data[i + 1], data[i + 2])
       if (!same(x - 1, y, i) && !same(x + 1, y, i) && !same(x, y - 1, i) && !same(x, y + 1, i)) {
         orphans++
       }
