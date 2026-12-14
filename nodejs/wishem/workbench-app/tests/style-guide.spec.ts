@@ -27,6 +27,7 @@ const groups = [
   'tasks',
   'undo-bar',
   'layout',
+  'stages',
 ] as const
 const themes = ['light', 'dark'] as const
 

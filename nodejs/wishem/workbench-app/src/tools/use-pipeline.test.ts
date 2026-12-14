@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { useRender } from '../test/render.js'
 import { fakeStagePort } from '../test/stage.js'
 import { PagePartsContext } from './page-parts.js'
-import { usePipeline, useStageTypes } from './use-pipeline.js'
+import { usePipeline, usePipelineState, useStageTypes } from './use-pipeline.js'
 
 // The files that `readStageFiles` gives the workbench process. jsdom cannot load that module.
 const folder = join(import.meta.dirname, '../../../image-pipeline/stages')
@@ -110,6 +110,23 @@ describe('the hooks of the pipeline', () => {
     expect(drawHook(fakeStagePort(parts), () => usePipeline(undefined)).last()).toBeUndefined()
     expect(drawHook(undefined, () => usePipeline('a_hero')).last()).toBeUndefined()
     expect(drawHook(fakeStagePort({}), () => usePipeline('a_hero')).last()).toBeUndefined()
+  })
+
+  it('gives the state that the actions use, the same value while no part changed, and none before the parts', () => {
+    const port = fakeStagePort(parts)
+    const drawn = drawHook(port, usePipelineState)
+    const first = drawn.last()
+    expect(first).toEqual({
+      product,
+      workbench: store,
+      tasks: {},
+      digest: 'd1',
+      files: {},
+      stageTypes: expect.arrayContaining([expect.objectContaining({ componentType: FLIP_TYPE })]) as unknown,
+    })
+    drawn.draw()
+    expect(drawn.last()).toBe(first)
+    expect(drawHook(fakeStagePort({}), usePipelineState).last()).toBeUndefined()
   })
 
   it('gives the same values again when no input value changed', () => {

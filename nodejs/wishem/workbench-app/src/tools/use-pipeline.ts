@@ -3,6 +3,7 @@ import {
   builtInDefinitions,
   readPipeline,
   stageTypesOf,
+  type PipelineState,
   type PipelineView,
   type StageType,
 } from '@thrashplay/wishem-image-pipeline'
@@ -41,9 +42,9 @@ export const useStageTypes = (): readonly StageType[] => {
 }
 
 /**
- * The pipeline of an image asset from the parts of the page, or no value.
+ * The state that the actions of the pipeline use, from the parts of the page, or no value.
  */
-export const usePipeline = (asset: Id | undefined): PipelineView | undefined => {
+export const usePipelineState = (): PipelineState | undefined => {
   const port = usePagePort()
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -53,9 +54,20 @@ export const usePipeline = (asset: Id | undefined): PipelineView | undefined => 
   const stageTypes = useStageTypes()
   return useMemo(
     () =>
-      asset === undefined || product === undefined || workbench === undefined ?
+      product === undefined || workbench === undefined ?
         undefined
-      : readPipeline({ product, workbench, tasks, digest, files: files ?? {}, stageTypes }, asset),
-    [asset, product, workbench, tasks, digest, files, stageTypes],
+      : { product, workbench, tasks, digest, files: files ?? {}, stageTypes },
+    [product, workbench, tasks, digest, files, stageTypes],
+  )
+}
+
+/**
+ * The pipeline of an image asset from the parts of the page, or no value.
+ */
+export const usePipeline = (asset: Id | undefined): PipelineView | undefined => {
+  const state = usePipelineState()
+  return useMemo(
+    () => (asset === undefined || state === undefined ? undefined : readPipeline(state, asset)),
+    [asset, state],
   )
 }
