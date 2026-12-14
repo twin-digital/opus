@@ -7,3 +7,7 @@ T2-M3 | M | A null reason or systemMessage becomes the string null | deferred | 
 T2-M4 | M | The regex misses some error lines, for example DOMException | deferred | follow-up logged
 T2-M5 | M | No test pins the word boundary or the first match | deferred | follow-up logged
 T2-M6 | M | The Process item expects one row for two failing rules | deferred | follow-up logged, ledger ruling covers Task 3
+T3-M1 | M | Signal tests run one rule, not several | deferred | follow-up logged
+T3-M2 | M | No test checks that the control folder is made | deferred | follow-up logged
+T3-M3 | M | No test covers a split multi-byte character in output | deferred | follow-up logged
+T3-M4 | M | Two new tests have no shown failing run | deferred | follow-up logged

@@ -21,3 +21,7 @@
   - R1 (T2-I1): D4 records the first line of standard error that matches `^\w*Error\b`, else the first line. Fixed in 292b4f8be.
   - R2 (Task 4.1): the table check goes in `refresh-flow-main.mjs`, with a test. Plan amended. Task 4 changes a flow script: its review is a code review, and after the merge the lead refreshes flow-main from a worktree copy of origin/main.
 - Ruling: in Task 3, a test with two rules that fail expects one fault row and one log line for each of them — the Process item and the third stub rule of R1 then agree — cost if wrong: one test changes.
+- Task 3: code complete (commit 513e3feba, review clean, 4 Minor deferred). NOT complete: item 3.1 is open.
+- STOP before Task 4. Open for the lead:
+  1. Plan conflict (design.md "Tests and fixtures", Equivalence, and "The test guide" step 2): the tests copy the real `no-subagent-compact.mjs`, `clock-hook.mjs`, and `tools/container-kill-hook.mjs`. These files are only in the state folder, and tasks.md says that no test reads the state folder. The three cases are not written. Options: A, committed copies as fixtures; B, stubs with the output form of each hook, as for `resume` and `reap`; C, the test reads the three files and skips when they are absent. Proposal: B.
+  2. Outside the scope: `appendFault` cuts the CSV reason at 160 characters, and D4 permits 200. The log line keeps the full message.
