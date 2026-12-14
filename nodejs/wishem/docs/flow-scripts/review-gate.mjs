@@ -1,4 +1,5 @@
 // Usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]
+//        node review-gate.mjs <change> --fast [--guide <result file>]
 // The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
 // It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
 // tasks: each box of tasks.md is checked.
@@ -13,6 +14,8 @@
 // It writes the result as the gate record `reports/<number of the change>/gate.json` of the state folder: the change, the
 // head commit, `pass` or `fail`, the number of failed checks, the time, and the worktree. The file holds the newest record.
 // The dispatch hook reads it for the gate G1.
+// --fast: the checks that need no receipt (tasks, changesets, guide, git status), to run before the test parts. The last
+// line is `FAST pass` (exit 0) or `FAST fail: <n> checks` (exit 1). It writes no gate record.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,7 +25,7 @@ import { gateRecordFile } from './gates.mjs'
 
 const NEED = 'build,typecheck,lint,test,ui'
 const DEFAULT_GUIDE = '.superpowers/guide-run.txt'
-const USAGE = 'usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]'
+const USAGE = 'usage: node review-gate.mjs <change> (--receipt <receipt file> | --fast) [--guide <result file>]'
 const TEXT_ONLY = [/^openspec\//, /^\.changeset\//]
 const lines = (text) => text.split('\n').filter((line) => line !== '')
 
@@ -164,11 +167,14 @@ const checkGuide = (io, change, path) => {
 
 /** Returns `{ output, code }`. The overrides replace the file reads, git, the packages, the verify call, and the gate record. */
 export const gate = (argv, overrides = {}) => {
-  const [change, ...rest] = argv
+  const [change, ...args] = argv
+  const fast = args.includes('--fast')
+  const rest = fast ? args.toSpliced(args.indexOf('--fast'), 1) : args
   const option = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
   const receipt = option('--receipt')
-  const known = rest.every((arg, index) => ['--receipt', '--guide'].includes(index % 2 === 0 ? arg : rest[index - 1]))
-  if (!change || change.startsWith('--') || !receipt || !known || rest.length % 2 !== 0)
+  const names = fast ? ['--guide'] : ['--receipt', '--guide']
+  const known = rest.every((arg, index) => names.includes(index % 2 === 0 ? arg : rest[index - 1]))
+  if (!change || change.startsWith('--') || (!fast && !receipt) || !known || rest.length % 2 !== 0)
     return { output: USAGE, code: 2 }
   const io = { ...defaults(), ...overrides }
   const out = []
@@ -182,10 +188,15 @@ export const gate = (argv, overrides = {}) => {
   }
   report('tasks', { problem: checkTasks(io, change) })
   report('changesets', { problem: checkChangesets(io) })
-  report('receipt', checkReceipt(io, receipt))
+  if (!fast) report('receipt', checkReceipt(io, receipt))
   report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))
   const dirty = lines(io.status())
   report('git status', { problem: dirty.length === 0 ? undefined : `${dirty.length} files not committed` })
+  const verdict = (word) => {
+    out.push(failed === 0 ? `${word} pass` : `${word} fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
+    return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
+  }
+  if (fast) return verdict('FAST')
   try {
     io.record({
       change,
@@ -199,8 +210,7 @@ export const gate = (argv, overrides = {}) => {
     const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
     out.push(`NOTE gate record not written: ${why}`)
   }
-  out.push(failed === 0 ? 'GATE pass' : `GATE fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
-  return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
+  return verdict('GATE')
 }
 
 if (isMain(import.meta.url)) {
