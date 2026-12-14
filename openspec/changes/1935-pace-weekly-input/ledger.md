@@ -9,3 +9,4 @@
 - Task 2.2 also has to replace the text of `limits.md` that tells the lead agent to write the row by hand.
 - Sublead 2: merged `origin/main` (`db4700183`). Ruling R1 of `reports/1935/1935-t1-rulings.txt` (T1-I1): a soft cap of 0 is valid (a hold); each soft cap stays from 0 to its hard cap; the step moves it. A fixer applies it to the code, the tests, D5, the delta spec, and `limits.md`.
 - Task 1: complete (commits `c87fa1848..5a407baf6` and `044edc41c`, re-review clean, T1-I1 fixed).
+- Task 2: complete (commit `be19320d9`, review clean, T2-M1 to T2-M3 deferred). All tasks are done. Not run: gate runner, final review, merge.
