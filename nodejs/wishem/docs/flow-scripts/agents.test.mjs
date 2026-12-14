@@ -1,17 +1,17 @@
 // Usage: node --test agents.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { readAgents } from './agents.mjs'
 import { AGENT_ROLES, ROLE_MODELS } from './role.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'agents.mjs')
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' })
 const folder = (files) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = resolve(mkdtempSync(join('.superpowers', 'agents-test-')))
+  const dir = resolve(testFolder('agents-test-'))
   mkdirSync(join(dir, 'shared'))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   return dir
@@ -102,8 +102,7 @@ test('it reports each fault of a file, and the command then prints no JSON', () 
 })
 
 test('the command line prints the JSON when it runs through a symlink', () => {
-  mkdirSync('.superpowers', { recursive: true })
-  const link = join(resolve(mkdtempSync(join('.superpowers', 'agents-link-'))), 'agents.mjs')
+  const link = join(resolve(testFolder('agents-link-')), 'agents.mjs')
   symlinkSync(script, link)
   const result = spawnSync(process.execPath, [link], { encoding: 'utf8' })
   assert.equal(result.status, 0)

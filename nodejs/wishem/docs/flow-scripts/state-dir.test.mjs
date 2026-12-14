@@ -1,13 +1,13 @@
 // Usage: node --test state-dir.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
 const dir = import.meta.dirname
-mkdirSync('.superpowers', { recursive: true })
-const base = mkdtempSync(join('.superpowers', 'state-dir-test-'))
+const base = testFolder('state-dir-test-')
 const missing = join(base, 'missing')
 const run = (script, args, env) => {
   const clean = { ...process.env }

@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const stateDir = resolve(mkdtempSync(join('.superpowers', 'capacity-test-')))
+const stateDir = resolve(testFolder('capacity-test-'))
 process.env.WISHEM_STATE_DIR = stateDir
 const { DEFAULT_LIMITS } = await import('./limits.mjs')
 const { appendEvent } = await import('./work-events.mjs')
@@ -196,7 +196,7 @@ test('liveClaims keeps a claim of a session in the list current', () => {
 // The command: `node capacity.mjs` prints the resource verdicts.
 const { spawnSync } = await import('node:child_process')
 const runCli = ({ csv, containers, limits }) => {
-  const state = resolve(mkdtempSync(join('.superpowers', 'capacity-cli-')))
+  const state = resolve(testFolder('capacity-cli-'))
   const bin = join(state, 'bin')
   mkdirSync(join(state, 'control'), { recursive: true })
   mkdirSync(bin)

@@ -4,9 +4,9 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const base = resolve(mkdtempSync(join('.superpowers', 'state-test-')))
+const base = resolve(testFolder('state-test-'))
 
 // A fake `gh`. `pages` maps a part of a REST path to its pages. Without `--paginate`, it gives page 1 only.
 const fakeGh = ({ pages, board }) => `#!/usr/bin/env node
