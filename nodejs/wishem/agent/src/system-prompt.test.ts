@@ -262,6 +262,17 @@ describe('the system prompt', () => {
     )
   })
 
+  it('says that a step of an image asset is a stage type, and not a chain of targets', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const rule = rules.split('\n').find((line) => line.startsWith('- A wish for a step, a filter, or a stage')) ?? ''
+    expect(rule).toContain('a step, a filter, or a stage of an image makes a stage type')
+    expect(rule).toContain('`stage-types`')
+    expect(rule).toContain('`addStageType`')
+    expect(rule).toContain('Do not build a chain of targets for an image asset')
+    expect(rule).toContain('do not use the topics `generators` and `image-filters` for an image asset')
+  })
+
   it('gives the rules of the package tools', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('`addPackage`')

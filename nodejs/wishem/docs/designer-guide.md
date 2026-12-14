@@ -418,6 +418,16 @@ The panel of the row `Result` shows these parts:
 - `Input`: each picture of the last stage. The text `Result` marks the picture that the pipeline takes. Press `Use` to take a different picture.
 - The pictures of the result.
 
+### Your own stage types
+
+A wish for a step, a filter, or a stage of an image makes a **stage type** of your project, for example `Make a stage that flips the picture left to right`. The agent adds a component type to the workbench, and writes its script in `workbench/scripts/`. It can also write a view in `workbench/views/react/`, which the panel of a stage of the type shows. `Add step` lists the new stage type at once. You do not start the workbench again. Add the stage there, or ask the agent to add it.
+
+A stage type of your project runs as each other stage does. When its script declares a secret, its stages cost money, and you start each run.
+
+The stage types that come with Wishem cannot be changed. When you want a different behaviour of one, ask the agent for your own copy, for example `Make my own copy of the File stage that ...`. The agent makes a **derived stage type**: a copy of the component type, the script, and the view under a new name in your project. A change of the copy does not change the original, and a later version of Wishem does not change your copy. `Pipeline` is not a stage type, so it cannot be copied.
+
+The agent does not remove a stage type that a pipeline uses. It names the images, and you remove their stages first. When you undo the wish that made a stage type, a pipeline that still uses it shows the problem `The stage <name> has no stage type. Its script is gone.` The pipeline skips that stage.
+
 ## Where each part of your product goes
 
 | Part                          | Place                                                                       |

@@ -1,6 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { STANDARD_FIELDS } from '@thrashplay/wishem-image-pipeline/stage-types'
+import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER } from './guide.js'
@@ -29,6 +31,21 @@ const compilerOptions = (): ts.CompilerOptions => {
 
 // A block that starts with this line imports a fixture package. `guide-check.test.ts` checks it.
 const FIXTURE_PACKAGE = '// fixture package\n'
+
+// The generated file of the stage script `Flip` of the topic `stage-types`, which has no setting.
+const flipTypes = (): string => {
+  const componentType = 'ct_00000000-0000-4000-8000-000000000000'
+  const fields = STANDARD_FIELDS.map(({ name, type }, index) => ({
+    id: `fld_00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    label: name,
+    type,
+  }))
+  const sidecar = JSON.stringify({ componentType, stage: { each: true } })
+  const definition = { id: componentType, label: 'Flip', fields }
+  return scriptSidecarTypes('Flip.script.json', sidecar, [definition], 'writeScript').text ?? ''
+}
+
+const GENERATED = new Map([[join(PACKAGE_FOLDER, 'guide', 'Flip.script.gen.ts'), flipTypes()]])
 
 /**
  * Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure.
@@ -65,13 +82,14 @@ const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
   const getSourceFile = host.getSourceFile.bind(host)
   const fileExists = host.fileExists.bind(host)
   const readFileOf = host.readFile.bind(host)
-  host.fileExists = (name) => sources.has(name) || fileExists(name)
-  host.readFile = (name) => sources.get(name)?.block.text ?? readFileOf(name)
+  const textOf = (name: string) => sources.get(name)?.block.text ?? GENERATED.get(name)
+  host.fileExists = (name) => sources.has(name) || GENERATED.has(name) || fileExists(name)
+  host.readFile = (name) => textOf(name) ?? readFileOf(name)
   host.getSourceFile = (name, languageVersion, ...rest) => {
-    const source = sources.get(name)
-    return source ?
-        ts.createSourceFile(name, source.block.text, languageVersion, true)
-      : getSourceFile(name, languageVersion, ...rest)
+    const text = textOf(name)
+    return text === undefined ?
+        getSourceFile(name, languageVersion, ...rest)
+      : ts.createSourceFile(name, text, languageVersion, true)
   }
 
   const program = ts.createProgram([...sources.keys()], options, host)

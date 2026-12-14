@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { STANDARD_FIELDS } from '@thrashplay/wishem-image-pipeline/stage-types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { installPackage, makeProject } from './check/packages-test-support.js'
@@ -40,6 +41,14 @@ const withSecrets = ({ sidecar, definition }: Fixture, secrets: readonly string[
   sidecar: { ...sidecar, secrets },
   definition,
 })
+
+const stageFixture = (): Fixture => {
+  const { sidecar, definition } = fixtureOf(
+    'd',
+    STANDARD_FIELDS.map(({ name, type }) => [name, type] as const),
+  )
+  return { sidecar: { ...sidecar, stage: { each: true } }, definition }
+}
 
 const referenceFixture = (): Fixture => {
   const base = fixtureOf('4', [
@@ -271,6 +280,7 @@ const GUIDES: readonly GuideCase[] = [
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
+  { file: 'stage-types.md', kind: 'script', language: 'ts', name: 'Flip', fixtures: [stageFixture()] },
   {
     file: 'tasks.md',
     kind: 'script',
