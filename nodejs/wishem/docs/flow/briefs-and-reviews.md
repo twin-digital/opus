@@ -180,6 +180,8 @@ A brief of a planner holds each item. The review agents hold the checks of the i
 - The expected results of "The test guide" come from a real run on `main` where the behavior exists, or say clearly that they are the result after the change.
 - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
 - One changeset for each distinct change, as `<owner-rules>/changesets.md` says (the rule "the rule files of the owner" gives the folder to a brief).
+- For each new or changed interface, the planner reads the existing code. The plan names the caller that supplies each input.
+- For each rule that sends an event or starts a run again, the plan gives the end condition, also after a failure.
 - The margin rule, the hold point, the restored values, and the five runs for the automated tests of the test guide (see "The steps that a person does"). The agents `implementer` and `fixer` hold them, and the review agents hold the check of them.
 - The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
 - Send independent reads in one turn.
