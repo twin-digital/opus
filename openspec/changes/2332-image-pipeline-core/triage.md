@@ -70,3 +70,8 @@ T12-M2 | M | no test of bad blank color with an input | deferred | follow-up log
 T12-M3 | M | no test that idle entry gives no last try | deferred | follow-up logged by the reviewer
 T12-M4 | M | run-rules scenarios and D6 diagram omit retry after a load | deferred | follow-up logged by the re-reviewer
 T12-M5 | M | step 12.5 text of (b) and failing claim are not true | deferred | follow-up logged by the re-reviewer
+T13-M1 | M | A pipeline that is never listed can claim a stage | deferred | follow-up logged
+T13-M2 | M | A stage on a disabled entity leaves the pipeline not settled | deferred | follow-up logged
+T13-M3 | M | No test of claim order and of append at the end | deferred | follow-up logged
+T13-M4 | M | Two new tests have no failing run | deferred | follow-up logged
+T13-M5 | M | The report does not name two removed tests | deferred | follow-up logged
