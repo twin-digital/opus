@@ -17,9 +17,11 @@ export const fresh = () => {
   return dir
 }
 
-/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. `extra` adds variables of the environment. */
-export const run = (dir, script, args, input, extra = {}) => {
+/** Runs one script of this folder with the state folder `dir`. `input` is the text of stdin. `extra` adds variables of the environment. A script that runs for `limitMs` is killed, and `run` throws. */
+export const run = (dir, script, args, input, extra = {}, limitMs = 60_000) => {
   const env = { ...process.env, ...ENV, WISHEM_STATE_DIR: dir, WISHEM_REPO_DIR: join(dir, 'no-repo'), ...extra }
-  const result = spawnSync(process.execPath, [join(here, script), ...args], { encoding: 'utf8', env, input })
+  const options = { encoding: 'utf8', env, input, timeout: limitMs, killSignal: 'SIGKILL' }
+  const result = spawnSync(process.execPath, [join(here, script), ...args], options)
+  if (result.error?.code === 'ETIMEDOUT') throw new Error(`${script} did not end in ${limitMs} ms`)
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
 }

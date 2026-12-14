@@ -23,7 +23,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 
 1. Enter the worktree of the change with the tool EnterWorktree, never with `cd`.
 2. Write a new brief file that holds only the current facts. The brief names the skill that covers the work. It links the rules of the owner and does not copy them. It says: report each thing that is not in the scope of the task, and do not correct it. It gives each limit in tool calls. It asks for a report of at most 15 lines, with the detail in a report file.
-3. Run `dispatch-check.mjs --role <role> --model <model>` with the counts of the agents that run before the new agent, and with `--row`. The script prints its usage.
+3. Put the line `Check: <options>` in the brief, with the counts of the agents that run before the new agent, and with `--row` (see [the brief head](#the-brief-head)). The dispatch hook runs the check, so make no separate call of `dispatch-check.mjs`. When the hook check is off, run the script yourself (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)).
 4. Start the agent only after `DISPATCH yes`. Give the model of the role on the Agent call.
 
 - To know if an agent, a gate run, or a UI run can start now, run `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read its lines `AGENT START`, `GATE START`, and `UI START`. Do not read the resource log, the load average, or a column by hand.
