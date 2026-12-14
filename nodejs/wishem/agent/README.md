@@ -46,7 +46,7 @@ The tool server times each tool call of an open wish session. `register` of `mcp
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
 
-The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the package requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
 
 The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
 
@@ -56,18 +56,21 @@ The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`.
 | `agent/stop`    | `wish`                                                                              | Sets the status of the running wish to `stopping`.                                                                                                                                |
 | `agent/undo`    | optional `wish`, optional `includeLater` (at most 100 `seq`s)                       | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
 | `agent/ask`     | `wish`, `name`, `range`, `side`, `version`, `size`, `dependencies`, `installScript` | Adds a package request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                    |
+| `agent/ask`     | `wish`, `kind` (`run`), `stage`, `file`, `price`                                    | Adds a run request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                        |
 | `agent/approve` | `wish`, `seq`, `answer` (`allow`, `deny`, or `expired`)                             | Sets the waiting request `seq` to `allowed`, `denied`, or `expired`.                                                                                                              |
 | `agent/report`  | a `WishReport` or an `UndoReport`                                                   | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
 
-### The package requests
+### The requests
 
-A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests (`MAX_REQUESTS`).
+A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests of both kinds (`MAX_REQUESTS`).
+
+A run request (`RunRequest`) asks to run a stage that costs money. It has `seq`, `kind` (`run`), `stage` (1 to 200 characters), `file` (1 to 500 characters), `price` (a number of 0 or more, or `null`), and the same statuses. The rules of a package request apply to it, with the same texts. A wrong field gives `The stage is not correct.`, `The file is not correct.`, or `The price is not correct.`
 
 Source rules of `agent/ask`:
 
 - Only the running wish can send it, with its own wish ID. Else the problem is `Only the running wish can ask for a package.` The same problem applies while the wish is `stopping`.
 - While a request of the wish waits, the problem is `A package request waits for the designer. Wait for its answer.`
-- The 21st request gives `A wish can ask for at most 20 packages.`
+- A 21st package request gives `A wish can ask for at most 20 packages.` A 21st run request gives `A wish can ask the designer at most 20 questions.`
 - The name, the range, and the side use `packageNameProblem`, `rangeProblem`, and `sideProblem` of `@thrashplay/wishem-core`.
 
 Source rules of `agent/approve`:
@@ -626,6 +629,8 @@ The pipeline of `readPipeline` is the `PipelineView` of the package, with the se
 A problem of a plan is an error result that starts with the name of the argument, for example `position: The position is not from 0 to 1.`. The tool then sends no input.
 
 Before the inputs of a plan, a tool copies each picture of the plan into the workbench byte storage with `read` and `put` of the `ByteWriter`. The picture can be in the product byte storage or in the workbench byte storage.
+
+Before each run of a stage that costs money, `runStage` sends a run request (`agent/ask`) and waits for the answer of the designer. `file` is the first path of the asset, or the asset ID. After `allow`, the tool sends the event `run`. After `deny`, `expired`, or a stop, it sends no input and gives the error `The designer did not approve the run.` A call that ends while the request waits (`callLimitMs`) gives the pending result `{ ok: false, pending: true, stage: "waiting", seq }`. It is not an error. A call with the same `asset` and `stage` joins the open request.
 
 With `wait` (the default), `runStage` ends when the pipeline is settled, when a task of the pipeline fails, or at the time limit of the task and 30 seconds.
 

@@ -20,7 +20,7 @@ import { installPackage } from '../check/packages-test-support.js'
 import { MODEL, waitFor, within } from '../test-support.js'
 import { AGENT_RUNNER_ID } from '../wishes/ids.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
-import type { AgentPart, PackageRequest } from '../wishes/wish-list.js'
+import type { AgentPart, WishRequest } from '../wishes/wish-list.js'
 import { MCP_TOOL_TIMEOUT_MS } from '../adapters/claude.js'
 import { SESSION_CLOSED } from './change.js'
 import { CALL_LIMIT_MS, addPackage, removePackage } from './packages.js'
@@ -84,7 +84,7 @@ interface Harness {
   close(): void
   inputs(type: string): RecordedInput[]
   part(): AgentPart
-  request(seq: number): PackageRequest | undefined
+  request(seq: number): WishRequest | undefined
   /**
    * Waits until an `agent/ask` of the wish is in the record, and gives its `seq`.
    */

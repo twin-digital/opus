@@ -49,6 +49,10 @@ export type RequestStatus = 'waiting' | 'allowed' | 'denied' | 'expired' | 'stop
  * A request of a wish to add a package. `seq` is the `seq` of its input `agent/ask`.
  */
 export interface PackageRequest {
+  /**
+   * Only a run request has a kind.
+   */
+  kind?: never
   seq: number
   name: string
   range: string
@@ -61,9 +65,28 @@ export interface PackageRequest {
 }
 
 /**
+ * A request of a wish to run a stage that costs money.
+ */
+export interface RunRequest {
+  seq: number
+  kind: 'run'
+  stage: string
+  file: string
+  /**
+   * The price of one run in US dollars, or null.
+   */
+  price: number | null
+  status: RequestStatus
+}
+
+export type WishRequest = PackageRequest | RunRequest
+
+/**
  * The payload of `agent/ask`.
  */
-export type AskPayload = Omit<PackageRequest, 'seq' | 'status'> & { wish: string }
+export type AskPayload = (Omit<PackageRequest, 'seq' | 'status'> | Omit<RunRequest, 'seq' | 'status'>) & {
+  wish: string
+}
 
 export type ApproveAnswer = 'allow' | 'deny' | 'expired'
 
@@ -93,9 +116,9 @@ export interface WishEntry {
   tools: readonly string[]
   changes: number
   /**
-   * The package requests of the wish, at most 20.
+   * The requests of the wish, at most 20.
    */
-  requests?: readonly PackageRequest[]
+  requests?: readonly WishRequest[]
   reply?: string
   answer?: WishAnswer
   problem?: AgentProblem
@@ -163,6 +186,8 @@ const MAX_ID = 200
 const MAX_INCLUDE_LATER = 100
 const MAX_VERSION = 64
 export const MAX_REQUESTS = 20
+const MAX_STAGE_NAME = 200
+const MAX_FILE = 500
 
 const REQUEST_STATUSES: readonly string[] = ['waiting', 'allowed', 'denied', 'expired', 'stopped']
 const VERSION = /^[0-9A-Za-z.+-]+$/
@@ -273,12 +298,36 @@ const parseProblem = (value: unknown): AgentProblem | undefined | false => {
 const isVersion = (value: unknown): value is string =>
   typeof value === 'string' && value.length >= 1 && value.length <= MAX_VERSION && VERSION.test(value)
 
+const isText = (value: unknown, limit: number): value is string =>
+  typeof value === 'string' && value.length >= 1 && value.length <= limit
+
+const isPrice = (value: unknown): value is number | null =>
+  value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+
+const parseRunRequest = (value: Fields): RunRequest | undefined => {
+  const { seq, stage, file, price, status } = value
+  if (
+    !isNonNegativeInteger(seq) ||
+    !isText(stage, MAX_STAGE_NAME) ||
+    !isText(file, MAX_FILE) ||
+    !isPrice(price) ||
+    typeof status !== 'string' ||
+    !REQUEST_STATUSES.includes(status)
+  ) {
+    return undefined
+  }
+  return { seq, kind: 'run', stage, file, price, status: status as RequestStatus }
+}
+
 /**
  * Returns the request in `value`, or `undefined` when it is not correct.
  */
-const parseRequest = (value: unknown): PackageRequest | undefined => {
+const parseRequest = (value: unknown): WishRequest | undefined => {
   if (!isFields(value)) {
     return undefined
+  }
+  if (value.kind === 'run') {
+    return parseRunRequest(value)
   }
   const { seq, name, range, side, version, size, dependencies, installScript, status } = value
   if (
@@ -308,7 +357,7 @@ const parseRequest = (value: unknown): PackageRequest | undefined => {
   }
 }
 
-const parseRequests = (value: unknown): PackageRequest[] | undefined => {
+const parseRequests = (value: unknown): WishRequest[] | undefined => {
   if (!Array.isArray(value) || value.length > MAX_REQUESTS) {
     return undefined
   }
@@ -505,6 +554,38 @@ const applyStop = (part: AgentPart, input: RecordedInput): AgentPart => {
   }
 }
 
+type Check = (message: string | undefined, key: string) => void
+
+const packageRequest = (fields: Fields, seq: number, add: Check): PackageRequest => {
+  const { name, range, side, version, size, dependencies, installScript } = fields
+  add(packageNameProblem(name), 'name')
+  add(rangeProblem(range), 'range')
+  add(sideProblem(side), 'side')
+  add(isVersion(version) ? undefined : 'The version is not correct.', 'version')
+  add(size === null || isNonNegativeInteger(size) ? undefined : 'The size is not correct.', 'size')
+  add(isNonNegativeInteger(dependencies) ? undefined : 'The number of dependencies is not correct.', 'dependencies')
+  add(typeof installScript === 'boolean' ? undefined : 'The install script flag is not correct.', 'installScript')
+  return {
+    seq,
+    name,
+    range,
+    side,
+    version,
+    size,
+    dependencies,
+    installScript,
+    status: 'waiting',
+  } as PackageRequest
+}
+
+const runRequest = (fields: Fields, seq: number, add: Check): RunRequest => {
+  const { stage, file, price } = fields
+  add(isText(stage, MAX_STAGE_NAME) ? undefined : 'The stage is not correct.', 'stage')
+  add(isText(file, MAX_FILE) ? undefined : 'The file is not correct.', 'file')
+  add(isPrice(price) ? undefined : 'The price is not correct.', 'price')
+  return { seq, kind: 'run', stage, file, price, status: 'waiting' } as RunRequest
+}
+
 const applyAsk = (part: AgentPart, input: RecordedInput): AgentPart => {
   const fields = fieldsOf(input.payload)
   const running = part.wishes.find((entry) => entry.status === 'running')
@@ -515,37 +596,24 @@ const applyAsk = (part: AgentPart, input: RecordedInput): AgentPart => {
   if (requests.some((request) => request.status === 'waiting')) {
     return refuse('A package request waits for the designer. Wait for its answer.')
   }
+  const isRun = fields.kind === 'run'
   if (requests.length >= MAX_REQUESTS) {
-    return refuse(`A wish can ask for at most ${MAX_REQUESTS} packages.`)
+    return refuse(
+      isRun ?
+        `A wish can ask the designer at most ${MAX_REQUESTS} questions.`
+      : `A wish can ask for at most ${MAX_REQUESTS} packages.`,
+    )
   }
   const problems: InputProblem[] = []
-  const add = (message: string | undefined, key: string): void => {
+  const add: Check = (message, key) => {
     if (message !== undefined) {
       problems.push({ message, path: ['payload', key] })
     }
   }
-  const { name, range, side, version, size, dependencies, installScript } = fields
-  add(packageNameProblem(name), 'name')
-  add(rangeProblem(range), 'range')
-  add(sideProblem(side), 'side')
-  add(isVersion(version) ? undefined : 'The version is not correct.', 'version')
-  add(size === null || isNonNegativeInteger(size) ? undefined : 'The size is not correct.', 'size')
-  add(isNonNegativeInteger(dependencies) ? undefined : 'The number of dependencies is not correct.', 'dependencies')
-  add(typeof installScript === 'boolean' ? undefined : 'The install script flag is not correct.', 'installScript')
+  const request = isRun ? runRequest(fields, input.seq, add) : packageRequest(fields, input.seq, add)
   if (problems.length > 0) {
     throw new InputRefusedError(problems)
   }
-  const request = {
-    seq: input.seq,
-    name,
-    range,
-    side,
-    version,
-    size,
-    dependencies,
-    installScript,
-    status: 'waiting',
-  } as PackageRequest
   return {
     ...part,
     wishes: part.wishes.map((entry) => (entry === running ? { ...entry, requests: [...requests, request] } : entry)),

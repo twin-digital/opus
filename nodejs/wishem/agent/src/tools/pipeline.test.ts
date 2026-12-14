@@ -42,9 +42,9 @@ import { attachAgent } from '../runner/attach.js'
 import { toolContext, waitFor, within } from '../test-support.js'
 import { startToolServer, type ToolServer } from '../tool-server.js'
 import { newWishId } from '../wish-id.js'
-import { AGENT_ID } from '../wishes/ids.js'
+import { AGENT_ID, AGENT_RUNNER_ID } from '../wishes/ids.js'
 import { addAsset } from './assets.js'
-import { agentInputs, createWishList, type AgentPart } from '../wishes/wish-list.js'
+import { agentInputs, createWishList, type AgentPart, type ApproveAnswer } from '../wishes/wish-list.js'
 import { newId } from './new-id.js'
 import {
   addImageAsset,
@@ -75,8 +75,11 @@ const PAINT = 'ct_f0000000-3333-4333-8333-333333333333'
 const COLOR = 'fld_f0000000-4444-4444-8444-444444444444'
 const HIDDEN = 'ct_f0000000-5555-4555-8555-555555555555'
 const SHADE = 'fld_f0000000-6666-4666-8666-666666666666'
+const GENERATE = 'ct_f0000000-7777-4777-8777-777777777777'
+const PROMPT = 'fld_f0000000-8888-4888-8888-888888888888'
 const DIGEST = 'digest-1'
-const WISH = 'wish-test'
+const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+const NOT_APPROVED = 'The designer did not approve the run.'
 const TEST_RESULT = 'test/result'
 
 const TEST_TIMEOUT = 60_000
@@ -123,11 +126,19 @@ const userStage = (
 
 const flip = userStage(FLIP, 'Flip', { id: AXIS, label: 'axis' })
 const paint = userStage(PAINT, 'Paint', { id: COLOR, label: 'color' })
+// The stage type of a script with the secret `pixellab`.
+const generate = userStage(GENERATE, 'Generate', { id: PROMPT, label: 'prompt' })
 
 // A component type with the label of Flip and no key `stage` in its sidecar.
 const hidden = userStage(HIDDEN, 'Flip', { id: SHADE, label: 'shade' })
 
-const WORKBENCH_DEFINITIONS = [...builtInDefinitions, hidden.definition, flip.definition, paint.definition]
+const WORKBENCH_DEFINITIONS = [
+  ...builtInDefinitions,
+  hidden.definition,
+  flip.definition,
+  paint.definition,
+  generate.definition,
+]
 
 const builtInType = async (name: 'File' | 'Pipeline', componentType: Id): Promise<StageType> => {
   const file = `${name}.script.json`
@@ -168,6 +179,16 @@ const STAGE_TYPES: readonly StageType[] = [
     props: { ...paint.standard, color: COLOR },
     cost: true,
     code: 'fnv1a64-00000000000000a1',
+    offered: true,
+  },
+  {
+    componentType: GENERATE,
+    label: 'Generate',
+    builtIn: false,
+    stage: { cost: 0.02 },
+    props: { ...generate.standard, prompt: PROMPT },
+    cost: true,
+    code: 'fnv1a64-00000000000000c1',
     offered: true,
   },
 ]
@@ -405,7 +426,7 @@ const start = async (): Promise<Harness> => {
         const flipped = png.encode({ ...source, data: source.data.slice().reverse() })
         images.push(await putBoth(flipped))
       }
-    } else if (component.type === PAINT) {
+    } else if (component.type === PAINT || component.type === GENERATE) {
       for (let count = 0; count < batch.paint; count += 1) {
         images.push(await putBoth(picture(2, 2, (runs += 1) + 100)))
       }
@@ -1567,6 +1588,269 @@ describe('runStage', () => {
         ok: false,
         text: 'The wish session is closed.',
       })
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('runStage asks the designer before a run that costs money', () => {
+  /**
+   * A settled pipeline with the stages File and Generate, in the running wish of the context.
+   */
+  const paid = async (h: Harness) => {
+    const started = await h.person.submit(agentInputs.wish({ wish: WISH, text: 'generate a ship' }))
+    expect(started.ok).toBe(true)
+    const { asset } = await h.importImage()
+    const component = await withStage(h, asset, 'Generate')
+    return { asset, component, args: { asset, stage: 'Generate' } }
+  }
+
+  const part = (h: Harness) => h.construct.hub.read()[AGENT_ID] as AgentPart
+
+  const requests = (h: Harness) => part(h).wishes.find((entry) => entry.wish === WISH)?.requests ?? []
+
+  /**
+   * Waits until the request of the wish with the index waits, and gives its seq.
+   */
+  const waiting = async (h: Harness, index = 0): Promise<number> => {
+    const reader = h.construct.hub.attach({ id: `asked-${String(index)}`, kind: 'output' })
+    const seq = await waitFor(
+      reader,
+      () => (requests(h)[index]?.status === 'waiting' ? requests(h)[index]?.seq : undefined),
+      WAIT,
+    )
+    reader.close()
+    return seq
+  }
+
+  const answer = async (h: Harness, seq: number, value: ApproveAnswer, port: Port = h.person) => {
+    const outcome = await port.submit(agentInputs.approve({ wish: WISH, seq, answer: value }))
+    expect(outcome.ok).toBe(true)
+  }
+
+  const inputsOf = (h: Harness, type: string) => h.sent().filter((input) => input.type === type)
+
+  /**
+   * The inputs of the question and of the run from the question, in the order of the record.
+   */
+  const asked = (h: Harness) => {
+    const record = h.construct.hub.record()
+    return record
+      .slice(record.findIndex(({ type }) => type === 'agent/ask'))
+      .filter(({ type }) => type === 'agent/ask' || type === 'agent/approve' || type === SEND_INPUT)
+      .filter(({ source }) => source !== RECONCILER_SOURCE)
+      .map(({ type, source }) => [type, source])
+  }
+
+  it(
+    'An approval: agent/ask of the wish, agent/approve of the designer, one update/send of the wish, and the task runs',
+    async () => {
+      const h = await start()
+      const { asset, component, args } = await paid(h)
+      const call = runStage(h.context, args)
+      const seq = await waiting(h)
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+      await answer(h, seq, 'allow')
+      const result = values(await within(call, WAIT))
+      expect(stage(result.pipeline as View, 'Generate').runs.map(({ label }) => label)).toEqual(['Generate 1.1'])
+      expect(asked(h)).toEqual([
+        ['agent/ask', WISH],
+        ['agent/approve', 'page'],
+        [SEND_INPUT, WISH],
+      ])
+      expect(inputsOf(h, SEND_INPUT)[0].payload).toEqual({ component, name: 'run' })
+      const files = h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined
+      expect(inputsOf(h, 'agent/ask')[0].payload).toEqual({
+        wish: WISH,
+        kind: 'run',
+        stage: 'Generate',
+        file: files?.[asset]?.[0] ?? asset,
+        price: 0.02,
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['the first path of the asset', ['assets/ship.png', 'assets/copy.png']],
+    ['the asset ID with no path', []],
+  ])(
+    'gives as the file %s',
+    async (_case, paths) => {
+      const h = await start()
+      const { asset, args } = await paid(h)
+      const read = h.context.port.read.bind(h.context.port)
+      const port = { ...h.context.port, read: () => ({ ...read(), [PRODUCT_ASSET_FILES_ID]: { [asset]: paths } }) }
+      const call = runStage({ ...h.context, port }, args)
+      await answer(h, await waiting(h), 'deny')
+      await within(call, WAIT)
+      expect(inputsOf(h, 'agent/ask')[0].payload).toMatchObject({ file: paths[0] ?? asset })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives a price of null when the stage type has no cost key',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const stageTypes = () =>
+        STAGE_TYPES.map((type) => (type.componentType === GENERATE ? { ...type, stage: {} } : type))
+      const call = runStage({ ...h.context, stageTypes }, args)
+      await answer(h, await waiting(h), 'deny')
+      await within(call, WAIT)
+      expect(inputsOf(h, 'agent/ask')[0].payload).toMatchObject({ price: null })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each<[string, (h: Harness, seq: number) => Promise<void>]>([
+    ['A refusal', (h, seq) => answer(h, seq, 'deny')],
+    [
+      'An expiry',
+      (h, seq) => answer(h, seq, 'expired', h.construct.hub.attach({ id: AGENT_RUNNER_ID, kind: 'input' })),
+    ],
+    [
+      'A stop',
+      async (h) => {
+        expect((await h.person.submit(agentInputs.stop(WISH))).ok).toBe(true)
+      },
+    ],
+  ])(
+    '%s: gives the error result and sends no update/send',
+    async (_case, end) => {
+      const h = await start()
+      const { args } = await paid(h)
+      const call = runStage(h.context, args)
+      await end(h, await waiting(h))
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: NOT_APPROVED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'asks before each run',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      for (const index of [0, 1]) {
+        const call = runStage(h.context, args)
+        await answer(h, await waiting(h, index), 'allow')
+        values(await within(call, WAIT))
+      }
+      expect(inputsOf(h, 'agent/ask')).toHaveLength(2)
+      expect(inputsOf(h, SEND_INPUT)).toHaveLength(2)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'asks also with wait false, and then gives the result of the input',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const call = runStage(h.context, { ...args, wait: false })
+      await answer(h, await waiting(h), 'allow')
+      expect(await within(call, WAIT)).toEqual({ ok: true, value: { ok: true, seq: expect.any(Number) } })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each(['allow', 'deny'] as const)(
+    'A call that ends while the question waits gives a pending result, and the next call joins it: %s',
+    async (value) => {
+      const h = await start()
+      const { args } = await paid(h)
+      const pending = await within(runStage({ ...h.context, callLimitMs: 100 }, args), WAIT)
+      const seq = await waiting(h)
+      expect(pending).toEqual({
+        ok: true,
+        value: { ok: false, pending: true, stage: 'waiting', seq },
+        text: 'The designer has not answered yet. Call runStage again with the same input to keep waiting.',
+      })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+      await answer(h, seq, value)
+      const result = await within(runStage(h.context, args), WAIT)
+      expect(result.ok).toBe(value === 'allow')
+      expect(inputsOf(h, 'agent/ask')).toHaveLength(1)
+      expect(inputsOf(h, SEND_INPUT)).toHaveLength(value === 'allow' ? 1 : 0)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends one update/send for one approval when two calls wait for it',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const first = runStage(h.context, args)
+      const seq = await waiting(h)
+      const second = runStage(h.context, args)
+      await answer(h, seq, 'allow')
+      const results = await within(Promise.all([first, second]), WAIT)
+      expect(results.map((result) => result.ok)).toEqual([true, true])
+      expect(inputsOf(h, 'agent/ask')).toHaveLength(1)
+      expect(inputsOf(h, SEND_INPUT)).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'runs the stage that the designer approved, when another stage has its name after the question',
+    async () => {
+      const h = await start()
+      const { asset, component, args } = await paid(h)
+      await withStage(h, asset, 'Flip')
+      const call = runStage(h.context, args)
+      const seq = await waiting(h)
+      values(await setStage(h.context, { asset, stage: 'Generate', name: 'Old' }))
+      values(await setStage(h.context, { asset, stage: 'Flip', name: 'Generate' }))
+      await answer(h, seq, 'allow')
+      values(await within(call, WAIT))
+      expect(inputsOf(h, SEND_INPUT).map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the refusal of the workbench for a wish that does not run',
+    async () => {
+      const h = await start()
+      const { asset } = await h.importImage()
+      await withStage(h, asset, 'Generate')
+      expect(await within(runStage(h.context, { asset, stage: 'Generate' }), WAIT)).toEqual({
+        ok: false,
+        text: 'The workbench refused the request. - Only the running wish can ask for a package.',
+      })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'ends the wait for the answer when the wish session closes',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const closed = Promise.withResolvers<undefined>()
+      const call = runStage({ ...h.context, whenClosed: closed.promise }, args)
+      await waiting(h)
+      closed.resolve(undefined)
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: 'The wish session is closed.' })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each(['File', undefined])(
+    'asks no question for a stage that costs no money: %s',
+    async (name) => {
+      const h = await start()
+      const { asset } = await paid(h)
+      values(await within(runStage(h.context, { asset, ...(name === undefined ? {} : { stage: name }) }), WAIT))
+      expect(inputsOf(h, 'agent/ask')).toEqual([])
+      expect(inputsOf(h, SEND_INPUT)).toHaveLength(1)
     },
     TEST_TIMEOUT,
   )

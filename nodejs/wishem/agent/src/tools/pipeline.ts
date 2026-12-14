@@ -20,8 +20,10 @@ import {
 } from '@thrashplay/wishem-image-pipeline'
 import { imageOf } from '@thrashplay/wishem-image-pipeline/actions'
 import type { StagePicture } from '@thrashplay/wishem-scripts'
-import { NOT_RUNNING, SESSION_CLOSED } from './change.js'
+import { agentInputs } from '../wishes/wish-list.js'
+import { NOT_RUNNING, SESSION_CLOSED, problemLine } from './change.js'
 import { newId } from './new-id.js'
+import { CALL_LIMIT_MS, waitForAnswer } from './packages.js'
 import type {
   AddImageAssetArgs,
   AddStageArgs,
@@ -35,7 +37,7 @@ import type {
   StopStageArgs,
 } from './schemas.js'
 import { NO_PRODUCT } from './target.js'
-import type { Tool, ToolContext, ToolResult } from './types.js'
+import type { OpenRun, RunSend, Tool, ToolContext, ToolResult } from './types.js'
 
 /**
  * The time limit of a task with no limit in its entry, in seconds.
@@ -404,38 +406,83 @@ export const setResult: Tool<SetResultArgs> = (context, args) => {
   })
 }
 
-export const runStage: Tool<RunStageArgs> = async (context, args) => {
-  const { asset, stage, values } = args
-  let component: Id | undefined
-  const applied = await apply(context, 'runStage', values === undefined ? 'stage' : 'values', (state) => {
-    const plan = actions.runStage(
-      state,
-      { asset, ...(stage === undefined ? {} : { stage }), ...(values === undefined ? {} : { values }) },
-      newPipelineId,
-    )
-    component = plan.ok ? (plan.inputs[0].payload as { component: Id }).component : undefined
-    return plan
-  })
-  if (!applied.ok) {
-    return applied.result
+const NOT_APPROVED: ToolResult = { ok: false, text: 'The designer did not approve the run.' }
+
+const pendingRun = (seq: number): ToolResult => ({
+  ok: true,
+  value: { ok: false, pending: true, stage: 'waiting', seq },
+  text: 'The designer has not answered yet. Call runStage again with the same input to keep waiting.',
+})
+
+/**
+ * The component that a call of `runStage` runs. `paid` is set when its stage type costs money.
+ */
+interface RunTarget {
+  component: Id
+  paid?: { stage: string; file: string; price: number | null }
+}
+
+const planRun = (state: PipelineState, { asset, stage, values }: RunStageArgs): Plan =>
+  actions.runStage(
+    state,
+    { asset, ...(stage === undefined ? {} : { stage }), ...(values === undefined ? {} : { values }) },
+    newPipelineId,
+  )
+
+const fallbackOf = ({ values }: RunStageArgs): string => (values === undefined ? 'stage' : 'values')
+
+const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolResult => {
+  const state = stateOf(context)
+  if (state === undefined) {
+    return { ok: false, text: NO_PRODUCT }
   }
+  const plan = planRun(state, args)
+  if (!plan.ok) {
+    return namedProblem(plan.problem, fallbackOf(args))
+  }
+  const { component } = plan.inputs[0].payload as { component: Id }
+  const stage = pipelineView(state, args.asset)?.stages.find((item) => item.component === component)
+  if (stage?.cost !== true) {
+    return { component }
+  }
+  const file = (state.files as Partial<AssetFilesPart>)[args.asset]?.[0] ?? args.asset
+  return { component, paid: { stage: stage.name, file, price: stage.price ?? null } }
+}
+
+/**
+ * Sends the event `run` to the component. A call with no stage runs the pipeline component.
+ */
+const sendRun = async (context: ToolContext, args: RunStageArgs, component: Id): Promise<RunSend> => {
+  const target = args.stage === undefined ? args : { ...args, stage: component }
+  const applied = await apply(context, 'runStage', fallbackOf(args), (state) => planRun(state, target))
+  return applied.ok ? { ok: true, seq: applied.seq } : applied
+}
+
+/**
+ * The result of a sent run: with `wait`, the pipeline when it is settled or a task of it failed.
+ */
+const afterRun = async (context: ToolContext, args: RunStageArgs, component: Id, sent: RunSend) => {
+  if (!sent.ok) {
+    return sent.result
+  }
+  const { seq } = sent
   if (args.wait === false) {
-    return { ok: true, value: { ok: true, seq: applied.seq } }
+    return { ok: true, value: { ok: true, seq } } as const
   }
   const entries = context.port.read()[TASKS_ID] as Readonly<Record<Id, { timeLimit?: number }>> | undefined
-  const limit = entries?.[component as Id]?.timeLimit ?? TASK_LIMIT_S
+  const limit = entries?.[component]?.timeLimit ?? TASK_LIMIT_S
   // A task of the pipeline failed since the input of the run.
   const failed = (view: PipelineView) => {
     const tasks = context.port.read()[TASKS_ID]
     return [...view.stages, view.result].some(
       (run) =>
         taskView(tasks, run.component).status === 'failed' &&
-        (tasks as Record<Id, { seq: number }>)[run.component].seq >= applied.seq,
+        (tasks as Record<Id, { seq: number }>)[run.component].seq >= seq,
     )
   }
   const view = await waitForPipeline(
     context,
-    asset,
+    args.asset,
     (limit + RUN_MARGIN_S) * 1000,
     (read) => read === undefined || read.settled || failed(read),
   )
@@ -443,6 +490,85 @@ export const runStage: Tool<RunStageArgs> = async (context, args) => {
     return CLOSED
   }
   return view === undefined ?
-      { ok: false, text: 'asset: The asset has no picture.' }
-    : { ok: true, value: { ok: true, seq: applied.seq, pipeline: describePipeline(context, view) } }
+      ({ ok: false, text: 'asset: The asset has no picture.' } as const)
+    : ({ ok: true, value: { ok: true, seq, pipeline: describePipeline(context, view) } } as const)
+}
+
+/**
+ * Sends the run question, and keeps it in the session.
+ */
+const askRun = async (
+  context: ToolContext,
+  args: RunStageArgs & { stage: string },
+  component: Id,
+  paid: NonNullable<RunTarget['paid']>,
+): Promise<OpenRun | ToolResult> => {
+  await context.holdBeforeSubmit?.('runStage')
+  if (!context.isOpen()) {
+    return CLOSED
+  }
+  const asked = await context.port.submit(agentInputs.ask({ wish: context.wish, kind: 'run', ...paid }))
+  if (!asked.ok) {
+    return {
+      ok: false,
+      text:
+        asked.reason === 'not-running' ? NOT_RUNNING
+        : asked.reason === 'not-permitted' ? SESSION_CLOSED
+        : `The workbench refused the request. ${asked.problems.map(problemLine).join('\n')}`,
+    }
+  }
+  const open: OpenRun = { seq: asked.seq, asset: args.asset, stage: args.stage, component }
+  context.session.openRun = open
+  return open
+}
+
+/**
+ * Waits for the answer of the designer, and runs the stage after `allow`. One approval gives one run.
+ */
+const answerRun = async (
+  context: ToolContext,
+  args: RunStageArgs,
+  open: OpenRun,
+  deadline: number,
+): Promise<ToolResult> => {
+  const ended = await waitForAnswer(context, open.seq, deadline)
+  if (ended.kind === 'closed') {
+    return CLOSED
+  }
+  if (ended.kind === 'deadline') {
+    return pendingRun(open.seq)
+  }
+  const forget = () => {
+    if (context.session.openRun === open) {
+      context.session.openRun = undefined
+    }
+  }
+  if (ended.value !== 'allowed') {
+    forget()
+    return NOT_APPROVED
+  }
+  open.sending ??= sendRun(context, args, open.component)
+  const sent = await open.sending
+  forget()
+  return afterRun(context, args, open.component, sent)
+}
+
+export const runStage: Tool<RunStageArgs> = async (context, args) => {
+  const deadline = Date.now() + (context.callLimitMs ?? CALL_LIMIT_MS)
+  const { asset, stage } = args
+  const open = context.session.openRun
+  if (open?.asset === asset && open.stage === stage) {
+    return answerRun(context, args, open, deadline)
+  }
+  const target = targetOf(context, args)
+  if (!('component' in target)) {
+    return target
+  }
+  const { component, paid } = target
+  // The pipeline component costs no money, so a paid run has a stage.
+  if (paid === undefined || stage === undefined) {
+    return afterRun(context, args, component, await sendRun(context, args, component))
+  }
+  const asked = await askRun(context, { ...args, stage }, component, paid)
+  return 'seq' in asked ? answerRun(context, args, asked, deadline) : asked
 }

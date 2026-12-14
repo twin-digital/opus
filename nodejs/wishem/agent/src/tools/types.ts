@@ -140,11 +140,40 @@ export interface AskingRequest {
 }
 
 /**
- * The state that the package tools keep in a wish session between two calls.
+ * The end of the send of the event `run`: the `seq` of its input, or the error result.
+ */
+export type RunSend = { ok: true; seq: number } | { ok: false; result: ToolResult }
+
+/**
+ * The run question of a wish session that a call of `runStage` has not ended.
+ */
+export interface OpenRun {
+  /**
+   * The `seq` of the input `agent/ask`.
+   */
+  seq: number
+  asset: string
+  /**
+   * The argument `stage` of the call.
+   */
+  stage: string
+  /**
+   * The component of the stage that the designer is asked about.
+   */
+  component: string
+  /**
+   * The send of the event `run`, in flight or done.
+   */
+  sending?: Promise<RunSend>
+}
+
+/**
+ * The state that the package tools and `runStage` keep in a wish session between two calls.
  */
 export interface SessionState {
   openRequest?: OpenRequest
   asking?: AskingRequest
+  openRun?: OpenRun
   /**
    * The code paths that an accepted input of the session set, as `<part id>:<path>`.
    */
@@ -315,7 +344,7 @@ export interface ToolContext {
    */
   readonly whenClosed: Promise<void>
   /**
-   * The state of the wish session that the package tools keep between calls.
+   * The state of the wish session that the package tools and `runStage` keep between calls.
    */
   readonly session: SessionState
   /**
@@ -323,7 +352,7 @@ export interface ToolContext {
    */
   readonly installLimitMs?: number
   /**
-   * The limit of one call of `addPackage`, in ms. Default `CALL_LIMIT_MS`. For tests.
+   * The limit of one call of `addPackage`, and of the wait of `runStage` for the designer, in ms. Default `CALL_LIMIT_MS`. For tests.
    */
   readonly callLimitMs?: number
   readonly isOpen: () => boolean

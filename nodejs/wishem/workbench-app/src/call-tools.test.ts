@@ -3,9 +3,11 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import type { ConstructEntry, PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
 import {
+  createHub,
   openLink,
   webSocketChannel,
   type Hub,
@@ -17,8 +19,10 @@ import {
 } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  answeringSend,
   CallsFileError,
   callThroughClient,
+  parseAnswer,
   formatLine,
   inputSender,
   parseCalls,
@@ -352,6 +356,109 @@ describe('callThroughClient', () => {
     expect(code).toBe(0)
     expect(sent).toHaveLength(1)
     expect(lines.at(-1)).toBe('wishem: the calls are done')
+  })
+})
+
+describe('a question of a tool', () => {
+  const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const OTHER = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b74'
+  const RUN = { kind: 'run', stage: 'Generate', file: 'assets/ship.png', price: 0.02 } as const
+  const PACKAGE = {
+    name: 'noise',
+    range: '^4.0.0',
+    side: 'product',
+    version: '4.0.3',
+    size: 10,
+    dependencies: 0,
+    installScript: false,
+  } as const
+
+  /**
+   * A hub with the running wish `wish`, and the answers that it took.
+   */
+  const running = async (wish: string) => {
+    const hub = createHub({ subsystems: [createWishList()] })
+    const page = hub.attach({ id: 'page', kind: 'input' })
+    const asker = hub.attach({ id: wish, kind: 'input' })
+    hub.start()
+    expect((await page.submit(agentInputs.wish({ wish, text: 'generate' }))).ok).toBe(true)
+    const status = () => (page.read().agent as AgentPart).wishes[0].requests?.map((request) => request.status)
+    const approvals = () =>
+      hub
+        .record()
+        .filter(({ type }) => type === 'agent/approve')
+        .map(({ source, payload }) => ({ source, payload }))
+    return { hub, asker, status, approvals }
+  }
+
+  /**
+   * A call that asks, and ends when its request leaves `waiting`.
+   */
+  const asking =
+    (asker: Port, payload: typeof RUN | typeof PACKAGE): Send =>
+    async () => {
+      const answered = new Promise<void>((resolve) => {
+        const unsubscribe = asker.subscribe((event) => {
+          if (event.type === 'applied' && event.input.type === 'agent/approve') {
+            unsubscribe()
+            resolve()
+          }
+        })
+      })
+      expect((await asker.submit(agentInputs.ask({ wish: WISH, ...payload }))).ok).toBe(true)
+      await within(answered, 1000, () => 'the answer')
+      return { isError: false, text: '' }
+    }
+
+  it.each([
+    ['allow', 'allowed', RUN],
+    ['deny', 'denied', RUN],
+    ['allow', 'allowed', PACKAGE],
+  ] as const)('gets the answer %s from the input port call-tools', async (answer, status, payload) => {
+    const s = await running(WISH)
+    const inputs = inputSender(s.hub)
+    await answeringSend(asking(s.asker, payload), inputs, WISH, answer)('runStage', {})
+    expect(s.status()).toEqual([status])
+    expect(s.approvals()).toEqual([{ source: 'call-tools', payload: { wish: WISH, seq: expect.any(Number), answer } }])
+    inputs.close()
+  })
+
+  it('gets the answer at the next call when it waits before the call', async () => {
+    const s = await running(WISH)
+    const inputs = inputSender(s.hub)
+    expect((await s.asker.submit(agentInputs.ask({ wish: WISH, ...RUN }))).ok).toBe(true)
+    const answered = new Promise<void>((resolve) => {
+      s.asker.subscribe(() => {
+        resolve()
+      })
+    })
+    await answeringSend(
+      async () => {
+        await within(answered, 1000, () => 'the answer')
+        return { isError: false, text: '' }
+      },
+      inputs,
+      WISH,
+      'allow',
+    )('runStage', {})
+    expect(s.status()).toEqual(['allowed'])
+    inputs.close()
+  })
+
+  it('leaves the request of a different wish', async () => {
+    const s = await running(OTHER)
+    const inputs = inputSender(s.hub)
+    expect((await s.asker.submit(agentInputs.ask({ wish: OTHER, ...RUN }))).ok).toBe(true)
+    await answeringSend(fakeSend([]).send, inputs, WISH, 'allow')('guide', {})
+    expect(s.approvals()).toEqual([])
+    inputs.close()
+  })
+
+  it('is denied with no option --answer, and takes allow and deny', () => {
+    expect(parseAnswer(undefined)).toBe('deny')
+    expect(parseAnswer('allow')).toBe('allow')
+    expect(parseAnswer('deny')).toBe('deny')
+    expect(() => parseAnswer('yes')).toThrow(new CallsFileError('--answer is "allow" or "deny"'))
   })
 })
 

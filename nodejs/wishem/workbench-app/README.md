@@ -413,7 +413,7 @@ pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
   --calls tests/fixtures/guide-calls.json
 ```
 
-The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of items. An item is a tool call, an object with `tool` and `arguments` (`arguments` is optional), or an input, `{ "input": <input> }`. When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
+The script takes the options of the `start` script, `--calls <file>`, and `--answer allow|deny`. The file is a JSON list of items. An item is a tool call, an object with `tool` and `arguments` (`arguments` is optional), or an input, `{ "input": <input> }`. When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
 
 The script prints one line for each call, then `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. A line is `wishem: call <n> <tool>: ok <JSON of the result>` or `wishem: call <n> <tool>: error: <text on one line>`. A call that the store refuses gives an error line, and the next call is sent. A run of `tests/fixtures/guide-calls.json` prints these lines (the long results are cut here):
 
@@ -425,6 +425,8 @@ wishem: call 8 setField: error: The store refused the change. - Entity e_99969ed
 wishem: call 10 readScript: error: The name "../secret" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.
 wishem: the calls are done
 ```
+
+When a tool of the session asks the designer a question, the script sends `agent/approve` with the value of `--answer` through the input port `call-tools`. The default is `deny`, so no run spends money without `--answer allow`.
 
 An item `input` submits the input to the workbench construct through the input port `call-tools`. Its line is `wishem: call <n> input: ok {"seq":<seq>}` or `wishem: call <n> input: error: <text>`. The next item is sent after the line. For `constructs/start`, `constructs/stop`, and `constructs/send`, the line comes after the report of the construct manager. For each other input, the line comes when the hub accepts the input.
 
