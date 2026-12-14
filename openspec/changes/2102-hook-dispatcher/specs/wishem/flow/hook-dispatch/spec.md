@@ -39,7 +39,7 @@ The table SHALL hold one row for each hook of the lead: the resume hook, the com
 #### Scenario: Each hook has its row
 
 - **WHEN** a test reads the table
-- **THEN** it finds the eleven rows of design.md D1, in order, and no other row
+- **THEN** it finds the twelve rows of design.md D1, in order, and no other row
 
 ### Requirement: One output passes with no change
 

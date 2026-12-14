@@ -14,6 +14,7 @@ const ROWS = [
   ['no-subagent-compact', 'PreCompact', 'auto', 'state:no-subagent-compact.mjs', 10],
   ['dispatch', 'PreToolUse', 'Agent', 'flow:flow-hook.mjs', 10],
   ['control-write', 'PreToolUse', EDITS, 'flow:flow-hook.mjs', 10],
+  ['send-message', 'PreToolUse', 'SendMessage', 'flow:send-message-hook.mjs', 10],
   ['bash-rules', 'PreToolUse', 'Bash', 'flow:bash-hook.mjs', 10],
   ['container-kill', 'PreToolUse', 'Bash', 'state:tools/container-kill-hook.mjs', 10],
   ['dispatched', 'PostToolUse', 'Agent', 'flow:flow-hook.mjs', 10],
@@ -32,7 +33,7 @@ const tableFile = (text) => {
 const row = (extra) => ({ id: 'a', event: 'PreToolUse', script: 'flow:a.mjs', timeout: 5, ...extra })
 
 describe('loadRules', () => {
-  it('reads the eleven rows of the table, in order', () => {
+  it('reads the twelve rows of the table, in order', () => {
     const rows = loadRules(TABLE).map((r) => [r.id, r.event, r.match, r.script, r.timeout])
     assert.deepEqual(rows, ROWS)
   })
@@ -742,6 +743,17 @@ describe('the dispatcher gives the output of each hook of the real table', () =>
 
   it('bash-hook gives no output for pkill of the lead', SLOW, () => {
     assert.deepEqual(both('bash-hook.mjs', pkill, silentKill).output, { code: 0, out: '', err: '' })
+  })
+
+  it('send-message-hook refuses a message to a returned agent', SLOW, () => {
+    const returned = (state) =>
+      put(
+        state,
+        `work/events-${new Date().toISOString().slice(0, 10)}.jsonl`,
+        `${JSON.stringify({ ev: 'returned', agent: 'a1' })}\n`,
+      )
+    const input = { hook_event_name: 'PreToolUse', tool_name: 'SendMessage', tool_input: { to: 'a1' } }
+    assert.match(both('send-message-hook.mjs', input, returned).output.out, /"permissionDecision":"deny"/)
   })
 
   it('flow-hook records the dispatch on PostToolUse', SLOW, () => {

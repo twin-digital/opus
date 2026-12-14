@@ -159,6 +159,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    - `no-subagent-compact` (`PreCompact`, `auto`) runs `<state>/no-subagent-compact.mjs`, which stops the compact of a subagent.
    - `dispatch` (`PreToolUse`, `Agent`) runs `flow-hook.mjs` for the dispatches, with the gates G1 and G2.
    - `control-write` (`PreToolUse`, `Edit|Write|MultiEdit|NotebookEdit`) runs `flow-hook.mjs` for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)).
+   - `send-message` (`PreToolUse`, `SendMessage`) runs `send-message-hook.mjs`, which refuses a message to a returned subagent.
    - `bash-rules` (`PreToolUse`, `Bash`) runs `bash-hook.mjs`, which refuses the forbidden commands of a subagent and checks no command of the lead agent (see [The Bash hook](briefs-and-reviews.md#the-bash-hook)).
    - `container-kill` (`PreToolUse`, `Bash`) runs `<state>/tools/container-kill-hook.mjs`, which refuses a kill by name that matches the main process of the container.
    - `dispatched` (`PostToolUse`, `Agent`) runs `flow-hook.mjs`, which writes the agent id in the work event `dispatched`.
