@@ -19,6 +19,7 @@ import { once } from 'node:events'
 import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 import { isTestFolder, readProcesses, sweepFolders } from './cleanup.mjs'
+import { appendEvent } from './work-events.mjs'
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'cleanup.mjs')
 const temps = []
@@ -379,6 +380,24 @@ test('keeps a worktree whose issue has a running agent in work/state.json', { ti
   assert.match(removed.stdout, /^keep 1 worktree: its issue has a running agent$/m)
   assert.ok(existsSync(trees['11-running'].path))
   assert.ok(!existsSync(trees['fix-12-idle'].path))
+})
+
+test('keeps a worktree whose issue has an open claim in the event log', { timeout: 120_000 }, () => {
+  const { repo, gh } = mergedRepo(['11-claimed', 'fix-12-returned'])
+  const { trees } = repo
+  const state = join(repo.base, 'state')
+  mkdirSync(join(state, 'work'), { recursive: true })
+  writeFileSync(join(state, 'work', 'state.json'), JSON.stringify({ current: [] }))
+  appendEvent(state, { ev: 'dispatched', issue: 11, agent: 'a1', by: 'flow-hook' })
+  appendEvent(state, { ev: 'dispatched', issue: 12, agent: 'a2', by: 'flow-hook' })
+  appendEvent(state, { ev: 'returned', agent: 'a2', by: 'subagent-stop-hook' })
+
+  const removed = cli(repo, gh, ['--remove'])
+  assert.equal(removed.status, 0, removed.stdout + removed.stderr)
+  assert.match(removed.stdout, /^removed 1 worktree: #2$/m)
+  assert.match(removed.stdout, /^keep 1 worktree: its issue has a running agent$/m)
+  assert.ok(existsSync(trees['11-claimed'].path))
+  assert.ok(!existsSync(trees['fix-12-returned'].path))
 })
 
 test('a work/state.json that cannot be read keeps each worktree with reports', { timeout: 120_000 }, () => {

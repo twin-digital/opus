@@ -7,6 +7,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpat
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
 import { agentReturn } from './agent-return.mjs'
+import { openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -181,11 +182,14 @@ const removal = (root, path, pr, remove) => {
   return copyReports(path) ? worktreeRemove(root, path, pr) : 'the copy of its reports failed'
 }
 
-/** Returns the numbers of the issues with a running agent, or undefined when `work/state.json` cannot be read. */
+/** Returns the numbers of the issues with a running agent, or undefined when `work/state.json` or the event log cannot be read. */
 const runningIssues = () =>
   attempt(() => {
     const { current } = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8'))
-    return new Set(current.filter(({ agents }) => agents.length > 0).map(({ number }) => number))
+    return new Set([
+      ...current.filter(({ agents }) => agents.length > 0).map(({ number }) => number),
+      ...openClaims(join(STATE_DIR, 'work')).map(({ issue }) => issue),
+    ])
   }, undefined)
 
 /**
