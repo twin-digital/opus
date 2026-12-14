@@ -22,5 +22,6 @@ A test guide is the test plan of one milestone. It lists the new features of the
 | Static sprite pipeline     | [static-sprite-pipeline.md](static-sprite-pipeline.md)         | `static-sprite-pipeline/`  |
 | Image generation           | [image-generation.md](image-generation.md)                     | none                       |
 | Asset designer trial setup | [asset-designer-trial-setup.md](asset-designer-trial-setup.md) | none                       |
+| Design trial fixes         | [design-trial-fixes.md](design-trial-fixes.md)                 | `design-trial-fixes/`      |
 
 [smooth-motion-measurement.md](smooth-motion-measurement.md) is not a test guide. It holds the measured tick time and frame time for the milestone Smooth motion.
