@@ -426,7 +426,9 @@ A stage type of your project runs as each other stage does. When its script decl
 
 The stage types that come with Wishem cannot be changed. When you want a different behaviour of one, ask the agent for your own copy, for example `Make my own copy of the File stage that ...`. The agent makes a **derived stage type**: a copy of the component type, the script, and the view under a new name in your project. A change of the copy does not change the original, and a later version of Wishem does not change your copy. `Pipeline` is not a stage type, so it cannot be copied.
 
-The agent does not remove a stage type that a pipeline uses. It names the images, and you remove their stages first. When you undo the wish that made a stage type, a pipeline that still uses it shows the problem `The stage <name> has no stage type. Its script is gone.` The pipeline skips that stage.
+The agent does not remove the component type of a stage type that a pipeline uses. It names the images, and you remove their stages first. But the agent can remove the script of such a stage type. When the script of a stage type is gone, a pipeline that uses it shows the problem `The stage <name> has no stage type. Its script is gone.` The pipeline skips that stage.
+
+An undo is a rewind (see "Undo"). The undo of the wish that made a stage type also removes each later change, for example the stages of that type that you added after the wish. The undo check lists each later change before it goes.
 
 ## Where each part of your product goes
 

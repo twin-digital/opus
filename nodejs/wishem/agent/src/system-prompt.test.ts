@@ -68,7 +68,7 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and the tools of the image pipeline needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, `addStageType`, `deriveStageType`, and the tools of the image pipeline needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')

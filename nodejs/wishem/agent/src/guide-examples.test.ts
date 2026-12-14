@@ -32,20 +32,23 @@ const compilerOptions = (): ts.CompilerOptions => {
 // A block that starts with this line imports a fixture package. `guide-check.test.ts` checks it.
 const FIXTURE_PACKAGE = '// fixture package\n'
 
-// The generated file of the stage script `Flip` of the topic `stage-types`, which has no setting.
-const flipTypes = (): string => {
+// The generated file of a stage script of the topic `stage-types`, which has no setting.
+const stageTypes = (name: string, secrets?: readonly string[]): string => {
   const componentType = 'ct_00000000-0000-4000-8000-000000000000'
   const fields = STANDARD_FIELDS.map(({ name, type }, index) => ({
     id: `fld_00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     label: name,
     type,
   }))
-  const sidecar = JSON.stringify({ componentType, stage: { each: true } })
-  const definition = { id: componentType, label: 'Flip', fields }
-  return scriptSidecarTypes('Flip.script.json', sidecar, [definition], 'writeScript').text ?? ''
+  const sidecar = JSON.stringify({ componentType, stage: { each: true }, secrets })
+  const definition = { id: componentType, label: name, fields }
+  return scriptSidecarTypes(`${name}.script.json`, sidecar, [definition], 'writeScript').text ?? ''
 }
 
-const GENERATED = new Map([[join(PACKAGE_FOLDER, 'guide', 'Flip.script.gen.ts'), flipTypes()]])
+const GENERATED = new Map([
+  [join(PACKAGE_FOLDER, 'guide', 'Flip.script.gen.ts'), stageTypes('Flip')],
+  [join(PACKAGE_FOLDER, 'guide', 'Upscale.script.gen.ts'), stageTypes('Upscale', ['upscaler'])],
+])
 
 /**
  * Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure.

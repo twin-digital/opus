@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { agentInputs, newWishId, type AgentAdapter, type AgentPart } from '@thrashplay/wishem-agent'
-import { createScriptedAdapter, type AgentScript } from '@thrashplay/wishem-agent/adapters/scripted'
+import type { AgentScript } from '@thrashplay/wishem-agent/adapters/scripted'
 import type { Model } from '@thrashplay/wishem-core'
 import { png, type PngImage } from '@thrashplay/wishem-scripts/png'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,6 +46,11 @@ interface View {
   stages: { typeLabel: string; output: { image: string }[] }[]
 }
 
+interface Outcome {
+  tool: string
+  error?: string
+}
+
 interface Sidecar {
   componentType: string
   stage: Record<string, unknown>
@@ -62,6 +67,47 @@ const within = <T>(promise: Promise<T>, ms: number, what: string) => {
     clearTimeout(timer)
   })
 }
+
+/**
+ * A client of the tool server of one wish session.
+ */
+const connectTools = async ({ url, token }: { url: string; token: string }) => {
+  const client = new Client({ name: 'stage-type', version: '1.0.0' })
+  await within(
+    client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      }),
+    ),
+    CALL_MS,
+    'the connect of the client',
+  )
+  return client
+}
+
+const callTool = (client: Client, name: string, args: Record<string, unknown>) =>
+  within(client.callTool({ name, arguments: args }), CALL_MS, `the call of ${name}`)
+
+/**
+ * Waits until the script of `Flip` is loaded and its automatic run of the stage ended. Gives the pipeline.
+ */
+const untilFlipped = (client: Client, asset: unknown, lines: readonly string[]) =>
+  vi.waitFor(
+    async () => {
+      const result = await callTool(client, 'readPipeline', { asset })
+      const view = result.structuredContent as View
+      const why = `${JSON.stringify(result)}\n${lines.join('\n')}`
+      expect(view.settled, why).toBe(true)
+      expect(view.problems, why).toEqual([])
+      expect(
+        view.stages.map((stage) => stage.typeLabel),
+        why,
+      ).toEqual(['File', 'Flip'])
+      expect(view.stages[1]?.output, why).toHaveLength(1)
+      return view
+    },
+    { timeout: SETTLED_MS, interval: 200 },
+  )
 
 const read = (file: string) => readFileSync(file, 'utf8')
 
@@ -119,45 +165,45 @@ describe('a stage type of a wish', () => {
   }, HOOK_MS)
 
   /**
-   * A workbench of a new project whose agent does `calls` with the scripted adapter. A text of `texts` in an argument
-   * gives its value. A reference `$n.componentType` or `$n.asset` names what call `n` added.
+   * A workbench of a new project whose agent does `calls`. A text of `texts` in an argument gives its value. A reference
+   * `$n.componentType` or `$n.asset` names a value of the result of call `n`. `outcomes` holds the result of each call,
+   * and the agent stops after an error result.
    */
   const open = async (calls: AgentScript['calls'], texts: () => Record<string, string>) => {
     // The launcher is not a dependency of this package, so the path is a value that TypeScript does not follow.
     const { newProject } = (await import(LAUNCHER)) as { newProject: (folder: string) => Promise<ProjectPaths> }
     const project = await newProject(join(root, 'game'))
     const lines: string[] = []
+    const outcomes: Outcome[] = []
 
-    const model = (id: 'store' | 'product') => workbench.hub.read()[id] as Model
-    const addedBy: Record<string, (() => Record<string, unknown>) | undefined> = {
-      addStageType: () => ({
-        componentType: model('store').definitions.find(({ label }) => label === 'Flip')?.id,
-      }),
-      addImageAsset: () => ({ asset: model('product').assets[0]?.id }),
-    }
+    // The scripted adapter of the agent package gives no result of a call, so this adapter calls the tools itself.
     const agent: AgentAdapter = {
       name: 'scripted',
-      // One scripted adapter for each call, because an argument can name what an earlier call added.
-      run: async (request, context) => {
-        const results: Results = new Map()
-        for (const [index, call] of calls.entries()) {
-          const given = Object.fromEntries(
-            Object.entries(call.arguments).map(([key, value]) => [key, texts()[value as string] ?? value]),
-          )
-          const args = resolveArguments(given, index + 1, results)
-          const end = await createScriptedAdapter({ calls: [{ tool: call.tool, arguments: args }], reply: '' }).run(
-            request,
-            context,
-          )
-          if (!end.ok) {
-            return end
+      run: async (request) => {
+        const client = await connectTools(request.tools)
+        try {
+          const results: Results = new Map()
+          for (const [index, call] of calls.entries()) {
+            const given = Object.fromEntries(
+              Object.entries(call.arguments).map(([key, value]) => [key, texts()[value as string] ?? value]),
+            )
+            const args = resolveArguments(given, index + 1, results)
+            // A run can start only after the load of the script, and not while the automatic run works.
+            if (call.tool === 'runStage') {
+              await untilFlipped(client, args.asset, lines)
+            }
+            const result = await callTool(client, call.tool, args)
+            const error = result.isError === true ? JSON.stringify(result.content) : undefined
+            outcomes.push({ tool: call.tool, ...(error === undefined ? {} : { error }) })
+            if (error !== undefined) {
+              break
+            }
+            results.set(index + 1, result.structuredContent)
           }
-          const added = addedBy[call.tool]?.()
-          if (added !== undefined) {
-            results.set(index + 1, added)
-          }
+          return { ok: true, reply: 'Done.' }
+        } finally {
+          await client.close().catch(() => undefined)
         }
-        return { ok: true, reply: 'Done.' }
       },
     }
 
@@ -180,7 +226,7 @@ describe('a stage type of a wish', () => {
       'the start of the workbench',
     )
     workbenches.push(workbench)
-    return { project, workbench, lines }
+    return { project, workbench, lines, outcomes }
   }
 
   /**
@@ -193,7 +239,7 @@ describe('a stage type of a wish', () => {
     await vi.waitFor(
       () => {
         const entry = (workbench.hub.read().agent as AgentPart).wishes.find((candidate) => candidate.wish === wish)
-        expect(entry?.status, lines.join('\n')).toBe('done')
+        expect(entry?.status, `${JSON.stringify(entry)}\n${lines.join('\n')}`).toBe('done')
       },
       { timeout: WISH_MS, interval: 100 },
     )
@@ -208,8 +254,9 @@ describe('a stage type of a wish', () => {
       const mirrored = rowsOf(png.decode(arrow)).map((row) => row.toReversed())
       expect(mirrored).not.toEqual(rowsOf(png.decode(arrow)))
       const texts: Record<string, string> = { '<Flip.ts>': code }
-      const started = await open(json(join(FIXTURES, 'calls.json')) as AgentScript['calls'], () => texts)
-      const { project, workbench, lines } = started
+      const calls = json(join(FIXTURES, 'calls.json')) as AgentScript['calls']
+      const started = await open(calls, () => texts)
+      const { project, workbench, lines, outcomes } = started
 
       // The import of the file into the workbench byte storage, as the page does it.
       const imported = await fetch(new URL('import?store=workbench&name=arrow.png', workbench.pageUrl), {
@@ -222,18 +269,9 @@ describe('a stage type of a wish', () => {
       texts['<arrow.png>'] = ((await imported.json()) as { hash: string }).hash
 
       await wishFor(started, 'Make a stage that flips the picture left to right')
+      expect(outcomes, lines.join('\n')).toEqual(calls.map(({ tool }) => ({ tool })))
 
-      const session = workbench.tools.openSession(newWishId())
-      const client = new Client({ name: 'stage-type', version: '1.0.0' })
-      await within(
-        client.connect(
-          new StreamableHTTPClientTransport(new URL(session.url), {
-            requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
-          }),
-        ),
-        CALL_MS,
-        'the connect of the client',
-      )
+      const client = await connectTools(workbench.tools.openSession(newWishId()))
       clients.push(client)
       const { definitions, assets } = workbench.hub.read().product as Model
       const asset = assets[0]?.id
@@ -243,26 +281,8 @@ describe('a stage type of a wish', () => {
         'arrow',
       ])
 
-      await vi.waitFor(
-        async () => {
-          const result = await within(
-            client.callTool({ name: 'readPipeline', arguments: { asset } }),
-            CALL_MS,
-            'the call of readPipeline',
-          )
-          const view = result.structuredContent as View
-          const why = `${JSON.stringify(result)}\n${lines.join('\n')}`
-          expect(view.settled, why).toBe(true)
-          expect(view.problems, why).toEqual([])
-          expect(
-            view.stages.map((stage) => stage.typeLabel),
-            why,
-          ).toEqual(['File', 'Flip'])
-          expect(view.active, why).not.toBe(texts['<arrow.png>'])
-          expect(view.stages[1]?.output, why).toHaveLength(1)
-        },
-        { timeout: SETTLED_MS, interval: 200 },
-      )
+      const view = await untilFlipped(client, asset, lines)
+      expect(view.active).not.toBe(texts['<arrow.png>'])
 
       await vi.waitFor(
         () => {
@@ -296,9 +316,10 @@ describe('a stage type of a wish', () => {
         [{ tool: 'deriveStageType', arguments: { from: 'File', label: 'My file' } }],
         () => ({}),
       )
-      const { project } = started
+      const { project, lines, outcomes } = started
 
       await wishFor(started, 'Make my own file stage')
+      expect(outcomes, lines.join('\n')).toEqual([{ tool: 'deriveStageType' }])
 
       const scripts = join(project.root, 'workbench', 'scripts')
       await vi.waitFor(

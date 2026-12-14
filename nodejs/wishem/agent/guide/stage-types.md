@@ -11,7 +11,7 @@ A stage type is a part of the workbench. It is a component type with the standar
 1. `addStageType` adds the component type: the standard fields, then the `settings` of the wish. A setting has the form of a field of `addComponentType`. It gives the ID of the type, the field IDs by label, and `sidecar`.
 2. `writeScript` writes the script of the type. Give `sidecar` of the result as the argument `sidecar`.
 
-`addStageType` refuses a setting with the label of a standard field, a label that a component type of the workbench has, and the label `Result`. A type with no script is not a stage type, and `addStage` refuses it with `<label> is not a stage type.` When `writeScript` finds a problem, correct the code and call it again. The values in `<...>` below are placeholders. Give the argument `wish` of `writeScript` only in a wish from the wish box.
+`addStageType` refuses a setting with the label of a standard field. It also refuses the `label` of the type when a component type of the workbench has that label, and the `label` `Result`. A type with no script is not a stage type, and `addStage` refuses it with `<label> is not a stage type.` When `writeScript` finds a problem, correct the code and call it again. The values in `<...>` below are placeholders. Give the argument `wish` of `writeScript` only in a wish from the wish box.
 
 ```json
 [
@@ -50,7 +50,7 @@ The context:
 
 - `bytes`: `bytes.get(hash)` gives the bytes of a picture, or no value.
 - `png`: `png.decode(data)` gives `{ width, height, data }` with RGBA `data`. `png.encode(image)` gives the bytes of a PNG picture.
-- `fetch`, `secrets`, `signal`, and `progress`: as for a task. See the topic `tasks`.
+- `fetch`, `secrets`, `signal`, and `progress`: as for a task. See the topic `tasks`. For the names of the secrets, see "A stage that costs money".
 - `ref`, `self`, and the lookups of a script, such as `entity` and `component`: see the topic `script-api`.
 
 `make` gives an object with these members:
@@ -96,6 +96,35 @@ A stage has a source hash: a hash of its settings, of its input, and of the code
 ## A stage that costs money
 
 A stage costs money when its script has a secret. Give the names of the secrets in `sidecar.secrets` of `writeScript`. No argument makes such a stage free. It never runs by itself: only an action of a person starts its run, such as its run button. `runStage` asks the designer first.
+
+A stage reads the value of a secret as `secrets.<name>` of its context. Declare each name two times: in `sidecar.secrets` of `writeScript`, and in the third type parameter of `stage()`. With no third type parameter, the check refuses the name. The second type parameter is the type of the references. For a stage type with no `component` field, it is `Record<string, never>`.
+
+This script of a stage type `Upscale` sends each picture to a service. The URL is a placeholder. Its sidecar has `"stage": { "each": true }` and `"secrets": ["upscaler"]`.
+
+```ts
+import { stage } from '@thrashplay/wishem-scripts'
+import type { Settings } from './Upscale.script.gen.js'
+
+export default stage<Settings, Record<string, never>, 'upscaler'>(async ({ input }, { bytes, fetch, secrets }) => {
+  const pictures = []
+  for (const picture of input) {
+    const data = await bytes.get(picture.image)
+    if (data === undefined) {
+      throw new Error(`The bytes of the picture ${picture.label ?? picture.image} are not in the store.`)
+    }
+    const response = await fetch('https://upscaler.example/upscale', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secrets.upscaler}`, 'Content-Type': 'image/png' },
+      body: data,
+    })
+    if (!response.ok) {
+      throw new Error(`The service gave the status ${response.status}.`)
+    }
+    pictures.push({ image: new Uint8Array(await response.arrayBuffer()) })
+  }
+  return { pictures }
+})
+```
 
 `cost` of `addStageType` is the price of one run in US dollars, which the run button shows. It does not make a stage cost money. `action` in the key `stage` of the sidecar is the label of the run button, at most 24 characters. Give the price of each run as `spent`.
 

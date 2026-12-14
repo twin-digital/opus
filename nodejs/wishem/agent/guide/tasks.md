@@ -4,7 +4,7 @@ A task is an asynchronous handler of a script. A task can call a service on the 
 
 ## The handler
 
-Mark an asynchronous handler with `task(handler, options?)`. `task` is the one value that a script imports from `@thrashplay/wishem-scripts`:
+Mark an asynchronous handler with `task(handler, options?)`. `task` and `stage` are the values that a script imports from `@thrashplay/wishem-scripts`. For `stage`, see the topic `stage-types`. Import `task` as follows:
 
 ```text
 import { task } from '@thrashplay/wishem-scripts'

@@ -326,14 +326,27 @@ describe('stage-types', () => {
     expect(write).toMatchObject({ target: 'workbench', name: 'Flip', sidecar: { stage: { each: true } } })
   })
 
+  /**
+   * The text of the topic from the line `start` to the line that starts with `end`.
+   */
+  const part = (start: string, end: string): string => {
+    const body = text('stage-types')
+    const from = body.indexOf(`\n${start}\n`)
+    const to = body.indexOf(`\n${end}`, from + start.length + 2)
+    expect(from, start).toBeGreaterThan(-1)
+    expect(to, end).toBeGreaterThan(from)
+    return body.slice(from, to)
+  }
+
   it('gives stage(), its request, and its context', () => {
     const body = text('stage-types')
     expect(body).toContain('`stage()`')
     for (const word of ['input', 'settings', 'values', 'runs', 'run', 'add']) {
       expect(body, word).toContain(`- \`${word}\`:`)
     }
+    const context = part('The context:', '`make` gives')
     for (const word of ['bytes', 'png', 'fetch', 'secrets', 'signal', 'progress', 'ref', 'self']) {
-      expect(body, word).toContain(`\`${word}`)
+      expect(context, word).toContain(`\`${word}\``)
     }
   })
 
@@ -342,8 +355,9 @@ describe('stage-types', () => {
     for (const { name, type } of STANDARD_FIELDS) {
       expect(body, name).toMatch(new RegExp(`^\\| \`${name}\` +\\| \`${type}\` +\\|`, 'm'))
     }
+    const notes = part('## The reserved notes', '## ')
     for (const note of RESERVED_NOTES) {
-      expect(body, note).toContain(`\`${note}\``)
+      expect(notes, note).toContain(`\`${note}\``)
     }
   })
 
@@ -359,6 +373,27 @@ describe('stage-types', () => {
     expect(body).toContain('`sidecar.secrets`')
     expect(body).toContain('`cost`')
     expect(body).toContain('only an action of a person starts its run')
+  })
+
+  it('gives how to declare the name of a secret for stage()', () => {
+    const paid = part('## A stage that costs money', '## ')
+    expect(paid).toContain('the third type parameter of `stage()`')
+    const example = blocksOf(paid).find((block) => block.language === 'ts')?.text ?? ''
+    expect(example).toContain("stage<Settings, Record<string, never>, 'upscaler'>(")
+    expect(example).toContain('secrets.upscaler')
+  })
+
+  it('says which refusals of addStageType are for a setting and which for the label of the type', () => {
+    expect(text('stage-types')).toContain(
+      '`addStageType` refuses a setting with the label of a standard field. It also refuses the `label` of the type when a component type of the workbench has that label, and the `label` `Result`.',
+    )
+  })
+
+  it('names stage as a value that a script imports, also in the topics script-api and tasks', () => {
+    expect(text('script-api')).toContain('the values `task` and `stage` of `@thrashplay/wishem-scripts`')
+    expect(text('tasks')).toContain(
+      '`task` and `stage` are the values that a script imports from `@thrashplay/wishem-scripts`.',
+    )
   })
 
   it('gives each, the reason of a dropped picture, and the pictures that failed', () => {
