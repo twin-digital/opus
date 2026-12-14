@@ -256,6 +256,14 @@ A client that sends bytes but no `product/add-asset` leaves the blob in `.wishem
 
 `paidSend(tools, component, hasSecret, isActive)` in `src/tools/paid-send.ts` gives the `ViewTools` of the view of `component` with a money check. `hasSecret` tells if the script of a component has a secret, and `isActive` reads the user activation of the browser. `send`, and `submit` of an `update/send` input, for a component with a secret go out only while `isActive` gives `true`. For `submit`, the component is the one that the payload names. Else they send nothing and throw `A run that costs money starts only from a click.` Each other input of `submit` has no check.
 
+`paidViews(table, port)` in `src/tools/paid-views.tsx` puts that check around the tools of each view of the page. The component of a view is the one of its renderer wrapper (`data-wishem-component`). A component has a secret when the sidecar of the script of its type has `secrets`. A component that the workbench model does not have counts as one with a secret. `isActive` is that of `viewClick` (`src/tools/view-click.ts`): it is `true` only while the page dispatches a trusted click inside the element of the view.
+
+### The image tabs
+
+`Edit image` below the header of an image asset in `Game`, and a double click on the asset, open the image tab of the asset. A tab has the button `Close <name>`, and the key `Delete` closes it. The layout record holds the open tabs and the selected stage of each (`images`). The tab of an asset that leaves the model closes. A pipeline entity has no tool tab and no view in the app bar line.
+
+`ImageTabTool` (`src/tools/ImageTabTool.tsx`) draws a tab: `ImageTabHead`, then `ImageTabPanel`. The panel has the list of the stages and the panel of the selected row. The list is at the left from 720 pixels of width, else above the panel. The view of a stage is drawn by `Renderer` with that component alone. A stage with no view shows one field row for each setting.
+
 ### Run controls and stage
 
 With a part `constructs`, the page shows the run area: an `aside` named `Run` with the run controls and the stage. From 1200 pixels of width, the run area is at the right of the left column. Below 1200 pixels, it is above the left column.
@@ -536,7 +544,7 @@ git checkout -- nodejs/wishem/workbench/model/state.json
 
 ## Views
 
-A view has three files in `src/views/`. The files have one base name, for example `AppBar`:
+`collectAppViews` (`src/views.ts`) collects the views of `src/views/` and the views of the stage types of Wishem in `stages/views/` of `@thrashplay/wishem-image-pipeline`. A view of `src/views/` has three files. The files have one base name, for example `AppBar`:
 
 - `AppBar.tsx`: the view file.
 - `AppBar.view.json`: the sidecar. It holds the kind of the view, the ID of its component type, and the prop map: `{ "kind": "react", "componentType": "ct_...", "props": { "title": "fld_..." } }`.

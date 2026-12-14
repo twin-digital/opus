@@ -4082,7 +4082,7 @@ const entitiesWishTimes = {
 // The layers, from the lowest to the highest. A runtime dependency goes to the same layer or a lower layer.
 const packageLayers = [
   { name: 'Hub', packages: ['hub'] },
-  { name: 'Model and subsystems', packages: ['core', 'clock', 'scripts', 'update', 'image-pipeline'] },
+  { name: 'Model and subsystems', packages: ['core', 'clock', 'scripts', 'update'] },
   {
     name: 'Hosts, renderers, and products',
     packages: [
@@ -4094,6 +4094,7 @@ const packageLayers = [
       'sample-product',
       'agent',
       'ui',
+      'image-pipeline',
     ],
   },
   { name: 'Commands', packages: ['command', 'product-build', 'windows-export'] },

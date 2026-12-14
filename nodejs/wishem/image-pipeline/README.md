@@ -1,6 +1,6 @@
 # @thrashplay/wishem-image-pipeline
 
-The image pipeline of Wishem. The root entry uses no Node.js API. The package is private.
+The image pipeline of Wishem. The root entry uses no Node.js API. The views of the stage types need the peer dependency `react`. The package is private.
 
 A pipeline is an entity of the workbench model that has exactly one enabled component of the type `Pipeline`, the pipeline component. The field `stages` of the pipeline component holds the IDs of the stage components, and the order of that list is the order of the stages. A stage component can be on a different entity of the workbench model. The pipeline component is not a stage: it gives the result, and it holds the size. The pipeline belongs to the product asset that has the component that the field `target` of the pipeline component names.
 
@@ -37,6 +37,7 @@ view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 
 The scripts and the sidecars are in `stages/`. A script host loads them with `builtInScripts: stagesFolder`.
 
 - `File` gives the picture of its setting `file`, or no picture. It does not use its input.
+- `stages/views/File.tsx`, with its sidecar `File.view.json`, is the view of `File` in the page: the picture of `file` and the button `Choose a file...`. The button sends the file to `POST /import?store=workbench&name=<file name>` of the workbench process and sets `file`. A view of `stages/views/` imports only React, `@thrashplay/wishem-ui`, and types of `@thrashplay/wishem-renderer-react`.
 - `Pipeline` gives one picture: the input whose hash is `pick`, else the first input. With no input, the picture is opaque, of the color `blank` (`#ff00ff` with no value), and 32 by 32 pixels with no size. With a `width` and a `height` of its own, it crops or pads the picture about its centre and does not scale it. It writes the hash into the field `bytes` of the asset, and writes its `width` and `height` into the asset, or clears them with no size. It does not read the size of the asset.
 
 | Problem or error of `Pipeline`                               | When                                                 |
