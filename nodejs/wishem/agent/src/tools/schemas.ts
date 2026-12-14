@@ -524,6 +524,8 @@ export const addImageAssetSchema = z.object({
   source: z.enum(['empty', 'file']).describe('empty: no picture yet. file: the picture of the argument file.'),
   file: z.string().optional().describe('Only with source "file": the hash of a picture, for example from putImage.'),
   name: z.string().optional().describe('The name of the asset.'),
+  width: z.number().optional().describe('The width in pixels, from 1 to 1024.'),
+  height: z.number().optional().describe('The height in pixels. Give width and height together.'),
 })
 
 export type AddImageAssetArgs = z.infer<typeof addImageAssetSchema>

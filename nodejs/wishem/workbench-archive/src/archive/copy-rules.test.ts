@@ -115,7 +115,10 @@ describe('copyPackage', () => {
       'Pipeline.script.json',
       'Pipeline.ts',
       'result-picture.ts',
+      'views',
     ])
+    // The page of the archive collects the views of the stage types from here.
+    expect((await readdir(join(to, 'stages', 'views'))).sort()).toEqual(['File.tsx', 'File.view.json'])
     // An installed archive holds the dependencies of the package.
     await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
     const node = pathToFileURL(join(to, 'dist', 'node.js')).href

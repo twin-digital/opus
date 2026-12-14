@@ -1,5 +1,6 @@
 import { Section } from '../Section.js'
 import { SpecimenGroup } from '../SpecimenGroup.js'
+import { AddImageSpecimens } from './components/AddImageSpecimens.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
 import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
@@ -16,6 +17,9 @@ import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
 import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
+import { StageListSpecimens } from './components/StageListSpecimens.js'
+import { StagePanelSpecimens } from './components/StagePanelSpecimens.js'
+import { ImageTabSpecimens } from './components/ImageTabSpecimens.js'
 import { StructureSpecimens } from './components/StructureSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
 import { TableSpecimens } from './components/TableSpecimens.js'
@@ -104,6 +108,18 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='tasks'>
       <TaskSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='stages'>
+      <StageListSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='stage-panel'>
+      <StagePanelSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='image-tab'>
+      <ImageTabSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='add-image'>
+      <AddImageSpecimens />
     </SpecimenGroup>
   </Section>
 )

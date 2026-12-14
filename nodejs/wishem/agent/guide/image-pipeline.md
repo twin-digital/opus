@@ -16,6 +16,10 @@ An **image asset** is an asset of the product with a component of an image type:
 - **out of date**: the source hash is not the hash of the last run.
 - **costs money**: the script of the stage type has a secret.
 
+## The page
+
+The designer opens an image asset with `Edit image` (or a double click) and gets a tab of the asset. The tab has the list `Stages`, with the row `Result` for the pipeline component. The menu `Add step` adds a stage. The check box `<name> on` turns a stage off. The buttons `Move <name> up`, `Move <name> down`, and `Remove <name>` change the list. The panel of the stage type `File` has the button `Choose a file...`. The row `Result` has `Width`, `Height`, `Blank color`, and `Use` for each input. A stage that costs money has its run button, and `Keep the output` when it is out of date and has an output. The menu `Add image` has `Add image from file...` and `New image asset...`. Use these names when you tell the designer where a control is.
+
 ## The types of Wishem
 
 - The stage type `File`: its output is the picture of its setting `file`. It does not use its input.
@@ -46,10 +50,14 @@ Each tool takes the ID of the asset in `asset`. `stage` is the name or the compo
 [{ "tool": "readPipeline", "arguments": { "asset": "<asset ID>", "wait": true } }]
 ```
 
-`addImageAsset` makes an image asset with its pipeline. With `source` `file`, `file` is the hash of a picture, for example from `putImage`. With `source` `empty`, the pipeline has no stage.
+`addImageAsset` makes an image asset with its pipeline. With `source` `file`, `file` is the hash of a picture, for example from `putImage`. With `source` `empty`, the pipeline has no stage. `width` and `height` set the size of the result (each from 1 to 1024 pixels, always together). With no size, an empty asset gives a picture of 32 by 32 pixels.
 
 ```json
 [{ "tool": "addImageAsset", "arguments": { "source": "file", "file": "<hash>", "name": "ship" } }]
+```
+
+```json
+[{ "tool": "addImageAsset", "arguments": { "source": "empty", "name": "block", "width": 16, "height": 16 } }]
 ```
 
 `setResult` sets the result of the pipeline: `width` and `height` (each from 1 to 1024 pixels, always together), `blank` (a color `#rrggbb`), and `pick` (the label or the hash of a picture of the input of the pipeline component). The value `null` clears a value. With no size, the picture keeps the size of the input.

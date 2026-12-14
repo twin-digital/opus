@@ -61,6 +61,31 @@ describe('the test guide: the import route of the workbench', () => {
     },
   )
 
+  // Sum: start 6, link 5, post 3, 2 waits 10.
+  it('a post with store=workbench keeps the bytes in each byte storage', { timeout: 40000 }, async () => {
+    const workbench = await guide.start()
+    const base = workbench.pageUrl
+    const hub = await guide.open(portOf(base), '/link')
+    const productBefore = JSON.stringify(hub.port.read().product)
+    const before = guide.assetFiles()
+    const response = await get(`${base}import?store=workbench&name=ring.png`, {
+      method: 'POST',
+      headers: { Origin: base.replace(/\/$/, ''), 'Content-Type': 'image/png' },
+      body: bytesOf(RING2),
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      hash: H2,
+      entry: { mediaType: 'image/png', size: 70, width: 3, height: 1 },
+    })
+    await partWhen(hub, hasEntry('bytes', H2), 'H2 in bytes')
+    await partWhen(hub, hasEntry('product-bytes', H2), 'H2 in product-bytes')
+    expect(existsSync(join(guide.paths().model, '.wishem', 'blobs', H2))).toBe(true)
+    expect(existsSync(join(guide.paths().product, '.wishem', 'blobs', H2))).toBe(true)
+    expect(JSON.stringify(hub.port.read().product)).toBe(productBefore)
+    expect(guide.assetFiles()).toEqual(before)
+  })
+
   // Sum: start 6, link 5, post 3, wait 5, write 5, add 5.
   it('3: add-asset after a post writes exactly assets/gold-ring.png', { timeout: 40000 }, async () => {
     const workbench = await guide.start()

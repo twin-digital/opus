@@ -27,6 +27,10 @@ export interface AssetListProps {
    */
   onSelect?: (id: Id) => void
   /**
+   * Called with the ID of the option of a double click.
+   */
+  onOpen?: (id: Id) => void
+  /**
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
@@ -48,6 +52,7 @@ export const AssetList = ({
   initialShowAll,
   selected,
   onSelect,
+  onOpen,
   initialFilter = '',
 }: AssetListProps) => {
   const id = useId()
@@ -196,6 +201,9 @@ export const AssetList = ({
                   onClick={() => {
                     onSelect?.(item.id)
                     optionOf(item.id)?.focus()
+                  }}
+                  onDoubleClick={() => {
+                    onOpen?.(item.id)
                   }}
                 >
                   <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />

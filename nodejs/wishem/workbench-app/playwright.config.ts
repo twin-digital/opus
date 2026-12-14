@@ -572,7 +572,7 @@ const config = defineConfig({
     },
     {
       name: 'tool-tabs',
-      testMatch: 'tabs.guide.spec.ts',
+      testMatch: ['tabs.guide.spec.ts', 'image-tab.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('tool-tabs'),

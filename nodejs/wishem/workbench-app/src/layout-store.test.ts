@@ -108,6 +108,31 @@ describe('readLayout', () => {
     )
   })
 
+  it('keeps the open images in their order, with the selected stage of each', () => {
+    const images = [{ asset: 'a_block' }, { asset: 'a_hero', stage: 'c_file' }]
+    expect(readLayout(storageOf(JSON.stringify({ version: 1, images })))).toStrictEqual({ ...DEFAULT_LAYOUT, images })
+  })
+
+  it('leaves out each image that is not correct and a second entry of an asset', () => {
+    const images = [
+      1,
+      null,
+      {},
+      { asset: '' },
+      { asset: 'a_hero', stage: 7 },
+      { asset: 'a_hero' },
+      { asset: 'a_ship', stage: '' },
+    ]
+    expect(readLayout(storageOf(JSON.stringify({ version: 1, images }))).images).toStrictEqual([
+      { asset: 'a_hero' },
+      { asset: 'a_ship' },
+    ])
+  })
+
+  it.each(['[]', '{}', '"a_hero"', 'null', '[1]'])('has no field images for the images %s', (value) => {
+    expect('images' in readLayout(storageOf(`{"version":1,"images":${value}}`))).toBe(false)
+  })
+
   it('gives the default layout when getItem throws', () => {
     const storage = {
       getItem: () => {
@@ -134,6 +159,20 @@ describe('writeLayout', () => {
     expect(setItem).toHaveBeenCalledTimes(1)
     expect(setItem.mock.calls[0]?.[0]).toBe(LAYOUT_KEY)
     expect(JSON.parse(setItem.mock.calls[0]?.[1] as string)).toEqual(layout)
+  })
+
+  it('writes the open images, and readLayout reads them back', () => {
+    let text = ''
+    const layout: PageLayout = { ...DEFAULT_LAYOUT, tab: 'a_hero', images: [{ asset: 'a_hero', stage: 'c_file' }] }
+    writeLayout(
+      {
+        setItem: (_key, value) => {
+          text = value
+        },
+      },
+      layout,
+    )
+    expect(readLayout(storageOf(text))).toStrictEqual(layout)
   })
 
   it('gives no error when setItem throws', () => {

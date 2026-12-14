@@ -11,6 +11,17 @@ const PANEL_WIDTH_MIN = 320
 const MAIN_RESERVE = 360
 
 /**
+ * One open image tab.
+ */
+export interface OpenImage {
+  asset: string
+  /**
+   * The component ID of the selected stage. No value: the row Result.
+   */
+  stage?: string
+}
+
+/**
  * The layout of the page. One record in the local storage of the browser.
  * A size that is not set has no field.
  */
@@ -27,9 +38,13 @@ export interface PageLayout {
   panelWidth?: number
   largerStage: boolean
   /**
-   * The selected tab of the tab list `Workbench`: `game`, `packages`, `settings`, or an entity ID.
+   * The selected tab of the tab list `Workbench`: `game`, `packages`, `settings`, an entity ID, or an asset ID.
    */
   tab?: string
+  /**
+   * The open image tabs, in their order. No value: no open image.
+   */
+  images?: readonly OpenImage[]
 }
 
 export const DEFAULT_LAYOUT: PageLayout = {
@@ -41,6 +56,22 @@ export const DEFAULT_LAYOUT: PageLayout = {
 const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
 
 const flag = (value: unknown): boolean => value === true
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+/**
+ * The correct entries of the value, with the first entry of each asset.
+ */
+const imagesOf = (value: unknown): OpenImage[] => {
+  const found = new Map<string, OpenImage>()
+  for (const entry of Array.isArray(value) ? (value as unknown[]) : []) {
+    const { asset, stage } = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    if (isText(asset) && !found.has(asset)) {
+      found.set(asset, { asset, ...(isText(stage) ? { stage } : {}) })
+    }
+  }
+  return [...found.values()]
+}
 
 /**
  * Reads the layout. Never throws: a missing storage, a record that is not correct, or a version other than 1
@@ -61,13 +92,15 @@ export const readLayout = (storage: Pick<Storage, 'getItem'> | undefined): PageL
   if (fields.version !== 1) {
     return { ...DEFAULT_LAYOUT }
   }
+  const images = imagesOf(fields.images)
   return {
     version: 1,
     ...(isSize(fields.dockHeight) ? { dockHeight: fields.dockHeight } : {}),
     dockFolded: flag(fields.dockFolded),
     ...(isSize(fields.panelWidth) ? { panelWidth: fields.panelWidth } : {}),
     largerStage: flag(fields.largerStage),
-    ...(typeof fields.tab === 'string' && fields.tab !== '' ? { tab: fields.tab } : {}),
+    ...(isText(fields.tab) ? { tab: fields.tab } : {}),
+    ...(images.length > 0 ? { images } : {}),
   }
 }
 

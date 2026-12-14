@@ -229,6 +229,181 @@ describe('Tabs', () => {
     })
   })
 
+  describe('with a close button', () => {
+    const closed: string[] = []
+
+    beforeEach(() => {
+      closed.length = 0
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const CloseHarness = ({ start = 'ship', keepTab, more }: { start?: string; keepTab?: boolean; more?: string }) => {
+      const [images, setImages] = useState(['ship', 'hero'])
+      const [selected, setSelected] = useState(start)
+      const list: TabItem[] = [
+        { id: 'game', label: 'Game', keep: true },
+        ...images.map((id) => ({
+          id,
+          label: id,
+          close: {
+            label: `Close ${id}`,
+            onClose: () => {
+              closed.push(id)
+              if (!keepTab) {
+                setImages((before) => before.filter((other) => other !== id))
+              }
+            },
+          },
+        })),
+        { id: 'packages', label: 'Packages', keep: true },
+      ]
+      return (
+        <>
+          <Tabs label='Details' more={more} items={list} selected={selected} onSelect={setSelected} />
+          <button
+            type='button'
+            data-drop=''
+            onClick={() => {
+              setImages((before) => before.filter((id) => id !== 'ship'))
+            }}
+          >
+            Drop
+          </button>
+          <button
+            type='button'
+            data-drop=''
+            data-drop-all=''
+            onClick={() => {
+              setImages([])
+            }}
+          >
+            Drop all
+          </button>
+        </>
+      )
+    }
+
+    const closeOf = (name: string) =>
+      view.container.querySelector<HTMLButtonElement>(`button[aria-label="Close ${name}"]`)
+    const tabOf = (name: string) => tabs().find((tab) => tab.textContent === name)
+    const selectedTab = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent
+    const tabbable = () =>
+      Array.from(view.container.querySelectorAll<HTMLButtonElement>('button'))
+        .filter(
+          (button) => button.tabIndex === 0 && !button.closest('[aria-hidden="true"]') && !('drop' in button.dataset),
+        )
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    const click = (element: Element | null | undefined) => {
+      act(() => {
+        ;(element as HTMLElement | null | undefined)?.click()
+      })
+    }
+
+    it('gives each tab with close a button outside the tab list, and no button to the other tabs', () => {
+      view.draw(<CloseHarness />)
+      expect(closeOf('ship')).not.toBeNull()
+      expect(closeOf('hero')).not.toBeNull()
+      expect(view.container.querySelectorAll('button[aria-label^="Close "]')).toHaveLength(2)
+      expect(closeOf('ship')?.closest('[role="tablist"]')).toBeNull()
+      expect(view.container.querySelectorAll('[role="tablist"] button:not([role="tab"])')).toHaveLength(0)
+    })
+
+    it('puts each close button after its tab in the row', () => {
+      view.draw(<CloseHarness />)
+      const order = (element: HTMLElement | null | undefined) => Number(element?.style.order)
+      expect(order(tabOf('ship'))).toBeGreaterThan(order(tabOf('Game')))
+      expect(order(closeOf('ship'))).toBeGreaterThan(order(tabOf('ship')))
+      expect(order(tabOf('hero'))).toBeGreaterThan(order(closeOf('ship')))
+      expect(order(closeOf('hero'))).toBeGreaterThan(order(tabOf('hero')))
+      expect(order(tabOf('Packages'))).toBeGreaterThan(order(closeOf('hero')))
+    })
+
+    it('makes only the close button of the selected tab the next stop of Tab after that tab', () => {
+      view.draw(<CloseHarness start='hero' />)
+      expect(tabbable()).toEqual(['hero', 'Close hero'])
+    })
+
+    it('closes with the button, and focuses and selects the tab at its place', () => {
+      view.draw(<CloseHarness />)
+      click(closeOf('ship'))
+      expect(closed).toEqual(['ship'])
+      expect(tabOf('ship')).toBeUndefined()
+      expect(selectedTab()).toBe('hero')
+      expect(document.activeElement).toBe(tabOf('hero'))
+    })
+
+    it('closes with Delete on the tab', () => {
+      view.draw(<CloseHarness />)
+      act(() => {
+        tabOf('ship')?.focus()
+      })
+      press(tabOf('ship'), 'Delete')
+      expect(closed).toEqual(['ship'])
+      expect(document.activeElement).toBe(tabOf('hero'))
+    })
+
+    it('does nothing on Delete on a tab with no close', () => {
+      view.draw(<CloseHarness start='game' />)
+      press(tabOf('Game'), 'Delete')
+      expect(closed).toEqual([])
+      expect(selectedTab()).toBe('Game')
+    })
+
+    it('gives the focus to the tab at its place after the last tab with close, and keeps the selection of another', () => {
+      view.draw(<CloseHarness start='game' />)
+      click(closeOf('hero'))
+      expect(selectedTab()).toBe('Game')
+      expect(document.activeElement).toBe(tabOf('Packages'))
+    })
+
+    it('does not move the focus later when the tab stays after the close', () => {
+      view.draw(<CloseHarness keepTab />)
+      click(closeOf('ship'))
+      expect(tabOf('ship')).not.toBeUndefined()
+      act(() => {
+        tabOf('Game')?.focus()
+      })
+      click(view.container.querySelector('[data-drop]'))
+      expect(tabOf('ship')).toBeUndefined()
+      expect(document.activeElement).toBe(tabOf('Game'))
+    })
+
+    it('keeps the focus of a tab when the last tab with close leaves by another cause', () => {
+      view.draw(<CloseHarness start='game' />)
+      const game = tabOf('Game')
+      act(() => {
+        game?.focus()
+      })
+      click(view.container.querySelector('[data-drop-all]'))
+      expect(view.container.querySelectorAll('button[aria-label^="Close "]')).toHaveLength(0)
+      expect(tabOf('Game')).toBe(game)
+      expect(document.activeElement).toBe(game)
+    })
+
+    it('adds the close button to the copy that measures a tab', () => {
+      view.draw(<CloseHarness more='More' />)
+      const copies = Array.from(view.container.querySelectorAll('div[aria-hidden="true"] button'))
+      expect(copies.map((copy) => copy.textContent)).toEqual(['Game', 'ship×', 'hero×', 'Packages', 'More'])
+    })
+
+    it('gives no close button to a tab in the menu More', () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const width =
+          this.tagName !== 'BUTTON' ? 399
+          : this.textContent === 'More' ? 50
+          : 100
+        return DOMRect.fromRect({ width, height: 20 })
+      })
+      view.draw(<CloseHarness start='game' more='More' />)
+      expect(tabs().map((tab) => tab.textContent)).toEqual(['Game', 'ship', 'Packages'])
+      expect(closeOf('ship')).not.toBeNull()
+      expect(closeOf('hero')).toBeNull()
+    })
+  })
+
   describe('with more', () => {
     const TAB = 100
     const MORE = 60

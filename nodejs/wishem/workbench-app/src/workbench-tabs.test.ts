@@ -1,8 +1,9 @@
 import type { ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
+import { FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { collectViews } from '@thrashplay/wishem-renderer-react'
 import { describe, expect, it } from 'vitest'
 import { comp } from './test/components.js'
-import { workbenchTabs } from './workbench-tabs.js'
+import { tabItems, workbenchTabs } from './workbench-tabs.js'
 
 const APP_BAR = 'ct_appbar'
 const PANEL = 'ct_panel'
@@ -54,7 +55,7 @@ const modelOf = (...entities: Entity[]): Model => ({ definitions, entities, asse
 describe('workbenchTabs', () => {
   it('gives a tool tab with the name of the entity', () => {
     const tabs = workbenchTabs(views, modelOf(entity('e_mirror', PANEL, { fld_name: 'Mirror' })), builtIn)
-    expect(tabs).toEqual({ bar: [], tools: [{ id: 'e_mirror', label: 'Mirror' }] })
+    expect(tabs).toEqual({ bar: [], tools: [{ id: 'e_mirror', label: 'Mirror' }], images: [] })
   })
 
   it('gives the label of the first drawn component type to a tool with no name', () => {
@@ -95,13 +96,13 @@ describe('workbenchTabs', () => {
       components: [comp('e_bar', PANEL, { fld_name: 'Bar' }), comp('e_bar', APP_BAR, {})],
     }
     const tabs = workbenchTabs(views, modelOf(bar, entity('e_tool', PANEL, { fld_name: 'Tool' })), builtIn)
-    expect(tabs).toEqual({ bar: ['e_bar'], tools: [{ id: 'e_tool', label: 'Tool' }] })
+    expect(tabs).toEqual({ bar: ['e_bar'], tools: [{ id: 'e_tool', label: 'Tool' }], images: [] })
   })
 
   it('keeps the entity in bar for a project view of the AppBar type', () => {
     const project = tableOf({ Banner: sidecar(APP_BAR) })
     const tabs = workbenchTabs(new Map([...views, ...project]), modelOf(entity('e_bar', APP_BAR)), builtIn)
-    expect(tabs).toEqual({ bar: ['e_bar'], tools: [] })
+    expect(tabs).toEqual({ bar: ['e_bar'], tools: [], images: [] })
   })
 
   it('gives no tab and no bar to a disabled entity or a disabled component', () => {
@@ -111,6 +112,115 @@ describe('workbenchTabs', () => {
       enabled: true,
       components: [{ ...comp('e_comp', APP_BAR, {}), enabled: false }],
     }
-    expect(workbenchTabs(views, modelOf(off, component), builtIn)).toEqual({ bar: [], tools: [] })
+    expect(workbenchTabs(views, modelOf(off, component), builtIn)).toEqual({ bar: [], tools: [], images: [] })
+  })
+})
+
+const FLIP = 'ct_flip'
+
+/**
+ * A pipeline entity: a stage of the given type and the pipeline component.
+ */
+const pipeline = (id: string, stageType: string, enabled = true): Entity => ({
+  id,
+  enabled: true,
+  components: [comp(`${id}_stage`, stageType, {}), { ...comp(`${id}_result`, PIPELINE_TYPE, {}), enabled }],
+})
+
+describe('workbenchTabs with a pipeline entity', () => {
+  const stageViews = tableOf({ Flip: sidecar(FLIP), File: sidecar(FILE_TYPE), Generator: sidecar(PANEL) })
+  const types = new Set([FILE_TYPE])
+  const model = (...entities: Entity[]): Model => ({
+    definitions: [
+      ...definitions,
+      { id: FLIP, label: 'Flip', fields: [] },
+      { id: FILE_TYPE, label: 'File', fields: [] },
+      { id: PIPELINE_TYPE, label: 'Pipeline', fields: [] },
+    ],
+    entities,
+    assets: [],
+  })
+
+  it('gives no tool tab to a pipeline entity with a stage view of the project', () => {
+    const tabs = workbenchTabs(stageViews, model(pipeline('e_hero', FLIP), entity('e_tool', PANEL)), types)
+    expect(tabs.tools.map(({ id }) => id)).toEqual(['e_tool'])
+  })
+
+  it('gives no place in the app bar line to a pipeline entity with a built-in view', () => {
+    expect(workbenchTabs(stageViews, model(pipeline('e_hero', FILE_TYPE)), types)).toEqual({
+      bar: [],
+      tools: [],
+      images: [],
+    })
+  })
+
+  it('takes an entity whose pipeline component is disabled as a tool', () => {
+    const tabs = workbenchTabs(stageViews, model(pipeline('e_hero', FLIP, false)), types)
+    expect(tabs.tools.map(({ id }) => id)).toEqual(['e_hero'])
+  })
+})
+
+describe('workbenchTabs with open images', () => {
+  const product: Model = {
+    definitions: [{ id: PANEL, label: 'Generator', fields: [{ id: 'fld_name', label: 'Name', type: 'string' }] }],
+    entities: [],
+    assets: [
+      { id: 'a_ship', enabled: true, components: [comp('a_ship', PANEL, { fld_name: 'ship' })] },
+      { id: 'a_hero', enabled: true, components: [] },
+    ],
+  }
+  const open = (...assets: string[]) => ({ images: assets.map((asset) => ({ asset })), product, files: {} })
+
+  it('gives one image tab for each open asset, in the order of the record, with the label of the asset', () => {
+    const tabs = workbenchTabs(views, modelOf(), builtIn, {
+      ...open('a_hero', 'a_ship'),
+      files: { a_hero: ['assets/hero.png'] },
+    })
+    expect(tabs.images).toEqual([
+      { id: 'a_hero', label: 'hero' },
+      { id: 'a_ship', label: 'ship' },
+    ])
+  })
+
+  it('gives no tab to an asset that the model does not have', () => {
+    expect(workbenchTabs(views, modelOf(), builtIn, open('a_gone', 'a_ship')).images).toEqual([
+      { id: 'a_ship', label: 'ship' },
+    ])
+  })
+
+  it('gives no tab while the product has no model', () => {
+    expect(workbenchTabs(views, modelOf(), builtIn, { ...open('a_ship'), product: undefined }).images).toEqual([])
+  })
+})
+
+describe('tabItems', () => {
+  const images = [
+    { id: 'a_ship', label: 'ship' },
+    { id: 'a_hero', label: 'hero' },
+  ]
+
+  it('puts Game, the tools, the images, Packages, and Settings in this order', () => {
+    const items = tabItems([{ id: 'e_mirror', label: 'Mirror' }], images, () => undefined)
+    expect(items.map(({ label }) => label)).toEqual(['Game', 'Mirror', 'ship', 'hero', 'Packages', 'Settings'])
+  })
+
+  it('keeps Game, Packages, and Settings, and lets the menu More take a tool or an image', () => {
+    const items = tabItems([{ id: 'e_mirror', label: 'Mirror' }], images, () => undefined)
+    expect(items.map((item) => item.keep === true)).toEqual([true, false, false, false, true, true])
+  })
+
+  it('gives each image tab alone a button Close with the name of the asset', () => {
+    const closed: string[] = []
+    const items = tabItems([{ id: 'e_mirror', label: 'Mirror' }], images, (id) => closed.push(id))
+    expect(items.map((item) => item.close?.label)).toEqual([
+      undefined,
+      undefined,
+      'Close ship',
+      'Close hero',
+      undefined,
+      undefined,
+    ])
+    items[3]?.close?.onClose()
+    expect(closed).toEqual(['a_hero'])
   })
 })

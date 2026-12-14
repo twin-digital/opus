@@ -27,6 +27,10 @@ const groups = [
   'tasks',
   'undo-bar',
   'layout',
+  'stages',
+  'stage-panel',
+  'image-tab',
+  'add-image',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -707,18 +711,18 @@ test.describe('components section', only(IN_TEST), () => {
         name: 'Assets',
         exact: true,
       })
-      await expect(assets).toHaveText('Import imagesAn import adds an asset to the product.AssetsNo assets yet.')
+      await expect(assets).toHaveText('Add image▾An import adds an asset to the product.AssetsNo assets yet.')
     })
 
     test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       const idle = specimen(page, id, 'Import, idle')
-      await expect(idle.getByRole('button', { name: 'Import images' })).toBeEnabled()
+      await expect(idle.getByRole('button', { name: 'Add image' })).toBeEnabled()
       await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
       await expect(idle.getByRole('status')).toHaveText('')
       await expect(idle.getByRole('button', { name: 'Clear results' })).toHaveCount(0)
       await expect(idle.locator('input[type="file"]')).toHaveAttribute('tabindex', '-1')
-      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import images' })).toBeDisabled()
+      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Add image' })).toBeDisabled()
       const results = specimen(page, id, 'Import, results')
       await expect(results.getByRole('status').locator('li')).toHaveText([
         'ring.pngImported',
@@ -765,7 +769,7 @@ test.describe('components section', only(IN_TEST), () => {
     test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
-      const button = assets.getByRole('button', { name: 'Import images' })
+      const button = assets.getByRole('button', { name: 'Add image' })
       await expect(button).toBeEnabled()
       const header = await assets.locator('[data-assets-header]').boundingBox()
       const item = await assets.locator('li').first().boundingBox()

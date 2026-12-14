@@ -1,0 +1,173 @@
+import type { Id } from '@thrashplay/wishem-core'
+import {
+  actions,
+  type PipelineState,
+  type PipelineView,
+  type Plan,
+  type StageView,
+} from '@thrashplay/wishem-image-pipeline'
+import { Button, Field, TextInput, ZeroState } from '@thrashplay/wishem-ui'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { newId } from '../tools/new-id.js'
+import { RunLine } from './RunLine.js'
+import { StagePictures } from './StagePictures.js'
+import { badgeOf, StateBadge } from './StageRow.js'
+import { PlanProblem, usePlanAction } from './use-plan-action.js'
+
+export interface StagePanelProps {
+  pipeline: PipelineView
+  stage: StageView
+  state: PipelineState
+  /**
+   * Runs the plan and gives the problem of a refusal.
+   */
+  run: (plan: Plan) => Promise<string | undefined>
+  disabled: boolean
+  bytesUrl: (hash: string) => string
+  /**
+   * Draws the view of a stage component, or gives no value when the type has no view.
+   */
+  renderView: (component: Id) => ReactNode | undefined
+  renderSetting: (component: Id, field: Id) => ReactNode
+}
+
+const sectionLabel = 'font-mono text-label font-medium text-fg-muted uppercase'
+const newComponentId = () => newId('c')
+
+const StageName = ({
+  name,
+  disabled,
+  onCommit,
+}: {
+  name: string
+  disabled: boolean
+  onCommit: (name: string) => Promise<string | undefined>
+}) => {
+  const [draft, setDraft] = useState<string>()
+  const action = usePlanAction(async () => {
+    const problem = await onCommit(draft ?? name)
+    if (problem === undefined) {
+      setDraft(undefined)
+    }
+    return problem
+  })
+  const input = useRef<HTMLDivElement>(null)
+  const refocus = useRef(false)
+
+  // A disabled field loses the focus. The focus returns when the plan ends.
+  useEffect(() => {
+    if (!action.pending && refocus.current) {
+      refocus.current = false
+      input.current?.querySelector('input')?.focus()
+    }
+  }, [action.pending])
+
+  const commit = () => {
+    if (action.pending || draft === undefined) {
+      return
+    }
+    if (draft === name) {
+      setDraft(undefined)
+      return
+    }
+    refocus.current = input.current?.contains(document.activeElement) === true
+    action.run()
+  }
+
+  return (
+    <div ref={input} className='grid w-60 max-w-full gap-1'>
+      <Field label='Name'>
+        <TextInput
+          value={draft ?? name}
+          disabled={disabled || action.pending}
+          onChange={(event) => {
+            setDraft(event.currentTarget.value)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              commit()
+            }
+          }}
+          onBlur={commit}
+        />
+      </Field>
+      <PlanProblem text={action.error} />
+    </div>
+  )
+}
+
+const KeepOutput = ({ disabled, onKeep }: { disabled: boolean; onKeep: () => Promise<string | undefined> }) => {
+  const keep = usePlanAction(onKeep)
+  return (
+    <>
+      <Button disabled={disabled || keep.pending} focusableWhenDisabled={keep.pending} onClick={keep.run}>
+        Keep the output
+      </Button>
+      <PlanProblem text={keep.error} />
+    </>
+  )
+}
+
+const Panel = ({ pipeline, stage, state, run, disabled, bytesUrl, renderView, renderSetting }: StagePanelProps) => {
+  const { asset } = pipeline
+  const { component, name, cost, price, status, outOfDate, settings } = stage
+  const at = { asset, stage: component }
+  const badge = badgeOf(stage)
+  const action = state.stageTypes.find(({ componentType }) => componentType === stage.type)?.stage.action
+  const label = (cost ? action : undefined) ?? 'Run again'
+  const view = renderView(component)
+  const kept = cost && outOfDate && stage.output.length > 0 && status !== 'working'
+
+  return (
+    <div role='group' aria-label={name} className='grid min-w-0 content-start justify-items-start gap-3 p-3'>
+      <p className='text-control font-bold break-words'>{name}</p>
+      <div className='flex min-w-0 flex-wrap items-end gap-2'>
+        <StageName
+          name={name}
+          disabled={disabled}
+          onCommit={(next) => run(actions.setStage(state, { ...at, name: next }, newComponentId))}
+        />
+        <span data-stage-type className='pb-1.5 text-ui break-words text-fg-muted'>
+          {stage.typeLabel}
+        </span>
+        {cost && <span className='pb-1.5 text-ui text-fg-muted'>costs money</span>}
+        {badge !== undefined && (
+          <span data-stage-badge className='pb-1.5'>
+            <StateBadge badge={badge} />
+          </span>
+        )}
+      </div>
+      <RunLine
+        run={stage}
+        disabled={disabled}
+        label={price === undefined ? label : `${label} · about $${String(price)}`}
+        always={cost}
+        onStop={() => run(actions.stopStage(state, at))}
+        onRunAgain={() => run(actions.runStage(state, at, newComponentId))}
+        after={kept && <KeepOutput disabled={disabled} onKeep={() => run(actions.keepOutput(state, at))} />}
+        note={stage.codeChanged ? 'The stage type changed after the last run.' : undefined}
+      />
+      <div className='min-w-0 justify-self-stretch'>
+        {view ??
+          (settings.length > 0 ?
+            settings.map(({ field }) => <Fragment key={field}>{renderSetting(component, field)}</Fragment>)
+          : <ZeroState label='Settings' message='This stage has no settings.' />)}
+      </div>
+      <span className={sectionLabel}>Pictures</span>
+      <StagePictures
+        runs={stage.runs}
+        bytesUrl={bytesUrl}
+        selection={{
+          output: stage.output,
+          disabled,
+          onSelect: (pictures) => run(actions.selectOutput(state, { ...at, pictures }, newComponentId)),
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * The panel of a stage: its name, the run of the stage, the view of its type or its setting rows, and its pictures.
+ */
+export const StagePanel = (props: StagePanelProps) => <Panel key={props.stage.component} {...props} />
