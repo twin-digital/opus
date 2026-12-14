@@ -2,114 +2,105 @@
 
 ## Purpose
 
-The gate of a change runs only the UI specs of the code that the change touches, so that the gate takes fewer heavy slots. The receipt check needs the same selection as the run.
+The gate of a change and CI run only the UI spec files that the change adds or edits. Only a scheduled run runs the full UI suite. The receipt check needs the same selection as the run.
 
 ## Requirements
 
 ### Requirement: The UI selection gives one result for each UI package
 
-The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of three results: `none`, a sorted list of spec files, or `all`. It SHALL join the results of all changed files. `all` wins over a list, and a list wins over `none`.
+The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of two results: `none` or a sorted list of spec files. A spec file is a file of `tests/` that ends with `.spec.ts`, `.ui.test.ts`, or `.guide.test.ts`, or the file `tests/local-registry.test.ts`. The result SHALL join the results of all changed files, with no spec two times. No changed file SHALL select all specs.
 
-#### Scenario: A change with no UI code selects no spec
+#### Scenario: Two changed files join
 
-- **WHEN** a change touches only `nodejs/wishem/docs/flow-scripts/heavy.mjs` and `nodejs/wishem/hub/src/link.ts`, and no UI map entry names `nodejs/wishem/hub/`
-- **THEN** the selection is `none` for each package
+- **WHEN** one changed file selects one spec of `workbench-app` and a second file selects two specs of `workbench-app`, one of them the same
+- **THEN** the selection of `@thrashplay/wishem-workbench-app` is a sorted list of two specs
 
-#### Scenario: All wins over a list
+### Requirement: An added or changed spec file selects itself
 
-- **WHEN** one changed file selects `all` for `workbench-app` and a second file selects one spec of `workbench-app`
-- **THEN** the selection of `@thrashplay/wishem-workbench-app` is `all`
+A spec file that the change adds or edits SHALL select itself. A spec file that the change deletes SHALL select nothing.
 
-### Requirement: Text, unit test, and screenshot files select nothing
-
-A changed file that ends with `.md`, a unit test file (`*.test.<ext>` under `src/`), or a file under `__screenshots__/` SHALL select nothing.
-
-#### Scenario: A unit test of a UI package
-
-- **WHEN** a change touches only `nodejs/wishem/workbench-app/src/hot.test.ts`
-- **THEN** the selection is `none` for each package
-
-### Requirement: A file of the UI map selects the specs of its entry
-
-A changed file that matches a source of an entry of the UI map SHALL select the specs of that entry. A source can be in a package with no `test:ui`.
-
-#### Scenario: A mapped source selects the specs of its entry
-
-- **WHEN** a change touches a file that matches a source of one UI map entry of `workbench-app`
-- **THEN** the selection of `@thrashplay/wishem-workbench-app` is the specs of that entry
-
-### Requirement: A spec and its support files select the specs that they hold
-
-In a spec-level package (`@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-pixi-page`), a changed spec file SHALL select itself. A changed file under `tests/` that is not a spec SHALL select each spec that imports it, directly or through other files of `tests/`. When no spec imports it, it SHALL select `all` for the package. A spec file that the change deletes SHALL select nothing. A list SHALL hold only spec files that exist at the commit.
-
-#### Scenario: A changed spec file selects itself
+#### Scenario: A changed spec file
 
 - **WHEN** a change touches only `nodejs/wishem/pixi-page/tests/reconnect.spec.ts`
 - **THEN** the selection of `@thrashplay/wishem-pixi-page` is `['tests/reconnect.spec.ts']`, and each other package has `none`
 
-#### Scenario: A deleted spec file selects nothing
+#### Scenario: A deleted spec file
 
 - **WHEN** a change deletes `nodejs/wishem/pixi-page/tests/reconnect.spec.ts`
 - **THEN** the selection of `@thrashplay/wishem-pixi-page` holds no `tests/reconnect.spec.ts`
 
-#### Scenario: A support file selects the specs that import it
+### Requirement: A helper file selects the specs that import it
+
+A changed file under `tests/` that is not a spec SHALL select each spec that imports it with a relative import, directly or through other files of `tests/`. When no spec imports it, it SHALL select nothing.
+
+#### Scenario: A helper with importers
 
 - **WHEN** a change touches `nodejs/wishem/workbench-app/tests/refs-support.ts`
 - **THEN** the selection of `@thrashplay/wishem-workbench-app` is each spec of `tests/` that imports `refs-support.ts`, directly or through another file of `tests/`
 
-### Requirement: Each other file of a UI package selects all its specs
+#### Scenario: A helper with no importer
 
-Each other changed file of a package with `test:ui` SHALL select `all` for that package. Each other changed file of a package with no `test:ui` SHALL select nothing.
+- **WHEN** a change touches only a file of `tests/` that no spec imports
+- **THEN** the selection is `none` for each package
 
-#### Scenario: A source with no map entry selects all specs
+### Requirement: No other file selects a spec
 
-- **WHEN** a change touches `nodejs/wishem/workbench-app/playwright.config.ts`
-- **THEN** the selection of `@thrashplay/wishem-workbench-app` is `all`
+A file that is not under the `tests/` folder of a package with `test:ui` SHALL select nothing. This includes product source, configuration files, and unit tests under `src/`. A file under `tests/` that ends with `.md`, or a file under `__screenshots__/`, SHALL select nothing.
 
-#### Scenario: A package-level UI package runs all or nothing
+#### Scenario: Product source
 
-- **WHEN** a change touches `nodejs/wishem/three-renderers/src/index.ts`
-- **THEN** the selection of `@thrashplay/wishem-three-renderers` is `all`
-
-### Requirement: The UI map is complete and current
-
-The UI map SHALL name each spec file of each spec-level package in at least one entry. Each source and each spec of an entry SHALL exist in the repository. The test of `ui-select.mjs` SHALL check this against the files of the repository.
-
-#### Scenario: A new spec with no entry fails the test
-
-- **WHEN** a change adds `nodejs/wishem/workbench-app/tests/new.guide.spec.ts` and no UI map entry names it
-- **THEN** the test of `ui-select.mjs` fails and names `tests/new.guide.spec.ts`
+- **WHEN** a change touches only `nodejs/wishem/workbench-app/src/main.tsx` and `nodejs/wishem/workbench-app/playwright.config.ts`
+- **THEN** the selection is `none` for each package
 
 ### Requirement: The gate makes UI parts only from the selection
 
-`check-change.mjs run --ui` SHALL make UI parts only from the UI selection of the diff between the merge base and `HEAD`. A package with `none` gets no UI part. A package with `all` gets the parts of its full `test:ui`. The run prints one line `CHECK ui: <package> <none|all|n specs>` for each package with `test:ui` in the scope.
+`check-change.mjs run --ui` SHALL make UI parts only from the UI selection of the diff between the merge base and `HEAD`, also with `--packages`. A package with `none` gets no UI part. The run prints one line `CHECK ui: <package> <none|all|n specs>` for each package with `test:ui` in the scope.
 
-#### Scenario: No UI code gives no UI part
+#### Scenario: No changed spec gives no UI part
 
 - **WHEN** the gate runner runs `check-change.mjs run --ui` on a change with the selection `none` for each package
 - **THEN** the receipt has no part of the kind `ui`
 
+#### Scenario: Given packages do not select all
+
+- **WHEN** a run has `--ui --packages @thrashplay/wishem-pixi-page` and the diff changes one spec of `pixi-page`
+- **THEN** the UI part runs only that spec
+
 ### Requirement: A list of specs runs in parts of at most 7 files
 
-A package with a list SHALL get parts of at most 7 spec files each, in sorted order, with the files after `--`. In `workbench-app`, a selected `tests/style-guide.spec.ts` SHALL run as the style guide shards of `UI_SPLITS`, and not in a list part.
+A package with a list SHALL get parts of at most 7 spec files each, in sorted order. A Playwright package gets the files after `--` of its `test:ui` task. A package whose `test:ui` runs `node --test` runs its files with `ui-run.mjs run <package> <spec file>...`. In `workbench-app`, a selected `tests/style-guide.spec.ts` SHALL run as the style guide shards of `UI_SPLITS`, and not in a list part. A list of `designer-driver` that holds `tests/driver.ui.test.ts` SHALL run one time for each of the 4 values of `WISHEM_DRIVER_UI_PART`.
 
 #### Scenario: A list of specs gives list parts
 
 - **WHEN** the selection of `workbench-app` is 9 spec files, not `tests/style-guide.spec.ts`
 - **THEN** the run has 2 UI parts for `workbench-app`, with 7 and 2 spec files after `--`
 
+#### Scenario: The driver test keeps its 4 parts
+
+- **WHEN** the selection of `designer-driver` is `['tests/driver.ui.test.ts']`
+- **THEN** the run has 4 UI parts, each with its own value of `WISHEM_DRIVER_UI_PART`
+
+### Requirement: A node --test package runs only its selected files
+
+`ui-run.mjs run` SHALL first build the package and each package that its turbo task `test:ui` builds. It SHALL then run the steps of the `test:ui` script with the selected files in place of the paths. A `node --test` step runs the selected files that its paths name. The Playwright step runs each other selected file. A step with no selected file SHALL NOT run.
+
+#### Scenario: One Godot test file
+
+- **WHEN** `ui-run.mjs run` gets `@thrashplay/wishem-renderer-godot` and `tests/pack.ui.test.ts`
+- **THEN** only `node --test` with that file runs, and `test:godot` does not run
+
 ### Requirement: The option --ui-all selects all specs
 
-`check-change.mjs run --ui --ui-all` SHALL select `all` for each changed package and each dependent that has `test:ui`. The option `--ui-only` SHALL plan only the build group and the UI parts.
+`check-change.mjs run --ui --ui-all` SHALL select `all` for each changed package and each dependent that has `test:ui`. Only `ui-sweep.mjs run` SHALL give this option. The option `--ui-only` SHALL plan only the build group and the UI parts.
 
-#### Scenario: --ui-all runs the full UI of a changed package
+#### Scenario: The sweep runs the full UI
 
-- **WHEN** a change touches only `nodejs/wishem/pixi-page/tests/reconnect.spec.ts` and the gate runner gives `--ui --ui-all`
-- **THEN** the run has the full `test:ui` part of `pixi-page`
+- **WHEN** `ui-sweep.mjs run` runs `check-change.mjs run --ui-only --ui-all`
+- **THEN** each given package gets the parts of its full `test:ui`
 
 ### Requirement: The receipt records the UI selection
 
-The receipt SHALL record the UI selection of the run in the field `ui`: package name to `all` or a list of spec files. `check-change.mjs verify --need ui` SHALL compute the selection again from the diff between the merge base and the commit of the receipt.
+The receipt SHALL record the UI selection of the run in the field `ui`: package name to a list of spec files, or `all` with `--ui-all`. A package with `none` SHALL NOT be in the field. `check-change.mjs verify --need ui` SHALL compute the selection again, with the same rule, from the diff between the merge base and the commit of the receipt.
 
 #### Scenario: The receipt holds the selection
 
@@ -118,7 +109,7 @@ The receipt SHALL record the UI selection of the run in the field `ui`: package 
 
 ### Requirement: The receipt check needs the parts of the selection
 
-For each package with a list, `verify --need ui` SHALL need passed UI parts that hold exactly the specs of the list with the expected commands, or the passed parts of `all`. For a package with `all`, it SHALL need the parts of `all`. A package with `none` needs no UI part. `review-gate.mjs` SHALL keep `--need build,typecheck,lint,test,ui`.
+For each package with a list, `verify --need ui` SHALL need passed UI parts that hold exactly the specs of the list with the expected commands, or the passed parts of the full `test:ui`. A package with `none` needs no UI part. `review-gate.mjs` SHALL keep `--need build,typecheck,lint,test,ui`.
 
 #### Scenario: A receipt of the selected specs is valid
 
@@ -134,3 +125,26 @@ For each package with a list, `verify --need ui` SHALL need passed UI parts that
 
 - **WHEN** the selection of `pixi-page` is a list and the receipt has a passed full `test:ui` part of `pixi-page`
 - **THEN** `verify --need ui` accepts the UI need of `pixi-page`
+
+### Requirement: CI runs the UI specs of the selection
+
+The job `ui-select` of `ci.yaml` SHALL compute the same selection with `ui-run.mjs matrix`. On a pull request, the diff starts at the base of the pull request. On a push to `main`, it starts at the newest earlier commit whose test jobs passed. Each job `ui-part` runs at most 7 spec files of one package. No job of `ci.yaml` SHALL run the full UI suite. When the base has no merge base with `HEAD`, the selection SHALL fail.
+
+#### Scenario: A pull request with one changed spec
+
+- **WHEN** a pull request changes only one spec of `pixi-page` in the UI folders
+- **THEN** one job `ui-part` runs that spec
+
+### Requirement: The check ui-tests passes for an empty selection
+
+The check `ui-tests` SHALL pass when the selection succeeded and each UI part passed, or no spec is selected. It SHALL fail when the selection did not succeed, or a UI part failed or was cancelled.
+
+#### Scenario: No selected spec
+
+- **WHEN** the selection holds no spec
+- **THEN** the job `ui-part` is skipped, and `ui-tests` passes
+
+#### Scenario: A failed part
+
+- **WHEN** one job `ui-part` fails
+- **THEN** `ui-tests` fails
