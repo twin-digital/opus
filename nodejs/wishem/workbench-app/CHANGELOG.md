@@ -1,5 +1,37 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.6.0
+
+### Minor Changes
+
+- aacfb41: A view of the page starts a run that costs money only from a click inside the view.
+- aacfb41: Add the list of the stages of an image asset with the controls of each row, the menu `Add step`, and the panel of the result with the size and the blank color.
+- aacfb41: The panel of a stage shows its name, its run, the view of its type or its setting rows, and its pictures with the output control. The style guide shows each state.
+- aacfb41: An image asset opens in its own tab, with its head, the list of its stages, and the panel of the selected stage.
+- aacfb41: The assets section has the menu `Add image` with `Add image from file...` and `New image asset...`. `New image asset...` makes a blank image asset with an optional size and opens its image tab.
+
+### Patch Changes
+
+- aacfb41: The import route takes the query `store=workbench` and keeps the bytes in the workbench byte storage too.
+- aacfb41: The designer guide describes the image tab, the menu `Add image`, the dialog `New image asset`, and the button `Keep the output`.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-image-pipeline@0.2.0
+  - @thrashplay/wishem-ui@0.4.0
+  - @thrashplay/wishem-agent@0.6.1
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-product-build@0.5.1
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-update@0.6.1
+  - @thrashplay/wishem-windows-export@0.1.1
+  - @thrashplay/wishem-workbench@0.2.5
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.5.1
 
 ### Patch Changes

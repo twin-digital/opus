@@ -1,5 +1,11 @@
 # @thrashplay/wishem-sample-product
 
+## 0.4.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+
 ## 0.4.0
 
 ### Minor Changes

@@ -1,5 +1,17 @@
 # @thrashplay/wishem-three-renderers
 
+## 0.2.5
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-sample-product@0.4.1
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.2.4
 
 ### Patch Changes

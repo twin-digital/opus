@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-windows-export",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The export of a Wishem game as a Windows application: a zip of the Electron release and a product build.",
   "type": "module",
   "exports": {

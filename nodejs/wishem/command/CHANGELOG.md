@@ -1,5 +1,15 @@
 # @thrashplay/wishem-command
 
+## 0.5.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-product-build@0.5.1
+  - @thrashplay/wishem-windows-export@0.1.1
+
 ## 0.5.0
 
 ### Minor Changes

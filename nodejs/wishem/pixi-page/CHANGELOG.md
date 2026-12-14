@@ -1,5 +1,11 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.6
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+
 ## 0.1.5
 
 ### Patch Changes
