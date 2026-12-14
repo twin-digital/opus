@@ -77,6 +77,10 @@ export interface ProductToolProps {
    */
   onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
   /**
+   * Opens the image tab of an asset of the product. With no value, the panel offers no image tab.
+   */
+  onEditImage?: (asset: Id) => void
+  /**
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
   makeId?: (prefix: IdPrefix) => string
@@ -95,7 +99,15 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 /**
  * Draws nothing when the port reads no part `product`.
  */
-export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeId }: ProductToolProps): ReactNode => {
+export const ProductTool = ({
+  port,
+  input,
+  stage,
+  onSelection,
+  onOpenType,
+  onEditImage,
+  makeId,
+}: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
@@ -278,6 +290,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         onSelectAsset={(id) => {
           setSelected({ kind: 'asset', id })
         }}
+        onEditImage={onEditImage}
         makeId={makeId}
         onCreated={setCreated}
         onOpenType={

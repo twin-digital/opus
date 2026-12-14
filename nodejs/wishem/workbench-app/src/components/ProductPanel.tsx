@@ -1,5 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { IMAGE_REQUIRES } from '@thrashplay/wishem-image-pipeline/definitions'
+import { meetsRequirement, type ReferenceScope as Scope } from '@thrashplay/wishem-core'
 import type {
+  Asset,
+  AssetFilesPart,
+  FieldDefinition,
   AddComponentPayload,
   AddEntityPayload,
   ByteEntry,
@@ -55,6 +60,35 @@ export type ProductChange =
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
 /**
+ * The options and the state of a field of a component, for a field that has them. `shown` is the value that the row of a
+ * `component-list` field shows.
+ */
+export const targetFieldOf = (
+  { model, scope, files }: { model: Model; scope: Scope; files?: AssetFilesByStore },
+  field: FieldDefinition,
+  value: FieldValue | undefined,
+  shown: FieldValue | undefined = value,
+): TargetField | undefined => {
+  const modelFiles: AssetFilesPart | undefined = files?.[scope[0]?.store ?? '']
+  return (
+    field.type === 'component' ? componentFieldView(scope, field, value, files)
+    : field.type === 'component-list' ? { items: componentListView(scope, field, shown, files) }
+    : field.type === 'asset' ? assetFieldView(model, field, value, modelFiles)
+    : field.type === 'asset-list' || field.type === 'image-list' ? assetListView(model, field, modelFiles)
+    : undefined
+  )
+}
+
+/**
+ * True for an asset with a component that holds a picture, as the pipeline of an image takes it.
+ */
+const isImageAsset = (asset: Asset, definitions: Model['definitions']): boolean =>
+  asset.components.some((component) => {
+    const definition = definitions.find(({ id }) => id === component.type)
+    return definition !== undefined && meetsRequirement(definition, IMAGE_REQUIRES).ok
+  })
+
+/**
  * The model that the panel shows: the product, or the workbench.
  */
 export type PanelModel = 'product' | 'workbench'
@@ -100,6 +134,11 @@ export interface ProductPanelProps {
    */
   selectedAsset?: Id
   onSelectAsset?: (id: Id) => void
+  /**
+   * With a value and the source `product`, an image asset has the button `Edit image`, and a double click on it calls
+   * this.
+   */
+  onEditImage?: (asset: Id) => void
   /**
    * The byte entry of the picture of the selected asset.
    */
@@ -173,6 +212,7 @@ export const ProductPanel = ({
   onSelect,
   selectedAsset,
   onSelectAsset,
+  onEditImage,
   assetEntry,
   onChange,
   onClear,
@@ -225,17 +265,15 @@ export const ProductPanel = ({
               enabled: component.enabled,
               values: component.fields,
               targetFields: Object.fromEntries(
-                definition.fields.flatMap((field): [Id, TargetField][] =>
-                  field.type === 'component' ?
-                    [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
-                  : field.type === 'component-list' ?
-                    [[field.id, { items: componentListView(scope, field, shownValue(component, field.id), files) }]]
-                  : field.type === 'asset' ?
-                    [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
-                  : field.type === 'asset-list' || field.type === 'image-list' ?
-                    [[field.id, assetListView(model, field, modelFiles)]]
-                  : [],
-                ),
+                definition.fields.flatMap((field): [Id, TargetField][] => {
+                  const target = targetFieldOf(
+                    { model, scope, files },
+                    field,
+                    component.fields[field.id],
+                    shownValue(component, field.id),
+                  )
+                  return target ? [[field.id, target]] : []
+                }),
               ),
             },
           ]
@@ -255,6 +293,15 @@ export const ProductPanel = ({
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
   const hash = asset && assetImageHash(asset, model.definitions)
+  const editImage =
+    source === 'product' && onEditImage ?
+      (id: Id) => {
+        const found = model.assets.find((candidate) => candidate.id === id)
+        if (found && isImageAsset(found, model.definitions)) {
+          onEditImage(id)
+        }
+      }
+    : undefined
 
   const store = scope[0]?.store ?? 'product'
   if (check && check.entity !== entity?.id) {
@@ -462,6 +509,7 @@ export const ProductPanel = ({
             controls={<ImportControls {...imports} />}
             selected={asset?.id}
             onSelect={onSelectAsset}
+            onOpen={editImage}
           />
         </section>
       </div>
@@ -475,6 +523,13 @@ export const ProductPanel = ({
             entry: assetEntry,
             uses: assetUses(model).get(asset.id) ?? 0,
           }
+        }
+        onEditImage={
+          editImage && asset && isImageAsset(asset, model.definitions) ?
+            () => {
+              editImage(asset.id)
+            }
+          : undefined
         }
         fault={fault && { component: fault.component, text: fault.text }}
         waits={Object.fromEntries(

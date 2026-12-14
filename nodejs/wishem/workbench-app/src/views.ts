@@ -1,12 +1,10 @@
 import { collectViews } from '@thrashplay/wishem-renderer-react'
 
-/*
- * The package of the image pipeline is `image-pipeline` in the repository and `wishem-image-pipeline` in a workbench
- * archive. A pattern of the other layout matches no file.
- */
-
 /**
  * The text of each code file of the stages folder of the image pipeline, by its name, for `stageTypesOf`.
+ *
+ * The package is `image-pipeline` in the repository and `wishem-image-pipeline` in a workbench archive. A pattern of the
+ * other layout matches no file.
  */
 export const stageFiles: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(

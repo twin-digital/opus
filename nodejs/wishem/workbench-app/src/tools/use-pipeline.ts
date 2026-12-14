@@ -24,21 +24,29 @@ const usePagePort = (): PortReader => use(PagePartsContext) ?? NO_PORT
 /**
  * The stage types that the workbench process has: those of Wishem, then those of the scripts of the part `code`.
  */
+export const stageTypesOfParts = (
+  code: Readonly<Record<string, string>> | undefined,
+  definitions: Model['definitions'] = [],
+): readonly StageType[] => {
+  const files = Object.fromEntries(
+    Object.entries(code ?? {}).flatMap(([path, text]) =>
+      path.startsWith(SCRIPTS_PREFIX) ? [[path.slice(SCRIPTS_PREFIX.length), text]] : [],
+    ),
+  )
+  return [
+    ...stageTypesOf(stageFiles, definitions, true),
+    ...stageTypesOf(files, definitions, false).filter(({ componentType }) => !BUILT_IN_IDS.has(componentType)),
+  ]
+}
+
+/**
+ * `stageTypesOfParts` of the parts of the page.
+ */
 export const useStageTypes = (): readonly StageType[] => {
   const port = usePagePort()
   const code = usePart(port, CODE_PART) as Readonly<Record<string, string>> | undefined
   const definitions = (usePart(port, 'store') as Model | undefined)?.definitions
-  return useMemo(() => {
-    const files = Object.fromEntries(
-      Object.entries(code ?? {}).flatMap(([path, text]) =>
-        path.startsWith(SCRIPTS_PREFIX) ? [[path.slice(SCRIPTS_PREFIX.length), text]] : [],
-      ),
-    )
-    return [
-      ...stageTypesOf(stageFiles, definitions ?? [], true),
-      ...stageTypesOf(files, definitions ?? [], false).filter(({ componentType }) => !BUILT_IN_IDS.has(componentType)),
-    ]
-  }, [code, definitions])
+  return useMemo(() => stageTypesOfParts(code, definitions), [code, definitions])
 }
 
 /**

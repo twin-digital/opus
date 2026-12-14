@@ -16,12 +16,15 @@ import { PagePartsContext } from './tools/page-parts.js'
 import { SEEN_TOOLS_KEY } from './seen-tools.js'
 import { createViewFailures } from './view-failures.js'
 import { guardViews } from './view-guard.js'
+import { useRender } from './test/render.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
 import { stubSecrets } from './test/fake-secrets.js'
 import { flush } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
+import { imagePage, stubStorage } from './test/image-drive.js'
+import { assets, HERO, HERO_HASH, imageParts, imagePort, productModel, SHIP, stageId } from './test/image-page.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -1694,5 +1697,193 @@ describe('Page and the parts context', () => {
       root.unmount()
     })
     container.remove()
+  })
+})
+
+describe('the image tabs of the page', () => {
+  const screen = useRender()
+  const page = imagePage(() => screen.container)
+  const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
+  const none: PageProps['productViews'] = { views: new Map(), problems: [], loadFailed: new Set() }
+
+  beforeEach(() => {
+    stubStorage()
+    sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  const draw = (port = imagePort()) => {
+    screen.draw(
+      <Page
+        port={port}
+        input={{ submit }}
+        views={collectAppViews()}
+        builtInTypes={new Set(collectAppViews().keys())}
+        productViews={none}
+      />,
+    )
+    return port
+  }
+  const record = () =>
+    JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as {
+      tab?: string
+      images?: { asset: string; stage?: string }[]
+    }
+  const without = (port: ReturnType<typeof imagePort>, ...left: (typeof assets)['hero'][]) => {
+    act(() => {
+      port.set(imageParts({ product: productModel(...left) }))
+    })
+  }
+
+  it('gives no tool tab and no app bar view to a pipeline entity', () => {
+    draw()
+    expect(page.tabNames()).toEqual(['Game', 'Packages', 'Settings'])
+    expect(screen.container.textContent).not.toContain('Choose a file...')
+  })
+
+  it('opens the tab of an asset from Edit image, selects it, and gives it the focus', async () => {
+    draw()
+    await page.edit(HERO)
+    expect(page.tabNames()).toEqual(['Game', 'hero', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('hero')
+    expect(document.activeElement).toBe(page.tab('hero'))
+    expect(page.rows().map((row) => row.textContent.slice(0, 4))).toEqual(['File', 'Flip', 'Resu'])
+    expect(page.panel().querySelector('h2')?.textContent).toBe('hero')
+    expect(page.panel().querySelector('img')?.getAttribute('src')).toBe(`/bytes/${HERO_HASH}`)
+  })
+
+  it('opens the tab of an asset from a double click in Game', async () => {
+    draw()
+    act(() => {
+      page.asset(SHIP)?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    await act(() => Promise.resolve())
+    expect(page.selectedTab()).toBe('ship')
+    expect(document.activeElement).toBe(page.tab('ship'))
+  })
+
+  it('has one tab for each asset, in the order in which they were opened', async () => {
+    draw()
+    await page.edit(SHIP)
+    await page.edit(HERO)
+    await page.edit(SHIP)
+    expect(page.tabNames()).toEqual(['Game', 'ship', 'hero', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('ship')
+  })
+
+  it('closes a tab with its button, and the tab at its place is selected and has the focus', async () => {
+    draw()
+    await page.edit(SHIP)
+    await page.edit(HERO)
+    await page.click(page.tab('ship'))
+    await page.click(page.button('Close ship'))
+    expect(page.tabNames()).toEqual(['Game', 'hero', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('hero')
+    expect(document.activeElement).toBe(page.tab('hero'))
+    expect(record().images).toEqual([{ asset: HERO }])
+  })
+
+  it('closes the last image tab with Delete, and the tab at its place has the focus', async () => {
+    draw()
+    await page.edit(HERO)
+    act(() => {
+      page.tab('hero')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+    })
+    expect(page.tabNames()).toEqual(['Game', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('Packages')
+    expect(document.activeElement).toBe(page.tab('Packages'))
+    expect(record().images).toBeUndefined()
+  })
+
+  it('closes the tab of an asset that leaves the model, and selects Game', async () => {
+    const port = draw()
+    await page.edit(SHIP)
+    await page.edit(HERO)
+    without(port, assets.ship)
+    expect(page.tabNames()).toEqual(['Game', 'ship', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('Game')
+    expect(record()).toMatchObject({ tab: 'game', images: [{ asset: SHIP }] })
+    without(port, assets.ship, assets.hero)
+    expect(page.tabNames()).toEqual(['Game', 'ship', 'Packages', 'Settings'])
+  })
+
+  it('keeps the selection when another open asset leaves the model', async () => {
+    const port = draw()
+    await page.edit(SHIP)
+    await page.edit(HERO)
+    without(port, assets.hero)
+    expect(page.selectedTab()).toBe('hero')
+    expect(record().images).toEqual([{ asset: HERO }])
+  })
+
+  it('keeps the open tabs, the selected tab, and the selected stage over a reload', async () => {
+    draw()
+    await page.edit(SHIP)
+    await page.edit(HERO)
+    await page.click(page.rows()[0])
+    expect(record()).toMatchObject({ tab: HERO, images: [{ asset: SHIP }, { asset: HERO, stage: stageId('file') }] })
+    screen.draw(null)
+    draw()
+    expect(page.tabNames()).toEqual(['Game', 'ship', 'hero', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('hero')
+    expect(page.selectedRow()).toContain('File')
+  })
+
+  it('gives no tab to an asset of the record that the model does not have', () => {
+    localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({ version: 1, tab: 'a_gone', images: [{ asset: 'a_gone' }, { asset: HERO }] }),
+    )
+    draw()
+    expect(page.tabNames()).toEqual(['Game', 'hero', 'Packages', 'Settings'])
+    expect(page.selectedTab()).toBe('Game')
+    expect(record().images).toEqual([{ asset: HERO }])
+  })
+
+  it('keeps the record until the product has a model', () => {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, tab: HERO, images: [{ asset: HERO }] }))
+    const port = draw(Object.assign(fakeStagePort({}), { bytesUrl: (hash: string) => `/bytes/${hash}` }))
+    expect(record()).toEqual({ version: 1, tab: HERO, images: [{ asset: HERO }] })
+    act(() => {
+      port.set(imageParts())
+    })
+    expect(page.selectedTab()).toBe('hero')
+  })
+
+  it('lists the image tabs that do not fit in the menu More, and keeps the selected one', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const list = names.map((name) => ({
+      id: `a_${name}`,
+      enabled: true,
+      components: [{ ...assets.ship.components[0], id: `c_${name}`, fields: { fld_name: name } }],
+    }))
+    localStorage.setItem(
+      LAYOUT_KEY,
+      JSON.stringify({ version: 1, tab: 'a_h', images: list.map(({ id }) => ({ asset: id })) }),
+    )
+    // Each tab is 100 pixels wide, the button `More` 50, and the column 520.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const width =
+        this.tagName !== 'BUTTON' ? 520
+        : this.textContent === 'More' ? 50
+        : 100
+      return DOMRect.fromRect({ width, height: 20 })
+    })
+    draw(imagePort({ product: productModel(...list) }))
+    expect(page.tabNames()).toEqual(['Game', 'h', 'Packages', 'Settings'])
+    const more = page.button('More')
+    await act(async () => {
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        more?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+      }
+      await Promise.resolve()
+    })
+    expect(Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent)).toEqual(
+      names.slice(0, -1),
+    )
   })
 })

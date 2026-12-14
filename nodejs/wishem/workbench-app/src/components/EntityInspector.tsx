@@ -125,6 +125,10 @@ export interface EntityInspectorProps {
    */
   asset?: AssetHeaderProps
   /**
+   * With a value, the inspector shows the button `Edit image` below the header of the asset.
+   */
+  onEditImage?: () => void
+  /**
    * The live values of each component, by component ID. With a value, the inspector is in the run mode.
    */
   live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
@@ -326,6 +330,7 @@ export const EntityInspector = ({
   onOpenType,
   bytesUrl,
   asset,
+  onEditImage,
   live,
   run,
   onKeepLive,
@@ -361,6 +366,11 @@ export const EntityInspector = ({
       </div>
       {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
+      {asset && onEditImage && (
+        <div className='px-4 py-1'>
+          <Button onClick={onEditImage}>Edit image</Button>
+        </div>
+      )}
       {asset && <PixelView hash={asset.hash} bytesUrl={asset.bytesUrl} entry={asset.entry} />}
       <EnabledBox
         name={asset ? 'Asset enabled' : 'Entity enabled'}

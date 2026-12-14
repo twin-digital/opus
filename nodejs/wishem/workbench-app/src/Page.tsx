@@ -1,7 +1,7 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { PROBLEMS_ID, type Id, type Model } from '@thrashplay/wishem-core'
+import { PRODUCT_ASSET_FILES_ID, PROBLEMS_ID, readAssetFilesPart, type Id, type Model } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
@@ -12,6 +12,8 @@ import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
+import { ImageTabTool } from './tools/ImageTabTool.js'
+import { paidViews } from './tools/paid-views.js'
 import { PackagesTool } from './tools/PackagesTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
@@ -35,7 +37,9 @@ import {
   GAME_TAB,
   PACKAGES_TAB,
   SETTINGS_TAB,
+  tabItems,
   workbenchTabs,
+  type ImageTab,
   type ToolTab,
   type WorkbenchTabs,
 } from './workbench-tabs.js'
@@ -85,18 +89,26 @@ interface BelowProps {
   onSelection: (selection: readonly string[]) => void
   open: OpenType | undefined
   onOpen: (open: OpenType | undefined) => void
+  onEditImage: (asset: Id) => void
 }
 
 /**
  * The product panel when the port reads a part `product`, and the zero state when it does not. An open component
  * type panel shows after the product panel, which stays mounted and hidden.
  */
-const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: BelowProps) =>
+const Below = ({ port, input, stage, selection, onSelection, open, onOpen, onEditImage }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
   : <>
       <div hidden={open !== undefined}>
-        <ProductTool port={port} input={input} stage={stage} onSelection={onSelection} onOpenType={onOpen} />
+        <ProductTool
+          port={port}
+          input={input}
+          stage={stage}
+          onSelection={onSelection}
+          onOpenType={onOpen}
+          onEditImage={onEditImage}
+        />
       </div>
       {open && (
         <ComponentTypeTool
@@ -121,6 +133,8 @@ const HANDLE_WIDTH = 8
 interface ContentProps extends Omit<BelowProps, 'stage'> {
   views: ViewTable
   tools: readonly ToolTab[]
+  images: readonly ImageTab[]
+  onCloseImage: (asset: Id) => void
   /**
    * The id of the selected tab of the left column.
    */
@@ -165,12 +179,15 @@ const Content = ({
   input,
   views,
   tools,
+  images,
+  onCloseImage,
   tab,
   productViews,
   selection,
   onSelection,
   open,
   onOpen,
+  onEditImage,
   layout,
   onLayout,
 }: ContentProps) => {
@@ -184,12 +201,7 @@ const Content = ({
   const widthRange = { min: clampPanelWidth(0, mainWidth), max: clampPanelWidth(Infinity, mainWidth) }
   const panelValue = clampPanelWidth(layout.panelWidth ?? mainWidth - RUN_AREA_DEFAULT - HANDLE_WIDTH, mainWidth)
   const setWidth = hasRun && wide && !larger && layout.panelWidth !== undefined
-  const items = [
-    { id: GAME_TAB, label: 'Game', keep: true },
-    ...tools,
-    { id: PACKAGES_TAB, label: 'Packages', keep: true },
-    { id: SETTINGS_TAB, label: 'Settings', keep: true },
-  ]
+  const items = tabItems(tools, images, onCloseImage)
   const panels = {
     [GAME_TAB]: (
       <Below
@@ -200,7 +212,27 @@ const Content = ({
         onSelection={onSelection}
         open={open}
         onOpen={onOpen}
+        onEditImage={onEditImage}
       />
+    ),
+    ...Object.fromEntries(
+      images.map(({ id }) => [
+        id,
+        <ImageTabTool
+          key={id}
+          port={port}
+          input={input}
+          views={views}
+          asset={id}
+          stage={layout.images?.find((image) => image.asset === id)?.stage}
+          onStage={(stage) => {
+            onLayout({
+              images: layout.images?.map((image) => (image.asset === id ? { asset: id, stage } : image)),
+            })
+          }}
+          fill={wide}
+        />,
+      ]),
     ),
     ...Object.fromEntries(
       tools.map(({ id }) => [
@@ -468,6 +500,7 @@ const NO_TABS: WorkbenchTabs = { bar: [], tools: [], images: [] }
 const useSelectedTab = (
   model: Model | undefined,
   tools: readonly ToolTab[],
+  images: readonly ImageTab[],
   stored: string | undefined,
   onTab: (tab: string) => void,
 ): string => {
@@ -492,7 +525,7 @@ const useSelectedTab = (
     }
   }, [model, tools, stored, onTab])
 
-  const exists = [GAME_TAB, PACKAGES_TAB, SETTINGS_TAB, ...tools.map(({ id }) => id)]
+  const exists = [GAME_TAB, PACKAGES_TAB, SETTINGS_TAB, ...[...tools, ...images].map(({ id }) => id)]
   return stored !== undefined && exists.includes(stored) ? stored : GAME_TAB
 }
 
@@ -503,17 +536,57 @@ const useSelectedTab = (
 export const Page = ({ port, input, views, builtInTypes, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
   const model = usePart(port ?? NO_PORT, 'store') as Model | undefined
-  const { bar, tools } = useMemo(
-    () => (model ? workbenchTabs(views, model, builtInTypes) : NO_TABS),
-    [views, model, builtInTypes],
+  const product = usePart(port ?? NO_PORT, 'product') as Model | undefined
+  const productPaths = usePart(port ?? NO_PORT, PRODUCT_ASSET_FILES_ID)
+  const opened = layout.images
+  const { bar, tools, images } = useMemo(
+    () =>
+      model ?
+        workbenchTabs(views, model, builtInTypes, {
+          images: opened ?? [],
+          product,
+          files: readAssetFilesPart(productPaths),
+        })
+      : NO_TABS,
+    [views, model, builtInTypes, opened, product, productPaths],
   )
+  // Each view gets the money check of `paidSend`.
+  const checked = useMemo(() => (port ? paidViews(views, port) : views), [views, port])
   const onTab = useCallback(
     (tab: string) => {
       setLayout({ tab })
     },
     [setLayout],
   )
-  const tab = useSelectedTab(model, tools, layout.tab, onTab)
+  const tab = useSelectedTab(model, tools, images, layout.tab, onTab)
+
+  // The tab of an asset that leaves the model closes.
+  useEffect(() => {
+    const assets = new Set(product?.assets.map(({ id }) => id))
+    const gone = product ? (opened ?? []).filter(({ asset }) => !assets.has(asset)) : []
+    if (gone.length > 0) {
+      setLayout({
+        images: opened?.filter((image) => !gone.includes(image)),
+        ...(gone.some(({ asset }) => asset === layout.tab) && { tab: GAME_TAB }),
+      })
+    }
+  }, [product, opened, layout.tab, setLayout])
+
+  const focusImage = useRef<Id>(undefined)
+  const onEditImage = useCallback(
+    (asset: Id) => {
+      focusImage.current = asset
+      const list = opened ?? []
+      setLayout({
+        tab: asset,
+        images: list.some((image) => image.asset === asset) ? list : [...list, { asset }],
+      })
+    },
+    [opened, setLayout],
+  )
+  const onCloseImage = (asset: Id) => {
+    setLayout({ images: opened?.filter((image) => image.asset !== asset) })
+  }
 
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
@@ -535,6 +608,16 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     }
   }, [open])
 
+  // After `Edit image`, the focus goes to the new tab.
+  useEffect(() => {
+    if (focusImage.current !== undefined && focusImage.current === tab) {
+      focusImage.current = undefined
+      root.current
+        ?.querySelector<HTMLElement>('[role="tablist"][aria-label="Workbench"] [aria-selected="true"]')
+        ?.focus()
+    }
+  }, [tab, images])
+
   const onOpen = (next: OpenType | undefined) => {
     if (next === undefined) {
       closed.current = open && { component: open.component, origin: open.origin }
@@ -547,7 +630,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
         // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
         <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
           <PagePartsContext value={port}>
-            <Renderer port={port} input={input} views={views} entities={bar} />
+            <Renderer port={port} input={input} views={checked} entities={bar} />
           </PagePartsContext>
         </div>
       )}
@@ -557,8 +640,11 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
         <Content
           port={port}
           input={input}
-          views={views}
+          views={checked}
           tools={tools}
+          images={images}
+          onCloseImage={onCloseImage}
+          onEditImage={onEditImage}
           tab={tab}
           productViews={productViews}
           selection={selection}
