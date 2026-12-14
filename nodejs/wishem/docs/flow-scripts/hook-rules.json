@@ -1,0 +1,37 @@
+[
+  {
+    "id": "resume",
+    "event": "SessionStart",
+    "match": "startup|clear|compact|resume",
+    "script": "state:resume-hook.mjs",
+    "timeout": 10
+  },
+  {
+    "id": "no-subagent-compact",
+    "event": "PreCompact",
+    "match": "auto",
+    "script": "state:no-subagent-compact.mjs",
+    "timeout": 10
+  },
+  { "id": "dispatch", "event": "PreToolUse", "match": "Agent", "script": "flow:flow-hook.mjs", "timeout": 10 },
+  {
+    "id": "control-write",
+    "event": "PreToolUse",
+    "match": "Edit|Write|MultiEdit|NotebookEdit",
+    "script": "flow:flow-hook.mjs",
+    "timeout": 10
+  },
+  { "id": "bash-rules", "event": "PreToolUse", "match": "Bash", "script": "flow:bash-hook.mjs", "timeout": 10 },
+  {
+    "id": "container-kill",
+    "event": "PreToolUse",
+    "match": "Bash",
+    "script": "state:tools/container-kill-hook.mjs",
+    "timeout": 10
+  },
+  { "id": "dispatched", "event": "PostToolUse", "match": "Agent", "script": "flow:flow-hook.mjs", "timeout": 10 },
+  { "id": "returned", "event": "SubagentStop", "script": "flow:subagent-stop-hook.mjs", "timeout": 10 },
+  { "id": "reap", "event": "SubagentStop", "script": "state:subagent-reap-hook.mjs", "timeout": 10 },
+  { "id": "slots", "event": "Stop", "script": "flow:lead-slot-hook.mjs", "timeout": 10 },
+  { "id": "clock", "event": "UserPromptSubmit", "script": "state:clock-hook.mjs", "timeout": 5 }
+]
