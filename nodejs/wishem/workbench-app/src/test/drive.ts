@@ -17,6 +17,17 @@ export const keyDown = (element: Element, key: string) => {
   })
 }
 
+/**
+ * Moves the focus to the body, also from a disabled control, which `blur()` does not do in jsdom.
+ */
+export const loseFocus = () => {
+  const other = document.body.appendChild(document.createElement('button'))
+  act(() => {
+    other.focus()
+    other.remove()
+  })
+}
+
 export const typeInto = (input: HTMLInputElement, value: string) => {
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)

@@ -143,7 +143,7 @@ export const StageList = ({ pipeline, state, selected, onSelect, run, disabled }
         <div
           role='listbox'
           aria-label='Stages'
-          style={{ gridRow: `1 / span ${2 * rows.length}` }}
+          style={{ gridRow: `1 / span ${3 * rows.length}` }}
           className='col-start-1 grid grid-rows-subgrid'
         >
           {rows.map(({ id, ...row }, index) => (

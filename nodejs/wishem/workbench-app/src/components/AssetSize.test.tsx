@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
-import { heldRun, keyDown, typeInto } from '../test/drive.js'
+import { heldRun, keyDown, loseFocus, typeInto } from '../test/drive.js'
 import { AssetSize, type AssetSizeProps } from './AssetSize.js'
 
 describe('AssetSize', () => {
@@ -101,7 +101,8 @@ describe('AssetSize', () => {
     await commit('8', '8')
     expect([field('Width').disabled, field('Height').disabled]).toEqual([true, true])
     expect(screen.container.textContent).toContain('Saving')
-    ;(document.activeElement as HTMLElement).blur()
+    loseFocus()
+    expect(document.activeElement).toBe(document.body)
     await held.end('The size is refused.')
     expect([field('Width').disabled, field('Height').disabled]).toEqual([false, false])
     expect(document.activeElement).toBe(field('Height'))

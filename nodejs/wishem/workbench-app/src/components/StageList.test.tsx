@@ -3,7 +3,7 @@ import { actions, type PipelineState, type Plan } from '@thrashplay/wishem-image
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
-import { heldRun, keyDown, pressAndSettle } from '../test/drive.js'
+import { heldRun, keyDown, loseFocus, pressAndSettle } from '../test/drive.js'
 import { ASSET, pictures, RESULT, stage, stateOf, viewOfState } from '../test/pipeline.js'
 import { StageList, type StageListProps } from './StageList.js'
 
@@ -176,7 +176,8 @@ describe('StageList', () => {
     })
     await pressAndSettle(box('Flip'))
     expect(box('Flip').disabled).toBe(true)
-    ;(document.activeElement as HTMLElement).blur()
+    loseFocus()
+    expect(document.activeElement).toBe(document.body)
     await held.end()
     expect(box('Flip').disabled).toBe(false)
     expect(document.activeElement).toBe(box('Flip'))
@@ -231,6 +232,7 @@ describe('StageList', () => {
   it('keeps the focus on the same button of the moved row', async () => {
     draw(three)
     await pressMove('Move Blur up')
+    loseFocus()
     draw(stateOf({ stages: [file, blur, flip] }))
     expect(names()).toEqual(['File', 'Blur', 'Flip', 'Result'])
     expect(document.activeElement).toBe(button('Move Blur up'))

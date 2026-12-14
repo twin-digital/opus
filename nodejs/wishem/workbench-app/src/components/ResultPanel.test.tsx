@@ -3,7 +3,7 @@ import { actions, type PipelineState, type Plan } from '@thrashplay/wishem-image
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
-import { heldRun, keyDown, pressAndSettle, typeInto } from '../test/drive.js'
+import { heldRun, keyDown, loseFocus, pressAndSettle, typeInto } from '../test/drive.js'
 import { ASSET, hashOf, pictures, RESULT, stateOf, viewOfState } from '../test/pipeline.js'
 import { ResultPanel, type ResultPanelProps } from './ResultPanel.js'
 
@@ -182,6 +182,21 @@ describe('ResultPanel', () => {
     draw(stateOf())
     await enter('Blank color', '#00ff00')
     expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe('Not saved. Refused.')
+  })
+
+  it('disables the color while its plan runs, and gives it the focus again', async () => {
+    const held = heldRun()
+    draw(stateOf(), { run: held.run })
+    act(() => {
+      field('Blank color').focus()
+    })
+    await enter('Blank color', '#00ff00')
+    expect(field('Blank color').disabled).toBe(true)
+    loseFocus()
+    expect(document.activeElement).toBe(document.body)
+    await held.end()
+    expect(field('Blank color').disabled).toBe(false)
+    expect(document.activeElement).toBe(field('Blank color'))
   })
 
   it('disables each control with no input port', () => {

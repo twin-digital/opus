@@ -60,6 +60,12 @@ describe('StageRow', () => {
     expect([option().getAttribute('aria-selected'), option().tabIndex]).toEqual(['true', 0])
   })
 
+  it('takes three grid lines: the name, the count, and the line of an alert', () => {
+    draw({ index: 1 })
+    expect(option().style.gridRow).toBe('4 / span 3')
+    expect(option().classList).toContain('grid-rows-subgrid')
+  })
+
   it('tells a click', async () => {
     const onSelect = vi.fn()
     draw({ onSelect })
@@ -120,6 +126,18 @@ describe('StageRowControls', () => {
     for (const name of ['Move Flip up', 'Move Flip down', 'Remove Flip']) {
       expect(button(name).disabled).toBe(true)
     }
+  })
+
+  it('shows the problem of a refusal in a grid line below the line of the count and the buttons', async () => {
+    draw({ onRemove: () => Promise.resolve('No.') })
+    await pressAndSettle(button('Remove Flip'))
+    const controls = screen.container.querySelector('[data-stage-controls]') as HTMLElement
+    const [buttons, problem] = Array.from(controls.children)
+    expect(controls.style.gridRow).toBe('5 / span 2')
+    expect(controls.classList).toContain('grid-rows-subgrid')
+    expect(buttons.contains(button('Remove Flip'))).toBe(true)
+    expect(buttons.querySelector('[role="alert"]')).toBeNull()
+    expect(problem.textContent).toBe('Not saved. No.')
   })
 
   it('tells each change', async () => {

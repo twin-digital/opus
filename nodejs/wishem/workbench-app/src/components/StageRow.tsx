@@ -51,7 +51,7 @@ export interface StageRowProps {
   badge: RowBadge | undefined
   selected: boolean
   /**
-   * The position of the row. The row takes the two grid lines from `2 * index + 1`.
+   * The position of the row. The row takes the three grid lines from `3 * index + 1`.
    */
   index: number
   onSelect: () => void
@@ -68,8 +68,8 @@ export const StageRow = ({ name, typeLabel, count, badge, selected, index, onSel
     tabIndex={selected ? 0 : -1}
     onClick={onSelect}
     onKeyDown={onKeyDown}
-    style={{ gridRow: `${2 * index + 1} / span 2` }}
-    className={`row-span-2 grid cursor-pointer grid-rows-subgrid border-s-2 px-3 py-2 hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${selected ? 'border-accent' : 'border-transparent'}`}
+    style={{ gridRow: `${3 * index + 1} / span 3` }}
+    className={`row-span-3 grid cursor-pointer grid-rows-subgrid border-s-2 px-3 py-2 hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${selected ? 'border-accent' : 'border-transparent'}`}
   >
     <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
       <span data-row-name className={`text-ui break-words ${selected ? 'text-accent-text' : 'text-fg'}`}>
@@ -99,7 +99,7 @@ export interface StageRowControlsProps {
   first: boolean
   last: boolean
   /**
-   * The position of the row. The controls take the grid line `2 * index + 2`.
+   * The position of the row. The buttons take the grid line `3 * index + 2`, and the alert takes the line after it.
    */
   index: number
   /**
@@ -147,50 +147,55 @@ export const StageRowControls = ({
   return (
     <div
       data-stage-controls={stage}
-      style={{ gridRow: 2 * index + 2 }}
-      className='pointer-events-none relative col-start-1 flex min-w-0 flex-wrap items-center justify-end gap-1 px-3 pb-2 *:pointer-events-auto'
+      style={{ gridRow: `${3 * index + 2} / span 2` }}
+      className='pointer-events-none relative col-start-1 row-span-2 grid min-w-0 grid-rows-subgrid px-3 pb-2'
     >
-      <Checkbox
-        ref={box}
-        checked={enabled}
-        disabled={disabled || flag.pending}
-        onChange={() => {
-          refocus.current = document.activeElement === box.current
-          flag.run()
-        }}
-      >
-        <span className='sr-only'>{name} on</span>
-      </Checkbox>
-      <Button
-        variant='quiet'
-        data-move='up'
-        accessibleName={`Move ${name} up`}
-        disabled={disabled || first || up.pending}
-        focusableWhenDisabled={up.pending}
-        onClick={up.run}
-      >
-        ↑
-      </Button>
-      <Button
-        variant='quiet'
-        data-move='down'
-        accessibleName={`Move ${name} down`}
-        disabled={disabled || last || down.pending}
-        focusableWhenDisabled={down.pending}
-        onClick={down.run}
-      >
-        ↓
-      </Button>
-      <Button
-        variant='quiet'
-        accessibleName={`Remove ${name}`}
-        disabled={disabled || removal.pending}
-        focusableWhenDisabled={removal.pending}
-        onClick={removal.run}
-      >
-        ✕
-      </Button>
-      <PlanProblem text={flag.error ?? up.error ?? down.error ?? removal.error} />
+      <div className='flex min-w-0 flex-wrap items-center justify-end gap-1 *:pointer-events-auto'>
+        <Checkbox
+          ref={box}
+          checked={enabled}
+          disabled={disabled || flag.pending}
+          onChange={() => {
+            refocus.current = document.activeElement === box.current
+            flag.run()
+          }}
+        >
+          <span className='sr-only'>{name} on</span>
+        </Checkbox>
+        <Button
+          variant='quiet'
+          data-move='up'
+          accessibleName={`Move ${name} up`}
+          disabled={disabled || first || up.pending}
+          focusableWhenDisabled={up.pending}
+          onClick={up.run}
+        >
+          ↑
+        </Button>
+        <Button
+          variant='quiet'
+          data-move='down'
+          accessibleName={`Move ${name} down`}
+          disabled={disabled || last || down.pending}
+          focusableWhenDisabled={down.pending}
+          onClick={down.run}
+        >
+          ↓
+        </Button>
+        <Button
+          variant='quiet'
+          accessibleName={`Remove ${name}`}
+          disabled={disabled || removal.pending}
+          focusableWhenDisabled={removal.pending}
+          onClick={removal.run}
+        >
+          ✕
+        </Button>
+      </div>
+      {/* Its own grid line: the count stays at the height of the buttons. */}
+      <div className='min-w-0 *:pointer-events-auto'>
+        <PlanProblem text={flag.error ?? up.error ?? down.error ?? removal.error} />
+      </div>
     </div>
   )
 }
