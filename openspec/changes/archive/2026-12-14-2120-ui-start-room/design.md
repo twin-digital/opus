@@ -105,7 +105,7 @@ The due text in `flow/concierge.md` "The due item ui-sweep" becomes: `Run node "
 - `autonomous-flow.md` "The measure of memory": add that the Docker host has its own measure, `mem_pct` of `docker-host.csv`, for UI starts only.
 - `autonomous-flow.md` "The UI sweep" items **The start** (exit code 75: no `due.mjs done`) and **The slot** (`ui-room.mjs` counts the containers of the sweep).
 - `flow/limits.md` line 5: the owner set 4 UI runs on 2026-12-11 at 14:58 UTC; `ui-room.mjs` applies `caps.uiRuns` and `stops.dockerMemPct`. `flow/sublead.md` line 52 has the same old sentence: change 3 and 07:11 to 4 and 14:58.
-- `flow/concierge.md` line 85: `ui-room.mjs` reads `caps.uiRuns` and `stops.dockerMemPct`; no script reads `pace`. The due text of D4.
+- `flow/concierge.md` line 85: `ui-room.mjs` reads `caps.uiRuns` and `stops.dockerMemPct`; the sentences on `pace-check.mjs` and `lead-slot-hook.mjs` stay. The due text of D4.
 - `flow/scripts.md`: a new section `ui-room.mjs` (usage, the lines, the exit codes, the inputs). The section says that a missing or old row stops each UI start (40 refusals or the end of the run time) and that the sampler `tools/docker-host-log.mjs` must run. No document of the repository gives its start command (the tool is in the state folder, outside the repository). The section names the start command of the header comment of that tool: `nohup node <state>/tools/docker-host-log.mjs >> <state>/docker-host-log.log 2>&1 &`, run by the lead agent before "The scripts"; in "check-change.mjs" the room wait of UI parts; in "ui-sweep.mjs" the exit code 75 of `start`.
 
 ## Interfaces
