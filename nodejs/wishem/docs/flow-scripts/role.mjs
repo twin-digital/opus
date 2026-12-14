@@ -66,6 +66,8 @@ export const AGENT_ROLES = [
   'sublead',
   'finisher',
 ]
+/** The roles of AGENT_ROLES that a general-purpose agent can also take, for a lead session that started before their agent existed. */
+export const GENERAL_ROLES = ['finisher']
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
 const line = (name, brief) => new RegExp(`^${name}:[ \\t]*(\\S+)[ \\t]*$`, 'm').exec(brief ?? '')?.[1]
 const firstLine = (brief) => (brief ?? '').trimStart().split(/\r?\n/)[0]
@@ -105,7 +107,7 @@ export const roleFault = ({ agent, brief } = {}) => {
   if (Object.hasOwn(ROLE_MODELS, agent ?? '')) {
     return agent === named ? null : `the agent ${agent} and the line "Role: ${named}" disagree`
   }
-  return AGENT_ROLES.includes(named) ?
+  return AGENT_ROLES.includes(named) && !GENERAL_ROLES.includes(named) ?
       `the role ${named} has a custom agent: start the agent ${named} (subagent_type), not ${agent ?? 'a general-purpose agent'}`
     : null
 }

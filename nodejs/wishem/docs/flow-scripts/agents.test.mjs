@@ -46,6 +46,7 @@ test('the finisher runs the checks in the foreground, and again on an unfinished
   assert.match(finisher.prompt, /exit code 7[^\n]*again/)
   assert.match(finisher.prompt, /check-change\.mjs run[^\n]*exit code 3[^\n]*again/)
   assert.match(finisher.prompt, /Start no background shell and no monitor/)
+  assert.equal(finisher.prompt.match(/system can move the call to the background/g)?.length, 2)
   assert.match(finisher.prompt, /80 tool calls/)
 })
 test('the command prints the JSON of the agents', () => {
