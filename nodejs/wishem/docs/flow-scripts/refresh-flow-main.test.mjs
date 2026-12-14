@@ -24,6 +24,8 @@ const script = join(here, 'refresh-flow-main.mjs')
 const SCRIPTS = 'nodejs/wishem/docs/flow-scripts'
 const AGENTS = 'nodejs/wishem/docs/flow/agents'
 const T = { timeout: 60000 }
+// The control change posts nothing.
+process.env.WISHEM_NO_GITHUB = '1'
 const temps = []
 after(() => {
   for (const dir of temps) rmSync(dir, { recursive: true, force: true })
@@ -71,6 +73,8 @@ beforeEach(() => {
   clone = join(root, 'clone')
   state = join(root, 'state')
   mkdirSync(state)
+  const limits = { caps: { total: 9 }, stops: { anonPct: 87 }, pace: { weekEnd: '2026-12-13T00:00Z' } }
+  put(state, 'control/limits.json', JSON.stringify(limits))
   git(root, 'init', '-q', '--bare', '-b', 'main', origin)
   git(root, 'clone', '-q', origin, clone)
   git(clone, 'checkout', '-q', '-b', 'main')
@@ -86,6 +90,11 @@ beforeEach(() => {
 
 const folders = () => readdirSync(state).filter((n) => n.startsWith('flow-main-'))
 const target = () => readlinkSync(join(state, 'flow-main'))
+const changes = () => {
+  const log = join(state, 'control', 'changes.log')
+  return existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []
+}
+const head = () => git(clone, 'rev-parse', '--short=9', 'origin/main')
 
 test('first run: the link, the files of the new folder, one output line', T, () => {
   const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
@@ -96,7 +105,7 @@ test('first run: the link, the files of the new folder, one output line', T, () 
   assert.equal(readFileSync(join(state, 'flow-main', AGENTS, 'lead.md'), 'utf8'), 'v1\n')
   assert.ok(existsSync(join(state, 'flow-main', SCRIPTS, 'agents.mjs')))
   assert.equal(existsSync(join(state, 'flow-main', 'other.txt')), false)
-  assert.deepEqual(readdirSync(state).sort(), ['flow-main', name])
+  assert.deepEqual(readdirSync(state).sort(), ['control', 'flow-main', name, 'flow-repo.txt'])
 })
 
 test('second run after a new commit: the link moves and the previous target stays', T, () => {
@@ -157,6 +166,7 @@ test('a failing agents.mjs: FAILED, exit 1, flow-main and the folders as before'
   assert.equal(code, 1)
   assert.match(output, /^refresh-flow-main: FAILED: .+; flow-main is not changed$/)
   assert.equal(output.split('\n').length, 1)
+  assert.equal(changes().length, 1)
   assert.equal(target(), before)
   assert.deepEqual(folders(), [before])
   assert.equal(existsSync(join(state, 'flow-main.tmp')), false)
@@ -170,6 +180,7 @@ test('a bad hook-rules.json: FAILED, exit 1, flow-main and the folders as before
   const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
   assert.equal(code, 1, output)
   assert.equal(output, 'refresh-flow-main: FAILED: hook rules: row 1: bad; flow-main is not changed')
+  assert.equal(changes().length, 1)
   assert.equal(target(), before)
   assert.deepEqual(folders(), [before])
 })
@@ -179,7 +190,8 @@ test('a failing fetch: FAILED, exit 1, no new folder', T, () => {
   const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
   assert.equal(code, 1)
   assert.match(output, /^refresh-flow-main: FAILED: .+; flow-main is not changed$/)
-  assert.deepEqual(readdirSync(state), [])
+  assert.deepEqual(readdirSync(state), ['control'])
+  assert.deepEqual(changes(), [])
 })
 
 test('the CLI from a subfolder of the repository', T, () => {
@@ -217,3 +229,89 @@ test('a refresh uses its own tmp and tar names and keeps those of another refres
     [],
   )
 })
+
+test('the CLI from the state folder uses the repository of WISHEM_REPO_DIR', T, () => {
+  const result = spawnSync('node', [script], {
+    cwd: state,
+    env: { ...env, WISHEM_STATE_DIR: state, WISHEM_REPO_DIR: clone },
+    encoding: 'utf8',
+    timeout: 30000,
+  })
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.stdout.trim(), `refresh-flow-main: flow-main -> ${target()} (removed 0)`)
+})
+
+test('a refresh that succeeded writes one control change with the folder and the commit', T, () => {
+  const { code, output } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  assert.equal(changes().length, 1)
+  const what = `flow-main refreshed to origin/main ${head()} (${target()})`
+  assert.ok(changes()[0].endsWith(` lead: ${what}`), changes()[0])
+  const [pending] = readdirSync(join(state, 'control', 'pending-notes'))
+  assert.ok(readFileSync(join(state, 'control', 'pending-notes', pending), 'utf8').endsWith(`(lead): ${what}`))
+})
+
+test('a control change that fails: the refresh stays, exit 0, and the line says so', T, () => {
+  put(state, 'control/limits.json', 'not JSON')
+  const { code, output } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  assert.ok(
+    output.startsWith(`refresh-flow-main: flow-main -> ${target()} (removed 0); control change NOT written: `),
+    output,
+  )
+  assert.equal(output.split('\n').length, 1)
+  assert.deepEqual(changes(), [])
+})
+
+const fromState = () => {
+  const bare = { ...env, WISHEM_STATE_DIR: state }
+  delete bare.WISHEM_REPO_DIR
+  return spawnSync('node', [script], { cwd: state, env: bare, encoding: 'utf8', timeout: 30000 })
+}
+
+test('the CLI from the state folder uses the repository of the last refresh that succeeded', T, () => {
+  refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(readFileSync(join(state, 'flow-repo.txt'), 'utf8').trim(), clone)
+  const result = fromState()
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.stdout.trim(), `refresh-flow-main: flow-main -> ${target()} (removed 0)`)
+  assert.equal(changes().length, 2)
+})
+
+test('the CLI from the state folder with no repository source: FAILED, exit 1, no control change', T, () => {
+  const result = fromState()
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.equal(
+    result.stdout.trim(),
+    'refresh-flow-main: FAILED: no repository: run it from the repository or set WISHEM_REPO_DIR; flow-main is not changed',
+  )
+  assert.deepEqual(changes(), [])
+  assert.deepEqual(readdirSync(state), ['control'])
+})
+
+test('a refresh from a worktree saves the main checkout, which stays after the worktree is removed', T, () => {
+  const worktree = join(dirname(clone), 'wt')
+  git(clone, 'worktree', 'add', '-q', '--detach', worktree)
+  const first = refreshFlowMain({ stateDir: state, cwd: worktree })
+  assert.equal(first.code, 0, first.output)
+  assert.equal(readFileSync(join(state, 'flow-repo.txt'), 'utf8').trim(), clone)
+  git(clone, 'worktree', 'remove', worktree)
+  const result = fromState()
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+test(
+  'a failed write of flow-repo.txt: the refresh stays, the control change is written, and the line says so',
+  T,
+  () => {
+    mkdirSync(join(state, 'flow-repo.txt'))
+    const { code, output } = refreshFlowMain({ stateDir: state, cwd: clone })
+    assert.equal(code, 0, output)
+    assert.ok(
+      output.startsWith(`refresh-flow-main: flow-main -> ${target()} (removed 0); flow-repo.txt NOT written: `),
+      output,
+    )
+    assert.equal(output.split('\n').length, 1)
+    assert.equal(changes().length, 1)
+  },
+)
