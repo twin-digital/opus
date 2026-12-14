@@ -12,7 +12,7 @@ A stage type of the project SHALL be a component type of the workbench model of 
 #### Scenario: A type with no script
 
 - **WHEN** a component type has the standard fields and no script
-- **THEN** it is not a stage type, and the action `addStage` refuses it with `Flip is not a stage type.`
+- **THEN** it is not a stage type, the action `addStage` refuses it with the problem `"<type ID>" is not a stage type.`, and the tool `addStage` gives `type: "<type ID>" is not a stage type.`
 
 ### Requirement: A flipped picture
 
@@ -50,7 +50,7 @@ A stage type of the project SHALL cost money when the sidecar of its script has 
 
 When the script of a stage type is removed, `readPipeline` SHALL give each stage of that type with the problem `The stage <name> has no stage type. Its script is gone.` The reconciler SHALL skip that stage in the feed, as a disabled stage.
 
-#### Scenario: The undo of the wish that made the type
+#### Scenario: The script of the type is removed
 
-- **WHEN** a pipeline has a stage of the type `Flip`, and the designer undoes the wish that made `Flip`
-- **THEN** the pipeline gives the problem for that stage, and the pipeline component gets the output of the stage before it
+- **WHEN** a pipeline has a stage `Flip` of the type `Flip`, and a later wish calls `removeScript` for the script of `Flip`
+- **THEN** `readPipeline` gives no stage for the item and the problem `The stage Flip has no stage type. Its script is gone.`, and the pipeline component gets the output of the stage before it

@@ -196,19 +196,19 @@ describe('startCheck', () => {
       expect(check(`import './${helper}'\n${GOOD}`, files).problems).toEqual([
         {
           file: helper,
-          message: `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          message: `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.`,
           line: 1,
           column: 15,
         },
         {
           file: helper,
-          message: `The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          message: `The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.`,
           line: 2,
           column: 34,
         },
         {
           file: helper,
-          message: 'Import only types and the value "task" of "@thrashplay/wishem-scripts".',
+          message: 'Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".',
           line: 3,
           column: 24,
         },
@@ -229,7 +229,7 @@ describe('startCheck', () => {
         [
           'i.js',
           1,
-          `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.`,
         ],
         ['i.js', 2, 'The file "../secret.js" is out of the folder.'],
         ['i.js', 3, 'The file "/etc/hostname" is out of the folder.'],
@@ -743,7 +743,7 @@ describe('the packages of the side of a script', () => {
       const code = `import { secret } from '${specifier}'\n${HEAD}secret\nexport default {} satisfies Handlers\n`
       const { problems } = checkIn(root, code, start)
       expect(problems.map((problem) => problem.message)).toEqual([
-        `The module "${specifier}" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
+        `The module "${specifier}" cannot be imported. A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
       ])
       expect(reads.filter((path) => path.includes(join(root, 'workbench')))).toEqual([])
     },

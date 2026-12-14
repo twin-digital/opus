@@ -239,6 +239,6 @@ Each result is the result after this change. Each step uses the root of the work
 3. Run the same test with `-t "derived"`. Result: the project holds `MyFile.ts`, its sidecar has `"from": "File"`, and `git status` of `nodejs/wishem/image-pipeline/stages` shows no change.
 4. Only with a real agent run in the brief: make a new project, start the workbench, import `arrow.png`, and make the wish `Make a stage that flips the picture left to right`. Result: the reply names the stage type, and the dock shows no error.
 5. Select the asset `arrow`, press `Edit image`, and open `Add step`. Result: the menu lists `Flip`. Select it. Result: the row `Flip` shows `Working` and then no badge, and the picture of the head of the tab is the mirror of the file.
-6. Press `Undo` on the wish. Result: `Add step` does not list `Flip`, and the row `Flip` of `arrow` shows the problem of a stage with no stage type.
+6. Press `Undo last wish`. Result: the undo check lists the stage `Flip` of `arrow` as a later change. Press `Undo all`. Result: `Add step` does not list `Flip`, and the pipeline of `arrow` has no row `Flip`.
 
 Step 4 to 6 without a real agent run: record them as "not run: no real agent run in the brief".

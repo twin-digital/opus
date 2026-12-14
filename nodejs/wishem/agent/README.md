@@ -270,7 +270,7 @@ The sources of a file have this order: the arguments `code` and `sidecar`, then 
 
 A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
 
-A script imports the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`. A value import is an import with named items, for example `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+A script imports the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`. A value import is an import with named items, for example `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 The check of a script declares `console` and the web globals of a task: `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `fetch`, `process`, `Buffer`, `setTimeout`, and `document` are unknown names.
 

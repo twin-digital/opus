@@ -10,6 +10,7 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
 - The agent code checker does not call `checkScripts`. Task 2 must give the stage problems in the check (design D2).
 
 ## Tasks
+
 - Task 1: complete (commits 0ead62b..382f5ae, review clean, T1-M1 deferred)
 - Task 2: complete (commits 06fb83c..cc22224, review clean, T2-M1 to T2-M6 deferred)
   - Ruling: the code check permits the value import `stage` of `@thrashplay/wishem-scripts`, with a `code-check` delta — the script of design "Examples" cannot pass `writeScript` without it — a wrong ruling costs one check rule and one delta.
@@ -17,6 +18,7 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
   - Ruling: `deriveStageType` also refuses a name with no first letter, the name `File` or `Pipeline`, and an existing script or view of the name — the plan is silent and each prevents an overwrite or a broken file — a wrong ruling costs three refusals.
 - Task 4: complete (commits 939a1e5..d66e4ca, review clean after fix round 1, T4-M1 and T4-M6 deferred)
   - The whole `test` of `workbench-app` exits 124 at the 140 s limit: not complete. Its new and changed test files pass.
+- Ruling: design step 6 and the undo scenario corrected (gate ruling R1)
 
 ## For the lead agent
 

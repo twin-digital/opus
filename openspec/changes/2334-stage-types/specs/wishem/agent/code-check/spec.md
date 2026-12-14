@@ -7,7 +7,7 @@ A script SHALL import only files of its folder, types, `task`, and `stage` of `@
 #### Scenario: A Node.js module
 
 - **WHEN** the code of a script imports `node:fs`
-- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the value `task` of `@thrashplay/wishem-scripts`
+- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`
 
 #### Scenario: A file out of the folder
 
@@ -57,7 +57,7 @@ A script SHALL import only files of its folder, types, `task`, and `stage` of `@
 #### Scenario: A value of a type package
 
 - **WHEN** the code of a script has the value import `import { isTask } from '@thrashplay/wishem-scripts'`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
-- **THEN** the result holds a problem that says to import only types, and for the script also the value `task`
+- **THEN** the result holds a problem that says to import only types, and for the script also the values `task` and `stage`
 
 #### Scenario: The value task
 
@@ -76,7 +76,7 @@ A script SHALL import only files of its folder, types, `task`, and `stage` of `@
 
 ### Requirement: A script imports the value task in one form only
 
-In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task` or `stage`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task` or `stage`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A renamed task and an inline type
 
@@ -91,12 +91,12 @@ In the code of a script, an import declaration of `@thrashplay/wishem-scripts` S
 #### Scenario: The require form
 
 - **WHEN** the code of a script has `import x = require('@thrashplay/wishem-scripts')`
-- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+- **THEN** the result holds the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A namespace import
 
 - **WHEN** the code of a script has `import * as scripts from '@thrashplay/wishem-scripts'`
-- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+- **THEN** the result holds the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: Two names
 
