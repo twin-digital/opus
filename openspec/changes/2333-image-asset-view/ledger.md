@@ -32,3 +32,5 @@ Task 1: complete (commits 6bc144be2..f2abcd63f, review approved; T1-I1 escalated
 - For Task 4: key `StageList` and `ResultPanel` by asset; the list is 240 px wide.
 - Task 3: complete (commits 15223580f..f16bb2a50, review clean, Minor findings only). The Playwright axe test was not run.
 - For Task 4: `renderView` uses `guardViews`; `renderSetting` disables itself with no port; the image tab needs `relative [translate:0]`.
+- Task 4: complete (commits c6c1732d4..df86e6092, review clean after one fix round). Not run: the Playwright axe test (4.4), and the look at the dependency view in each theme (4.5, no SVG renderer). The five-runs rule does not apply (jsdom).
+- Ruling: after a close of the last image tab, the focus goes to `Packages` — the spec says "the tab at its place" — small change if wrong.

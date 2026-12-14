@@ -18,3 +18,8 @@ T3-M4 | M | the focus goes to the body when a button leaves | deferred | follow-
 T3-M5 | M | the spec does not state the hidden run button | deferred | follow-up logged
 T3-M6 | M | a new stage with no action shows Run again | deferred | follow-up logged
 T3-M7 | M | two new tests have no failing run first | deferred | follow-up logged
+T4-I1 | I | a hub reconnect remounts each view | fixed | re-review passed
+T4-M1 | M | with no code part a paid send needs no click | deferred | follow-up logged
+T4-M2 | M | a saved click dispatched again counts as a click | deferred | follow-up logged
+T4-M3 | M | a focus assertion passes without the focus code | deferred | follow-up logged
+T4-M4 | M | no test checks the uses count of the tab head | deferred | follow-up logged
