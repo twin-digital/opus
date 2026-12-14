@@ -288,6 +288,16 @@ describe('done while the workbench writes', () => {
     expect((await cli(['status', world.run])).out).toContain('try 1 of 3')
   })
 
+  it('counts no try while a workbench task works', async () => {
+    const world = makeWorld()
+    await startRun(world)
+    writeFileSync(join(world.project, 'driver-task-working'), '')
+    const result = await cli(['done', world.run], { quietMs: 300, quietLimitMs: 900 })
+    expect(result.code).toBe(2)
+    expect(result.out).toContain('No try is counted')
+    expect(existsSync(join(world.run, 'tries.jsonl'))).toBe(false)
+  })
+
   it('waits for the end of the writes and then counts the try', async () => {
     const world = makeWorld()
     await startRun(world)

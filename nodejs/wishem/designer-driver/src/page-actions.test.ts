@@ -200,6 +200,35 @@ const fakePage = (waitingPolls: number): Page => {
   } as unknown as Page
 }
 
+/**
+ * A page with no panel, no run area, and an idle agent.
+ */
+const statePage = (working: number): Page => {
+  const reads: unknown[] = [{ panel: false }, undefined, []]
+  const none = { count: () => Promise.resolve(0) }
+  return {
+    evaluate: () => Promise.resolve(reads.shift()),
+    locator: (selector: string) =>
+      selector === '[data-task-working]' ?
+        { count: () => Promise.resolve(working) }
+      : { getByRole: () => none, getByText: () => none },
+  } as unknown as Page
+}
+
+describe('state', () => {
+  it.each([
+    [0, 'idle'],
+    [2, 'working'],
+  ])('prints tasks: %s working statuses as %s', async (working, tasks) => {
+    const state = createActions('unused').state
+    if (state === undefined) {
+      throw new Error('no state action')
+    }
+    const result = await state(statePage(working), {})
+    expect(result.out).toBe(`panel: none\ntasks: ${tasks}\nagent: idle\n`)
+  })
+})
+
 const readLog = (project: string): { seconds: number; waitedSeconds: number; timedOut: boolean }[] =>
   readFileSync(join(project, '.wishem', 'driver', 'wishes.jsonl'), 'utf8')
     .trim()
