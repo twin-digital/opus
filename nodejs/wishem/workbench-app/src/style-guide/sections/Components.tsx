@@ -17,6 +17,7 @@ import { RunControls } from './components/RunControls.js'
 import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
 import { StageListSpecimens } from './components/StageListSpecimens.js'
+import { StagePanelSpecimens } from './components/StagePanelSpecimens.js'
 import { StructureSpecimens } from './components/StructureSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
 import { TableSpecimens } from './components/TableSpecimens.js'
@@ -108,6 +109,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='stages'>
       <StageListSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='stage-panel'>
+      <StagePanelSpecimens />
     </SpecimenGroup>
   </Section>
 )

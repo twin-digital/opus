@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { RunView } from '@thrashplay/wishem-image-pipeline'
 import { Button, Callout, TaskStatus } from '@thrashplay/wishem-ui'
 import { PlanProblem, usePlanAction } from './use-plan-action.js'
@@ -10,19 +11,45 @@ export interface RunLineProps {
    */
   onStop: () => Promise<string | undefined>
   onRunAgain: () => Promise<string | undefined>
+  /**
+   * The label of the run button.
+   */
+  label?: string
+  /**
+   * Shows the run button also with no failed run and no problem.
+   */
+  always?: boolean
+  /**
+   * A control after the run button.
+   */
+  after?: ReactNode
+  /**
+   * A line after the problem.
+   */
+  note?: string
 }
 
 /**
- * The run of a component: the status with `Stop` while it works, else its error, its problem, and `Run again`.
+ * The run of a component: the status with `Stop` while it works, else the run button. Then its error and its problem.
  */
-export const RunLine = ({ run, disabled, onStop, onRunAgain }: RunLineProps) => {
+export const RunLine = ({
+  run,
+  disabled,
+  onStop,
+  onRunAgain,
+  label = 'Run again',
+  always = false,
+  after,
+  note,
+}: RunLineProps) => {
   const stop = usePlanAction(onStop)
   const again = usePlanAction(onRunAgain)
   const { status, progress = null, error, problem } = run
   const working = status === 'working'
   const stopped = status === 'failed' || status === 'interrupted'
+  const runnable = !working && (always || stopped || problem !== undefined)
 
-  if (!working && !stopped && problem === undefined) {
+  if (!working && !runnable && !after && note === undefined) {
     return null
   }
   return (
@@ -35,6 +62,13 @@ export const RunLine = ({ run, disabled, onStop, onRunAgain }: RunLineProps) => 
           </Button>
         </>
       )}
+      {runnable && (
+        <Button disabled={disabled || again.pending} focusableWhenDisabled={again.pending} onClick={again.run}>
+          {label}
+        </Button>
+      )}
+      {after}
+      <PlanProblem text={stop.error ?? again.error} />
       {error !== undefined && (
         <div className='basis-full'>
           <Callout variant='danger'>{error}</Callout>
@@ -45,12 +79,7 @@ export const RunLine = ({ run, disabled, onStop, onRunAgain }: RunLineProps) => 
           <Callout variant='warning'>{problem}</Callout>
         </div>
       )}
-      {!working && (
-        <Button disabled={disabled || again.pending} focusableWhenDisabled={again.pending} onClick={again.run}>
-          Run again
-        </Button>
-      )}
-      <PlanProblem text={stop.error ?? again.error} />
+      {note !== undefined && <p className='basis-full text-ui text-fg-muted'>{note}</p>}
     </div>
   )
 }

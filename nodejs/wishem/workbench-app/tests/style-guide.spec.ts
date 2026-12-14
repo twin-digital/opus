@@ -28,6 +28,7 @@ const groups = [
   'undo-bar',
   'layout',
   'stages',
+  'stage-panel',
 ] as const
 const themes = ['light', 'dark'] as const
 

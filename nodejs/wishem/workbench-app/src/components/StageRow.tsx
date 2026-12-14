@@ -14,6 +14,16 @@ const BADGES: Record<RowBadge, BadgeVariant> = {
 }
 
 /**
+ * The badge of the state of a stage, with a spinner while it works.
+ */
+export const StateBadge = ({ badge }: { badge: RowBadge }) => (
+  <Badge variant={BADGES[badge]}>
+    {badge === 'Working' && <Spinner />}
+    {badge}
+  </Badge>
+)
+
+/**
  * The one badge of a row, in the order of priority. The row Result has no `enabled`.
  */
 export const badgeOf = ({
@@ -78,10 +88,7 @@ export const StageRow = ({ name, typeLabel, count, badge, selected, index, onSel
       {typeLabel !== undefined && <span className='text-label break-words text-fg-muted'>{typeLabel}</span>}
       {badge !== undefined && (
         <span data-row-badge>
-          <Badge variant={BADGES[badge]}>
-            {badge === 'Working' && <Spinner />}
-            {badge}
-          </Badge>
+          <StateBadge badge={badge} />
         </span>
       )}
     </span>

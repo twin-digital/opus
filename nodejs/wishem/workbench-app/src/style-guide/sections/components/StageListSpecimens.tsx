@@ -15,7 +15,7 @@ import { StageList, type StageListProps } from '../../../components/StageList.js
 import { Specimen } from '../../Specimen.js'
 import { RING_HASH, specimenBytesUrl, SPRITE_HASH, WIDE_HASH } from './AssetSpecimens.js'
 
-const FLIP_TYPE = 'ct_3b1f6c80-2a9d-4e57-8c14-7d0e5a9b2f61'
+export const FLIP_TYPE = 'ct_3b1f6c80-2a9d-4e57-8c14-7d0e5a9b2f61'
 const SCALE_TYPE = 'ct_9d4e2a17-6b3c-4f08-a5d2-1c8f7e0b4a93'
 const RESULT = 'c_result'
 
@@ -25,13 +25,13 @@ const definitions: readonly ComponentTypeDefinition[] = [
   { id: SCALE_TYPE, label: 'Scale', fields: [] },
 ]
 
-const stageType = (componentType: Id, builtIn: boolean): StageType => {
+export const stageType = (componentType: Id, builtIn: boolean): StageType => {
   const definition = definitions.find(({ id }) => id === componentType) as ComponentTypeDefinition
   const { props } = newPropMap(definition)
   return { componentType, label: definition.label, builtIn, stage: {}, props, cost: false, code: '', offered: true }
 }
 
-const stateOf = (types: readonly StageType[]): PipelineState => ({
+export const stateOf = (types: readonly StageType[]): PipelineState => ({
   product: { definitions: [], entities: [], assets: [] },
   workbench: { definitions: [...definitions], entities: [], assets: [] },
   tasks: {},
@@ -55,13 +55,13 @@ const runView = (component: Id, values: Partial<RunView> = {}): RunView => ({
   ...values,
 })
 
-const pictureOf = (name: string, number: number, image = RING_HASH) => ({
+export const pictureOf = (name: string, number: number, image = RING_HASH) => ({
   image,
   label: `${name} 1.${number}`,
   notes: { run: 1, number },
 })
 
-const stageView = (name: string, values: Partial<StageView> = {}): StageView => ({
+export const stageView = (name: string, values: Partial<StageView> = {}): StageView => ({
   ...runView(`c_${name}`),
   type: FLIP_TYPE,
   typeLabel: 'Flip',
@@ -74,7 +74,7 @@ const stageView = (name: string, values: Partial<StageView> = {}): StageView => 
   ...values,
 })
 
-const pipelineOf = (stages: readonly StageView[], result: Partial<RunView> = {}): PipelineView => ({
+export const pipelineOf = (stages: readonly StageView[], result: Partial<RunView> = {}): PipelineView => ({
   asset: 'a_hero',
   target: 'c_image',
   entity: 'e_hero',
