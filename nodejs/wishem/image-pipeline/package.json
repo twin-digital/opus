@@ -46,7 +46,9 @@
   "dependencies": {
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
-    "@thrashplay/wishem-scripts": "workspace:*"
+    "@thrashplay/wishem-renderer-react": "workspace:*",
+    "@thrashplay/wishem-scripts": "workspace:*",
+    "@thrashplay/wishem-ui": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -56,12 +58,17 @@
     "@twin-digital/tsconfig": "workspace:*",
     "@twin-digital/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/react": "^19.2.6",
+    "@types/react-dom": "^19.2.4",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
     "globals": "catalog:",
+    "jsdom": "^30.0.0",
     "prettier": "catalog:",
     "prettier-package-json": "catalog:",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
     "vitest": "catalog:"
@@ -69,5 +76,8 @@
   "engines": {
     "node": "26.x",
     "pnpm": "11.x"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   }
 }
