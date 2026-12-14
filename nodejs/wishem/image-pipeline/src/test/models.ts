@@ -123,5 +123,6 @@ export const stateOf = (assets: Model['assets'], entities: Model['entities'], ta
   product: { definitions: [...productDefinitions], entities: [], assets },
   workbench: { definitions: [...workbenchDefinitions], entities, assets: [] },
   tasks,
+  digest: 'd1',
   stageTypes,
 })

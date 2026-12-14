@@ -22,6 +22,11 @@ import type { StageType } from './stage-types.js'
 export type HubReader = Pick<Port, 'read' | 'subscribe'>
 export type InputPort = Pick<Port, 'submit'>
 
+/**
+ * The ID of the part of the update subsystem.
+ */
+const UPDATE_ID = 'update'
+
 export interface AttachPipelinesOptions {
   readonly reader: HubReader
   readonly input: InputPort
@@ -39,6 +44,10 @@ export interface AttachPipelinesOptions {
  */
 interface TaskEntry {
   readonly seq: number
+  /**
+   * The digest of the script set that runs the task.
+   */
+  readonly digest: string
   readonly props?: Readonly<Record<string, PropValue>>
 }
 
@@ -57,6 +66,11 @@ interface Part {
 }
 
 /**
+ * A try of a run: its source hash, and the digest of its script set.
+ */
+const tryOf = (mark: string, digest: string): string => `${mark} ${digest}`
+
+/**
  * Keeps the rules of the pipelines of a hub: the feed of each stage and of the pipeline component (R1), the runs of
  * those that do not cost money (R2), a pipeline for each image asset (R5), and a picture that changed outside its
  * pipeline (R7). It checks the rules at
@@ -67,7 +81,8 @@ interface Part {
 export const attachPipelines = (options: AttachPipelinesOptions): { close(): void; idle(): Promise<void> } => {
   const { reader, input, stageTypes, copyBytes, newId, log } = options
   /**
-   * The source hash of the last try of each component. It gets no second run at that hash.
+   * The last try of each component (`tryOf`). It gets no second run while the source hash and the script set are the
+   * same.
    */
   const tries = new Map<Id, string>()
   /**
@@ -97,6 +112,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       product: joined.product as Model,
       workbench: joined.store as Model,
       tasks: joined[TASKS_ID],
+      digest: (joined[UPDATE_ID] as { readonly digest: string } | undefined)?.digest ?? '',
       stageTypes: stageTypes(),
     }
   }
@@ -144,7 +160,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       if (at === 'start') {
         startRuns.add(run)
       } else if (status !== 'idle' && (at === 'rewind' || (changed && !startRuns.has(run)))) {
-        tries.set(component.id, mark)
+        tries.set(component.id, tryOf(mark, entry.digest))
       }
     }
   }
@@ -230,19 +246,19 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       return
     }
     for (const { stage, name, view, component, type } of [...found.stages, found.result]) {
-      const mark = componentMark(component, type)
+      const attempt = tryOf(componentMark(component, type), found.current.digest)
       if (
         !component.enabled ||
         type.cost ||
         !view.outOfDate ||
         view.status === 'working' ||
-        tries.get(component.id) === mark
+        tries.get(component.id) === attempt
       ) {
         continue
       }
       const plan = actions.runStage(found.current, { asset, ...(stage === undefined ? {} : { stage }) }, newId)
       if (plan.ok && !closed) {
-        tries.set(component.id, mark)
+        tries.set(component.id, attempt)
         await send(plan.inputs[0], `the stage ${name} of the asset ${asset} did not run`)
         // A hub that does not run did not try: its start checks again.
         if (stopped) {

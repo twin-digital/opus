@@ -24,7 +24,7 @@ A pipeline is an entity of the workbench model that has exactly one enabled comp
 The types are `StageType`, `PipelineState`, `PipelineView`, `RunView`, `StageView`, `AttachPipelinesOptions`, `HubReader`, `InputPort`, `Actions`, `NewId`, `Plan`, `Input`, `InputOutcome`, and `PipelineHost`.
 
 ```ts
-const view = readPipeline({ product, workbench, tasks, stageTypes }, asset)
+const view = readPipeline({ product, workbench, tasks, digest, stageTypes }, asset)
 view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 'current'}`)
 ```
 
@@ -48,7 +48,7 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 - `stages` holds the stages. `result` holds the values of a run of the pipeline component.
 - `size`, `blank`, and `pick` are values of the pipeline component.
 - `cost` is `true` when the script of the type has a secret. `price` is the key `cost` of the sidecar.
-- `settled` is `true` when no stage and no pipeline component has a working task, each `input` follows the feed rule, and each enabled stage and pipeline component that is out of date and does not cost money has a failed or interrupted task whose props give its source hash.
+- `settled` is `true` when no stage and no pipeline component has a working task, each `input` follows the feed rule, and each enabled stage and pipeline component that is out of date and does not cost money has a failed or interrupted task whose props give its source hash and whose `digest` is `digest` of the part `update`.
 - A picture of `output` and of `runs` has the label `<name of the stage> <run>.<number>`. The name of a pipeline component is `Result`. A picture of `input` has the name of the enabled stage before.
 - `problems` names each standard field that a stage type, or the type `Pipeline`, of the pipeline does not have.
 - There is no view when the stage type `Pipeline` is not loaded.
@@ -59,7 +59,7 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 
 - The `input` of each enabled stage is the `output` of the enabled stage before it (`[]` for the first). The `input` of the pipeline component is the `output` of the last enabled stage.
 - It sends the event `run` to each enabled stage, and to each pipeline component, that is out of date, does not cost money, and has no working task.
-- It sends one run for each source hash of a component. So a failed or stopped run, and a script with no handler `run`, wait for a change of the sources or for a run of a person. The memory of these hashes is in the process only: a restart tries each component one more time, and a rewind fills the memory from the part `tasks`.
+- It sends one run for each source hash of a component and each script set (`digest` of the part `update`). So a failed or stopped run, and a script with no handler `run`, wait for a change of the sources, for a new load of the scripts, or for a run of a person. The memory of these runs is in the process only: a restart tries each component one more time, and a rewind fills the memory from the part `tasks`.
 - It gives a pipeline to each image asset that has none.
 - For a settled pipeline whose asset has a picture that is not `pushed` of its pipeline component: a pipeline with only a `File` stage takes the picture into `file`. Each other pipeline writes `pushed` into the asset again.
 
@@ -68,7 +68,7 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 A `Plan` holds the hashes that the workbench byte storage needs from the product (`copy`), the inputs in order (`inputs`), and the new IDs by their kind (`made`). A plan that is not possible holds a `problem`. The caller gives the new IDs through `newId`.
 
 ```ts
-const plan = actions.addStage({ product, workbench, tasks, stageTypes }, { asset, type }, newId)
+const plan = actions.addStage({ product, workbench, tasks, digest, stageTypes }, { asset, type }, newId)
 const sent = await runPlan(plan, { submit, copyBytes })
 ```
 

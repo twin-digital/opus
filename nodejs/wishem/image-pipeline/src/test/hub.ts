@@ -214,6 +214,9 @@ export const emptyModels = () => ({
 })
 
 const TEST_RESULT = 'test/result'
+const UPDATE_ID = 'update'
+const UPDATE_RELOAD = 'update/reload'
+const UPDATE_RELOAD_FAILED = 'update/reload-failed'
 const TASKS_INTERRUPT = 'tasks/interrupt'
 const SEND_LIMIT = 100
 
@@ -226,6 +229,10 @@ interface Entry {
   readonly error: string | null
   readonly event: { readonly type: string; readonly values: Readonly<Record<string, PropValue>> }
   readonly props: Readonly<Record<string, PropValue>>
+  /**
+   * The digest of the script set at the send.
+   */
+  readonly digest: string
 }
 
 type Tasks = Readonly<Record<Id, Entry>>
@@ -234,6 +241,20 @@ const componentOf = (model: Model, id: Id): Component | undefined =>
   model.entities.flatMap((entity) => entity.components).find((component) => component.id === id)
 
 const refuse = (message: string) => new InputRefusedError([{ message }])
+
+interface Update {
+  readonly digest: string
+}
+
+/**
+ * The part `update` of the fake hub: the digest of the loaded script set. A failed load keeps it.
+ */
+const fakeUpdate: ModelSubsystem<Update> = {
+  id: UPDATE_ID,
+  inputs: [UPDATE_RELOAD, UPDATE_RELOAD_FAILED],
+  initial: { digest: 'd1' },
+  apply: (part, input) => (input.type === UPDATE_RELOAD ? (input.payload as Update) : part),
+}
 
 /**
  * The part `tasks` of the fake task runner. It keeps the props, the values, and the sequence number of a run as the real
@@ -268,7 +289,8 @@ const createFakeTasks = (
         ),
       )
       const event = { type: payload.name as string, values: payload.values ?? {} }
-      return { ...part, [id]: { status: 'working', seq: input.seq, error: null, event, props } }
+      const { digest } = context.read()[UPDATE_ID] as Update
+      return { ...part, [id]: { status: 'working', seq: input.seq, error: null, event, props, digest } }
     }
     if (held?.status !== 'working') {
       throw refuse(`The component ${id} has no working task.`)
@@ -305,6 +327,7 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
       createStore({ model: models.workbench }),
       createStore({ id: 'product', model: models.product }),
       createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } }),
+      fakeUpdate,
       createFakeTasks(refusedTypes, isPerson),
     ] as ModelSubsystem[],
   })
@@ -318,6 +341,7 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
     product: runnerReader.read().product as Model,
     workbench: runnerReader.read().store as Model,
     tasks: runnerReader.read()[TASKS_ID],
+    digest: (runnerReader.read()[UPDATE_ID] as Update).digest,
     stageTypes: types,
   })
   const component = (id: Id): Component => componentOf(state().workbench, id) as Component
@@ -325,9 +349,10 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
   const failing = new Set<Id>()
   const holding = new Set<Id>()
   /**
-   * The types of the fake runner when it keeps the code that it loaded at the start.
+   * The code of the fake runner: the types at the start, or at the last `update/reload`.
    */
-  let loaded: readonly StageType[] | undefined
+  let loaded = stageTypes
+  let loads = 1
 
   const send = (type: string, payload: unknown) => {
     void runnerInput.submit({ type, payload }).then((outcome) => {
@@ -344,7 +369,7 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
       send(TEST_RESULT, { component: id, error: 'No.' })
       return
     }
-    const type = (loaded ?? types).find(({ componentType }) => componentType === target.type) as StageType
+    const type = loaded.find(({ componentType }) => componentType === target.type) as StageType
     const { props } = type
     const input = (entry.props.input ?? []) as readonly ImageItem[]
     let output: readonly ImageItem[] = input
@@ -391,6 +416,9 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
   }
 
   runnerReader.subscribe((event) => {
+    if (event.type === 'applied' && event.input.type === UPDATE_RELOAD) {
+      loaded = types
+    }
     if (event.type === 'applied' && event.input.type === SEND_INPUT) {
       const id = (event.input.payload as { component: Id }).component
       if (!holding.has(component(id).type)) {
@@ -458,6 +486,18 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
     await idle()
   }
 
+  /**
+   * Sends the input, and waits for the reconciler.
+   */
+  const submit = async (input: Input) => {
+    const outcome = await tester.submit(input)
+    if (!outcome.ok) {
+      throw new Error(outcome.problems.map(({ message }) => message).join(' ') || outcome.reason)
+    }
+    await attached?.idle()
+    return outcome.seq
+  }
+
   return {
     hub,
     state,
@@ -478,7 +518,7 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
      */
     hold: (type: Id) => holding.add(type),
     /**
-     * Changes the code hash of a stage type, as a write of its script does.
+     * Changes the code hash of a stage type for the reader, as a write of its script does. The runner keeps its code.
      */
     recode: (componentType: Id) => {
       types = types.map((type) => (type.componentType === componentType ? { ...type, code: 'fnv1a64-new' } : type))
@@ -488,26 +528,18 @@ export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions =
      */
     refuse: (type: Id) => refusedTypes.add(type),
     /**
-     * The fake runner keeps the code that the stage types have now, as a task process does after a refused load.
+     * Loads the code that the stage types have now into the runner, with a new digest.
      */
-    keepOldCode: () => {
-      loaded = types
-    },
+    reload: () => submit({ type: UPDATE_RELOAD, payload: { digest: `d${(loads += 1)}` } }),
+    /**
+     * A load that fails: the runner and the digest stay.
+     */
+    failReload: () => submit({ type: UPDATE_RELOAD_FAILED, payload: { message: 'No load.' } }),
     /**
      * Sends an input with the source `reconciler`, and gives its outcome.
      */
     submitAsReconciler: (input: Input) => ports[1].submit(input),
-    /**
-     * Sends the input, and waits for the reconciler.
-     */
-    submit: async (input: Input) => {
-      const outcome = await tester.submit(input)
-      if (!outcome.ok) {
-        throw new Error(outcome.problems.map(({ message }) => message).join(' ') || outcome.reason)
-      }
-      await attached?.idle()
-      return outcome.seq
-    },
+    submit,
     /**
      * Sends inputs with no wait between them.
      */

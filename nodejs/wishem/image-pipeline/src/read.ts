@@ -24,6 +24,10 @@ export interface PipelineState {
    * The part `tasks`.
    */
   readonly tasks: unknown
+  /**
+   * `digest` of the part `update`: the script set that is loaded.
+   */
+  readonly digest: string
   readonly stageTypes: readonly StageType[]
 }
 
@@ -97,6 +101,7 @@ export interface PipelineView {
  * The values that this module reads of a task entry of the part `tasks`.
  */
 interface TaskEntry {
+  readonly digest: string
   readonly props?: Readonly<Record<string, PropValue>>
 }
 
@@ -200,16 +205,17 @@ const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): 
 }
 
 /**
- * True when the last task of the component failed or was interrupted, and its props at that run give the source hash
- * that the component has now.
+ * True when the last task of the component failed or was interrupted, it ran the script set that is loaded now, and
+ * its props at that run give the source hash that the component has now.
  */
-const stoppedAtMark = (tasks: unknown, { component, type }: Stage): boolean => {
+const stoppedAtMark = ({ tasks, digest }: PipelineState, { component, type }: Stage): boolean => {
   const { status } = taskView(tasks, component.id)
   if (status !== 'failed' && status !== 'interrupted') {
     return false
   }
-  const { props } = (tasks as Record<Id, TaskEntry>)[component.id]
-  return props !== undefined && propsMark(props, type) === componentMark(component, type)
+  const entry = (tasks as Record<Id, TaskEntry>)[component.id]
+  const { props } = entry
+  return entry.digest === digest && props !== undefined && propsMark(props, type) === componentMark(component, type)
 }
 
 export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
@@ -268,7 +274,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
     if (!isEqual(itemsOf(stage.values.input), itemsOf(feed?.values.output))) {
       settled = false
     }
-    if (isOutOfDate(stage) && !stage.type.cost && !stoppedAtMark(state.tasks, stage)) {
+    if (isOutOfDate(stage) && !stage.type.cost && !stoppedAtMark(state, stage)) {
       settled = false
     }
   }

@@ -181,7 +181,13 @@ const world = ({
     }),
   }
   const parts = { product: stores.product.initial, store: stores.store.initial }
-  const state = (): PipelineState => ({ product: parts.product, workbench: parts.store, tasks, stageTypes })
+  const state = (): PipelineState => ({
+    product: parts.product,
+    workbench: parts.store,
+    tasks,
+    digest: 'd1',
+    stageTypes,
+  })
   let seq = 0
   const apply = (plan: Plan) => {
     expect(plan).toMatchObject({ ok: true })

@@ -216,7 +216,7 @@ describe('a stage that is out of date and does not cost money runs', () => {
     const test = await plain()
     test.recode(FILE_TYPE)
 
-    const seq = await test.submit(unrelated())
+    const seq = await test.reload()
 
     expect(test.runs(seq)).toEqual([{ component: first, name: 'run' }])
     expect(test.view()?.stages[0]).toMatchObject({ outOfDate: false, codeChanged: false })
@@ -414,22 +414,118 @@ describe('a changed code and the last try', () => {
     expect(test.view()?.settled).toBe(false)
   })
 
-  it('sends one run for each source hash to a runner that keeps the old code', async () => {
+  it('gives one more run after update/reload when the run went to the old code', async () => {
     const test = await withStep()
-    test.keepOldCode()
+    const old = test.value(second, 'made')
     test.recode(FLIP_TYPE)
 
     await test.submit(unrelated())
     await test.submit(unrelated(2))
 
     expect(test.runs()).toEqual([{ component: second, name: 'run' }])
+    expect(test.value(second, 'made')).toBe(old)
     expect(test.view()?.stages[1].outOfDate).toBe(true)
+
+    const seq = await test.reload()
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.stages[1]).toMatchObject({ status: 'idle', outOfDate: false })
+    expect(test.value(second, 'made')).not.toBe(old)
     expect(test.logs).toEqual([])
+  })
 
+  it('runs the fix after update/reload when the old code failed', async () => {
+    const test = await withStep()
+    const old = test.value(second, 'made')
+    test.fail(FLIP_TYPE)
+    test.recode(FLIP_TYPE)
+
+    await test.submit(unrelated())
+
+    expect(test.view()?.stages[1].status).toBe('failed')
+    // The loaded script set is the one that failed.
+    expect(test.view()?.settled).toBe(true)
+
+    test.succeed(FLIP_TYPE)
+    const seq = await test.reload()
+    await test.submit(unrelated(2))
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.stages[1]).toMatchObject({ status: 'idle', outOfDate: false })
+    expect(test.value(second, 'made')).not.toBe(old)
+  })
+
+  it('gives no second run after update/reload-failed', async () => {
+    const test = await withStep()
+    const old = test.value(second, 'made')
+    test.recode(FLIP_TYPE)
+    await test.submit(unrelated())
+
+    const seq = await test.failReload()
+    await test.submit(unrelated(2))
+
+    expect(test.runs(seq)).toEqual([])
+    expect(test.runs()).toEqual([{ component: second, name: 'run' }])
+    expect(test.value(second, 'made')).toBe(old)
+  })
+
+  it.each([
+    ['a stage', FILE_TYPE, first, set(first, FILE_TYPE, 'file', picture('h2'))],
+    ['the pipeline component', PIPELINE_TYPE, result, setSize(8, 8)],
+  ])('gives a failed run of %s one more run after each update/reload', async (_, type, component, change) => {
+    const test = await plain()
+    test.fail(type)
+    await test.submit(change)
+
+    const seq = await test.reload()
+    await test.submit(unrelated())
+
+    expect(test.runs(seq)).toEqual([{ component, name: 'run' }])
+    expect(test.view()?.settled).toBe(true)
+
+    const again = await test.reload()
+
+    expect(test.runs(again)).toEqual([{ component, name: 'run' }])
+  })
+
+  it.each([
+    ['fails', { type: 'test/result', payload: { component: second, error: 'No.' } }],
+    ['is interrupted', { type: 'tasks/interrupt', payload: { component: second } }],
+    ['is stopped', stop(second)],
+    ['succeeds', { type: 'test/result', payload: { component: second } }],
+  ])('gives one more run when the run of the old code %s after update/reload', async (_, end) => {
+    const test = await withStep()
+    test.hold(FLIP_TYPE)
+    test.recode(FLIP_TYPE)
+    await test.submit(unrelated())
+    await test.reload()
+
+    const seq = await test.submit(end)
+    await test.submit(unrelated(2))
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+  })
+
+  it('runs a stage that failed with the old code again after a rewind to the load', async () => {
+    const test = await withStep()
+    test.fail(FLIP_TYPE)
     await test.submit(set(second, FLIP_TYPE, 'axis', 'x'))
-    await test.submit(unrelated(3))
+    test.succeed(FLIP_TYPE)
+    const load = await test.reload()
 
-    expect(test.runs().filter((run) => run.component === second)).toHaveLength(2)
+    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: load } })
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+  })
+
+  it('tries a component whose run the hub refused one more time after update/reload', async () => {
+    const test = await plain({ refused: [FILE_TYPE] })
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+
+    await test.reload()
+    await test.submit(unrelated())
+
+    expect(test.logs).toHaveLength(2)
   })
 })
 

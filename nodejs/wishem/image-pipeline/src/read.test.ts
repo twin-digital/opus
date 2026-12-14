@@ -518,6 +518,7 @@ describe('a pipeline is settled when no stage waits for a run', () => {
       JSON.stringify({
         status,
         error: 'No.',
+        digest: 'd1',
         event: { type: 'run', values: {} },
         props: Object.fromEntries(Object.entries(props).map(([name, id]) => [name, component.fields[id]])),
       }),
@@ -572,6 +573,16 @@ describe('a pipeline is settled when no stage waits for a run', () => {
 
       expect(settled(components, { [id]: entryOf(after, status) })).toBe(true)
     })
+
+    it.each(['failed', 'interrupted'])(
+      'is not settled when the run that is %s used a different script set',
+      (status) => {
+        const { components, after } = changed()
+        const state = shipOf(components, { [id]: entryOf(after, status) })
+
+        expect(read({ ...state, digest: 'd2' }).settled).toBe(false)
+      },
+    )
 
     it('is not settled when the run of a different source hash failed', () => {
       const { components, before } = changed()
