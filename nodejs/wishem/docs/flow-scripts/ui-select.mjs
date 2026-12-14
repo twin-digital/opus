@@ -251,7 +251,6 @@ export const UI_MAP = [
       REACT,
       `${APP_FIXTURES}/tool-tabs/`,
       `${W}/image-pipeline/`,
-      `${W}/workbench-archive/src/launcher/`,
       `${APP_FIXTURES}/import/drop/`,
     ],
     specs: ['tests/tabs.guide.spec.ts', 'tests/image-tab.guide.spec.ts'],
