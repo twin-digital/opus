@@ -77,7 +77,7 @@ describe('ImportControls', () => {
   })
 
   it('draws the dialog of New image asset..., and the focus goes back to Add image after its close', async () => {
-    let close = () => undefined as void
+    let close: () => void = () => undefined
     draw({
       renderNewImage: (done) => {
         close = done

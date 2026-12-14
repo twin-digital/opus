@@ -164,11 +164,11 @@ describe('NewImageDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
+  it.each<[NonNullable<NewImageDialogProps['initial']>, boolean, boolean, string | undefined]>([
     [{ name: 'block', width: '8', height: '8' }, false, false, undefined],
-    [{ width: '0', height: '8', state: 'invalid' as const }, true, false, undefined],
-    [{ state: 'creating' as const }, false, true, undefined],
-    [{ state: 'failed' as const, reason: 'The entity is gone.' }, false, false, 'Not saved. The entity is gone.'],
+    [{ width: '0', height: '8', state: 'invalid' }, true, false, undefined],
+    [{ state: 'creating' }, false, true, undefined],
+    [{ state: 'failed', reason: 'The entity is gone.' }, false, false, 'Not saved. The entity is gone.'],
   ])('shows the first state %o', (initial, invalid, disabled, alert) => {
     draw({ initial, inline: true })
     expect(input('Width').value).toBe(initial.width ?? '')
