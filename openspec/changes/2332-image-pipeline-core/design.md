@@ -46,7 +46,7 @@ A pipeline is one component of the component type `Pipeline`, on an entity of th
 
 ### D1a. What the list accepts
 
-`readPipeline` reads `stages` in order and keeps an item only when each rule holds. The actions refuse a change that would break a rule. An item is not a stage, with a problem of the pipeline (spec `pipeline-model`), when its ID names a component of the product, a pipeline component (also this pipeline), a stage of a pipeline before this one in the order of the model, or a component whose type has no standard field or one of a wrong type. An item that is gone or disabled is skipped with no problem.
+`readPipeline` reads `stages` in order and keeps an item only when each rule holds. The actions refuse a change that would break a rule. An item is not a stage, with a problem of the pipeline (spec `pipeline-model`), when its ID names a component of the product, a pipeline component (also this pipeline), a stage of a pipeline before this one in the order of the model, or a component whose type has no standard field or one of a wrong type. An item that is gone or disabled is skipped with no problem. A pipeline whose `target` names no component (D13) has no stage for this rule: a later pipeline that names the same component keeps it as a stage, with no problem.
 
 `<file>` of the problem of a stage in two pipelines is the first path of the asset of the earlier pipeline in `files`, or the asset ID when the asset has no path.
 
@@ -186,7 +186,7 @@ Each action reads the state and gives a plan: the hashes that the workbench byte
 
 ### D13. An asset that is gone
 
-A pipeline whose `target` names no component keeps its entity. `readPipelines` does not list it. When an undo brings the asset back, the pipeline is there. `2336` removes such entities in the garbage collect.
+A pipeline whose `target` names no component keeps its entity. It claims no stage (D1a). `readPipelines` does not list it. When an undo brings the asset back, the pipeline is there. `2336` removes such entities in the garbage collect.
 
 ### D15. The money gate
 
@@ -197,7 +197,7 @@ A stage type costs money when its script declares `secrets`, and the gate is in 
 - Each other event (`start`, `changed`, the `changed` of a task result, an event of the clock) makes no mark for such a script. The handler does not run, and no fault is held. The delta of `wishem/update/tasks` changes the requirement of the mark for this.
 - So no rule of the reconciler, no start, no rewind, and no undo starts a task that can read a secret. A replay applies the recorded `update/send` of a person again, and the task runner runs no task of a replay, as before.
 - **The persons.** The start of the workbench gives `isPerson`: `true` for the input source of a page, for the source of a wish, and for the source of `call-tools.ts`. It is `false` for each other source, also `reconciler`.
-- **The agent.** The tool `runStage` asks the designer before each run of a stage that costs money, with the question path of `addPackage` (spec `tool-server`). A refusal gives an error result and no input.
+- **The agent.** The tool `runStage` asks the designer before each run of a stage that costs money. It uses the question path of `addPackage`: `agent/ask` with the kind `run` (`stage`, `file`, `price`), the card of the wish box, and `agent/approve`. The limit of 20 requests of a wish counts both kinds. A refusal, an expiry, or a stop gives an error result and no input. A call that ends while the question waits gives a pending result, and the next call with the same stage joins it.
 - **The page.** `2333` lets the page send an `update/send` of `ViewTools.send` or of `ViewTools.submit` for a script with a secret only during a user activation of the browser (owner, 2026-12-14).
 - **The scope.** Only the workbench construct gives `isPerson`. A construct with no `isPerson` has no gate, as before. The product constructs get the gate in a later change (owner, 2026-12-14).
 
@@ -527,25 +527,25 @@ A free stage does not cost money, and a paid stage costs money. Two reconcilers 
 
 Each name starts with `@thrashplay/wishem`.
 
-| Package              | Published or private | Bump  | Why                                                          |
-| -------------------- | -------------------- | ----- | ------------------------------------------------------------ |
-| `-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, `File`, `Pipeline`.  |
-| `-core`              | private              | minor | The field type `component-list`.                             |
-| `-scripts`           | private              | minor | `stage()`, the key `stage`, `codeHash`, the built-in folder. |
-| `-update`            | private              | minor | The sidecar of the task context, `isPerson`, the gate.       |
-| `-renderer-react`    | private              | minor | The type of a `component-list` prop in a view.               |
-| `-construct-manager` | private              | minor | The option `builtInScripts`.                                 |
-| `-agent`             | private              | minor | The eleven tools, the question, the refusals, the guide.     |
-| `-workbench-app`     | private              | minor | The start, `isPerson`, the field row of the new field type.  |
-| (the launcher)       | private              | minor | The archive holds the new package. `Image` has a size.       |
-| `-workbench`         | private              | patch | The repository model holds the two definitions.              |
-| `-docs-check`        | private              | patch | The package dependency view has a new package.               |
+| Package              | Published or private | Bump  | Why                                                                                                               |
+| -------------------- | -------------------- | ----- | ----------------------------------------------------------------------------------------------------------------- |
+| `-image-pipeline`    | private (new)        | minor | The model, the actions, the reconciler, `File`, `Pipeline`.                                                       |
+| `-core`              | private              | minor | The field type `component-list`.                                                                                  |
+| `-scripts`           | private              | minor | `stage()`, the key `stage`, `codeHash`, the built-in folder.                                                      |
+| `-update`            | private              | minor | The sidecar of the task context, `isPerson`, the gate.                                                            |
+| `-renderer-react`    | private              | minor | The type of a `component-list` prop in a view.                                                                    |
+| `-construct-manager` | private              | minor | The option `builtInScripts`.                                                                                      |
+| `-agent`             | private              | minor | The eleven tools, the question, the refusals, the guide.                                                          |
+| `-workbench-app`     | private              | minor | The start, `isPerson`, the field row of the new field type, the run question card, `--answer` of `call-tools.ts`. |
+| (the launcher)       | private              | minor | The archive holds the new package. `Image` has a size.                                                            |
+| `-workbench`         | private              | patch | The repository model holds the two definitions.                                                                   |
+| `-docs-check`        | private              | patch | The package dependency view has a new package.                                                                    |
 
 The launcher is `@thrashplay/wishem`. Each other dependent gets a patch, as the changeset tool lists them: `-command`, `-product-build`, `-three-renderers`, `-pixi-page`, `-renderer-godot`, `-trial-game`, and each other dependent of `-core`. No published package changes.
 
 ## UI
 
-This change has one UI part: the field row of a `component-list` field in the inspector. The image tab is in `2333`.
+This change has two UI parts: the field row of a `component-list` field in the inspector, and the run question of the agent in the wish box (the package card with the title `Run <stage> of <file>?`). The image tab is in `2333`.
 
 The owner selected a read-only list (2026-12-14). Each item shows the text of the select of a `component` field (the name of the entity, and the label of the type). An item with no target shows `Not found` in the muted role. The row has no control: `stages` has rules that a generic list control does not know (D1a).
 

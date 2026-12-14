@@ -133,7 +133,7 @@ The tool `runStage` SHALL take `asset`, the optional `stage`, the optional `valu
 
 ### Requirement: runStage asks the designer before a run that costs money
 
-For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with the sentence `The price is about $<price>.` when the stage type has `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. No other tool SHALL send the event `run`.
+For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with the sentence `The price is about $<price>.` when the stage type has `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. The question SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request. No other tool SHALL send the event `run`.
 
 #### Scenario: An approval
 

@@ -35,7 +35,7 @@ A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of 
 
 ### Requirement: The list accepts only a stage component
 
-`readPipeline` SHALL skip an item of `stages` that names a component of the product, with the problem `The stage list names a component of the product.` It SHALL skip a component of the type `Pipeline`, also the pipeline component itself, with `The stage list names a pipeline.` It SHALL skip a component that a pipeline before this one, in the order of the entities of the model, has as a stage, with `The stage <name> is a stage of the pipeline of <file> too.`
+`readPipeline` SHALL skip an item of `stages` that names a component of the product, with the problem `The stage list names a component of the product.` It SHALL skip a component of the type `Pipeline`, also the pipeline component itself, with `The stage list names a pipeline.` It SHALL skip a component that a pipeline before this one, in the order of the entities of the model, has as a stage, with `The stage <name> is a stage of the pipeline of <file> too.` A pipeline whose `target` names no component of the product SHALL NOT count as a pipeline before this one for that rule.
 
 #### Scenario: A component of the product
 
@@ -51,6 +51,11 @@ A pipeline SHALL be an enabled component of the type `Pipeline` on an entity of 
 
 - **WHEN** the pipelines of `hero` and of `ship` each name the stage component `Flip`, and the entity of `hero` is before the entity of `ship`
 - **THEN** the pipeline of `hero` has the stage, and the pipeline of `ship` skips it with the problem `The stage Flip is a stage of the pipeline of assets/hero.png too.`
+
+#### Scenario: A stage of a pipeline whose asset is gone
+
+- **WHEN** the pipeline of a gone asset and, after it, the pipeline of `ship` each name the stage component `Flip`
+- **THEN** the pipeline of `ship` has the stage `Flip`, with no problem
 
 ### Requirement: A stage is a component with the standard fields
 
