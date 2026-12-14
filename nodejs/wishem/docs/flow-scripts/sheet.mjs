@@ -1,7 +1,8 @@
-// Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match>
+// Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...
+// `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
-// `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed row.
+// `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
 // A lock `<sheet>.lock` (5 s wait, a lock older than 30 s is removed) lets one writer at a time read, change, and rename the sheet.
 // A sheet above 6000 bytes gives one warning line on stderr. The exit code stays 0.
 //
@@ -11,6 +12,7 @@
 // Each verb but `resume` needs a reason. A call that is not valid gives exit 2 and writes no event.
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeNoStart } from './sheet-lib.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 import { appendEvent } from './work-events.mjs'
 
@@ -69,6 +71,22 @@ if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('sheet')
 const file = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
 const WARN_BYTES = 6000
 const [command, first, second] = process.argv.slice(2)
+const USAGE =
+  'usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...'
+
+// The entries `[milestone, reason]` of `no-start`, or `undefined` when the arguments are not valid.
+const noStartEntries = (args) => {
+  const entries = []
+  for (let at = 0; at < args.length; at += 2) {
+    const number = /^M?([1-9]\d*)$/.exec(args[at])?.[1]
+    const reason = args[at + 1]?.trim()
+    if (!number || !reason || reason.includes('\n') || entries.some(([seen]) => seen === Number(number)))
+      return undefined
+    entries.push([Number(number), reason])
+  }
+  return entries.length > 0 ? entries : undefined
+}
+const entries = command === 'no-start' ? noStartEntries(process.argv.slice(3)) : undefined
 class SheetError extends Error {}
 const fail = (message) => {
   throw new SheetError(message)
@@ -77,12 +95,27 @@ const isRow = (line) => line.startsWith('|')
 const isSeparator = (line) => /^\|[\s|:-]+\|?$/.test(line)
 const asRow = (text) => (text.startsWith('|') ? text : `| ${text} |`)
 
-if (!['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)) {
-  console.error('usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match>')
+if (
+  command === 'no-start' ? !entries : (
+    !['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)
+  )
+) {
+  console.error(USAGE)
   process.exit(2)
 }
 
+const stamped = (text) => {
+  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
+  return text.replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`)
+}
+
 const change = (lines) => {
+  if (command === 'no-start') {
+    const text = writeNoStart(lines.join('\n'), entries, new Date())
+    const numbers = new Set(entries.map(([number]) => `- M${number}:`))
+    const changed = text.split('\n').filter((line) => numbers.has(line.split(' ', 2).join(' ')))
+    return { text: stamped(text), changed: changed.join('\n') }
+  }
   const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
   const findOne = () => {
     const hits = lines.flatMap((line, index) =>
@@ -110,8 +143,7 @@ const change = (lines) => {
     lines.splice(last + 1, 0, changed)
   }
 
-  const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
-  return { text: lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`), changed }
+  return { text: stamped(lines.join('\n')), changed }
 }
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
