@@ -21,7 +21,7 @@
 // when a task is lint or typecheck. With no `testWorkers`, the command gets no flag.
 // A request that finds each slot (or light lane) busy, or the anon memory at or above `stops.anonPct` of limits.json, waits in a
 // queue, first in, first out, at most QUEUE_WAIT_MS (100 seconds). Only the first request of the queue tries a slot, and it checks
-// the anon memory before each try. When the limit ends, it exits 75 with no run. With the default limits, one call lasts at most 250 seconds (100 + 140 + 10).
+// the anon memory before each try. When the limit ends, it exits 75 with no run. With the default limits, one call lasts at most 250 seconds (100 + 140 + 10), except for a unit-test part (below).
 // A full test suite of a package (a test task or `vitest` with no named test file) waits while the `cpu_pct` of the last
 // row of resources.csv is above CPU_STOP_PCT (85) percent. The row must be at most CPU_ROW_AGE_MS (180 seconds) old; with no
 // fresh row there is no wait. The request waits before it joins the queue, so a run of named files can start first.
