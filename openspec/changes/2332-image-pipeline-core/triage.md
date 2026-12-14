@@ -62,3 +62,9 @@ T11-M1 | M | stage error text names a missing key stage wrongly | deferred | fol
 T11-M2 | M | scripts README does not name sidecar member code | deferred | follow-up logged by the reviewer
 T11-M3 | M | no failing run for two loader and reader tests | deferred | follow-up logged by the reviewer
 T11-M4 | M | fix report quotes no failing line for first test | deferred | follow-up logged by the re-reviewer
+T11-I1 | I | free stage runs without end with old task code | fixed | 5e2a4dc08, closed by the Task 12 review
+T11-I2 | I | failed free stage does not run after code change | escalated | open in a real workbench, see T12-C1
+T12-C1 | C | run goes before the reload, new code never runs | escalated | stop, the lead rules on D6 the last try
+T12-M1 | M | refused run of disabled entity counts as last try | deferred | follow-up logged by the reviewer
+T12-M2 | M | no test of bad blank color with an input | deferred | follow-up logged by the reviewer
+T12-M3 | M | no test that idle entry gives no last try | deferred | follow-up logged by the reviewer
