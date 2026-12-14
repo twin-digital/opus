@@ -64,6 +64,7 @@ export const AGENT_ROLES = [
   'implementer',
   'fixer',
   'sublead',
+  'finisher',
 ]
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
 const line = (name, brief) => new RegExp(`^${name}:[ \\t]*(\\S+)[ \\t]*$`, 'm').exec(brief ?? '')?.[1]

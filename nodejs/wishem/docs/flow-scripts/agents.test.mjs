@@ -33,11 +33,20 @@ test('the folder of the repository has one valid agent for each role of AGENT_RO
   for (const name of ['ruling', ...AGENT_ROLES.filter((role) => role.endsWith('-review'))]) {
     assert.ok(!agents[name].tools.includes('Edit') && !agents[name].tools.includes('Write'), name)
   }
-  for (const name of ['gate-runner', 'implementer', 'fixer', 'sublead']) {
+  for (const name of ['gate-runner', 'implementer', 'fixer', 'sublead', 'finisher']) {
     assert.ok(agents[name].tools.includes('Edit') && agents[name].tools.includes('Write'), name)
   }
   assert.match(agents['task-review'].prompt, /Rules for each review:/)
   assert.doesNotMatch(agents.ruling.prompt, /Rules for each review:/)
+})
+test('the finisher runs the checks in the foreground, and again on an unfinished run', () => {
+  const { finisher } = readAgents().agents
+  assert.ok(finisher, 'no finisher agent')
+  assert.match(finisher.prompt, /foreground[^\n]*600000 ms/)
+  assert.match(finisher.prompt, /exit code 7[^\n]*again/)
+  assert.match(finisher.prompt, /check-change\.mjs run[^\n]*exit code 3[^\n]*again/)
+  assert.match(finisher.prompt, /Start no background shell and no monitor/)
+  assert.match(finisher.prompt, /80 tool calls/)
 })
 test('the command prints the JSON of the agents', () => {
   const result = cli()
