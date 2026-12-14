@@ -50,6 +50,8 @@ RUN arch="$(dpkg --print-architecture)" \
   && tar -xzf /tmp/gh.tgz -C /tmp \
   && install -m 0755 "/tmp/gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/bin/gh \
   && rm -rf /tmp/gh.tgz "/tmp/gh_${GH_VERSION}_linux_${arch}"
+# Turn off the telemetry of GitHub CLI.
+ENV GH_TELEMETRY=false
 
 # node via nvm, so extra versions can be managed at runtime. NVM_DIR is shared and owned by
 # the unprivileged user so `nvm install <other>` works at runtime; the default
