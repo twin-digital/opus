@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -112,10 +112,12 @@ describe('copyPackage', () => {
     expect((await readdir(join(to, 'stages'))).sort()).toEqual([
       'File.script.json',
       'File.ts',
-      'Result.script.json',
-      'Result.ts',
+      'Pipeline.script.json',
+      'Pipeline.ts',
       'result-picture.ts',
     ])
+    // An installed archive holds the dependencies of the package.
+    await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
     const node = pathToFileURL(join(to, 'dist', 'node.js')).href
     const run = spawnSync(
       'node',

@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
-import { FILE_TYPE, RESULT_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
 import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -400,7 +400,7 @@ describe('e2e-server --tasks-fixture', () => {
     const lines = await startAndStop(['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder])
     // The start adds the stage types of Wishem to the model.
     expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
-      `${RESULT_TYPE}.json`,
+      `${PIPELINE_TYPE}.json`,
       `${FILE_TYPE}.json`,
       'generator.json',
       'trim.json',
