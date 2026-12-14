@@ -135,3 +135,8 @@ The scan found no conflict.
 - For the gate: the three new specimens of `WishBoxSpecimens.tsx` change the `components-wish-box` baselines (`ci-baselines.mjs`).
 - Sublead 13 (brief `sublead-2332m.md`): Ruling: R1 of `2332-rulings-t14b.txt`: an approval applies only to the run of its question (component, stage, file, price, source hash, values); on a difference, no input, the approval is spent, an error result, and the next call asks again. This closes the STOP of T14-I1.
 - Task 14: complete. Fix of T14-I1: 8d38d22e0 (step 14.6), re-review 0 Critical, 0 Important, 2 Minor (`.superpowers/T14-rereview-review.txt`).
+- Task 15: built (66871bf99 to 13983e092, report `.superpowers/sdd/tasks/task-15-report.md`). No product code change.
+  - Ruling: two tests that Tasks 13 and 14 broke are part of step 15.5 (`workbench-app/src/pipelines.test.ts`, `workbench-archive/tests/agent-packages.guide.test.ts`) — the step needs them to pass, D1a gives the expectation, and both edits are in tests only — if wrong, revert ac1ba4ad3.
+  - Task review: 1 Critical, 2 Important, 2 Minor (`.superpowers/T15-review.txt`). No fix round.
+- STOP after the review of Task 15 (Critical, lead rules), T15-C1: the definition files of `File` and `Pipeline` in `workbench/model/definitions/` (step 15.2) break 2 tests of `@thrashplay/wishem-workbench` (`model.test.ts`, `start.test.ts`) and 6 tests of `@thrashplay/wishem-command` (component type counts). Also open: T15-I1 (`docs/designer-guide.md:372`) and T15-I2 (step 12 of `start.image-pipeline.test.ts`).
+- For the gate: `agent-packages.guide.test.ts` of `workbench-archive` was changed and not run (`test:ui`). Run also each `test:ui` test that reads the repository workbench model.

@@ -80,3 +80,8 @@ T14-M1 | M | no test of the stage and asset of a joined call | deferred | follow
 T14-M2 | M | the runStage description does not tell about the question | deferred | follow-up logged by the reviewer
 T14-M3 | M | setStage in the same tick passes the run check | deferred | follow-up logged by the re-reviewer
 T14-M4 | M | no test of component in the approval comparison | deferred | follow-up logged by the re-reviewer
+T15-C1 | C | new definition files break 8 tests of workbench and command | escalated | Critical, stop, the lead rules
+T15-I1 | I | guide says a hand change of the size does not stay | escalated | open at the stop of T15-C1
+T15-I2 | I | step 12 test fails on any uncommitted workbench change | escalated | open at the stop of T15-C1
+T15-M1 | M | time comment of start test has wrong count and sum | deferred | follow-up logged by the reviewer
+T15-M2 | M | turbo can cache a pass of repository-model test | deferred | follow-up logged by the reviewer
