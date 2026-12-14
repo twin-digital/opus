@@ -1,11 +1,13 @@
 import { stage } from '@thrashplay/wishem-scripts'
-import { fit, magenta, sizeOf } from './result-picture.ts'
+import { blankPicture, fit, sizeOf } from './result-picture.ts'
 
 interface Settings {
+  width?: number
+  height?: number
+  blank?: string
   target?: string
   pick?: string
   pushed?: string
-  sized?: string
 }
 
 interface Refs {
@@ -15,13 +17,16 @@ interface Refs {
 const NO_SIZE = { width: 32, height: 32 }
 
 /**
- * The stage type Result: it gives one picture of the size of the asset, and writes it into the asset.
+ * The type Pipeline: it gives one picture of the size of the pipeline, and writes the picture and the size into the
+ * asset.
  */
-export default stage<Settings, Refs>(async ({ input, settings: { pick } }, context) => {
+export default stage<Settings, Refs>(async ({ input, settings }, context) => {
   const { bytes, png } = context
-  const target = context.ref('target')
-  const size = target === undefined ? undefined : sizeOf(target)
+  const { pick, blank } = settings
+  const size = sizeOf(settings)
   const chosen = input.find(({ image }) => image === pick) ?? input.at(0)
+  // Also with an input, so that a color that is not valid never stays unseen.
+  const empty = blankPicture(size ?? NO_SIZE, blank)
 
   const read = async (hash: string): Promise<Uint8Array> => {
     const data = await bytes.get(hash)
@@ -30,15 +35,15 @@ export default stage<Settings, Refs>(async ({ input, settings: { pick } }, conte
     }
     return size === undefined ? data : png.encode(fit(png.decode(data), size))
   }
-  const data = chosen === undefined ? png.encode(magenta(size ?? NO_SIZE)) : await read(chosen.image)
+  const data = chosen === undefined ? png.encode(empty) : await read(chosen.image)
   // Each byte storage must hold the picture before the write into the asset.
   const hash = await bytes.put(data, 'image/png')
 
   return {
     pictures: [{ image: data }],
-    write: { pushed: hash, sized: size === undefined ? '' : `${size.width}x${size.height}` },
-    ...(target === undefined ?
+    write: { pushed: hash },
+    ...(context.ref('target') === undefined ?
       { problem: 'The asset of this pipeline is gone.' }
-    : { through: { target: { bytes: hash } } }),
+    : { through: { target: { bytes: hash, width: size?.width ?? null, height: size?.height ?? null } } }),
   }
 })

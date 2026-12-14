@@ -1,7 +1,8 @@
 import { storeInputs, TASKS_STOP, type FieldValue, type Id } from '@thrashplay/wishem-core'
+import { SEND_INPUT } from '@thrashplay/wishem-scripts'
 import { REWIND_INPUT_TYPE, type Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import { FILE_TYPE, RESULT_TYPE } from './ids.js'
+import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
 import {
   BYTES_FIELD,
   createTestHub,
@@ -9,13 +10,12 @@ import {
   fileAndResult,
   FLIP_TYPE,
   GENERATE_TYPE,
-  HEIGHT_FIELD,
   imageAsset,
   item,
   made,
   PICK_TYPE,
   picture,
-  resultStage,
+  pipelineComponent,
   shipIds,
   stageComponent,
   uid,
@@ -32,12 +32,22 @@ const setPicture = (bytes: string, component: Id = target): Input =>
   storeInputs('product').setField({ component, field: BYTES_FIELD, value: bytes })
 
 const setSize = (width: number, height: number): Input =>
-  storeInputs('product').writeFields({
+  storeInputs().writeFields({
     writes: [
-      { type: 'set-field', payload: { component: target, field: WIDTH_FIELD, value: width } },
-      { type: 'set-field', payload: { component: target, field: HEIGHT_FIELD, value: height } },
+      {
+        type: 'set-field',
+        payload: { component: result, field: fieldOf(PIPELINE_TYPE, 'width'), value: width },
+      },
+      {
+        type: 'set-field',
+        payload: { component: result, field: fieldOf(PIPELINE_TYPE, 'height'), value: height },
+      },
     ],
   })
+
+const send = (component: Id): Input => ({ type: SEND_INPUT, payload: { component, name: 'run' } })
+
+const stop = (component: Id): Input => ({ type: TASKS_STOP, payload: { component } })
 
 /**
  * An input that changes no pipeline.
@@ -66,7 +76,8 @@ const plain = (extra: TestHubOptions = {}) =>
   running({ ship: { stages: fileAndResult('h1'), bytes: picture('h1') }, ...extra })
 
 /**
- * The stages `Generate` and `Pick`, which no rule runs, and the result stage, all current with the picture `g1`.
+ * The stages `Generate` and `Pick`, which no rule runs, and the pipeline component, all current with the picture `g1`.
+ * Only the source `test` is a person.
  */
 const manual = () => {
   const items = [item(picture('g1'))]
@@ -75,10 +86,11 @@ const manual = () => {
       stages: [
         made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
         made(stageComponent(PICK_TYPE, second, { name: 'Pick', input: items, output: items, runs: items })),
-        made(resultStage({ input: items, output: items, pushed: picture('g1'), sized: '' })),
+        made(pipelineComponent({ input: items, output: items, pushed: picture('g1') })),
       ],
       bytes: picture('g1'),
     },
+    isPerson: (source) => source === 'test',
   })
 }
 
@@ -90,6 +102,25 @@ describe('the input of a stage is the output of the stage before it', () => {
     const seq = await test.submit(set(first, GENERATE_TYPE, 'output', images.map(item)))
 
     expect(test.sent(seq)).toEqual([feedOf(second, PICK_TYPE, images)])
+  })
+
+  it('feeds the pipeline component from the last stage with one input', async () => {
+    const test = await manual()
+    const images = [picture('n1')]
+
+    const seq = await test.submit(set(second, PICK_TYPE, 'output', images.map(item)))
+
+    expect(test.sent(seq)[0]).toEqual(feedOf(result, PIPELINE_TYPE, images))
+  })
+
+  it('gives the pipeline component no input with no enabled stage, and it gives the blank picture', async () => {
+    const test = await plain()
+
+    await test.submit(storeInputs().removeComponent({ component: first }))
+
+    expect(test.value(result, 'input')).toEqual([])
+    expect(test.bytes()).toBe(picture('magenta'))
+    expect(test.view()?.settled).toBe(true)
   })
 
   it('feeds the stage after a disabled stage from the stage before it', async () => {
@@ -131,14 +162,14 @@ describe('the input of a stage is the output of the stage before it', () => {
 })
 
 describe('a stage that is out of date and does not cost money runs', () => {
-  it('runs File, feeds the result stage, and runs it after a new file', async () => {
+  it('runs File, feeds the pipeline component, and runs it after a new file', async () => {
     const test = await plain()
 
     const seq = await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
 
     expect(test.runs(seq)).toEqual([
       { component: first, name: 'run' },
-      { component: result, name: 'run', values: { size: '' } },
+      { component: result, name: 'run' },
     ])
     expect(test.bytes()).toBe(picture('h2'))
     expect(test.view()?.settled).toBe(true)
@@ -156,6 +187,29 @@ describe('a stage that is out of date and does not cost money runs', () => {
 
     expect(test.view()?.stages[0].outOfDate).toBe(true)
     expect(test.runs(seq)).toEqual([])
+    expect(test.logs).toEqual([])
+  })
+
+  it('runs the pipeline component after a person runs a stage that costs money', async () => {
+    const test = await running({
+      ship: {
+        stages: [
+          stageComponent(GENERATE_TYPE, first, { name: 'Generate' }),
+          made(stageComponent(FLIP_TYPE, second, { name: 'Flip' })),
+          made(pipelineComponent({ pushed: picture('g1') })),
+        ],
+        bytes: picture('g1'),
+      },
+      isPerson: (source) => source === 'test',
+    })
+
+    const seq = await test.submit(send(first))
+
+    expect(test.runs(seq)).toEqual([
+      { component: second, name: 'run' },
+      { component: result, name: 'run' },
+    ])
+    expect(test.bytes()).toBe(picture('generated'))
   })
 
   it('runs a stage again after a change of the code of its type', async () => {
@@ -182,24 +236,45 @@ describe('a stage that is out of date and does not cost money runs', () => {
   it('sends no run to a disabled stage', async () => {
     const test = await running({
       ship: {
-        stages: [...fileAndResult('h1').slice(0, 1), stageComponent(FLIP_TYPE, second, { name: 'Flip' }, false)].concat(
-          fileAndResult('h1').slice(1),
-        ),
+        stages: [...fileAndResult('h1'), stageComponent(FLIP_TYPE, second, { name: 'Flip' }, false)],
         bytes: picture('h1'),
       },
     })
 
     expect(test.sent()).toEqual([])
   })
+})
 
-  it('sends no new run after a failed run', async () => {
+/**
+ * The stages `File` and `Flip`, and the pipeline component, all current with the picture `h1`.
+ */
+const withStep = () => {
+  const items = [item(picture('h1'))]
+  const [source, last] = fileAndResult('h1')
+  return running({
+    ship: {
+      stages: [
+        source,
+        made(stageComponent(FLIP_TYPE, second, { name: 'Flip', input: items, output: items, taken: items })),
+        last,
+      ],
+      bytes: picture('h1'),
+    },
+  })
+}
+
+describe('a stage that failed or was stopped waits', () => {
+  it.each([
+    ['a stage', FILE_TYPE, first],
+    ['the pipeline component', PIPELINE_TYPE, result],
+  ])('sends no new run after a failed run of %s', async (_, type, component) => {
     const test = await plain()
-    test.fail(FILE_TYPE)
+    test.fail(type)
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
 
     const seq = await test.submit(unrelated())
 
-    expect(test.runs()).toEqual([{ component: first, name: 'run' }])
+    expect(test.runs().filter((run) => run.component === component)).toHaveLength(1)
     expect(test.sent(seq)).toEqual([])
     expect(test.view()?.settled).toBe(true)
   })
@@ -216,7 +291,7 @@ describe('a stage that is out of date and does not cost money runs', () => {
     expect(test.bytes()).toBe(picture('h3'))
   })
 
-  it('runs at a mark that failed, after a later run succeeded', async () => {
+  it('runs at a source hash that failed, after a later run succeeded', async () => {
     const test = await plain()
     test.fail(FILE_TYPE)
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
@@ -228,36 +303,195 @@ describe('a stage that is out of date and does not cost money runs', () => {
     expect(test.bytes()).toBe(picture('h2'))
   })
 
-  it('gives no other run to a result stage whose run failed at the current size', async () => {
+  it('sends no new run after a person stops the run', async () => {
     const test = await plain()
-    test.fail(RESULT_TYPE)
+    test.hold(FILE_TYPE)
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
 
-    const seq = await test.submit(unrelated())
-
-    expect(test.runs().filter((run) => run.component === result)).toHaveLength(1)
-    expect(test.sent(seq)).toEqual([])
-    expect(test.view()?.settled).toBe(true)
-  })
-
-  it('gives one run at the current size to a result stage whose run failed at an earlier size', async () => {
-    const test = await plain()
-    test.fail(RESULT_TYPE)
-    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
-
-    const seq = await test.submit(setSize(8, 8))
+    await test.submit(stop(first))
     await test.submit(unrelated())
 
-    expect(test.runs(seq)).toEqual([{ component: result, name: 'run', values: { size: '8x8' } }])
+    expect(test.runs()).toHaveLength(1)
+    expect(test.view()?.stages[0].outOfDate).toBe(true)
     expect(test.view()?.settled).toBe(true)
   })
 
-  it('logs one line for a run that the hub refuses', async () => {
+  it('sends no run after a person stops a run that a person sent', async () => {
+    const test = await plain()
+    test.hold(FILE_TYPE)
+    await test.submitAll([set(first, FILE_TYPE, 'file', picture('h2')), send(first)])
+
+    const seq = await test.submit(stop(first))
+    await test.submit(unrelated())
+
+    expect(test.runs()).toEqual([])
+    expect(test.sent(seq)).toEqual([])
+  })
+
+  it('logs one line for a component with no handler run, and sends no second run', async () => {
     const test = await plain({ refused: [FILE_TYPE] })
 
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    await test.submit(unrelated())
+    await test.submit(unrelated(2))
 
     expect(test.logs).toEqual([expect.stringContaining('has no script.')])
+  })
+
+  it('sends no second refused run when an earlier run of the component failed', async () => {
+    const test = await plain()
+    test.fail(FILE_TYPE)
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    test.refuse(FILE_TYPE)
+
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h3')))
+    await test.submit(unrelated())
+    await test.submit(unrelated(2))
+
+    expect(test.logs).toEqual([expect.stringContaining('has no script.')])
+  })
+
+  it('runs a stage at the start of the hub, also when the reconciler attached before it', async () => {
+    const [source, last] = fileAndResult('h1')
+    const changed = stageComponent(FILE_TYPE, first, { name: 'File', file: picture('h2') })
+    const test = createTestHub({
+      ship: { stages: [{ ...source, fields: { ...source.fields, ...changed.fields } }, last], bytes: picture('h1') },
+    })
+    test.attach()
+    await test.idle()
+
+    test.hub.start()
+    await test.idle()
+
+    expect(test.runs()).toEqual([
+      { component: first, name: 'run' },
+      { component: result, name: 'run' },
+    ])
+    expect(test.logs).toEqual([])
+  })
+
+  it('sends one run after a restart, and no second run when it fails', async () => {
+    const test = await plain()
+    test.fail(FILE_TYPE)
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    const before = test.hub.seq
+
+    await test.restart()
+    await test.submit(unrelated())
+
+    expect(test.runs(before)).toEqual([{ component: first, name: 'run' }])
+    expect(test.view()?.settled).toBe(true)
+  })
+
+  it('sends one run when the run of before the restart is interrupted after it', async () => {
+    const test = await plain()
+    test.hold(FILE_TYPE)
+    await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
+    await test.restart()
+
+    const seq = await test.submit({
+      type: 'tasks/interrupt',
+      payload: { component: first },
+    })
+
+    expect(test.runs(seq)).toEqual([{ component: first, name: 'run' }])
+  })
+})
+
+describe('a changed code and the last try', () => {
+  it('gives one new run after a failed run and a change of the code, and is not settled while it works', async () => {
+    const test = await withStep()
+    test.fail(FLIP_TYPE)
+    await test.submit(set(second, FLIP_TYPE, 'axis', 'x'))
+    test.succeed(FLIP_TYPE)
+    test.hold(FLIP_TYPE)
+    test.recode(FLIP_TYPE)
+
+    const seq = await test.submit(unrelated())
+    await test.submit(unrelated(2))
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.settled).toBe(false)
+  })
+
+  it('sends one run for each source hash to a runner that keeps the old code', async () => {
+    const test = await withStep()
+    test.keepOldCode()
+    test.recode(FLIP_TYPE)
+
+    await test.submit(unrelated())
+    await test.submit(unrelated(2))
+
+    expect(test.runs()).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.stages[1].outOfDate).toBe(true)
+    expect(test.logs).toEqual([])
+
+    await test.submit(set(second, FLIP_TYPE, 'axis', 'x'))
+    await test.submit(unrelated(3))
+
+    expect(test.runs().filter((run) => run.component === second)).toHaveLength(2)
+  })
+})
+
+describe('a change of the size runs only the pipeline component', () => {
+  it('runs the pipeline component with the new size, and no stage', async () => {
+    const test = await plain()
+
+    const seq = await test.submit(setSize(8, 8))
+
+    expect(test.runs(seq)).toEqual([{ component: result, name: 'run' }])
+    expect(test.bytes()).toBe(picture(`${picture('h1')} at 8x8`))
+    expect(test.view()?.settled).toBe(true)
+  })
+
+  it('sends no new run after a failed run at a size, until the size changes', async () => {
+    const test = await plain()
+    test.fail(PIPELINE_TYPE)
+    await test.submit(setSize(8, 8))
+
+    await test.submit(unrelated())
+
+    expect(test.runs()).toHaveLength(1)
+    expect(test.view()?.settled).toBe(true)
+
+    await test.submit(setSize(4, 4))
+
+    expect(test.runs()).toHaveLength(2)
+  })
+
+  it('sends no run for a size of the component of the product', async () => {
+    const test = await plain()
+
+    const seq = await test.submit(storeInputs('product').setField({ component: target, field: WIDTH_FIELD, value: 99 }))
+
+    expect(test.sent(seq)).toEqual([])
+  })
+})
+
+describe('no run that costs money starts without an action of a person', () => {
+  it('starts no task after a restart with an interrupted run that costs money', async () => {
+    const test = await manual()
+    await test.submit(set(first, GENERATE_TYPE, 'axis', 'x'))
+    test.hold(GENERATE_TYPE)
+    await test.submit(send(first))
+    await test.restart()
+
+    const seq = await test.submit({ type: 'tasks/interrupt', payload: { component: first } })
+    await test.restart()
+
+    expect(test.runs()).toEqual([])
+    expect(test.sent(seq)).toEqual([])
+    expect(test.view()?.stages[0]).toMatchObject({ status: 'interrupted', outOfDate: true })
+    expect(test.logs).toEqual([])
+  })
+
+  it('has its run of a stage with a secret refused by the hub', async () => {
+    const test = await manual()
+
+    expect(await test.submitAsReconciler(send(first))).toMatchObject({
+      ok: false,
+      problems: [{ message: 'The script Generate uses a secret. Only an action of a person starts its task.' }],
+    })
   })
 })
 
@@ -274,16 +508,14 @@ describe('each image asset gets a pipeline entity', () => {
     return { test, seq }
   }
 
-  it('makes the stages File and Result for an imported file, and no stage runs', async () => {
+  it('makes a File stage and a pipeline component for an imported file, and nothing runs', async () => {
     const { test, seq } = await imported()
 
     expect(test.sent(seq).map((input) => input.type)).toEqual(['store/add-entity'])
     expect(test.view(uid('a', 2))).toMatchObject({
       settled: true,
-      stages: [
-        { typeLabel: 'File', outOfDate: false },
-        { typeLabel: 'Result', outOfDate: false },
-      ],
+      stages: [{ typeLabel: 'File', outOfDate: false }],
+      result: { outOfDate: false },
     })
     expect(test.bytes(uid('a', 2))).toBe(picture('hero'))
     expect(test.copies).toEqual([picture('hero')])
@@ -298,12 +530,12 @@ describe('each image asset gets a pipeline entity', () => {
     expect(test.state().workbench.entities).toHaveLength(2)
   })
 
-  it('makes only the result stage for an asset with no picture, and runs it', async () => {
+  it('makes only the pipeline component for an asset with no picture, and runs it', async () => {
     const test = await running({})
 
     await test.submit(addAsset())
 
-    expect(test.view(uid('a', 2))?.stages.map((stage) => stage.typeLabel)).toEqual(['Result'])
+    expect(test.view(uid('a', 2))?.stages).toEqual([])
     expect(test.bytes(uid('a', 2))).toBe(picture('magenta'))
   })
 
@@ -315,7 +547,7 @@ describe('each image asset gets a pipeline entity', () => {
     test.hub.start()
     await test.idle()
 
-    expect(test.view()?.stages.map((stage) => stage.typeLabel)).toEqual(['File', 'Result'])
+    expect(test.view()?.stages.map((stage) => stage.typeLabel)).toEqual(['File'])
     expect(test.logs).toEqual([])
   })
 
@@ -331,66 +563,9 @@ describe('each image asset gets a pipeline entity', () => {
     test.copyFailure.message = undefined
     await test.submit(unrelated())
 
-    expect(test.view(uid('a', 2))?.stages).toHaveLength(2)
+    expect(test.view(uid('a', 2))?.stages).toHaveLength(1)
   })
 })
-
-describe('the result stage runs when the size of the asset changes', () => {
-  it('runs with the new size, and writes the picture', async () => {
-    const test = await plain()
-
-    const seq = await test.submit(setSize(8, 8))
-
-    expect(test.runs(seq)).toEqual([{ component: result, name: 'run', values: { size: '8x8' } }])
-    expect(test.bytes()).toBe(picture(`${picture('h1')} at 8x8`))
-    expect(test.view()?.settled).toBe(true)
-  })
-
-  it('sends no other run after a failed run until the size changes', async () => {
-    const test = await plain()
-    test.fail(RESULT_TYPE)
-    await test.submit(setSize(8, 8))
-
-    await test.submit(unrelated())
-
-    expect(test.runs()).toHaveLength(1)
-    expect(test.view()?.settled).toBe(true)
-
-    await test.submit(setSize(4, 4))
-
-    expect(test.runs().map((run) => run.values)).toEqual([{ size: '8x8' }, { size: '4x4' }])
-  })
-
-  it('sends no other run after a person stops the run', async () => {
-    const test = await plain()
-    test.hold(RESULT_TYPE)
-    await test.submit(setSize(8, 8))
-
-    await test.submit({ type: TASKS_STOP, payload: { component: result } })
-    await test.submit(unrelated())
-
-    expect(test.runs()).toHaveLength(1)
-    expect(test.view()?.settled).toBe(true)
-  })
-})
-
-/**
- * The stages `File`, `Flip`, and the result stage, all current with the picture `h1`.
- */
-const withStep = () => {
-  const items = [item(picture('h1'))]
-  const [source, last] = fileAndResult('h1')
-  return running({
-    ship: {
-      stages: [
-        source,
-        made(stageComponent(FLIP_TYPE, second, { name: 'Flip', input: items, output: items, taken: items })),
-        last,
-      ],
-      bytes: picture('h1'),
-    },
-  })
-}
 
 describe('a picture that changed outside its pipeline', () => {
   it('becomes the file of a plain image while the workbench runs', async () => {
@@ -432,9 +607,20 @@ describe('a picture that changed outside its pipeline', () => {
     ])
   })
 
+  it('writes the blank picture again for a pipeline with no stage', async () => {
+    const test = await running({
+      ship: { stages: [made(pipelineComponent({ pushed: picture('b1') }))], bytes: picture('b1') },
+    })
+
+    await test.submit(setPicture(picture('edit')))
+
+    expect(test.bytes()).toBe(picture('b1'))
+    expect(test.logs).toHaveLength(1)
+  })
+
   it('sends nothing when the file already holds the picture of the asset', async () => {
     const test = await plain()
-    test.fail(RESULT_TYPE)
+    test.fail(PIPELINE_TYPE)
     await test.submit(setPicture(picture('edit')))
 
     const seq = await test.submit(unrelated())
@@ -482,7 +668,7 @@ describe('the rules hold after a rewind and an undo', () => {
         stages: [
           made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
           stageComponent(PICK_TYPE, second, { name: 'Pick', input: [item(picture('g1'))] }),
-          made(resultStage({ pushed: picture('g1'), sized: '' })),
+          made(pipelineComponent({ pushed: picture('g1') })),
         ],
         bytes: picture('g1'),
       },
@@ -501,7 +687,7 @@ describe('the rules hold after a rewind and an undo', () => {
 
     expect(test.runs(seq)).toEqual([
       { component: first, name: 'run' },
-      { component: result, name: 'run', values: { size: '' } },
+      { component: result, name: 'run' },
     ])
     expect(test.view()?.settled).toBe(true)
 
@@ -511,15 +697,15 @@ describe('the rules hold after a rewind and an undo', () => {
     expect(test.bytes()).toBe(picture('edit'))
   })
 
-  it('runs a failed result stage again after a rewind to before its failed result', async () => {
+  it('runs a failed pipeline component again after a rewind to before its failed result', async () => {
     const test = await plain()
-    test.fail(RESULT_TYPE)
+    test.fail(PIPELINE_TYPE)
     const changed = await test.submit(setSize(8, 8))
-    test.succeed(RESULT_TYPE)
+    test.succeed(PIPELINE_TYPE)
 
     const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: changed } })
 
-    expect(test.runs(seq)).toEqual([{ component: result, name: 'run', values: { size: '8x8' } }])
+    expect(test.runs(seq)).toEqual([{ component: result, name: 'run' }])
     expect(test.view()?.settled).toBe(true)
   })
 
@@ -535,6 +721,22 @@ describe('the rules hold after a rewind and an undo', () => {
 
     expect(test.runs(seq)).toEqual([])
     expect(test.view()?.settled).toBe(true)
+  })
+})
+
+describe('a rewind after a change of the code', () => {
+  it('keeps the source hash that the failed run had, and runs the stage one time', async () => {
+    const test = await withStep()
+    test.fail(FLIP_TYPE)
+    await test.submit(set(second, FLIP_TYPE, 'axis', 'x'))
+    const later = await test.submit(unrelated())
+    test.recode(FLIP_TYPE)
+    test.hold(FLIP_TYPE)
+
+    const seq = await test.submit({ type: REWIND_INPUT_TYPE, payload: { seq: later } })
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.settled).toBe(false)
   })
 })
 

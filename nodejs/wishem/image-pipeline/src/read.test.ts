@@ -5,9 +5,9 @@ import {
   builtInDefinitions,
   FILE_TYPE,
   imageType,
+  PIPELINE_TYPE,
   readPipeline,
   readPipelines,
-  RESULT_TYPE,
   type PipelineState,
   type StageType,
 } from './index.js'
@@ -52,13 +52,16 @@ describe('the built-in definitions', () => {
     expect(labelsOf(FILE_TYPE)).toEqual([...STANDARD, ['file', 'bytes']])
   })
 
-  it('give Result the standard fields, target, pick, pushed, and sized', () => {
-    expect(labelsOf(RESULT_TYPE)).toEqual([
+  it('give Pipeline the standard fields, stages, target, width, height, blank, pick, and pushed', () => {
+    expect(labelsOf(PIPELINE_TYPE)).toEqual([
       ...STANDARD,
+      ['stages', 'component-list'],
       ['target', 'component'],
+      ['width', 'number'],
+      ['height', 'number'],
+      ['blank', 'string'],
       ['pick', 'string'],
       ['pushed', 'string'],
-      ['sized', 'string'],
     ])
   })
 })
@@ -90,7 +93,7 @@ describe('imageType', () => {
 })
 
 const result = (values: Record<string, FieldValue> = {}) =>
-  stageComponent(RESULT_TYPE, 'c_result', { name: 'Result', target: 'c_ship', ...values })
+  stageComponent(PIPELINE_TYPE, 'c_result', { name: 'Result', target: 'c_ship', ...values })
 const file = (values: Record<string, FieldValue> = {}) =>
   stageComponent(FILE_TYPE, 'c_file', { name: 'File', file: 'h1', ...values })
 const flip = (values: Record<string, FieldValue> = {}) =>
@@ -99,10 +102,10 @@ const generate = (values: Record<string, FieldValue> = {}) =>
   stageComponent(GENERATE_TYPE, 'c_generate', { name: 'Generate', ...values })
 
 /**
- * The state of one pipeline of the asset `ship` with the stages.
+ * The state of one pipeline of the asset `ship` with the components.
  */
-const shipOf = (stages: Component[], tasks?: unknown, size: { width?: number; height?: number } = {}) =>
-  stateOf([imageAsset('ship', { bytes: 'h1', ...size })], [pipelineEntity('e_1', ...stages)], tasks)
+const shipOf = (components: Component[], tasks?: unknown, size: { width?: number; height?: number } = {}) =>
+  stateOf([imageAsset('ship', { bytes: 'h1', ...size })], [pipelineEntity('e_1', ...components)], tasks)
 
 const read = (state: PipelineState) => {
   const view = readPipeline(state, 'ship')
@@ -117,10 +120,11 @@ const stageOf = (state: PipelineState, component: string) =>
 
 describe('a pipeline is an entity of the workbench model', () => {
   it('gives the stages of the pipeline of an asset in the order of the components', () => {
-    const view = read(shipOf([file(), result()]))
+    const view = read(shipOf([file(), result(), flip()]))
 
     expect(view).toMatchObject({ asset: 'ship', target: 'c_ship', entity: 'e_1', active: 'h1', problems: [] })
-    expect(view.stages.map((shown) => shown.typeLabel)).toEqual(['File', 'Result'])
+    expect(view.stages.map((shown) => shown.typeLabel)).toEqual(['File', 'Flip'])
+    expect(view.result.component).toBe('c_result')
   })
 
   it('does not list a pipeline whose asset is gone', () => {
@@ -141,17 +145,92 @@ describe('a pipeline is an entity of the workbench model', () => {
   })
 
   it.each([
-    ['no result stage', [file()]],
-    ['a disabled result stage', [file(), { ...result(), enabled: false }]],
-    ['two result stages', [result(), { ...result(), id: 'c_other' }]],
-  ])('is not an entity with %s', (_, stages) => {
-    expect(readPipeline(shipOf(stages), 'ship')).toBeUndefined()
+    ['no pipeline component', [file()]],
+    ['a disabled pipeline component', [file(), { ...result(), enabled: false }]],
+    ['two pipeline components', [result(), { ...result(), id: 'c_other' }]],
+  ])('is not an entity with %s', (_, components) => {
+    expect(readPipeline(shipOf(components), 'ship')).toBeUndefined()
+  })
+
+  it('has no stage for a disabled second pipeline component', () => {
+    const view = read(shipOf([result(), { ...result(), id: 'c_other', enabled: false }]))
+
+    expect(view.stages).toEqual([])
+    expect(view.result.component).toBe('c_result')
   })
 
   it('has no stage for a component whose type is not a stage type', () => {
     const other = { id: 'c_other', type: 'ct_other', enabled: true, fields: {} }
 
-    expect(read(shipOf([other, result()])).stages.map((shown) => shown.component)).toEqual(['c_result'])
+    expect(read(shipOf([other, file(), result()])).stages.map((shown) => shown.component)).toEqual(['c_file'])
+  })
+
+  it('is not there when the type Pipeline is not loaded', () => {
+    const state = shipOf([file(), result()])
+
+    expect(
+      readPipeline(
+        { ...state, stageTypes: state.stageTypes.filter((type) => type.componentType !== PIPELINE_TYPE) },
+        'ship',
+      ),
+    ).toBeUndefined()
+  })
+})
+
+describe('the view of the pipeline component', () => {
+  it('gives the values of a run', () => {
+    const state = shipOf(
+      [
+        file({ output: [item('h1')] }),
+        result({
+          input: [item('h1')],
+          output: [item('h2', 2, 1)],
+          runs: [item('h2', 2, 1)],
+          problem: 'The asset of this pipeline is gone.',
+          spent: 0.5,
+        }),
+      ],
+      { c_result: { status: 'working', progress: 'half' } },
+    )
+
+    expect(read(state).result).toEqual({
+      component: 'c_result',
+      outOfDate: true,
+      codeChanged: false,
+      status: 'working',
+      progress: 'half',
+      problem: 'The asset of this pipeline is gone.',
+      input: [{ image: 'h1', label: 'File 1.1', notes: { run: 1, number: 1 } }],
+      output: [{ image: 'h2', label: 'Result 2.1', notes: { run: 2, number: 1 } }],
+      runs: [{ image: 'h2', label: 'Result 2.1', notes: { run: 2, number: 1 } }],
+      spent: 0.5,
+    })
+  })
+
+  it('labels the picture of the first run Result 1.1', async () => {
+    const shown = read(shipOf([await ran(result(), [{ image: Uint8Array.of(7) }])])).result
+
+    expect(labels(shown.output)).toEqual([['Result 1.1', 'h7']])
+  })
+
+  it('gives size, blank, and pick of the pipeline component', () => {
+    const view = read(shipOf([result({ width: 16, height: 8, blank: '#00ff00', pick: 'h2' })]))
+
+    expect(view).toMatchObject({ size: { width: 16, height: 8 }, blank: '#00ff00', pick: 'h2' })
+  })
+
+  it('gives the color #ff00ff, no size, and no pick with no values', () => {
+    const view = read(shipOf([result()]))
+
+    expect(view.blank).toBe('#ff00ff')
+    expect(view.size).toEqual({})
+    expect(view).not.toHaveProperty('pick')
+  })
+
+  it('does not read the size of the component of the product', () => {
+    const view = read(shipOf([result()], {}, { width: 16, height: 16 }))
+
+    expect(view.size).toEqual({})
   })
 })
 
@@ -197,12 +276,26 @@ describe('each stage type has the standard fields', () => {
     ])
   })
 
-  it('gives each other field that state does not name as a setting, and not the target of the result stage', () => {
-    const state = shipOf([result({ pick: 'h2', pushed: 'h1', sized: '' })])
+  it('gives the problem of a missing field of the type Pipeline', () => {
+    const state = shipOf([result()])
+    const definitions = state.workbench.definitions.map((definition) =>
+      definition.id === PIPELINE_TYPE ?
+        { ...definition, fields: definition.fields.filter((field) => field.label !== 'runs') }
+      : definition,
+    )
 
-    expect(stageOf(state, 'c_result').settings).toEqual([
-      { field: stageTypeOf(RESULT_TYPE).props.pick, name: 'pick', type: 'string', value: 'h2' },
+    expect(read({ ...state, workbench: { ...state.workbench, definitions } }).problems).toEqual([
+      'The stage type Pipeline has no field "runs" of the type image-list.',
     ])
+  })
+
+  it('gives each other field that state does not name as a setting', () => {
+    const state = retyped(shipOf([flip({ axis: 'x' }), result()]), FLIP_TYPE, { stage: { state: [] } })
+
+    expect(stageOf(state, 'c_flip').settings).toEqual([
+      { field: stageTypeOf(FLIP_TYPE).props.axis, name: 'axis', type: 'string', value: 'x' },
+    ])
+    expect(stageOf(retyped(state, FLIP_TYPE, { stage: { state: ['axis'] } }), 'c_flip').settings).toEqual([])
   })
 })
 
@@ -210,6 +303,7 @@ describe('the view of a stage', () => {
   it('gives the values of the stage and of its type', () => {
     const state = shipOf([
       { ...generate({ problem: 'One picture is not there.', spent: 0.25 }), enabled: false },
+      file(),
       result(),
     ])
 
@@ -227,10 +321,10 @@ describe('the view of a stage', () => {
       output: [],
       runs: [],
     })
-    expect(stageOf(state, 'c_result')).toMatchObject({ builtIn: true, cost: false, enabled: true, spent: 0 })
-    expect(stageOf(state, 'c_result')).not.toHaveProperty('problem')
-    expect(stageOf(state, 'c_result')).not.toHaveProperty('error')
-    expect(stageOf(state, 'c_result')).not.toHaveProperty('progress')
+    expect(stageOf(state, 'c_file')).toMatchObject({ builtIn: true, cost: false, enabled: true, spent: 0 })
+    expect(stageOf(state, 'c_file')).not.toHaveProperty('problem')
+    expect(stageOf(state, 'c_file')).not.toHaveProperty('error')
+    expect(stageOf(state, 'c_file')).not.toHaveProperty('progress')
     expect(stageOf(state, 'c_generate')).not.toHaveProperty('run')
     expect(stageOf(state, 'c_generate')).not.toHaveProperty('price')
   })
@@ -252,7 +346,7 @@ describe('the view of a stage', () => {
     })
 
     expect(stageOf(state, 'c_flip')).toMatchObject({ status: 'working', progress: 'half' })
-    expect(stageOf(state, 'c_result')).toMatchObject({ status: 'failed', error: 'No.' })
+    expect(read(state).result).toMatchObject({ status: 'failed', error: 'No.' })
   })
 })
 
@@ -311,8 +405,8 @@ describe('a picture has a label', () => {
       result({ input: [item('h7', 3, 2)] }),
     ])
 
-    expect(labels(stageOf(state, 'c_result').input)).toEqual([['Flip 2 3.2', 'h7']])
-    expect(stageOf(state, 'c_result').input[0].notes).toEqual({ run: 3, number: 2 })
+    expect(labels(read(state).result.input)).toEqual([['Flip 2 3.2', 'h7']])
+    expect(read(state).result.input[0].notes).toEqual({ run: 3, number: 2 })
   })
 
   it('gives no label to a picture with no run and number', () => {
@@ -322,15 +416,10 @@ describe('a picture has a label', () => {
   })
 })
 
-describe('an image asset has an image type and a size', () => {
-  it('gives the size of the asset', () => {
-    expect(read(shipOf([result()], {}, { width: 16, height: 16 })).size).toEqual({ width: 16, height: 16 })
-  })
-
-  it('gives no size and no active picture for an asset with no values', () => {
+describe('an image asset has an image type', () => {
+  it('gives no active picture for an asset with no value', () => {
     const view = read(stateOf([imageAsset('ship')], [pipelineEntity('e_1', result())]))
 
-    expect(view.size).toEqual({})
     expect(view).not.toHaveProperty('active')
   })
 
@@ -347,8 +436,10 @@ describe('an image asset has an image type and a size', () => {
 })
 
 describe('the mark of a stage tells if it is out of date', () => {
-  const outOfDate = (stages: Component[], size = {}) =>
-    read(shipOf(stages, {}, size)).stages.map((shown) => shown.outOfDate)
+  const outOfDate = (components: Component[]) => {
+    const view = read(shipOf(components))
+    return [...view.stages.map((shown) => shown.outOfDate), view.result.outOfDate]
+  }
 
   it('is out of date after a changed setting, and not after the old value', () => {
     const current = made(flip({ axis: 'x' }))
@@ -366,18 +457,26 @@ describe('the mark of a stage tells if it is out of date', () => {
     expect(outOfDate([withValues(made(result()), { pushed: 'h9' })])).toEqual([false])
   })
 
-  it('is out of date for a result stage whose sized is not the size of the asset', () => {
-    const size = { width: 8, height: 4 }
+  it.each([
+    ['the size', { width: 8, height: 4 }],
+    ['the color', { blank: '#00ff00' }],
+    ['the pick', { pick: 'h2' }],
+  ])('is out of date for a pipeline component after a change of %s', (_, values) => {
+    expect(outOfDate([withValues(made(result()), values)])).toEqual([true])
+  })
 
-    expect(outOfDate([withValues(made(result()), { sized: '8x4' })], size)).toEqual([false])
-    expect(outOfDate([withValues(made(result()), { sized: '8x8' })], size)).toEqual([true])
-    expect(outOfDate([made(result())], size)).toEqual([true])
-    expect(outOfDate([withValues(made(result()), { sized: '8x4' })])).toEqual([true])
-    expect(outOfDate([withValues(made(result()), { sized: '' })], { width: 8 })).toEqual([false])
+  it('does not change for a size of the component of the product', () => {
+    expect(read(shipOf([made(result())], {}, { width: 8, height: 8 })).result.outOfDate).toBe(false)
   })
 })
 
 describe('codeChanged tells that only the code part of the source hash differs', () => {
+  it('is true for a pipeline component after a change of the code of its type', () => {
+    const state = retyped(shipOf([made(result())]), PIPELINE_TYPE, { code: 'fnv1a64-new' })
+
+    expect(read(state).result).toMatchObject({ outOfDate: true, codeChanged: true })
+  })
+
   const view = (component: Component, code?: string) => {
     const state = shipOf([component, made(result())])
     const shown = stageOf(code === undefined ? state : retyped(state, FLIP_TYPE, { code }), 'c_flip')
@@ -406,21 +505,20 @@ describe('codeChanged tells that only the code part of the source hash differs',
   })
 })
 
-describe('a pipeline is settled when no rule is open', () => {
+describe('a pipeline is settled when no stage waits for a run', () => {
   const current = () => {
     const source = made(file({ output: [item('h1')] }))
-    return [source, made(result({ input: [item('h1')] }))]
+    return [source, made(result({ input: [item('h1')] }))] as const
   }
-  const settled = (stages: Component[], tasks?: unknown, size?: { width?: number; height?: number }) =>
-    read(shipOf(stages, tasks, size)).settled
+  const settled = (components: readonly Component[], tasks?: unknown) => read(shipOf([...components], tasks)).settled
   // A task entry holds a JSON copy: its props have no key for an unset value.
-  const failedEntry = (component: Component, values: Record<string, string> = {}) => {
+  const entryOf = (component: Component, status = 'failed') => {
     const { props } = stageTypeOf(component.type)
     return JSON.parse(
       JSON.stringify({
-        status: 'failed',
+        status,
         error: 'No.',
-        event: { type: 'run', values },
+        event: { type: 'run', values: {} },
         props: Object.fromEntries(Object.entries(props).map(([name, id]) => [name, component.fields[id]])),
       }),
     ) as unknown
@@ -430,8 +528,14 @@ describe('a pipeline is settled when no rule is open', () => {
     expect(settled(current())).toBe(true)
   })
 
-  it('is not settled during a run', () => {
-    expect(settled(current(), { c_file: { status: 'working' } })).toBe(false)
+  it.each(['c_file', 'c_result'])('is not settled while the task of %s works', (component) => {
+    expect(settled(current(), { [component]: { status: 'working' } })).toBe(false)
+  })
+
+  it('is not settled while the task of a disabled stage works', () => {
+    const [source, last] = current()
+
+    expect(settled([source, { ...flip(), enabled: false }, last], { c_flip: { status: 'working' } })).toBe(false)
   })
 
   it('is not settled when an input does not agree with the output before', () => {
@@ -439,6 +543,7 @@ describe('a pipeline is settled when no rule is open', () => {
 
     expect(settled([source, made(result({ input: [item('h2')] }))])).toBe(false)
     expect(settled([made(file({ input: [item('h2')] })), made(result())])).toBe(false)
+    expect(settled([made(result({ input: [item('h2')] }))])).toBe(false)
   })
 
   it('takes the input from the enabled stage before', () => {
@@ -447,99 +552,39 @@ describe('a pipeline is settled when no rule is open', () => {
     expect(settled([source, { ...flip({ input: [item('h3')] }), enabled: false }, last])).toBe(true)
   })
 
-  it('is not settled when a stage with no secret is out of date', () => {
-    const [source, last] = current()
+  describe.each([
+    ['a stage', 0, 'c_file', { file: 'h2' }],
+    ['the pipeline component', 1, 'c_result', { width: 8, height: 9 }],
+  ] as const)('with %s that is out of date', (_, at, id, change) => {
+    const changed = () => {
+      const components = [...current()]
+      const before = components[at]
+      components[at] = withValues(before, change)
+      return { components, before, after: components[at] }
+    }
 
-    expect(settled([withValues(source, { file: 'h2' }), last])).toBe(false)
-  })
+    it('is not settled with no task', () => {
+      expect(settled(changed().components)).toBe(false)
+    })
 
-  it('is settled when the run of the mark of an out of date stage failed', () => {
-    const [source, last] = current()
-    const changed = withValues(source, { file: 'h2' })
+    it.each(['failed', 'interrupted'])('is settled when the run of its source hash is %s', (status) => {
+      const { components, after } = changed()
 
-    expect(settled([changed, last], { c_file: failedEntry(changed) })).toBe(true)
-  })
+      expect(settled(components, { [id]: entryOf(after, status) })).toBe(true)
+    })
 
-  it('is not settled when the run of a different mark failed', () => {
-    const [source, last] = current()
+    it('is not settled when the run of a different source hash failed', () => {
+      const { components, before } = changed()
 
-    expect(settled([withValues(source, { file: 'h2' }), last], { c_file: failedEntry(source) })).toBe(false)
-  })
-
-  it('is not settled when the task of the mark was interrupted', () => {
-    const [source, last] = current()
-    const changed = withValues(source, { file: 'h2' })
-    const entry = { ...(failedEntry(changed) as object), status: 'interrupted' }
-
-    expect(settled([changed, last], { c_file: entry })).toBe(false)
+      expect(settled(components, { [id]: entryOf(before) })).toBe(false)
+    })
   })
 
   it('is settled when the failed task props have no key for an unset setting', () => {
     const [source, last] = current()
     const unset = flip({ input: [item('h1')], output: [item('h1')] })
 
-    expect(settled([source, unset, last], { c_flip: failedEntry(unset) })).toBe(true)
-  })
-
-  it('is settled when an other stage than the result failed and the asset has a size', () => {
-    const [source, last] = current()
-    const changed = withValues(source, { file: 'h2' })
-    const sized = withValues(last, { sized: '8x9' })
-
-    expect(settled([changed, sized], { c_file: failedEntry(changed) }, { width: 8, height: 9 })).toBe(true)
-  })
-
-  describe('a result stage whose sized is not the size of the asset', () => {
-    const size = { width: 8, height: 9 }
-    const resized = () => {
-      const [source, last] = current()
-      return [source, withValues(last, { sized: '8x8' })] as const
-    }
-    const afterFailure = (values: Record<string, string>, assetSize: typeof size | undefined = size) => {
-      const [source, last] = resized()
-      return settled([source, last], { c_result: failedEntry(last, values) }, assetSize)
-    }
-
-    it('is not settled with no failed run', () => {
-      const [source, last] = resized()
-
-      expect(settled([source, last], {}, size)).toBe(false)
-    })
-
-    it('is settled when its run failed at the current size', () => {
-      expect(afterFailure({ size: '8x9' })).toBe(true)
-    })
-
-    it('is not settled when its run failed at an earlier size', () => {
-      expect(afterFailure({ size: '8x8' })).toBe(false)
-    })
-
-    it('is not settled when its failed run has no value size', () => {
-      expect(afterFailure({})).toBe(false)
-    })
-
-    it('counts a failed run with no value size as the empty size', () => {
-      const [source, last] = resized()
-
-      expect(settled([source, last], { c_result: failedEntry(last) })).toBe(true)
-    })
-  })
-
-  describe('a result stage that is out of date at the current size', () => {
-    const size = { width: 8, height: 9 }
-    const afterFailure = (values: Record<string, string>) => {
-      const [source, last] = current()
-      const changed = withValues(last, { input: [item('h1')], sized: '8x9', made: 'old' })
-      return settled([source, changed], { c_result: failedEntry(changed, values) }, size)
-    }
-
-    it('is settled when its run failed at the current size', () => {
-      expect(afterFailure({ size: '8x9' })).toBe(true)
-    })
-
-    it('is not settled when its run failed at an earlier size', () => {
-      expect(afterFailure({ size: '8x8' })).toBe(false)
-    })
+    expect(settled([source, unset, last], { c_flip: entryOf(unset) })).toBe(true)
   })
 
   it('is settled when only a stage with a secret is out of date', () => {

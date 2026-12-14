@@ -15,9 +15,9 @@ import {
   builtInDefinitions,
   componentMark,
   FILE_TYPE,
+  PIPELINE_TYPE,
   readPipeline,
   readPipelines,
-  RESULT_TYPE,
   type NewId,
   type PipelineState,
   type Plan,
@@ -105,7 +105,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
 
 const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}),
-  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }),
+  stageType(PIPELINE_TYPE, { state: ['pushed'] }),
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, {}, true),
 ]
@@ -128,7 +128,7 @@ const flip = (values: Record<string, FieldValue> = {}) => stageComponent(FLIP_TY
 const generate = (values: Record<string, FieldValue> = {}) =>
   stageComponent(GENERATE_TYPE, GENERATE, { name: 'Generate', ...values })
 const result = (values: Record<string, FieldValue> = {}) =>
-  stageComponent(RESULT_TYPE, RESULT, { name: 'Result', target: SHIP_IMAGE, ...values })
+  stageComponent(PIPELINE_TYPE, RESULT, { name: 'Result', target: SHIP_IMAGE, ...values })
 const note: Component = { id: OTHER, type: OTHER_TYPE, enabled: true, fields: {} }
 
 const imageValues = (values: { bytes?: string; width?: number; height?: number }) =>
@@ -212,6 +212,22 @@ const view = (state: PipelineState, id: Id = SHIP) => {
 
 const names = (state: PipelineState) => view(state).stages.map((stage) => stage.name)
 
+/**
+ * The component as its last successful run left it: not out of date.
+ */
+const made = (component: Component): Component => ({
+  ...component,
+  fields: {
+    ...component.fields,
+    ...fieldsOf(component.type, { made: componentMark(component, typeOf(component.type)) }),
+  },
+})
+
+const withValues = (component: Component, changed: Readonly<Record<string, FieldValue>>): Component => ({
+  ...component,
+  fields: { ...component.fields, ...fieldsOf(component.type, changed) },
+})
+
 const inputsOf = (plan: Plan) => {
   expect(plan).toMatchObject({ ok: true })
   return (plan as Extract<Plan, { ok: true }>).inputs
@@ -234,7 +250,7 @@ describe('an action gives a plan and sends nothing', () => {
     const before = { ...parts }
 
     actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE }, ids())
-    actions.setAssetSize(state(), { asset: SHIP, width: 8, height: 8 })
+    actions.setResult(state(), { asset: SHIP, width: 8, height: 8 })
 
     expect(parts).toEqual(before)
   })
@@ -249,7 +265,9 @@ describe('an action gives a plan and sends nothing', () => {
     expect(actions.addStage(state(), { asset: id, type: FLIP_TYPE }, ids())).toEqual(
       refusal('The asset has no picture.'),
     )
-    expect(actions.stopStage(state(), { asset: id, stage: 'Result' })).toEqual(refusal('The asset has no picture.'))
+    expect(actions.stopStage(state(), { asset: id })).toEqual(refusal('The asset has no picture.'))
+    expect(actions.setResult(state(), { asset: id, width: 8, height: 8 })).toEqual(refusal('The asset has no picture.'))
+    expect(actions.keepOutput(state(), { asset: id, stage: 'File' })).toEqual(refusal('The asset has no picture.'))
   })
 })
 
@@ -257,28 +275,30 @@ describe('newImageAsset makes an asset and its pipeline', () => {
   const only = (state: PipelineState) =>
     readPipelines(state).filter((pipeline) => pipeline.asset !== SHIP) as ReturnType<typeof readPipelines>
 
-  it('makes an empty image asset with only the result stage', () => {
+  it('makes an empty image asset with a pipeline component and no stage', () => {
     const { state, apply } = world()
     const plan = actions.newImageAsset(state(), { source: 'empty' }, ids())
     apply(plan)
 
     const [pipeline] = only(state())
     expect(plan).toMatchObject({ copy: [], made: { asset: pipeline.asset, entity: pipeline.entity } })
-    expect(pipeline.stages.map((stage) => [stage.typeLabel, stage.name])).toEqual([['Result', 'Result']])
+    expect(pipeline.stages).toEqual([])
+    expect(values(state(), pipeline.result.component)).toMatchObject({ name: 'Result', target: pipeline.target })
     expect(state().product.assets.at(-1)?.components).toEqual([
       { id: pipeline.target, type: IMAGE_TYPE, enabled: true, fields: {} },
     ])
   })
 
-  it('makes an asset from a file with a File stage and the result stage, and copies the file', () => {
+  it('makes an asset from a file with a File stage and a pipeline component, and copies the file', () => {
     const { state, apply } = world()
     const plan = actions.newImageAsset(state(), { source: 'file', file: H2 }, ids())
     apply(plan)
 
     const [pipeline] = only(state())
     expect(plan).toMatchObject({ copy: [H2] })
-    expect(pipeline.stages.map((stage) => stage.name)).toEqual(['File', 'Result'])
+    expect(pipeline.stages.map((stage) => stage.name)).toEqual(['File'])
     expect(pipeline.stages[0].settings).toMatchObject([{ name: 'file', value: H2 }])
+    expect(values(state(), pipeline.result.component).target).toBe(pipeline.target)
     expect(pipeline.active).toBeUndefined()
   })
 
@@ -365,7 +385,7 @@ describe('adopt gives the inputs of the rule R5', () => {
   const rock = (size: { width?: number; height?: number; bytes?: string }) =>
     world({ product: [asset(ROCK, ROCK_IMAGE, size)], stages: [] })
 
-  it('gives a File stage and a result stage that hold the picture, with no stage out of date', () => {
+  it('gives a File stage and a pipeline component that hold the picture, with nothing out of date', () => {
     const { state, apply } = rock({ bytes: H1, width: 8, height: 4 })
     const plan = actions.adopt(state(), ROCK, ids())
     apply(plan)
@@ -373,39 +393,45 @@ describe('adopt gives the inputs of the rule R5', () => {
     const pipeline = view(state(), ROCK)
     expect(plan).toMatchObject({ copy: [H1], made: { entity: pipeline.entity } })
     expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/add-entity'])
-    expect(pipeline).toMatchObject({ settled: true, active: H1, size: { width: 8, height: 4 } })
-    expect(pipeline.stages.map((stage) => [stage.name, stage.outOfDate])).toEqual([
-      ['File', false],
-      ['Result', false],
-    ])
-    const [source, last] = pipeline.stages.map((stage) => values(state(), stage.component))
-    expect(source).toMatchObject({ file: H1, output: [item(H1)], runs: [item(H1)], run: 1, taken: [] })
-    expect(last).toMatchObject({
+    expect(pipeline).toMatchObject({ settled: true, active: H1, size: {} })
+    expect(pipeline.stages.map((stage) => [stage.name, stage.outOfDate])).toEqual([['File', false]])
+    expect(pipeline.result.outOfDate).toBe(false)
+    expect(values(state(), pipeline.stages[0].component)).toMatchObject({
+      file: H1,
+      output: [item(H1)],
+      runs: [item(H1)],
+      run: 1,
+      taken: [],
+    })
+    expect(values(state(), pipeline.result.component)).toEqual({
+      name: 'Result',
       target: ROCK_IMAGE,
       input: [item(H1)],
       output: [item(H1)],
+      runs: [item(H1)],
       run: 1,
+      taken: [item(H1)],
       pushed: H1,
-      sized: '8x4',
+      made: expect.any(String) as string,
     })
-    expect(pipeline.stages.map((stage) => stage.output[0].label)).toEqual(['File 1.1', 'Result 1.1'])
+    expect([pipeline.stages[0].output[0].label, pipeline.result.output[0].label]).toEqual(['File 1.1', 'Result 1.1'])
   })
 
-  it('writes the empty text as the size of an asset with no size', () => {
-    const { state, apply } = rock({ bytes: H1 })
+  it('keeps the size of the asset of the product', () => {
+    const { state, apply } = rock({ bytes: H1, width: 8, height: 4 })
     apply(actions.adopt(state(), ROCK, ids()))
 
-    expect(values(state(), view(state(), ROCK).stages[1].component).sized).toBe('')
-    expect(view(state(), ROCK).settled).toBe(true)
+    expect(state().product.assets[0].components[0].fields).toEqual(imageValues({ bytes: H1, width: 8, height: 4 }))
   })
 
-  it('gives only the result stage for an asset with no picture', () => {
+  it('gives only the pipeline component for an asset with no picture', () => {
     const { state, apply } = rock({})
     const plan = actions.adopt(state(), ROCK, ids())
     apply(plan)
 
     expect(plan).toMatchObject({ copy: [] })
-    expect(view(state(), ROCK).stages.map((stage) => [stage.name, stage.outOfDate])).toEqual([['Result', true]])
+    expect(view(state(), ROCK).stages).toEqual([])
+    expect(view(state(), ROCK).result.outOfDate).toBe(true)
   })
 
   it('gives no input for an asset that has a pipeline', () => {
@@ -421,24 +447,61 @@ describe('adopt gives the inputs of the rule R5', () => {
   })
 })
 
-describe('setAssetSize writes the size of the asset', () => {
-  const size = (state: PipelineState) => view(state).size
+describe('setResult writes the settings of the pipeline component', () => {
+  const SIZE_PROBLEM = 'The size is not from 1 to 1024 pixels.'
+  const sized = () => world({ stages: [file(), result({ width: 8, height: 8 })] })
 
-  it('writes width and height in one product input', () => {
+  it('writes the size in one store input, and no input of the product', () => {
     const { state, apply } = world()
-    const plan = actions.setAssetSize(state(), { asset: SHIP, width: 8, height: 16 })
+    const product = state().product
+    const plan = actions.setResult(state(), { asset: SHIP, width: 8, height: 16 })
     apply(plan)
 
-    expect(inputsOf(plan).map((input) => input.type)).toEqual(['product/write-fields'])
-    expect(size(state())).toEqual({ width: 8, height: 16 })
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/write-fields'])
+    expect(view(state()).size).toEqual({ width: 8, height: 16 })
+    expect(state().product).toBe(product)
   })
 
-  it('clears the two fields with no values', () => {
-    const { state, apply } = world({ product: [asset(SHIP, SHIP_IMAGE, { width: 8, height: 8 })] })
+  it('writes each argument in the one input', () => {
+    const { state, apply } = world({ stages: [file(), result({ input: [item(H1), item(H2, 1, 2)] })] })
+    const plan = actions.setResult(state(), { asset: SHIP, width: 8, height: 8, blank: '#00ff00', pick: H2 })
+    apply(plan)
 
-    apply(actions.setAssetSize(state(), { asset: SHIP }))
+    expect(inputsOf(plan)).toHaveLength(1)
+    expect(view(state())).toMatchObject({ size: { width: 8, height: 8 }, blank: '#00ff00', pick: H2 })
+  })
 
-    expect(size(state())).toEqual({})
+  it('writes only the argument that the caller gives', () => {
+    const { state, apply } = sized()
+
+    apply(actions.setResult(state(), { asset: SHIP, blank: '#00ff00' }))
+
+    expect(view(state())).toMatchObject({ size: { width: 8, height: 8 }, blank: '#00ff00' })
+  })
+
+  it('takes one value of a size when the pipeline has a size', () => {
+    const { state, apply } = sized()
+
+    apply(actions.setResult(state(), { asset: SHIP, width: 4 }))
+
+    expect(view(state()).size).toEqual({ width: 4, height: 8 })
+  })
+
+  it('clears each value with null', () => {
+    const { state, apply } = world({
+      stages: [file(), result({ width: 8, height: 8, blank: '#00ff00', pick: H1 })],
+    })
+
+    apply(actions.setResult(state(), { asset: SHIP, width: null, height: null, blank: null, pick: null }))
+
+    expect(view(state())).toMatchObject({ size: {}, blank: '#ff00ff' })
+    expect(view(state())).not.toHaveProperty('pick')
+  })
+
+  it('gives no input with no argument', () => {
+    const { state } = world()
+
+    expect(inputsOf(actions.setResult(state(), { asset: SHIP }))).toEqual([])
   })
 
   it.each([
@@ -447,55 +510,60 @@ describe('setAssetSize writes the size of the asset', () => {
   ])('takes %i by %i', (width, height) => {
     const { state } = world()
 
-    expect(actions.setAssetSize(state(), { asset: SHIP, width, height })).toMatchObject({ ok: true })
+    expect(actions.setResult(state(), { asset: SHIP, width, height })).toMatchObject({ ok: true })
   })
 
   it.each([
     [8, undefined],
     [undefined, 8],
+    [8, null],
     [0, 8],
     [8, 1025],
     [8, 1.5],
     [-1, 8],
-  ])('refuses %s by %s', (width, height) => {
+  ])('refuses the size %s by %s', (width, height) => {
     const { state } = world()
 
-    expect(actions.setAssetSize(state(), { asset: SHIP, width, height })).toEqual(
-      refusal('The size of the asset is not from 1 to 1024 pixels.'),
+    expect(actions.setResult(state(), { asset: SHIP, width, height })).toEqual(refusal(SIZE_PROBLEM))
+  })
+
+  it('refuses to clear one value of a size', () => {
+    const { state } = sized()
+
+    expect(actions.setResult(state(), { asset: SHIP, width: null })).toEqual(refusal(SIZE_PROBLEM))
+  })
+
+  it.each(['green', '#00ff0', '00ff00', ''])('refuses the color "%s"', (blank) => {
+    const { state } = world()
+
+    expect(actions.setResult(state(), { asset: SHIP, blank })).toEqual(
+      refusal('The color of the blank picture is not of the form #rrggbb.'),
     )
   })
 
-  it('writes the size of an image asset with no pipeline', () => {
-    const { state, apply } = world({ product: [asset(ROCK, ROCK_IMAGE)], stages: [] })
+  it('refuses a pick that is not an input of the pipeline component', () => {
+    const { state } = world({ stages: [file(), result({ input: [item(H1)] })] })
 
-    apply(actions.setAssetSize(state(), { asset: ROCK, width: 8, height: 8 }))
-
-    expect(state().product.assets[0].components[0].fields).toEqual(imageValues({ width: 8, height: 8 }))
-  })
-
-  it('refuses an asset that is not an image asset', () => {
-    const { state } = world()
-
-    expect(actions.setAssetSize(state(), { asset: BOOM, width: 8, height: 8 })).toEqual(
-      refusal('The asset has no picture.'),
+    expect(actions.setResult(state(), { asset: SHIP, pick: H2 })).toEqual(
+      refusal(`The picture ${H2} is not an input of the result.`),
     )
   })
 })
 
 describe('the actions of the stages: addStage', () => {
-  it('adds a step before the result stage, out of date', () => {
+  it('adds a step at the end, out of date', () => {
     const { state, apply } = world()
     const plan = actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE }, ids())
     apply(plan)
 
-    expect(names(state())).toEqual(['File', 'Flip', 'Result'])
+    expect(names(state())).toEqual(['File', 'Flip'])
     expect(view(state()).stages[1]).toMatchObject({ outOfDate: true })
     expect(plan).toMatchObject({ made: { component: view(state()).stages[1].component }, copy: [] })
   })
 
   it.each([
-    [0, ['Flip', 'File', 'Result']],
-    [1, ['File', 'Flip', 'Result']],
+    [0, ['Flip', 'File']],
+    [1, ['File', 'Flip']],
   ])('adds at position %i', (position, expected) => {
     const { state, apply } = world()
 
@@ -504,16 +572,24 @@ describe('the actions of the stages: addStage', () => {
     expect(names(state())).toEqual(expected)
   })
 
+  it('adds a stage to a pipeline with no stage', () => {
+    const { state, apply } = world({ stages: [result()] })
+
+    apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position: 0 }, ids()))
+
+    expect(names(state())).toEqual(['Flip'])
+  })
+
   it('counts the position in stages, not in components', () => {
-    const { state, apply } = world({ stages: [note, file(), result()] })
+    const { state, apply } = world({ stages: [note, result(), file()] })
 
     apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position: 0 }, ids()))
 
     expect(state().workbench.entities[0].components.map((component) => component.type)).toEqual([
       OTHER_TYPE,
+      PIPELINE_TYPE,
       FLIP_TYPE,
       FILE_TYPE,
-      RESULT_TYPE,
     ])
   })
 
@@ -525,7 +601,7 @@ describe('the actions of the stages: addStage', () => {
     apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE }, newId))
     apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE }, newId))
 
-    expect(names(state())).toEqual(['File', 'Flip', 'Flip 2', 'Flip 3', 'Result'])
+    expect(names(state())).toEqual(['File', 'Flip', 'Flip 2', 'Flip 3'])
   })
 
   it('skips a name that a renamed stage has', () => {
@@ -533,14 +609,26 @@ describe('the actions of the stages: addStage', () => {
 
     apply(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE }, ids()))
 
-    expect(names(state())).toEqual(['Flip', 'Flip 2', 'Result'])
+    expect(names(state())).toEqual(['Flip', 'Flip 2'])
+  })
+
+  it('does not give the name Result to a stage of a type with that label', () => {
+    const { state, apply } = world()
+    const relabeled = {
+      ...state(),
+      stageTypes: stageTypes.map((type) => (type.componentType === FLIP_TYPE ? { ...type, label: 'Result' } : type)),
+    }
+
+    apply(actions.addStage(relabeled, { asset: SHIP, type: FLIP_TYPE }, ids()))
+
+    expect(names(state())).toEqual(['File', 'Result 2'])
   })
 
   it.each([2, 9, -1, 0.5])('refuses the position %s', (position) => {
     const { state } = world()
 
     expect(actions.addStage(state(), { asset: SHIP, type: FLIP_TYPE, position }, ids())).toEqual(
-      refusal('The result stage is always the last stage.'),
+      refusal('The position is not from 0 to 1.'),
     )
   })
 
@@ -552,11 +640,11 @@ describe('the actions of the stages: addStage', () => {
     )
   })
 
-  it('refuses a second result stage', () => {
+  it('refuses the type Pipeline', () => {
     const { state } = world()
 
-    expect(actions.addStage(state(), { asset: SHIP, type: RESULT_TYPE }, ids())).toEqual(
-      refusal('The pipeline has one result stage.'),
+    expect(actions.addStage(state(), { asset: SHIP, type: PIPELINE_TYPE }, ids())).toEqual(
+      refusal('Pipeline is not a stage type.'),
     )
   })
 
@@ -586,7 +674,16 @@ describe('the actions of the stages: removeStage and moveStage', () => {
 
     apply(actions.removeStage(state(), { asset: SHIP, stage }, ids()))
 
-    expect(names(state())).toEqual(['File', 'Generate', 'Result'])
+    expect(names(state())).toEqual(['File', 'Generate'])
+  })
+
+  it('removes the only stage', () => {
+    const { state, apply } = world()
+
+    apply(actions.removeStage(state(), { asset: SHIP, stage: 'File' }, ids()))
+
+    expect(names(state())).toEqual([])
+    expect(view(state()).result.component).toBe(RESULT)
   })
 
   it('takes a component ID before a name', () => {
@@ -594,13 +691,13 @@ describe('the actions of the stages: removeStage and moveStage', () => {
 
     apply(actions.removeStage(state(), { asset: SHIP, stage: FLIP }, ids()))
 
-    expect(names(state())).toEqual([FLIP, 'Result'])
+    expect(names(state())).toEqual([FLIP])
   })
 
   it.each([
-    [0, ['Generate', 'File', 'Flip', 'Result']],
-    [1, ['File', 'Generate', 'Flip', 'Result']],
-    [2, ['File', 'Flip', 'Generate', 'Result']],
+    [0, ['Generate', 'File', 'Flip']],
+    [1, ['File', 'Generate', 'Flip']],
+    [2, ['File', 'Flip', 'Generate']],
   ])('moves a stage to position %i and keeps its values and its flag', (position, expected) => {
     const held = { ...generate({ prompt: 'a ship' }), enabled: false }
     const { state, apply } = world({ stages: [file(), flip(), held, result()] })
@@ -616,30 +713,14 @@ describe('the actions of the stages: removeStage and moveStage', () => {
 
     apply(actions.moveStage(state(), { asset: SHIP, stage: 'File', position: 2 }, ids()))
 
-    expect(names(state())).toEqual(['Flip', 'Generate', 'File', 'Result'])
+    expect(names(state())).toEqual(['Flip', 'Generate', 'File'])
   })
 
   it.each([3, 9, -1, 1.5])('refuses a move to position %s', (position) => {
     const { state } = three()
 
     expect(actions.moveStage(state(), { asset: SHIP, stage: 'Flip', position }, ids())).toEqual(
-      refusal('The result stage is always the last stage.'),
-    )
-  })
-
-  it('refuses a removal of the result stage', () => {
-    const { state } = world()
-
-    expect(actions.removeStage(state(), { asset: SHIP, stage: 'Result' }, ids())).toEqual(
-      refusal('The result stage cannot be removed.'),
-    )
-  })
-
-  it('refuses a move of the result stage', () => {
-    const { state } = world()
-
-    expect(actions.moveStage(state(), { asset: SHIP, stage: 'Result', position: 0 }, ids())).toEqual(
-      refusal('The result stage is always the last stage.'),
+      refusal('The position is not from 0 to 2.'),
     )
   })
 
@@ -648,6 +729,14 @@ describe('the actions of the stages: removeStage and moveStage', () => {
 
     expect(actions.removeStage(state(), { asset: SHIP, stage: 'Flip' }, ids())).toEqual(
       refusal('The pipeline has no stage "Flip".'),
+    )
+  })
+
+  it('does not take the pipeline component as a stage', () => {
+    const { state } = world()
+
+    expect(actions.removeStage(state(), { asset: SHIP, stage: 'Result' }, ids())).toEqual(
+      refusal('The pipeline has no stage "Result".'),
     )
   })
 })
@@ -670,6 +759,14 @@ describe('the actions of the stages: setStage', () => {
       enabled: false,
       settings: [{ name: 'axis', value: 'y' }],
     })
+  })
+
+  it('turns off the only stage', () => {
+    const { state, apply } = world()
+
+    apply(actions.setStage(state(), { asset: SHIP, stage: 'File', enabled: false }, ids()))
+
+    expect(view(state()).stages[0].enabled).toBe(false)
   })
 
   it('writes the values before it turns a stage on', () => {
@@ -745,44 +842,23 @@ describe('the actions of the stages: setStage', () => {
     )
   })
 
+  it('refuses the name Result', () => {
+    const { state } = pipeline()
+
+    expect(actions.setStage(state(), { asset: SHIP, stage: 'Flip', name: 'Result' }, ids())).toEqual(
+      refusal('The name Result is the name of the result of the pipeline.'),
+    )
+  })
+
   it.each([
     ['File', 'colour', 'File'],
     ['File', 'output', 'File'],
     ['File', 'name', 'File'],
-    ['Result', 'pushed', 'Result'],
   ])('refuses the setting %s %s', (stage, setting, label) => {
     const { state } = pipeline()
 
     expect(actions.setStage(state(), { asset: SHIP, stage, settings: { [setting]: 'red' } }, ids())).toEqual(
       refusal(`The stage type ${label} has no setting "${setting}".`),
-    )
-  })
-
-  it('gives the result stage the setting pick and not the setting target', () => {
-    const { state } = pipeline()
-
-    expect(view(state()).stages[2].settings.map(({ name }) => name)).toEqual(['pick'])
-  })
-
-  it.each([
-    ['the image of a different asset', ROCK_IMAGE],
-    ['null', null],
-  ])('refuses the setting target of the result stage with %s', (_, target) => {
-    const { state } = world({
-      product: [asset(SHIP, SHIP_IMAGE, { bytes: H1 }), asset(ROCK, ROCK_IMAGE, { bytes: H2 })],
-      stages: [file(), result()],
-    })
-
-    expect(actions.setStage(state(), { asset: SHIP, stage: 'Result', settings: { target } }, ids())).toEqual(
-      refusal('The stage type Result has no setting "target".'),
-    )
-  })
-
-  it('refuses to turn off the result stage', () => {
-    const { state } = pipeline()
-
-    expect(actions.setStage(state(), { asset: SHIP, stage: 'Result', enabled: false }, ids())).toEqual(
-      refusal('The result stage cannot be turned off.'),
     )
   })
 })
@@ -807,15 +883,10 @@ describe('the actions that run a stage and select its output', () => {
     ])
   })
 
-  it.each([
-    [{ width: 8, height: 4 }, '8x4'],
-    [{}, ''],
-  ])('gives a run of the result stage the size of %o', (size, text) => {
-    const { state } = world({ product: [asset(SHIP, SHIP_IMAGE, size)] })
+  it('runs the pipeline component with no stage, also after a failed run', () => {
+    const { state } = world({ tasks: { [RESULT]: { status: 'failed' } } })
 
-    expect(
-      inputsOf(actions.runStage(state(), { asset: SHIP, stage: 'Result', values: { size: 'x', add: true } }, ids())),
-    ).toEqual([send(RESULT, { size: text, add: true })])
+    expect(inputsOf(actions.runStage(state(), { asset: SHIP }, ids()))).toEqual([send(RESULT)])
   })
 
   it('refuses a run of a stage whose task works', () => {
@@ -824,11 +895,20 @@ describe('the actions that run a stage and select its output', () => {
     expect(actions.runStage(state(), { asset: SHIP, stage: FILE }, ids())).toEqual(refusal('The stage File works.'))
   })
 
-  it('sends tasks/stop', () => {
-    const { state } = world({ tasks: { [FILE]: { status: 'working' } } })
+  it('refuses a run of the pipeline component whose task works', () => {
+    const { state } = world({ tasks: { [RESULT]: { status: 'working' } } })
 
-    expect(inputsOf(actions.stopStage(state(), { asset: SHIP, stage: 'File' }))).toEqual([
-      { type: 'tasks/stop', payload: { component: FILE } },
+    expect(actions.runStage(state(), { asset: SHIP }, ids())).toEqual(refusal('The stage Result works.'))
+  })
+
+  it.each([
+    ['File', FILE],
+    [undefined, RESULT],
+  ])('sends tasks/stop for the stage %s', (stage, component) => {
+    const { state } = world({ tasks: { [component]: { status: 'working' } } })
+
+    expect(inputsOf(actions.stopStage(state(), { asset: SHIP, stage }))).toEqual([
+      { type: 'tasks/stop', payload: { component } },
     ])
   })
 
@@ -863,12 +943,87 @@ describe('the actions that run a stage and select its output', () => {
   })
 })
 
+describe('keepOutput writes the source hash with no run', () => {
+  const two = [item(H1), item(H2, 1, 2)]
+  const paid = () => made(generate({ prompt: 'a ship', output: two, runs: two }))
+  const pipelineOfPaid = (stage = paid()) => world({ stages: [stage, made(result({ input: two }))] })
+  const keep = (state: PipelineState) => actions.keepOutput(state, { asset: SHIP, stage: 'Generate' })
+  const recoded = (state: PipelineState): PipelineState => ({
+    ...state,
+    stageTypes: state.stageTypes.map((type) =>
+      type.componentType === GENERATE_TYPE ? { ...type, code: 'fnv1a64-new' } : type,
+    ),
+  })
+
+  it('writes made after a change of the code of a type that costs money, and no other field', () => {
+    const { state, apply } = pipelineOfPaid()
+    const before = values(state(), GENERATE)
+    expect(view(recoded(state())).stages[0]).toMatchObject({ cost: true, outOfDate: true })
+
+    const plan = keep(recoded(state()))
+    apply(plan)
+
+    expect(inputsOf(plan).map((input) => input.type)).toEqual(['store/write-fields'])
+    expect(view(recoded(state())).stages[0].outOfDate).toBe(false)
+    expect({ ...values(state(), GENERATE), made: before.made }).toEqual(before)
+  })
+
+  it('writes made after a changed setting, and the stage after it keeps its input', () => {
+    const { state, apply } = pipelineOfPaid(withValues(paid(), { prompt: 'a rock' }))
+    expect(view(state()).stages[0].outOfDate).toBe(true)
+
+    apply(keep(state()))
+
+    expect(view(state()).stages[0].outOfDate).toBe(false)
+    expect(values(state(), RESULT).input).toEqual(two)
+  })
+
+  it('refuses a stage that is not out of date', () => {
+    const { state } = pipelineOfPaid()
+
+    expect(keep(state())).toEqual(refusal('The stage Generate is not out of date.'))
+  })
+
+  it('refuses a stage with no output', () => {
+    const { state } = world({ stages: [generate(), result()] })
+
+    expect(keep(state())).toEqual(refusal('The stage Generate has no output.'))
+  })
+
+  it('refuses a stage whose task works', () => {
+    const { state } = world({
+      stages: [withValues(paid(), { prompt: 'a rock' }), result()],
+      tasks: { [GENERATE]: { status: 'working' } },
+    })
+
+    expect(keep(state())).toEqual(refusal('The stage Generate works.'))
+  })
+
+  it('refuses a stage type with no field made', () => {
+    const { state } = pipelineOfPaid()
+    const broken = {
+      ...state(),
+      workbench: {
+        ...state().workbench,
+        definitions: workbenchDefinitions.map((definition) =>
+          definition.id === GENERATE_TYPE ?
+            { ...definition, fields: definition.fields.filter((candidate) => candidate.label !== 'made') }
+          : definition,
+        ),
+      },
+    }
+
+    expect(keep(broken)).toEqual(refusal('The stage type Generate has no field "made" of the type string.'))
+  })
+})
+
 describe('the marks of adopt', () => {
   it('are the marks of the components', () => {
     const { state, apply } = world({ product: [asset(ROCK, ROCK_IMAGE, { bytes: H1 })], stages: [] })
 
     apply(actions.adopt(state(), ROCK, ids()))
 
+    expect(state().workbench.entities[0].components).toHaveLength(2)
     for (const component of state().workbench.entities[0].components) {
       expect(values(state(), component.id).made).toBe(componentMark(component, typeOf(component.type)))
     }

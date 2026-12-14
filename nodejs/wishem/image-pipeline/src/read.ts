@@ -13,7 +13,7 @@ import {
 } from '@thrashplay/wishem-core'
 import type { PropValue, StagePicture } from '@thrashplay/wishem-scripts'
 import { IMAGE_REQUIRES } from './definitions.js'
-import { RESULT_FIELDS, RESULT_TYPE } from './ids.js'
+import { PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { componentMark, propsMark } from './mark.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
@@ -27,8 +27,27 @@ export interface PipelineState {
   readonly stageTypes: readonly StageType[]
 }
 
-export interface StageView {
+/**
+ * What a stage and a pipeline component have in common.
+ */
+export interface RunView {
   readonly component: Id
+  readonly outOfDate: boolean
+  /**
+   * Out of date, and only the code part of the source hash differs.
+   */
+  readonly codeChanged: boolean
+  readonly status: 'idle' | 'working' | 'failed' | 'interrupted'
+  readonly progress?: string
+  readonly error?: string
+  readonly problem?: string
+  readonly input: readonly StagePicture[]
+  readonly output: readonly StagePicture[]
+  readonly runs: readonly StagePicture[]
+  readonly spent: number
+}
+
+export interface StageView extends RunView {
   readonly type: Id
   readonly typeLabel: string
   readonly name: string
@@ -42,20 +61,7 @@ export interface StageView {
    */
   readonly price?: number
   readonly enabled: boolean
-  readonly outOfDate: boolean
-  /**
-   * Out of date, and only the code part of the source hash differs.
-   */
-  readonly codeChanged: boolean
-  readonly status: 'idle' | 'working' | 'failed' | 'interrupted'
-  readonly progress?: string
-  readonly error?: string
-  readonly problem?: string
   readonly settings: readonly { field: Id; name: string; type: FieldType; value: FieldValue | undefined }[]
-  readonly input: readonly StagePicture[]
-  readonly output: readonly StagePicture[]
-  readonly runs: readonly StagePicture[]
-  readonly spent: number
 }
 
 export interface PipelineView {
@@ -66,8 +72,23 @@ export interface PipelineView {
   readonly target: Id
   readonly entity: Id
   readonly active?: string
+  /**
+   * The size of the pipeline component.
+   */
   readonly size: { readonly width?: number; readonly height?: number }
+  /**
+   * The color of the blank picture.
+   */
+  readonly blank: string
+  readonly pick?: string
+  /**
+   * The pipeline component.
+   */
+  readonly result: RunView
   readonly settled: boolean
+  /**
+   * Also a disabled stage.
+   */
   readonly stages: readonly StageView[]
   readonly problems: readonly string[]
 }
@@ -77,7 +98,6 @@ export interface PipelineView {
  */
 interface TaskEntry {
   readonly props?: Readonly<Record<string, PropValue>>
-  readonly event?: { readonly values: Readonly<Record<string, PropValue>> } | null
 }
 
 /**
@@ -130,22 +150,13 @@ const settingsOf = ({ component, type, definition }: Stage): StageView['settings
   const standard: readonly string[] = STANDARD_FIELDS.map(({ name }) => name)
   return Object.entries(type.props).flatMap(([name, id]) => {
     const field = definition?.fields.find((candidate) => candidate.id === id)
-    const isTarget = component.type === RESULT_TYPE && id === RESULT_FIELDS.target
-    return field === undefined || standard.includes(name) || type.stage.state?.includes(name) || isTarget ?
+    return field === undefined || standard.includes(name) || type.stage.state?.includes(name) ?
         []
       : [{ field: id, name, type: field.type, value: component.fields[id] }]
   })
 }
 
-/**
- * The size of an asset as the result stage writes it into `sized`: empty with no value in one of the two fields.
- */
-export const sizeText = ({ width, height }: PipelineView['size']): string =>
-  width === undefined || height === undefined ? '' : `${width}x${height}`
-
-const isOutOfDate = ({ component, type, values }: Stage, size: PipelineView['size']): boolean =>
-  values.made !== componentMark(component, type) ||
-  (component.type === RESULT_TYPE && textOf(component.fields[RESULT_FIELDS.sized]) !== sizeText(size))
+const isOutOfDate = ({ component, type, values }: Stage): boolean => values.made !== componentMark(component, type)
 
 const isCodeChanged = ({ component, type, values }: Stage): boolean => {
   const mark = componentMark(component, type)
@@ -154,46 +165,50 @@ const isCodeChanged = ({ component, type, values }: Stage): boolean => {
   return values.made !== mark && madeSettings === settings && madeInput === input
 }
 
-const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined, outOfDate: boolean): StageView => {
-  const { component, type, values } = stage
+const runViewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): RunView => {
+  const { component, values } = stage
   const task = taskView(state.tasks, component.id)
-  const name = textOf(values.name)
   const problem = textOf(values.problem)
   return {
     component: component.id,
-    type: component.type,
-    typeLabel: type.label,
-    name,
-    builtIn: type.builtIn,
-    cost: type.cost,
-    ...(type.stage.cost === undefined ? {} : { price: type.stage.cost }),
-    enabled: component.enabled,
-    outOfDate,
+    outOfDate: isOutOfDate(stage),
     codeChanged: isCodeChanged(stage),
     status: task.status,
     ...(task.progress === null ? {} : { progress: task.progress }),
     ...(task.error === null ? {} : { error: task.error }),
     ...(problem === '' ? {} : { problem }),
-    settings: settingsOf(stage),
     input: picturesOf(values.input, textOf(before?.values.name)),
-    output: picturesOf(values.output, name),
-    runs: picturesOf(values.runs, name),
+    output: picturesOf(values.output, textOf(values.name)),
+    runs: picturesOf(values.runs, textOf(values.name)),
     spent: typeof values.spent === 'number' ? values.spent : 0,
   }
 }
 
+const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): StageView => {
+  const { component, type, values } = stage
+  return {
+    ...runViewOf(state, stage, before),
+    type: component.type,
+    typeLabel: type.label,
+    name: textOf(values.name),
+    builtIn: type.builtIn,
+    cost: type.cost,
+    ...(type.stage.cost === undefined ? {} : { price: type.stage.cost }),
+    enabled: component.enabled,
+    settings: settingsOf(stage),
+  }
+}
+
 /**
- * True when the task of the stage failed, and its props at that run give the mark that the component has now. For the
- * result stage, the value `size` of its event must also be the size of the asset.
+ * True when the last task of the component failed or was interrupted, and its props at that run give the source hash
+ * that the component has now.
  */
-const failedAtMark = (tasks: unknown, { component, type }: Stage, size: PipelineView['size']): boolean => {
-  if (taskView(tasks, component.id).status !== 'failed') {
+const stoppedAtMark = (tasks: unknown, { component, type }: Stage): boolean => {
+  const { status } = taskView(tasks, component.id)
+  if (status !== 'failed' && status !== 'interrupted') {
     return false
   }
-  const { props, event } = (tasks as Record<Id, TaskEntry>)[component.id]
-  if (component.type === RESULT_TYPE && textOf(event?.values.size) !== sizeText(size)) {
-    return false
-  }
+  const { props } = (tasks as Record<Id, TaskEntry>)[component.id]
   return props !== undefined && propsMark(props, type) === componentMark(component, type)
 }
 
@@ -202,73 +217,88 @@ export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
   for (const component of owner?.components ?? []) {
     const definition = product.definitions.find((candidate) => candidate.id === component.type)
     const image = definition === undefined ? undefined : meetsRequirement(definition, IMAGE_REQUIRES)
-    const entity = image?.ok === true ? entityOf(workbench, component.id) : undefined
-    if (image?.ok === true && entity !== undefined) {
-      return { entity, target: component, fields: image.props }
+    const found = image?.ok === true ? entityOf(workbench, component.id) : undefined
+    if (image?.ok === true && found !== undefined) {
+      return { ...found, target: component, fields: image.props }
     }
   }
   return undefined
 }
 
 /**
- * The first entity with one enabled result stage whose `target` is the component.
+ * The first entity with one enabled pipeline component whose `target` is the component.
  */
-const entityOf = (workbench: Model, target: Id): Entity | undefined =>
-  workbench.entities.find((entity) => {
-    const results = entity.components.filter((component) => component.enabled && component.type === RESULT_TYPE)
-    return results.length === 1 && results[0].fields[RESULT_FIELDS.target] === target
-  })
+const entityOf = (workbench: Model, target: Id): { entity: Entity; component: Component } | undefined => {
+  for (const entity of workbench.entities) {
+    const held = entity.components.filter((candidate) => candidate.enabled && candidate.type === PIPELINE_TYPE)
+    if (held.length === 1 && held[0].fields[PIPELINE_FIELDS.target] === target) {
+      return { entity, component: held[0] }
+    }
+  }
+  return undefined
+}
 
 /**
- * The pipeline of an image asset of the product, or no value.
+ * The pipeline of an image asset of the product, or no value. No value also when the type `Pipeline` is not loaded.
  */
 export const readPipeline = (state: PipelineState, asset: Id): PipelineView | undefined => {
   const pipeline = pipelineOf(state.product, state.workbench, asset)
-  if (pipeline === undefined) {
+  const last = pipeline === undefined ? undefined : stageOf(state, pipeline.component)
+  if (pipeline === undefined || last === undefined) {
     return undefined
   }
-  const { entity, target, fields } = pipeline
+  const { entity, target, fields, component: own } = pipeline
   const active = target.fields[fields.bytes]
-  const width = target.fields[fields.width]
-  const height = target.fields[fields.height]
-  const size = {
-    ...(typeof width === 'number' ? { width } : {}),
-    ...(typeof height === 'number' ? { height } : {}),
-  }
+  const width = own.fields[PIPELINE_FIELDS.width]
+  const height = own.fields[PIPELINE_FIELDS.height]
+  const blank = own.fields[PIPELINE_FIELDS.blank]
+  const pick = own.fields[PIPELINE_FIELDS.pick]
 
   let settled = true
   let feed: Stage | undefined
-  const stages: StageView[] = []
   const problems = new Set<string>()
+  const check = (stage: Stage) => {
+    stage.problems.forEach((problem) => problems.add(problem))
+    if (taskView(state.tasks, stage.component.id).status === 'working') {
+      settled = false
+    }
+    if (!stage.component.enabled) {
+      return
+    }
+    if (!isEqual(itemsOf(stage.values.input), itemsOf(feed?.values.output))) {
+      settled = false
+    }
+    if (isOutOfDate(stage) && !stage.type.cost && !stoppedAtMark(state.tasks, stage)) {
+      settled = false
+    }
+  }
+
+  const stages: StageView[] = []
   for (const component of entity.components) {
-    const stage = stageOf(state, component)
+    const stage = component.type === PIPELINE_TYPE ? undefined : stageOf(state, component)
     if (stage === undefined) {
       continue
     }
-    const outOfDate = isOutOfDate(stage, size)
-    const view = viewOf(state, stage, feed, outOfDate)
-    stages.push(view)
-    stage.problems.forEach((problem) => problems.add(problem))
-    if (view.status === 'working') {
-      settled = false
-    }
+    stages.push(viewOf(state, stage, feed))
+    check(stage)
     if (component.enabled) {
-      if (!isEqual(itemsOf(stage.values.input), itemsOf(feed?.values.output))) {
-        settled = false
-      }
-      if (outOfDate && !stage.type.cost && !failedAtMark(state.tasks, stage, size)) {
-        settled = false
-      }
       feed = stage
     }
   }
+  check(last)
 
   return {
     asset,
     target: target.id,
     entity: entity.id,
     ...(typeof active === 'string' ? { active } : {}),
-    size,
+    size: {
+      ...(typeof width === 'number' ? { width } : {}),
+      ...(typeof height === 'number' ? { height } : {}),
+    },
+    blank: typeof blank === 'string' ? blank : '#ff00ff',
+    ...(typeof pick === 'string' ? { pick } : {}),
+    result: runViewOf(state, last, feed),
     settled,
     stages,
     problems: [...problems],

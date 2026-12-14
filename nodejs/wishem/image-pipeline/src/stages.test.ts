@@ -7,18 +7,19 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
-import { FILE_TYPE, RESULT_TYPE } from './ids.js'
+import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
 import { readStageFiles, stagesFolder } from './node.js'
-import { sizeText } from './read.js'
 import { stageTypesOf } from './stage-types.js'
 
 type Props = Record<string, PropValue>
 type Pixel = readonly [number, number, number, number]
 
 const MAGENTA: Pixel = [255, 0, 255, 255]
+const GREEN: Pixel = [0, 255, 0, 255]
 const CLEAR: Pixel = [0, 0, 0, 0]
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
-const SIZE_PROBLEM = 'The size of the asset is not from 1 to 1024 pixels.'
+const SIZE_PROBLEM = 'The size is not from 1 to 1024 pixels.'
+const COLOR_PROBLEM = 'The color of the blank picture is not of the form #rrggbb.'
 
 /**
  * A picture whose pixel at `x`, `y` is `[x, y, seed, 255]`.
@@ -82,30 +83,33 @@ const run = async (name: string, store: ReturnType<typeof storage>, props: Props
 const outputOf = (result: Props) => (result.output as readonly ImageItem[]).map((each) => each.image)
 
 /**
- * Runs the result stage, and gives its writes and the pixels of its picture.
+ * Runs the pipeline component, and gives its writes and the pixels of its picture.
  */
 const resultOf = async (store: ReturnType<typeof storage>, props: Props, target: Props | undefined = {}) => {
-  const result = await run('Result', store, props, target)
+  const result = await run('Pipeline', store, props, target)
   const [hash] = outputOf(result)
   return { result, hash, image: () => store.read(hash) }
 }
+
+const filled = (width: number, height: number, pixel: Pixel) =>
+  Array.from({ length: height }, () => Array.from({ length: width }, () => pixel))
 
 beforeAll(async () => {
   scripts = await loadScripts(stagesFolder)
 })
 
-describe('the folder of the stage types of Wishem', () => {
-  it('gives the scripts File and Result with the fields of their definitions', () => {
+describe('the folder of the types of Wishem', () => {
+  it('gives the scripts File and Pipeline with the fields of their definitions', () => {
     expect(scripts.map(({ name, componentType }) => [name, componentType])).toEqual([
       ['File', FILE_TYPE],
-      ['Result', RESULT_TYPE],
+      ['Pipeline', PIPELINE_TYPE],
     ])
     for (const script of scripts) {
       const definition = builtInDefinitions.find((each) => each.id === script.componentType)
       expect(script.props).toEqual(Object.fromEntries((definition?.fields ?? []).map(({ label, id }) => [label, id])))
     }
     expect(scriptNamed('File').stage).toEqual({})
-    expect(scriptNamed('Result').stage).toEqual({ state: ['pushed', 'sized'] })
+    expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed'] })
     expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined])
   })
 })
@@ -115,8 +119,8 @@ describe('the loader and a reader of the stages folder', () => {
     expect(Object.keys(await readStageFiles()).sort()).toEqual([
       'File.script.json',
       'File.ts',
-      'Result.script.json',
-      'Result.ts',
+      'Pipeline.script.json',
+      'Pipeline.ts',
       'result-picture.ts',
     ])
   })
@@ -163,18 +167,24 @@ describe('the stage type File', () => {
   })
 })
 
-describe('the result stage with its inputs', () => {
-  it('gives a magenta picture of 32 by 32 pixels with no input and no size', async () => {
+describe('the blank picture and the pick', () => {
+  it('gives an opaque #ff00ff picture of 32 by 32 pixels with no input, no size, and no blank', async () => {
     const { image } = await resultOf(storage(), {})
-    expect(pixelsOf(image())).toEqual(Array.from({ length: 32 }, () => Array.from({ length: 32 }, () => MAGENTA)))
+    expect(pixelsOf(image())).toEqual(filled(32, 32, MAGENTA))
   })
 
-  it('gives a magenta picture of the size of the asset with no input', async () => {
-    const { image } = await resultOf(storage(), {}, { width: 3, height: 2 })
-    expect(pixelsOf(image())).toEqual([
-      [MAGENTA, MAGENTA, MAGENTA],
-      [MAGENTA, MAGENTA, MAGENTA],
-    ])
+  it('gives the color blank at the size of the pipeline', async () => {
+    const { image } = await resultOf(storage(), { blank: '#00ff00', width: 3, height: 2 })
+    expect(pixelsOf(image())).toEqual(filled(3, 2, GREEN))
+  })
+
+  it('takes a color with capital digits', async () => {
+    const { image } = await resultOf(storage(), { blank: '#00FF00', width: 1, height: 1 })
+    expect(pixelsOf(image())).toEqual(filled(1, 1, GREEN))
+  })
+
+  it.each(['green', '#00ff0', '#00ff000', '00ff00', ''])('fails for the blank color "%s"', async (blank) => {
+    await expect(run('Pipeline', storage(), { blank })).rejects.toThrow(COLOR_PROBLEM)
   })
 
   it('takes the input that pick names, else the first input', async () => {
@@ -187,10 +197,10 @@ describe('the result stage with its inputs', () => {
   })
 })
 
-describe('the result stage and the size of the asset', () => {
-  const sized = async (from: PngImage, target: Props) => {
+describe('the pipeline component crops or pads to its size', () => {
+  const sized = async (from: PngImage, size: Props) => {
     const store = storage()
-    const { image } = await resultOf(store, { input: [item(store.png(from))] }, target)
+    const { image } = await resultOf(store, { input: [item(store.png(from))], ...size })
     return pixelsOf(image())
   }
 
@@ -230,38 +240,37 @@ describe('the result stage and the size of the asset', () => {
     expect(await sized(from, { width: 1, height: 3 })).toEqual([[CLEAR], [pixelsOf(from)[0][1]], [CLEAR]])
   })
 
-  it('keeps the size of the input with an empty width or height', async () => {
-    for (const target of [{}, { width: 8 }, { height: 8 }, { width: 0 }]) {
+  it('keeps the size of the input with an empty width or height, and does not read the size of the asset', async () => {
+    for (const size of [{}, { width: 8 }, { height: 8 }, { width: 0 }]) {
       const store = storage()
       const input = store.png(picture(2, 3))
-      const { hash, result } = await resultOf(store, { input: [item(input)] }, target)
+      const { hash } = await resultOf(store, { input: [item(input)], ...size }, { width: 9, height: 9 })
       expect(hash).toBe(input)
-      expect(result.sized).toBe('')
     }
   })
 
   it('takes each size from 1 to 1024', async () => {
-    const { image } = await resultOf(storage(), {}, { width: 1, height: 1024 })
+    const { image } = await resultOf(storage(), { width: 1, height: 1024 })
     expect([image().width, image().height]).toEqual([1, 1024])
   })
 
   it('fails for a size that is not from 1 to 1024', async () => {
-    const targets = [
+    const sizes = [
       { width: 0, height: 2 },
       { width: 1025, height: 2 },
       { width: 2, height: 0 },
       { width: 2, height: 1025 },
       { width: 2.5, height: 2 },
     ]
-    for (const target of targets) {
-      await expect(run('Result', storage(), {}, target)).rejects.toThrow(SIZE_PROBLEM)
+    for (const size of sizes) {
+      await expect(run('Pipeline', storage(), size)).rejects.toThrow(SIZE_PROBLEM)
     }
   })
 
-  it('fails for a picture that is not a PNG file when the size is set', async () => {
+  it('fails for a picture that is not a PNG file when the size is set, and writes nothing', async () => {
     const store = storage()
     const input = [item(store.hold(JPEG))]
-    await expect(run('Result', store, { input }, { width: 2, height: 2 })).rejects.toThrow(
+    await expect(run('Pipeline', store, { input, width: 2, height: 2 }, {})).rejects.toThrow(
       'The picture is not a PNG file.',
     )
     expect(store.puts).toEqual([])
@@ -272,19 +281,29 @@ describe('the result stage and the size of the asset', () => {
     const input = store.hold(JPEG)
     expect((await resultOf(store, { input: [item(input)] })).hash).toBe(input)
   })
+
+  it('writes its size over a size of the asset that a person changed', async () => {
+    const { result, hash, image } = await resultOf(storage(), { width: 8, height: 8 }, { width: 99, height: 8 })
+    expect([image().width, image().height]).toEqual([8, 8])
+    expect(result.through).toStrictEqual({ target: { bytes: hash, width: 8, height: 8 } })
+  })
 })
 
-describe('the writes of the result stage', () => {
-  it('puts its picture and writes it into the asset, into pushed, and as its output', async () => {
+describe('the writes of the pipeline component', () => {
+  it('puts its picture and writes it into the asset with the size, into pushed, and as its output', async () => {
     const store = storage()
     const input = store.png(picture(2, 2))
-    const { result, hash } = await resultOf(store, { input: [item(input)] }, { width: 4, height: 6 })
+    const { result, hash } = await resultOf(store, { input: [item(input)], width: 4, height: 6 })
     expect(store.puts).toContain(hash)
-    expect(outputOf(result)).toEqual([hash])
-    expect(result.through).toEqual({ target: { bytes: hash } })
+    expect(result.output).toEqual([{ image: hash, notes: { run: 1, number: 1 } }])
+    expect(result.through).toStrictEqual({ target: { bytes: hash, width: 4, height: 6 } })
     expect(result.pushed).toBe(hash)
-    expect(result.sized).toBe(sizeText({ width: 4, height: 6 }))
     expect(result.problem).toBeUndefined()
+  })
+
+  it.each([{}, { width: 8 }, { height: 8 }])('clears the size of the asset with the size %o', async (size) => {
+    const { result, hash } = await resultOf(storage(), size, { width: 16, height: 16 })
+    expect(result.through).toStrictEqual({ target: { bytes: hash, width: undefined, height: undefined } })
   })
 
   it('puts a picture that it does not change', async () => {
@@ -297,11 +316,10 @@ describe('the writes of the result stage', () => {
   it('writes no reference and gives the problem with a target that is not valid', async () => {
     const store = storage()
     const input = store.png(picture(2, 2))
-    const result = await run('Result', store, { input: [item(input)] })
+    const result = await run('Pipeline', store, { input: [item(input)] })
     expect(result.problem).toBe('The asset of this pipeline is gone.')
     expect(result).not.toHaveProperty('through')
     expect(outputOf(result)).toEqual([input])
     expect(result.pushed).toBe(input)
-    expect(result.sized).toBe('')
   })
 })

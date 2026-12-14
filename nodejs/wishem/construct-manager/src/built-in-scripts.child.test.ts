@@ -17,7 +17,7 @@ const WISHEM = fileURLToPath(new URL('../..', import.meta.url))
 const HASH = 'sha256-picture-of-the-file'
 const SECRET = 'secret-of-the-built-in-test-77d2'
 const FILE_PROBLEM = 'File: the name is the name of a script that comes with Wishem'
-const RESULT_PROBLEM = 'Result: the name is the name of a script that comes with Wishem'
+const PIPELINE_PROBLEM = 'Pipeline: the name is the name of a script that comes with Wishem'
 
 /**
  * Bytes in memory: each put gets the hash of its place in the list.
@@ -92,8 +92,8 @@ describe.each([
     expect(await execute(tasks, await requestOf(folder, 'run', { file: HASH }, 1, 'File'))).toEqual(fileResult)
   }, 60_000)
 
-  it('loads the helper of the stage Result and the packages that it needs', async () => {
-    const outcome = await execute(tasks, await requestOf(folder, 'run', {}, 1, 'Result'))
+  it('loads the helper of the script Pipeline and the packages that it needs', async () => {
+    const outcome = await execute(tasks, await requestOf(folder, 'run', {}, 1, 'Pipeline'))
     expect(outcome).toEqual({ result: expect.objectContaining({ pushed: expect.any(String) as string }) as object })
   }, 60_000)
 
@@ -202,8 +202,8 @@ describe('the script host with a built-in scripts folder', () => {
     )
     expect(scans[0]).toMatchObject({ version: 2, changed: ['Widget'] })
     host.scanned(scans[0].scan, { ok: true, version: 2, changed: ['Widget'] } as never)
-    clashingScript(folder, 'Result')
-    await waitForLines(lines, RESULT_PROBLEM, 1)
+    clashingScript(folder, 'Pipeline')
+    await waitForLines(lines, PIPELINE_PROBLEM, 1)
   }, 90_000)
 
   /**

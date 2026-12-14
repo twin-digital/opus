@@ -14,9 +14,9 @@ import {
 } from '@thrashplay/wishem-core'
 import { SEND_INPUT, type EventValues } from '@thrashplay/wishem-scripts'
 import { IMAGE_REQUIRES, imageType } from './definitions.js'
-import { FILE_FIELDS, FILE_TYPE, RESULT_FIELDS, RESULT_TYPE } from './ids.js'
+import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { componentMark } from './mark.js'
-import { itemsOf, pipelineOf, readPipeline, sizeText, type PipelineState, type StageView } from './read.js'
+import { itemsOf, pipelineOf, readPipeline, type PipelineState, type PipelineView, type StageView } from './read.js'
 import type { Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
@@ -32,7 +32,13 @@ export interface Actions {
    * The inputs of the rule R5 for one asset. The reconciler uses it.
    */
   adopt(state: PipelineState, asset: Id, newId: NewId): Plan
-  setAssetSize(state: PipelineState, args: { asset: Id; width?: number; height?: number }): Plan
+  /**
+   * Writes the settings of the pipeline component. A value `null` clears the field.
+   */
+  setResult(
+    state: PipelineState,
+    args: { asset: Id; width?: number | null; height?: number | null; blank?: string | null; pick?: string | null },
+  ): Plan
   addStage(state: PipelineState, args: { asset: Id; type: Id; position?: number }, newId: NewId): Plan
   removeStage(state: PipelineState, args: { asset: Id; stage: string }, newId: NewId): Plan
   moveStage(state: PipelineState, args: { asset: Id; stage: string; position: number }, newId: NewId): Plan
@@ -47,8 +53,18 @@ export interface Actions {
     },
     newId: NewId,
   ): Plan
-  runStage(state: PipelineState, args: { asset: Id; stage: string; values?: EventValues }, newId: NewId): Plan
-  stopStage(state: PipelineState, args: { asset: Id; stage: string }): Plan
+  /**
+   * With no `stage`, the pipeline component.
+   */
+  runStage(state: PipelineState, args: { asset: Id; stage?: string; values?: EventValues }, newId: NewId): Plan
+  /**
+   * With no `stage`, the pipeline component.
+   */
+  stopStage(state: PipelineState, args: { asset: Id; stage?: string }): Plan
+  /**
+   * Writes the source hash of a stage into its field `made`, with no run.
+   */
+  keepOutput(state: PipelineState, args: { asset: Id; stage: string }): Plan
   selectOutput(
     state: PipelineState,
     args: { asset: Id; stage: string; pictures: readonly string[] },
@@ -57,7 +73,7 @@ export interface Actions {
 }
 
 const NO_PICTURE = 'The asset has no picture.'
-const RESULT_IS_LAST = 'The result stage is always the last stage.'
+const RESULT_NAME = 'Result'
 const MAX_SIZE = 1024
 
 const refuse = (problem: string): Plan => ({ ok: false, problem })
@@ -105,9 +121,8 @@ export const standardField = (
 
 interface Found {
   readonly entity: Entity
+  readonly view: PipelineView
   readonly stages: readonly StageView[]
-  readonly resultAt: number
-  readonly size: string
 }
 
 const pipeline = (state: PipelineState, asset: Id): Found | undefined => {
@@ -117,11 +132,13 @@ const pipeline = (state: PipelineState, asset: Id): Found | undefined => {
   }
   return {
     entity: state.workbench.entities.find(({ id }) => id === view.entity) as Entity,
+    view,
     stages: view.stages,
-    resultAt: view.stages.findIndex((stage) => stage.type === RESULT_TYPE && stage.enabled),
-    size: sizeText(view.size),
   }
 }
+
+const componentOf = (entity: Entity, id: Id): Component =>
+  entity.components.find((candidate) => candidate.id === id) as Component
 
 /**
  * Runs `plan` with the stage that `stage` names by its component ID, or else by its name.
@@ -129,7 +146,7 @@ const pipeline = (state: PipelineState, asset: Id): Found | undefined => {
 const atStage = (
   state: PipelineState,
   { asset, stage }: { asset: Id; stage: string },
-  plan: (found: Found & { view: StageView; component: Component; isResult: boolean }) => Plan,
+  plan: (found: { entity: Entity; stages: readonly StageView[]; view: StageView; component: Component }) => Plan,
 ): Plan => {
   const found = pipeline(state, asset)
   if (found === undefined) {
@@ -141,8 +158,26 @@ const atStage = (
   if (view === undefined) {
     return refuse(`The pipeline has no stage "${stage}".`)
   }
-  const component = found.entity.components.find(({ id }) => id === view.component) as Component
-  return plan({ ...found, view, component, isResult: found.stages.indexOf(view) === found.resultAt })
+  return plan({ ...found, view, component: componentOf(found.entity, view.component) })
+}
+
+/**
+ * As `atStage`, and with no `stage` for the pipeline component.
+ */
+const atRun = (
+  state: PipelineState,
+  { asset, stage }: { asset: Id; stage?: string },
+  plan: (found: { component: Id; name: string; status: StageView['status'] }) => Plan,
+): Plan => {
+  if (stage !== undefined) {
+    return atStage(state, { asset, stage }, ({ view }) => plan(view))
+  }
+  const found = pipeline(state, asset)
+  if (found === undefined) {
+    return refuse(NO_PICTURE)
+  }
+  const { component, status } = found.view.result
+  return plan({ component, name: RESULT_NAME, status })
 }
 
 /**
@@ -159,11 +194,14 @@ const hashesOf = (type: FieldType, value: FieldValue | null): string[] => {
 const componentIndex = (components: readonly Component[], stage: StageView): number =>
   components.findIndex(({ id }) => id === stage.component)
 
-const isPosition = (position: number, last: number): boolean =>
-  Number.isInteger(position) && position >= 0 && position <= last
+/**
+ * The problem of a position that is not from 0 to `last`, or no value.
+ */
+const positionProblem = (position: number, last: number): string | undefined =>
+  Number.isInteger(position) && position >= 0 && position <= last ? undefined : `The position is not from 0 to ${last}.`
 
 const uniqueName = (label: string, stages: readonly StageView[]): string => {
-  const taken = new Set(stages.map((stage) => stage.name))
+  const taken = new Set([RESULT_NAME, ...stages.map((stage) => stage.name)])
   let name = label
   for (let number = 2; taken.has(name); number += 1) {
     name = `${label} ${number}`
@@ -178,11 +216,11 @@ const fileStage = (id: Id, fields: Component['fields']): Component => ({
   fields: { [FILE_FIELDS.name]: 'File', ...fields },
 })
 
-const resultStage = (id: Id, target: Id, fields: Component['fields'] = {}): Component => ({
+const pipelineComponent = (id: Id, target: Id, fields: Component['fields'] = {}): Component => ({
   id,
-  type: RESULT_TYPE,
+  type: PIPELINE_TYPE,
   enabled: true,
-  fields: { [RESULT_FIELDS.name]: 'Result', [RESULT_FIELDS.target]: target, ...fields },
+  fields: { [PIPELINE_FIELDS.name]: RESULT_NAME, [PIPELINE_FIELDS.target]: target, ...fields },
 })
 
 const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '' }, newId) => {
@@ -213,15 +251,15 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
           ids: { componentType: newId('componentType'), field: newId('field'), component: newId('component') },
         }),
       ]
-  const stages = [
+  const parts = [
     ...(source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []),
-    resultStage(newId('component'), target),
+    pipelineComponent(newId('component'), target),
   ]
   return planOf({
     copy: source === 'file' ? [file as string] : [],
     // The pipeline is first: the rule R5 must not see the asset with no pipeline.
     inputs: [
-      storeInputs().addEntity({ id: entity, components: stages }),
+      storeInputs().addEntity({ id: entity, components: parts }),
       storeInputs('product').addAsset({ id: asset, components }),
       ...naming,
     ],
@@ -243,17 +281,15 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
   const plan = (copy: readonly string[], components: Component[]) =>
     planOf({ copy, inputs: [storeInputs().addEntity({ id: entity, components })], made: { entity } })
   if (typeof picture !== 'string') {
-    return plan([], [resultStage(newId('component'), target.id)])
+    return plan([], [pipelineComponent(newId('component'), target.id)])
   }
-  const [fileType, resultType] = [FILE_TYPE, RESULT_TYPE].map((id) =>
+  const [fileType, pipelineType] = [FILE_TYPE, PIPELINE_TYPE].map((id) =>
     state.stageTypes.find((type) => type.componentType === id),
   )
-  if (fileType === undefined || resultType === undefined) {
-    return notStageType(fileType === undefined ? FILE_TYPE : RESULT_TYPE)
+  if (fileType === undefined || pipelineType === undefined) {
+    return notStageType(fileType === undefined ? FILE_TYPE : PIPELINE_TYPE)
   }
   const items: readonly ImageItem[] = [{ image: picture, notes: { run: 1, number: 1 } }]
-  const width = target.fields[fields.width]
-  const height = target.fields[fields.height]
   const made = (component: Component, type: StageType, field: Id): Component => ({
     ...component,
     fields: { ...component.fields, [field]: componentMark(component, type) },
@@ -265,43 +301,55 @@ const adopt: Actions['adopt'] = (state, asset, newId) => {
     [FILE_FIELDS.run]: 1,
     [FILE_FIELDS.taken]: [],
   })
-  const result = resultStage(newId('component'), target.id, {
-    [RESULT_FIELDS.input]: items,
-    [RESULT_FIELDS.output]: items,
-    [RESULT_FIELDS.run]: 1,
-    [RESULT_FIELDS.pushed]: picture,
-    [RESULT_FIELDS.sized]: sizeText({
-      ...(typeof width === 'number' ? { width } : {}),
-      ...(typeof height === 'number' ? { height } : {}),
-    }),
+  const result = pipelineComponent(newId('component'), target.id, {
+    [PIPELINE_FIELDS.input]: items,
+    [PIPELINE_FIELDS.output]: items,
+    [PIPELINE_FIELDS.runs]: items,
+    [PIPELINE_FIELDS.run]: 1,
+    [PIPELINE_FIELDS.taken]: items,
+    [PIPELINE_FIELDS.pushed]: picture,
   })
-  return plan([picture], [made(source, fileType, FILE_FIELDS.made), made(result, resultType, RESULT_FIELDS.made)])
+  return plan([picture], [made(source, fileType, FILE_FIELDS.made), made(result, pipelineType, PIPELINE_FIELDS.made)])
 }
 
 const isSize = (value: number | undefined): value is number =>
   value !== undefined && Number.isInteger(value) && value >= 1 && value <= MAX_SIZE
 
-const setAssetSize: Actions['setAssetSize'] = (state, { asset, width, height }) => {
-  const image = pipelineOf(state.product, state.workbench, asset) ?? imageOf(state, asset)
-  if (image === undefined) {
+const setResult: Actions['setResult'] = (state, { asset, width, height, blank, pick }) => {
+  const found = pipeline(state, asset)
+  if (found === undefined) {
     return refuse(NO_PICTURE)
   }
-  const clear = width === undefined && height === undefined
-  if (!clear && !(isSize(width) && isSize(height))) {
-    return refuse(`The size of the asset is not from 1 to ${MAX_SIZE} pixels.`)
+  const { size, result } = found.view
+  if (width !== undefined || height !== undefined) {
+    // The size after the write: a value that the caller does not give stays.
+    const next = [width === undefined ? size.width : width, height === undefined ? size.height : height]
+    const given = [width, height].filter((value) => typeof value === 'number')
+    const empty = next.filter((value) => value === undefined || value === null).length
+    if (!given.every(isSize) || empty === 1) {
+      return refuse(`The size is not from 1 to ${MAX_SIZE} pixels.`)
+    }
   }
-  const component = image.target.id
+  if (typeof blank === 'string' && !/^#[0-9a-f]{6}$/i.test(blank)) {
+    return refuse('The color of the blank picture is not of the form #rrggbb.')
+  }
+  if (typeof pick === 'string' && !result.input.some(({ image }) => image === pick)) {
+    return refuse(`The picture ${pick} is not an input of the result.`)
+  }
+  const component = result.component
   const writes = (
     [
-      [image.fields.width, width],
-      [image.fields.height, height],
+      [PIPELINE_FIELDS.width, width],
+      [PIPELINE_FIELDS.height, height],
+      [PIPELINE_FIELDS.blank, blank],
+      [PIPELINE_FIELDS.pick, pick],
     ] as const
-  ).map(([field, value]): FieldWrite =>
-    value === undefined ?
-      { type: 'clear-field', payload: { component, field } }
-    : { type: 'set-field', payload: { component, field, value } },
+  ).flatMap(([field, value]): FieldWrite[] =>
+    value === undefined ? []
+    : value === null ? [{ type: 'clear-field', payload: { component, field } }]
+    : [{ type: 'set-field', payload: { component, field, value } }],
   )
-  return planOf({ inputs: [storeInputs('product').writeFields({ writes })] })
+  return planOf({ inputs: writes.length === 0 ? [] : [storeInputs().writeFields({ writes })] })
 }
 
 const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) => {
@@ -309,20 +357,21 @@ const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) 
   if (found === undefined) {
     return refuse(NO_PICTURE)
   }
+  if (type === PIPELINE_TYPE) {
+    return refuse('Pipeline is not a stage type.')
+  }
   const stageType = state.stageTypes.find((candidate) => candidate.componentType === type)
   if (stageType === undefined) {
     return notStageType(type)
-  }
-  if (type === RESULT_TYPE) {
-    return refuse('The pipeline has one result stage.')
   }
   const nameField = standardField(state, type, stageType.label, 'name')
   if ('problem' in nameField) {
     return refuse(nameField.problem)
   }
-  const at = position ?? found.resultAt
-  if (!isPosition(at, found.resultAt)) {
-    return refuse(RESULT_IS_LAST)
+  const at = position ?? found.stages.length
+  const problem = positionProblem(at, found.stages.length)
+  if (problem !== undefined) {
+    return refuse(problem)
   }
   const component = newId('component')
   return planOf({
@@ -330,7 +379,7 @@ const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) 
       storeInputs().addComponent({
         entity: found.entity.id,
         component: { id: component, type, fields: { [nameField.id]: uniqueName(stageType.label, found.stages) } },
-        index: componentIndex(found.entity.components, found.stages[at]),
+        ...(at === found.stages.length ? {} : { index: componentIndex(found.entity.components, found.stages[at]) }),
       }),
     ],
     made: { component },
@@ -338,19 +387,17 @@ const addStage: Actions['addStage'] = (state, { asset, type, position }, newId) 
 }
 
 const removeStage: Actions['removeStage'] = (state, args) =>
-  atStage(state, args, ({ component, isResult }) =>
-    isResult ?
-      refuse('The result stage cannot be removed.')
-    : planOf({ inputs: [storeInputs().removeComponent({ component: component.id })] }),
+  atStage(state, args, ({ component }) =>
+    planOf({ inputs: [storeInputs().removeComponent({ component: component.id })] }),
   )
 
 // The store has no input that moves a component.
 const moveStage: Actions['moveStage'] = (state, args) =>
-  atStage(state, args, ({ entity, stages, view, component, isResult }) => {
+  atStage(state, args, ({ entity, stages, view, component }) => {
     const others = stages.filter((stage) => stage !== view)
-    const last = others.findIndex((stage) => stage.type === RESULT_TYPE && stage.enabled)
-    if (isResult || !isPosition(args.position, last)) {
-      return refuse(RESULT_IS_LAST)
+    const problem = positionProblem(args.position, others.length)
+    if (problem !== undefined) {
+      return refuse(problem)
     }
     const remaining = entity.components.filter(({ id }) => id !== component.id)
     return planOf({
@@ -359,18 +406,15 @@ const moveStage: Actions['moveStage'] = (state, args) =>
         storeInputs().addComponent({
           entity: entity.id,
           component,
-          index: componentIndex(remaining, others[args.position]),
+          index: args.position === others.length ? remaining.length : componentIndex(remaining, others[args.position]),
         }),
       ],
     })
   })
 
 const setStage: Actions['setStage'] = (state, args) =>
-  atStage(state, args, ({ stages, view, component, isResult }) => {
+  atStage(state, args, ({ stages, view, component }) => {
     const { enabled, name, settings = {} } = args
-    if (isResult && enabled === false) {
-      return refuse('The result stage cannot be turned off.')
-    }
     const writes: FieldWrite[] = []
     const copy: string[] = []
     const write = (field: Id, value: FieldValue | null) => {
@@ -381,6 +425,9 @@ const setStage: Actions['setStage'] = (state, args) =>
       )
     }
     if (name !== undefined) {
+      if (name === RESULT_NAME) {
+        return refuse(`The name ${RESULT_NAME} is the name of the result of the pipeline.`)
+      }
       if (stages.some((stage) => stage !== view && stage.name === name)) {
         return refuse(`The pipeline has a stage with the name "${name}".`)
       }
@@ -408,25 +455,44 @@ const setStage: Actions['setStage'] = (state, args) =>
   })
 
 const runStage: Actions['runStage'] = (state, args) =>
-  atStage(state, args, ({ view, component, size }) => {
-    if (view.status === 'working') {
-      return refuse(`The stage ${view.name} works.`)
+  atRun(state, args, ({ component, name, status }) => {
+    if (status === 'working') {
+      return refuse(`The stage ${name} works.`)
     }
-    const values = component.type === RESULT_TYPE ? { ...args.values, size } : args.values
+    const { values } = args
     return planOf({
-      inputs: [
-        {
-          type: SEND_INPUT,
-          payload: { component: component.id, name: 'run', ...(values === undefined ? {} : { values }) },
-        },
-      ],
+      inputs: [{ type: SEND_INPUT, payload: { component, name: 'run', ...(values === undefined ? {} : { values }) } }],
     })
   })
 
 const stopStage: Actions['stopStage'] = (state, args) =>
-  atStage(state, args, ({ component }) =>
-    planOf({ inputs: [{ type: TASKS_STOP, payload: { component: component.id } }] }),
-  )
+  atRun(state, args, ({ component }) => planOf({ inputs: [{ type: TASKS_STOP, payload: { component } }] }))
+
+const keepOutput: Actions['keepOutput'] = (state, args) =>
+  atStage(state, args, ({ view, component }) => {
+    if (view.status === 'working') {
+      return refuse(`The stage ${view.name} works.`)
+    }
+    if (!view.outOfDate) {
+      return refuse(`The stage ${view.name} is not out of date.`)
+    }
+    if (view.output.length === 0) {
+      return refuse(`The stage ${view.name} has no output.`)
+    }
+    const made = standardField(state, view.type, view.typeLabel, 'made')
+    if ('problem' in made) {
+      return refuse(made.problem)
+    }
+    const type = state.stageTypes.find(({ componentType }) => componentType === view.type) as StageType
+    const value = componentMark(component, type)
+    return planOf({
+      inputs: [
+        storeInputs().writeFields({
+          writes: [{ type: 'set-field', payload: { component: component.id, field: made.id, value } }],
+        }),
+      ],
+    })
+  })
 
 const selectOutput: Actions['selectOutput'] = (state, args) =>
   atStage(state, args, ({ view, component }) => {
@@ -459,12 +525,13 @@ const selectOutput: Actions['selectOutput'] = (state, args) =>
 export const actions: Actions = {
   newImageAsset,
   adopt,
-  setAssetSize,
+  setResult,
   addStage,
   removeStage,
   moveStage,
   setStage,
   runStage,
   stopStage,
+  keepOutput,
   selectOutput,
 }

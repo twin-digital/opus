@@ -5,7 +5,7 @@ import {
   type FieldRequirement,
   type Model,
 } from '@thrashplay/wishem-core'
-import { FILE_FIELDS, FILE_TYPE, RESULT_FIELDS, RESULT_TYPE } from './ids.js'
+import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { STANDARD_FIELDS, type StandardName } from './stage-types.js'
 
 /**
@@ -21,7 +21,7 @@ const standardFields = (ids: Readonly<Record<StandardName, string>>): FieldDefin
   STANDARD_FIELDS.map(({ name, type }) => ({ id: ids[name], label: name, type }))
 
 /**
- * The definitions of the stage types of Wishem.
+ * The definitions of the types of Wishem.
  */
 export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
   {
@@ -33,14 +33,17 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
     ],
   },
   {
-    id: RESULT_TYPE,
-    label: 'Result',
+    id: PIPELINE_TYPE,
+    label: 'Pipeline',
     fields: [
-      ...standardFields(RESULT_FIELDS),
-      { id: RESULT_FIELDS.target, label: 'target', type: 'component', requires: [...IMAGE_REQUIRES] },
-      { id: RESULT_FIELDS.pick, label: 'pick', type: 'string' },
-      { id: RESULT_FIELDS.pushed, label: 'pushed', type: 'string' },
-      { id: RESULT_FIELDS.sized, label: 'sized', type: 'string' },
+      ...standardFields(PIPELINE_FIELDS),
+      { id: PIPELINE_FIELDS.stages, label: 'stages', type: 'component-list', requires: [...STANDARD_FIELDS] },
+      { id: PIPELINE_FIELDS.target, label: 'target', type: 'component', requires: [...IMAGE_REQUIRES] },
+      { id: PIPELINE_FIELDS.width, label: 'width', type: 'number' },
+      { id: PIPELINE_FIELDS.height, label: 'height', type: 'number' },
+      { id: PIPELINE_FIELDS.blank, label: 'blank', type: 'string' },
+      { id: PIPELINE_FIELDS.pick, label: 'pick', type: 'string' },
+      { id: PIPELINE_FIELDS.pushed, label: 'pushed', type: 'string' },
     ],
   },
 ]

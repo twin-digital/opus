@@ -8,7 +8,7 @@ import {
 } from '@thrashplay/wishem-core'
 import type { StageSidecar } from '@thrashplay/wishem-scripts'
 import { builtInDefinitions } from '../definitions.js'
-import { FILE_TYPE, RESULT_TYPE } from '../ids.js'
+import { FILE_TYPE, PIPELINE_TYPE } from '../ids.js'
 import { componentMark } from '../mark.js'
 import type { PipelineState } from '../read.js'
 import { STANDARD_FIELDS, type StageType } from '../stage-types.js'
@@ -62,7 +62,7 @@ const stageType = (componentType: string, stage: StageSidecar, kind: Partial<Sta
 
 export const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}, { builtIn: true }),
-  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }, { builtIn: true }),
+  stageType(PIPELINE_TYPE, { state: ['pushed'] }, { builtIn: true }),
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, {}, { cost: true }),
 ]

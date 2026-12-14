@@ -16,7 +16,7 @@ import {
 import { createHub, InputRefusedError, type Input, type ModelSubsystem, type Port } from '@thrashplay/wishem-hub'
 import { SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { builtInDefinitions } from '../definitions.js'
-import { FILE_FIELDS, FILE_TYPE, RESULT_FIELDS, RESULT_TYPE } from '../ids.js'
+import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from '../ids.js'
 import { componentMark, propsMark } from '../mark.js'
 import { readPipeline, type PipelineState } from '../read.js'
 import { attachPipelines } from '../reconciler.js'
@@ -93,7 +93,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
  */
 export const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}),
-  stageType(RESULT_TYPE, { state: ['pushed', 'sized'] }),
+  stageType(PIPELINE_TYPE, { state: ['pushed'] }),
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, { cost: 0.02 }, true),
   stageType(PICK_TYPE, {}, true),
@@ -166,11 +166,11 @@ export const imageAsset = (
   ],
 })
 
-export const resultStage = (values: Readonly<Record<string, FieldValue>> = {}): Component =>
-  stageComponent(RESULT_TYPE, shipIds.result, { name: 'Result', target: shipIds.target, ...values })
+export const pipelineComponent = (values: Readonly<Record<string, FieldValue>> = {}): Component =>
+  stageComponent(PIPELINE_TYPE, shipIds.result, { name: 'Result', target: shipIds.target, ...values })
 
 /**
- * The stages of a current pipeline of `ship` with the stage `File` and the result stage, for the picture `name`.
+ * The components of a current pipeline of `ship` with the stage `File`, for the picture `name`.
  */
 export const fileAndResult = (name: string): Component[] => {
   const items = [item(picture(name))]
@@ -184,7 +184,7 @@ export const fileAndResult = (name: string): Component[] => {
         run: 1,
       }),
     ),
-    made(resultStage({ input: items, output: items, run: 1, pushed: picture(name), sized: '' })),
+    made(pipelineComponent({ input: items, output: items, run: 1, pushed: picture(name) })),
   ]
 }
 
@@ -214,10 +214,15 @@ export const emptyModels = () => ({
 })
 
 const TEST_RESULT = 'test/result'
+const TASKS_INTERRUPT = 'tasks/interrupt'
 const SEND_LIMIT = 100
 
 interface Entry {
-  readonly status: 'idle' | 'working' | 'failed'
+  readonly status: 'idle' | 'working' | 'failed' | 'interrupted'
+  /**
+   * The sequence number of the input of the run.
+   */
+  readonly seq: number
   readonly error: string | null
   readonly event: { readonly type: string; readonly values: Readonly<Record<string, PropValue>> }
   readonly props: Readonly<Record<string, PropValue>>
@@ -231,11 +236,15 @@ const componentOf = (model: Model, id: Id): Component | undefined =>
 const refuse = (message: string) => new InputRefusedError([{ message }])
 
 /**
- * The part `tasks` of the fake task runner. It keeps the props and the values of a run as the real part does.
+ * The part `tasks` of the fake task runner. It keeps the props, the values, and the sequence number of a run as the real
+ * part does. With `isPerson`, it refuses a run of a stage with a secret as the money gate of the update subsystem does.
  */
-const createFakeTasks = (refused: ReadonlySet<Id>): ModelSubsystem<Tasks> => ({
+const createFakeTasks = (
+  refused: ReadonlySet<Id>,
+  isPerson: ((source: string) => boolean) | undefined,
+): ModelSubsystem<Tasks> => ({
   id: TASKS_ID,
-  inputs: [SEND_INPUT, TEST_RESULT, TASKS_STOP],
+  inputs: [SEND_INPUT, TEST_RESULT, TASKS_STOP, TASKS_INTERRUPT],
   initial: {},
   apply: (part, input, context) => {
     const payload = input.payload as { component: Id; name?: string; values?: Entry['event']['values']; error?: string }
@@ -246,19 +255,26 @@ const createFakeTasks = (refused: ReadonlySet<Id>): ModelSubsystem<Tasks> => ({
       if (component === undefined || refused.has(component.type)) {
         throw refuse(`The component ${id} has no script.`)
       }
+      const type = typeOf(component.type)
+      if (type.cost && isPerson?.(input.source) === false) {
+        throw refuse(`The script ${type.label} uses a secret. Only an action of a person starts its task.`)
+      }
       if (held?.status === 'working') {
         throw refuse(`The task of the component ${id} is working.`)
       }
       const props = Object.fromEntries(
-        Object.entries(typeOf(component.type).props).flatMap(([name, field]) =>
+        Object.entries(type.props).flatMap(([name, field]) =>
           Object.hasOwn(component.fields, field) ? [[name, component.fields[field] as PropValue]] : [],
         ),
       )
       const event = { type: payload.name as string, values: payload.values ?? {} }
-      return { ...part, [id]: { status: 'working', error: null, event, props } }
+      return { ...part, [id]: { status: 'working', seq: input.seq, error: null, event, props } }
     }
     if (held?.status !== 'working') {
       throw refuse(`The component ${id} has no working task.`)
+    }
+    if (input.type === TASKS_INTERRUPT) {
+      return { ...part, [id]: { ...held, status: 'interrupted', error: 'The task was interrupted.' } }
     }
     const error = input.type === TASKS_STOP ? 'The task was stopped.' : (payload.error ?? null)
     return { ...part, [id]: { ...held, status: error === null ? 'idle' : 'failed', error } }
@@ -271,20 +287,25 @@ export interface TestHubOptions {
    * The component types that the hub refuses to run.
    */
   readonly refused?: readonly Id[]
+  /**
+   * The option of the money gate. With no option, the hub has no gate.
+   */
+  readonly isPerson?: (source: string) => boolean
 }
 
 /**
  * A real hub with the stores `store` and `product`, the asset files of the product, and a fake task runner that answers
  * each `run` with a result. `attach` adds the reconciler with a fake `copyBytes`.
  */
-export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
+export const createTestHub = ({ ship, refused = [], isPerson }: TestHubOptions = {}) => {
+  const refusedTypes = new Set(refused)
   const models = ship === undefined ? emptyModels() : shipModels(ship)
   const hub = createHub({
     subsystems: [
       createStore({ model: models.workbench }),
       createStore({ id: 'product', model: models.product }),
       createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } }),
-      createFakeTasks(new Set(refused)),
+      createFakeTasks(refusedTypes, isPerson),
     ] as ModelSubsystem[],
   })
 
@@ -303,6 +324,10 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
 
   const failing = new Set<Id>()
   const holding = new Set<Id>()
+  /**
+   * The types of the fake runner when it keeps the code that it loaded at the start.
+   */
+  let loaded: readonly StageType[] | undefined
 
   const send = (type: string, payload: unknown) => {
     void runnerInput.submit({ type, payload }).then((outcome) => {
@@ -319,20 +344,26 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
       send(TEST_RESULT, { component: id, error: 'No.' })
       return
     }
-    const type = types.find(({ componentType }) => componentType === target.type) as StageType
+    const type = (loaded ?? types).find(({ componentType }) => componentType === target.type) as StageType
     const { props } = type
     const input = (entry.props.input ?? []) as readonly ImageItem[]
-    const size = typeof entry.event.values.size === 'string' ? entry.event.values.size : ''
     let output: readonly ImageItem[] = input
     const writes: Record<string, FieldValue> = {}
+    let asset: { bytes: string; width?: number; height?: number } | undefined
     if (target.type === FILE_TYPE) {
       output = typeof entry.props.file === 'string' ? [item(entry.props.file)] : []
-    } else if (target.type === RESULT_TYPE) {
-      const source = input.at(0)?.image ?? picture('magenta')
-      const result = size === '' ? source : picture(`${source} at ${size}`)
-      output = [item(result)]
-      writes.pushed = result
-      writes.sized = size
+    } else if (target.type === GENERATE_TYPE) {
+      output = [item(picture('generated'))]
+      writes.runs = output
+    } else if (target.type === PIPELINE_TYPE) {
+      const { width, height, blank, pick } = entry.props
+      const chosen = input.find(({ image }) => image === pick) ?? input.at(0)
+      const source = chosen?.image ?? picture(typeof blank === 'string' ? `blank ${blank}` : 'magenta')
+      const size = typeof width === 'number' && typeof height === 'number' ? { width, height } : undefined
+      const bytes = size === undefined ? source : picture(`${source} at ${size.width}x${size.height}`)
+      output = [item(bytes)]
+      writes.pushed = bytes
+      asset = { bytes, ...size }
     }
     Object.assign(writes, { output, made: propsMark(entry.props, type) })
     send('store/write-fields', {
@@ -341,14 +372,23 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
         payload: { component: id, field: props[name], value },
       })),
     })
-    if (target.type === RESULT_TYPE) {
-      const bytes = output[0].image
-      send('product/set-field', { component: shipTarget(target), field: BYTES_FIELD, value: bytes })
+    if (asset !== undefined) {
+      const component = target.fields[PIPELINE_FIELDS.target] as Id
+      const written = [
+        [BYTES_FIELD, asset.bytes],
+        [WIDTH_FIELD, asset.width],
+        [HEIGHT_FIELD, asset.height],
+      ] as const
+      send('product/write-fields', {
+        writes: written.map(([field, value]) =>
+          value === undefined ?
+            { type: 'clear-field', payload: { component, field } }
+          : { type: 'set-field', payload: { component, field, value } },
+        ),
+      })
     }
     send(TEST_RESULT, { component: id })
   }
-
-  const shipTarget = (result: Component): Id => result.fields[RESULT_FIELDS.target] as Id
 
   runnerReader.subscribe((event) => {
     if (event.type === 'applied' && event.input.type === SEND_INPUT) {
@@ -376,11 +416,15 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
     }
   }
 
+  let ports: readonly Port[] = []
   const attach = () => {
     const number = (ids += 1)
+    const reader = hub.attach({ id: `reconciler-reader-${number}`, kind: 'output' })
+    const input = hub.attach({ id: 'reconciler', kind: 'input' })
+    ports = [reader, input]
     attached = attachPipelines({
-      reader: hub.attach({ id: `reconciler-reader-${number}`, kind: 'output' }),
-      input: limited(hub.attach({ id: 'reconciler', kind: 'input' })),
+      reader,
+      input: limited(input),
       stageTypes: () => types,
       copyBytes: (hash) => {
         if (copyFailure.message !== undefined) {
@@ -401,12 +445,26 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
 
   const idle = () => (attached as ReturnType<typeof attachPipelines>).idle()
 
+  /**
+   * Stops the reconciler, and attaches a new one with an empty memory, as a restart of the workbench does.
+   */
+  const restart = async () => {
+    attached?.close()
+    await idle()
+    ports.forEach((port) => {
+      port.close()
+    })
+    attach()
+    await idle()
+  }
+
   return {
     hub,
     state,
     component,
     attach,
     idle,
+    restart,
     logs,
     copies,
     copyFailure,
@@ -425,6 +483,20 @@ export const createTestHub = ({ ship, refused = [] }: TestHubOptions = {}) => {
     recode: (componentType: Id) => {
       types = types.map((type) => (type.componentType === componentType ? { ...type, code: 'fnv1a64-new' } : type))
     },
+    /**
+     * The hub refuses each later run of a stage of the type, as for a script that lost its handler `run`.
+     */
+    refuse: (type: Id) => refusedTypes.add(type),
+    /**
+     * The fake runner keeps the code that the stage types have now, as a task process does after a refused load.
+     */
+    keepOldCode: () => {
+      loaded = types
+    },
+    /**
+     * Sends an input with the source `reconciler`, and gives its outcome.
+     */
+    submitAsReconciler: (input: Input) => ports[1].submit(input),
     /**
      * Sends the input, and waits for the reconciler.
      */

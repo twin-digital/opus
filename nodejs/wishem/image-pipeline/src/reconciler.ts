@@ -13,9 +13,9 @@ import {
 import { REWIND_INPUT_TYPE, type Port } from '@thrashplay/wishem-hub'
 import type { PropValue } from '@thrashplay/wishem-scripts'
 import { actions, imageOf, standardField, type NewId } from './actions.js'
-import { FILE_TYPE, RESULT_FIELDS, RESULT_TYPE } from './ids.js'
+import { FILE_TYPE, PIPELINE_FIELDS } from './ids.js'
 import { componentMark, propsMark } from './mark.js'
-import { itemsOf, pipelineOf, readPipeline, sizeText, type PipelineState, type PipelineView } from './read.js'
+import { itemsOf, pipelineOf, readPipeline, type PipelineState, type PipelineView, type RunView } from './read.js'
 import { runPlan, type Input, type InputOutcome } from './run-plan.js'
 import type { StageType } from './stage-types.js'
 
@@ -35,33 +35,54 @@ export interface AttachPipelinesOptions {
 }
 
 /**
- * The mark of a failed run, and for a result stage its value `size`.
- */
-interface Failure {
-  readonly mark: string
-  readonly size: string
-}
-
-/**
  * The values that the reconciler reads of a task entry of the part `tasks`.
  */
 interface TaskEntry {
+  readonly seq: number
   readonly props?: Readonly<Record<string, PropValue>>
-  readonly event?: { readonly values: Readonly<Record<string, PropValue>> } | null
 }
 
-const textOf = (value: PropValue | undefined): string => (typeof value === 'string' ? value : '')
+/**
+ * A stage, or the pipeline component, with its component and its type.
+ */
+interface Part {
+  /**
+   * The component ID of a stage. No value: the pipeline component.
+   */
+  readonly stage?: Id
+  readonly name: string
+  readonly view: RunView
+  readonly component: Component
+  readonly type: StageType
+}
 
 /**
- * Keeps the rules of the pipelines of a hub: the feed of each stage (R1), the runs of the stages that do not cost money (R2 and R6),
- * a pipeline for each image asset (R5), and a picture that changed outside its pipeline (R7). It checks the rules at
+ * Keeps the rules of the pipelines of a hub: the feed of each stage and of the pipeline component (R1), the runs of
+ * those that do not cost money (R2), a pipeline for each image asset (R5), and a picture that changed outside its
+ * pipeline (R7). It checks the rules at
  * the attach, at the start of the hub, and after each applied input. Attach it one time to a hub.
  *
  * `idle()` resolves when no check is open. `close()` stops the checks, and leaves the two ports open.
  */
 export const attachPipelines = (options: AttachPipelinesOptions): { close(): void; idle(): Promise<void> } => {
   const { reader, input, stageTypes, copyBytes, newId, log } = options
-  const failures = new Map<Id, Failure>()
+  /**
+   * The source hash of the last try of each component. It gets no second run at that hash.
+   */
+  const tries = new Map<Id, string>()
+  /**
+   * The source hash of each run that the reconciler saw, by component and sequence number. A hash is from the time of
+   * the run: a later code does not change it.
+   */
+  const runMarks = new Map<string, string>()
+  /**
+   * The runs of before the start: a restart tries each of their components one more time.
+   */
+  const startRuns = new Set<string>()
+  /**
+   * The sequence number and the status of the last entry of each component.
+   */
+  const seen = new Map<Id, string>()
   let closed = false
   let dirty = false
   let running: Promise<void> | undefined
@@ -103,37 +124,33 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * Keeps the failed runs of the part `tasks`. A working task is a new run, so the failure before it does not count.
+   * Fills the last tries from the part `tasks`: at the start none, after an input from the entries that changed, and
+   * after a rewind from each entry.
    */
-  const remember = () => {
+  const remember = (at: 'start' | 'input' | 'rewind') => {
     const { workbench, tasks } = state()
     for (const component of workbench.entities.flatMap((entity) => entity.components)) {
-      const { status } = taskView(tasks, component.id)
-      if (status === 'working') {
-        failures.delete(component.id)
-        continue
-      }
+      const entry = (tasks as Readonly<Record<Id, TaskEntry | undefined>> | undefined)?.[component.id]
       const type = stageTypes().find((candidate) => candidate.componentType === component.type)
-      if (status !== 'failed' || type === undefined) {
+      if (entry?.props === undefined || type === undefined) {
         continue
       }
-      const { props, event } = (tasks as Record<Id, TaskEntry>)[component.id]
-      if (props !== undefined) {
-        failures.set(component.id, {
-          mark: propsMark(props, type),
-          size: textOf(event?.values.size),
-        })
+      const { status } = taskView(tasks, component.id)
+      const run = `${component.id}:${entry.seq}`
+      const mark = runMarks.get(run) ?? propsMark(entry.props, type)
+      runMarks.set(run, mark)
+      const changed = seen.get(component.id) !== `${entry.seq}:${status}`
+      seen.set(component.id, `${entry.seq}:${status}`)
+      if (at === 'start') {
+        startRuns.add(run)
+      } else if (status !== 'idle' && (at === 'rewind' || (changed && !startRuns.has(run)))) {
+        tries.set(component.id, mark)
       }
     }
   }
 
-  const failed = (component: Component, type: StageType, size: string): boolean => {
-    const failure = failures.get(component.id)
-    return failure?.mark === componentMark(component, type) && (component.type !== RESULT_TYPE || failure.size === size)
-  }
-
   /**
-   * The pipeline of an asset with its stage components, from the state at this time.
+   * The stages of the pipeline of an asset and its pipeline component, from the state at this time.
    */
   const pipeline = (asset: Id) => {
     const current = state()
@@ -144,12 +161,14 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     const { components } = current.workbench.entities.find(({ id }) => id === view.entity) as {
       components: Component[]
     }
-    const stages = view.stages.map((stage) => ({
-      stage,
-      component: components.find(({ id }) => id === stage.component) as Component,
-      type: current.stageTypes.find(({ componentType }) => componentType === stage.type) as StageType,
-    }))
-    return { current, view, stages }
+    const partOf = (run: RunView) => {
+      const component = components.find(({ id }) => id === run.component) as Component
+      const type = current.stageTypes.find(({ componentType }) => componentType === component.type) as StageType
+      return { view: run, component, type }
+    }
+    const stages: Part[] = view.stages.map((stage) => ({ ...partOf(stage), stage: stage.component, name: stage.name }))
+    const result: Part = { ...partOf(view.result), name: 'Result' }
+    return { current, view, stages, result }
   }
 
   /**
@@ -171,29 +190,31 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * R1: the input of each enabled stage is the output of the enabled stage before it.
+   * R1: the input of each enabled stage, and of the pipeline component, is the output of the enabled stage before it.
    */
   const feed = async (asset: Id) => {
     const found = pipeline(asset)
+    if (found === undefined) {
+      return
+    }
     const writes: FieldWrite[] = []
-    let before: Component | undefined
-    let beforeType: StageType | undefined
-    for (const { stage, component, type } of found?.stages ?? []) {
+    let before: Part | undefined
+    for (const part of [...found.stages, found.result]) {
+      const { component, type } = part
       if (!component.enabled) {
         continue
       }
       const fieldOf = (of: StageType, name: 'input' | 'output') => {
-        const field = standardField((found as NonNullable<typeof found>).current, of.componentType, of.label, name)
+        const field = standardField(found.current, of.componentType, of.label, name)
         return 'id' in field ? field.id : undefined
       }
-      const output = before && beforeType ? fieldOf(beforeType, 'output') : undefined
-      const value = itemsOf(output === undefined ? undefined : before?.fields[output])
+      const output = before && fieldOf(before.type, 'output')
+      const value = itemsOf(output === undefined ? undefined : before?.component.fields[output])
       const field = fieldOf(type, 'input')
       if (field !== undefined && !isEqual(itemsOf(component.fields[field]), value)) {
-        writes.push({ type: 'set-field', payload: { component: stage.component, field, value } })
+        writes.push({ type: 'set-field', payload: { component: component.id, field, value } })
       }
-      before = component
-      beforeType = type
+      before = part
     }
     if (writes.length > 0) {
       await send(storeInputs().writeFields({ writes }), `the stages of the asset ${asset} got no input`)
@@ -201,27 +222,32 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * R2 and R6: a run of each stage that is out of date and does not cost money. A result stage is out of date also at a new size.
+   * R2: a run of each stage, and of the pipeline component, that is out of date and does not cost money.
    */
   const run = async (asset: Id) => {
     const found = pipeline(asset)
     if (found === undefined) {
       return
     }
-    const size = sizeText(found.view.size)
-    for (const { stage, component, type } of found.stages) {
+    for (const { stage, name, view, component, type } of [...found.stages, found.result]) {
+      const mark = componentMark(component, type)
       if (
-        !stage.enabled ||
-        stage.cost ||
-        !stage.outOfDate ||
-        stage.status === 'working' ||
-        failed(component, type, size)
+        !component.enabled ||
+        type.cost ||
+        !view.outOfDate ||
+        view.status === 'working' ||
+        tries.get(component.id) === mark
       ) {
         continue
       }
-      const plan = actions.runStage(found.current, { asset, stage: stage.component }, newId)
-      if (plan.ok) {
-        await send(plan.inputs[0], `the stage ${stage.name} of the asset ${asset} did not run`)
+      const plan = actions.runStage(found.current, { asset, ...(stage === undefined ? {} : { stage }) }, newId)
+      if (plan.ok && !closed) {
+        tries.set(component.id, mark)
+        await send(plan.inputs[0], `the stage ${name} of the asset ${asset} did not run`)
+        // A hub that does not run did not try: its start checks again.
+        if (stopped) {
+          tries.delete(component.id)
+        }
       }
     }
   }
@@ -233,18 +259,20 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     (reader.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart | undefined)?.[asset]?.[0] ?? asset
 
   /**
-   * R7: a settled pipeline whose asset has a picture that is not `pushed` of its result stage.
+   * R7: a settled pipeline whose asset has a picture that is not `pushed` of its pipeline component.
    */
   const repair = async (asset: Id) => {
     const found = pipeline(asset)
-    const last = found?.stages.find(({ stage }) => stage.type === RESULT_TYPE && stage.enabled)
     const picture = found?.view.active
-    const pushed = last?.component.fields[RESULT_FIELDS.pushed]
-    if (!found?.view.settled || last === undefined || picture === undefined || picture === pushed) {
+    if (!found?.view.settled || picture === undefined) {
+      return
+    }
+    const pushed = found.result.component.fields[PIPELINE_FIELDS.pushed]
+    if (picture === pushed) {
       return
     }
     const { stages } = found.view
-    if (stages.length === 2 && stages[0].type === FILE_TYPE && stages[1] === last.stage) {
+    if (stages.length === 1 && stages[0].type === FILE_TYPE) {
       await takeFile(asset, stages[0], picture)
     } else if (typeof pushed === 'string') {
       await pushAgain(asset, pushed)
@@ -322,12 +350,14 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     }
     stopped = false
     if (event.type === 'applied' && event.input.type === REWIND_INPUT_TYPE) {
-      failures.clear()
+      tries.clear()
+      remember('rewind')
+    } else {
+      remember('input')
     }
-    remember()
     schedule()
   })
-  remember()
+  remember('start')
   schedule()
 
   return {
