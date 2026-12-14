@@ -119,6 +119,7 @@ const make = (over = {}) => {
     ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     copyCheck: () => CURRENT,
+    selfRefresh: async () => ({}),
     prInfo: () => ({ sha: REVIEWED, ref: 'feature', files: [] }),
     compare: () => ({ files: [], behind: 0 }),
     readRecord: () => ({ head: REVIEWED, c: 0, i: 0 }),
@@ -587,6 +588,20 @@ test('refuses an old copy: one line, exit 1, no merge, no log, no event', async 
     { state: 'old', dir: '/c', changed: ['a.mjs'], missing: [] },
     /^LAND 7 NOT run: copy of the flow scripts at \/c differs from origin\/main: 1 files differ \(a\.mjs\); run node .*refresh-flow-main\.mjs/,
   )
+})
+
+test('gives the arguments, with --release, to the refresh of an old copy', async () => {
+  const given = []
+  const { deps, calls } = make({
+    copyCheck: () => ({ state: 'old', dir: '/c', changed: ['a.mjs'], missing: [] }),
+    selfRefresh: async (argv) => {
+      given.push(argv)
+      return { result: { output: '', code: 3 } }
+    },
+  })
+  assert.deepEqual(await land([...ARGS, '--release'], deps), { output: '', code: 3 })
+  assert.deepEqual(given, [[...ARGS, '--release']])
+  assert.deepEqual(calls, [])
 })
 
 test('refuses a copy that is not checked', async () => {
