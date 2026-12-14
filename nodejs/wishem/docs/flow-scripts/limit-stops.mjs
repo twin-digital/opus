@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 // Lists the sessions of the lead project that the weekly limit stopped.
 // Usage: node limit-stops.mjs --after <ISO time> [--project <folder>]
-// Prints one line for each main session and subagent with the limit message after the time, then the count.
+// Prints at most 10 lines: the main sessions and subagents with the limit message after the time, then the count.
+// Writes each line to `reports/limit-stops-<run time>.txt` in the state folder.
 // The default folder is `-workspace-opus` in `WISHEM_PROJECTS_DIR` (else `~/.claude/projects`).
-// The worktree of an agent is the last `cwd` of its transcript in `.claude/worktrees/`, else the last such path
-// that a tool input names. The script changes nothing. Exit code 1: no project folder. 2: wrong arguments.
+// The worktree of an agent is its last `cwd` in `.claude/worktrees/` before the limit message. A subagent with no
+// such `cwd` gets the last such path that a tool input names. The script changes no worktree.
+// Exit code 1: no project folder. 2: wrong arguments.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { isMain } from './main-guard.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 
 const USAGE = 'usage: node limit-stops.mjs --after <ISO time> [--project <folder>]'
 const MAX_NAMES = 5
+const MAX_AGENT_LINES = 9
 const LIMIT_TEXT = /^You['’]ve hit your weekly limit/
 const WORKTREE = /^.*?\/\.claude\/worktrees\/[^/]+/
 const WORKTREE_IN_TEXT = /\/[^\s"'`\\=:]*?\/\.claude\/worktrees\/[\w.-]*\w/g
@@ -25,7 +29,7 @@ const parse = (line) => {
   }
 }
 
-/** Returns `{ stopped, worktree }` of one transcript. */
+/** Returns `{ stopped, worktree }` of one transcript, read up to the first limit message after the time. */
 const readTranscript = (file, after) => {
   let stopped = false
   let cwdWorktree
@@ -48,8 +52,9 @@ const readTranscript = (file, after) => {
         stopped ||= Date.parse(entry.timestamp) > after
       }
     }
+    if (stopped) break
   }
-  return { stopped, worktree: cwdWorktree ?? namedWorktree }
+  return { stopped, cwdWorktree, namedWorktree }
 }
 
 const descriptionOf = (transcript) => {
@@ -76,7 +81,7 @@ const transcripts = (project) =>
     .flatMap((name) => {
       const session = name.slice(0, -'.jsonl'.length)
       const subagents = join(project, session, 'subagents')
-      const main = { id: session, file: join(project, name), description: 'main session' }
+      const main = { id: session, file: join(project, name), description: 'main session', isLead: true }
       const rest = (existsSync(subagents) ? jsonlFiles(subagents).sort() : []).map((file) => ({
         id: basename(file, '.jsonl').replace(/^agent-/, ''),
         file,
@@ -118,14 +123,28 @@ const worktreeFields = (worktree) => {
   }
 }
 
-/** Returns the lines of the report. */
+/** Returns the lines of the full report. */
 export const limitStops = (project, after) => {
-  const lines = transcripts(project).flatMap(({ id, file, description }) => {
-    const { stopped, worktree } = readTranscript(file, after)
+  const lines = transcripts(project).flatMap(({ id, file, description, isLead }) => {
+    const { stopped, cwdWorktree, namedWorktree } = readTranscript(file, after)
     if (!stopped) return []
+    // A main session names the worktrees of other agents.
+    const worktree = cwdWorktree ?? (isLead ? undefined : namedWorktree)
     return [[id, description.replaceAll(/\s+/g, ' '), ...worktreeFields(worktree)].join(' | ')]
   })
   return [...lines, `${lines.length} agent(s) stopped at the weekly limit after ${new Date(after).toISOString()}`]
+}
+
+/** Writes the full report to a file, and returns at most 10 lines of it. */
+const report = (lines) => {
+  const folder = join(STATE_DIR, 'reports')
+  const file = join(folder, `limit-stops-${new Date().toISOString().replaceAll(':', '-')}.txt`)
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(file, `${lines.join('\n')}\n`)
+  const agents = lines.slice(0, -1)
+  if (agents.length <= MAX_AGENT_LINES) return lines
+  const shown = MAX_AGENT_LINES - 1
+  return [...agents.slice(0, shown), `(+${agents.length - shown} more in ${file})`, lines.at(-1)]
 }
 
 /** Returns `{ after, project }`, or `undefined` for wrong arguments. */
@@ -151,5 +170,5 @@ if (isMain(import.meta.url)) {
     console.error(`limit-stops: no project folder ${args.project}`)
     process.exit(1)
   }
-  console.log(limitStops(args.project, args.after).join('\n'))
+  console.log(report(limitStops(args.project, args.after)).join('\n'))
 }
