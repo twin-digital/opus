@@ -1,5 +1,124 @@
 # @thrashplay/wishem-product-build
 
+## 0.5.0
+
+### Minor Changes
+
+- c07c6b8: Add the subpath `part`: the browser-safe part `build` and its inputs `build/start` and `build/report`.
+- c07c6b8: Add `buildProductInChild`, which builds a product in a child Node.js process with `NODE_ENV=production`. It rejects with the path of the build process file when that file does not exist.
+- 0074f2c: The fault text of the product page names the log when the page address has the query parameter `log`.
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the gamepad sources, the field `pad`, and `PAD_FIELD` to the fixture `input-map`.
+- 3f55d84: Test that the page of a build reads the gamepad of the input maps after Start, and add the steps of the gamepad to the test guide of the milestone Player input.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- 9f7ff4d: The page of a build places the views of the entities that have a `Position`: `#root-views` is the containing block, and its top left corner is the origin.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- cb8cf61: This package uses the storage subsystem that gives each image value its own asset file.
+- 92ee6c7: Take the tabs of the workbench and the changes of its toolkit, renderer, and agent guide.
+- 53538e1: A product build accepts the dependencies of the scripts package.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- 07aaafb: Update to the session action record with the pictures and the image calls.
+- 303b53c: Take in two or more asset files that changed while no construct ran, in one input, at the first open.
+- e3dfc6c: Fix the minor gaps of the keyboard input map: an AltGr key acts, the case refusal names the file, and the build skips dot files, links, and folders.
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [85b12a8]
+- Updated dependencies [10db05b]
+- Updated dependencies [10db05b]
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [5e9c780]
+- Updated dependencies [5e9c780]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d77ca95]
+- Updated dependencies [3cf4751]
+- Updated dependencies [3cf4751]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [92ee6c7]
+- Updated dependencies [92ee6c7]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [c8cc722]
+- Updated dependencies [c8cc722]
+- Updated dependencies [78e8c20]
+- Updated dependencies [78e8c20]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [07aaafb]
+- Updated dependencies [07aaafb]
+- Updated dependencies [303b53c]
+- Updated dependencies [a4f5322]
+- Updated dependencies [e3dfc6c]
+  - @thrashplay/wishem-construct-manager@0.6.0
+  - @thrashplay/wishem-renderer-godot@0.3.3
+  - @thrashplay/wishem-host-nodejs@0.5.0
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-renderer-react@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
