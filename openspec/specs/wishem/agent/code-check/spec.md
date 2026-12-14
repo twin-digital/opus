@@ -281,12 +281,12 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, `// @ts-nocheck`, a `@ts-ignore` or `@ts-expect-error` comment, and the import of a declaration file of the folder SHALL be a problem. The two comments and the import SHALL also be a problem in each file of the folder that the code imports. An import of a script, or of a file of its folder, that reaches a `node_modules` folder below the scripts folder SHALL be a problem: a script imports a package only from the `package.json` of its side. For a bare import, such an entry is the folder `node_modules/<name>` or the file `node_modules/<name>.js`, `.json`, or `.node`, with or without types, beside the importing file or in a folder above it, up to the scripts folder. The check SHALL read no file of that entry. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types, `task`, and `stage` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, `// @ts-nocheck`, a `@ts-ignore` or `@ts-expect-error` comment, and the import of a declaration file of the folder SHALL be a problem. The two comments and the import SHALL also be a problem in each file of the folder that the code imports. An import of a script, or of a file of its folder, that reaches a `node_modules` folder below the scripts folder SHALL be a problem: a script imports a package only from the `package.json` of its side. For a bare import, such an entry is the folder `node_modules/<name>` or the file `node_modules/<name>.js`, `.json`, or `.node`, with or without types, beside the importing file or in a folder above it, up to the scripts folder. The check SHALL read no file of that entry. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 
 - **WHEN** the code of a script imports `node:fs`
-- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the value `task` of `@thrashplay/wishem-scripts`
+- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`
 
 #### Scenario: A file out of the folder
 
@@ -336,7 +336,7 @@ A script SHALL import only files of its folder, types and `task` of `@thrashplay
 #### Scenario: A value of a type package
 
 - **WHEN** the code of a script has the value import `import { isTask } from '@thrashplay/wishem-scripts'`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
-- **THEN** the result holds a problem that says to import only types, and for the script also the value `task`
+- **THEN** the result holds a problem that says to import only types, and for the script also the values `task` and `stage`
 
 #### Scenario: The value task
 
@@ -536,22 +536,27 @@ After an install changes `node_modules/.pnpm/lock.yaml` of a project, the next c
 
 ### Requirement: A script imports the value task in one form only
 
-In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task` or `stage`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A renamed task and an inline type
 
 - **WHEN** the code of a script has `import { task as background, type Script } from '@thrashplay/wishem-scripts'`, or `import { type Script } from '@thrashplay/wishem-scripts'` with only inline type items
 - **THEN** the result holds no problem for the import
 
+#### Scenario: A stage script
+
+- **WHEN** the code of a script has `import { stage } from '@thrashplay/wishem-scripts'`
+- **THEN** the result holds no problem for the import
+
 #### Scenario: The require form
 
 - **WHEN** the code of a script has `import x = require('@thrashplay/wishem-scripts')`
-- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+- **THEN** the result holds the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A namespace import
 
 - **WHEN** the code of a script has `import * as scripts from '@thrashplay/wishem-scripts'`
-- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+- **THEN** the result holds the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: Two names
 
