@@ -1,5 +1,11 @@
 # @thrashplay/wishem-ui
 
+## 0.4.0
+
+### Minor Changes
+
+- aacfb41: `Tabs` items can have a close button.
+
 ## 0.3.1
 
 ### Patch Changes

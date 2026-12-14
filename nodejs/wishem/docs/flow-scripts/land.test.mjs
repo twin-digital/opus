@@ -119,6 +119,7 @@ const make = (over = {}) => {
     ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
     copyCheck: () => CURRENT,
+    selfRefresh: async () => ({}),
     prInfo: () => ({ sha: REVIEWED, ref: 'feature', files: [] }),
     compare: () => ({ files: [], behind: 0 }),
     readRecord: () => ({ head: REVIEWED, c: 0, i: 0 }),
@@ -589,6 +590,20 @@ test('refuses an old copy: one line, exit 1, no merge, no log, no event', async 
   )
 })
 
+test('gives the arguments, with --release, to the refresh of an old copy', async () => {
+  const given = []
+  const { deps, calls } = make({
+    copyCheck: () => ({ state: 'old', dir: '/c', changed: ['a.mjs'], missing: [] }),
+    selfRefresh: async (argv) => {
+      given.push(argv)
+      return { result: { output: '', code: 3 } }
+    },
+  })
+  assert.deepEqual(await land([...ARGS, '--release'], deps), { output: '', code: 3 })
+  assert.deepEqual(given, [[...ARGS, '--release']])
+  assert.deepEqual(calls, [])
+})
+
 test('refuses a copy that is not checked', async () => {
   await refuses(
     { state: 'unknown', dir: '/c', changed: [], missing: [], error: 'no repo' },
@@ -749,4 +764,39 @@ test('a read of the pull request that fails stops the merge', async () => {
   })
   assert.deepEqual(await land(ARGS, made.deps), { output: 'LAND 7 FAILED: HTTP 502', code: 1 })
   assert.deepEqual(made.calls, [])
+})
+
+test('passes --release to the merge, and not to the steps after the merge', async () => {
+  const seen = []
+  const merge = async (pr, { release }) => {
+    seen.push(release)
+    return true
+  }
+  const { deps, calls } = make({ merge })
+  assert.equal((await land([...ARGS, '--release'], deps)).code, 0)
+  assert.equal((await land(ARGS, deps)).code, 0)
+  assert.deepEqual(seen, [true, false])
+  assert.deepEqual(
+    calls.find((call) => call[0] === 'after'),
+    ['after', ...ARGS],
+  )
+})
+
+test('takes --release with --no-issue', async () => {
+  const { deps } = make()
+  const result = await land(['7', '--no-issue', '--release'], deps)
+  assert.equal(result.code, 0)
+  assert.match(result.output, /^LAND 7 merged; no issue/)
+})
+
+test('the line of a release pull request with no --release names the argument and the packages', async () => {
+  const merge = async (pr, { log, release }) => {
+    assert.equal(release, false)
+    log('pull request 7 is a release: no merge without --release; packages: a@1.0.0')
+    return false
+  }
+  const { deps } = make({ merge })
+  const result = await land(['7', '--no-issue'], deps)
+  assert.equal(result.code, 1)
+  assert.match(result.output, /NOT merged: .*without --release; packages: a@1\.0\.0/)
 })

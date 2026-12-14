@@ -1,5 +1,11 @@
 # @thrashplay/wishem-renderer-godot
 
+## 0.3.4
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+
 ## 0.3.3
 
 ### Patch Changes

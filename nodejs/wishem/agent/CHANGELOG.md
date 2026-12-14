@@ -1,5 +1,20 @@
 # @thrashplay/wishem-agent
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: The tool `addImageAsset` takes `width` and `height`.
+- aacfb41: The agent guide describes the image tab, the menu `Add image`, the dialog `New image asset`, and the button `Keep the output`.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-image-pipeline@0.2.0
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

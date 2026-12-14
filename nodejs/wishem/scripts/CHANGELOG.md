@@ -1,5 +1,11 @@
 # @thrashplay/wishem-scripts
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: The tests of the package pass when a pipeline stages folder has a `views` folder.
+
 ## 0.6.0
 
 ### Minor Changes

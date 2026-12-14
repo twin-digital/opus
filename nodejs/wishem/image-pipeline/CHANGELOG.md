@@ -1,5 +1,21 @@
 # @thrashplay/wishem-image-pipeline
 
+## 0.2.0
+
+### Minor Changes
+
+- aacfb41: The image pipeline has the view of the stage type File.
+- aacfb41: The action `newImageAsset` takes `width` and `height`.
+
+### Patch Changes
+
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-ui@0.4.0
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.1.0
 
 ### Minor Changes

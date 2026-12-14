@@ -1,5 +1,42 @@
 # @thrashplay/wishem
 
+## 0.6.2
+
+### Patch Changes
+
+- aacfb41: Take the new version of the workbench page, which has the image tab.
+- aacfb41: The workbench archive has the guides that describe the image tab, the menu `Add image`, the dialog `New image asset`, and the button `Keep the output`.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-workbench-app@0.6.0
+  - @thrashplay/wishem-image-pipeline@0.2.0
+  - @thrashplay/wishem-ui@0.4.0
+  - @thrashplay/wishem-agent@0.6.1
+  - @thrashplay/wishem-command@0.5.1
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-pixi-page@0.1.6
+  - @thrashplay/wishem-product-build@0.5.1
+  - @thrashplay/wishem-renderer-godot@0.3.4
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-sample-product@0.4.1
+  - @thrashplay/wishem-three-renderers@0.2.5
+  - @thrashplay/wishem-update@0.6.1
+  - @thrashplay/wishem-windows-export@0.1.1
+  - @thrashplay/wishem-workbench@0.2.5
+  - @thrashplay/wishem-scripts@0.6.1
+
 ## 0.6.1
 
 ### Patch Changes

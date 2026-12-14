@@ -986,12 +986,17 @@ The question of `runStage` before a run that costs money SHALL be a run request 
 
 ### Requirement: An approval applies only to the run of its question
 
-An approval of a question of `runStage` SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. When one of them is different directly before `runStage` sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.`
+An approval of a question of `runStage` SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. A question about an asset with no file path gives the asset ID as the file; a path that appears later SHALL NOT make the file different. When one of them is different directly before `runStage` sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.`
 
 #### Scenario: A run that changed after the question
 
 - **WHEN** a call of `runStage` asks for `Generate` and ends pending, the agent changes a setting of the stage, the designer approves, and the agent calls `runStage` again with the same `asset` and `stage`
 - **THEN** the result is the error result `The run changed after the question to the designer. Call runStage again to ask again.`, the record holds no `update/send` of the wish, and the next call sends a second `agent/ask`
+
+#### Scenario: The file path appears after the question
+
+- **WHEN** a call of `runStage` asks for `Generate` before the asset has a file path, the path appears, and the designer approves
+- **THEN** the tool sends the run, and it sends no second `agent/ask`
 
 ### Requirement: No tool changes a type of Wishem
 

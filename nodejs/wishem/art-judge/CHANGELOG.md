@@ -1,5 +1,13 @@
 # @thrashplay/wishem-art-judge
 
+## 0.1.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-trial-game@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes
