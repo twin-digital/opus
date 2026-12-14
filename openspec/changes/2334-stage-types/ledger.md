@@ -10,3 +10,4 @@ The plan fits the code. The interfaces that it consumes exist (`STAGE_FIELDS`, `
 - The agent code checker does not call `checkScripts`. Task 2 must give the stage problems in the check (design D2).
 
 ## Tasks
+- Task 1: complete (commits 0ead62b..382f5ae, review clean, T1-M1 deferred)
