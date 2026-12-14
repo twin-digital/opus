@@ -108,6 +108,17 @@ describe('the stage types of the scripts of the part code', () => {
         props: {},
         cost: false,
         code: await loadedCode('Flip'),
+        offered: true,
+      },
+      {
+        componentType: PLAIN_TYPE,
+        label: 'Plain',
+        builtIn: false,
+        stage: {},
+        props: {},
+        cost: false,
+        code: await loadedCode('Plain'),
+        offered: false,
       },
     ])
   })
@@ -134,6 +145,6 @@ describe('the stage types of the scripts of the part code', () => {
     })
 
     expect(stageTypes().filter(({ componentType }) => componentType === FILE_TYPE)).toHaveLength(1)
-    expect(ownTypes().map(({ componentType }) => componentType)).toEqual([FLIP_TYPE])
+    expect(ownTypes().map(({ componentType }) => componentType)).toEqual([FLIP_TYPE, PLAIN_TYPE])
   })
 })
