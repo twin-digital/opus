@@ -1,6 +1,6 @@
 // A state folder for a test of the control and mail scripts. It touches no real state, GitHub, or phone.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const here = import.meta.dirname
@@ -24,4 +24,28 @@ export const run = (dir, script, args, input, extra = {}, limitMs = 60_000) => {
   const result = spawnSync(process.execPath, [join(here, script), ...args], options)
   if (result.error?.code === 'ETIMEDOUT') throw new Error(`${script} did not end in ${limitMs} ms`)
   return { code: result.status, out: result.stdout.trim(), err: result.stderr.trim() }
+}
+
+/** Makes or extends a repository at `dir` with `files`, one empty commit for each of `commits`, and the ref `origin/main` at its head. */
+export const mainRepo = (dir, { files = [], commits = [] } = {}) => {
+  mkdirSync(dir, { recursive: true })
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  const git = (...args) => {
+    const id = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false']
+    const result = spawnSync('git', ['-C', dir, ...id, ...args], { encoding: 'utf8', env, timeout: 10_000 })
+    if (result.status !== 0) throw new Error(`git ${args[0]}: ${result.stderr}`)
+  }
+  if (!existsSync(join(dir, '.git'))) {
+    git('init', '-q')
+    git('commit', '-q', '--no-verify', '--allow-empty', '-m', 'start')
+  }
+  for (const file of files) {
+    mkdirSync(join(dir, file, '..'), { recursive: true })
+    writeFileSync(join(dir, file), 'x\n')
+    git('add', file)
+    git('commit', '-q', '--no-verify', '-m', `add ${files.indexOf(file)}`)
+  }
+  for (const message of commits) git('commit', '-q', '--no-verify', '--allow-empty', '-m', message)
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  return dir
 }
