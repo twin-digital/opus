@@ -1,4 +1,5 @@
 // Usage: node board.mjs <item id>=<todo|progress|blocked|done> ...
+// The item id is the number ID or the node ID (`PVTI_...`). The status update is a REST call.
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 
@@ -28,22 +29,40 @@ export const readItems = (number, gh) => {
     .map((node) => ({ id: node.id, project: node.project.number, status: node.fieldValueByName?.name }))
 }
 
-/** Sets the status of one item of the project. */
+const ITEMS = 'orgs/twin-digital/projectsV2/6/items'
+const STATUS_FIELD = 451429469
+
+const gh = (args, input) =>
+  execGh(args, {
+    env: { ...process.env, GH_ORG: 'twin-digital' },
+    encoding: 'utf8',
+    input,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  })
+
+// The REST update takes the number ID only.
+const itemNumber = (id) => {
+  if (/^\d+$/.test(id)) return Number(id)
+  if (!/^PVTI_[\w-]+$/.test(id)) throw new Error(`not an item ID: ${id}`)
+  const found = gh([
+    'api',
+    '--paginate',
+    '-X',
+    'GET',
+    `${ITEMS}?per_page=100`,
+    '--jq',
+    `.[] | select(.node_id == "${id}") | .id`,
+  ]).trim()
+  if (!found) throw new Error(`the project has no item ${id}`)
+  return Number(found)
+}
+
+/** Sets the status of one item of the project with REST. `id` is the number ID or the node ID (`PVTI_...`). */
 export const setStatus = (id, status) => {
-  execGh(
-    [
-      'project',
-      'item-edit',
-      '--project-id',
-      'PVT_kwDOBTuvM84Bte_U',
-      '--id',
-      id,
-      '--field-id',
-      'PVTSSF_lADOBTuvM84Bte_UzhroRF0',
-      '--single-select-option-id',
-      options[status],
-    ],
-    { env: { ...process.env, GH_ORG: 'twin-digital' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  if (!Object.hasOwn(options, status)) throw new Error(`unknown status: ${status}`)
+  gh(
+    ['api', '--method', 'PATCH', `${ITEMS}/${itemNumber(id)}`, '--input', '-'],
+    JSON.stringify({ fields: [{ id: STATUS_FIELD, value: options[status] }] }),
   )
 }
 

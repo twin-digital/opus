@@ -20,6 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { addItem } from './board-add.mjs'
 import { isMain } from './main-guard.mjs'
 import { failedTests } from './main-health.mjs'
 import { execGh } from './rate-limit.mjs'
@@ -192,22 +193,17 @@ const fileBug = (io, sha, body) => {
     )
     if (Number.isNaN(number)) return undefined
     const steps = [
-      ['api', '--method', 'PATCH', `repos/${REPO_SLUG}/issues/${number}`, '-f', 'type=Bug'],
       [
-        'project',
-        'item-add',
-        '6',
-        '--owner',
-        'twin-digital',
-        '--url',
-        `https://github.com/${REPO_SLUG}/issues/${number}`,
+        'set the type',
+        () => io.gh(['api', '--method', 'PATCH', `repos/${REPO_SLUG}/issues/${number}`, '-f', 'type=Bug']),
       ],
+      ['add to the project', () => addItem(number, io.gh)],
     ]
-    for (const args of steps) {
+    for (const [name, step] of steps) {
       try {
-        io.gh(args)
+        step()
       } catch (error) {
-        io.out(`UI-SWEEP: gh ${args[0]} ${args[1]} failed for #${number}: ${String(error.message).split('\n')[0]}`)
+        io.out(`UI-SWEEP: ${name} failed for #${number}: ${String(error.message).split('\n')[0]}`)
       }
     }
     return number
