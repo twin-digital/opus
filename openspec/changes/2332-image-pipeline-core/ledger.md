@@ -97,3 +97,8 @@ The scan found no conflict.
   - Proposal of the implementer: add `component-field.ts`, `ProductPanel.tsx`, `EntityInspector.tsx`, their tests, and `LongListLine.tsx`. `FieldRow` gets the text of each item as a prop. The open text is `Show the first 8`.
   - Also for the ruling: a live value shows `Saved value` with no `Keep live value`. The axe test of step 9.2 is Playwright and runs only in CI.
 - For Task 14: `agent/README.md` still says "ten field types" (T8-M1).
+- Sublead 9 (brief `sublead-2332i.md`): rulings R28 to R31 (R1 to R4 of `2332-t9-rulings.txt`) applied to `tasks.md` (Task 9 files, step 9.1a) and the delta spec `product-panel`.
+  - R28: Task 9 also changes `component-field.ts`, `ProductPanel.tsx`, `EntityInspector.tsx`, `LongListLine.tsx` (and tests); `componentListView` gives the item texts to `FieldRow`.
+  - R29: an item with an unmet requirement shows `optionText` of its target; only `no-target` shows `Not found`.
+  - R30: the row shows the first 8 items; the open button is `Show the first 8`.
+  - R31: in the run mode, a different live value shows `Saved value: <n> items` with no `Keep live value`.
