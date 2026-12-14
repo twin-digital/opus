@@ -78,7 +78,7 @@ The rules of a view of the target `workbench`:
 - The root is one `Panel` with a `title`. The title names the component type or the tool, for example `Generator`.
 - Each control with a label is the one child of a `Field` with that `label`. A control in a field has no `aria-label`. A `Checkbox` has its own label in `children` and needs no `Field`.
 - Each control is a component of the toolkit. A view has no element `input`, `button`, `select`, `textarea`, or `label`.
-- Show the preview of an image with `Thumbnail`. It does not smooth the pixels. Do not use `img` for this preview.
+- Show the preview of an image with `Thumbnail` and `size='large'`. It does not smooth the pixels. An image with a width or a height of more than 126 pixels becomes smaller, and that preview does not show each pixel. Do not use `img` for this preview.
 - The panel gives the space between its children. For a row, use a `div` with utility classes, for example `className='flex flex-wrap items-center gap-2'`. For text that is less important, use `className='text-small text-fg-muted'`.
 - Use only the colour classes of the tokens. A view has no `style` prop and no raw colour (`#…`, `rgb(…)`, or a class such as `bg-[#…]`).
 - A view of the target `product` has no toolkit, and these rules do not apply to it.
