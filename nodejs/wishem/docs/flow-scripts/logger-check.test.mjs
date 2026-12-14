@@ -129,6 +129,7 @@ test('the dispatch hook starts the logger again and names it in the refusal when
   assert.equal(output.permissionDecision, 'deny')
   assert.match(output.permissionDecisionReason, /log is \d+ min old/)
   assert.match(output.permissionDecisionReason, /RESOURCE LOG started again/)
+  assert.match(output.permissionDecisionReason, /RESOURCE LOG started again: .*\. Dispatch again in about 10 s\./)
   const end = Date.now() + 15_000
   while (!existsSync(marker) && Date.now() < end) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
   assert.ok(existsSync(marker))
