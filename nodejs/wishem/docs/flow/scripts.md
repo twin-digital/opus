@@ -111,6 +111,7 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
 
 - **Valid receipt.** A receipt is valid only when all of the following are true.
   - The commit and the tree are those of HEAD. With `--commit`, they are those of that commit, and the tree of HEAD is equal to it.
+  - As an exception, the commit can be an earlier commit (an ancestor) when only `.changeset/*.md` files differ from that commit to HEAD, or to the `--commit` commit. The tree is then the tree of that earlier commit.
   - With HEAD, the worktree is clean now.
   - Each part passed, and was clean before and after.
   - Each needed part exists for each needed package, with the expected command.
