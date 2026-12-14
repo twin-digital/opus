@@ -60,7 +60,17 @@ The reconciler SHALL send `update/send` with the event `run` to each enabled sta
 
 ### Requirement: A stage that failed or was stopped waits
 
-The reconciler SHALL keep, in its memory only, the source hash of the last try of each component, and SHALL NOT send the event `run` to a component whose source hash is that hash. At its start, the memory SHALL be empty. It SHALL get the hash of each run that the reconciler sends, and of each working, failed, or interrupted entry of the part `tasks` that changes after the start. After a rewind, the reconciler SHALL fill it from the part `tasks` of the state after the rewind.
+The reconciler SHALL keep, in its memory only, the last try of each component: the source hash and the digest of the loaded script set (`digest` of the part `update`). It SHALL NOT send the event `run` to a component while both are the same. At its start, the memory SHALL be empty. It SHALL get the hash and the digest of each run that the reconciler sends, and of each working, failed, or interrupted entry of the part `tasks` that changes after the start. After a rewind, the reconciler SHALL fill it from the part `tasks` of the state after the rewind.
+
+#### Scenario: A run that went to the old code
+
+- **WHEN** a write changes the script of a stage, the reconciler sends a run before `update/reload`, and `update/reload` is then applied
+- **THEN** the reconciler sends one more run, and the new code runs
+
+#### Scenario: A load that fails
+
+- **WHEN** a write changes the script of a stage, the reconciler sends a run, and `update/reload-failed` is then applied
+- **THEN** the reconciler sends no more run
 
 #### Scenario: A failed run
 
@@ -169,7 +179,7 @@ The reconciler SHALL check the rules after a rewind, after the undo of a wish, a
 
 ### Requirement: A pipeline is settled when no stage waits for a run
 
-`readPipeline` SHALL give `settled` `true` when no stage and no pipeline component has a working task, each `input` agrees with the feed rule, and each enabled stage that is out of date either costs money or has a failed or interrupted task entry whose props give its source hash. The same rule SHALL apply to the pipeline component. `settled` SHALL NOT tell if the rule of an asset with no pipeline, or the rule of a picture that changed outside its pipeline, has work to do.
+`readPipeline` SHALL give `settled` `true` when no stage and no pipeline component has a working task, each `input` agrees with the feed rule, and each enabled stage that is out of date either costs money or has a failed or interrupted task entry whose props give its source hash and whose `digest` is `digest` of the part `update`. The same rule SHALL apply to the pipeline component. `settled` SHALL NOT tell if the rule of an asset with no pipeline, or the rule of a picture that changed outside its pipeline, has work to do.
 
 #### Scenario: During a run
 
@@ -183,7 +193,7 @@ The reconciler SHALL check the rules after a rewind, after the undo of a wish, a
 
 #### Scenario: A failed run
 
-- **WHEN** the last run of a stage failed at its current source hash
+- **WHEN** the last run of a stage failed at its current source hash, with the loaded script set
 - **THEN** `settled` is `true`
 
 ### Requirement: No run that costs money starts without an action of a person
