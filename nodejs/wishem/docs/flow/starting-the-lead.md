@@ -30,8 +30,7 @@ Start a new session. The lead sheet holds the state.
 - **`--settings <state>/lead-settings.json`.** The file holds:
   - `model`: `claude-sonnet-5-5`.
   - `autoCompactWindow`: `200000`. A compact then occurs near 165k tokens. Reasons: the window fits the standard context of 200k tokens of sonnet, so the session does not need the 1M context. The first call after a compact has about 80k to 90k tokens, so one cycle has about 80k tokens of work. `tokens.md` shows that a window below about 150000 costs more than it saves. A smaller context also helps a sonnet model to follow the rules. The lead agent runs `compact-stats.mjs --windows 150000,200000,250000` at each retrospective, and tells the owner when another window saves more than 5 %.
-  - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `<state>/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `<state>/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
-  - A `PreCompact` hook with the matcher `auto`. It runs `<state>/no-subagent-compact.mjs`, which stops the compact of a subagent.
+  - `hooks`: seven entries, one for each of the events `SessionStart`, `PreCompact`, `PreToolUse`, `PostToolUse`, `SubagentStop`, `Stop`, and `UserPromptSubmit`. Each entry runs `hook-dispatch.mjs`, which runs these rows of `hook-rules.json`: `resume`, `no-subagent-compact`, `dispatch`, `control-write`, `send-message`, `bash-rules`, `container-kill`, `dispatched`, `returned`, `reap`, `slots`, and `clock` (see [The dispatch hook and the custom agents](#the-dispatch-hook-and-the-custom-agents), step 2).
   - `env`: `{ "HUSKY": "0" }`. Each subagent inherits it, so `git commit` and `git push` start no repository hook (`pnpm lint`, `pnpm build`, `pnpm test` of all packages). `concierge-settings.json` holds the same `env`. Each session must have this setting.
 - **`--name wishem-lead`.** The name of the session in the list of `--resume`.
 - **`AGENTS="$(node .../agents.mjs)" &&` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The command runs `agents.mjs` by the real path of `flow-main` (`readlink -f`). The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the `&&` stops the commands before the session starts. Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
@@ -53,7 +52,7 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs
    ```
 
-   With no `flow-main` (the first start), run the script from the files of `origin/main` in a worktree of `<repo>`: `node <worktree>/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`. The script fetches `origin/main`, extracts the files into a new folder, runs `agents.mjs` on it, and switches the link with one atomic rename. `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`: refresh after each merge that changes `nodejs/wishem/docs/flow-scripts/`. Then run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs` and read its at most 10 lines (`--all` gives each copy): a lead must not run a script from an `other` copy.
+   With no `flow-main` (the first start), run the script from the files of `origin/main` in a worktree of `<repo>`: `node <worktree>/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs`. The script fetches `origin/main`, extracts the files into a new folder, runs `agents.mjs` on it, checks `hook-rules.json` of the new folder with `loadRules`, and switches the link with one atomic rename. A bad table gives `refresh-flow-main: FAILED: hook rules: ...; flow-main is not changed`, and `flow-main` stays as it was. `land.mjs` and `after-merge.mjs` refuse to run from a copy that differs from `origin/main`: refresh after each merge that changes `nodejs/wishem/docs/flow-scripts/`. Then run `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-copies.mjs` and read its at most 10 lines (`--all` gives each copy): a lead must not run a script from an `other` copy.
 
    If a step fails, the script prints `refresh-flow-main: FAILED: ...; flow-main is not changed` and exits 1. The one change to `flow-main` is a rename. It is one rename, so the name `flow-main` always points to a full copy. A new folder that a failed refresh leaves is removed by a later refresh. The cleanup removes only real folders named `flow-main-<UTC time>` that sort below the new folder. It keeps the previous target and the 3 newest of them. It never removes another name, a link, or a newer folder. A hook that started before the refresh then finds its files. A long-running process that imports files through `flow-main` (for example `tools/control-ui.mjs` of the state folder) holds the real path of the folder that it started from. Restart it after the refresh. Paths with `flow-main-<UTC time>` in the output of a script (for example from `mail.mjs`) work until 3 more refreshes pass.
 
@@ -68,71 +67,106 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
    fi
    ```
 
-2. **Put the entries of the hook in the settings file.** The owner or the concierge adds these entries to the object `hooks` of `<state>/lead-settings.json`. The lead agent does not change a settings file.
+2. **Put the entries of the dispatcher in the settings file.** The owner or the concierge sets the object `hooks` of `<state>/lead-settings.json` to these seven entries. No entry has a `matcher`. The keys `model`, `autoCompactWindow`, and `env` stay. The lead agent does not change a settings file.
 
    ```json
-   "PreToolUse": [
-     {
-       "matcher": "Agent",
-       "hooks": [
+   {
+     "hooks": {
+       "SessionStart": [
          {
-           "type": "command",
-           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
-           "timeout": 10
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
          }
-       ]
-     },
-     {
-       "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-       "hooks": [
+       ],
+       "PreCompact": [
          {
-           "type": "command",
-           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
-           "timeout": 10
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
          }
-       ]
-     },
-     {
-       "matcher": "SendMessage",
-       "hooks": [{ "type": "command", "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/send-message-hook.mjs", "timeout": 10 }]
-     },
-     {
-       "matcher": "Bash",
-       "hooks": [
+       ],
+       "PreToolUse": [
          {
-           "type": "command",
-           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/bash-hook.mjs",
-           "timeout": 10
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
+         }
+       ],
+       "PostToolUse": [
+         {
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
+         }
+       ],
+       "SubagentStop": [
+         {
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
+         }
+       ],
+       "Stop": [
+         {
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
+         }
+       ],
+       "UserPromptSubmit": [
+         {
+           "hooks": [
+             {
+               "type": "command",
+               "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/hook-dispatch.mjs",
+               "timeout": 30
+             }
+           ]
          }
        ]
      }
-   ],
-   "PostToolUse": [
-     {
-       "matcher": "Agent",
-       "hooks": [
-         {
-           "type": "command",
-           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
-           "timeout": 10
-         }
-       ]
-     }
-   ],
-   "SubagentStop": [
-     {
-       "hooks": [
-         {
-           "type": "command",
-           "command": "node <state>/flow-main/nodejs/wishem/docs/flow-scripts/subagent-stop-hook.mjs",
-           "timeout": 10
-         }
-       ]
-     }
-   ]
+   }
    ```
 
-   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The `SendMessage` entry refuses a message to a returned subagent. The `Bash` entry is for the Bash hook, which refuses the forbidden commands of a subagent and checks no command of the lead agent (see [The Bash hook](briefs-and-reviews.md#the-bash-hook)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
+   The dispatcher reads `flow-scripts/hook-rules.json` at each call, and runs the rows of the event whose match applies (see [The hook dispatcher](briefs-and-reviews.md#the-hook-dispatcher)). The rows are:
+
+   - `resume` (`SessionStart`, `startup|clear|compact|resume`) runs `<state>/resume-hook.mjs`, which copies the flow files of `origin/main` to `<state>/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
+   - `no-subagent-compact` (`PreCompact`, `auto`) runs `<state>/no-subagent-compact.mjs`, which stops the compact of a subagent.
+   - `dispatch` (`PreToolUse`, `Agent`) runs `flow-hook.mjs` for the dispatches, with the gates G1 and G2.
+   - `control-write` (`PreToolUse`, `Edit|Write|MultiEdit|NotebookEdit`) runs `flow-hook.mjs` for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)).
+   - `send-message` (`PreToolUse`, `SendMessage`) runs `send-message-hook.mjs`, which refuses a message to a returned subagent.
+   - `bash-rules` (`PreToolUse`, `Bash`) runs `bash-hook.mjs`, which refuses the forbidden commands of a subagent and checks no command of the lead agent (see [The Bash hook](briefs-and-reviews.md#the-bash-hook)).
+   - `container-kill` (`PreToolUse`, `Bash`) runs `<state>/tools/container-kill-hook.mjs`, which refuses a kill by name that matches the main process of the container.
+   - `dispatched` (`PostToolUse`, `Agent`) runs `flow-hook.mjs`, which writes the agent id in the work event `dispatched`.
+   - `returned` (`SubagentStop`) runs `subagent-stop-hook.mjs`, which writes the work event `returned`.
+   - `reap` (`SubagentStop`) runs `<state>/subagent-reap-hook.mjs`, which kills the background shells that the subagent leaves running.
+   - `slots` (`Stop`) runs `lead-slot-hook.mjs`, which blocks a stop of the lead session while a due item is overdue or an implementation slot is free (see [The scripts](scripts.md#the-scripts)).
+   - `clock` (`UserPromptSubmit`) runs `<state>/clock-hook.mjs`, which gives the true UTC time at the start of each turn.
 
    The `SubagentStop` field `agent_id` is not verified. The `SubagentStop` field `tool_use_id` is not verified. After the settings change, run one dispatch and read the file `work/events-<UTC date>.jsonl`. The `returned` line must have the agent id of the agent. If the field has another name, the hook writes no event. It logs the fault in `control/hook-errors.log`.
 
@@ -140,6 +174,24 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
 4. **Make sure that the hook works.** After the first dispatch, the lead agent has a line `rules added for the role <role>: ...`, and the file `<state>/control/hook-errors.log` does not exist or has no new line.
 
 **The way back.** `node <state>/flow-main/nodejs/wishem/docs/flow-scripts/control.mjs switch hook-off on --by owner` makes the hook do nothing at once, with no restart. `switch hook-off off` turns it on again. To stop each dispatch, use `switch hold on`. While the hook is off, the lead agent gives the rules of the owner in each brief (see [The rules of the owner in a brief](briefs-and-reviews.md#the-rules-of-the-owner-in-a-brief)).
+
+### How to add a rule
+
+1. Add a row to `flow-scripts/hook-rules.json`, with `id`, `event`, `script`, `timeout`, and, when the event has a key field, `match` (see [The hook dispatcher](briefs-and-reviews.md#the-hook-dispatcher)). Add the same row to the list of rows in `flow-scripts/hook-dispatch.test.mjs`.
+2. Merge the change.
+3. Refresh `flow-main` (step 1 above). The next call of the event runs the rule. A session that runs needs no new start.
+
+A rule for an event that has no settings entry also needs one settings entry of the dispatcher and one new start of the lead session.
+
+### The move to the dispatcher
+
+Do these steps one time, for a `lead-settings.json` whose `hooks` do not run `hook-dispatch.mjs`.
+
+1. Merge the change that holds the dispatcher. Refresh `flow-main` (step 1 above).
+2. The owner or the concierge copies `<state>/lead-settings.json` to `<state>/lead-settings.json.bak-2102`, and replaces its object `hooks` with the seven entries of step 2 above. `model`, `autoCompactWindow`, and `env` stay.
+3. Start the lead session again one time, with the drain of [lead-handover](lead-handover.md). After the start, the context has the resume text. The rows `bash-rules`, `control-write`, and `send-message` are then active: the first subagent `Bash` call runs `bash-rules`, the first `Write` runs `control-write`, and the first `SendMessage` runs `send-message`. After these three calls, make sure that `<state>/hook-faults.csv` has no new `hook-dispatch` row, and that `<state>/control/hook-errors.log` has no new `hook-dispatch` line.
+
+**Rollback.** Copy `lead-settings.json.bak-2102` back to `lead-settings.json`, and start the lead session again. To turn off one rule with no new start, remove its row, merge the change, and refresh `flow-main`.
 
 ## The first steps of the lead agent
 

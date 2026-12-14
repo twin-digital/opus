@@ -1,10 +1,11 @@
 // Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs   (run from the repository)
 // Fetches origin/main, extracts the flow scripts and agent files into <state>/flow-main-<UTC time>,
-// checks them with agents.mjs, and switches the link <state>/flow-main to the new folder (one rename).
+// checks them with agents.mjs and the rule table, and switches the link <state>/flow-main to the new folder (one rename).
 // It does not run the copy check. On a fault it removes the new folder and leaves flow-main as it was.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
@@ -32,6 +33,19 @@ const firstLine = (error) => {
   return text.split('\n')[0] || 'unknown fault'
 }
 
+/** Module code that checks hook-rules.json of `dir` with the loadRules of `dir`. */
+const rulesCheck = (dir) => {
+  const url = pathToFileURL(join(dir, SCRIPTS, 'hook-dispatch.mjs')).href
+  const table = join(dir, SCRIPTS, 'hook-rules.json')
+  return `import { loadRules } from ${JSON.stringify(url)}
+try {
+  loadRules(${JSON.stringify(table)})
+} catch (error) {
+  console.error(error.message)
+  process.exit(1)
+}`
+}
+
 /**
  * Refreshes `<stateDir>/flow-main` from `origin/main` of the repository of `cwd`.
  * Returns `{ output, code }`: one line, and 0 or 1.
@@ -54,6 +68,7 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
     run('git', ['archive', '-o', tar, 'origin/main', ...PATHS], repo)
     run('tar', ['-x', '-f', tar, '-C', dir], repo)
     run('node', [join(dir, SCRIPTS, 'agents.mjs')], repo)
+    run('node', ['--input-type=module', '-e', rulesCheck(dir)], repo)
     rmSync(tmpLink, { force: true })
     symlinkSync(name, tmpLink)
     renameSync(tmpLink, join(stateDir, 'flow-main'))

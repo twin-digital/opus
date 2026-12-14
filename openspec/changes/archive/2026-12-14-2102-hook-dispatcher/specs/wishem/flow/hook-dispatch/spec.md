@@ -34,12 +34,12 @@ Each rule SHALL get the input of the dispatcher on its standard input, and the e
 
 ### Requirement: The table holds each hook of the lead
 
-The table SHALL hold one row for each hook of the lead: the resume hook, the compact stop of a subagent, the dispatch hook, gate G4, the Bash hook, the container kill guard, the dispatched event, the returned event, the reap hook, the lead slot hook, and the clock line. design.md D1 gives the event, the match, and the script of each row.
+The table SHALL hold one row for each hook of the lead: the resume hook, the compact stop of a subagent, the dispatch hook, gate G4, the send-message hook, the Bash hook, the container kill guard, the dispatched event, the returned event, the reap hook, the lead slot hook, and the clock line. design.md D1 gives the event, the match, and the script of each row.
 
 #### Scenario: Each hook has its row
 
 - **WHEN** a test reads the table
-- **THEN** it finds the eleven rows of design.md D1, in order, and no other row
+- **THEN** it finds the twelve rows of design.md D1, in order, and no other row
 
 ### Requirement: One output passes with no change
 

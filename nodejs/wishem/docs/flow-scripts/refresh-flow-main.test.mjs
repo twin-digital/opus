@@ -55,6 +55,13 @@ const commit = (clone, files, message) => {
 
 const OK_AGENTS = 'process.exit(0)\n'
 const BAD_AGENTS = 'console.error("agents broken")\nprocess.exit(1)\n'
+const OK_DISPATCH = `import { readFileSync } from 'node:fs'
+export const loadRules = (f) => {
+  const r = JSON.parse(readFileSync(f, 'utf8'))
+  if (!Array.isArray(r)) throw new Error('hook rules: row 1: bad')
+  return r
+}
+`
 
 let clone
 let state
@@ -67,7 +74,14 @@ beforeEach(() => {
   git(root, 'init', '-q', '--bare', '-b', 'main', origin)
   git(root, 'clone', '-q', origin, clone)
   git(clone, 'checkout', '-q', '-b', 'main')
-  commit(clone, { [`${SCRIPTS}/agents.mjs`]: OK_AGENTS, [`${AGENTS}/lead.md`]: 'v1\n', 'other.txt': 'x\n' }, 'one')
+  const files = {
+    [`${SCRIPTS}/agents.mjs`]: OK_AGENTS,
+    [`${SCRIPTS}/hook-dispatch.mjs`]: OK_DISPATCH,
+    [`${SCRIPTS}/hook-rules.json`]: '[]\n',
+    [`${AGENTS}/lead.md`]: 'v1\n',
+    'other.txt': 'x\n',
+  }
+  commit(clone, files, 'one')
 })
 
 const folders = () => readdirSync(state).filter((n) => n.startsWith('flow-main-'))
@@ -147,6 +161,17 @@ test('a failing agents.mjs: FAILED, exit 1, flow-main and the folders as before'
   assert.deepEqual(folders(), [before])
   assert.equal(existsSync(join(state, 'flow-main.tmp')), false)
   assert.equal(existsSync(join(state, 'flow-main.tar')), false)
+})
+
+test('a bad hook-rules.json: FAILED, exit 1, flow-main and the folders as before', T, () => {
+  refreshFlowMain({ stateDir: state, cwd: clone })
+  const before = target()
+  commit(clone, { [`${SCRIPTS}/hook-rules.json`]: '{}\n' }, 'bad rules')
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 1, output)
+  assert.equal(output, 'refresh-flow-main: FAILED: hook rules: row 1: bad; flow-main is not changed')
+  assert.equal(target(), before)
+  assert.deepEqual(folders(), [before])
 })
 
 test('a failing fetch: FAILED, exit 1, no new folder', T, () => {
