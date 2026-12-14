@@ -538,6 +538,12 @@ const afterRun = async (context: ToolContext, args: RunStageArgs, component: Id,
 }
 
 /**
+ * A question with no file path names the asset by its ID, so a path that appears later is not a change of the run.
+ */
+const isAskedRun = (run: AskedRun, asked: AskedRun, asset: Id): boolean =>
+  isEqual(asked.file === asset ? { ...run, file: asset } : run, asked)
+
+/**
  * Sends the run question, and keeps it in the session.
  */
 const askRun = async (
@@ -593,7 +599,7 @@ const answerRun = async (
   }
   if (open.sending === undefined) {
     const run = runOf(context, args)
-    if ('ok' in run || !isEqual(run, open.run)) {
+    if ('ok' in run || !isAskedRun(run, open.run, args.asset)) {
       // The approval is spent also for each other call that waits for it.
       open.sending = Promise.resolve({ ok: false, result: RUN_CHANGED })
       forget()
