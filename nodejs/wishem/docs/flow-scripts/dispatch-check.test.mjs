@@ -228,6 +228,34 @@ test('writes the sheet row and makes no board write, only on yes', () => {
   )
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
 })
+test('does not add the note to a row that holds it', () => {
+  const args = [...base, '--issue', '51', '--row', '| a1 | run [implementer sonnet] |']
+  assert.deepEqual(run(args).calls[0], ['row', '| a1 | run [implementer sonnet] |'])
+})
+test('a check by hand and the check of the Agent call add one row', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dispatch-check-test-'))
+  const earlier = process.env.WISHEM_LEAD_SHEET
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, '# Lead\n')
+    process.env.WISHEM_LEAD_SHEET = file
+    const { deps } = make()
+    delete deps.addRow
+    for (const row of ['a1 | run', 'a1 | run [implementer sonnet]']) {
+      assert.equal(dispatch([...base, ...who, '--issue', '51', '--row', row], deps).output, 'DISPATCH yes')
+    }
+    assert.deepEqual(
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((text) => text.includes('a1')),
+      ['| a1 | run [implementer sonnet] |'],
+    )
+  } finally {
+    if (earlier === undefined) delete process.env.WISHEM_LEAD_SHEET
+    else process.env.WISHEM_LEAD_SHEET = earlier
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
 test('hands the row text over for the next field of the hook line, only on yes', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
   assert.deepEqual(run(args).calls, [
@@ -848,7 +876,10 @@ test('a role that runs no heavy command keeps the total cap', () => {
 })
 test('a role that can run a heavy command keeps the resource stop', () => {
   const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
-  assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
+  assert.match(
+    run(args, { freeBytes: () => 0 }).output,
+    /less than 10 GB free in \/tmp \(run cleanup\.mjs: it lists, and --remove removes\)/,
+  )
 })
 
 // The role of a dispatch from the agent and the role (role.mjs).
@@ -928,7 +959,10 @@ test('the caps of limits.json replace the caps of the code', () => {
 })
 test('the resource stops of limits.json replace the stops of the code', () => {
   assert.equal(run(base, limitsOf({ stops: { anonPct: 50 } })).output, 'DISPATCH no: anon memory 50.5 %')
-  assert.equal(run(base, limitsOf({ stops: { minFreeGb: 60 } })).output, 'DISPATCH no: less than 60 GB free in /tmp')
+  assert.equal(
+    run(base, limitsOf({ stops: { minFreeGb: 60 } })).output,
+    'DISPATCH no: less than 60 GB free in /tmp (run cleanup.mjs: it lists, and --remove removes)',
+  )
   assert.equal(run(base, limitsOf({ stops: { maxLogAgeMinutes: 0.5 } })).output, 'DISPATCH no: log is 1 min old')
   const pressure = { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 4)) }
   assert.equal(run(base, pressure).output, 'DISPATCH yes')
@@ -1306,4 +1340,62 @@ test('dispatch() with two faults gives both in the first line and exit code 2', 
     'not valid: --role names no role; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing',
   )
   assert.match(result.output, /\nusage: node dispatch-check\.mjs/)
+})
+
+// Issue #2331: the planning issue of a new milestone.
+const PLAN_REFUSAL = 'DISPATCH no: #50 has the label plan:milestone: only an opus planner or a Fable slot takes it'
+const planLabels = { labels: (issue) => (issue === '50' ? ['app:wishem', 'plan:milestone'] : []) }
+const planRun = (role, model, over = planLabels) =>
+  run(
+    [
+      ...base,
+      '--role',
+      role,
+      '--model',
+      model,
+      '--stability-running',
+      '1',
+      '--stability-ready',
+      '0',
+      '--issue-number',
+      '50',
+    ],
+    over,
+  )
+test('each work role with the model sonnet refuses an issue with the label plan:milestone', () => {
+  for (const role of ['plan-fix', 'sublead', 'implementer', 'fixer', 'finisher']) {
+    assert.equal(planRun(role, 'sonnet').output, PLAN_REFUSAL, role)
+  }
+  assert.equal(planRun('plan-fix', 'claude-sonnet-5-5').output, PLAN_REFUSAL)
+})
+test('an opus planner takes an issue with the label plan:milestone', () => {
+  assert.equal(planRun('planner', 'opus').output, 'DISPATCH yes')
+  assert.equal(planRun('planner', 'claude-opus-5-5').output, 'DISPATCH yes')
+})
+test('a Fable slot takes a planning issue that also has the label agent:fable', () => {
+  const both = { labels: () => ['plan:milestone', 'agent:fable'] }
+  const args = [
+    '--total',
+    '3',
+    '--role',
+    'fable-slot',
+    '--model',
+    'fable',
+    '--fable-running',
+    '0',
+    '--issue-number',
+    '50',
+  ]
+  assert.equal(run(args, both).output, 'DISPATCH yes')
+})
+test('a review role does not read the label plan:milestone', () => {
+  const args = ['--delegation', '--total', '1', '--role', 're-review', '--model', 'sonnet', '--issue-number', '50']
+  assert.equal(run(args, planLabels).output, 'DISPATCH yes')
+})
+test('refuses a sonnet work role when the saved labels have plan:milestone', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['plan:milestone'] }) })
+  assert.equal(
+    planRun('fixer', 'sonnet', { ...saved(store), labels: down }).output,
+    `${PLAN_REFUSAL} (saved labels of #50, 2h10m old)`,
+  )
 })

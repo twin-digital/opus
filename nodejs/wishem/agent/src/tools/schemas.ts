@@ -114,6 +114,15 @@ export const editViewSchema = writeViewSchema.omit({ code: true }).extend({ edit
 
 export type EditViewArgs = z.infer<typeof editViewSchema>
 
+export const removeScriptSchema = z.object({
+  target: targetSchema,
+  name: z.string().describe('The name of a script or a view, for example "Count".'),
+})
+
+export const removeViewSchema = removeScriptSchema
+
+export type RemoveCodeArgs = z.infer<typeof removeScriptSchema>
+
 export const readInputMapSchema = z.object({
   target: targetSchema,
   name: z.string().describe('The name of an input map, for example "Runner".'),
@@ -449,6 +458,25 @@ export const readGameSchema = z.object({
 })
 
 export type ReadGameArgs = z.infer<typeof readGameSchema>
+
+export const listProjectFilesSchema = z.object({
+  folder: z
+    .string()
+    .optional()
+    .describe(
+      'A folder of the project, relative to the project folder, for example "art". Default: the project folder.',
+    ),
+})
+
+export type ListProjectFilesArgs = z.infer<typeof listProjectFilesSchema>
+
+export const readProjectFileSchema = z.object({
+  path: z
+    .string()
+    .describe('A text file of the project, relative to the project folder, for example "asset-slots.json".'),
+})
+
+export type ReadProjectFileArgs = z.infer<typeof readProjectFileSchema>
 
 export const replySchema = z.object({
   text: z

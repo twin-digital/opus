@@ -16,6 +16,7 @@ import { applies, drainCard, drainStatus } from './drain-status.mjs'
 import { endedSession, readDrain, writeDrain } from './drain-lib.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { isMain } from './main-guard.mjs'
+import { NO_START_LINE, noStartBlock } from './sheet-lib.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 /**
@@ -44,13 +45,13 @@ export const stopLine = (result, slots, now = new Date()) =>
 /** The most lines-missing blocks after one block. */
 const MAX_LINE_BLOCKS = 2
 
-const LINE = /^- M(\d+): (?:(\d{2}):(\d{2})Z|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z))(?=\s|$)/
+const SHEET_SCRIPT = new URL('./sheet.mjs', import.meta.url).pathname
 
 /** The newest time of each milestone in the no-start lines of a lead sheet. A short time after `now` is of the day before. */
 export const lineTimes = (text, now) => {
   const times = new Map()
   for (const line of String(text ?? '').split('\n')) {
-    const match = LINE.exec(line)
+    const match = NO_START_LINE.exec(line)
     if (!match) continue
     let time
     if (match[4]) time = new Date(match[4])
@@ -99,15 +100,18 @@ export const decide = (input, slots, lines = null) => {
       decision: 'block',
       reason:
         `No-start lines are missing in lead.md for ${lines.missing.map((number) => `M${number}`).join(', ')} ` +
-        `(each line "- M<number>: <HH:MM>Z <reason>", not older than ${minute}Z of the block). ` +
-        'Dispatch work into a free slot, or write the missing lines; then end the turn.',
+        `(not older than ${minute}Z of the block). Dispatch work into a free slot, or run ` +
+        `\`node ${SHEET_SCRIPT} no-start ${lines.missing.map((number) => `${number} "<reason>"`).join(' ')}\`; ` +
+        'then end the turn. Do not edit these lines by hand.',
     }
   }
   return {
     decision: 'block',
     reason:
       `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
-      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, write one line in lead.md for each released milestone, in the order of control/milestones.json, in the form "- M<number>: <HH:MM>Z <reason>" (one milestone for each line); then end the turn.' +
+      'Dispatch work into each free slot now (dispatch-check.mjs first). Choose the work by R-037. If no work can start, ' +
+      `run \`node ${SHEET_SCRIPT} no-start <number> "<reason>" [<number> "<reason>"]...\` with each released milestone, ` +
+      'in the order of control/milestones.json; then end the turn. Do not edit these lines by hand.' +
       `\nA valid brief head:\n${briefHead()}`,
   }
 }
@@ -133,7 +137,7 @@ const checkLines = (state, now) => {
     if (!Array.isArray(released)) throw new Error('control/milestones.json has no array released')
     const block = lastBlock(readFileSync(join(state, 'lead-stops.csv'), 'utf8'))
     if (!block) throw new Error('lead-stops.csv has no blocked row')
-    const missing = missingLines({ released, times: lineTimes(text, now), block: block.time })
+    const missing = missingLines({ released, times: lineTimes(noStartBlock(text), now), block: block.time })
     return { missing, block: block.time, linesMissing: block.linesMissing }
   } catch (error) {
     logError(state, now, error)

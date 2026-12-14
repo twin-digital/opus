@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: The view of Generate shows the price before the run
+
+The view SHALL show the estimate of `generatePrice` for the settings as `About $<price> for <count> pictures`, with two decimal places and at least `$0.01`, next to the button of the run, and the estimate of a refine next to `Refine`. For settings with no row in the price table, it SHALL show `The price is not known.`
+
+#### Scenario: Four pictures of 64 by 64
+
+- **WHEN** the settings have `count` 4, the size 64 by 64, and no reference, and the table gives `$0.00718` for one picture
+- **THEN** the view shows `About $0.03 for 4 pictures`
+
+#### Scenario: A size with no row
+
+- **WHEN** the table has no row for the size of the settings
+- **THEN** the view shows `The price is not known.`, and the run button is enabled
+
+### Requirement: A run records its price
+
+A run of `Generate` SHALL give each picture of an answer with `usage.type` `usd` the note `price`: `usage.usd` divided by the number of pictures of the answer. It SHALL give the sum of the prices of the answers as `spent`, also for a run that ends with a problem. An answer with no price SHALL add nothing.
+
+#### Scenario: Two answers
+
+- **WHEN** a run gets two answers with one picture each and `usage.usd` `0.08`
+- **THEN** each picture has the note `price` `0.08`, and the field `spent` grows by `0.16`
+
+### Requirement: The totals of the asset and of the project
+
+`readPipeline` SHALL give `cost`: the sum of `spent` of the stages of the pipeline. `projectCost` SHALL give the sum over each pipeline entity of the workbench model, also one whose asset is gone. The head of the image tab SHALL show `Cost` with `$<cost>` for a pipeline with a cost above zero. The assets section SHALL show `Cost of all images: $<total>` when the total is above zero. A removal of a picture SHALL NOT change a total.
+
+#### Scenario: An asset with two runs
+
+- **WHEN** the `Generate` stage of `ship` has `spent` `0.40`
+- **THEN** the head of the tab `ship` shows `Cost` `$0.40`
+
+#### Scenario: A project with no paid run
+
+- **WHEN** no stage of the project has a value in `spent`
+- **THEN** the assets section shows no cost line, and the head of an image tab shows no `Cost`

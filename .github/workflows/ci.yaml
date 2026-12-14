@@ -169,7 +169,8 @@ jobs:
               --project=scripts --project=reload --project=reload-faults --project=script-waits
               --project=code --project=order --project=structure --project=workbench
               --project=project-views --project=view-problems --project=project-views-files
-              --project=input-map-gamepad --project=list-filter
+              --project=input-map-gamepad --project=list-filter --project=pixel-view
+              --project=tool-tabs --project=project-export
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
@@ -179,7 +180,7 @@ jobs:
               --project=wish-box --project=stage-fit --project=type-edit --project=input-map
               --project=run-keys --project=stage-keys --project=problems --project=type-panel
               --project=asset-list --project=image-list --project=packages --project=session-errors
-              --project=secrets --project=agent-packages
+              --project=secrets --project=agent-packages --project=project-build
           # Each other package.
           - part: other
             args: --filter=!@thrashplay/wishem-workbench-app

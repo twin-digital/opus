@@ -7,12 +7,15 @@ import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thr
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { act } from 'react'
+import { act, use } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LAYOUT_KEY } from './layout-store.js'
 import { Page, type PageProps } from './Page.js'
+import { PagePartsContext } from './tools/page-parts.js'
+import { SEEN_TOOLS_KEY } from './seen-tools.js'
 import { createViewFailures } from './view-failures.js'
+import { guardViews } from './view-guard.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
@@ -26,6 +29,7 @@ const state = readJson('state.json') as { entities: unknown[] }
 const definition = readJson('definitions/ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34.json')
 
 const typeId = (definition as { id: string }).id
+const stateIds = (state.entities as { id: string }[]).map((entity) => entity.id)
 const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-000000000001'
 const ASK = {
   name: 'noise',
@@ -72,17 +76,20 @@ describe('Page', () => {
       root.unmount()
     })
     container.remove()
+    sessionStorage.clear()
   })
 
   const draw = (
-    props: Omit<PageProps, 'productViews' | 'port'> & {
+    props: Omit<PageProps, 'productViews' | 'port' | 'builtInTypes'> & {
       port: PortReader | undefined
       productViews?: PageProps['productViews']
     },
   ) => {
     const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={noViews} {...props} port={port} />)
+      root.render(
+        <Page productViews={noViews} builtInTypes={new Set(collectAppViews().keys())} {...props} port={port} />,
+      )
     })
   }
 
@@ -104,13 +111,11 @@ describe('Page', () => {
     expect(header?.compareDocumentPosition(main as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  it('draws the views in a focusable group that scrolls both ways and keeps the banner role', () => {
+  it('draws the app bar in a bounded line that contains its fixed elements, and no group Workbench views', () => {
     draw({ port: basePort(), input: undefined, views })
-    const group = container.querySelector<HTMLElement>('[role=group][aria-label="Workbench views"]')
-    expect(group?.querySelector('header')).not.toBeNull()
-    expect(group?.tabIndex).toBe(0)
-    expect(group?.className).toContain('overflow-auto')
-    expect(group?.className).toContain('max-h-[30vh]')
+    const line = container.querySelector('header')?.closest<HTMLElement>('.empty\\:hidden')
+    expect(line?.className).toBe('max-h-[30vh] overflow-auto [translate:0] empty:hidden')
+    expect(container.querySelector('[aria-label="Workbench views"]')).toBeNull()
     expect(container.querySelector('main')?.className).toContain('min-h-48')
   })
 
@@ -665,7 +670,9 @@ describe('Page', () => {
     })
 
     it('starts from the measured height when no dockHeight is set', () => {
-      const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 300 } as DOMRect)
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({ height: 300, width: 0 } as DOMRect)
       try {
         drawBoth()
         expect(handle()?.getAttribute('aria-valuenow')).toBe('300')
@@ -964,7 +971,7 @@ describe('Page', () => {
 
     it('shows no panel Packages with no part packages', () => {
       draw({ port: packagesHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
-      expect(container.textContent).not.toContain('Packages')
+      expect(Array.from(container.querySelectorAll('h2'), (h) => h.textContent)).not.toContain('Packages')
     })
 
     it('shows the panel Packages after the product panel in the main element', () => {
@@ -1041,6 +1048,262 @@ describe('Page', () => {
       draw({ port: basePort(), input: undefined, views })
       await flush()
       expect(headings()).toContain('Settings')
+    })
+  })
+
+  describe('the tabs of the left column', () => {
+    const TOOL = 'ct_tool'
+    const BROKEN = 'ct_broken'
+    const GONE = 'ct_gone'
+    const toolDefinitions = [
+      { id: TOOL, label: 'Tool', fields: [{ id: 'fld_name', label: 'Name', type: 'string' as const }] },
+      { id: BROKEN, label: 'Broken', fields: [] },
+    ]
+    const Field = (props: ViewProps) => <input aria-label={`Value of ${props.title as string}`} />
+    const Broken = (): never => {
+      throw new Error('the tool throws')
+    }
+    const toolViews = guardViews(
+      new Map([
+        ...views,
+        [TOOL, { sidecar: 'Tool.view.json', componentType: TOOL, props: { title: 'fld_name' }, view: Field }],
+        [BROKEN, { sidecar: 'Broken.view.json', componentType: BROKEN, props: {}, view: Broken }],
+      ]),
+    )
+    const toolEntity = (id: string, name: string) => ({
+      id,
+      enabled: true,
+      components: [comp(id, TOOL, { fld_name: name })],
+    })
+    const mirror = toolEntity('e_mirror', 'Mirror')
+    const recolor = toolEntity('e_recolor', 'Recolor')
+    const broken = { id: 'e_broken', enabled: true, components: [comp('e_broken', BROKEN)] }
+    const modelOf = (...tools: unknown[]) => ({
+      definitions: [definition, ...toolDefinitions],
+      entities: [...state.entities, ...tools],
+      assets: [],
+    })
+    const counterModel = {
+      definitions: [
+        { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+      ],
+      entities: [
+        { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })] },
+      ],
+      assets: [],
+    }
+    const memory = new Map<string, string>()
+    const storeLayout = (record: Record<string, unknown>) => {
+      memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+    }
+    const storedTab = () => (JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as { tab?: string }).tab
+    const open = (tools: unknown[], parts: Record<string, unknown> = {}, table: ViewTable = toolViews) => {
+      const port = fakeStagePort({ store: modelOf(...tools), ...parts })
+      draw({ port, input: undefined, views: table })
+      const change = (...next: unknown[]) => {
+        act(() => {
+          port.set({ store: modelOf(...next), ...parts })
+        })
+      }
+      return { port, change }
+    }
+    const tabs = () =>
+      Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Workbench"] [role="tab"]'))
+    const names = () => tabs().map((tab) => tab.textContent)
+    const tab = (name: string) => tabs().find((item) => item.textContent === name) as HTMLElement
+    const selected = () => tabs().find((item) => item.getAttribute('aria-selected') === 'true')?.textContent
+    const panel = (name: string) =>
+      container.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${tab(name).id}"]`) as HTMLElement
+    const select = (name: string) => {
+      act(() => {
+        tab(name).click()
+      })
+    }
+    const value = (name: string) =>
+      container.querySelector<HTMLInputElement>(`input[aria-label="Value of ${name}"]`) as HTMLInputElement
+    const typeValue = (name: string, text: string) => {
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(value(name), text)
+        value(name).dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    const wide = (matches: boolean) => {
+      vi.stubGlobal('matchMedia', () => ({
+        matches,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }))
+    }
+
+    beforeEach(() => {
+      memory.clear()
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => memory.get(key) ?? null,
+        setItem: (key: string, text: string) => {
+          memory.set(key, text)
+        },
+      })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('has Game, one tab for each tool, Packages, and Settings, with Game selected', () => {
+      open([mirror, recolor])
+      expect(names()).toEqual(['Game', 'Mirror', 'Recolor', 'Packages', 'Settings'])
+      expect(selected()).toBe('Game')
+      expect(panel('Game').textContent).toContain('Nothing to show yet.')
+    })
+
+    it('draws each tool only in its panel, in its containing block', () => {
+      open([mirror, recolor])
+      const picture = value('Mirror')
+      expect(panel('Mirror').contains(picture)).toBe(true)
+      expect(container.querySelectorAll('input[aria-label="Value of Mirror"]')).toHaveLength(1)
+      expect(panel('Mirror').firstElementChild?.className).toBe('relative min-h-full [translate:0]')
+    })
+
+    it('keeps the app bar line mounted with no entity in it, so the view warnings show', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const table: ViewTable = new Map([
+        [TOOL, { sidecar: 'Tool.view.json', componentType: TOOL, props: { title: 'fld_gone' }, view: Field }],
+      ])
+      const port = fakeStagePort({ store: { definitions: toolDefinitions, entities: [], assets: [] } })
+      draw({ port, input: undefined, views: table })
+      expect(warn.mock.calls.flat().join(' ')).toContain('fld_gone')
+    })
+
+    it('keeps a typed value and the selection of Game over a change of tab', () => {
+      open([mirror], { product: counterModel })
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
+      })
+      select('Mirror')
+      expect(panel('Game').hidden).toBe(true)
+      typeValue('Mirror', '12')
+      const field = value('Mirror')
+      select('Game')
+      expect(panel('Mirror').hidden).toBe(true)
+      expect(container.querySelector('nav li button')?.getAttribute('aria-current')).toBe('true')
+      select('Mirror')
+      expect(value('Mirror')).toBe(field)
+      expect(field.value).toBe('12')
+    })
+
+    it('writes the selected tab', () => {
+      open([mirror])
+      select('Mirror')
+      expect(storedTab()).toBe('e_mirror')
+      select('Settings')
+      expect(storedTab()).toBe('settings')
+    })
+
+    it('shows the view error of a tool that throws in its tab only', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      open([broken, mirror])
+      select('Broken')
+      expect(panel('Broken').textContent).toContain('the tool throws')
+      select('Game')
+      expect(panel('Game').textContent).not.toContain('the tool throws')
+      select('Mirror')
+      expect(panel('Mirror').contains(value('Mirror'))).toBe(true)
+      expect(panel('Mirror').textContent).not.toContain('the tool throws')
+    })
+
+    it('selects the tab of a tool that is new after the first model, and writes it', () => {
+      const { change } = open([mirror])
+      expect(selected()).toBe('Game')
+      change(mirror, recolor)
+      expect(selected()).toBe('Recolor')
+      expect(storedTab()).toBe('e_recolor')
+    })
+
+    it('selects a tool that comes back', () => {
+      const { change } = open([mirror])
+      change()
+      change(mirror)
+      expect(selected()).toBe('Mirror')
+    })
+
+    it('selects Game and writes it when the selected tool leaves', () => {
+      const { change } = open([mirror, recolor])
+      select('Mirror')
+      change(recolor)
+      expect(names()).toEqual(['Game', 'Recolor', 'Packages', 'Settings'])
+      expect(selected()).toBe('Game')
+      expect(storedTab()).toBe('game')
+    })
+
+    it('selects a stored tab that shows late, and keeps the stored value until then', () => {
+      storeLayout({ tab: 'e_mirror' })
+      const { port } = open([mirror], {}, views)
+      expect(selected()).toBe('Game')
+      expect(storedTab()).toBe('e_mirror')
+      draw({ port, input: undefined, views: toolViews })
+      expect(selected()).toBe('Mirror')
+    })
+
+    it('keeps Game when the view of a tool of the first model shows late in a new session', () => {
+      const { port } = open([mirror], {}, views)
+      draw({ port, input: undefined, views: toolViews })
+      expect(names()).toContain('Mirror')
+      expect(selected()).toBe('Game')
+    })
+
+    it.each(['game', 'e_mirror'])('selects a new tool at the load in place of the stored tab %s', (stored) => {
+      storeLayout({ tab: stored })
+      sessionStorage.setItem(SEEN_TOOLS_KEY, JSON.stringify([...stateIds, 'e_mirror']))
+      open([mirror, recolor])
+      expect(selected()).toBe('Recolor')
+      expect(storedTab()).toBe('e_recolor')
+    })
+
+    it('has the stored tab at the load with no new tool', () => {
+      storeLayout({ tab: 'packages' })
+      sessionStorage.setItem(SEEN_TOOLS_KEY, JSON.stringify([...stateIds, 'e_mirror']))
+      open([mirror])
+      expect(selected()).toBe('Packages')
+    })
+
+    it('keeps the selected tab and its typed value over Larger stage', () => {
+      wide(true)
+      open([mirror], { constructs: { constructs: {} } })
+      select('Mirror')
+      typeValue('Mirror', '12')
+      const larger = () =>
+        Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Larger stage')
+      act(() => {
+        larger()?.click()
+      })
+      expect(container.querySelector<HTMLElement>('main > div[data-column="left"]')?.hidden).toBe(true)
+      act(() => {
+        larger()?.click()
+      })
+      expect(selected()).toBe('Mirror')
+      expect(value('Mirror').value).toBe('12')
+    })
+
+    it.each([
+      [true, true],
+      [false, false],
+    ])('gives each tab panel its own scroll only from 1200 pixels (wide %s)', (matches, scrolls) => {
+      wide(matches)
+      open([mirror])
+      expect(panel('Mirror').classList.contains('overflow-auto')).toBe(scrolls)
+      expect(container.querySelector('main > div[data-column="left"]')?.className).not.toContain('overflow-y-auto')
+    })
+
+    it('keeps Game, Packages, and Settings in the tab list when tabs do not fit', () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return { width: this.tagName === 'BUTTON' ? 100 : 420, height: 0 } as DOMRect
+      })
+      open([mirror, recolor])
+      expect(names()).toEqual(['Game', 'Packages', 'Settings'])
+      expect(
+        Array.from(container.querySelectorAll('button')).some(
+          (button) => button.textContent === 'More' && button.closest('[aria-hidden="true"]') === null,
+        ),
+      ).toBe(true)
     })
   })
 
@@ -1388,62 +1651,6 @@ describe('Page', () => {
       })
     })
 
-    describe('the folds of Packages and Settings', () => {
-      const memory = new Map<string, string>()
-      const drawFolds = () => {
-        const hub = createHub({
-          subsystems: [
-            createStore({ model: { definitions: [definition], entities: state.entities } }),
-            createPackages({
-              files: { 'workbench/package.json': null, 'product/package.json': null, 'pnpm-lock.yaml': null },
-              install: { status: 'installed' },
-              installed: { workbench: {}, product: {} },
-            }),
-          ],
-        })
-        hub.start()
-        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
-      }
-      const fold = (name: string) =>
-        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
-          (b) => b.getAttribute('aria-label') === name,
-        )
-
-      beforeEach(() => {
-        memory.clear()
-        vi.stubGlobal('localStorage', {
-          getItem: (key: string) => memory.get(key) ?? null,
-          setItem: (key: string, value: string) => {
-            memory.set(key, value)
-          },
-        })
-      })
-
-      it('folds each panel, writes the record, and opens it again', () => {
-        drawFolds()
-        act(() => {
-          fold('Fold Packages')?.click()
-          fold('Fold Settings')?.click()
-        })
-        const record = JSON.parse(memory.get(LAYOUT_KEY) ?? '{}') as Record<string, unknown>
-        expect(record.packagesFolded).toBe(true)
-        expect(record.settingsFolded).toBe(true)
-        expect(fold('Open Packages')?.getAttribute('aria-expanded')).toBe('false')
-        act(() => {
-          fold('Open Settings')?.click()
-        })
-        expect(fold('Fold Settings')).toBeDefined()
-        expect(fold('Open Packages')).toBeDefined()
-      })
-
-      it('draws a stored fold at the first draw', () => {
-        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, settingsFolded: true }))
-        drawFolds()
-        expect(fold('Open Settings')).toBeDefined()
-        expect(fold('Fold Packages')).toBeDefined()
-      })
-    })
-
     it('shows no run area with no part constructs', () => {
       const hub = baseHub()
       draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
@@ -1460,5 +1667,32 @@ describe('Page', () => {
       })
       expect(event.defaultPrevented).toBe(false)
     })
+  })
+})
+
+describe('Page and the parts context', () => {
+  it('gives the port to PagePartsContext', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const port = Object.assign(basePort(), { bytesUrl: (hash: string) => `/bytes/${hash}` })
+    const seen: unknown[] = []
+    const Probe = (): null => {
+      seen.push(use(PagePartsContext))
+      return null
+    }
+    const table: ViewTable = new Map([[typeId, { ...(appBar as NonNullable<typeof appBar>), view: Probe }]])
+    act(() => {
+      root.render(
+        <Page port={port} input={undefined} views={table} builtInTypes={new Set([typeId])} productViews={noViews} />,
+      )
+    })
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every((value) => value === port)).toBe(true)
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
   })
 })

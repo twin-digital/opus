@@ -11,7 +11,7 @@ A view is two files in the folder of the React views of the product:
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 
-Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Use `editView` for a small change of a view of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeView` for a new view or a large change. `editScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
+Use `checkView` to check the code of a view. `checkView` writes nothing. Use `writeView` to write a view: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeScript` does the same for a script. Use `editView` for a small change of a view of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeView` for a new view or a large change. `editScript` does the same for a script. Use `removeView` to remove a view that a wish no longer needs, for example a view that you wrote only for a try. `removeScript` does the same for a script. Read the view with `readView` before you write it, and keep each hand edit that the wish does not change.
 
 ## What a view imports
 
@@ -65,6 +65,7 @@ A view of the target `workbench` draws with the components of `@thrashplay/wishe
 | `Table`      | Rows and columns                                 | `label`, `columns`, `rows`, `empty`               |
 | `Tabs`       | Parts of the view, one at a time                 | `label`, `items`, `selected`, `onSelect`          |
 | `Menu`       | A menu of actions on a right click or Shift+F10  | `label`, `items`, `onSelect(id)`, `children`      |
+| `MenuButton` | A button that opens a menu of actions            | `label`, `items`, `onSelect(id)`, `variant`       |
 | `Splitter`   | A handle that sets a size with a drag or keys    | `label`, `value`, `min`, `max`, `onChange(value)` |
 | `ZeroState`  | The text of a view with no data                  | `label`, `message`                                |
 | `Divider`    | A line between two parts                         | `variant`                                         |
@@ -435,6 +436,15 @@ When a top-level entity has an enabled `Position` component, the renderer draws 
 - An `absolute` element of a view in a box takes the box as its containing block.
 - A `smooth` field does not blend the box. The box moves at each tick, not between two ticks.
 - When a `Position` is added, removed, enabled, or disabled, the renderer mounts the views of the entity again. A view loses its local state and its focus.
+
+## The tab of a workbench tool
+
+The page shows each top-level entity of the workbench that draws a view in its own tab. A tool is one top-level entity. The tab draws only that entity and the entities that it holds. The entity of the app bar has no tab. It draws in a line above the main area.
+
+- Give the entity of a tool a `Name` field with the name of the tool. The tab has that name. With no `Name` field, the tab has the label of the component type.
+- Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view. See "A nested entity". An entity that no view holds gets its own tab.
+- The panel of a tool can be as tall as it needs, because its tab scrolls.
+- While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels. Measure again when the size changes, for example with a `ResizeObserver`.
 
 ## The rules of a view
 

@@ -94,7 +94,10 @@ export const storedWishOf = (
   return { ok: true, wish: { text: argument, by: 'agent' } }
 }
 
-export type StoreWishContext = Pick<ToolContext, 'port' | 'wish' | 'stores' | 'folders' | 'codeParts' | 'isOpen'>
+export type StoreWishContext = Pick<
+  ToolContext,
+  'port' | 'wish' | 'stores' | 'folders' | 'codeParts' | 'session' | 'isOpen'
+>
 
 export type StoreWishResult = { ok: true; written: boolean } | { ok: false; text: string }
 

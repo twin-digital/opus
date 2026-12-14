@@ -12,6 +12,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
+import { connect, startFixture } from './test-support.js'
+import { newWishId } from './wish-id.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
@@ -373,6 +375,35 @@ describe('workbench-and-product', () => {
     expect(body).toContain('A view of the installed workbench cannot be written.')
   })
 
+  it('has the section `The files of the project` with the two tools and the rule', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('## The files of the project')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`listProjectFiles`')
+    expect(section).toContain('`readProjectFile`')
+    expect(section).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content.',
+    )
+  })
+
+  it('says that the project file tools write nothing and which files they refuse', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('write nothing')
+    expect(section).toContain('a path outside the project folder')
+    expect(section).toContain('a file that can hold a secret')
+    expect(section).toContain('a file that git ignores')
+  })
+
+  it('says which tool reads which file, and to read the model with `query`', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`readScript`')
+    expect(section).toContain('`readView`')
+    expect(section).toContain('`query`')
+    expect(section).toContain('not the tool for code of the model')
+  })
+
   it('says to call reply after the last change and again after a later change', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(/Call `reply` after your last change/)
@@ -429,6 +460,19 @@ describe('workbench-and-product', () => {
     expect(body).toContain('The last turns:')
     expect(body).toContain('`product:e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607`')
     expect(body).toMatch(/Use the target of a selected item for a change of that entity/)
+  })
+})
+
+describe('the tools that remove code', () => {
+  it.each(['script-api', 'view-api', 'workbench-and-product'])('%s names removeScript and removeView', (topic) => {
+    expect(text(topic)).toContain('`removeScript`')
+    expect(text(topic)).toContain('`removeView`')
+  })
+
+  it('workbench-and-product says that one undo brings a removed script or view back', () => {
+    expect(text('workbench-and-product')).toContain(
+      '`removeScript` and `removeView` remove a script or a view of the target. One undo of the wish brings it back. A view of the installed workbench cannot be removed.',
+    )
   })
 })
 
@@ -1164,6 +1208,23 @@ describe('view-api: the keys of the player', () => {
   })
 })
 
+describe('view-api: the tab of a workbench tool', () => {
+  it('gives the tab of a tool, its Name field, the other entities, the scroll, and the hidden panel', () => {
+    const section = sectionOf(text('view-api'), 'The tab of a workbench tool')
+    for (const sentence of [
+      'The page shows each top-level entity of the workbench that draws a view in its own tab.',
+      'A tool is one top-level entity.',
+      'Give the entity of a tool a `Name` field with the name of the tool.',
+      'Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view.',
+      'The panel of a tool can be as tall as it needs, because its tab scrolls.',
+      'While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels.',
+      'The entity of the app bar has no tab.',
+    ]) {
+      expect(section, sentence).toContain(sentence)
+    }
+  })
+})
+
 const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
 
 describe('image-filters', () => {
@@ -1398,5 +1459,48 @@ describe('the requirement name of a label with a space', () => {
     const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
     expect(section).toContain("ref('room')?.tileSize")
     expect(section).toContain('needs no script and no sidecar')
+  })
+})
+
+describe('a workbench image of putImage and the held fault of a tool result', () => {
+  it('has in the section `The tool putImage` of assets that a workbench image goes into the product', () => {
+    const section = sectionOf(text('assets'), 'The tool putImage')
+    expect(section).toContain(
+      'With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product.',
+    )
+    expect(section).toContain('Thus a script of the workbench can write the hash into a product asset.')
+  })
+
+  it('gives in script-api the key fault of a tool result, the reload, Resume, and the reply', () => {
+    const section = sectionOf(text('script-api'), 'A fault')
+    for (const sentence of [
+      'A tool result whose key `fault` is not `null` means that a script is stopped.',
+      'A reload of the script does not clear the fault.',
+      'Only the designer clears the fault, with the button Resume.',
+      'Name the fault and the button Resume in your reply.',
+    ]) {
+      expect(section).toContain(sentence)
+    }
+  })
+
+  it('has the sentences of putImage and reply in the descriptions of the tools', async () => {
+    const fixture = await startFixture()
+    try {
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const { tools } = await connection.client.listTools()
+        const description = (name: string) => tools.find((tool) => tool.name === name)?.description ?? ''
+        expect(description('putImage')).toContain(
+          'With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
+        )
+        expect(description('reply')).toContain(
+          'When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
+        )
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await fixture.stop()
+    }
   })
 })

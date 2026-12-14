@@ -106,13 +106,13 @@ The product page is a React application. The product process serves its files fr
 
 The element of the views (`#root-views`) runs the player input subsystem (`usePlayerInput`) with the input maps of the bundle. It sends each `update/send` through the input port of the link. It has the focus after `Start`, so the keys work with no click. The prop `inputMaps` of `ProductPage` gives the maps. With no map, the page takes no key. When the time pauses, `Start` takes the focus, and the page sends the released values one time. While the cover shows, the page takes no key of an input map.
 
-| State      | Status text                                                               |
-| ---------- | ------------------------------------------------------------------------- |
-| Connecting | `Connecting`                                                              |
-| Linked     | No text                                                                   |
-| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.`  |
-| Refused    | `The game did not start: <message>`, with the first problem or the reason |
-| No link    | `No link. The page tries again.`                                          |
+| State      | Status text                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connecting | `Connecting`                                                                                                                                                                                       |
+| Linked     | No text                                                                                                                                                                                            |
+| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.` With the query parameter `log` (the game window): `The game stopped because a script failed. See the log: <value of log>` |
+| Refused    | `The game did not start: <message>`, with the first problem or the reason                                                                                                                          |
+| No link    | `No link. The page tries again.`                                                                                                                                                                   |
 
 After a loss of the link, the page keeps the last picture and opens the link again. The page holds no hub.
 
@@ -123,6 +123,15 @@ The page shows the start control when the link is open, the part `time` has `run
 `pageConfig(views, outDir)` (`src/build/page-config.ts`) gives the Vite settings that build the page. It gives the virtual module `virtual:wishem-product-views`. That module holds the views table of each sidecar of the kind `react` in the folder `views`, with its view file, and no test file. A folder with no React view stops the build with `wishem: the folder <folder> holds no React view`. The build writes no source map.
 
 `pageConfig` also gives the virtual module `virtual:wishem-product-input-maps`. Its default export is the table of `collectInputMaps` for each `<Name>.input.json` of the folder `views` that is a regular file with a code file name (a dot file, a link, and a folder do not count). The bundle holds the maps, and the page reads no map file.
+
+## The part build
+
+The subpath `part` (`@thrashplay/wishem-product-build/part`, file `src/part.ts`) holds the model subsystem `build` of a workbench with a project. It is browser-safe: it imports only types and `InputRefusedError` of `@thrashplay/wishem-hub`, and no `node:` module.
+
+- `createBuildState({ project })` gives the subsystem with the ID `build`. The first part is `{ project, state: { status: 'idle' } }`.
+- `buildInputs` makes the inputs `build/start` and `build/report`.
+- `build/start` sets the state `running` with the `startSeq` of the input. While a build runs, it is refused.
+- `build/report` is accepted only from the source `build-runner`. It sets `done` with a folder, or `failed` with the lines. A report with a `startSeq` that is not the `startSeq` of the running build changes nothing.
 
 ## The builder
 
@@ -195,6 +204,7 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 
 ## Code
 
+- `src/part.ts`: the part build and its inputs (subpath `part`).
 - `src/run/product-process.ts`: `startProductProcess`, which the construct process calls.
 - `src/run/static-files.ts`: the handler of the files of the page.
 - `src/run/product-scripts.ts`: `load(run)`, which gives the sources of the product scripts. The builder replaces this module in `construct.mjs` with one dynamic import for each script, in the order of the names.
@@ -211,4 +221,5 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 - `src/page/`: the product page (`ProductPage`, `main.tsx`, `index.html`).
 - `src/build/page-config.ts`: `pageConfig` and `inputMapFiles`.
 - `src/build/build-product.ts`: `buildProduct` and `BuildError`.
+- `src/build/build-in-child.ts` and `src/build/build-child.ts`: `buildProductInChild(options)` runs `buildProduct` in a child Node.js process with `NODE_ENV=production`. Its files are the files of `wishem build`, also when the parent runs in development mode, as the Vite development server of the workbench process does. It takes no function option (`log`, `exportPack`). A `BuildError` of the child rejects as a `BuildError` with the same `reason` and `lines`. The child runs the built file `dist/build/build-child.js`, so build the package before a test that runs it.
 - `src/build/run-config.ts`, `module-check.ts`, `notices.ts`, `archive.ts`: the bundles of `run.mjs` and `construct.mjs`, the check of the workbench modules, the notices, and the archive.

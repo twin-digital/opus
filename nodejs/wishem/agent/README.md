@@ -355,7 +355,7 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 ## The read tools
 
-Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` says which folders a target has. The tools read the code from the code part of the target (`codeParts`), not from the files. The target `product` with no product gives the error `The workbench has no product.`
+Each read tool, except `listProjectFiles` and `readProjectFile`, has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` says which folders a target has. The tools read the code from the code part of the target (`codeParts`), not from the files. The target `product` with no product gives the error `The workbench has no product.`
 
 - `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each asset has `name` when it has a name (the key is not there else), and `uses`: the number of `asset` field values and of `asset-list` items of the entities and of the other assets that name it, and of the `image-list` items that name it as `candidate`. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type, but not the `name` of an asset: the name comes from all the components of the asset. The keys of an asset are `id`, `name`, `enabled`, `uses`, `components`. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. `componentTypes` shows the scripts and the views of the sidecars in the code part of the target. A sidecar that does not parse is not in the result, and `warnings` gives the line `The sidecar <file> is skipped: <reason>`. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
 - `readScript` gives `name`, `code` (`<name>.ts`), `sidecar` (`<name>.script.json`), `changedBy`, and `warnings` of a script.
@@ -365,7 +365,16 @@ Each read tool has the argument `target`: `workbench` or `product`. The option `
 
 A script with `changedBy` equal to `start` gets the line `The script <name> has a hand edit. Keep each hand edit that the wish does not change.` when its sidecar has `wishCode`, the last input of the sidecar (if any) is not from a wish, and `wishCode` is not the code mark of the stored wish and the code.
 
-A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk, except `listProjectFiles` and `readProjectFile`. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+
+## The project file tools
+
+`listProjectFiles` and `readProjectFile` read the files of the project folder of an installed workbench from the disk. They take no `target`, write nothing, and have `readOnlyHint: true`. They need the option `project` of `startToolServer` (`ProjectFolder`: `root` and `hidden`, the absolute paths of files that the tools never read, for example the secret store). With no `project`, each tool gives the error `The workbench has no project folder.`
+
+- `listProjectFiles({ folder? })` gives `{ folder, entries, truncated }`. `folder` is relative to the project folder (default: the project folder). Each entry has `path` (relative, with `/`; a folder ends with `/`) and, for a file, `bytes`. The entries are at each depth, in the order of the paths. A link to a file in the project is a file. The walk follows no link to a folder. The list stops at 1000 entries and sets `truncated: true`.
+- `readProjectFile({ path })` gives `{ path, text, bytes }` from the disk at each call. A file with more than 262144 bytes gives an error with no read. A file that is not UTF-8, or that has a NUL byte, gives `The file <path> is not a text file.` A path that is not a regular file gives `The file <path> is not a regular file.`
+
+Both tools use `resolveProjectPath`. They leave out of the list, and refuse to read, a path that is outside the project folder, a link out of the project folder, a name that can hold a secret (`.env`, key files), a file in `.git/`, `node_modules/`, or `.wishem/`, a file that a `.gitignore` of the project ignores, and each file of `hidden`. The list leaves them out with no error.
 
 ## The check tools
 
@@ -449,6 +458,39 @@ An edit sends no input, and gives an error result, in three more cases:
 
 An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
 
+## The remove tools
+
+`removeScript` and `removeView` remove a script or a view of the target. Each has the arguments `target` and `name`.
+
+```json
+{ "target": "workbench", "name": "TryCompare" }
+```
+
+```json
+{ "ok": true, "seq": 412, "files": ["views/TryCompare.tsx", "views/TryCompare.view.json"] }
+```
+
+A removal is one `set-files` input of the code part of the target, with the wish ID as the source. The input sets to `null` the code file and the sidecar that the state has. A sidecar with no code file is removed alone. `files` holds the paths that the input removes.
+
+A removal sends no input, and gives an error result, in these cases:
+
+- The name is not correct: `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`
+- The workbench has no product: `The workbench has no product.`
+- The target has no folder: `The <target> has no <scripts or views> folder.`
+- The folder is only read: `The <scripts or views> folder of the <target> is only read, so the <script or view> <name> was not removed.` For the views of the installed workbench, the text has `(the views of the installed workbench)` after `only read`.
+- The target has no code part: `The <target> has no code part, so the <script or view> <name> was not removed.`
+- A name of the state differs only in case: `The name <name> differs only in case from the <script or view> <other name>. Use the name <other name>.` For a file whose suffix differs only in case: `The file <role>/<other> differs only in case from <role>/<file>. Rename the file <role>/<other> to <file>.`
+- The disk has an entry at a path that the state does not have: `The file <role>/<file> of the <target> is not in the state (for example a link, or a file that is not text or is too large), so the <script or view> <name> was not removed. Ask the designer to remove or rename the file.`
+- The name is a helper file (a code file with no sidecar): `The file <file> is a helper file (it has no sidecar), so the <script or view> <name> was not removed.`
+- The state has no file of the name: `The <target> has no <script or view> <name>.`
+- Files import the code file: `The <script or view> <name> was not removed, because these files import it: <list>.`
+- A hand edit changes the code file or the sidecar before the input: `The <script or view> <name> changed while the removal ran, so it was not removed. Read it again.`
+- The session closes before the input: `The wish session is closed.`
+
+The importer rule: a removal reads each code file of the same folder of the state. A file is an importer when a relative import of it (an `import`, an `export from`, or a dynamic import) resolves to the code file. The list is in code-point order. The rule does not read the disk, and it does not read other folders.
+
+The undo of the wish brings the removed files back. Each remove tool has `destructiveHint: true`.
+
 ## The input map tools
 
 An input map says which keys and gamepad sources of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`. The check knows the gamepad sources.
@@ -528,6 +570,8 @@ A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field
 
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
 
+While the part `update` holds a fault, an accepted result also holds `fault`. The keys of `fault` are `script`, `event`, `entity`, `component`, `message`, and `seq`. `seq` is the input that caused the fault, so it can be earlier than the `seq` of the result. A fault with no entity or no component holds the empty string there. The rule applies to each tool that sends one input, for example `writeScript` and `writeView`.
+
 A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
 
 Other error results:
@@ -542,7 +586,7 @@ Each removal has `destructiveHint: true`.
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It has the arguments `target`, `name?`, and exactly one of `pixels` and `svg`. `pixels` is `{ palette, rows, scale? }`: `palette` maps one character to a color, `rows` is a list of strings, and `scale` repeats each pixel (1 to 16). `pixels` gives a PNG. `svg` is SVG text, which the tool checks against an allow list. `name` is the name of the asset file of the first asset that uses the image.
 
-The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. `putImage` sends no input of the wish. After a kept image it calls the option `onImageCall` of `startToolServer` with `{ wish, tool: 'putImage', hash }`. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
+The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. With the target `workbench`, when `bytes` also has a writer for the product, the tool then calls `put` of the product writer with the same data, media type, and name. So a workbench script can write the hash into a product asset. The result gives the hash and the entry of the workbench `put`. `putImage` sends no input of the wish. After a kept image it calls the option `onImageCall` of `startToolServer` with `{ wish, tool: 'putImage', hash }`. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
 
 Error results:
 
@@ -550,6 +594,8 @@ Error results:
 - `The call needs exactly one of the arguments "pixels" and "svg".`
 - A text that names the argument (and for a pixel, its row and column) for an image that is not correct.
 - `The byte storage could not keep the image: <message>` when `put` throws.
+- The error result of the product `put` when that `put` refuses the image or throws. The bytes of the workbench `put` stay.
+- `The byte storages gave different hashes for the same image.` when the two `put` calls give different hashes.
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
@@ -705,7 +751,7 @@ Error results:
 
 ## The tool reply
 
-`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
+`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`. While the part `update` holds a fault, the result is `{ answer, fault }`, with the keys of `fault` in "The change tools". The result is not an error, and the session keeps the answer.
 
 ```json
 {
@@ -719,6 +765,13 @@ The tool checks the targets against the live inputs of the wish (`liveInputs`, w
 
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`
+
+A try input is not a change of its target. An input of a code part is a try input when each path that it sets is a try path. A try path is a path that meets both of these conditions:
+
+- The code part did not have the path before the first accepted input of the session that set it.
+- The last live input of the wish that sets the path sets `null`.
+
+For example, a wish writes a view only for a try and then calls `removeView`. The reply tags no change for that view.
 
 A call on a closed session gives `The wish session is closed.` and keeps no answer.
 

@@ -13,6 +13,7 @@ import {
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
+import { PixelView } from './PixelView.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
@@ -113,7 +114,7 @@ export interface EntityInspectorProps {
    */
   bytesUrl?: (hash: string) => string
   /**
-   * With a value, the inspector shows an asset: the header, and `Asset enabled`.
+   * With a value, the inspector shows an asset: the header, the pixel view, and `Asset enabled`.
    */
   asset?: AssetHeaderProps
   /**
@@ -353,6 +354,7 @@ export const EntityInspector = ({
       </div>
       {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
+      {asset && <PixelView hash={asset.hash} bytesUrl={asset.bytesUrl} entry={asset.entry} />}
       <EnabledBox
         name={asset ? 'Asset enabled' : 'Entity enabled'}
         checked={entity.enabled}

@@ -140,6 +140,14 @@ export interface AskingRequest {
 export interface SessionState {
   openRequest?: OpenRequest
   asking?: AskingRequest
+  /**
+   * The code paths that an accepted input of the session set, as `<part id>:<path>`.
+   */
+  touched?: Set<string>
+  /**
+   * The touched paths that the part did not have before the first input of the session that set them.
+   */
+  added?: Set<string>
 }
 
 /**
@@ -249,8 +257,26 @@ export interface CallRow {
   ok: boolean
 }
 
+/**
+ * The project folder of an installed workbench and the files in it that the tools never read.
+ */
+export interface ProjectFolder {
+  /**
+   * The absolute path of the project folder.
+   */
+  readonly root: string
+  /**
+   * The absolute paths of files that the tools never read, for example the secret store.
+   */
+  readonly hidden: readonly string[]
+}
+
 export interface ToolContext {
   readonly port: Port
+  /**
+   * The project folder. Only an installed workbench has it.
+   */
+  readonly project?: ProjectFolder
   /**
    * The wish ID: the source of each input of the session.
    */

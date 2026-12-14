@@ -168,6 +168,7 @@ export const createSessionRegistry = (
             stores: targets.stores,
             folders: targets.folders,
             codeParts: targets.codeParts,
+            session: state,
             isOpen: () => isOpen,
           },
           place,
@@ -182,9 +183,8 @@ export const createSessionRegistry = (
         if (live.some((input) => input.source === wish && input.seq > mark && !input.type.startsWith('agent/'))) {
           return undefined
         }
-        return answerProblem({ wish, record: () => hub.record(), ...targets }, answer) === undefined ? answer : (
-            undefined
-          )
+        const context = { wish, record: () => hub.record(), ...targets, added: state.added }
+        return answerProblem(context, answer) === undefined ? answer : undefined
       },
       calls: () => ({ rows: [...rows], dropped }),
       close: () => {

@@ -30,10 +30,32 @@ Each target has its own model, its own folder of views, and its own folder of sc
 - `query` reads the component types and the entities of the target.
 - `readView` reads a view of the target. `readScript` reads a script of the target.
 - `checkView` checks the code of a view of the target. `checkScript` checks the code of a script of the target. Neither tool writes a file.
-- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. `editScript` and `editView` change parts of the code, and the same rules apply. A view of the installed workbench cannot be written.
+- `writeScript` and `writeView` write the code and the sidecar of a script or a view of the target, after a check. A write is live. One undo of the wish restores the code. `editScript` and `editView` change parts of the code, and the same rules apply. A view of the installed workbench cannot be written. `removeScript` and `removeView` remove a script or a view of the target. One undo of the wish brings it back. A view of the installed workbench cannot be removed.
 - A target with no scripts folder gives the error `The workbench has no scripts folder.` or `The product has no scripts folder.`, for `readScript` and for `checkScript`.
 
 The IDs of one target are not the IDs of the other. Never use an ID of the workbench with the target `product`.
+
+## The files of the project
+
+Two tools read the files of the project folder. Neither tool has the argument `target`.
+
+- `listProjectFiles` lists the files and the folders of the project folder, or of one folder of it, with the size of each file.
+- `readProjectFile` reads the current text of one text file of the project folder, from the disk.
+
+When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.
+
+The two tools write nothing. They refuse:
+
+- a path outside the project folder, and a link that leads out of it
+- a file that can hold a secret
+- a file that git ignores
+- a file that is not UTF-8 text, and a file that is too large
+
+Read each part of the model with the tool for that part:
+
+- Read the model with `query`, not from its files.
+- Read a script with `readScript` and a view with `readView`.
+- `readProjectFile` is not the tool for code of the model. Use it for a data file of the project, or for a file that the designer edits by hand.
 
 ## What a change does
 

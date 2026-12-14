@@ -9,7 +9,7 @@ A script is two files in the folder of the scripts of the product:
 - `<Name>.ts`: the code file. Its default export is an object of handlers.
 - `<Name>.script.json`: the sidecar. It holds the `componentType` (the ID of one component type) and the prop map `props`.
 
-A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. Use `writeScript` to write a script: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeView` does the same for a view. Use `editScript` for a small change of a script of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeScript` for a new script or a large change. `editView` does the same for a view. Read the script with `readScript` before you write it, and keep each hand edit that the wish does not change. Use `query` to see which component types have a script.
+A component type has one script or none. Use `readScript` to read both files of a script. Use `checkScript` to check the code of a script. `checkScript` writes nothing. Use `writeScript` to write a script: it checks the code first, and it writes nothing when the check finds a problem. A write always writes a prop map. `writeView` does the same for a view. Use `editScript` for a small change of a script of the state. Each edit is `{ old, new }`. `old` must occur one time in the code. An edit checks the code as a write does, and writes nothing when the check finds a problem. Use `writeScript` for a new script or a large change. `editView` does the same for a view. Use `removeScript` to remove a script that a wish no longer needs, for example a script that you wrote only for a try. `removeView` does the same for a view. Read the script with `readScript` before you write it, and keep each hand edit that the wish does not change. Use `query` to see which component types have a script.
 
 Each target can have a scripts folder. See the topic `workbench-and-product`.
 
@@ -291,6 +291,8 @@ A handler of `start` can fault in `update/start`. Resume then clears the fault, 
 A refused `update/start` shows as a fault too. The hub refuses `update/start` while a fault is held. The fault then has the event `update/start`, the script `update`, no entity, no component, and the text of the refusal as the message.
 
 Say a fault to the designer in plain words. Give the name of the script and the text of the message.
+
+A tool result whose key `fault` is not `null` means that a script is stopped. `fault` holds `script`, `event`, `entity`, `component`, `message`, and `seq`. A reload of the script does not clear the fault. Only the designer clears the fault, with the button Resume. Name the fault and the button Resume in your reply.
 
 ## A wait
 

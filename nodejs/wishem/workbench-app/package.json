@@ -28,10 +28,12 @@
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@twin-digital/vite-config": "workspace:*",
     "@vitejs/plugin-react": "^6.0.5",
@@ -59,6 +61,7 @@
     "@types/node": "catalog:",
     "@types/react": "^19.2.6",
     "@types/react-dom": "^19.2.4",
+    "@types/yauzl": "^3.4.0",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
@@ -70,7 +73,8 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yauzl": "^3.4.0"
   },
   "engines": {
     "node": "26.x",

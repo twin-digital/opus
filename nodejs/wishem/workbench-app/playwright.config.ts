@@ -61,6 +61,7 @@ const servers = [
   server('project-views'),
   server('view-problems'),
   server('problems'),
+  server('tool-tabs'),
 ]
 
 // The servers that a project uses in addition to the server of its `baseURL`.
@@ -237,12 +238,7 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: [
-        'stage-fit.guide.spec.ts',
-        'layout.guide.spec.ts',
-        'position.guide.spec.ts',
-        'dock-views.guide.spec.ts',
-      ],
+      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -424,6 +420,26 @@ const config = defineConfig({
       },
     },
     {
+      name: 'project-build',
+      testMatch: 'project-build.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('project-build'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'project-export',
+      testMatch: 'project-export.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server, of the mode `--project-build`, on this port.
+        baseURL: e2eUrl('project-export'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'import-types',
       testMatch: 'import-image-types.guide.spec.ts',
       use: {
@@ -535,12 +551,31 @@ const config = defineConfig({
       },
     },
     {
+      name: 'pixel-view',
+      testMatch: 'pixel-view.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('pixel-view'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'list-filter',
       testMatch: 'list-filter.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         // The spec starts its own server on this port.
         baseURL: e2eUrl('list-filter'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'tool-tabs',
+      testMatch: 'tabs.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('tool-tabs'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

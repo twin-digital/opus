@@ -101,12 +101,7 @@ export const UI_MAP = [
     package: APP,
     name: 'stage-fit',
     sources: [REACT],
-    specs: [
-      'tests/stage-fit.guide.spec.ts',
-      'tests/layout.guide.spec.ts',
-      'tests/position.guide.spec.ts',
-      'tests/dock-views.guide.spec.ts',
-    ],
+    specs: ['tests/stage-fit.guide.spec.ts', 'tests/layout.guide.spec.ts', 'tests/position.guide.spec.ts'],
   },
   { package: APP, name: 'input-map', sources: [SAMPLE, INPUT_MAP], specs: ['tests/input-map.guide.spec.ts'] },
   {
@@ -219,6 +214,18 @@ export const UI_MAP = [
     sources: [`${APP_FIXTURES}/image-types/`, `${APP_FIXTURES}/type-panel/`],
     specs: ['tests/import-image-types.guide.spec.ts'],
   },
+  {
+    package: APP,
+    name: 'project-build',
+    sources: [`${APP_FIXTURES}/project-build/`, `${W}/product-build/`, `${W}/command/`],
+    specs: ['tests/project-build.guide.spec.ts'],
+  },
+  {
+    package: APP,
+    name: 'project-export',
+    sources: [`${APP_FIXTURES}/project-build/`, `${W}/product-build/`, `${W}/command/`, `${W}/windows-export/`],
+    specs: ['tests/project-export.guide.spec.ts'],
+  },
   { package: APP, name: 'stage-restart', sources: [SAMPLE], specs: ['tests/stage-restart.guide.spec.ts'] },
   { package: APP, name: 'run', sources: [SAMPLE], specs: ['tests/run.guide.spec.ts'] },
   { package: APP, name: 'live-values', sources: [SAMPLE], specs: ['tests/live-values.guide.spec.ts'] },
@@ -230,6 +237,18 @@ export const UI_MAP = [
   { package: APP, name: 'order', sources: [SAMPLE], specs: ['tests/order-enabled.guide.spec.ts'] },
   { package: APP, name: 'structure', sources: [SAMPLE], specs: ['tests/structure.guide.spec.ts'] },
   { package: APP, name: 'asset-select', sources: [], specs: ['tests/asset-select.guide.spec.ts'] },
+  {
+    package: APP,
+    name: 'pixel-view',
+    sources: [SAMPLE, `${APP_FIXTURES}/asset-list/`, `${APP_FIXTURES}/pixel-view/`],
+    specs: ['tests/pixel-view.guide.spec.ts'],
+  },
+  {
+    package: APP,
+    name: 'tool-tabs',
+    sources: [SAMPLE, REACT, `${APP_FIXTURES}/tool-tabs/`],
+    specs: ['tests/tabs.guide.spec.ts'],
+  },
   {
     package: PIXI,
     name: 'pixi-page',

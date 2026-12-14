@@ -33,7 +33,9 @@ import {
   runPlayTestsSchema,
   putImageSchema,
   querySchema,
+  listProjectFilesSchema,
   readGameSchema,
+  readProjectFileSchema,
   replySchema,
   readScriptSchema,
   readViewSchema,
@@ -48,6 +50,8 @@ import {
   writeViewSchema,
   editScriptSchema,
   editViewSchema,
+  removeScriptSchema,
+  removeViewSchema,
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
@@ -58,8 +62,10 @@ import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
+import { removeScript, removeView } from './tools/remove-code.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { listProjectFiles, readProjectFile } from './tools/project-files.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import { timedChecker } from './check/timed.js'
@@ -154,6 +160,22 @@ const TOOLS = [
       'Changes parts of the code of a React view of the workbench or of the product that the state has, then does what writeView does with the new code. Each edit is { old, new }: old must occur exactly one time in the code, and the edits apply in order. Use it for a small change. Use writeView for a new view or a large change.',
     schema: editViewSchema,
     run: editView,
+  }),
+  defineTool({
+    name: 'removeScript',
+    description:
+      'Removes the code file and the sidecar of a script of the workbench or of the product, as one input of the wish. Refused when a file of the scripts folder imports it. Use it for a script that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeScriptSchema,
+    run: removeScript,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'removeView',
+    description:
+      'Removes the code file and the sidecar of a view of the workbench or of the product, as one input of the wish. Refused when a file of the views folder imports it. Use it for a view that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeViewSchema,
+    run: removeView,
+    destructive: true,
   }),
   defineTool({
     name: 'readInputMap',
@@ -261,7 +283,7 @@ const TOOLS = [
   defineTool({
     name: 'putImage',
     description:
-      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField.',
+      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField. With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
     schema: putImageSchema,
     run: putImage,
     idempotent: true,
@@ -349,9 +371,25 @@ const TOOLS = [
     readOnly: true,
   }),
   defineTool({
+    name: 'listProjectFiles',
+    description:
+      'Lists the files and folders of the project folder, or of one folder of it, at each depth, with the size of each file. Leaves out the files that can hold a secret, the files that git ignores, and each link out of the project. Gives at most 1000 entries. Changes nothing.',
+    schema: listProjectFilesSchema,
+    run: listProjectFiles,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readProjectFile',
+    description:
+      'Reads the current text of one text file of the project folder, from the disk. Gives an error for a file that can hold a secret, that git ignores, that is a link out of the project, that is not UTF-8 text, or that has more than 262144 bytes. Changes nothing.',
+    schema: readProjectFileSchema,
+    run: readProjectFile,
+    readOnly: true,
+  }),
+  defineTool({
     name: 'reply',
     description:
-      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project.',
+      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project. When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
     schema: replySchema,
     run: reply,
     readOnly: true,

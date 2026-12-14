@@ -68,10 +68,24 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
+  })
+
+  it('gives the two project file tools and the rule to read a named file', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('listProjectFiles')).toContain('the files of the project folder')
+    expect(line('listProjectFiles')).toContain('It changes nothing')
+    expect(line('readProjectFile')).toContain('one text file of the project folder')
+    expect(line('readProjectFile')).toContain('It changes nothing')
+    expect(prompt.indexOf('- `listProjectFiles`')).toBeGreaterThan(prompt.indexOf('- `readGame`'))
+    expect(prompt.indexOf('- `readProjectFile`')).toBeLessThan(prompt.indexOf('- `reply`'))
+    expect(prompt).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.',
+    )
   })
 
   it('names each tool of the tool server in backticks', async () => {
@@ -79,6 +93,27 @@ describe('the system prompt', () => {
     for (const name of TOOL_NAMES) {
       expect(prompt, name).toContain(`\`${name}\``)
     }
+  })
+
+  it('gives the line of each remove tool after the line of editView', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const editView = lines.findIndex((line) => line.startsWith('- `editView`: '))
+    expect(editView).toBeGreaterThan(-1)
+    expect(lines.slice(editView + 1, editView + 3)).toEqual([
+      '- `removeScript`: removes the code and the sidecar of a script. The undo of the wish brings the files back.',
+      '- `removeView`: removes the code and the sidecar of a view. The undo of the wish brings the files back.',
+    ])
+  })
+
+  it('gives the rule for code of a try in the section Rules', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const lines = rules.split('\n')
+    const problems = lines.findIndex((line) => line.startsWith('- Correct each problem of a check, and check again.'))
+    expect(problems).toBeGreaterThan(-1)
+    expect(lines[problems + 1]).toBe(
+      '- Try code with `checkScript`, `checkView`, and `playTest`. When you write a script or a view only for a try, remove it with `removeScript` or `removeView` before you call `reply`. The reply names only the files that stay.',
+    )
   })
 
   it('names no tool that the tool server does not have', async () => {

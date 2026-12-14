@@ -235,12 +235,12 @@ The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL 
 #### Scenario: The topics and the prompt
 
 - **WHEN** an agent reads `script-api`, `view-api`, `sidecars`, and the system prompt
-- **THEN** each one names `writeScript` and `writeView`, none of them says that no tool writes a script or a view, and the system prompt has the rule to read the code first and keep each hand edit
+- **THEN** each one names `writeScript` and `writeView`, none of them says that no tool writes a script or a view, the system prompt has the rule to read the code first and keep each hand edit, and `script-api`, `view-api`, and the system prompt name `removeScript` and `removeView`
 
 #### Scenario: The undo of a write
 
 - **WHEN** an agent reads `workbench-and-product`
-- **THEN** the topic says that a write is live, that one undo of the wish restores the code, and that a view of the installed workbench cannot be written
+- **THEN** the topic says that a write is live, that one undo of the wish restores the code, that one undo of the wish brings back a script or a view that `removeScript` or `removeView` removed, and that a view of the installed workbench cannot be written or removed
 
 ### Requirement: The system prompt and the guide give the tool reply
 
@@ -1152,3 +1152,62 @@ The topics `script-api`, `view-api`, and `sidecars` and the system prompt SHALL 
 
 - **WHEN** an agent reads `script-api`, `view-api`, and the system prompt
 - **THEN** each one says to use `editScript` or `editView` for a small change of a file of the state, and `writeScript` or `writeView` for a new file or a large change
+
+### Requirement: The guide and the system prompt tell the agent to read a file that the person names
+
+The system prompt SHALL name `listProjectFiles` and `readProjectFile` in its list of tools. The system prompt and the topic `workbench-and-product` SHALL tell the agent to read a file of the project that the wish names with `readProjectFile` before it uses the content, and not to guess the content. The topic SHALL say that the tools write nothing, and which files they refuse.
+
+#### Scenario: A wish names a data file
+
+- **WHEN** an agent reads the system prompt and `workbench-and-product`
+- **THEN** each one names `readProjectFile` and has the rule to read a file that the wish names and not to guess its content
+
+#### Scenario: The refusals in the topic
+
+- **WHEN** an agent reads `workbench-and-product`
+- **THEN** the topic says that the tools write nothing, and that they refuse a path outside the project folder, a file that can hold a secret, and a file that git ignores
+
+### Requirement: The topic view-api gives the tab of a workbench tool
+
+The topic `view-api` SHALL say that the page shows each top-level entity of the workbench that draws a view in its own tab, and that a tool is one top-level entity. It SHALL tell the agent to give the entity of a tool a `Name` field with the name of the tool, to put the other entities of the tool under that entity through reference fields of its view, and that a tool panel can be as tall as it needs because its tab scrolls.
+
+#### Scenario: The rule in the topic
+
+- **WHEN** a test reads the topic `view-api`
+- **THEN** the topic has a section "The tab of a workbench tool" that names the tab, the `Name` field, the reference fields, and the scroll of the tab
+
+### Requirement: The guide and the system prompt give the tools that remove code
+
+The topics `script-api`, `view-api`, and `workbench-and-product` and the system prompt SHALL name `removeScript` and `removeView`. The topic `workbench-and-product` and the system prompt SHALL say that one undo of the wish brings back a script or a view that a removal removed.
+
+#### Scenario: The names of the remove tools
+
+- **WHEN** an agent reads `script-api`, `view-api`, `workbench-and-product`, and the system prompt
+- **THEN** each one names `removeScript` and `removeView`
+
+### Requirement: The system prompt gives the rule for code of a try
+
+The system prompt SHALL hold this rule: "Try code with `checkScript`, `checkView`, and `playTest`. When you write a script or a view only for a try, remove it with `removeScript` or `removeView` before you call `reply`. The reply names only the files that stay."
+
+#### Scenario: The rule of a try
+
+- **WHEN** an agent reads the system prompt
+- **THEN** the section "Rules" holds the rule of a try word for word, and the line of each of `removeScript` and `removeView` in the section "Your tools" says that the undo of the wish brings the files back
+
+### Requirement: The topic assets says that a workbench image of putImage can go into the product
+
+The section "The tool putImage" of the topic `assets` SHALL say that, with the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product, so a script of the workbench can write the hash into a product asset.
+
+#### Scenario: The workbench image and the product
+
+- **WHEN** an agent reads the section "The tool putImage" of the topic `assets`
+- **THEN** the section says that a `putImage` for the workbench also keeps the bytes in the product, and that a workbench script can write that hash into a product asset
+
+### Requirement: The topic script-api gives the fault in a tool result
+
+The topic `script-api` SHALL say that a tool result with `fault` means that a script is stopped, that a reload of the script does not clear the fault, that only the designer clears it with Resume, and that the agent names the fault and Resume in its reply.
+
+#### Scenario: The fault in a tool result
+
+- **WHEN** an agent reads the topic `script-api`
+- **THEN** the topic names the key `fault` of a tool result, says that a reload does not clear a fault, says that the designer presses Resume, and tells the agent to name the fault and Resume in its reply

@@ -17,7 +17,7 @@ The model of the workbench and the model of the product each have `assets`. `put
 
 ## The name of an asset
 
-An asset has no name in the model. In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `file` to find the asset that the designer names. Assets with the same bytes share one file, so they have the same `file`.
+An asset has no name in the model. In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `file` to find the asset that the designer names. Each `bytes` value has its own file, so assets with the same bytes have different `file` values.
 
 ## The three layers
 
@@ -39,6 +39,8 @@ The import of the workbench accepts only PNG files. No tool reads a file of the 
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It changes no model. Use the hash as the value of a `bytes` field.
 
+With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product. Thus a script of the workbench can write the hash into a product asset.
+
 Give exactly one of two forms.
 
 - `pixels` is `{ palette, rows, scale? }`. It gives a PNG.
@@ -47,7 +49,7 @@ Give exactly one of two forms.
   - `scale` repeats each pixel. It is an integer from 1 to 16. The default is 1. Each side of the PNG has at most 1024 pixels.
 - `svg` is SVG text of 1 to 262144 bytes. It gives an SVG image. The tool refuses a script, a style, an image, a link, and each element or attribute that is not in its allow list.
 
-`name` is optional. It has 1 to 64 characters. It names the asset file of the first asset that uses the image.
+`name` is optional. It has 1 to 64 characters. It names each new asset file of the image. A second file gets `-2`, `-3`, and so on.
 
 The React renderer draws a PNG and an SVG image. PixiJS and Godot draw no SVG image. A sprite always uses `pixels`. Use `svg` only for an image that only a React view draws.
 
