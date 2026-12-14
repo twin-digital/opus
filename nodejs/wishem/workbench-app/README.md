@@ -227,6 +227,8 @@ The option `plugins` of `startWorkbench` adds Vite plugins to the page server. T
 
 The plugin in `scripts/import-bytes.ts` answers `POST /import?name=<file name>` at the page address. It is in `startWorkbench` after the plugin of the product bytes. The pathname must be exactly `/import`. Each other path goes to the next handler. The plugin keeps the body with `put` of `Construct.bytes.product` and answers `200` with `{ "hash", "entry" }`. It sends no other input.
 
+With the query `store=workbench`, the plugin also keeps the body with `put` of `Construct.bytes.store`, the byte storage of the workbench, and makes no asset. The answer is the same, and each check of the table applies, the `name` check also. A view of a file stage needs the bytes there.
+
 The plugin checks the request in this order. The status of the first failure is the answer.
 
 | Check                                                                                                                    | Status                   |
@@ -247,6 +249,12 @@ A refusal before the end of the body has `Connection: close`. Each answer is JSO
 The name that `put` gets is the stem of `name`: the part after the last `/` or `\`, with no last `.png`, `.jpg`, `.jpeg`, or `.webp` (removed one time, in any case). An empty stem gives `put` no name. The asset file of a later asset is `assets/<slug>.<extension of the media type>`.
 
 A client that sends bytes but no `product/add-asset` leaves the blob in `.wishem/blobs/` and the entry in `product-bytes`. The asset folder has no new file. The same bytes later give the same hash and no second `product-bytes/add` input.
+
+### The pipeline host and the money check
+
+`pagePipelineHost(input)` in `src/tools/pipeline-host.ts` is the `PipelineHost` of the page for `runPlan` of `@thrashplay/wishem-image-pipeline`. It sends each input with `sendInput`. It copies no bytes: a plan with a copy gives the problem `The page cannot copy bytes.` and sends no input.
+
+`paidSend(tools, component, hasSecret, isActive)` in `src/tools/paid-send.ts` gives the `ViewTools` of the view of `component` with a money check. `hasSecret` tells if the script of a component has a secret, and `isActive` reads the user activation of the browser. `send`, and `submit` of an `update/send` input, for a component with a secret go out only while `isActive` gives `true`. For `submit`, the component is the one that the payload names. Else they send nothing and throw `A run that costs money starts only from a click.` Each other input of `submit` has no check.
 
 ### Run controls and stage
 

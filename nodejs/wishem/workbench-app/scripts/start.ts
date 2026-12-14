@@ -1547,7 +1547,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
           }),
-          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
+          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), {
+            workbench: () => construct.bytes.store,
+            log,
+          }),
           ...(project === undefined ?
             []
           : [
