@@ -51,9 +51,7 @@
       "id": "fld_fcf8662c-f25e-4ba8-8e5f-607ed0d888ac",
       "label": "file",
       "type": "bytes",
-      "accept": [
-        "image/*"
-      ]
+      "accept": ["image/*"]
     }
   ]
 }

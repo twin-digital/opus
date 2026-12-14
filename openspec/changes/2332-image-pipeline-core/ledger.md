@@ -146,3 +146,4 @@ The scan found no conflict.
   - Ruling: R3 (T15-I2): step 12 of `start.image-pipeline.test.ts` compares the status and the file hashes of `workbench/model` before and after the start. T15-M1 is corrected.
   - Ruling: R4: keep ac1ba4ad3.
   - For the lead: the lint of `workbench` fails on `model/definitions/ct_86f06e9d-5c41-48e8-88ae-4010db68521d.json` (step 15.2): the form of the store and the form of Prettier differ for `accept`. A probe shows that a start does not change the file in the form of Prettier. Not changed.
+- Gate: the definition file `ct_86f06e9d-...json` of `workbench/model` has the form of Prettier, so the lint of `workbench` passes. `start.image-pipeline.test.ts` passes (2 tests).
