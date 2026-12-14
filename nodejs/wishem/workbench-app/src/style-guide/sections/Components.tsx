@@ -1,5 +1,6 @@
 import { Section } from '../Section.js'
 import { SpecimenGroup } from '../SpecimenGroup.js'
+import { AddImageSpecimens } from './components/AddImageSpecimens.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
 import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
@@ -116,6 +117,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='image-tab'>
       <ImageTabSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='add-image'>
+      <AddImageSpecimens />
     </SpecimenGroup>
   </Section>
 )
