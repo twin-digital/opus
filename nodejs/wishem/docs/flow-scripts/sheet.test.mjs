@@ -8,16 +8,18 @@ import { test } from 'node:test'
 
 const script = join(import.meta.dirname, 'sheet.mjs')
 const sheet = '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n| a1 | run |\n| b2 | run |\n'
-const run = (...args) => {
+const run = (...args) => runOn(sheet, ...args)
+const runOn = (content, ...args) => {
   const folder = mkdtempSync(join(tmpdir(), 'sheet-test-'))
   try {
     const file = join(folder, 'lead.md')
-    writeFileSync(file, sheet)
+    writeFileSync(file, content)
     const result = spawnSync(process.execPath, [script, ...args], {
       encoding: 'utf8',
+      timeout: 10_000,
       env: { ...process.env, WISHEM_LEAD_SHEET: file },
     })
-    return { status: result.status, text: readFileSync(file, 'utf8'), stderr: result.stderr }
+    return { status: result.status, text: readFileSync(file, 'utf8'), stdout: result.stdout, stderr: result.stderr }
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -63,6 +65,24 @@ test('row does not match the header row', () => assert.equal(run('row', 'Agent i
 test('drop does not match the header row', () => assert.equal(run('drop', 'Status').status, 1))
 test('row changes a body row', () => assert.match(run('row', 'a1', 'a1 | done').text, /\| a1 \| done \|/))
 test('drop removes a body row', () => assert.doesNotMatch(run('drop', 'b2').text, /b2/))
+test('add does not add a row that the sheet holds and says so', () => {
+  const result = run('add', 'a1 | run')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout, 'sheet: the sheet holds this row: | a1 | run |\n')
+  assert.equal(result.text.split('\n').filter((line) => line === '| a1 | run |').length, 1)
+})
+const table = '| Agent [role model] |\n| --- |\n| c3 |\n'
+test('add makes the table under the heading of the running agents when the sheet has none', () => {
+  const heading = '## Running agents (count)'
+  const result = runOn(`# Lead\n\n${heading}\n\n## Open promises\n- p1\n`, 'add', 'c3')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.text, `# Lead\n\n${heading}\n\n${table}\n## Open promises\n- p1\n`)
+})
+test('add makes the heading and the table when the sheet has neither', () => {
+  const result = runOn('# Lead\n', 'add', 'c3')
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.text, `# Lead\n\n## Running agents\n\n${table}`)
+})
 test('warns when the sheet is above 6000 bytes', () => {
   assert.equal(run('add', 'c3 | run').stderr, '')
   assert.match(

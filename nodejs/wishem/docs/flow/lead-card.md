@@ -59,7 +59,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
 
 ## The record
 
-- **The lead sheet.** `dispatch-check.mjs --row` adds a row, and `land.mjs --row` drops it. Use `sheet.mjs` for each other change. Trust the sheet over the summary.
+- **The lead sheet.** `dispatch-check.mjs --row` adds a row, and `land.mjs --row` drops it. Give each agent a row text that no other row of the sheet has, for example with the issue and the task. Two dispatches with the same row text add one row. Use `sheet.mjs` for each other change. Trust the sheet over the summary.
 - **The board.** Create an issue for each task, and add it to the project at once. Set `Blocked` with a comment that links the cause. `board-sync.mjs` (run at each hourly heartbeat) sets the status; `land.mjs` and the dispatch make no board write.
 - **The ledger.** Commit `ledger.md` in the folder of the change after each task and before each push.
 - **A rule of the owner.** The concierge posts the note of a rule. Add no second note.
