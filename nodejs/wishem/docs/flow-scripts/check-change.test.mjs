@@ -142,8 +142,8 @@ const makeWorld = (options = {}) => {
     if (args[0] === 'status') return { status: 0, stdout: world.status }
     throw new Error(`unexpected git ${key}`)
   }
-  world.exec = ({ command }) => {
-    world.execCalls.push({ command })
+  world.exec = ({ command, env, wait }) => {
+    world.execCalls.push({ command, env, wait })
     world.now += world.stepMs
     const next = world.script.shift()
     world.onExec?.(command)
@@ -152,7 +152,14 @@ const makeWorld = (options = {}) => {
       status === 0 ?
         `Tests  3 passed (3)\nℹ pass 3\n  3 passed (1.0s)\nCached:    ${world.hits ?? 0} cached, 2 total\n`
       : (next?.output ?? 'FAIL src/x.test.ts > boom\nAssertionError: expected 1 to be 2\n')
-    return { status, output: next?.output ?? world.output ?? output, node: world.nodeDefault }
+    const filtered = command.filter((_word, at) => command[at - 1] === '--filter')
+    const given = next?.output ?? world.output ?? output
+    // Plain output of a grouped test run is the output of each of its packages.
+    const text =
+      command.includes('--log-prefix=task') && !given.includes(':test:') ?
+        filtered.flatMap((name) => given.split('\n').map((line) => `${name}:test: ${line}`)).join('\n')
+      : given
+    return { status, output: text, node: world.nodeDefault, peakBytes: 2_000_000_000 }
   }
   world.io = {
     root,
@@ -163,6 +170,7 @@ const makeWorld = (options = {}) => {
     nodeVersion: () => world.nodeDefault,
     nodeFolder: (wanted) => world.nodeFolders?.[wanted],
     isAlive: () => world.alive,
+    unitLog: join(dir, 'unit-parts.csv'),
     pid: 4242,
     out: (line) => world.out.push(line),
   }
@@ -208,7 +216,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(code, 0)
   assert.match(
     world.out.find((line) => line.startsWith('CHECK ')),
-    /^CHECK passed: 7 parts/,
+    /^CHECK passed: 5 parts/,
   )
   const { path, json } = lastReceipt(world)
   assert.equal(json.commit, HEAD)
@@ -220,7 +228,7 @@ test('run passes, writes a receipt, and verify accepts it', async () => {
   assert.equal(result.code, 0)
   assert.equal(
     result.text,
-    'RECEIPT valid: 7 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
+    'RECEIPT valid: 5 parts, 3 packages, kinds build,lint,test,typecheck, base ffffffff, replayed 0',
   )
   cleanup(world)
 })
@@ -513,7 +521,8 @@ test('each try gets a queue wait of at most the rest of --max-minutes less 140 s
   const waits = []
   const exec = world.exec
   world.exec = (request) => {
-    waits.push(request.wait)
+    // A unit-test part has its own start window.
+    if (request.env === undefined) waits.push(request.wait)
     return exec(request)
   }
   const code = await main(['run', '--packages', '@t/d', '--max-minutes', '3'], world.io)
@@ -697,57 +706,142 @@ const withManyFiles = (world, count) => {
 const testCalls = (world) =>
   world.execCalls.filter((call) => call.command.includes('test') && call.command.includes('--'))
 
-test('the test of workbench-app runs in 6 groups with no --test-groups, and each file is in one group', async () => {
-  const world = makeWorld({ withWorkbench: true })
-  withManyFiles(world, 20)
-  assert.equal(await main(['run', '--packages', APP], world.io), 0)
-  const tests = testCalls(world)
-  assert.equal(tests.length, 6)
-  const files = tests.flatMap((call) => call.command.slice(call.command.indexOf('--') + 1))
-  assert.equal(files.length, 23)
-  assert.equal(new Set(files).size, 23)
-  const { path, json } = lastReceipt(world)
+const ROOT_APP = '@thrashplay/wishem-workbench-app'
+const UNIT_FLAGS = ['--only', '--cache=local:,remote:', '--concurrency=4', '--log-prefix=task']
+const runUnits = async (options = {}, ...args) => {
+  const world = makeWorld({ withWorkbench: true, ...options })
+  const code = await main(['run', '--packages', `@t/a,@t/d,${ROOT_APP}`, ...args], world.io)
+  const unit = world.execCalls.filter((call) => call.command.includes('test'))
+  return { world, code, unit }
+}
+
+test('one part runs the tests of all packages but workbench-app, and a second one runs workbench-app', async () => {
+  const { world, code, unit } = await runUnits()
+  assert.equal(code, 0, world.out.join('\n'))
   assert.deepEqual(
-    json.parts.filter((part) => part.kind === 'test').map((part) => part.id),
-    Array.from({ length: 6 }, (_, at) => `test:g${at + 1}of6`),
+    unit.map((call) => [call.command.join(' '), call.env]),
+    [
+      [
+        `pnpm exec turbo run test --filter @t/a --filter @t/d ${UNIT_FLAGS.join(' ')}`,
+        { WISHEM_HEAVY_UNIT: '1', VITEST_MAX_WORKERS: '4' },
+      ],
+      [
+        `pnpm exec turbo run test --filter ${ROOT_APP} --only --cache=local:,remote:`,
+        { WISHEM_HEAVY_UNIT: '1', VITEST_MAX_WORKERS: '8' },
+      ],
+    ],
   )
-  assert.equal(verify(world, path, '--packages', APP).code, 0)
-  cleanup(world)
-})
-
-test('verify rejects one whole test part for workbench-app, and accepts a larger --test-groups', async () => {
-  const world = makeWorld({ withWorkbench: true })
-  withManyFiles(world, 20)
-  await main(['run', '--packages', APP, '--test-groups', '8'], world.io)
-  const eight = lastReceipt(world)
-  assert.equal(verify(world, eight.path, '--packages', APP).code, 0)
-  const whole = { package: APP, kind: 'test', id: 'test', command: testCalls(world)[0].command.slice(0, -3) }
-  const json = { ...eight.json, parts: [...eight.json.parts.filter((part) => part.kind !== 'test'), whole] }
-  json.parts[json.parts.length - 1] = {
-    ...eight.json.parts.find((part) => part.kind === 'test'),
-    ...whole,
-    group: undefined,
-    files: undefined,
-  }
-  writeFileSync(eight.path, JSON.stringify(json))
-  const result = verify(world, eight.path, '--packages', APP)
-  assert.equal(result.code, 1)
-  assert.match(result.text, /test/)
-  cleanup(world)
-})
-
-test('verify rejects a complete group set with fewer than 6 groups for workbench-app', async () => {
-  const world = makeWorld({ withWorkbench: true })
-  withManyFiles(world, 20)
-  await main(['run', '--packages', APP], world.io)
+  // The other parts keep their limits.
+  assert.ok(world.execCalls.every((call) => call.command.includes('test') || call.env === undefined))
   const { path, json } = lastReceipt(world)
-  const tests = json.parts.filter((part) => part.kind === 'test').slice(0, 3)
-  const three = tests.map((part, at) => ({ ...part, id: `test:g${at + 1}of3`, group: { index: at + 1, count: 3 } }))
-  json.parts = [...json.parts.filter((part) => part.kind !== 'test'), ...three]
-  writeFileSync(path, JSON.stringify(json))
-  const result = verify(world, path, '--packages', APP)
-  assert.equal(result.code, 1)
-  assert.match(result.text, /missing or not passed/)
+  const group = json.parts.find((part) => part.kind === 'test' && part.packages)
+  assert.deepEqual(group.packageTests, {
+    '@t/a': { tests: 3, skipped: 0, failed: 0, result: 'passed' },
+    '@t/d': { tests: 3, skipped: 0, failed: 0, result: 'passed' },
+  })
+  assert.equal(verify(world, path, '--packages', `@t/a,@t/d,${ROOT_APP}`).code, 0, world.out.join('\n'))
+  cleanup(world)
+})
+
+test('each repeat has the same two parts, and verify counts them', async () => {
+  const { world, code, unit } = await runUnits({}, '--repeat', '2')
+  assert.equal(code, 0, world.out.join('\n'))
+  assert.equal(unit.length, 6)
+  const { path } = lastReceipt(world)
+  const scope = ['--packages', `@t/a,@t/d,${ROOT_APP}`]
+  assert.equal(verify(world, path, ...scope, '--need', 'test,repeat:2').code, 0, world.out.join('\n'))
+  assert.match(verify(world, path, ...scope, '--need', 'repeat:3').text, /repeat:3 missing/)
+  cleanup(world)
+})
+
+test('--test-groups runs each package alone in file groups, with the usual limits', async () => {
+  const { world, code, unit } = await runUnits({}, '--test-groups', '2')
+  assert.equal(code, 0, world.out.join('\n'))
+  assert.equal(unit.length, 6)
+  assert.ok(unit.every((call) => call.env === undefined))
+  cleanup(world)
+})
+
+/** The output of turbo for a failed group: \`@t/a\` failed and \`@t/d\` was stopped. */
+const FAILED_GROUP = [
+  '@t/a:test:       Tests  1 failed | 2 passed (3)',
+  '@t/a#test:  ERROR  command (/x) pnpm run test exited (1)',
+].join('\n')
+
+test('a failed test group names its package, and the other packages are not known', async () => {
+  const world = makeWorld()
+  world.script = [0, 0, 0, { status: 1, output: FAILED_GROUP }]
+  const code = await main(['run', '--packages', '@t/a,@t/d'], world.io)
+  assert.equal(code, 1)
+  assert.match(world.out.join('\n'), /@t\/a: .*FAILED test/)
+  assert.match(world.out.join('\n'), /@t\/d: .*NOT KNOWN test/)
+  const { path, json } = lastReceipt(world)
+  const failed = json.parts.find((part) => part.kind === 'test' && part.result === 'failed')
+  assert.deepEqual(failed.packages, ['@t/a'])
+  assert.equal(failed.packageTests['@t/a'].failed, 1)
+  assert.equal(verify(world, path, '--packages', '@t/a,@t/d').code, 1)
+  cleanup(world)
+})
+
+test('a package of a test group with 0 tests fails, and only that package', async () => {
+  const world = makeWorld()
+  world.script = [0, 0, 0, { status: 0, output: '@t/a:test:  Tests  3 passed (3)\n' }]
+  const code = await main(['run', '--packages', '@t/a,@t/d'], world.io)
+  assert.equal(code, 1)
+  assert.match(world.out.join('\n'), /@t\/d: .*0 TESTS RAN/)
+  assert.doesNotMatch(world.out.join('\n'), /@t\/a: .*FAILED/)
+  cleanup(world)
+})
+
+test('verify rejects a test group that lacks the result or the count of a package', async () => {
+  for (const change of [
+    (part) => delete part.packageTests,
+    (part) => delete part.packageTests['@t/d'],
+    (part) => (part.packageTests['@t/d'].tests = 0),
+    (part) => (part.packageTests['@t/d'].result = 'failed'),
+    (part) => part.command.splice(part.command.indexOf('--concurrency=4'), 1),
+  ]) {
+    const world = makeWorld()
+    await main(['run', '--packages', '@t/a,@t/d'], world.io)
+    const { path, json } = lastReceipt(world)
+    change(json.parts.find((part) => part.kind === 'test'))
+    writeFileSync(path, JSON.stringify(json))
+    const result = verify(world, path, '--packages', '@t/a,@t/d')
+    assert.equal(result.code, 1, result.text)
+    assert.match(result.text, /@t\/d: /)
+    cleanup(world)
+  }
+})
+
+test('a unit-test part that the time limit cuts fails as one part, and is not split', async () => {
+  const world = makeWorld()
+  world.script = [0, 0, 0, 124]
+  const code = await main(['run', '--packages', '@t/a,@t/d'], world.io)
+  assert.equal(code, 1)
+  assert.equal(world.execCalls.filter((call) => call.command.includes('test')).length, 1)
+  assert.match(world.out.join('\n'), /@t\/d: .*\(CUT\)/)
+  cleanup(world)
+})
+
+test('a unit-test part starts only in the first 45 seconds of a run, so that it ends within 10 minutes', async () => {
+  const world = makeWorld({ stepMs: 16_000 })
+  assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 3)
+  assert.ok(!world.execCalls.some((call) => call.command.includes('test')))
+  world.out.length = 0
+  assert.equal(await main(['run', '--packages', '@t/a,@t/d'], world.io), 0, world.out.join('\n'))
+  const last = world.execCalls.at(-1)
+  assert.equal(last.wait, 45_000)
+  cleanup(world)
+})
+
+test('each unit-test part adds a line with its time, peak memory, and failed tests to the log', async () => {
+  const world = makeWorld()
+  world.script = [0, 0, 0, { status: 1, output: FAILED_GROUP }]
+  await main(['run', '--packages', '@t/a,@t/d'], world.io)
+  const [header, row, ...more] = readFileSync(world.io.unitLog, 'utf8').trimEnd().split('\n')
+  assert.equal(header, 'time,commit,part,packages,exit,duration_ms,peak_anon_mb,tests,failed,failed_packages')
+  assert.equal(more.length, 0)
+  assert.match(row, /^[^,]+,a{8},test,2,1,1000,1907,3,1,@t\/a$/)
   cleanup(world)
 })
 
@@ -1123,7 +1217,8 @@ test('test parts run with no cache read or write, and the other parts may replay
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--repeat', '1'], world.io)
   const noCache = ['--only', '--cache=local:,remote:']
-  const test = ['pnpm', 'exec', 'turbo', 'run', 'test', '--filter', '@t/d', ...noCache]
+  const unit = ['--concurrency=4', '--log-prefix=task']
+  const test = ['pnpm', 'exec', 'turbo', 'run', 'test', '--filter', '@t/d', ...noCache, ...unit]
   assert.deepEqual(world.execCalls.at(-2).command, test)
   assert.deepEqual(world.execCalls.at(-1).command, test)
   assert.deepEqual(world.execCalls[0].command, ['pnpm', 'exec', 'turbo', 'run', 'build', '--filter', '@t/d'])
@@ -1784,7 +1879,7 @@ test('a ui shard that is missing or has another command makes the receipt not va
 
 test('a ui shard that runs no test fails the part', async () => {
   const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
-  const world = makeWorld({ withWorkbench: true, script: [0, 0, 0, none] })
+  const world = makeWorld({ withWorkbench: true, script: [0, none] })
   assert.equal(await main(UI_RUN, world.io), 1)
   assert.match(world.out.join('\n'), /ui:g1of16 \(0 TESTS RAN/)
   const { path, json } = lastReceipt(world)
@@ -1867,13 +1962,13 @@ const until = async (check) => {
  * Makes a git repository with one package. The fake pnpm stays alive in the task `holdTask` while the file `hold`
  * exists. The fake docker records each call.
  */
-const makeRealWorld = ({ holdTask = 'build', extraEnv = {} } = {}) => {
+const makeRealWorld = ({ holdTask = 'build', extraEnv = {}, moreScripts = {} } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'check-change-real-'))
   const root = join(dir, 'repo')
   mkdirSync(join(root, 'p', 'a'), { recursive: true })
   mkdirSync(join(dir, 'bin'))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - p/*\n')
-  const scripts = { build: 'x', 'test:ui': 'x' }
+  const scripts = { build: 'x', 'test:ui': 'x', ...moreScripts }
   writeFileSync(join(root, 'p', 'a', 'package.json'), JSON.stringify({ name: '@t/a', scripts }))
   const dockerLog = join(dir, 'docker-log')
   const roomLog = join(dir, 'room-log')
@@ -1891,6 +1986,8 @@ const makeRealWorld = ({ holdTask = 'build', extraEnv = {} } = {}) => {
     join(dir, 'bin', 'pnpm'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
+if (process.argv.includes('test'))
+  fs.appendFileSync(${JSON.stringify(join(dir, 'testenv'))}, [process.env.WISHEM_HEAVY_UNIT, process.env.VITEST_MAX_WORKERS].join() + '\\n')
 if (fs.existsSync(${JSON.stringify(hold)}) && process.argv.includes(${JSON.stringify(holdTask)})) {
   for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM'])
     process.on(signal, () => {
@@ -2009,6 +2106,28 @@ test('after SIGKILL of run, the next run ends the old part before it starts one'
   assert.match(await second.done, /CHECK: ended the part of a stopped run in this worktree/)
   assert.equal(alive(pid), false)
   assert.equal(existsSync(world.overlap), false)
+  cleanup(world)
+})
+
+test('a real run gives the unit-test part its workers, and records the peak memory', async () => {
+  const cgroup = mkdtempSync(join(tmpdir(), 'check-change-cgroup-'))
+  writeFileSync(join(cgroup, 'memory.max'), String(64 * 1024 ** 3))
+  writeFileSync(join(cgroup, 'memory.stat'), `anon ${2000 * 1024 ** 2}\nshmem ${1000 * 1024 ** 2}\n`)
+  const world = makeRealWorld({
+    extraEnv: { WISHEM_CGROUP_DIR: cgroup, VITEST_MAX_WORKERS: '2' },
+    moreScripts: { test: 'x' },
+  })
+  rmSync(world.hold)
+  const run = world.start()
+  assert.deepEqual(await run.ended, { code: 0, signal: null }, await run.done)
+  // The command of the part has no WISHEM_HEAVY_UNIT, and the workers of the part replace the value of the caller.
+  assert.equal(readFileSync(join(world.dir, 'testenv'), 'utf8'), ',4\n')
+  const row = readFileSync(join(world.dir, 'state', 'unit-parts.csv'), 'utf8')
+    .trimEnd()
+    .split('\n')[1]
+    .split(',')
+  assert.equal(row[6], '3000')
+  rmSync(cgroup, { recursive: true, force: true })
   cleanup(world)
 })
 
