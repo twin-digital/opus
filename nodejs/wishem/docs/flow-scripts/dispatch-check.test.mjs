@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, mainRepo, run as runScript } from './control-fixture.mjs'
@@ -1452,26 +1452,49 @@ test('a read of origin/main that fails marks the line and does not refuse', () =
   assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes (origin/main not readable)'])
 })
 
-test('the command reads the plan and the commits of origin/main with git', () => {
+test('prints at most 5 commits, the newest, and the count of the others', () => {
+  const commits = [7, 6, 5, 4, 3, 2, 1].map((n) => `abc${n} fix: ${n} (#51)`)
+  const lines = run(base, onMain([], commits)).output.split('\n')
+  assert.deepEqual(lines, [
+    'DISPATCH yes',
+    'commits of origin/main that name #51:',
+    ...commits.slice(0, 5).map((text) => `  ${text}`),
+    '  (+2 more: git log --grep=#51 origin/main)',
+  ])
+  assert.equal(run(base, onMain([], commits.slice(0, 5))).output.split('\n').length, 7)
+})
+
+test('a copy of the command outside a repository reads the repository of --repo or of its working directory', () => {
   const state = stateWithLog()
   try {
     mainRepo(join(state, 'repo'), {
       files: [`${PLAN}/tasks.md`, 'openspec/changes/5-other/tasks.md', 'openspec/changes/archive/51-old/tasks.md'],
       commits: ['fix: the thing (#51)', 'fix: another (#510)', 'feat: body\n\nRefs #51.'],
     })
-    const args = [join(import.meta.dirname, 'dispatch-check.mjs'), ...base, ...who]
-    const env = { ...process.env, GIT_DIR: join(state, 'repo/.git'), WISHEM_STATE_DIR: state }
-    const out = () => spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 30_000, env }).stdout.trim()
-    const [first, head, ...commits] = out().split('\n')
-    assert.equal(
-      first,
-      `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
-    )
-    assert.equal(head, 'commits of origin/main that name #51:')
-    assert.deepEqual(
-      commits.map((text) => text.replace(/^ {2}[0-9a-f]+ /, '')),
-      ['feat: body', 'fix: the thing (#51)'],
-    )
+    // A copy outside each repository, as flow-main is.
+    const copy = join(state, 'copy')
+    cpSync(import.meta.dirname, copy, { recursive: true })
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+    env.WISHEM_STATE_DIR = state
+    assert.notEqual(spawnSync('git', ['-C', copy, 'rev-parse'], { env, timeout: 10_000 }).status, 0)
+    for (const [cwd, extra] of [
+      [copy, ['--repo', join(state, 'repo')]],
+      [join(state, 'repo'), []],
+    ]) {
+      const args = [join(copy, 'dispatch-check.mjs'), ...base, ...who, ...extra]
+      const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10_000, env })
+      const [first, head, ...commits] = result.stdout.trim().split('\n')
+      assert.equal(
+        first,
+        `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
+        result.stderr,
+      )
+      assert.equal(head, 'commits of origin/main that name #51:')
+      assert.deepEqual(
+        commits.map((text) => text.replace(/^ {2}[0-9a-f]+ /, '')),
+        ['feat: body', 'fix: the thing (#51)'],
+      )
+    }
   } finally {
     rmSync(state, { recursive: true, force: true })
   }

@@ -1253,12 +1253,14 @@ test('the hook gives the line Change of the brief to the dispatch check', () => 
   const dir = capped({ implementers: 3 })
   const plan = 'openspec/changes/500-add-thing'
   mainRepo(join(dir, 'repo'), { files: [`${plan}/tasks.md`] })
-  const env = { ...labelled(dir, []), GIT_DIR: join(dir, 'repo/.git') }
+  // No GIT_DIR: the check finds the repository by the cwd of the input.
+  const env = { ...labelled(dir, []), GIT_DIR: undefined }
+  const input = { cwd: join(dir, 'repo') }
   const check = '--implementers 0 --total 1 --stability'
-  const refused = checked(dir, withCheck(check), {}, env)
+  const refused = checked(dir, withCheck(check), input, env)
   assert.equal(refused.decision, 'deny', refused.context)
   assert.ok(refused.reason.includes(`origin/main has ${plan} and the brief has no line Change`), refused.reason)
   const named = withCheck(check)
-  const result = checked(dir, { ...named, prompt: `${named.prompt}Change: ${plan}\n` }, {}, env)
+  const result = checked(dir, { ...named, prompt: `${named.prompt}Change: ${plan}\n` }, input, env)
   assert.equal(result.decision, 'allow', result.reason)
 })
