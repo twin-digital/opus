@@ -132,6 +132,7 @@ const makeWorld = (options = {}) => {
     }
     if (args[0] === 'merge-base') return { status: 0, stdout: `${'f'.repeat(40)}\n` }
     if (args[0] === 'diff') {
+      if (world.since !== undefined && args.at(-2) === HEAD) return { status: 0, stdout: world.since.join('\n') + '\n' }
       const moved = (world.renames ?? []).map(([from]) => from)
       return {
         status: 0,
@@ -287,6 +288,86 @@ test('a receipt of another commit is not valid', async () => {
   assert.equal(result.code, 1)
   assert.match(result.text, /commit/)
   cleanup(world)
+})
+
+/** Runs the checks at HEAD, then moves HEAD to a later commit with the files `since` after it. */
+const verifyLater = async (since, options = {}) => {
+  const world = makeWorld()
+  await main(['run'], world.io)
+  const { path } = lastReceipt(world)
+  Object.assign(world, { head: 'd'.repeat(40), since, ...options })
+  const result = verify(world, path)
+  cleanup(world)
+  return result
+}
+
+test('a receipt of an earlier commit is valid when only changesets differ', async () => {
+  const result = await verifyLater(['.changeset/one.md', '.changeset/two.md'])
+  assert.equal(result.code, 0, result.text)
+  assert.match(result.text, /^RECEIPT valid: /)
+})
+
+for (const file of [
+  'nodejs/g/a/src/index.ts',
+  '.changeset/config.json',
+  '.changeset/sub/one.md',
+  'nodejs/g/a/.changeset/one.md',
+  'nodejs/g/a/README.md',
+])
+  test(`a receipt of an earlier commit is not valid when ${file} differs too`, async () => {
+    const result = await verifyLater(['.changeset/one.md', file])
+    assert.equal(result.code, 1)
+    assert.match(result.text, /^RECEIPT not valid: receipt commit a{8} is not commit d{8}/)
+  })
+
+test('a receipt of a commit that is not an ancestor is not valid', async () => {
+  const result = await verifyLater(['.changeset/one.md'], { ancestor: false })
+  assert.equal(result.code, 1)
+  assert.match(result.text, /is not commit/)
+})
+
+test('real git: a changeset commit keeps the receipt, and a rename into .changeset does not', async () => {
+  const world = makeWorld()
+  const git = (...args) => {
+    const result = spawnSync('git', args, {
+      cwd: world.root,
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    })
+    return { status: result.status ?? 1, stdout: result.stdout ?? '' }
+  }
+  const write = (file, text) => {
+    mkdirSync(dirname(join(world.root, file)), { recursive: true })
+    writeFileSync(join(world.root, file), text)
+  }
+  const commit = () => {
+    assert.equal(git('add', '-A').status, 0)
+    const made = git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--no-verify', '-m', 'x')
+    assert.equal(made.status, 0)
+  }
+  world.io.git = (args) => git(...args)
+  try {
+    assert.equal(git('init', '-q').status, 0)
+    write('nodejs/g/a/src/index.md', 'one\n'.repeat(20))
+    commit()
+    assert.equal(git('update-ref', 'refs/remotes/origin/main', 'HEAD').status, 0)
+    write('nodejs/g/a/src/index.ts', 'export {}\n')
+    commit()
+    await main(['run'], world.io)
+    const { path } = lastReceipt(world)
+    write('.changeset/one.md', '---\n---\n')
+    commit()
+    const kept = verify(world, path)
+    assert.equal(kept.code, 0, kept.text)
+    assert.equal(git('mv', 'nodejs/g/a/src/index.md', '.changeset/moved.md').status, 0)
+    commit()
+    const lost = verify(world, path)
+    assert.equal(lost.code, 1)
+    assert.match(lost.text, /is not commit/)
+  } finally {
+    cleanup(world)
+  }
 })
 
 test('--commit checks the receipt against that commit and its tree', async () => {

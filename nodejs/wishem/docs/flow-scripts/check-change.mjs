@@ -10,6 +10,7 @@
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
 // 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
 // 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
+// `verify` accepts a receipt of an earlier commit when only `.changeset/*.md` files differ since that commit.
 // `verify` exits 0 for a valid receipt, 1 for each other case, 2 for a usage error, 3 when no part is needed.
 // A receipt is evidence of an honest run only.
 import { spawn, spawnSync } from 'node:child_process'
@@ -1057,6 +1058,13 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
   return finish(parts.some((part) => !isPassed(part)) ? 1 : 0)
 }
 
+/** True when `commit` is an ancestor of `target` and only `.changeset/*.md` files differ between them. */
+const onlyChangesetsSince = (io, commit, target) => {
+  if (gitText(io, ['merge-base', '--is-ancestor', commit, target]) === undefined) return false
+  const diff = gitText(io, ['diff', '--name-only', '--no-renames', commit, target])
+  return diff !== undefined && lines(diff).every((file) => /^\.changeset\/[^/]+\.md$/.test(file))
+}
+
 const verifyReasons = (io, options) => {
   const [file] = options.positional
   const wanted = options.values['--commit']
@@ -1093,9 +1101,11 @@ const verifyReasons = (io, options) => {
     return { reasons: ['receipt is malformed'] }
   }
   const reasons = []
-  if (receipt.commit !== target)
+  const earlier = receipt.commit !== target && onlyChangesetsSince(io, receipt.commit, target)
+  if (receipt.commit !== target && !earlier)
     reasons.push(`receipt commit ${receipt.commit.slice(0, 8)} is not commit ${target.slice(0, 8)}`)
-  if (receipt.tree !== targetTree) reasons.push('receipt tree differs from the tree of the commit')
+  const receiptTree = earlier ? gitText(io, ['rev-parse', `${receipt.commit}^{tree}`]) : targetTree
+  if (receipt.tree !== receiptTree) reasons.push('receipt tree differs from the tree of the commit')
   if (wanted === undefined && !isClean(io)) reasons.push('worktree is not clean now')
   if (wanted !== undefined && target !== head && gitText(io, ['rev-parse', 'HEAD^{tree}']) !== targetTree)
     reasons.push('commit is not HEAD and the tree of HEAD differs')
