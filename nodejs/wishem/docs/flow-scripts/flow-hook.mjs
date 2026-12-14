@@ -11,8 +11,8 @@
 //     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
 // The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
 // file of the folder `briefs/` of the state folder that the prompt names.
-// The path rule: it refuses a write of a subagent (an input with `agent_id`) unless the real path of the file is in a permitted
-// place of a linked worktree of the repository of the `cwd` of the input, or in the folder `reports/` of the state folder.
+// The path rule: it refuses a write of a subagent (an input with `agent_id`) unless the real path of the file is in a linked
+// worktree of the repository of the `cwd` of the input, or in the folder `reports/` or `tools/` of the state folder.
 // A call that the rule cannot decide passes, and the fault goes to `control/hook-errors.log`.
 // The dispatch check: for a dispatch of the lead agent that no rule above refuses, it runs the check of dispatch-check.mjs.
 // The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
@@ -102,16 +102,6 @@ const guardWrite = async (input) => {
   )
 }
 
-const SUBAGENT_FOLDERS = ['nodejs/wishem', 'openspec/changes', 'openspec/specs/wishem', '.changeset', '.superpowers']
-const SUBAGENT_FILES = [
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  '.repo-kit.yml',
-  'turbo.json',
-  '.gitignore',
-  'README.md',
-]
-
 /** Returns `{ top, common, linked }` of the git checkout that holds `path`, or `null`. */
 const checkoutOf = (path) => {
   for (let top = path; ; top = dirname(top)) {
@@ -136,17 +126,14 @@ const guardSubagentWrite = (input) => {
     const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd()
     const target = realPath(resolve(cwd, path))
     const reports = join(STATE, 'reports')
-    if (within(realPath(reports), target)) return null
+    const tools = join(STATE, 'tools')
+    if ([reports, tools].some((folder) => within(realPath(folder), target))) return null
     const checkout = checkoutOf(target)
     const home = checkoutOf(realPath(cwd))
-    if (checkout?.linked && (home === null || home.common === checkout.common)) {
-      const rest = relative(checkout.top, target)
-      if (SUBAGENT_FILES.includes(rest) || SUBAGENT_FOLDERS.some((folder) => within(folder, rest))) return null
-    }
-    const places = [...SUBAGENT_FOLDERS.map((folder) => `${folder}/`), ...SUBAGENT_FILES].join(', ')
+    if (checkout?.linked && (home === null || home.common === checkout.common)) return null
     return refuse(
       'correct',
-      `${target} is not permitted to a subagent. Write in a worktree of the repository (${places}), or in ${reports}/.`,
+      `${target} is not permitted to a subagent. Write in a linked worktree of the repository, in ${reports}/, or in ${tools}/.`,
       'write',
     )
   } catch (error) {

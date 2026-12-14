@@ -499,25 +499,12 @@ const places = () => {
   return { dir, main, tree, write }
 }
 const OUTSIDE = '/nonexistent-wishem/a.txt'
-const ROOT_PATHS = [
-  'nodejs/wishem/new/a.ts',
-  'openspec/changes/x/ledger.md',
-  'openspec/specs/wishem/a/spec.md',
-  '.changeset/a.md',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
-  '.repo-kit.yml',
-  'turbo.json',
-  '.gitignore',
-  'README.md',
-  '.superpowers/1-review.txt',
-  '.superpowers/guide-proof/step-1.log',
-]
+const TREE_PATHS = ['nodejs/wishem/new/a.ts', '.github/workflows/ci.yaml', 'docs/CICD.md', '.superpowers/1-review.txt']
 
-test('a subagent writes each permitted path of a worktree and the reports folder of the state folder', () => {
+test('a subagent writes each path of a linked worktree, and the reports and tools folders of the state folder', () => {
   const { dir, main, tree, write } = places()
-  for (const path of [...ROOT_PATHS.map((path) => join(tree, path)), join(dir, 'reports/7/impl.md')])
-    assert.deepEqual(write(path), {}, path)
+  const state = [join(dir, 'reports/7/impl.md'), join(dir, 'tools/x.mjs')]
+  for (const path of [...TREE_PATHS.map((path) => join(tree, path)), ...state]) assert.deepEqual(write(path), {}, path)
   assert.deepEqual(write('nodejs/wishem/a.ts'), {})
   assert.deepEqual(write(join(tree, 'nodejs/wishem/a.ts'), { cwd: main }), {})
 })
@@ -528,19 +515,12 @@ test('a subagent is refused each other path, with the allowed places in one line
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
   const foreign = join(other, 'w2')
   execFileSync('git', ['-C', other, 'worktree', 'add', '-q', '-b', 'w2', foreign], { env, timeout: 10_000 })
-  symlinkSync(resolve(main), join(tree, 'nodejs-link'))
   mkdirSync(join(tree, 'nodejs/wishem'), { recursive: true })
   symlinkSync(resolve(main), join(tree, 'nodejs/wishem/out'))
   for (const path of [
     OUTSIDE,
-    join(tree, 'nodejs/other/a.ts'),
-    join(tree, 'docs/a.md'),
-    join(tree, 'openspec/specs/other/spec.md'),
-    join(tree, 'nodejs/wishem-x/a.ts'),
-    join(tree, 'nodejs/other/README.md'),
-    join(tree, 'nodejs/wishem/../../docs/a.md'),
     join(tree, 'nodejs/wishem/out/a.ts'),
-    join(main, 'nodejs/wishem/a.ts'),
+    join(main, 'nodejs/wishem/x.ts'),
     join(main, '.superpowers/a.txt'),
     join(foreign, 'nodejs/wishem/a.ts'),
     join(dir, 'briefs/a.md'),
@@ -552,9 +532,10 @@ test('a subagent is refused each other path, with the allowed places in one line
   const reason = write(OUTSIDE).permissionDecisionReason
   assert.match(reason, /^flow-hook: write refused: /)
   assert.doesNotMatch(reason, /\n/)
-  for (const place of ['nodejs/wishem/', 'openspec/changes/', 'README.md', '.superpowers/', join(dir, 'reports')])
+  for (const place of ['linked worktree', `${join(dir, 'reports')}/`, `${join(dir, 'tools')}/`])
     assert.ok(reason.includes(place), place)
   assert.match(readFileSync(join(dir, 'hook-faults.csv'), 'utf8'), /,flow-hook,correct,/)
+  assert.match(write(join(dir, 'control/x.json')).permissionDecisionReason, /^flow-hook: write refused: gate G4: /)
 })
 
 test('the path rule permits the lead session, and a call that it cannot decide', () => {
@@ -567,7 +548,7 @@ test('the path rule permits the lead session, and a call that it cannot decide',
   assert.deepEqual(write(join(broken, 'a.txt')), {})
   assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: /)
   writeFileSync(join(dir, 'control/hook-off'), '')
-  assert.deepEqual(write(join(tree, 'docs/a.md')), {})
+  assert.deepEqual(write(OUTSIDE), {})
 })
 
 test('G4 refuses when it cannot decide', () => {
