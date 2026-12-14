@@ -19,15 +19,6 @@ const run = (command, args) => {
     return `error: ${String(error.stderr || error.message).split('\n')[0]}`
   }
 }
-// Returns `{ value }`, or `{ error }` when the call fails.
-const json = (command, args) => {
-  const out = run(command, args)
-  try {
-    return { value: JSON.parse(out) }
-  } catch {
-    return { error: out }
-  }
-}
 // Reads each page of a REST list. Returns `{ items }`, with an `error` when the call fails.
 const jsonList = (path, jq = '.[] | @json') => {
   const out = run('gh', ['api', '--paginate', path, '--jq', jq])
@@ -95,24 +86,18 @@ else {
   }
 }
 
-// The project board has no REST API.
 section('Project items that are not Todo and not Done')
-const board = json('gh', [
-  'project',
-  'item-list',
-  '6',
-  '--owner',
-  'twin-digital',
-  '--format',
-  'json',
-  '--limit',
-  '2000',
-])
-if (board.error !== undefined) unknown('GraphQL read of the project board', board.error)
-const items = board.value?.items ?? []
-for (const status of ['In Progress', 'Blocked']) {
-  for (const item of items.filter((entry) => entry.status === status)) {
-    console.log(`- ${status}: #${item.content?.number} ${item.title}`)
+// The resume hook copies this file alone, so it does not import board-sync.mjs.
+const STATUS_FIELD = 451429469
+const board = jsonList(`orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=${STATUS_FIELD}`)
+if (board.error) unknown('read of the project board', board.error)
+for (const [status, option] of [
+  ['In Progress', 'f04b0216'],
+  ['Blocked', '6e1cb228'],
+]) {
+  for (const item of board.items) {
+    if (item.fields.find((field) => field.id === STATUS_FIELD)?.value?.id !== option) continue
+    console.log(`- ${status}: #${item.content?.number} ${item.content?.title}`)
   }
 }
 

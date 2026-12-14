@@ -19,9 +19,13 @@ if (args[1] === 'rate_limit') {
   console.log(JSON.stringify(limit))
 } else if (args[1] === 'graphql') {
   console.log(JSON.stringify({ data: { rateLimit: { ...limit, resetAt: '1970-01-01T01:00:00Z' } } }))
-} else if (args[0] === 'project') {
+} else if (args.some((arg) => arg.startsWith('orgs/twin-digital/projectsV2/6/items?'))) {
   if (typeof board === 'string') fail(board)
-  console.log(JSON.stringify(board))
+  // REST gives the Status value only when the request names its field.
+  const named = args.some((arg) => arg.includes('fields[]=451429469'))
+  for (const page of args.includes('--paginate') ? board : board.slice(0, 1)) {
+    for (const item of page) console.log(JSON.stringify(named ? item : { ...item, fields: [] }))
+  }
 } else if (args[0] === 'api') {
   const path = args.find((arg) => arg.startsWith('repos/'))
   const jq = args[args.indexOf('--jq') + 1]
@@ -58,16 +62,7 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({
-  pages = {},
-  board = { items: [] },
-  git = '#!/bin/sh\n',
-  snapshot,
-  milestones,
-  log,
-  limits,
-  now,
-} = {}) => {
+const state = ({ pages = {}, board = [[]], git = '#!/bin/sh\n', snapshot, milestones, log, limits, now } = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
   if (milestones) {
     mkdirSync(join(bin, 'control'), { recursive: true })
@@ -137,9 +132,36 @@ test('gives the state of the checks of each pull request', () => {
 const LEFT = 'rate limit: 0 of 5000 left, reset at 1970-01-01T01:00:00.000Z'
 
 test('names the limit and the time of the reset when the read of the board is refused', () => {
-  const out = state({ board: 'unknown owner type' })
-  const line = `unknown: the GraphQL read of the project board failed (error: GitHub GraphQL ${LEFT}: unknown owner type)`
+  const refused = 'gh: API rate limit exceeded (HTTP 403)'
+  const out = state({ board: refused })
+  const line = `unknown: the read of the project board failed (error: GitHub REST ${LEFT}: ${refused})`
   assert.ok(out.includes(line), out)
+})
+
+const OPTIONS = { 'In Progress': 'f04b0216', Blocked: '6e1cb228', Done: 'f27ade21' }
+const boardItem = (number, title, status) => ({
+  content_type: 'Issue',
+  content: { number, title },
+  fields: [{ id: 451429469, name: 'Status', value: status ? { id: OPTIONS[status] } : null }],
+})
+
+test('lists the In Progress items and then the Blocked items from each page of the board, with no GraphQL call', () => {
+  const out = state({
+    board: [
+      [
+        boardItem(1, 'first blocked', 'Blocked'),
+        boardItem(2, 'done', 'Done'),
+        boardItem(3, 'first work', 'In Progress'),
+      ],
+      [boardItem(4, 'no status'), boardItem(5, 'second work', 'In Progress')],
+    ],
+  })
+  const [, after] = out.split('## Project items that are not Todo and not Done\n')
+  assert.equal(
+    after.split('\n## ')[0].trim(),
+    '- In Progress: #3 first work\n- In Progress: #5 second work\n- Blocked: #1 first blocked',
+  )
+  assert.doesNotMatch(out, /GraphQL/)
 })
 
 test('prints a line in place of an empty section when a REST read fails', () => {
@@ -255,7 +277,7 @@ test('state.mjs runs from a folder that has only its own imports (the copy of th
   mkdirSync(join(bin, 'work'))
   writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify({ at: Date.now(), current: [], leftovers: [] }))
   for (const name of ['gh', 'git', 'pgrep']) {
-    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: { items: [] } }) : '#!/bin/sh\n')
+    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: [[]] }) : '#!/bin/sh\n')
     chmodSync(join(bin, name), 0o755)
   }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
