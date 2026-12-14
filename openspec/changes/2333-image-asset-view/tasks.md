@@ -8,10 +8,10 @@ Files: `workbench-app`: the import route script (`scripts/import-bytes.ts`) and 
 
 Interfaces: produces the query `store=workbench` of the import route, `pagePipelineHost` for Tasks 3 to 5, and `paidSend` for Task 4.
 
-- [ ] 1.1 In the test of the import route, write the test of "The import route keeps bytes for a stage", with a real HTTP server. Show the failing run. Then add the query. Verify that each test passes.
-- [ ] 1.2 In `src/tools/pipeline-host.test.ts`, write the tests of `pagePipelineHost` with a fake input port: the inputs in order, and the stop at a refused input. Show the failing run. Then write it. Verify that each test passes.
-- [ ] 1.3 In `src/tools/paid-send.test.ts`, write the tests of the three scenarios of "A view starts a run that costs money only from a click" for the function `paidSend`: it wraps the `send` and the `submit` of the `ViewTools` of a component, gets a function that tells if the script of a component has a secret and a read of the user activation, sends nothing with no activation, and throws the error text. For `submit`, it checks only an `update/send` input, for the component that the payload names; each other input goes on with no check. Show the failing run. Then write it. Verify that each test passes.
-- [ ] 1.4 Change the README. Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-workbench-app`, each in a slot.
+- [x] 1.1 In the test of the import route, write the test of "The import route keeps bytes for a stage", with a real HTTP server. Show the failing run. Then add the query. Verify that each test passes.
+- [x] 1.2 In `src/tools/pipeline-host.test.ts`, write the tests of `pagePipelineHost` with a fake input port: the inputs in order, and the stop at a refused input. Show the failing run. Then write it. Verify that each test passes.
+- [x] 1.3 In `src/tools/paid-send.test.ts`, write the tests of the three scenarios of "A view starts a run that costs money only from a click" for the function `paidSend`: it wraps the `send` and the `submit` of the `ViewTools` of a component, gets a function that tells if the script of a component has a secret and a read of the user activation, sends nothing with no activation, and throws the error text. For `submit`, it checks only an `update/send` input, for the component that the payload names; each other input goes on with no check. Show the failing run. Then write it. Verify that each test passes.
+- [x] 1.4 Change the README. Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-workbench-app`, each in a slot.
 
 ## Task 2: The list of the stages and its controls
 
