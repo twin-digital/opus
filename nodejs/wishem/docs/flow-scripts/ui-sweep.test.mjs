@@ -62,7 +62,7 @@ const setup = ({ checks = [], gh = {}, env = {}, rows, lock, worktree = false, g
       calls.push(`gh ${args.join(' ')}`)
       if (gh.down) throw new Error('gh: no credentials')
       if (args.includes('--paginate')) return gh.open ?? ''
-      if (args.includes('PATCH') || args[0] === 'project') return ''
+      if (args.includes('PATCH')) return ''
       return `${gh.created ?? 2100}\n`
     },
     send: (mail) => {
@@ -233,7 +233,13 @@ test('run for a failed run files the bug, writes the row, and mails the lead age
   assert.ok(
     fixture.calls.some((call) => call.includes('PATCH') && call.includes('issues/2100') && call.includes('type=Bug')),
   )
-  assert.ok(fixture.calls.some((call) => call.startsWith('gh project item-add 6 --owner twin-digital')))
+  assert.ok(
+    fixture.calls.includes(
+      'gh api --method POST orgs/twin-digital/projectsV2/6/items -f type=Issue -f owner=twin-digital -f repo=opus -F number=2100 --jq .node_id',
+    ),
+    fixture.calls.join('\n'),
+  )
+  assert.ok(!fixture.calls.some((call) => call.startsWith('gh project ')))
   assert.ok(fixture.calls.includes(`git log --first-parent --format=%s ${GREEN}..${SHA}`))
   assert.equal(
     fixture.csv().split('\n')[2],

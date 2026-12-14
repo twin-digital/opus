@@ -73,6 +73,7 @@ Check: --implementers <n> --total <n> --stability-running <n> --stability-ready 
   6. A task is blocked for a reason that is not a discovery question.
   7. The container stops, or the memory is too low to start a subagent.
 - **After a compact.** Run `state.mjs`. Read the ledger of each change in work. Apply each answer of the owner on a `Question` issue or a `Review` issue.
+- **After a weekly reset.** In the first turn, run `limit-stops.mjs --after <time of the limit>`. Check each agent that it lists.
 
 ## The hard limits
 
