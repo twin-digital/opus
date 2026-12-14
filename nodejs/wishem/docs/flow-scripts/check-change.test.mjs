@@ -1549,24 +1549,100 @@ test('a single-dash argument and a stray positional are usage errors with exit c
   cleanup(world)
 })
 
-test('a refused UI start runs no UI part, exits 3, and names the reason', async () => {
-  const world = makeWorld({ changed: ['nodejs/g/c/src/x.ts'] })
-  world.io.uiStart = () => ({ ok: false, reason: '4 containers run', warning: 'UI START warning: w' })
-  assert.equal(await main(['run', '--ui'], world.io), 3)
-  assert.deepEqual(uiCalls(world), [])
-  assert.ok(world.execCalls.length > 0)
-  assert.ok(world.out.includes('CHECK: UI start refused: 4 containers run'))
-  assert.ok(world.out.includes('UI START warning: w'))
+/** A world with a UI part of the package c, a fake room check, and a fake sleep that moves the clock. */
+const roomWorld = (rooms, options = {}) => {
+  const world = makeWorld({ changed: ['nodejs/g/c/src/x.ts'], ...options })
+  world.roomCalls = []
+  world.sleeps = []
+  world.io.uiRoom = (request) => {
+    world.roomCalls.push(request)
+    return rooms(world.roomCalls.length)
+  }
+  world.io.sleep = async (ms) => {
+    world.sleeps.push(ms)
+    world.now += ms
+  }
+  return world
+}
+const ROOM = { ok: true, reasons: [], line: 'UI-ROOM yes' }
+const noRoom = (...reasons) => ({ ok: false, reasons, line: `UI-ROOM no: ${reasons.join('; ')}` })
+const FULL = '4 Playwright containers run (cap 4)'
+const roomLines = (world) => world.out.filter((line) => line.startsWith('CHECK ui-room:'))
+
+test('a UI part that gets no room waits 60 seconds, tries again, and runs one time', async () => {
+  const world = roomWorld((call) => (call === 1 ? noRoom(FULL, 'docker-host.csv has no row') : ROOM))
+  assert.equal(await main(['run', '--ui', '--max-minutes', '60'], world.io), 0)
+  assert.deepEqual(roomLines(world), [`CHECK ui-room: ${FULL}; docker-host.csv has no row`])
+  assert.deepEqual(world.sleeps, [60_000])
+  assert.equal(uiCalls(world).length, 1)
+  assert.equal(lastReceipt(world).json.parts.find((part) => part.kind === 'ui').result, 'passed')
   cleanup(world)
 })
 
-test('each UI part asks for a start, and the warning prints one time', async () => {
-  const world = makeWorld({ withWorkbench: true })
-  let asked = 0
-  world.io.uiStart = () => ({ ok: ++asked < 3, reason: 'full', warning: 'UI START warning: w' })
-  assert.equal(await main(UI_RUN, world.io), 3)
+test('the room check gets the browser container of the package folder as its own', async () => {
+  const world = roomWorld(() => ROOM)
+  await main(['run', '--ui'], world.io)
+  const hash = createHash('sha1')
+    .update(`${hostname()}:${join(world.root, 'nodejs/g/c')}`)
+    .digest('hex')
+  assert.deepEqual(world.roomCalls, [{ own: [`wishem-playwright-${hash.slice(0, 8)}`] }])
+  cleanup(world)
+})
+
+test('only a UI part asks for room', async () => {
+  const world = roomWorld(() => ROOM)
+  assert.equal(await main(['run', '--ui'], world.io), 0)
+  assert.ok(world.execCalls.length > 4)
+  assert.equal(world.roomCalls.length, 1)
+  assert.deepEqual(world.sleeps, [])
+  cleanup(world)
+})
+
+test('a UI part asks for room before each try', async () => {
+  const world = roomWorld(() => ROOM, { script: [0, 75, 0] })
+  assert.equal(await main(['run', '--ui-only'], world.io), 0)
   assert.equal(uiCalls(world).length, 2)
-  assert.equal(world.out.filter((line) => line === 'UI START warning: w').length, 1)
+  assert.equal(world.roomCalls.length, 2)
+  cleanup(world)
+})
+
+test('a UI part with no room in 40 tries does not run and has the result noslot', async () => {
+  let last = 0
+  const world = roomWorld((call) => noRoom(`refusal ${(last = call)}`))
+  assert.equal(await main(['run', '--ui', '--max-minutes', '60'], world.io), 1)
+  assert.deepEqual(uiCalls(world), [])
+  assert.equal(last, 40)
+  assert.equal(roomLines(world).length, 40)
+  const part = lastReceipt(world).json.parts.find((found) => found.kind === 'ui')
+  assert.equal(part.result, 'noslot')
+  assert.equal(readFileSync(part.log, 'utf8'), 'UI-ROOM no: refusal 40\n')
+  cleanup(world)
+})
+
+test('a run that ends its time while it waits for room stops with exit code 3', async () => {
+  const world = roomWorld(() => noRoom(FULL))
+  assert.equal(await main(['run', '--ui-only', '--max-minutes', '3'], world.io), 3)
+  assert.deepEqual(world.sleeps, [39_000])
+  assert.deepEqual(uiCalls(world), [])
+  assert.equal(
+    lastReceipt(world).json.parts.some((part) => part.kind === 'ui'),
+    false,
+  )
+  cleanup(world)
+})
+
+test('a stop signal during the wait for room ends the run with no UI part', async () => {
+  const world = roomWorld(() => noRoom(FULL))
+  let signal
+  world.io.stopSignal = () => signal
+  // The hold point: the signal arrives while the run waits.
+  world.io.sleep = async () => {
+    signal = 'SIGTERM'
+  }
+  assert.equal(await main(['run', '--ui', '--max-minutes', '60'], world.io), 143)
+  assert.equal(world.roomCalls.length, 1)
+  assert.equal(roomLines(world).length, 1)
+  assert.deepEqual(uiCalls(world), [])
   cleanup(world)
 })
 
@@ -1719,8 +1795,11 @@ const makeRealWorld = ({ holdTask = 'build', extraEnv = {} } = {}) => {
   const scripts = { build: 'x', 'test:ui': 'x' }
   writeFileSync(join(root, 'p', 'a', 'package.json'), JSON.stringify({ name: '@t/a', scripts }))
   const dockerLog = join(dir, 'docker-log')
-  // `docker ps` is the count before a UI start: it prints DOCKER_PS and is not in the record.
-  const docker = `#!/bin/sh\nif [ "$1" = ps ]; then printf "$DOCKER_PS"; exit 0; fi\necho "$@" >> '${dockerLog}'\n`
+  const roomLog = join(dir, 'room-log')
+  // `docker ps` is the room check before a UI start. It has its own record.
+  const docker = `#!/bin/sh\nif [ "$1" = ps ]; then echo "$@" >> '${roomLog}'; exit 0; fi\necho "$@" >> '${dockerLog}'\n`
+  mkdirSync(join(dir, 'state'))
+  writeFileSync(join(dir, 'state', 'docker-host.csv'), `time,mem_pct\n${new Date().toISOString()},10.0\n`)
   writeFileSync(join(dir, 'bin', 'docker'), docker, { mode: 0o755 })
   const hold = join(dir, 'hold')
   const held = join(dir, 'held')
@@ -1788,7 +1867,8 @@ if (fs.existsSync(${JSON.stringify(hold)}) && process.argv.includes(${JSON.strin
     .update(`${hostname()}:${join(realpathSync(root), 'p', 'a')}`)
     .digest('hex')
   const removal = `rm -f wishem-playwright-${hash.slice(0, 8)}`
-  return { dir, hold, got, overlap, start, holdPoint, receipt, dockerCalls, removal }
+  const roomCalls = () => (existsSync(roomLog) ? readFileSync(roomLog, 'utf8').trim().split('\n') : [])
+  return { dir, hold, got, overlap, start, holdPoint, receipt, dockerCalls, roomCalls, removal }
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -1796,6 +1876,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     const world = makeRealWorld({ holdTask: 'test:ui' })
     const run = world.start()
     await world.holdPoint()
+    assert.deepEqual(world.roomCalls(), ['ps --format {{.Names}}'])
     assert.deepEqual(world.dockerCalls(), [])
     run.child.kill(signal)
     await run.ended
@@ -1809,19 +1890,6 @@ test('a ui part that the time limit cuts has its browser container removed', asy
   const run = world.start()
   assert.deepEqual(await run.ended, { code: 1, signal: null })
   assert.deepEqual(world.dockerCalls(), [world.removal])
-  cleanup(world)
-})
-
-test('the real run refuses a UI part when the docker host has too many browser containers', async () => {
-  const names = 'wishem-playwright-a\\nwishem-playwright-b\\nwishem-playwright-c\\nwishem-playwright-d\\n'
-  const world = makeRealWorld({ holdTask: 'none', extraEnv: { DOCKER_PS: names } })
-  const run = world.start()
-  assert.deepEqual(await run.ended, { code: 3, signal: null })
-  assert.match(await run.done, /CHECK: UI start refused: 4 wishem-playwright containers run, uiRuns 4/)
-  assert.equal(
-    world.receipt().parts.some((part) => part.kind === 'ui'),
-    false,
-  )
   cleanup(world)
 })
 

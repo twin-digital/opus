@@ -4,7 +4,7 @@
 //          [--need build,typecheck,lint,test,ui,repeat:<n>]
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
 // Build and type check run as one group for all packages. Lint runs in parts of at most 2 packages. Each test runs for one package.
-// Before each UI part, ui-start.mjs can refuse the start: the run stops with exit code 3.
+// Before each try of a UI part, the room check of ui-room.mjs can refuse: the run waits, and the try counts as no slot.
 // --ui adds the UI parts of the selection of ui-select.mjs. --ui-all selects all specs. --ui-only plans the build group and the UI parts only.
 // --lint-test plans the scripts part, lint, and the tests only (ship.mjs uses it), with the build of the test config.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
@@ -27,14 +27,14 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir, hostname } from 'node:os'
+import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMain } from './main-guard.mjs'
 import { failureLines } from './failure-lines.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 import { selectUi } from './ui-select.mjs'
-import { uiStartCheck } from './ui-start.mjs'
+import { browserContainer, checkRoom } from './ui-room.mjs'
 
 const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
 const FORMAT = 3
@@ -45,6 +45,8 @@ const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 // Same as heavy.mjs
 const QUEUE_WAIT_MS = 100_000
+// One row of docker-host.csv.
+const ROOM_WAIT_MS = 60_000
 const MAX_LINES = 40
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
 // Longer than the wait of heavy.mjs between SIGTERM and SIGKILL.
@@ -943,24 +945,22 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       return finish(3)
     }
     if (!isClean(io)) return finish(2)
-    if (item.kind === 'ui') {
-      const gate = io.uiStart?.()
-      if (gate?.warning !== undefined && !state.warned) {
-        io.out(gate.warning)
-        state.warned = true
-      }
-      if (gate?.ok === false) {
-        io.out(`CHECK: UI start refused: ${gate.reason}`)
-        state.stopped = true
-        return finish(3)
-      }
-    }
     const begin = io.now()
     let result
     let tries = 0
     for (; tries < MAX_TRIES; tries += 1) {
       const wait = queueWait()
       if (wait < 1000) break
+      if (item.kind === 'ui' && io.uiRoom) {
+        const room = io.uiRoom({ own: [browserContainer(join(io.root, packages.get(item.package).dir))] })
+        if (!room.ok) {
+          io.out(`CHECK ui-room: ${room.reasons.join('; ')}`)
+          await io.sleep(Math.min(ROOM_WAIT_MS, wait))
+          result = { status: 75, output: `${room.line}\n`, node: io.nodeVersion?.() }
+          if (io.stopSignal?.()) break
+          continue
+        }
+      }
       result = await io.exec({ command: item.command, root: io.root, wait })
       if (result.status !== 75 || io.stopSignal?.()) break
     }
@@ -1336,10 +1336,9 @@ const endOrphans = async (root) => {
   return true
 }
 
-/** Removes the browser container of the package folder. browser-server gives the same name. */
+/** Removes the browser container of the package folder. */
 const removeBrowser = (packageDir) => {
-  const hash = createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex')
-  const name = `wishem-playwright-${hash.slice(0, 8)}`
+  const name = browserContainer(packageDir)
   const result = spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8', timeout: 30_000 })
   // A computer with no docker command has no container.
   if (result.status === 0 || result.error?.code === 'ENOENT' || /No such container/.test(result.stderr)) return
@@ -1409,7 +1408,8 @@ if (isMain(import.meta.url)) {
     ...realRunner(root),
     endOrphans: () => endOrphans(root),
     removeBrowser,
-    uiStart: uiStartCheck,
+    uiRoom: checkRoom,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     nodeVersion,
     nodeFolder,
     now: () => Date.now(),
