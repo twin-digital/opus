@@ -1,7 +1,11 @@
-// Usage: node merge-when-green.mjs <pull request number>
-// Turns on the auto-merge of GitHub (squash) and waits until the pull request is merged.
-// The auto-merge has no REST call, so this is one GraphQL call. When GraphQL refuses it, the script
-// merges through REST when the checks pass. Each poll is REST, one each 60 seconds.
+// Usage: node merge-when-green.mjs <pull request number> [--release]
+// Waits until the checks pass, merges through REST (squash), and waits until the pull request is merged.
+// Each poll is REST, one each 60 seconds. The script turns off an auto-merge that is on (one GraphQL call):
+// GitHub would merge with no read of the run of `main`. When the auto-merge stays on, it ends with merged=false.
+// Release hold (release-run.mjs): in the merge lock, it reads the runs of `main` before the merge. It does not
+// merge while the run of a release merge is not completed, or when the read fails or is not clear.
+// A pull request of the branch `changeset-release/main` needs `--release`. Without it, the script prints the
+// packages of the release and ends with merged=false.
 // A call that a rate limit refuses waits until the reset, at most 5 times, and uses no poll.
 // A failed check of GitHub Actions gets one rerun of its failed jobs. When a check fails again, the script
 // prints the failed checks, turns the auto-merge off, and stops. Each rerun adds one line to
@@ -16,13 +20,12 @@ import { isMain } from './main-guard.mjs'
 import { checkState, mergeArguments, rerunTargets } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
 import { describeRefusal, isRefused } from './rate-limit.mjs'
+import { RELEASE_BRANCH, releaseHold, releasePackages } from './release-run.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 const REPO = 'repos/twin-digital/opus'
 const POLL_MS = 60_000
 const RESET_MARGIN_MS = 5000
-const ENABLE =
-  'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }'
 const DISABLE = 'mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }'
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim().slice(0, 200)
 
@@ -44,6 +47,7 @@ const defaults = () => ({
   log: (line) => console.log(line),
   now: () => Date.now(),
   withLock: withMergeLock,
+  release: false,
   flake: ({ pr, run, checks, result }) => {
     const file = join(STATE_DIR, 'flakes.csv')
     if (!existsSync(file)) appendFileSync(file, 'time,pr,run,checks,result\n')
@@ -55,7 +59,10 @@ const defaults = () => ({
   maxWaits: 5,
 })
 
-/** Returns true when the pull request is merged. The overrides replace gh, the sleep, the log, the clock, the lock, and the limits. */
+/**
+ * Returns true when the pull request is merged. `release` permits the merge of a release pull request.
+ * The other overrides replace gh, the sleep, the log, the clock, the lock, and the limits.
+ */
 export const mergeWhenGreen = async (pr, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const { sleep, log } = deps
@@ -103,14 +110,36 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
     log(`pull request ${pr} is a draft: no merge; run gh pr ready ${pr}`)
     return false
   }
-  if (pull.auto_merge === null || pull.auto_merge === undefined) {
-    // No wait: the merge through REST needs no auto-merge.
-    const args = mutation(ENABLE, pull.node_id)
-    const enabled = deps.gh(args)
-    const why = !enabled.ok && isRefused(enabled.out) ? refusal(args, enabled.out).line : enabled.out
-    log(enabled.ok ? 'auto-merge on' : `auto-merge not set (${oneLine(why)}); merge through REST`)
+  if (pull.auto_merge !== null && pull.auto_merge !== undefined) {
+    const disabled = await gh(mutation(DISABLE, pull.node_id))
+    log(disabled.ok ? 'auto-merge off' : `auto-merge is STILL ON (${oneLine(disabled.out)})`)
+    if (!disabled.ok) return false
+  }
+  if (typeof pull.head?.ref !== 'string') {
+    log(`the branch of pull request ${pr} is not readable`)
+    return false
+  }
+  if (pull.head.ref === RELEASE_BRANCH && !deps.release) {
+    const packages = releasePackages(pull.body).join(', ') || 'not listed in the pull request body'
+    log(`pull request ${pr} is a release: no merge without --release; packages: ${packages}`)
+    return false
   }
 
+  // The lock is not re-entrant, and the update of a branch holds it.
+  let locked = false
+  const inLock = async (run) => {
+    if (locked) return run()
+    return deps.withLock(async () => {
+      locked = true
+      try {
+        return await run()
+      } finally {
+        locked = false
+      }
+    })
+  }
+
+  let held
   let polls = 0
   let reruns = deps.reruns
   const rerunsDone = []
@@ -124,6 +153,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
         return 'failed'
       }
       const checks = await readChecks(pull.head.sha)
+      if (checks.state !== 'pass') held = undefined
       if (checks.state === 'pending') {
         await sleep(POLL_MS)
         continue
@@ -148,10 +178,18 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
         await sleep(POLL_MS)
         continue
       }
-      // The auto-merge can merge between the two reads.
-      pull = (await readPull()) ?? pull
-      if (pull.merged === true) return 'merged'
-      const merge = await gh(mergeArguments(REPO, pr, checks.headSha))
+      const { hold, merge } = await inLock(async () => {
+        const reason = await releaseHold(gh)
+        if (reason !== undefined) return { hold: reason }
+        return { merge: await gh(mergeArguments(REPO, pr, checks.headSha)) }
+      })
+      if (hold !== undefined) {
+        if (hold !== held) log(`waits: ${hold}`)
+        held = hold
+        await sleep(POLL_MS)
+        continue
+      }
+      held = undefined
       await sleep(4000)
       pull = (await readPull()) ?? pull
       if (pull.merged === true) return 'merged'
@@ -159,13 +197,17 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
       log(`not merged: ${oneLine(merge.out)}`)
       await sleep(POLL_MS)
     }
-    log(`checks still pending after ${deps.maxPolls} polls`)
+    log(
+      held === undefined ?
+        `checks still pending after ${deps.maxPolls} polls`
+      : `no merge after ${deps.maxPolls} polls: ${held}`,
+    )
     return 'failed'
   }
 
   let result = await settle()
   for (let update = 1; result === 'behind' && update <= deps.updates; update += 1) {
-    result = await deps.withLock(async () => {
+    result = await inLock(async () => {
       const updated = await gh(['api', '--method', 'PUT', `${REPO}/pulls/${pr}/update-branch`, '--jq', '.message'])
       log(`update ${update} of the branch: ${oneLine(updated.out)}`)
       await sleep(40_000)
@@ -190,12 +232,12 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
 }
 
 if (isMain(import.meta.url)) {
-  const pr = process.argv[2]
-  if (!/^\d+$/.test(pr ?? '')) {
-    console.error('usage: node merge-when-green.mjs <pull request number>')
+  const [pr, ...rest] = process.argv.slice(2)
+  if (!/^\d+$/.test(pr ?? '') || rest.some((arg) => arg !== '--release')) {
+    console.error('usage: node merge-when-green.mjs <pull request number> [--release]')
     process.exit(2)
   }
-  const done = await mergeWhenGreen(pr)
+  const done = await mergeWhenGreen(pr, { release: rest.includes('--release') })
   console.log(`${pr} merged=${done}`)
   process.exit(done ? 0 : 1)
 }
