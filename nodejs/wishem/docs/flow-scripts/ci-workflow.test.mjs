@@ -1,9 +1,11 @@
 // Usage: node --test ci-workflow.test.mjs
 // Checks the shape of `.github/workflows/ci.yaml`: the split jobs, their collector jobs, and the saves of the turbo cache.
+// Checks that each Playwright project has its entry in `ci.yaml` and in `UI_MAP` of `ui-select.mjs`.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { SPEC_LEVEL, UI_MAP } from './ui-select.mjs'
 
 const ROOT = join(import.meta.dirname, '../../../..')
 const read = (path) => readFileSync(join(ROOT, path), 'utf8')
@@ -41,6 +43,24 @@ const matrix = (text) => {
 }
 
 const flags = (text, name) => [...text.matchAll(new RegExp(`--${name}=(\\S+)`, 'g'))].map((match) => match[1])
+
+/** The config of each spec-level package of `ui-select.mjs`. */
+const CONFIGS = {
+  '@thrashplay/wishem-workbench-app': 'nodejs/wishem/workbench-app/playwright.config.ts',
+  '@thrashplay/wishem-pixi-page': 'nodejs/wishem/pixi-page/playwright.config.ts',
+}
+
+/** The names of the projects of the text of a Playwright config. */
+const projectNames = (config) =>
+  config
+    .slice(config.indexOf('projects: ['))
+    .split('\n')
+    .map((line) => /^ {6}name: '([^']+)',$/.exec(line)?.[1])
+    .filter(Boolean)
+
+/** The projects of a config that no entry of the map names for the package. */
+const unmapped = (config, name, map) =>
+  projectNames(config).filter((project) => !map.some((entry) => entry.package === name && entry.name === project))
 
 const SLOW_PACKAGES = [
   '@thrashplay/wishem',
@@ -91,7 +111,7 @@ test('each part builds first with its filters, only the part lint lints, and eac
   assert.match(text.slice(test_), /TURBO_CONCURRENCY: 2/)
 })
 
-test('the part lint runs this test, so a project of workbench-app in no UI part fails CI', () => {
+test('the part lint runs this test, so a project with no entry in ci.yaml or in UI_MAP fails CI', () => {
   const text = job('check-part')
   const step = text.slice(
     text.lastIndexOf('- name', text.indexOf('ci-workflow.test.mjs')),
@@ -113,18 +133,32 @@ test('ui-part has the parts style-guide, workbench-a, workbench-b, and other', (
 })
 
 test('each project of workbench-app runs in exactly one part', () => {
-  const config = read('nodejs/wishem/workbench-app/playwright.config.ts')
-  const projects = config
-    .slice(config.indexOf('projects: ['))
-    .split('\n')
-    .map((line) => /^ {6}name: '([^']+)',$/.exec(line)?.[1])
-    .filter(Boolean)
+  const projects = projectNames(read(CONFIGS['@thrashplay/wishem-workbench-app']))
   const parts = matrix(job('ui-part'))
   const selected = ['style-guide', 'workbench-a', 'workbench-b'].flatMap((part) =>
     flags(parts.get(part).args, 'project'),
   )
   assert.ok(projects.length > 40, 'the config lists the projects')
   assert.deepEqual(selected.sort(), projects.sort())
+})
+
+test('a project with no UI_MAP entry for its package is found', () => {
+  const config = "projects: [\n    {\n      name: 'mapped',\n    },\n    {\n      name: 'new-project',\n    },\n  ]"
+  const map = [
+    { package: 'a', name: 'mapped' },
+    { package: 'b', name: 'new-project' },
+  ]
+  assert.deepEqual(unmapped(config, 'a', map), ['new-project'])
+})
+
+test('each Playwright project of each spec-level package has a UI_MAP entry', () => {
+  assert.deepEqual(Object.keys(CONFIGS).sort(), [...SPEC_LEVEL].sort())
+  for (const [name, path] of Object.entries(CONFIGS)) {
+    const config = read(path)
+    assert.ok(projectNames(config).length > 0, `${path} has no project`)
+    const missing = unmapped(config, name, UI_MAP)
+    assert.deepEqual(missing, [], `ui-select.mjs: no UI_MAP entry of ${name} for ${missing.join(', ')}`)
+  }
 })
 
 test('the two parts of the workbench have a similar number of projects', () => {
