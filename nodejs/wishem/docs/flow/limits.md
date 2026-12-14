@@ -66,7 +66,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
   WISHEM_HEAVY_TIMEOUT_MS=480000 node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter <package> run test:ui -- --project=<name>
   ```
 
-  A wait that fails in this time ends with a Playwright message that shows the step and the line of the test. Give the Bash call a timeout of 600000 ms. The system can move the call to the background after approximately 180 seconds. Then, before your turn ends, wait for its end with a command that has its own time limit, and read its output file. A run that exits 124 again is the result: stop and report it. Do not set this variable for other commands.
+  A wait that fails in this time ends with a Playwright message that shows the step and the line of the test. Give the Bash call a timeout of 600000 ms. The system can move the call to the background after approximately 180 seconds. Then, before your turn ends, wait for its end with a command that has its own time limit, and read its output file. This run is only to name the failed step. After it, stop and report its exit code and the failed step, also when it passes or exits 124 again. Do not set this variable for other commands.
 
 - A subagent that gets exit code 124 (after the run above, when it applies), or that does not get the lock in 40 tries, does not try again. It stops and reports the result, with the output of `lslocks` and the last stderr line of `heavy.mjs`. `lslocks` shows the process that holds the lock.
 - Reading, writing, and design work of an agent need no lock.
