@@ -970,7 +970,6 @@ For a stage whose stage type has a secret, `runStage` SHALL ask the designer bef
 - **WHEN** the designer does not approve
 - **THEN** the result is the error result, and the record holds no new input
 
-
 #### Scenario: A stage that does not cost money
 
 - **WHEN** a client calls `runStage` for a `File` stage
