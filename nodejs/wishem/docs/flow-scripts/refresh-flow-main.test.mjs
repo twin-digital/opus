@@ -105,7 +105,7 @@ test('first run: the link, the files of the new folder, one output line', T, () 
   assert.equal(readFileSync(join(state, 'flow-main', AGENTS, 'lead.md'), 'utf8'), 'v1\n')
   assert.ok(existsSync(join(state, 'flow-main', SCRIPTS, 'agents.mjs')))
   assert.equal(existsSync(join(state, 'flow-main', 'other.txt')), false)
-  assert.deepEqual(readdirSync(state).sort(), ['control', 'flow-main', name])
+  assert.deepEqual(readdirSync(state).sort(), ['control', 'flow-main', name, 'flow-repo.txt'])
 })
 
 test('second run after a new commit: the link moves and the previous target stays', T, () => {
@@ -261,4 +261,30 @@ test('a control change that fails: the refresh stays, exit 0, and the line says 
   )
   assert.equal(output.split('\n').length, 1)
   assert.deepEqual(changes(), [])
+})
+
+const fromState = () => {
+  const bare = { ...env, WISHEM_STATE_DIR: state }
+  delete bare.WISHEM_REPO_DIR
+  return spawnSync('node', [script], { cwd: state, env: bare, encoding: 'utf8', timeout: 30000 })
+}
+
+test('the CLI from the state folder uses the repository of the last refresh that succeeded', T, () => {
+  refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(readFileSync(join(state, 'flow-repo.txt'), 'utf8').trim(), clone)
+  const result = fromState()
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.stdout.trim(), `refresh-flow-main: flow-main -> ${target()} (removed 0)`)
+  assert.equal(changes().length, 2)
+})
+
+test('the CLI from the state folder with no repository source: FAILED, exit 1, no control change', T, () => {
+  const result = fromState()
+  assert.equal(result.status, 1, result.stdout + result.stderr)
+  assert.equal(
+    result.stdout.trim(),
+    'refresh-flow-main: FAILED: no repository: run it from the repository or set WISHEM_REPO_DIR; flow-main is not changed',
+  )
+  assert.deepEqual(changes(), [])
+  assert.deepEqual(readdirSync(state), ['control'])
 })
