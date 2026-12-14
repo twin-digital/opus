@@ -1,3 +1,4 @@
+import { ThemeScope } from '@thrashplay/wishem-ui'
 import { newPropMap, type ComponentTypeDefinition, type Id } from '@thrashplay/wishem-core'
 import {
   builtInDefinitions,
@@ -12,6 +13,7 @@ import { AddStepMenu, type AddStepMenuProps } from '../../../components/AddStepM
 import { AssetSize, type AssetSizeProps } from '../../../components/AssetSize.js'
 import { ResultPanel, type ResultPanelProps } from '../../../components/ResultPanel.js'
 import { StageList, type StageListProps } from '../../../components/StageList.js'
+import { useSectionTheme } from '../../Section.js'
 import { Specimen } from '../../Specimen.js'
 import { RING_HASH, specimenBytesUrl, SPRITE_HASH, WIDE_HASH } from './AssetSpecimens.js'
 
@@ -135,74 +137,80 @@ const Fields = (props: Partial<AssetSizeProps>) => (
  * The list of the stages with its rows, the menu `Add step`, the panel of the result, and the size fields, each in each
  * state.
  */
-export const StageListSpecimens = () => (
-  <>
-    <Specimen label='Stage row, states'>
-      <List pipeline={rows} selected='c_Flip' />
-    </Specimen>
-    <Specimen label='Stage list, no stage'>
-      <List pipeline={pipelineOf([])} />
-    </Specimen>
-    <Specimen label='Stage list, two stages'>
-      <List pipeline={two} />
-    </Specimen>
-    <Specimen label='Stage list, disabled'>
-      <List pipeline={two} disabled />
-    </Specimen>
-    <Specimen label='Add step menu'>
-      <Menu />
-    </Specimen>
-    <Specimen label='Add step menu, open'>
-      <Menu open />
-    </Specimen>
-    <Specimen label='Add step menu, open, types of Wishem only'>
-      <Menu open state={stateOf(builtInTypes)} />
-    </Specimen>
-    <Specimen label='Add step menu, disabled'>
-      <Menu disabled />
-    </Specimen>
-    <Specimen label='Result panel, no input'>
-      <Result pipeline={pipelineOf([], { runs: [] })} />
-    </Specimen>
-    <Specimen label='Result panel, one input'>
-      <Result pipeline={withResult({})} />
-    </Specimen>
-    <Specimen label='Result panel, three inputs with a pick'>
-      <Result pipeline={withResult({ input: inputs }, { pick: WIDE_HASH })} />
-    </Specimen>
-    <Specimen label='Result panel, working'>
-      <Result pipeline={withResult({ status: 'working', progress: 'Cropping' })} />
-    </Specimen>
-    <Specimen label='Result panel, failed'>
-      <Result pipeline={withResult({ status: 'failed', error: 'The picture is not a PNG file.' })} />
-    </Specimen>
-    <Specimen label='Result panel, color not valid'>
-      <Result pipeline={withResult({})} initialBlank='red' />
-    </Specimen>
-    <Specimen label='Result panel, disabled'>
-      <Result pipeline={withResult({ input: inputs })} disabled />
-    </Specimen>
-    <Specimen label='Asset size, empty'>
-      <Fields />
-    </Specimen>
-    <Specimen label='Asset size, a size'>
-      <Fields width={32} height={32} />
-    </Specimen>
-    <Specimen label='Asset size, not valid'>
-      <Fields width={32} height={32} initial={{ width: '0', state: 'invalid' }} />
-    </Specimen>
-    <Specimen label='Asset size, saving'>
-      <Fields width={32} height={32} initial={{ width: '8', height: '8', state: 'saving' }} />
-    </Specimen>
-    <Specimen label='Asset size, not saved'>
-      <Fields
-        width={32}
-        height={32}
-        initial={{ width: '8', height: '8', state: 'not-saved', reason: 'The workbench does not run.' }}
-      />
-    </Specimen>
-    <Specimen label='Asset size, disabled'>
-      <Fields width={32} height={32} disabled />
-    </Specimen>
-  </>
-)
+export const StageListSpecimens = () => {
+  const theme = useSectionTheme() ?? 'light'
+
+  return (
+    <ThemeScope theme={theme}>
+      <div className='grid gap-5'>
+        <Specimen label='Stage row, states'>
+          <List pipeline={rows} selected='c_Flip' />
+        </Specimen>
+        <Specimen label='Stage list, no stage'>
+          <List pipeline={pipelineOf([])} />
+        </Specimen>
+        <Specimen label='Stage list, two stages'>
+          <List pipeline={two} />
+        </Specimen>
+        <Specimen label='Stage list, disabled'>
+          <List pipeline={two} disabled />
+        </Specimen>
+        <Specimen label='Add step menu'>
+          <Menu />
+        </Specimen>
+        <Specimen label='Add step menu, open'>
+          <Menu open />
+        </Specimen>
+        <Specimen label='Add step menu, open, types of Wishem only'>
+          <Menu open state={stateOf(builtInTypes)} />
+        </Specimen>
+        <Specimen label='Add step menu, disabled'>
+          <Menu disabled />
+        </Specimen>
+        <Specimen label='Result panel, no input'>
+          <Result pipeline={pipelineOf([], { runs: [] })} />
+        </Specimen>
+        <Specimen label='Result panel, one input'>
+          <Result pipeline={withResult({})} />
+        </Specimen>
+        <Specimen label='Result panel, three inputs with a pick'>
+          <Result pipeline={withResult({ input: inputs }, { pick: WIDE_HASH })} />
+        </Specimen>
+        <Specimen label='Result panel, working'>
+          <Result pipeline={withResult({ status: 'working', progress: 'Cropping' })} />
+        </Specimen>
+        <Specimen label='Result panel, failed'>
+          <Result pipeline={withResult({ status: 'failed', error: 'The picture is not a PNG file.' })} />
+        </Specimen>
+        <Specimen label='Result panel, color not valid'>
+          <Result pipeline={withResult({})} initialBlank='red' />
+        </Specimen>
+        <Specimen label='Result panel, disabled'>
+          <Result pipeline={withResult({ input: inputs })} disabled />
+        </Specimen>
+        <Specimen label='Asset size, empty'>
+          <Fields />
+        </Specimen>
+        <Specimen label='Asset size, a size'>
+          <Fields width={32} height={32} />
+        </Specimen>
+        <Specimen label='Asset size, not valid'>
+          <Fields width={32} height={32} initial={{ width: '0', state: 'invalid' }} />
+        </Specimen>
+        <Specimen label='Asset size, saving'>
+          <Fields width={32} height={32} initial={{ width: '8', height: '8', state: 'saving' }} />
+        </Specimen>
+        <Specimen label='Asset size, not saved'>
+          <Fields
+            width={32}
+            height={32}
+            initial={{ width: '8', height: '8', state: 'not-saved', reason: 'The workbench does not run.' }}
+          />
+        </Specimen>
+        <Specimen label='Asset size, disabled'>
+          <Fields width={32} height={32} disabled />
+        </Specimen>
+      </div>
+    </ThemeScope>
+  )
+}
