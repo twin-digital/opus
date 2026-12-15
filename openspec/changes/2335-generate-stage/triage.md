@@ -42,3 +42,5 @@ T6-M2 | M | code price table has fewer rows than the guide table | deferred | fo
 T6-M3 | M | Generate.ts and generate-requests.ts outside the file list | deferred | follow-up logged
 T6-M4 | M | a refine still checks 4 references and loads them, request sends none | deferred | follow-up logged
 T6-M5 | M | step 9 assertion in the UI spec has no failing run | deferred | follow-up logged
+T7-I1 | I | five runs only for call-tools, not the other changed tests | fixed | five runs done, all green (.superpowers/T7-fix-run-1..5.txt), no code change
+T7-M1 | M | address of the fake service repeated in two tests and calls.json | deferred | follow-up logged

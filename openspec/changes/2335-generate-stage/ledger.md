@@ -52,3 +52,5 @@ Task 6: NOT complete. STOP at T6-I1 and T6-I2 (design choices; the lead rules). 
 - Ruling T6-I1 and T6-I2 applied in b879e0f35, re-reviewed (.superpowers/T6-rereview.txt: 0 C, 0 I, M4, M5).
 Task 6: complete (commits 8668c82bc..b879e0f35).
 Task 7: started (base HEAD after this commit)
+Task 7: implemented, reviewed (.superpowers/T7-review.txt), T7-I1 fixed by five runs (no code change). Boxes 7.1 to 7.4 and 5.3 are ticked.
+Task 7: complete. All tasks done; no push, no PR, no gate, no final review.
