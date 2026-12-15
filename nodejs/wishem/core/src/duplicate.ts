@@ -28,7 +28,9 @@ export const duplicateEntity = (
           fields[field.id] = mapped
         }
       } else if (field.type === 'component-list' && Array.isArray(value)) {
-        fields[field.id] = value.map((item) => (typeof item === 'string' ? (ids.get(item) ?? item) : item))
+        fields[field.id] = (value as readonly unknown[]).map((item) =>
+          typeof item === 'string' ? (ids.get(item) ?? item) : item,
+        ) as Id[]
       }
     }
     return { id: ids.get(component.id) ?? '', type: component.type, enabled: component.enabled, fields }
