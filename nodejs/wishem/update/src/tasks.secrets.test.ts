@@ -49,12 +49,13 @@ const open = (record?: HubRecord) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { note: NOTE },
       secrets: declared,
       handlers: { generate },
     },
-    { name: 'Shot', componentType: SHOT, props: { note: NOTE }, handlers: { generate } },
+    { name: 'Shot', code: '', componentType: SHOT, props: { note: NOTE }, handlers: { generate } },
   ]
   const store = createStore({ model })
   const [update, wrapped] = createUpdate({

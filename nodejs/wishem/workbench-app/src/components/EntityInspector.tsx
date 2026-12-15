@@ -8,11 +8,13 @@ import { liveRow } from './live-values.js'
 import {
   FieldRow,
   type ChangeOutcome,
+  type ComponentListItem,
   type ComponentOptionGroup,
   type ListChange,
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
+import { PixelView } from './PixelView.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
@@ -24,13 +26,19 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, by field ID.
-   * An `asset-list` entry and an `image-list` entry have `assets` and no `groups`.
+   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, and
+   * the items of each `component-list` field, by field ID. An `asset-list` entry and an `image-list` entry have `assets`
+   * and no `groups`. A `component-list` entry has `items` only.
    */
   targetFields?: Readonly<
     Record<
       Id,
-      { groups?: readonly ComponentOptionGroup[]; reference?: ReferenceState; assets?: readonly AssetOption[] }
+      {
+        groups?: readonly ComponentOptionGroup[]
+        reference?: ReferenceState
+        assets?: readonly AssetOption[]
+        items?: readonly ComponentListItem[]
+      }
     >
   >
 }
@@ -117,9 +125,13 @@ export interface EntityInspectorProps {
    */
   bytesUrl?: (hash: string) => string
   /**
-   * With a value, the inspector shows an asset: the header, and `Asset enabled`.
+   * With a value, the inspector shows an asset: the header, the pixel view, and `Asset enabled`.
    */
   asset?: AssetHeaderProps
+  /**
+   * With a value, the inspector shows the button `Edit image` below the header of the asset.
+   */
+  onEditImage?: () => void
   /**
    * The live values of each component, by component ID. With a value, the inspector is in the run mode.
    */
@@ -323,6 +335,7 @@ export const EntityInspector = ({
   onOpenType,
   bytesUrl,
   asset,
+  onEditImage,
   live,
   run,
   onKeepLive,
@@ -372,6 +385,12 @@ export const EntityInspector = ({
       </div>
       {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
+      {asset && onEditImage && (
+        <div className='px-4 py-1'>
+          <Button onClick={onEditImage}>Edit image</Button>
+        </div>
+      )}
+      {asset && <PixelView hash={asset.hash} bytesUrl={asset.bytesUrl} entry={asset.entry} />}
       <EnabledBox
         name={asset ? 'Asset enabled' : 'Entity enabled'}
         checked={entity.enabled}
@@ -454,6 +473,7 @@ export const EntityInspector = ({
                 groups={targetFields?.[field.id]?.groups}
                 reference={targetFields?.[field.id]?.reference}
                 assets={targetFields?.[field.id]?.assets}
+                items={targetFields?.[field.id]?.items}
                 bytesUrl={bytesUrl}
                 onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
                 onListChange={onChange && ((change) => onChange(id, field.id, change))}

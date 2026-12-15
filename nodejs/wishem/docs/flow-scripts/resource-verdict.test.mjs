@@ -43,10 +43,10 @@ test('a CPU above the gate limit stops only the gate start', () => {
 
 test('the containers against uiRuns stop only the UI start', () => {
   const full = report({}, DEFAULT_LIMITS.caps.uiRuns)
-  assert.match(full[2], /^UI containers 3 of uiRuns 3: stop$/)
+  assert.match(full[2], /^UI containers 4 of uiRuns 4: stop$/)
   assert.equal(verdict(full, 'UI START'), 'no')
   assert.equal(verdict(full, 'GATE START'), 'yes')
-  assert.equal(verdict(report({}, 2), 'UI START'), 'yes')
+  assert.equal(verdict(report({}, 3), 'UI START'), 'yes')
 })
 
 test('a memory pressure at the limit stops only the agent start', () => {

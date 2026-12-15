@@ -1,6 +1,6 @@
 /**
  * Steps 4 to 6 of "The test guide" of the change 951-task-status: the mark `Out of date` after a restart.
- * Limits (see `tasks-support.ts`): the sum of the waits is 251 s; the timeout of the test is 300 s.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 254 s, with the changes of the tab; the timeout of the test is 300 s.
  */
 import {
   C,

@@ -145,6 +145,10 @@ export interface ChildProcessLauncherOptions {
    */
   startMs?: number
   /**
+   * The limit of the thaw of the earlier process in milliseconds, after a restart that fails. Default: `startMs`.
+   */
+  thawMs?: number
+  /**
    * The time between two pings in milliseconds. Default 1000.
    */
   pingMs?: number
@@ -794,13 +798,15 @@ const servingConstruct = (
     }
   }
 
+  const thawMs = options.thawMs ?? startMs
+
   /**
-   * Sends `thaw`, and kills a process that does not serve again in the start limit.
+   * Sends `thaw`, and kills a process that does not serve again in the thaw limit.
    */
   const thaw = async (): Promise<void> => {
     const timer = setTimeout(() => {
-      killFor(`The construct did not start again in ${secondsText(startMs)}.`)
-    }, startMs)
+      killFor(`The construct did not start again in ${secondsText(thawMs)}.`)
+    }, thawMs)
     try {
       const serving = waitFor(child, stopped, 'serving')
       send({ t: 'thaw' })

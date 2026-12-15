@@ -61,8 +61,8 @@ interface Options {
 
 const open = ({ generator, plain = {} }: Options) => {
   const scripts: LoadedScript[] = [
-    { name: 'Generator', componentType: GEN, props: { image: IMAGE, prompt: PROMPT }, handlers: generator },
-    { name: 'Plain', componentType: PLAIN, props: { title: TITLE }, handlers: plain },
+    { name: 'Generator', code: '', componentType: GEN, props: { image: IMAGE, prompt: PROMPT }, handlers: generator },
+    { name: 'Plain', code: '', componentType: PLAIN, props: { title: TITLE }, handlers: plain },
   ]
   const store = createStore({ model, byteIndex: 'bytes' })
   const [update, wrapped] = createUpdate({

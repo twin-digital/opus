@@ -10,7 +10,7 @@ import {
   storeInputs,
   validateModel,
 } from '@thrashplay/wishem-core'
-import type { Asset, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
+import type { Asset, ByteEntry, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable, groupPaths, OCTET_STREAM } from './asset-files.js'
@@ -347,6 +347,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         files: options.firstBytes?.files,
         map: options.firstBytes?.map,
         restores: options.firstBytes?.restores,
+        held: options.firstBytes?.held,
       })
     )
   // The content of `asset-files.json` that the storage subsystem last read or wrote. `null`: not read yet.
@@ -1439,11 +1440,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       const values = assetValues(current())
       const saves: AssetSave[] = []
-      // A value with no known path follows its hash. A value with a path follows only its own file.
-      const onFile = (value: AssetValue, file: string) => {
-        const own = table.pathOf(value.asset, value.component, value.field)
-        return own === undefined || own === file
-      }
+      // A value follows only the file that its entry names.
+      const onFile = (value: AssetValue, file: string) =>
+        table.pathOf(value.asset, value.component, value.field) === file
       let missing = false
       for (const name of names) {
         const file = `${ASSETS_FOLDER}/${name}`
@@ -1453,7 +1452,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         )
         const known = table.files.get(file)
         if (data === undefined) {
-          missing ||= known !== undefined && values.some((value) => value.hash === known)
+          missing ||= known !== undefined && values.some((value) => value.hash === known && onFile(value, file))
           continue
         }
         scanned.read.push(file)
@@ -1592,14 +1591,34 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const outcome = await files.submit(bytesInputs.add({ hash, ...entry }))
     return outcome.ok ? { ok: true, hash, entry } : { ok: false, reason: outcome.reason, problems: outcome.problems }
   }
+  const queued = <T>(job: () => Promise<T>): Promise<T> => {
+    const result = putting.then(job)
+    putting = result.catch(() => undefined)
+    return result
+  }
+  const ensureBytes = async (hash: string): Promise<ByteEntry | undefined> => {
+    if (hidden === undefined || byteIndex === undefined) {
+      throw new Error('the storage subsystem has no byte index')
+    }
+    const index = hub.read()[byteIndex] as ByteIndexPart
+    if (Object.hasOwn(index, hash)) {
+      return index[hash]
+    }
+    const data = await hidden.read(hash)
+    if (data === undefined) {
+      return undefined
+    }
+    const result = await putBytes(data)
+    if (!result.ok) {
+      throw new Error(`the byte index refused the entry of ${hash}: ${result.reason}`)
+    }
+    return result.entry
+  }
   const stored: StoredBytes | undefined =
     hidden === undefined ? undefined : (
       {
-        put: (data, putOptions) => {
-          const result = putting.then(() => putBytes(data, putOptions))
-          putting = result.catch(() => undefined)
-          return result
-        },
+        put: (data, putOptions) => queued(() => putBytes(data, putOptions)),
+        ensure: (hash) => queued(() => ensureBytes(hash)),
         read: (hash) => hidden.read(hash),
         fileOf: (asset, component, field) => table?.pathOf(asset, component, field),
       }

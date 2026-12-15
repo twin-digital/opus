@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 test.setTimeout(120_000)
 const WAIT_MS = 20_000
@@ -237,15 +238,7 @@ test('step 2: the layout survives a reload', async ({ page }) => {
     const widthHandle = handle(page, 'Panel width')
     await drag(page, widthHandle, 'x', 500 - (await valueOf(widthHandle)))
     await expect.poll(() => valueOf(widthHandle)).toBe(500)
-    // The server `--stage-fit` has no Packages panel.
-    for (const name of ['Settings']) {
-      const fold = page.getByRole('button', { name: `Fold ${name}`, exact: true })
-      const body = fold.getAttribute('aria-controls')
-      await fold.click()
-      await expect(page.getByRole('button', { name: `Open ${name}`, exact: true })).toBeVisible()
-      // The body of the folded panel is not visible.
-      await expect(page.locator(`[id="${String(await body)}"]`)).toBeHidden()
-    }
+    await selectTab(page, 'Packages')
     await larger(page).click()
     await expect(larger(page)).toHaveAttribute('aria-pressed', 'true')
     await dockButton(page, 'Fold dock').click()
@@ -260,7 +253,7 @@ test('step 2: the layout survives a reload', async ({ page }) => {
     await larger(page).click()
     await expect(larger(page)).toHaveAttribute('aria-pressed', 'false')
     await expect.poll(async () => (await boxOf(left(page))).width).toBeCloseTo(500, 0)
-    await expect(page.getByRole('button', { name: 'Open Settings', exact: true })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Packages', exact: true })).toHaveAttribute('aria-selected', 'true')
   })
 })
 
@@ -357,8 +350,6 @@ for (const { width, height } of SIZES) {
                   version: 1,
                   dockFolded: folded,
                   largerStage: false,
-                  packagesFolded: false,
-                  settingsFolded: false,
                 }),
               )
             },

@@ -23,6 +23,7 @@ export const MOOD_FIELD = 'fld_4d24387b-1a01-4f83-83c2-07e930327be8'
 export const USAGE = [
   'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
   '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]',
+  '       wishem export --build <folder> --out <file.zip> [--replace]',
   '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]',
 ]
 

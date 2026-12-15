@@ -16,14 +16,6 @@ const refused = [
   ['/usr/bin/pkill x', 'kill'],
   ['sudo pkill -f "sleep 55"', 'kill'],
   ['cat <<EOF\nx\nEOF\npkill y', 'kill'],
-  // R-009
-  ['GH_ORG=twin-digital gh pr view 12 --json state', 'R-009'],
-  ['gh -R twin-digital/opus issue view 3', 'R-009'],
-  ['gh --repo twin-digital/opus pr checks 5', 'R-009'],
-  ['gh pr checks 5', 'R-009'],
-  ['GH_ORG=twin-digital gh pr checks 5', 'R-009'],
-  ['gh issue view 5', 'R-009'],
-  ['/usr/bin/gh pr view 1', 'R-009'],
   // R-001
   ['curl -fsSLO https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-x64.tar.xz', 'R-001'],
   ['nvm install 24', 'R-001'],
@@ -68,8 +60,6 @@ const refused = [
   ['node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm test; pnpm lint', 'R-004'],
   ['node nodejs/wishem/docs/flow-scripts/heavy.mjs sh -c "nvm install 24"', 'R-001'],
   ['node nodejs/wishem/docs/flow-scripts/heavy.mjs pkill x', 'kill'],
-  ['gh --repo=twin-digital/opus pr view 1', 'R-009'],
-  ['gh -Rtwin-digital/opus issue view 1', 'R-009'],
   ['node --import x --test a.mjs', 'R-004'],
   ['node -r x --test a.mjs', 'R-004'],
   ['pnpm exec tsc --noEmit --version x', 'R-004'],
@@ -81,6 +71,14 @@ const permitted = [
   'gh api repos/twin-digital/opus/pulls/12',
   'gh pr create --title x',
   'gh issue list',
+  'GH_ORG=twin-digital gh pr view 12 --json state',
+  'gh -R twin-digital/opus issue view 3 --json title',
+  'gh --repo twin-digital/opus pr checks 5',
+  'GH_ORG=twin-digital gh pr checks 5',
+  'gh issue view 5',
+  '/usr/bin/gh pr view 1',
+  'gh --repo=twin-digital/opus pr view 1',
+  'gh -Rtwin-digital/opus issue view 1',
   'git status',
   'pnpm install',
   'pnpm sync',
@@ -128,10 +126,6 @@ describe('verdict', () => {
       'pkill and killall are forbidden: stop a process by its PID with kill <pid> (pkill -f sleep 55)',
     )
     assert.equal(
-      verdict('GH_ORG=x gh pr view 1').reason,
-      'R-009: use the REST API (gh api repos/twin-digital/opus/...), not gh pr view, gh pr checks, or gh issue view (gh pr view 1)',
-    )
-    assert.equal(
       verdict('nvm install 24').reason,
       'R-001: use the default node (Node.js 26); do not download or select another Node.js (nvm install 24)',
     )
@@ -166,15 +160,23 @@ describe('the hook process', () => {
 
   it('denies a forbidden command of a subagent and adds one fault row', () => {
     const dir = fresh()
-    const result = call(dir, input('gh issue view 5'))
+    const result = call(dir, input('nvm install 24'))
     assert.equal(result.code, 0)
     const { hookSpecificOutput } = JSON.parse(result.out)
     assert.equal(hookSpecificOutput.hookEventName, 'PreToolUse')
     assert.equal(hookSpecificOutput.permissionDecision, 'deny')
-    assert.match(hookSpecificOutput.permissionDecisionReason, /^bash-hook: command refused: R-009: /)
+    assert.match(hookSpecificOutput.permissionDecisionReason, /^bash-hook: command refused: R-001: /)
     const [row, ...more] = rows(dir)
     assert.equal(more.length, 0)
-    assert.match(row, /,bash-hook,usage,"R-009: use the REST API/)
+    assert.match(row, /,bash-hook,usage,"R-001: use the default node/)
+  })
+
+  it('permits gh pr view, gh pr checks, and gh issue view of a subagent', () => {
+    const dir = fresh()
+    for (const command of ['gh pr view 1 --json state', 'gh pr checks 1', 'gh issue view 1 --json title']) {
+      assert.deepEqual(call(dir, input(command)), { code: 0, out: '', err: '' })
+    }
+    assert.equal(rows(dir).length, 0)
   })
 
   it('adds one row for each refusal', () => {

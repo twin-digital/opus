@@ -35,7 +35,7 @@ This is the path of a first game. Each step has its own section.
 3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
 4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and tells how to make one.
 5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
-6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
+6. Build the game: select `Build` in the menu `Project` of the app bar, or run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
 7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
 
 The commands, in order. The command `wishem workbench` keeps running:
@@ -153,17 +153,26 @@ wishem: /home/ana/games is not a Wishem project: workbench/model does not exist.
 
 ## The panels of the workbench
 
-The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
+The agent writes the panels of the workbench as views in `workbench/views/react/` of your project. The page draws these views together with the built-in views of the installed workbench. Each tool of the workbench has its own tab. The app bar is in one line above the main area, with no tab. A view for the component type of `AppBar` replaces the built-in app bar. A rewind restores these views. `wishem workbench` makes the folder when a project of an earlier version has none. The installed workbench gets no write.
 
 ## The layout of the page
 
-The page has these handles and buttons. The workbench keeps each setting in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
+The app bar is above the main area. The left column has tabs, and the run area is beside it. In a window that is narrower than 1200 pixels, the run area is above the tabs.
+
+- The tab `Game` holds the product panel and the component type panel.
+- Each tool of the workbench has one tab. A new tool selects its tab.
+- Each open image asset has a tab, after the tabs of the tools (see "The image tab").
+- The tab `Packages` holds the panel `Packages`, and the tab `Settings` holds the panel `Settings`.
+- When the tabs do not fit, the button `More` lists the other tools.
+
+A change of tab keeps what you selected and what you typed in each tab.
+
+The page has these handles and buttons. The workbench keeps each setting and the selected tab in your browser (the key `wishem.workbench.layout`), so a reload keeps the layout.
 
 - `Fold dock` folds the dock to one line with the tabs `Wishes` and `Problems`. The panels stay mounted, so the text of the prompt box stays. `Open dock` or a click on a tab opens the dock again.
 - `Dock height` is the handle above the dock. Drag it, or press the arrow keys (16 pixels, 64 with Shift), Home, or End. Enter or a double click removes the set height.
 - `Panel width` is the handle between the left column and the run area. It works in the same way. It shows only in a window that is at least 1200 pixels wide.
 - `Larger stage` hides the left column, so that the run area takes the width of the main area. Press it again to show the column. It shows only in a window that is at least 1200 pixels wide.
-- `Fold Packages` and `Fold Settings` fold these panels to their header.
 
 ## What the agent checks
 
@@ -180,6 +189,25 @@ A wish gives one of these problems in its entry. The changes that the wish made 
 - Usage limit: `The Claude command reached a usage limit. Send the wish again after the limit resets at <time>.` When the command gives no time, the text is `The Claude command reached a usage limit. Send the wish again when the limit resets.` When no credits are left, the text is `The Claude command has no credits left. Add credits, and send the wish again.`
 
 The isolation of the agent has limits. The options `--restricted` and `--disable-slash-commands` stop the settings files of the user, of a project, and of a local source, and stop skills and commands. No option of the Claude command stops these, so they can still load: the `CLAUDE.md` and rules files of your home folder, the automatic memory, the managed settings, and the plugins. A process that the agent starts in its own session leaves the process group, and a stop of the workbench does not reach it. The agent has no built-in tool, so it starts no such process itself.
+
+## What the agent can read
+
+The agent reads each text file of your project that git does not ignore. It reads a file that you name in a wish, for example a data file. It also reads a file that you edit by hand. The agent only reads. It writes no file of the project with these tools.
+
+The Claude command sends the text that the agent reads to Anthropic over HTTPS.
+
+The agent does not read these files:
+
+- a file that git ignores
+- a file with a secret name, for example `.env` or a key file
+- the secret store file
+- a file outside the project folder, and a link that leads out of it
+
+To keep a file from the agent, do one of these:
+
+- Add the file to `.gitignore`.
+- Give the file a secret name.
+- Keep the value in the secret store.
 
 ## What you see
 
@@ -233,7 +261,7 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
-The bar `Changes` is below the views and above the panels. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
+The bar `Changes` is below the app bar line and above the tabs. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
 
 ## A problem in a model file
 
@@ -305,7 +333,11 @@ Select `Model` before step 1 to choose which model gets the type: the product or
 You add PNG, JPEG, and WebP files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
-- Press `Import images` in the assets section and select the files.
+- Open the menu `Add image` in the assets section, select `Add image from file...`, and select the files.
+
+To make an image with no file, open the menu `Add image` and select `New image asset...`. A dialog opens with the field `Name` and the fields `Width` and `Height` in pixels. Each field is optional. Give the two size fields together, each from 1 to 1024. With no size, the picture has 32 by 32 pixels. Press `Create`. The workbench makes the asset with a pipeline that has no stage, so its picture is magenta, and opens its image tab. Press `Cancel` or Escape to close the dialog with no asset.
+
+To make an image from a prompt, open the menu `Add image` and select `Generate image...`. The workbench makes the asset with a pipeline that has one `Generate` stage, opens its image tab, and selects the row `Generate`. No dialog opens. Set the values in the panel (see "Generate pictures").
 
 An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
@@ -317,11 +349,13 @@ When the `bytes` fields of your product do not accept the media type of a file, 
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
-Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset.
+Select an asset in the assets section to see and change it. The inspector shows its picture, its media type, its size, and its number of uses, and the fields of its components. Clear `Asset enabled` to disable the asset. For an image of your product, the button `Edit image` below the header opens the image tab of the asset. A double click on the asset in the assets section does the same.
+
+The pixel view below the header draws each pixel of the picture, with numbers for the columns and the rows. The numbers start at 0. They are the same as `x` and `y`. When the pixels show large, each column and row has a number. When they show small, only each 4th or 8th one has a number, and also the first and the last one. A 4th or 8th one that is too near the last one has no number. The pixel view shows images up to 64 × 64 pixels.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
-Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.<extension>` in your product model folder. The extension is `png`, `jpg`, or `webp`, as the bytes give it. The name comes from the name of the file. If an asset file already holds the same bytes, the import still writes a new file for the new asset. If another file has the name, the new file gets `-2`, `-3`, and so on, before the extension.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires. The list shows the last 8 items. With more than 8 items, a line above the list shows a count text such as `8 of 20 shown` and the button `Show all 20`. Press the button to see each item. Then press `Show the last 8` to see the last 8 items again.
 
@@ -341,6 +375,104 @@ Limits:
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset.
 - The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
+
+### The pipeline of an image
+
+Each image of your product has a **pipeline**, which the workbench makes and keeps. An image that you import, an image that the agent adds, and an image asset that a hand edit of `state.json` adds each get a pipeline. A pipeline has a list of **stages** in order, and each stage gives pictures to the stage after it. The stage type `File` gives the picture of a file. The stage type `Asset` gives the picture of a different image asset. The stage type `Generate` asks the image service for pictures (see "Generate pictures"). The last part of a pipeline is the **pipeline component**. It takes a picture from the last stage, and puts the **active picture** into your product. A build holds only the active picture.
+
+The size of an image is a setting of its pipeline. The workbench writes it into the fields `width` and `height` of the image component, The workbench does not read these two fields. When you change them by hand, the next run of the pipeline component writes the size of the pipeline into them again. A new project has the two fields in the type `Image`. With a size, the pipeline crops a larger picture and pads a smaller picture with transparent pixels, each about its centre. It does not scale a picture. With no size, the picture keeps its size. With no picture from a stage, the pipeline gives a blank picture, which is magenta when you give no other color. A product whose image type has no field `width` and `height` has no pipelines.
+
+You change a pipeline in the image tab of the asset (see "The image tab"), or you ask the agent. The agent can add a stage, change its settings, move it, turn it off, and remove it. It can set the size, the blank color, and the picture that the pipeline takes. It can run a stage, stop it, select the pictures that it gives, and keep its output.
+
+A stage that is out of date runs by itself when it costs no money. A stage is out of date after a change of its settings, of its input, or of the code of its stage type. A stage **costs money** when its script declares a secret. Such a stage never runs by itself. You start it with its run button in the image tab. Before the agent runs it, the turn of the wish shows the request `Run <stage> of <file>?` with the text `This stage costs money.` and the price, when the stage type gives one. Select `Allow` or `Deny`. The request expires after 10 minutes with no answer. An approval applies only to the run of its question. When the stage changes while the request waits, the agent asks again.
+
+When you save a new picture over an asset file, the workbench does one of two things. A pipeline with exactly one stage, of the type `File`, takes your picture, and the result is your picture, cropped or padded to the size. Each other pipeline writes its own result over your file again, and the terminal shows `wishem: the picture of <file> was changed outside its pipeline, and the result of the pipeline is written again`.
+
+A pipeline needs a product and workbench scripts. A start with no script of the workbench runs no pipeline.
+
+### The image tab
+
+The image tab shows one image asset and its pipeline. Press `Edit image` or double click the asset to open the tab. The tab has the name of the asset. Press `Close <name>` beside the tab, or press `Delete` on the tab, to close it. A tab also closes when its asset leaves the product. A reload of the page keeps the open image tabs and the selected stage of each tab.
+
+The head of the tab shows the picture, the name, the short ID, the media type, the size, and the number of uses. Press `Enlarged view` to see each pixel.
+
+The list `Stages` shows each stage in its order, then the row `Result`. A row shows the name of the stage, its type, the number of its pictures, and a badge: `Working`, `Failed`, `Out of date`, or `Off`. Use the arrow keys or click a row to select it. The panel of the selected row is beside the list. In a narrow column, the panel is below the list.
+
+- `Add step` adds a stage as the last stage.
+- The check box `<name> on` turns a stage on and off.
+- `Move <name> up` and `Move <name> down` move a stage.
+- `Remove <name>` removes a stage.
+
+The row `Result` has none of these controls.
+
+#### The panel of a stage
+
+The panel shows these parts:
+
+- The field `Name`, the type of the stage, and `costs money` for a stage that costs money.
+- The run controls. `Stop` ends a run that works. The run button shows for a stage that costs money, after a run that failed or stopped, and for a stage with a problem. The button of a stage that costs money has the name of its action, and the price when the stage type gives one, for example `Generate · about $0.02`.
+- The button `Keep the output`, for a stage that costs money, is out of date, and has an output. It keeps the pictures of the stage and runs nothing. The stage is then not out of date.
+- The view of the stage type. A stage type with no view shows one row for each setting. Below a view, the panel shows one row for each setting that the view does not map in the `props` of its sidecar. A reference setting has no row. The stage type `File` shows the picture of its file and the button `Choose a file...`, which takes a PNG, JPEG, or WebP file.
+- The pictures of all runs, the newest first. The check box `In the output` puts a picture in the output of the stage.
+
+A view of a stage type can start a run that costs money only from a click.
+
+#### The row Result
+
+The panel of the row `Result` shows these parts:
+
+- The fields `Width` and `Height` in pixels, from 1 to 1024. Press Enter to set the size. Clear the two fields to remove the size.
+- The field `Blank color`, in the form `#rrggbb`. It is the color of the picture when no stage gives a picture.
+- `Input`: each picture of the last stage. The text `Result` marks the picture that the pipeline takes. Press `Use` to take a different picture.
+- The pictures of the result.
+
+### Earlier states and pictures
+
+The workbench keeps the earlier states of each image asset. A state holds the active picture, the size, the stages, and their settings. Each change of the pipeline that settles adds a state. The history keeps at most 50 states for each asset. The oldest state goes first.
+
+The history is local. It is the file `.wishem/pipeline-history.json` of the model folder of the workbench, and git does not hold `.wishem/`. A copy of your project from git has no earlier state. The garbage collect on a copy can remove a picture that a state of a different computer names.
+
+The section `Earlier states` is in the image tab. It shows each state, newest first, with a thumbnail of its active picture, its time, and what it changes, for example `Flip turned off`. Press `Restore` to give the pipeline the stages, the settings, the size, and the picture of a state. A restore runs nothing. A state shows `Bytes missing` when its picture files are gone, and its `Restore` is disabled. A restore is several inputs, and `Undo last change` undoes them one at a time (see "Undo"). The stage of a type whose code changed after the state can run again after the restore. A stage that costs money shows `Out of date` and never runs by itself.
+
+A picture of a run that you select as the output has the badge `Picked`. Each picture has a menu:
+
+- `Make its own asset` makes a new image asset of the picture. The new asset has a pipeline with one `File` stage.
+- `Remove` removes the picture from the runs of its stage. A dialog asks you first. `Remove` is disabled for a picture of the output and for a picture that a reference holds. A picked picture, and a picture of an earlier state, need a second confirm in the dialog. `Undo last change` brings a removed picture back.
+
+`Collect garbage...` in the section `Earlier states` removes the pictures that nothing needs in this image. `Collect garbage of all images...` in the menu `Add image` does the same for each image asset. A dialog shows the number of pictures first, and nothing changes until you confirm. The garbage collect keeps a picture that is in the input or the output of a stage or of the pipeline component, that is picked, that a reference holds, that a state of the history holds, or that a kept picture names in its note `from`. `Undo last change` undoes the garbage collect.
+
+The agent has the tools `listPipelineStates`, `restorePipelineState`, `removePictures`, `collectGarbage`, and `promotePicture` for the same actions.
+
+### Generate pictures
+
+A `Generate` stage asks the image service PixelLab for pictures. It costs money, so it never runs by itself. It needs the key `pixellab`. With no key, the panel shows `Generate needs the key pixellab. Add it in Settings.`, and the run button is disabled (see "Secrets").
+
+The view of the stage has these fields: `Prompt`, `Width` and `Height` (each from 32 to 400 and a multiple of 4; with no value, 64), `Number of pictures` (from 1 to 8), and `Transparent background`. Below the view, the panel has the row `service`, the address of the service. With no value, the stage uses the PixelLab service. The line below the fields shows the price, for example `About $0.08 for 1 picture`. For an empty prompt it shows `Write a prompt.`. For a size with no known price it shows `The price is not known.`. The price is an estimate. The head of the image tab shows `Cost`, the sum of the real prices of the stage runs. The assets section shows `Cost of all images`.
+
+Press `Generate` to start a run. The stage shows `Picture <k> of <count>` with the seconds, and `Stop` ends the run. Each picture has a label such as `Generate 1.2` and shows what made it: the prompt, the references, the pictures of a refine, and the price. `Generate more` adds a new batch to the output and keeps the earlier pictures. A run that fails or stops after some pictures keeps them and shows a problem, for example `2 of 4 pictures were made: The task was stopped.`.
+
+A **reference** is a picture that guides the new pictures. The control `References` has the menu `Add a reference`, with `An image asset...` and `A picture of this asset...`. A stage has at most 4 references. Each reference has a name, which you can change.
+
+- A reference to an image asset follows the picture of that asset. When the picture of that asset changes, the stage is out of date and shows the new picture of the reference. A reference cannot make a loop of assets.
+- A reference to a picture of this asset stays fixed.
+
+To refine, select one or more pictures with `Refine from <label>`, write `Instructions`, and press `Refine`. The new pictures show `from <label>` and are results of the stage.
+
+The stage type `Asset` has one setting, a reference to an image asset. Its output is the picture of that asset, so the pipeline of one image can use the result of another image. Add it with `Add step`, and set the reference with `Add a reference`.
+
+The agent can set the references of a stage with the tool `setReferences`. Before it runs a `Generate` stage, it asks you, with the price (see "The pipeline of an image").
+
+### Your own stage types
+
+A wish for a step, a filter, or a stage of an image makes a **stage type** of your project, for example `Make a stage that flips the picture left to right`. The agent adds a component type to the workbench, and writes its script in `workbench/scripts/`. It can also write a view in `workbench/views/react/`, which the panel of a stage of the type shows. `Add step` lists the new stage type at once. You do not start the workbench again. Add the stage there, or ask the agent to add it.
+
+A stage type of your project runs as each other stage does. When its script declares a secret, its stages cost money, and you start each run.
+
+The stage types that come with Wishem cannot be changed. When you want a different behaviour of one, ask the agent for your own copy, for example `Make my own copy of the File stage that ...`. The agent makes a **derived stage type**: a copy of the component type, the script, and the view under a new name in your project. A change of the copy does not change the original, and a later version of Wishem does not change your copy. `Pipeline` is not a stage type, so it cannot be copied.
+
+The agent does not remove the component type of a stage type that a pipeline uses. It names the images, and you remove their stages first. But the agent can remove the script of such a stage type. When the script of a stage type is gone, a pipeline that uses it shows the problem `The stage <name> has no stage type. Its script is gone.` The pipeline skips that stage.
+
+An undo is a rewind (see "Undo"). The undo of the wish that made a stage type also removes each later change, for example the stages of that type that you added after the wish. The undo check lists each later change before it goes.
 
 ## Where each part of your product goes
 
@@ -539,7 +671,7 @@ A script declares the secrets that it needs in the key `secrets` of its sidecar,
 
 ### The panel Settings
 
-The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+The panel `Settings` is in the tab `Settings`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
 
 - `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
 - `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
@@ -607,7 +739,7 @@ An import of a package of the other side fails with `Cannot find package '<name>
 
 ### The panel Packages
 
-The page shows the panel `Packages` after the product panel. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
+The panel `Packages` is in the tab `Packages`. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
 
 To add a package, type the name and the range in the form, select the side, and press `Add package`. The first range is `latest`, and the first side is `Product`. The page shows a problem of the name or the range under its field and sends nothing. The workbench changes the `package.json` of the side and installs the packages. The panel needs no approval. The badge in the header shows `Installing`, and then `Installed`. An add that the workbench refuses shows `Not added.` and the reason, and the form keeps its values.
 
@@ -945,6 +1077,25 @@ The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, a
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 
+### Build from the page
+
+The app bar of the workbench of a project shows the name of the project folder after the title, for example `wishem. / my-game`. The menu button `Project` is at the end of the bar, before `Reset title`. The menu has the item `Build`.
+
+1. Select `Project`, then `Build`.
+2. While the build runs, the bar shows `Building`, and `Build` is disabled. The stage keeps running.
+3. At the end, a line under the bar shows `Built: build/my-game`.
+
+The build writes the same files as the command above, with `--name my-game --out build/my-game --replace`, in the project folder: the folder `build/my-game` and the archive `build/my-game.tar.gz`. A second build replaces the first build with the same checks as `--replace` (see "Build again"). A folder `build/my-game` that is not a Wishem build stops the build, and the folder does not change.
+
+When the build fails, an alert under the bar shows `The build failed.` and the lines of the failure. They are the lines that the command prints, with the project folder removed. Example:
+
+```
+The build failed.
+wishem: the product scripts product/scripts cannot be loaded: boom
+```
+
+The next build hides the line of the last result. A workbench that stops during a build shows `wishem: the workbench stopped during the build. Build again.` after the next start.
+
 ### Build again
 
 A second build to the same `--out` stops when `build/my-game` is not empty or `build/my-game.tar.gz` exists. The command changes no file, prints `wishem: <path> exists. Add --replace to replace an earlier build, or select another --out.`, and ends with exit code 1.
@@ -988,7 +1139,7 @@ Open the address after `page at` in a web browser. Press Ctrl+C to stop the buil
 
 A build with a page waits for the player. The time does not run, and the terminal shows the line `wishem: the game waits for Start on the page`. The page shows the first picture of the game and a button `Start`. Press `Start`, or press Enter or Space. The button has the focus when the page opens. The cover goes away, and the game runs. The game gets no key and no click until it runs.
 
-If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
+If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. In the game window of a Windows export, the text is `The game stopped because a script failed. See the log: <path of game.log>`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
 
 A build with no page, and a run with `--godot`, start at once when you do not give `--paused`. They print no start line.
 
@@ -1026,6 +1177,56 @@ wishem: archive at /home/ana/games/my-game/build/my-game-godot.tar.gz
 ```
 
 The first Godot build makes a Docker image, so it takes more time. If Docker does not run, the command stops with a message and writes no pack.
+
+## Export to Windows
+
+A Windows export is one zip file that a player extracts and starts on Windows 10 or 11 (64-bit). The player needs no Node.js and no other installation. The export needs a build with a page, so give `--product-views` to the build. A build with only Godot views cannot be exported.
+
+### Export from the page
+
+1. Select `Project`, then `Export to Windows`.
+2. While the export runs, the bar shows `Exporting` and the step: `Building the game`, `Getting Electron`, or `Writing the zip`. `Export to Windows` is disabled. The stage keeps running.
+3. At the end, a line under the bar shows `Exported: build/my-game-windows.zip`. Select `Download` to save the file.
+
+The export builds your product again in a temporary folder, so it does not change `build/my-game`. It replaces an earlier `build/my-game-windows.zip`. When the export fails, an alert under the bar shows `The export failed.` and the lines of the failure, and the earlier zip stays.
+
+### Export from the terminal
+
+Build the product, then export the build. Run the two commands in the project:
+
+```bash
+wishem build --product product/model --product-scripts ./product/scripts \
+  --product-views product/views/react --name my-game --out build/my-game --replace
+wishem export --build build/my-game --out build/my-game-windows.zip
+```
+
+The last lines are:
+
+```
+wishem: getting Electron 45.7.0
+wishem: writing the zip
+wishem: Windows export at build/my-game-windows.zip
+```
+
+The path `--out` must end with `.zip`. A second export to the same file stops with `wishem: build/my-game-windows.zip exists; use --replace`. Add `--replace` to replace the file.
+
+The name of the game is the `--name` of the build. The export stops when Windows cannot use the name as a file name.
+
+### The first download
+
+The export puts your build into a copy of Electron 45.7.0 for Windows. The first export downloads Electron from GitHub, about 159 MB. The download stays in a cache of your user, and the next export uses it: `$XDG_CACHE_HOME/wishem/electron` or `~/.cache/wishem/electron` on Linux and macOS, and `%LOCALAPPDATA%\wishem\electron` on Windows. To use a different folder, set `WISHEM_ELECTRON_CACHE` to an absolute path. The zip of your game is about 162 MB.
+
+### Give the game to a player
+
+1. Send the zip to the player.
+2. The player extracts the whole zip, then starts `my-game.exe` in the folder `my-game`.
+3. The application has no signature, so Windows SmartScreen can show "Windows protected your PC". The player selects "More info", then "Run anyway".
+
+One window with the name of the game opens. A second start brings that window to the front. A close of the window stops the game.
+
+When the game does not start, or stops because of a fault, the player sends you the file `game.log`. It is at `%APPDATA%\my-game\logs\game.log`, and each start replaces it. The page of a game with a failed script also shows the path of the file.
+
+The zip holds no secret. A task of your game that declares a secret reads it from the secret store of the player: `%APPDATA%\wishem\secrets.json` (see "Secrets"). The game has no panel to set a secret.
 
 ## Install a new version
 

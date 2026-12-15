@@ -114,6 +114,7 @@ const open = (options: Options = {}) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { image: IMAGE, prompt: PROMPT },
       handlers: {
@@ -543,6 +544,7 @@ describe('the path of a task result', () => {
     const scripts: LoadedScript[] = [
       {
         name: 'Stage',
+        code: '',
         componentType: STAGE,
         props: { round: S_ROUND, seen: S_SEEN, next: S_NEXT },
         handlers: {

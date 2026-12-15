@@ -144,45 +144,14 @@ jobs:
         env:
           RESULT: ${{ needs.check-part.result }}
 
-  # Screenshot and accessibility tests. browser-server.ts starts the pinned Playwright image with
-  # Docker, as on a development computer. Each part runs on its own runner. The job `ui-tests` gives the result.
-  ui-part:
-    name: ui-part (${{ matrix.part }})
+  # The UI spec files that the change adds or edits (`ui-run.mjs`). The workflow `ui-sweep.yaml` runs the full suite.
+  ui-select:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 30
-    strategy:
-      # A failed part does not cancel the other parts.
-      fail-fast: false
-      matrix:
-        include:
-          # The style guide project of workbench-app. It uses no e2e server.
-          - part: style-guide
-            args: --filter=@thrashplay/wishem-workbench-app -- --project=style-guide
-          # The other tests of workbench-app, in two parts of about the same time. Each project is in one part.
-          - part: workbench-a
-            args: >-
-              --filter=@thrashplay/wishem-workbench-app --
-              --project=tasks --project=task-wish --project=names --project=import-types
-              --project=stage-restart --project=asset-select --project=run --project=live-values
-              --project=scripts --project=reload --project=reload-faults --project=script-waits
-              --project=code --project=order --project=structure --project=workbench
-              --project=project-views --project=view-problems --project=project-views-files
-              --project=input-map-gamepad --project=list-filter
-          - part: workbench-b
-            args: >-
-              --filter=@thrashplay/wishem-workbench-app --
-              --project=workbench-scripts --project=stage-send --project=product --project=list
-              --project=refs --project=refs-write --project=refs-play --project=refs-fault
-              --project=bytes --project=import --project=agent-ring --project=write-tools
-              --project=wish-box --project=stage-fit --project=type-edit --project=input-map
-              --project=run-keys --project=stage-keys --project=problems --project=type-panel
-              --project=asset-list --project=image-list --project=packages --project=session-errors
-              --project=secrets --project=agent-packages
-          # Each other package.
-          - part: other
-            args: --filter=!@thrashplay/wishem-workbench-app
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.select.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,6 +167,32 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FALLBACK_BASE: ${{ github.event.before }}
 
+      - id: select
+        run: node nodejs/wishem/docs/flow-scripts/ui-run.mjs matrix --base "$TURBO_SCM_BASE"
+
+  # Screenshot and accessibility tests. browser-server.ts starts the pinned Playwright image with
+  # Docker, as on a development computer. Each part runs on its own runner. The job `ui-tests` gives the result.
+  ui-part:
+    name: ui-part (${{ matrix.id }})
+    needs: ui-select
+    if: ${{ needs.ui-select.outputs.parts != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    strategy:
+      # A failed part does not cancel the other parts.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.ui-select.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup
+
       # Each part restores the cache that the part lint of check-part saves. A UI part saves no cache.
       - name: Restore the turbo cache
         id: turbo-cache
@@ -211,34 +206,36 @@ jobs:
       - name: Pull the Playwright image
         run: node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs
 
-      # The shell splits PART_ARGS into words and keeps each backslash.
-      - run: pnpm exec turbo run test:ui --affected --continue $PART_ARGS
+      # The shell splits FILES into words.
+      - run: node nodejs/wishem/docs/flow-scripts/ui-run.mjs run "$PACKAGE" $FILES
         env:
-          PART_ARGS: ${{ matrix.args }}
+          PACKAGE: ${{ matrix.package }}
+          FILES: ${{ matrix.files }}
 
       # A cancelled part also keeps its report.
       - name: Upload the Playwright report
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.part }}
+          name: playwright-report-${{ matrix.id }}
           path: |
             nodejs/*/*/playwright-report/
             nodejs/*/*/test-results/
           if-no-files-found: ignore
 
-  # The check that the ruleset of `main` requires. It passes only when each part passed.
+  # The check that the ruleset of `main` requires. It passes when each part passed, or when no spec is selected.
   # `always()` is necessary: a job that is skipped counts as a check that passed.
   ui-tests:
-    needs: ui-part
+    needs: [ui-select, ui-part]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
     timeout-minutes: 5
     steps:
       - name: Check the result of the parts
-        run: test "$RESULT" = success
+        run: test "$SELECT" = success && { test "$RESULT" = success || test "$RESULT" = skipped; }
         env:
+          SELECT: ${{ needs.ui-select.result }}
           RESULT: ${{ needs.ui-part.result }}
 
   # Release and deploy run as part of this workflow, on pushes to main only. Keeping them here

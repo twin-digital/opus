@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "rewriteRelativeImportExtensions": true,
+    "types": [],
+    "jsx": "react-jsx",
+    "lib": ["DOM", "DOM.Iterable", "ESNext"]
+  }
+}

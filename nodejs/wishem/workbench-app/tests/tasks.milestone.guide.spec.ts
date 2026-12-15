@@ -2,7 +2,8 @@
  * Steps 1 to 5 of "The test guide" of the change 1268-task-cycle-views: the key, the chain of two tasks, a stop, a
  * refused request, and a restart. The service holds its answer in steps 2 and 3.
  * Limits (see `tasks-support.ts`): 2 starts, 2 pages of 2 waits, 10 status waits, 2 held requests, 2 facts, 1 stop,
- * and 1 service are 315 s. The clicks, fills, and immediate checks add at most 129 s. The timeout is 480 s.
+ * and 1 service are 315 s. The clicks, fills, and immediate checks add at most 129 s, and the changes of the tab add at
+ * most 90 s. The timeout is 600 s.
  */
 import type { Page } from '@playwright/test'
 import { FAKE_PNG, FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
@@ -20,8 +21,9 @@ import {
   quickExpect,
   test,
 } from './tasks-support.js'
+import { selectTab } from './select-tab.js'
 
-const MILESTONE_TEST_MS = 480_000
+const MILESTONE_TEST_MS = 600_000
 const KEY = 'fake-key-5f2c'
 
 test.use({ actionTimeout: QUICK_MS })
@@ -31,6 +33,8 @@ const secretsRow = (page: Page) => typePanel(page).locator('dt', { hasText: 'Sec
 const typeHeader = (page: Page) => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
 
 const openTypePanel = async (page: Page) => {
+  // The type panel is in the tab `Game`.
+  await selectTab(page, 'Game', QUICK_MS)
   await inspect(page, 'Workbench (tools)', 'Generator')
   await page.locator('[data-type-button]').first().click()
 }
@@ -54,6 +58,7 @@ test('steps 1 to 5: the key, the chain, a stop, a refused request, and a restart
   await expect(secretsRow(page)).toContainText('Stored')
   await quickExpect(typeHeader(page)).not.toContainText('Needs a key')
   await typePanel(page).getByRole('button', { name: 'Back to the product panel' }).click()
+  await selectTab(page, 'Generator', QUICK_MS)
 
   // Step 2: the chain of two tasks.
   await setField(page, 'Generator', 'service', url)

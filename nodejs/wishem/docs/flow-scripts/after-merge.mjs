@@ -5,7 +5,9 @@
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
 // The last step runs `break-test-issue.mjs --change --pr <pr>`. The step runs also when an earlier step fails. A failure of that step does not stop or undo the other steps. It gives exit code 1.
 // With --worktree it writes one `worktree-removed` work event for each issue when it removes the worktree (a fault of the write is ignored).
-// Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it prints `after-merge: NOT run: <reason>` (exit 1) and does nothing else.
+// Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it
+// refreshes flow-main and runs `after-merge.mjs` of the new copy with the same arguments (self-refresh.mjs).
+// When the refresh fails or the check cannot decide, it prints `after-merge: NOT run: <reason>` (exit 1) and does nothing else.
 // A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
@@ -13,6 +15,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { checkCopy, reasonOf } from './copy-check.mjs'
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
+import { selfRefresh } from './self-refresh.mjs'
 import { appendEvent } from './work-events.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -39,6 +42,7 @@ export const runBreakTest = (pr, spawn = spawnSync) => {
 
 export const defaults = () => ({
   copyCheck: () => checkCopy(import.meta.dirname),
+  selfRefresh: (argv) => selfRefresh('after-merge.mjs', argv),
   now: () => Date.now(),
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   gh: (args) =>
@@ -201,7 +205,11 @@ export const afterMerge = async (argv, overrides = {}) => {
   if (!options) return { output: USAGE, code: 2 }
   const deps = { ...defaults(), ...overrides }
   const copy = deps.copyCheck()
-  if (copy.state !== 'current') return { output: `after-merge: NOT run: ${reasonOf(copy)}`, code: 1 }
+  if (copy.state !== 'current') {
+    const { result, failed } = copy.state === 'old' ? await deps.selfRefresh(argv) : {}
+    if (result) return result
+    return { output: `after-merge: NOT run: ${reasonOf(copy)}${failed ? `; ${failed}` : ''}`, code: 1 }
+  }
   const out = []
   let code = 0
   const pull = JSON.parse(deps.gh(['api', `repos/${REPO}/pulls/${options.pr}`]))
@@ -305,7 +313,7 @@ export const afterMerge = async (argv, overrides = {}) => {
 if (isMain(import.meta.url)) {
   try {
     const { output, code } = await afterMerge(process.argv.slice(2))
-    console[code === 2 ? 'error' : 'log'](output)
+    if (output !== '') console[code === 2 ? 'error' : 'log'](output)
     process.exit(code)
   } catch (error) {
     console.error(`after-merge: ${String(error.stderr ?? error.message).trim()}`)

@@ -14,6 +14,7 @@ export type FieldType =
   | 'asset-list'
   | 'image-list'
   | 'component'
+  | 'component-list'
 
 /**
  * The field types, in the order of the specification.
@@ -29,6 +30,7 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'asset-list',
   'image-list',
   'component',
+  'component-list',
 ]
 
 /**
@@ -37,6 +39,7 @@ export const FIELD_TYPES: readonly FieldType[] = [
  * An `asset-list` value is a list of distinct asset IDs.
  * An `image-list` value is a list of image items.
  * A `component` value is the ID of a component.
+ * A `component-list` value is a list of distinct component IDs.
  */
 export type FieldValue = string | number | boolean | readonly Id[] | readonly ImageItem[]
 
@@ -56,7 +59,7 @@ export interface ImageItem {
 }
 
 /**
- * One item of the `requires` of a `component` field.
+ * One item of the `requires` of a `component` field and of a `component-list` field.
  */
 export interface FieldRequirement {
   /**
@@ -80,7 +83,7 @@ export interface FieldDefinition {
    */
   accept?: string[]
   /**
-   * On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field: the fields that the target must have.
+   * On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field and a `component-list` field: the fields that a target must have.
    */
   requires?: Id | FieldRequirement[]
   /**

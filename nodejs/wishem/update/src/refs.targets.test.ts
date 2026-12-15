@@ -60,6 +60,7 @@ const product: Model = {
  */
 const generator: LoadedScript = {
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers: {

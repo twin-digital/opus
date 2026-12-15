@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import type { ConstructEntry, PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
 import {
+  createHub,
   openLink,
   webSocketChannel,
   type Hub,
@@ -17,8 +19,10 @@ import {
 } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  answeringSend,
   CallsFileError,
   callThroughClient,
+  parseAnswer,
   formatLine,
   inputSender,
   parseCalls,
@@ -355,6 +359,109 @@ describe('callThroughClient', () => {
   })
 })
 
+describe('a question of a tool', () => {
+  const WISH = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+  const OTHER = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b74'
+  const RUN = { kind: 'run', stage: 'Generate', file: 'assets/ship.png', price: 0.02 } as const
+  const PACKAGE = {
+    name: 'noise',
+    range: '^4.0.0',
+    side: 'product',
+    version: '4.0.3',
+    size: 10,
+    dependencies: 0,
+    installScript: false,
+  } as const
+
+  /**
+   * A hub with the running wish `wish`, and the answers that it took.
+   */
+  const running = async (wish: string) => {
+    const hub = createHub({ subsystems: [createWishList()] })
+    const page = hub.attach({ id: 'page', kind: 'input' })
+    const asker = hub.attach({ id: wish, kind: 'input' })
+    hub.start()
+    expect((await page.submit(agentInputs.wish({ wish, text: 'generate' }))).ok).toBe(true)
+    const status = () => (page.read().agent as AgentPart).wishes[0].requests?.map((request) => request.status)
+    const approvals = () =>
+      hub
+        .record()
+        .filter(({ type }) => type === 'agent/approve')
+        .map(({ source, payload }) => ({ source, payload }))
+    return { hub, asker, status, approvals }
+  }
+
+  /**
+   * A call that asks, and ends when its request leaves `waiting`.
+   */
+  const asking =
+    (asker: Port, payload: typeof RUN | typeof PACKAGE): Send =>
+    async () => {
+      const answered = new Promise<void>((resolve) => {
+        const unsubscribe = asker.subscribe((event) => {
+          if (event.type === 'applied' && event.input.type === 'agent/approve') {
+            unsubscribe()
+            resolve()
+          }
+        })
+      })
+      expect((await asker.submit(agentInputs.ask({ wish: WISH, ...payload }))).ok).toBe(true)
+      await within(answered, 1000, () => 'the answer')
+      return { isError: false, text: '' }
+    }
+
+  it.each([
+    ['allow', 'allowed', RUN],
+    ['deny', 'denied', RUN],
+    ['allow', 'allowed', PACKAGE],
+  ] as const)('gets the answer %s from the input port call-tools', async (answer, status, payload) => {
+    const s = await running(WISH)
+    const inputs = inputSender(s.hub)
+    await answeringSend(asking(s.asker, payload), inputs, WISH, answer)('runStage', {})
+    expect(s.status()).toEqual([status])
+    expect(s.approvals()).toEqual([{ source: 'call-tools', payload: { wish: WISH, seq: expect.any(Number), answer } }])
+    inputs.close()
+  })
+
+  it('gets the answer at the next call when it waits before the call', async () => {
+    const s = await running(WISH)
+    const inputs = inputSender(s.hub)
+    expect((await s.asker.submit(agentInputs.ask({ wish: WISH, ...RUN }))).ok).toBe(true)
+    const answered = new Promise<void>((resolve) => {
+      s.asker.subscribe(() => {
+        resolve()
+      })
+    })
+    await answeringSend(
+      async () => {
+        await within(answered, 1000, () => 'the answer')
+        return { isError: false, text: '' }
+      },
+      inputs,
+      WISH,
+      'allow',
+    )('runStage', {})
+    expect(s.status()).toEqual(['allowed'])
+    inputs.close()
+  })
+
+  it('leaves the request of a different wish', async () => {
+    const s = await running(OTHER)
+    const inputs = inputSender(s.hub)
+    expect((await s.asker.submit(agentInputs.ask({ wish: OTHER, ...RUN }))).ok).toBe(true)
+    await answeringSend(fakeSend([]).send, inputs, WISH, 'allow')('guide', {})
+    expect(s.approvals()).toEqual([])
+    inputs.close()
+  })
+
+  it('is denied with no option --answer, and takes allow and deny', () => {
+    expect(parseAnswer(undefined)).toBe('deny')
+    expect(parseAnswer('allow')).toBe('allow')
+    expect(parseAnswer('deny')).toBe('deny')
+    expect(() => parseAnswer('yes')).toThrow(new CallsFileError('--answer is "allow" or "deny"'))
+  })
+})
+
 describe('parseCalls', () => {
   it('names the file when the text is not JSON', () => {
     expect(() => parseCalls('{ nope', '/x/calls.json')).toThrow(
@@ -485,7 +592,7 @@ describe('call-tools.ts as a process', () => {
   })
 
   it(
-    'sends the 11 calls of the topic generators, and the generator holds the URL of --service',
+    'sends the 11 calls of the fixture generators, and the generator holds the URL of the calls',
     { timeout: 70000 },
     async () => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
@@ -496,13 +603,21 @@ describe('call-tools.ts as a process', () => {
       writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { pixellab: 'fake-key-5f2c' } }), { mode: 0o600 })
       // No `generate` is sent, so nothing listens at this address.
       const service = 'http://127.0.0.1:9/v2/create-image-pixen'
+      const callsFile = join(folder, 'generators-calls.json')
+      writeFileSync(
+        callsFile,
+        readFileSync(join(folder, 'calls.json'), 'utf8').replaceAll(
+          'http://127.0.0.1:5383/v2/create-image-pixen',
+          service,
+        ),
+      )
       const folders = [
         ['--model', 'wb'],
         ['--scripts', 'wbs'],
         ['--views', 'wbv'],
         ['--product', 'product'],
       ].flatMap(([option = '', name = '']) => [option, join(folder, name)])
-      const args = ['--topic', 'generators', '--service', service, ...folders, '--port', '0', '--hub-port', '0']
+      const args = ['--calls', callsFile, ...folders, '--port', '0', '--hub-port', '0']
       const child = spawn('node', [script, ...args], {
         env: { ...process.env, WISHEM_SECRETS_FILE: secrets },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -569,67 +684,17 @@ describe('call-tools.ts as a process', () => {
   )
 
   it.each([
-    { what: 'a section that the topic does not have', sections: '' },
-    { what: 'a section with no block of the language', sections: '## The script\n\n```tsx\na\n```\n' },
+    { what: '--topic', args: ['--topic', 'generators'], option: '--topic' },
+    {
+      what: '--topic with --service',
+      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/'],
+      option: '--topic',
+    },
+    { what: '--service', args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'], option: '--service' },
   ])(
-    'refuses a placeholder of $what with one line and exit code 1, and starts no workbench',
+    'stops with a usage problem for $what, with one line and exit code 1, and starts no workbench',
     { timeout: 30000 },
-    async ({ sections }) => {
-      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
-      const calls = [{ tool: 'writeScript', arguments: { code: '<the ts block of the section: The script>' } }]
-      const topic = `## The calls\n\n\`\`\`json\n${JSON.stringify(calls)}\n\`\`\`\n\n${sections}`
-      // The child reads this text in place of the guide topic generators.
-      const preload = join(folder, 'topic.mjs')
-      writeFileSync(
-        preload,
-        `import fs from 'node:fs/promises'
-import { syncBuiltinESMExports } from 'node:module'
-const read = fs.readFile
-fs.readFile = (path, ...rest) =>
-  String(path).endsWith('generators.md') ? Promise.resolve(${JSON.stringify(topic)}) : read(path, ...rest)
-syncBuiltinESMExports()
-`,
-      )
-      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
-      const args = ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', ...folders]
-      const child = spawn('node', ['--import', preload, script, ...args, '--port', '0', '--hub-port', '0'], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        detached: true,
-      })
-      children.push(child)
-      let out = ''
-      let errors = ''
-      child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
-      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
-      const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
-
-      expect(code).toBe(1)
-      expect(out).toBe('wishem: the topic generators has no ts block in the section "The script"\n')
-    },
-  )
-
-  it.each([
-    {
-      what: 'a topic with no calls',
-      args: ['--topic', 'assets', '--service', 'http://127.0.0.1:9/'],
-      line: 'wishem: the topic assets has no section "The calls"',
-    },
-    {
-      what: '--topic together with --calls',
-      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
-      line: 'wishem: --topic and --calls cannot be used together',
-    },
-    { what: '--topic with no --service', args: ['--topic', 'generators'], line: 'wishem: --topic needs --service' },
-    {
-      what: '--service with no --topic',
-      args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
-      line: 'wishem: --service needs --topic',
-    },
-  ])(
-    'refuses $what with one line and exit code 1, and starts no workbench',
-    { timeout: 30000 },
-    async ({ args, line }) => {
+    async ({ args, option }) => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
       const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
       const child = spawn('node', [script, ...args, ...folders, '--port', '0', '--hub-port', '0'], {
@@ -645,7 +710,9 @@ syncBuiltinESMExports()
       const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
 
       expect(code).toBe(1)
-      expect(out).toBe(`${line}\n`)
+      expect(out.split('\n').filter((line) => line !== '')).toHaveLength(1)
+      expect(out).toMatch(new RegExp(`^wishem: Unknown option '${option}'`))
+      expect(`${out}${errors}`).not.toContain('tool server')
     },
   )
 })

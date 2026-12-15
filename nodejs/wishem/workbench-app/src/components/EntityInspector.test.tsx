@@ -1324,9 +1324,40 @@ describe('EntityInspector', () => {
       expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
     })
 
-    it('shows no header for an entity', () => {
+    const pixelView = () => container.querySelector('[data-pixel-view]')
+    const pixelSize = () => pixelView()?.querySelector('[data-pixel-label]')?.textContent
+
+    it('shows the pixel view directly after the header and before the check box Asset enabled', () => {
+      draw({ entity: assetEntity, asset })
+      const view = pixelView()
+      const header = container.querySelector('dl')?.parentElement
+      expect(view).not.toBeNull()
+      expect(header?.nextElementSibling).toBe(view)
+      expect((view as Element).compareDocumentPosition(box('Asset enabled') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('changes the size text of the pixel view with a new hash and entry', () => {
+      draw({ entity: assetEntity, asset })
+      draw({
+        entity: assetEntity,
+        asset: { ...asset, hash: `sha256-${'2'.repeat(64)}`, entry: { ...asset.entry!, width: 3, height: 1 } },
+      })
+      expect(pixelSize()).toContain('3 × 1 px')
+    })
+
+    it('keeps the size text of the pixel view when the entry of the hash does not change', () => {
+      draw({ entity: assetEntity, asset })
+      draw({ entity: { ...assetEntity, name: 'other' }, asset: { ...asset, uses: 2 } })
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('shows no header and no pixel view for an entity', () => {
       draw()
       expect(container.querySelector('dl')).toBeNull()
+      expect(pixelView()).toBeNull()
       expect(box('Entity enabled')).toBeDefined()
     })
   })

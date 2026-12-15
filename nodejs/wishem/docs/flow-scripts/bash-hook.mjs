@@ -17,8 +17,6 @@ const PNPM_VALUE_OPTIONS = new Set(['--filter', '-F', '-C', '--dir'])
 
 const REASONS = {
   kill: (cmd) => `pkill and killall are forbidden: stop a process by its PID with kill <pid> (${cmd})`,
-  'R-009': (cmd) =>
-    `R-009: use the REST API (gh api repos/twin-digital/opus/...), not gh pr view, gh pr checks, or gh issue view (${cmd})`,
   'R-001': (cmd) => `R-001: use the default node (Node.js 26); do not download or select another Node.js (${cmd})`,
   'R-004': (cmd) =>
     `R-004: run it from the root of the worktree as node nodejs/wishem/docs/flow-scripts/heavy.mjs ${cmd}`,
@@ -109,18 +107,6 @@ const refusesNode = (words) => {
   }
 }
 
-const refusesGh = (words) => {
-  if (base(words[0]) !== 'gh') return false
-  const args = words.slice(1)
-  const rest = []
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '-R' || args[i] === '--repo') i++
-    else if (!args[i].startsWith('-')) rest.push(args[i])
-  }
-  const [a, b] = rest
-  return (a === 'pr' && (b === 'view' || b === 'checks')) || (a === 'issue' && b === 'view')
-}
-
 const refusesHeavy = (words) => {
   const [program, ...args] = words
   const name = base(program)
@@ -154,7 +140,6 @@ const refusesHeavy = (words) => {
 
 const RULES = [
   ['kill', (words) => ['pkill', 'killall'].includes(base(words[0]))],
-  ['R-009', refusesGh],
   ['R-001', refusesNode],
   ['R-004', refusesHeavy],
 ]

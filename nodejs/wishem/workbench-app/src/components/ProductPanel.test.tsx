@@ -61,7 +61,13 @@ describe('ProductPanel', () => {
           scope={[{ store: 'product', model }]}
           source='product'
           bytesUrl={(hash) => `/bytes/${hash}`}
-          imports={{ results: [], skipped: 0, onClear: () => undefined }}
+          imports={{
+            results: [],
+            skipped: 0,
+            onClear: () => undefined,
+            onGenerate: () => undefined,
+            renderNewImage: () => null,
+          }}
           onSource={() => undefined}
           onSelect={() => undefined}
           {...props}
@@ -233,7 +239,13 @@ describe('ProductPanel', () => {
             scope={[{ store: 'product', model: deckModel }]}
             source='product'
             bytesUrl={(hash) => `/bytes/${hash}`}
-            imports={{ results: [], skipped: 0, onClear: () => undefined }}
+            imports={{
+              results: [],
+              skipped: 0,
+              onClear: () => undefined,
+              onGenerate: () => undefined,
+              renderNewImage: () => null,
+            }}
             onSource={() => undefined}
             selected={DECK}
             onSelect={() => undefined}
@@ -862,6 +874,61 @@ describe('ProductPanel', () => {
       expect(count()).toBe(8)
       expect(toggle()?.textContent).toBe('Show all 20')
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+    })
+  })
+
+  describe('a component-list field', () => {
+    const PIPELINE_TYPE = 'ct_pipeline'
+    const FILE_TYPE = 'ct_file'
+    const FLIP_TYPE = 'ct_flip'
+    const PIPE_ENTITY = 'e_5f0c1d2e-eeee-ffff'
+    const FILE_STAGE = cid(PIPE_ENTITY, FILE_TYPE)
+    const FLIP_STAGE = cid(PIPE_ENTITY, FLIP_TYPE)
+    const MISSING = 'c_00000000-0000-4000-8000-000000000000'
+    const withStages: Model = {
+      assets: [],
+      definitions: [
+        { id: FILE_TYPE, label: 'File', fields: [] },
+        { id: FLIP_TYPE, label: 'Flip', fields: [] },
+        {
+          id: PIPELINE_TYPE,
+          label: 'Pipeline',
+          fields: [{ id: 'fld_stages', label: 'stages', type: 'component-list' }],
+        },
+      ],
+      entities: [
+        {
+          id: PIPE_ENTITY,
+          enabled: true,
+          components: [
+            comp(PIPE_ENTITY, FILE_TYPE),
+            comp(PIPE_ENTITY, FLIP_TYPE),
+            comp(PIPE_ENTITY, PIPELINE_TYPE, { fld_stages: [FILE_STAGE, FLIP_STAGE, MISSING] }),
+          ],
+        },
+      ],
+    }
+    const drawStages = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withStages,
+        scope: [{ store: 'product', model: withStages }],
+        selected: PIPE_ENTITY,
+        ...props,
+      })
+    }
+    const lines = () => Array.from(container.querySelectorAll('ol li')).map((line) => line.textContent)
+    const textOf = (type: string, label: string) =>
+      `${label} · ${cid(PIPE_ENTITY, type).slice(0, 10)} in File, Flip, Pipeline · e_5f0c1d2e`
+
+    it('shows the text of each of three components, and `Not found` for an ID with no component', () => {
+      drawStages()
+      expect(lines()).toEqual([textOf(FILE_TYPE, 'File'), textOf(FLIP_TYPE, 'Flip'), 'Not found'])
+    })
+
+    it('shows the texts of the items of the live value in the run mode', () => {
+      drawStages({ run: 'running', live: { [cid(PIPE_ENTITY, PIPELINE_TYPE)]: { fld_stages: [FLIP_STAGE] } } })
+      expect(lines()).toEqual([textOf(FLIP_TYPE, 'Flip')])
+      expect(container.textContent).toContain('Saved value: 3 items')
     })
   })
 

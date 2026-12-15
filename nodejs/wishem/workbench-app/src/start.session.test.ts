@@ -22,7 +22,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { agentInputs, newWishId, readGuideTopic, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
+import { agentInputs, newWishId, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
 import { createScriptedAdapter } from '@thrashplay/wishem-agent/adapters/scripted'
 import { storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import {
@@ -35,7 +35,7 @@ import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { parseSessionLine, type SessionLine } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { TasksPart } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { topicCalls } from '../scripts/topic-calls.js'
+import type { ToolCall } from '../scripts/call-tools.js'
 import { resolveArguments, type Results } from './test/call-references.js'
 import { startGuide, untilNoProcess, type Guide, type GuideFolders } from './test/code-guide.js'
 
@@ -54,6 +54,7 @@ const SHORT_TEST_MS = 60_000
 
 const KEY = 'fake-key-5f2c'
 const FIXTURE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators')
+const FAKE_SERVICE = 'http://127.0.0.1:5383/v2/create-image-pixen'
 const PAGE = 'page-0123456789abcdef-input'
 const CT_IMAGE = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const F_IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -296,7 +297,9 @@ describe('the session log of the workbench start', () => {
       }),
     )
     const address = `${fake.url}${FAKE_IMAGE_PATH}`
-    const calls = topicCalls(await readGuideTopic('generators'), address)
+    const calls = JSON.parse(
+      readFileSync(join(FIXTURE, 'calls.json'), 'utf8').replaceAll(FAKE_SERVICE, address),
+    ) as ToolCall[]
     const results: Results = new Map()
     const send = (tool: string, args: Record<string, unknown>) =>
       within(tools.callTool({ name: tool, arguments: args }), CALL_MS, `the call of ${tool}`)

@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHub } from '@thrashplay/wishem-hub'
 import { MAX_CALL_ROWS, createSessionRegistry } from './sessions.js'
-import { connect, startFixture } from './test-support.js'
+import {
+  addTryType,
+  connect,
+  sampleProductModel,
+  SET_COUNT,
+  startFixture,
+  TRY_VIEW,
+  wishemPath,
+  within,
+} from './test-support.js'
 import type { Fixture } from './test-support.js'
 import { WishSessionError } from './tool-server.js'
 import { isWishId, newWishId } from './wish-id.js'
@@ -136,4 +145,43 @@ describe('the rows of the calls', () => {
     open?.addCall(row(1))
     expect(session.calls()).toEqual({ rows: [row(0)], dropped: 0 })
   })
+})
+
+describe('the kept answer of a wish with a try view', () => {
+  const CALL_MS = 30_000
+  const TRY_TEST_MS = 120_000
+
+  it(
+    'stays with one change of the product',
+    async () => {
+      await fixture.stop()
+      fixture = await startFixture({
+        product: await sampleProductModel(),
+        folders: { workbench: { views: wishemPath('workbench-app/src/views') } },
+      })
+      await addTryType(fixture.hub.attach({ id: 'page', kind: 'input' }))
+      const session = fixture.server.openSession(newWishId())
+      const connection = await connect(session)
+      const answer = {
+        text: 'The count is 5.',
+        changes: [{ target: 'product', text: 'The count is 5.' }],
+        assumptions: [],
+      }
+      try {
+        for (const [name, args] of [
+          ['writeView', TRY_VIEW],
+          ['removeView', { target: 'workbench', name: 'TryCompare' }],
+          ['setField', SET_COUNT.arguments],
+          ['reply', answer],
+        ] as const) {
+          const result = await within(connection.client.callTool({ name, arguments: args }), CALL_MS)
+          expect(result.isError, `${name}: ${JSON.stringify(result.content)}`).toBeFalsy()
+        }
+        expect(session.answer()).toEqual(answer)
+      } finally {
+        await within(connection.close(), CALL_MS)
+      }
+    },
+    TRY_TEST_MS,
+  )
 })

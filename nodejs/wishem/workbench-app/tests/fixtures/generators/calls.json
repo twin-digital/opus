@@ -1,0 +1,247 @@
+[
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "product",
+      "label": "Image",
+      "fields": [
+        {
+          "label": "bytes",
+          "type": "bytes",
+          "accept": ["image/*"]
+        },
+        {
+          "label": "prompt",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Image",
+      "fields": [
+        {
+          "label": "bytes",
+          "type": "bytes",
+          "accept": ["image/png"]
+        },
+        {
+          "label": "prompt",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Generation",
+      "fields": [
+        {
+          "label": "prompt",
+          "type": "string"
+        },
+        {
+          "label": "settings",
+          "type": "string"
+        },
+        {
+          "label": "service",
+          "type": "string"
+        },
+        {
+          "label": "time",
+          "type": "string"
+        },
+        {
+          "label": "seed",
+          "type": "number"
+        },
+        {
+          "label": "price",
+          "type": "number"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Latest",
+      "fields": [
+        {
+          "label": "images",
+          "type": "image-list"
+        },
+        {
+          "label": "target",
+          "type": "component",
+          "requires": [
+            {
+              "name": "bytes",
+              "type": "bytes",
+              "accept": "image/*"
+            },
+            {
+              "name": "prompt",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "label": "selected",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Generator",
+      "fields": [
+        {
+          "label": "prompt",
+          "type": "string"
+        },
+        {
+          "label": "service",
+          "type": "string"
+        },
+        {
+          "label": "width",
+          "type": "number"
+        },
+        {
+          "label": "height",
+          "type": "number"
+        },
+        {
+          "label": "transparent",
+          "type": "boolean"
+        },
+        {
+          "label": "batch",
+          "type": "number"
+        },
+        {
+          "label": "list",
+          "type": "string"
+        },
+        {
+          "label": "target",
+          "type": "component",
+          "requires": [
+            {
+              "name": "images",
+              "type": "image-list"
+            }
+          ]
+        },
+        {
+          "label": "outputs",
+          "type": "asset-list",
+          "requires": "$3.componentType"
+        },
+        {
+          "label": "picked",
+          "type": "asset"
+        },
+        {
+          "label": "images",
+          "type": "image-list"
+        },
+        {
+          "label": "price",
+          "type": "number"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Generator",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script, TaskFetch } from '@thrashplay/wishem-scripts'\n\nconst IMAGE = '{{$2.componentType}}' // componentType of call 2\nconst IMAGE_BYTES = '{{$2.fields.0}}' // fields.0 of call 2\nconst IMAGE_PROMPT = '{{$2.fields.1}}' // fields.1 of call 2\nconst GENERATION = '{{$3.componentType}}' // componentType of call 3\nconst PROMPT = '{{$3.fields.0}}' // fields.0 of call 3\nconst SETTINGS = '{{$3.fields.1}}' // fields.1 of call 3\nconst SERVICE = '{{$3.fields.2}}' // fields.2 of call 3\nconst TIME = '{{$3.fields.3}}' // fields.3 of call 3\nconst SEED = '{{$3.fields.4}}' // fields.4 of call 3\nconst PRICE = '{{$3.fields.5}}' // fields.5 of call 3\n\ninterface Props {\n  readonly prompt: string | undefined\n  readonly service: string | undefined\n  readonly width: number | undefined\n  readonly height: number | undefined\n  readonly transparent: boolean | undefined\n  readonly batch: number | undefined\n  readonly list: string | undefined\n  readonly target: string | undefined\n  readonly outputs: readonly string[] | undefined\n  readonly picked: string | undefined\n  readonly images: readonly Item[] | undefined\n  readonly price: number | undefined\n}\n\ninterface Item {\n  readonly image: string\n  readonly candidate?: string\n  readonly notes: Readonly<Record<string, string | number | boolean>>\n}\n\ninterface Refs {\n  readonly target: { readonly images: readonly Item[] | undefined }\n}\n\nconst requestImage = async (fetch: TaskFetch, service: string, key: string, body: object) => {\n  const response = await fetch(service, {\n    method: 'POST',\n    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },\n    body: JSON.stringify(body),\n  })\n  if (response.status !== 200) {\n    throw new Error(`The service answered ${String(response.status)}.`)\n  }\n  return (await response.json()) as {\n    image: { base64: string }\n    seed?: unknown\n    usage?: { type?: unknown; usd?: unknown }\n  }\n}\n\nexport default {\n  generate: task(\n    async (\n      {\n        prompt = '',\n        service = '',\n        width = 64,\n        height = 64,\n        transparent,\n        batch = 1,\n        list = 'all',\n        target,\n        outputs,\n        images,\n      },\n      { fetch, secrets, bytes, progress, newId },\n    ) => {\n      if (!Number.isInteger(batch) || batch < 1 || batch > 8) {\n        throw new Error('The batch size is not an integer from 1 to 8.')\n      }\n      if (list !== 'this batch' && list !== 'all') {\n        throw new Error('The list setting is not \"this batch\" or \"all\".')\n      }\n      const settings = {\n        image_size: { width, height },\n        ...(transparent === false ? {} : { no_background: true }),\n      }\n\n      const newAssets = []\n      const items: Item[] = []\n      const prices: number[] = []\n      const started = Date.now()\n      for (let k = 1; k <= batch; k += 1) {\n        const seconds = Math.round((Date.now() - started) / 1000)\n        progress(`Image ${String(k)} of ${String(batch)}, ${String(seconds)} s`)\n        const { image, seed, usage } = await requestImage(fetch, service, secrets.pixellab, {\n          description: prompt,\n          ...settings,\n        })\n        const binary = atob(image.base64.slice(image.base64.indexOf(',') + 1))\n        const data = new Uint8Array(binary.length)\n        for (let index = 0; index < binary.length; index += 1) {\n          data[index] = binary.charCodeAt(index)\n        }\n        const hash = await bytes.put(data, 'image/png')\n        const price = usage?.type === 'usd' && typeof usage.usd === 'number' ? usage.usd : undefined\n        if (price !== undefined) {\n          prices.push(price)\n        }\n\n        const generation = {\n          [PROMPT]: prompt,\n          [SETTINGS]: JSON.stringify(settings),\n          [SERVICE]: service,\n          [TIME]: new Date().toISOString(),\n          ...(typeof seed === 'number' ? { [SEED]: seed } : {}),\n          ...(price === undefined ? {} : { [PRICE]: price }),\n        }\n        const candidate = {\n          id: newId('asset'),\n          components: [\n            { id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash, [IMAGE_PROMPT]: prompt } },\n            { id: newId('component'), type: GENERATION, fields: generation },\n          ],\n        }\n        newAssets.push(candidate)\n        items.push({ image: hash, candidate: candidate.id, notes: {} })\n      }\n\n      const all = [...(images ?? []), ...items]\n      return {\n        newAssets,\n        outputs: [...(outputs ?? []), ...newAssets.map(({ id }) => id)],\n        picked: newAssets[newAssets.length - 1].id,\n        images: all,\n        price: prices.length === 0 ? undefined : prices.reduce((sum, value) => sum + value, 0),\n        ...(target === undefined ? {} : { through: { target: { images: list === 'all' ? all : items } } }),\n      }\n    },\n    { timeLimit: 600 },\n  ),\n} satisfies Script<Props, 'generate', Refs, 'pixellab'>\n",
+      "sidecar": {
+        "componentType": "$5.componentType",
+        "secrets": ["pixellab"]
+      },
+      "wish": "The generator asks the image service for a batch of images of its prompt, keeps each raw image and its price as a candidate, shows the count and the time of the batch, and pushes the list of its list setting into the next step."
+    }
+  },
+  {
+    "tool": "writeView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Generator",
+      "code": "import { useCallback } from 'react'\nimport { Button, Field, Panel, TaskStatus, TextInput, Thumbnail } from '@thrashplay/wishem-ui'\nimport type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\nconst IMAGE = '{{$2.componentType}}' // componentType of call 2\nconst IMAGE_BYTES = '{{$2.fields.0}}' // fields.0 of call 2\n\ninterface Values {\n  prompt: string\n  batch: number\n}\n\ninterface Props {\n  prompt: string | undefined\n  batch: number | undefined\n  outputs: readonly string[] | undefined\n  picked: string | undefined\n  price: number | undefined\n  wishem: ViewTools<Values>\n}\n\nconst Generator = ({ prompt, batch, outputs, picked, price, wishem }: Props) => {\n  const hash = wishem.assetComponent(picked, IMAGE)?.fields[IMAGE_BYTES]\n  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])\n  return (\n    <Panel title='Generator'>\n      <Field label='Prompt'>\n        <TextInput\n          key={prompt}\n          defaultValue={prompt}\n          onBlur={(event) => {\n            void wishem.setField('prompt', event.currentTarget.value)\n          }}\n          onKeyDown={(event) => {\n            if (event.key === 'Enter') {\n              void wishem.setField('prompt', event.currentTarget.value)\n            }\n          }}\n        />\n      </Field>\n      <Field label='Batch size'>\n        <TextInput\n          key={batch}\n          type='number'\n          min={1}\n          max={8}\n          step={1}\n          defaultValue={batch}\n          onBlur={(event) => {\n            const next = event.currentTarget.valueAsNumber\n            if (Number.isFinite(next) && next !== batch) {\n              void wishem.setField('batch', next)\n            }\n          }}\n        />\n      </Field>\n      <div className='flex flex-wrap items-center gap-2'>\n        <Button\n          onClick={() => {\n            void wishem.send('generate')\n          }}\n        >\n          Generate\n        </Button>\n        <TaskStatus task={wishem.task} onStop={wishem.stopTask} />\n      </div>\n      <Thumbnail hash={typeof hash === 'string' ? hash : undefined} bytesUrl={bytesUrl} />\n      <p className='text-small text-fg-muted'>{outputs?.length ?? 0} candidates</p>\n      {price === undefined ? null : <p className='text-small text-fg-muted'>Last batch: ${price.toFixed(4)}</p>}\n    </Panel>\n  )\n}\n\nexport default Generator\n",
+      "sidecar": {
+        "componentType": "$5.componentType"
+      }
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Latest",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\nconst PRODUCT_IMAGE = '{{$1.componentType}}' // componentType of call 1\nconst IMAGE = '{{$2.componentType}}' // componentType of call 2\nconst PUSHED = ['prompt'] as const\n\ninterface Item {\n  readonly image: string\n  readonly candidate?: string\n  readonly notes: Readonly<Record<string, string | number | boolean>>\n}\n\ninterface Props {\n  readonly images: readonly Item[] | undefined\n  readonly target: string | undefined\n  readonly selected: string | undefined\n}\n\ninterface Refs {\n  readonly target: { readonly bytes: string | undefined; readonly prompt: string | undefined }\n}\n\nexport default {\n  changed: task(async ({ images, target, selected }, { event, newId, assetComponent }) => {\n    if (!['images', 'target', 'selected'].some((name) => event.props.includes(name))) {\n      return undefined\n    }\n    const kept = [...(images ?? [])].reverse().filter(({ notes }) => !('dropped' in notes))\n    if (kept.length === 0) {\n      throw new Error('No image to select: the list has no image that is not dropped.')\n    }\n    const item =\n      selected === undefined || selected === '' ? kept[0] : kept.find(({ candidate }) => candidate === selected)\n    if (item === undefined) {\n      throw new Error('The selected candidate is not in the list or is dropped.')\n    }\n    const image = item.candidate === undefined ? undefined : assetComponent(item.candidate, IMAGE)\n    const fields = image?.fields.bytes === item.image ? image.fields : {}\n    // Each name of `PUSHED` has the same type in the two image types. `undefined` clears the field.\n    const shared = Object.fromEntries(PUSHED.map((name) => [name, fields[name]])) as Partial<Refs['target']>\n    const push = { ...shared, bytes: item.image }\n    const through = { target: push }\n    if (target !== undefined) {\n      return { through }\n    }\n    const part = { id: newId('component'), type: PRODUCT_IMAGE, fields: {} }\n    return {\n      newAssets: [{ id: newId('asset'), product: true, components: [part] }],\n      target: part.id,\n      through,\n    }\n  }),\n} satisfies Script<Props, never, Refs>\n",
+      "sidecar": {
+        "componentType": "$4.componentType"
+      },
+      "wish": "The select step pushes the candidate of its selected ID, or the latest image when it has no ID, with its prompt, into the image of the product."
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "workbench",
+      "components": [
+        {
+          "type": "$4.componentType",
+          "fields": {}
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "workbench",
+      "components": [
+        {
+          "type": "$5.componentType",
+          "fields": {
+            "$5.fields.0": "a small red fox",
+            "$5.fields.1": "http://127.0.0.1:5383/v2/create-image-pixen",
+            "$5.fields.2": 64,
+            "$5.fields.3": 64,
+            "$5.fields.4": true,
+            "$5.fields.5": 4,
+            "$5.fields.6": "all",
+            "$5.fields.7": "$9.components.0"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "writeView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Latest",
+      "code": "import { useCallback, useState } from 'react'\nimport { Button, Panel, Thumbnail } from '@thrashplay/wishem-ui'\nimport type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Item {\n  readonly image: string\n  readonly candidate?: string\n  readonly notes: Readonly<Record<string, string | number | boolean>>\n}\n\ninterface Values {\n  selected: string\n}\n\ninterface Props {\n  images: readonly Item[] | undefined\n  selected: string | undefined\n  wishem: ViewTools<Values>\n}\n\nconst SHOWN = 8\n\nconst keptOf = (images: readonly Item[] | undefined) =>\n  (images ?? []).flatMap(({ image, candidate, notes }) =>\n    candidate === undefined || notes.dropped !== undefined ? [] : [{ image, candidate }],\n  )\n\nconst Latest = ({ images, selected, wishem }: Props) => {\n  const [limit, setLimit] = useState(SHOWN)\n  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])\n  const items = keptOf(images)\n  const shown = items.slice(-limit)\n  return (\n    <Panel title='Latest'>\n      {items.length > SHOWN ?\n        <div className='flex flex-wrap items-center gap-2'>\n          <p className='text-small text-fg-muted'>\n            {limit !== SHOWN ? `${items.length} shown` : `${SHOWN} of ${items.length} shown`}\n          </p>\n          <Button\n            onClick={() => {\n              setLimit(limit === SHOWN ? items.length : SHOWN)\n            }}\n          >\n            {limit !== SHOWN ? `Show the last ${SHOWN}` : `Show all ${items.length}`}\n          </Button>\n        </div>\n      : null}\n      <div className='flex flex-wrap gap-2'>\n        {shown.map((item) => (\n          <div key={item.candidate} className='flex flex-col gap-1'>\n            <Thumbnail hash={item.image} bytesUrl={bytesUrl} />\n            {item.candidate === selected ?\n              <p className='text-small text-fg-muted'>Selected</p>\n            : <Button\n                onClick={() => {\n                  void wishem.setField('selected', item.candidate)\n                }}\n              >\n                Pick\n              </Button>\n            }\n          </div>\n        ))}\n      </div>\n    </Panel>\n  )\n}\n\nexport default Latest\n",
+      "sidecar": {
+        "componentType": "$4.componentType"
+      }
+    }
+  }
+]

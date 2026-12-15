@@ -103,7 +103,7 @@ While the `remove-asset` input waits, `Remove` of the check SHALL show its loadi
 
 ### Requirement: F2 and a double click rename an asset
 
-F2 on an option of the assets section, and a double click on it, SHALL open the name form of the asset over its row. The name form SHALL hold one text input with the label `Asset name` and the current name of the asset, or its label when it has no name. The focus SHALL go to the text input, with its text selected. With no input port, F2 and a double click SHALL do nothing.
+F2 on an option of the assets section, and a double click on it that does not open an image tab (`Edit image`), SHALL open the name form of the asset over its row. The name form SHALL hold one text input with the label `Asset name` and the current name of the asset, or its label when it has no name. The focus SHALL go to the text input, with its text selected. With no input port, F2 and a double click SHALL do nothing.
 
 #### Scenario: F2 on a row
 

@@ -1,7 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
+import { menuItemClass, menuPopupClass, moveOverEnabled as moveByArrow } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface MenuItem {
@@ -57,42 +57,7 @@ const isMenuKey = (event: KeyboardEvent) =>
   event.key === 'ContextMenu' ||
   (event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey)
 
-const itemClass = [
-  'flex cursor-default items-baseline rounded-sm px-2 py-[5px] break-words outline-0 select-none',
-  itemHighlightClass,
-  'not-data-disabled:st-hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
-  itemDisabledClass,
-].join(' ')
-
 const TYPE_AHEAD_RESET_MS = 500
-
-/**
- * Moves the focus over the items that are not disabled, as Base UI keeps a disabled item in the arrow order.
- */
-const moveByArrow = (event: KeyboardEvent<HTMLElement>) => {
-  const step = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }[event.key]
-  if (step === undefined) {
-    return
-  }
-  const enabled = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])'),
-  )
-  if (enabled.length === 0) {
-    return
-  }
-  const current = enabled.indexOf(document.activeElement as HTMLElement)
-  const next =
-    event.key === 'Home' ? 0
-    : event.key === 'End' ? enabled.length - 1
-    : current === -1 ?
-      step === 1 ?
-        0
-      : enabled.length - 1
-    : (current + step + enabled.length) % enabled.length
-  event.preventDefault()
-  event.stopPropagation()
-  enabled[next]?.focus()
-}
 
 /**
  * Keeps each key of the open menu from the React ancestors of the menu, except Tab.
@@ -124,8 +89,6 @@ const findTypeAhead = (labels: readonly string[], current: number, typed: string
   }
   return -1
 }
-
-const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
 
 /**
  * A menu of actions for one target, such as a row of a list. A right click, Shift+F10, or the menu key on
@@ -298,7 +261,7 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
                       label={item.label}
                       disabled={item.disabled}
                       aria-keyshortcuts={item.shortcut}
-                      className={itemClass}
+                      className={menuItemClass}
                       onClick={() => {
                         pendingRef.current = item.id
                       }}

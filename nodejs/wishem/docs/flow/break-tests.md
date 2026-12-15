@@ -21,7 +21,7 @@ The owner decided on 2026-12-01 that break-tests live in the milestone `[WSH] Br
 
 ## The order and the start
 
-No break-test starts at this time (owner decision of 2026-12-07). These rules apply when the owner permits break-tests.
+No break-test starts at this time (owner decision of 2026-12-07). The switch `breakTest.enabled` of `control/limits.json` (default `false`) controls this: the dispatch hook refuses a dispatch with the role `break-test` (the role name or the line `Role: break-test`) while the switch is not `true`. The hook does not refuse a dispatch with the role `other` or the skill `break-test`: the rule "Start no break-test" covers them. These rules apply when the owner sets the switch to `true`.
 
 - The lead agent chooses the order of the break-tests:
   1. The packages that the next work changes.
@@ -31,7 +31,7 @@ No break-test starts at this time (owner decision of 2026-12-07). These rules ap
 - A break-test does not delay the start of a planned change. When a break-test of a package conflicts with a planned change, the lead agent takes another package.
 - One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of subagents (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
 - A break-test runs on sonnet.
-- Give each brief the line `Check: --delegation --total <n>`, with the role `break-test` and the model sonnet. The dispatch hook runs `dispatch-check.mjs` with it. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
+- Give each brief the line `Check: --delegation`, with the role `break-test` and the model sonnet. The dispatch hook runs `dispatch-check.mjs` with it. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 - Before each dispatch, run the token guard from a worktree: `node <state>/bt-guard.mjs`. See [The token limits of break-tests](../break-test-rules.md#the-dispatch-and-the-token-limits).
 - The pace check of the throttle measures the tokens with `token-log.mjs` (rules R-011 and R-032). The soft caps of the pace check apply to break-tests. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 

@@ -1,4 +1,5 @@
 import type { RecordedInput } from '@thrashplay/wishem-hub'
+import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
 import { describe, expect, it } from 'vitest'
 import { liveInputs } from '../runner/undo.js'
 import { CHANGES_ID, CHANGE_RUNNER_ID, isPageSource } from './ids.js'
@@ -48,6 +49,36 @@ describe('lastStep', () => {
       source: 'files',
       items: ['the asset bytes', 'the model of the product'],
     })
+  })
+
+  it('gives the step of the person when the reconciler wrote after it', () => {
+    const report = at(CHANGE_RUNNER_ID, 'changes/report')
+    const live = build(
+      report,
+      report,
+      report,
+      report,
+      report,
+      at(PAGE, 'store/set-field'),
+      at(RECONCILER_SOURCE, 'update/send'),
+      at('runner', 'test/result'),
+      at(RECONCILER_SOURCE, 'store/write-fields'),
+    )
+    expect(lastStep(live, 0)).toEqual({ seq: 6, first: 6, source: PAGE, items: ['the model of the workbench'] })
+  })
+
+  it('holds both inputs of files across a write of the reconciler', () => {
+    const live = build(
+      at('files', 'product/set-field'),
+      at(RECONCILER_SOURCE, 'store/write-fields'),
+      at('files', 'product/set-field'),
+    )
+    expect(lastStep(live, 0)).toEqual({ seq: 3, first: 1, source: 'files', items: ['the model of the product'] })
+  })
+
+  it('gives no step when the reconciler wrote after a wish', () => {
+    const live = build(at(WISH, 'agent/wish'), at(WISH, 'store/set-field'), at(RECONCILER_SOURCE, 'store/write-fields'))
+    expect(lastStep(live, 0)).toBeUndefined()
   })
 
   it('gives no step when a wish made the last change', () => {

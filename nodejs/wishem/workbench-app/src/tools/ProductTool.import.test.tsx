@@ -151,7 +151,7 @@ describe('ProductTool, the import', () => {
   const lines = () => Array.from(view.container.querySelectorAll('[role="status"] li')).map((item) => item.textContent)
   const importButton = () =>
     Array.from(view.container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Import images',
+      (b) => b.textContent === 'Add image▾',
     ) as HTMLButtonElement
   const assetItems = () => view.container.querySelectorAll('[data-assets] [data-asset-uses]').length
   const assetsOf = (output: Port) => (output.read().product as Model).assets

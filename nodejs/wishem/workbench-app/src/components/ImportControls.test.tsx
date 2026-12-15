@@ -1,6 +1,7 @@
-// The waits: none.
+// The waits: a menu opens, closes, or moves the focus, each at most 2000 ms in a test of 5000 ms (expected under 100 ms).
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { pressAndSettle } from '../test/drive.js'
 import { pressElement } from '../test/press.js'
 import { useRender } from '../test/render.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from './ImportControls.js'
@@ -17,12 +18,36 @@ const results: ImportResult[] = [
   { id: 4, name: 'next.png', state: 'waiting' },
 ]
 
+const WAIT = { timeout: 2000 }
+
 describe('ImportControls', () => {
   const view = useRender()
   const draw = (props: Partial<ImportControlsProps> = {}) => {
     view.draw(
-      <ImportControls results={[]} skipped={0} onFiles={() => undefined} onClear={() => undefined} {...props} />,
+      <ImportControls
+        results={[]}
+        skipped={0}
+        onFiles={() => undefined}
+        onClear={() => undefined}
+        onGenerate={() => undefined}
+        renderNewImage={() => null}
+        {...props}
+      />,
     )
+  }
+  const addImage = () => button('Add image▾') as HTMLButtonElement
+  const items = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  const choose = async (label: string) => {
+    addImage().focus()
+    await pressAndSettle(addImage())
+    await vi.waitFor(() => {
+      expect(items().length).toBeGreaterThan(0)
+    }, WAIT)
+    await pressAndSettle(items().find((item) => item.textContent === label) as HTMLElement)
+    await vi.waitFor(() => {
+      expect(items()).toEqual([])
+      expect(document.activeElement).toBe(addImage())
+    }, WAIT)
   }
   const button = (name: string) =>
     Array.from(view.container.querySelectorAll('button')).find((candidate) => candidate.textContent === name)
@@ -31,7 +56,7 @@ describe('ImportControls', () => {
 
   it('shows the button, and an empty status element that is not atomic', () => {
     draw()
-    expect(button('Import images')).toBeDefined()
+    expect(addImage()).toBeDefined()
     expect(status().getAttribute('aria-atomic')).toBe('false')
     expect(status().textContent).toBe('')
     expect(button('Clear results')).toBeUndefined()
@@ -45,11 +70,46 @@ describe('ImportControls', () => {
     expect(input().getAttribute('aria-hidden')).toBe('true')
   })
 
-  it('opens the file dialog with the button', () => {
+  it('calls onGenerate with Generate image...', async () => {
+    const onGenerate = vi.fn()
+    draw({ onGenerate })
+    await choose('Generate image...')
+    expect(onGenerate).toHaveBeenCalledOnce()
+  })
+
+  it('shows the problem of an action', () => {
+    draw({ problem: 'The product has no image type.' })
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('The product has no image type.')
+  })
+
+  it('opens the file dialog with Add image from file..., and the focus stays on Add image', async () => {
     draw()
-    const click = vi.spyOn(input(), 'click')
-    pressElement(button('Import images') as Element)
+    const click = vi.spyOn(input(), 'click').mockImplementation(() => undefined)
+    await choose('Add image from file...')
     expect(click).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws the dialog of New image asset..., and the focus goes back to Add image after its close', async () => {
+    let close: () => void = () => undefined
+    draw({
+      renderNewImage: (done) => {
+        close = done
+        return <input data-dialog='' />
+      },
+    })
+    const click = vi.spyOn(input(), 'click')
+    const shown = () => view.container.querySelector<HTMLInputElement>('[data-dialog]')
+    expect(shown()).toBeNull()
+    await choose('New image asset...')
+    act(() => {
+      shown()?.focus()
+    })
+    act(() => {
+      close()
+    })
+    expect(shown()).toBeNull()
+    expect(document.activeElement).toBe(addImage())
+    expect(click).not.toHaveBeenCalled()
   })
 
   it('shows each state in the status element', () => {
@@ -88,7 +148,7 @@ describe('ImportControls', () => {
 
   it('disables the button with no onFiles', () => {
     draw({ onFiles: undefined })
-    expect((button('Import images') as HTMLButtonElement).disabled).toBe(true)
+    expect(addImage().disabled).toBe(true)
   })
 
   it('gives the files of a selection, as a copy made before the value is cleared', () => {
@@ -135,12 +195,12 @@ describe('ImportControls', () => {
     expect(onFiles).not.toHaveBeenCalled()
   })
 
-  it('calls onClear and moves the focus to the button Import images', () => {
+  it('calls onClear and moves the focus to the button Add image', () => {
     const onClear = vi.fn()
     draw({ results, onClear })
     pressElement(button('Clear results') as Element)
     expect(onClear).toHaveBeenCalledTimes(1)
-    expect(document.activeElement).toBe(button('Import images'))
+    expect(document.activeElement).toBe(addImage())
   })
 
   it('shows Clear results for a skipped count with no result', () => {

@@ -1188,7 +1188,7 @@ The default thumbnail (size `small`) SHALL be a square of 48 pixels on `ground` 
 
 ### Requirement: The import controls
 
-The button `Import images` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
+The menu button `Add image` SHALL be the maker variant, as an action of the designer. Each result SHALL show the name of the file and its state: waiting and importing in `fg-muted`, imported in `success-text`, and a failure in `danger-text`. The list of results SHALL be in an element with the role `status`. The button `Clear results` SHALL be a quiet button. The overlay SHALL cover the viewport, SHALL NOT take pointer events, and SHALL show its text on `surface` with a dashed border in `maker`.
 
 #### Scenario: The overlay in forced states
 
@@ -1615,7 +1615,7 @@ The button of the long asset list SHALL be a native button with `aria-expanded` 
 #### Scenario: The Tab order of the section
 
 - **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets, no selected asset, and no import result
-- **THEN** the focus goes to `Import images`, then to the button of the long list, then to the first shown option, and then out of the section
+- **THEN** the focus goes to `Add image`, then to the button of the long list, then to the first shown option, and then out of the section
 
 ### Requirement: The task status
 
@@ -2199,3 +2199,253 @@ The components section SHALL show the edit controls of the component type panel 
 
 - **WHEN** a person looks at the specimens
 - **THEN** `Add field` uses the maker role, `Remove` of the check "Component type panel, remove field check" uses the danger variant, and "Component type panel, remove type refused" is a danger callout
+
+### Requirement: The pixel view
+
+The pixel view SHALL show the label `Pixel view`, the size text, and the column and row numbers as mono labels in `fg-muted`. The grid SHALL be on `ground` with a border in `line`, and the lines between the pixels SHALL be in `control-border`. The image SHALL be decorative for a screen reader, and the browser SHALL NOT start a drag of it.
+
+#### Scenario: The grid of a 2 by 2 image
+
+- **WHEN** the pixel view gets an image of 2 by 2 pixels and a grid area of 400 pixels
+- **THEN** it shows a grid of 64 by 64 pixels with no smoothing, one line between the columns and one between the rows in `control-border`, and the numbers `0` and `1` above and at the start
+
+#### Scenario: The name for a screen reader
+
+- **WHEN** a screen reader reads the pixel view of an image of 48 by 48 pixels
+- **THEN** it reads `Pixel view` and `48 × 48 px`, and it reads no text for the image
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the pixel view of an image of 48 by 48 pixels is shown in a viewport 390 pixels wide
+- **THEN** the grid and its numbers are in the width of the viewport, and no part needs a horizontal scroll
+
+### Requirement: The states of the pixel view look
+
+The states of the pixel view SHALL be loading, shown, no image, not shown, size unknown, and too large. Loading SHALL show the grid box at its size with no visible image. Each other state with no grid SHALL show its text as UI text in `fg-muted`, below the label row.
+
+#### Scenario: The text of a state
+
+- **WHEN** the pixel view gets no hash
+- **THEN** it shows the label row `Pixel view` and the UI text `no image` in `fg-muted`, and no grid box
+
+### Requirement: The style guide shows the pixel view
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Pixel view" (48 by 48 pixels), "Pixel view, two pixels", "Pixel view, large image", "Pixel view, no image", "Pixel view, not shown", "Pixel view, size unknown", and "Pixel view, narrow" (a column of at most 358 pixels), with images of `data:` URLs. The screenshot and accessibility tests of the section SHALL cover them, at the full width and at 390 pixels.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+#### Scenario: The numbers of the 48 by 48 specimen
+
+- **WHEN** a person looks at "Pixel view, narrow"
+- **THEN** the first column number is `0`, the last column number is `47`, and the specimen needs no horizontal scroll
+
+### Requirement: The tabs fill their container
+
+With the fill mode, the tabs component SHALL take the height of its container. The tab list SHALL keep its height, and the panel of the selected tab SHALL take the rest of the height and SHALL scroll by itself in both directions. Each panel SHALL stay mounted, as with kept panels.
+
+#### Scenario: A tall panel
+
+- **WHEN** the specimen "Tabs, fill" is 320 pixels high, and its selected panel is 900 pixels high
+- **THEN** the tab list shows at the top, the panel scrolls, and the specimen stays 320 pixels high
+
+### Requirement: The menu More of the tabs
+
+With a label for the menu, the tabs that do not fit in the width of the tab list SHALL go into a menu button with that label at the end of the tab list, from the last tab back. A tab that the caller marks to keep, and the selected tab, SHALL stay in the tab list. The menu SHALL list the other tabs in their order, with the look of the menu (see "The menu"). A choice SHALL select that tab, put it in the tab list, and move the focus to it. When every tab fits, the button SHALL NOT show.
+
+#### Scenario: The states of More
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Tabs, more", "Tabs, more open", and "Tabs, more with the selected tab from the menu"
+
+#### Scenario: A choice in the menu
+
+- **WHEN** the specimen "Tabs, more" has the tabs `Game`, `One` to `Six`, and `Settings` (kept) in 360 pixels, and a person clicks `More` and then `Six`
+- **THEN** `Six` is selected and is in the tab list, `Settings` stays in the tab list, and the menu lists the tabs that do not fit
+
+### Requirement: The look of the button More
+
+The button of the menu More SHALL have the look of a tab that is not selected (`text-ui` in `fg-muted`, in `fg` under the pointer), a down arrow after its label, the focus ring of a button, and `aria-haspopup` `menu` with `aria-expanded`.
+
+#### Scenario: The button for a screen reader
+
+- **WHEN** a screen reader reads the button of the specimen "Tabs, more" with the menu closed
+- **THEN** it reads the name `More`, the role `button`, a popup of the type `menu`, and `aria-expanded` false
+
+### Requirement: The menu More with a keyboard and a screen reader
+
+The button of the menu SHALL be in the focus order after the selected tab. Enter, Space, and ArrowDown SHALL open the menu with the highlight on its first item. ArrowDown and ArrowUp SHALL move the highlight, Enter SHALL choose, and Escape SHALL close the menu and give the focus back to the button. Left, Right, Home, and End in the tab list SHALL move only among the tabs in the tab list.
+
+#### Scenario: Escape
+
+- **WHEN** the menu of the specimen "Tabs, more" is open, and a person presses Escape
+- **THEN** the menu closes, the focus is on the button, and the selected tab does not change
+
+#### Scenario: Axe
+
+- **WHEN** the axe check runs on the components section with the specimens of the menu More
+- **THEN** it finds no violation
+
+### Requirement: The menu button
+
+The catalog SHALL have a menu button: a button with a label that opens a menu of actions below it. The menu SHALL have the look of the menu of the catalog. Each item SHALL be data: an ID, a label, an optional disabled mark, an optional shortcut text, and an optional link. The menu button SHALL report the ID of a chosen item that is not a link. A disabled item SHALL be dimmed, and a person SHALL NOT be able to choose it. The menu SHALL be drawn in the theme scope of the button.
+
+#### Scenario: A person chooses an item with the pointer
+
+- **WHEN** a person clicks the button `Project` and then the item `Build`
+- **THEN** the menu closes, and the caller gets `build`
+
+#### Scenario: A link item
+
+- **WHEN** an item has a link, and a person chooses it
+- **THEN** the web browser opens the link, and the caller gets no ID
+
+### Requirement: The menu button with a keyboard
+
+A person SHALL reach the button with Tab. Enter, Space, or Down Arrow SHALL open the menu and highlight the first item that is not disabled. Up Arrow, Down Arrow, Home, and End SHALL move the highlight, and SHALL skip a disabled item. Enter SHALL choose the highlighted item. Escape SHALL close the menu with no choice. After a close, the button SHALL have the focus. The menu SHALL have the role `menu` with the name of the label, and each item the role `menuitem`.
+
+#### Scenario: Keyboard only
+
+- **WHEN** a person presses Tab until `Project` has the focus, presses Enter, presses Down Arrow, and presses Escape
+- **THEN** the menu opens with the first item highlighted, the highlight moves, the menu closes, and `Project` has the focus
+
+### Requirement: The app bar shows the project name
+
+When the app bar gets a project name, it SHALL show the name after the title, with a separator, in the mono typeface. A long name SHALL truncate before the title. With no project name, the app bar SHALL be as before.
+
+#### Scenario: The project my-game
+
+- **WHEN** the app bar gets the title `Wishem` and the project `my-game`
+- **THEN** it shows `wishem.`, then `/`, then `my-game`
+
+### Requirement: The app bar has the build control
+
+When the app bar gets a build function, it SHALL have a menu button `Project` with the item `Build`. When it also gets a guide link, the menu SHALL have the link item `Guide`. While a build runs, the app bar SHALL show a spinner and `Building` as a status, and `Build` SHALL be disabled. At the end, a line under the bar SHALL show `Built: <folder>` as a status, or `The build failed.` and the lines of the failure as an alert. No line SHALL hold an absolute path.
+
+#### Scenario: A build runs
+
+- **WHEN** the app bar gets the build state `running`
+- **THEN** it shows `Building`, and the item `Build` is disabled
+
+#### Scenario: A build passed
+
+- **WHEN** the app bar gets the build state `done` with the folder `build/my-game`
+- **THEN** the line under the bar shows `Built: build/my-game`
+
+#### Scenario: A build failed
+
+- **WHEN** the app bar gets the build state `failed` with two lines
+- **THEN** an alert under the bar shows `The build failed.` and the two lines
+
+### Requirement: The style guide shows the menu button and the build control
+
+The style guide SHALL have the group `menu-button` (the button closed, open, and to try) and the group `app-bar` (the app bar with the project name, with a long name, with the menu open, with a build that runs, with a build that passed, and with a build that failed), in light and dark. Each group SHALL have a screenshot test and an axe test in each theme.
+
+#### Scenario: The groups pass
+
+- **WHEN** the style guide tests run for `menu-button` and `app-bar`
+- **THEN** the screenshots match in light and dark, and axe finds no violation
+
+### Requirement: The app bar has the export control
+
+With an export handler, the menu `Project` of the app bar SHALL have the item `Export to Windows` after `Build`. The item SHALL be disabled while an export runs. While an export runs, the bar SHALL show a spinner and `Exporting` with the step text, with the role `status`. The marks of a build and of an export SHALL show at the same time when both run.
+
+#### Scenario: The menu
+
+- **WHEN** a person opens the menu `Project` of a workbench with a project
+- **THEN** the menu has `Build` and `Export to Windows`
+
+#### Scenario: An export runs
+
+- **WHEN** an export is in the step `electron`
+- **THEN** the bar shows `Exporting` and `Getting Electron` with the role `status`, and `Export to Windows` is disabled
+
+### Requirement: The step text of an export
+
+The step `build` SHALL show `Building the game`, the step `electron` SHALL show `Getting Electron`, and the step `zip` SHALL show `Writing the zip`.
+
+#### Scenario: The step zip
+
+- **WHEN** an export is in the step `zip`
+- **THEN** the bar shows `Writing the zip`
+
+### Requirement: The result of an export
+
+A done export SHALL show the line `Exported: <file>` with the role `status`, and a link `Download` to `/@wishem/export/download` with the attribute `download`. A failed export SHALL show an alert with `The export failed.` and the lines in a preformatted block. A new export SHALL hide the result of the last export. The result of a build and the result of an export SHALL show as two lines.
+
+#### Scenario: A done export
+
+- **WHEN** the export is done with `build/my-game-windows.zip`
+- **THEN** the bar shows `Exported: build/my-game-windows.zip` and a link `Download`
+
+#### Scenario: A failed export
+
+- **WHEN** the export failed with two lines
+- **THEN** the bar shows an alert with `The export failed.` and the two lines
+
+### Requirement: The style guide shows the export control
+
+The style guide group `app-bar` SHALL show "App bar, menu with export", "App bar, exporting", "App bar, exported", "App bar, export failed", and "App bar, building and exporting", with screenshot tests and axe tests in the light and the dark theme.
+
+#### Scenario: The specimens
+
+- **WHEN** the screenshot tests of the group `app-bar` run in the light and the dark theme
+- **THEN** each of the five specimens matches its baseline, and axe finds no violation
+
+### Requirement: The style guide shows the field row of a list of components
+
+The style guide SHALL show the field row of a `component-list` field in each state: empty, three items, an item with no target, and twelve items, each in light and in dark, and at a viewport 390 pixels wide. The row SHALL use design tokens only.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section of the style guide
+- **THEN** the four states of the row show, and the axe test of the specimen file passes for each
+
+### Requirement: The style guide shows the components of the asset view
+
+The style guide SHALL show `ImageTabPanel` with `ImageTabHead`, the image tab of the tab list, `ResultPanel` with `AssetSize`, `StageList` with `StageRow`, `StagePanel`, `StagePictures`, `AddStepMenu`, `AddImageMenu`, and `NewImageDialog`, each in each state of the table "States" of the design of `2333-image-asset-view`, in light and dark. Each specimen SHALL be in the accessibility test of its file.
+
+#### Scenario: The states of a stage row
+
+- **WHEN** a person opens the specimens of `StageRow`
+- **THEN** the rows idle, selected, working, out of date, failed, off, and the row `Result` show, each in light and in dark
+
+#### Scenario: A narrow specimen
+
+- **WHEN** a person opens the specimens of `ImageTabPanel`
+- **THEN** one specimen has a width of 320 pixels, with the list of the stages above the panel
+
+#### Scenario: The accessibility test
+
+- **WHEN** the accessibility test of the specimens runs
+- **THEN** it finds no violation in a specimen of the image tab
+
+### Requirement: The style guide shows the components of the generate stage
+
+The style guide SHALL show `ReferenceList`, `ReferencePicker`, `PictureOrigin`, `CostLine`, and the view `Generate`, each in each state of the table of the section "UI" of the design of `2335-generate-stage`, in light and dark. Each specimen SHALL be in the accessibility test of its file.
+
+#### Scenario: The states of the reference list
+
+- **WHEN** a person opens the specimens of `ReferenceList`
+- **THEN** the states empty, two references, a name that is not unique, an asset that is gone, four references, saving, not saved, and disabled show
+
+#### Scenario: The accessibility test
+
+- **WHEN** the accessibility test of the specimens runs
+- **THEN** it finds no violation in a specimen of the generate stage
+
+### Requirement: The style guide shows the components of the history
+
+The style guide SHALL show `EarlierStates`, `PictureMenu`, the confirm dialog, and the badge `Picked` of `StagePictures`, each in each state of the table of the section "UI" of the design of `2336-image-history`, in light and dark, and one specimen of `EarlierStates` at 320 pixels of width. Each specimen SHALL be in the accessibility test of its file.
+
+#### Scenario: The states of the section
+
+- **WHEN** a person opens the specimens of `EarlierStates`
+- **THEN** the states loading, ready, empty, error, bytes missing, restoring, not restored, and disabled show
+
+#### Scenario: The accessibility test
+
+- **WHEN** the accessibility test of the specimens runs
+- **THEN** it finds no violation in a specimen of the history

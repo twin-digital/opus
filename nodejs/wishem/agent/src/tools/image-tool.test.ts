@@ -49,6 +49,7 @@ const fakeWriter = (override?: () => Promise<PutBytesResult>) => {
   const calls: Call[] = []
   const writer: ByteWriter = {
     fileOf: () => undefined,
+    read: () => Promise.resolve(undefined),
     put: (data, options) => {
       calls.push({ data, options })
       if (override !== undefined) {
@@ -341,5 +342,85 @@ describe('putImage and the hub', () => {
     const before = fixture?.hub.record().length
     values(await putImage(context, { target: 'product', pixels: PIXELS }))
     expect(fixture?.hub.record().length).toBe(before)
+  })
+})
+
+describe('putImage for the workbench and the product', () => {
+  const OTHER_HASH = `sha256-${'cd'.repeat(32)}`
+  const ENTRY = { mediaType: 'image/png', size: 5, width: 4, height: 4 }
+  const DIFFERENT = 'The byte storages gave different hashes for the same image.'
+
+  /**
+   * A workbench writer and a product writer that write their names into one order list.
+   */
+  const twoWriters = async (product?: () => Promise<PutBytesResult>) => {
+    const order: string[] = []
+    const calls: unknown[] = []
+    const named = (name: string, fake: ReturnType<typeof fakeWriter>): ByteWriter => ({
+      fileOf: fake.writer.fileOf,
+      read: fake.writer.read,
+      put: (data, options) => {
+        order.push(name)
+        return fake.writer.put(data, options)
+      },
+    })
+    const workbench = fakeWriter()
+    const second = fakeWriter(product)
+    const context = await contextWith(undefined, {
+      bytes: { workbench: named('workbench', workbench), product: named('product', second) },
+      onImageCall: (call) => {
+        calls.push(call)
+      },
+    })
+    return { context, order, calls, workbench: workbench.calls, product: second.calls }
+  }
+
+  it('puts a workbench image into the workbench and then the product, with the same arguments', async () => {
+    const { context, order, calls, workbench, product } = await twoWriters()
+
+    const result = values(await putImage(context, { target: 'workbench', name: 'iron-ring', pixels: PIXELS }))
+
+    expect(order).toEqual(['workbench', 'product'])
+    expect(product).toEqual(workbench)
+    expect(product[0]?.options).toEqual({ mediaType: 'image/png', name: 'iron-ring' })
+    expect(result.hash).toBe(HASH)
+    expect(calls).toEqual([{ wish: context.wish, tool: 'putImage', hash: HASH }])
+  })
+
+  it('puts a product image only into the product', async () => {
+    const { context, order } = await twoWriters()
+    values(await putImage(context, { target: 'product', pixels: PIXELS }))
+    expect(order).toEqual(['product'])
+  })
+
+  it('puts a workbench image only into the workbench when the product has no writer', async () => {
+    const { calls, writer } = fakeWriter()
+    const context = await contextWith(undefined, { bytes: { workbench: writer } })
+    values(await putImage(context, { target: 'workbench', pixels: PIXELS }))
+    expect(calls).toHaveLength(1)
+  })
+
+  it('gives the error result of a refused product put, and reports no image call', async () => {
+    const { context, order, calls } = await twoWriters(() =>
+      Promise.resolve({ ok: false, reason: 'not-running', problems: [] }),
+    )
+    const result = await putImage(context, { target: 'workbench', pixels: PIXELS })
+    expect(refusal(result)).toBe('The workbench is stopping, so the image was not kept.')
+    expect(order).toEqual(['workbench', 'product'])
+    expect(calls).toEqual([])
+  })
+
+  it('gives the error result of a product put that throws, and reports no image call', async () => {
+    const { context, calls } = await twoWriters(() => Promise.reject(new Error('disk full')))
+    const result = await putImage(context, { target: 'workbench', pixels: PIXELS })
+    expect(refusal(result)).toBe('The byte storage could not keep the image: disk full')
+    expect(calls).toEqual([])
+  })
+
+  it('refuses two different hashes, and reports no image call', async () => {
+    const { context, calls } = await twoWriters(() => Promise.resolve({ ok: true, hash: OTHER_HASH, entry: ENTRY }))
+    const result = await putImage(context, { target: 'workbench', pixels: PIXELS })
+    expect(refusal(result)).toBe(DIFFERENT)
+    expect(calls).toEqual([])
   })
 })

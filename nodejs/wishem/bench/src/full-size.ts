@@ -202,6 +202,7 @@ export const moverScript = (options: MoverOptions = {}): LoadedScript => ({
   name: 'Mover',
   componentType: types.mover,
   props: Object.fromEntries(Object.entries(fields.mover).filter(([name]) => name !== 'name')),
+  code: '',
   handlers: {
     'time/advance': (props, { event }) => {
       if (event.type !== 'time/advance' || props.active !== true) {

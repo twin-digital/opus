@@ -36,6 +36,9 @@ export const usePageLayout = (): readonly [PageLayout, (change: LayoutChange) =>
       if (merged.panelWidth === undefined) {
         delete merged.panelWidth
       }
+      if (!merged.images?.length) {
+        delete merged.images
+      }
       return merged
     })
   }, [])

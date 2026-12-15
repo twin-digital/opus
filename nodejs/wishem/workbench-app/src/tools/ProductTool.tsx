@@ -7,6 +7,16 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
+import {
+  actions,
+  garbagePlan,
+  GENERATE_TYPE,
+  projectCost,
+  readPipelines,
+  runPlan,
+  type NewId,
+  type Plan,
+} from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   useCallback,
@@ -19,21 +29,27 @@ import {
   type ReactNode,
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
+import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { replaceImage } from './replace-image.js'
+import { NewImageDialog } from '../components/NewImageDialog.js'
 import { assetImageField, assetImageHash } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
+import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
+import { pagePipelineHost } from './pipeline-host.js'
 import { runState } from './run-state.js'
 import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
 import { usePart } from './use-part.js'
+import { usePipelineState } from './use-pipeline.js'
+import { keptHashes, readStates, type ListedState } from './use-pipeline-states.js'
 import type { StageState } from './use-stage-link.js'
 
 /**
@@ -58,6 +74,9 @@ export interface PanelSelection {
 
 const EMPTY_MODEL: Model = { assets: [], definitions: [], entities: [] }
 
+const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
+const newPlanId: NewId = (kind) => newId(PREFIXES[kind])
+
 export interface ProductToolProps {
   port: PagePort
   /**
@@ -78,6 +97,10 @@ export interface ProductToolProps {
    */
   onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
   /**
+   * Opens the image tab of an asset of the product. With no value, the panel offers no image tab.
+   */
+  onEditImage?: (asset: Id, stage?: Id) => void
+  /**
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
   makeId?: (prefix: IdPrefix) => string
@@ -94,10 +117,121 @@ const subjectOf = (operation: string): string =>
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
+const NewImage = ({
+  input,
+  onCreated,
+  onClose,
+}: {
+  input: InputPort | undefined
+  onCreated: (asset: Id) => void
+  onClose: () => void
+}) => {
+  const state = usePipelineState()
+  const run = async (plan: Plan) => {
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    return outcome.ok ? undefined : outcome.problem
+  }
+  return state ? <NewImageDialog state={state} run={run} onCreated={onCreated} onClose={onClose} /> : null
+}
+
+const NOT_SETTLED = 'A stage works. Try again after the run.'
+const NOT_READ = 'The earlier states could not be read.'
+
+type Collect =
+  | { phase: 'reading' }
+  | { phase: 'stopped'; text: string }
+  | { phase: 'ready'; kept: ReadonlyMap<Id, ReadonlySet<string>> }
+
+/**
+ * The dialog of `Collect garbage of all images...`. It reads the earlier states of each image asset, and then asks.
+ */
+const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose: () => void }) => {
+  const state = usePipelineState()
+  const [collect, setCollect] = useState<Collect>({ phase: 'reading' })
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (state === undefined || started.current) {
+      return
+    }
+    started.current = true
+    const views = readPipelines(state)
+    if (views.some(({ settled }) => !settled)) {
+      setCollect({ phase: 'stopped', text: NOT_SETTLED })
+      return
+    }
+    void Promise.all(views.map(async ({ asset }) => [asset, await readStates(asset)] as const)).then(
+      (read) => {
+        const kept = new Map<Id, ReadonlySet<string>>(
+          read.map(([asset, states]: readonly [Id, readonly ListedState[]]) => [asset, keptHashes(states)] as const),
+        )
+        setCollect({ phase: 'ready', kept })
+      },
+      () => {
+        setCollect({ phase: 'stopped', text: NOT_READ })
+      },
+    )
+  }, [state])
+
+  const run = async (plan: Plan) => {
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    return outcome.ok ? undefined : outcome.problem
+  }
+
+  const ready = collect.phase === 'ready' ? collect.kept : undefined
+  // The plan follows the current state, so a picture that a run adds while the dialog is open stays.
+  const plan = useMemo(
+    () => (state && ready ? garbagePlan(state, (asset) => ready.get(asset) ?? new Set()) : undefined),
+    [state, ready],
+  )
+  if (collect.phase !== 'ready' || !state || !plan) {
+    return (
+      <ConfirmDialog
+        title='Collect garbage of all images'
+        message={collect.phase === 'stopped' ? collect.text : 'Reading states'}
+        onClose={onClose}
+      />
+    )
+  }
+  const count = plan.pictures.length
+  const empty = count === 0 && plan.entities.length === 0
+  return (
+    <ConfirmDialog
+      title='Collect garbage of all images'
+      message={
+        empty ? 'Nothing to remove.'
+        : count === 0 ?
+          'Remove the pipelines of the images that are gone?'
+        : `Remove ${String(count)} ${count === 1 ? 'picture' : 'pictures'} that nothing uses?`
+      }
+      confirm={
+        empty ? undefined : (
+          {
+            label: 'Remove',
+            run: () =>
+              readPipelines(state).some(({ settled }) => !settled) ?
+                Promise.resolve(NOT_SETTLED)
+              : run(actions.collectGarbage(state, plan)),
+          }
+        )
+      }
+      onClose={onClose}
+    />
+  )
+}
+
 /**
  * Draws nothing when the port reads no part `product`.
  */
-export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeId }: ProductToolProps): ReactNode => {
+export const ProductTool = ({
+  port,
+  input,
+  stage,
+  onSelection,
+  onOpenType,
+  onEditImage,
+  makeId,
+}: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
@@ -135,6 +269,60 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
     source === 'workbench' ? 'An import adds an asset to the product.' : undefined,
   )
   const dragging = useFileDrop(imported.onFiles, product !== undefined)
+  const [newAsset, setNewAsset] = useState<Id>()
+  // The asset and the entity of the last `Generate image...`.
+  const [generated, setGenerated] = useState<Readonly<Record<string, Id>>>()
+  const [generateProblem, setGenerateProblem] = useState<string>()
+  const [collecting, setCollecting] = useState(false)
+  const total = useMemo(() => workbench && projectCost({ workbench }), [workbench])
+
+  const generateImage = async () => {
+    if (product === undefined) {
+      return
+    }
+    setGenerateProblem(undefined)
+    // The action reads the product model only.
+    const state = {
+      product,
+      workbench: workbench ?? EMPTY_MODEL,
+      tasks: {},
+      digest: '',
+      files: {},
+      stageTypes: [],
+    }
+    const plan = actions.newImageAsset(state, { source: 'generate' }, newPlanId)
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    if (!outcome.ok) {
+      setGenerateProblem(outcome.problem)
+    } else if (plan.ok) {
+      setGenerated(plan.made)
+    }
+  }
+
+  // The new asset is selected, and its image opens, when the two models hold it.
+  useEffect(() => {
+    if (generated === undefined || !product?.assets.some(({ id }) => id === generated.asset)) {
+      return
+    }
+    const stage = workbench?.entities
+      .find(({ id }) => id === generated.entity)
+      ?.components.find(({ type }) => type === GENERATE_TYPE)
+    if (stage === undefined) {
+      return
+    }
+    setGenerated(undefined)
+    setSource('product')
+    setSelected({ kind: 'asset', id: generated.asset })
+    onEditImage?.(generated.asset, stage.id)
+  }, [generated, product, workbench, onEditImage])
+
+  // The page closes the tab of an asset that the model does not hold: the tab opens when the model holds the asset.
+  useEffect(() => {
+    if (newAsset !== undefined && product?.assets.some(({ id }) => id === newAsset)) {
+      setNewAsset(undefined)
+      onEditImage?.(newAsset)
+    }
+  }, [newAsset, product, onEditImage])
 
   const exists =
     selected !== undefined &&
@@ -233,9 +421,25 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
     >
       <ProductPanel
         model={model}
+        cost={total}
         files={files}
         bytesUrl={bytesUrl}
-        imports={imported.controls}
+        imports={{
+          ...imported.controls,
+          onGenerate: () => void generateImage(),
+          onCollect:
+            input === undefined ? undefined : (
+              () => {
+                setCollecting(true)
+              }
+            ),
+          problem: generateProblem,
+          renderNewImage: (close) => (
+            <PagePartsContext value={port}>
+              <NewImage input={input} onCreated={setNewAsset} onClose={close} />
+            </PagePartsContext>
+          ),
+        }}
         scope={
           source === 'product' ?
             [{ store: 'product', model: product }]
@@ -280,6 +484,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
         onSelectAsset={(id) => {
           setSelected({ kind: 'asset', id })
         }}
+        onEditImage={onEditImage}
         makeId={makeId}
         onCreated={setCreated}
         onOpenType={
@@ -337,6 +542,16 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType, makeI
           })
         }
       />
+      {collecting && (
+        <PagePartsContext value={port}>
+          <CollectAll
+            input={input}
+            onClose={() => {
+              setCollecting(false)
+            }}
+          />
+        </PagePartsContext>
+      )}
       {dragging && <DropOverlay />}
     </div>
   )

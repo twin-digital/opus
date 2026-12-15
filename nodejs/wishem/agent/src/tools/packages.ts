@@ -7,7 +7,7 @@ import { packageImports } from '@thrashplay/wishem-scripts'
 import { CodeCheckError } from '../check/checker.js'
 import { AGENT_ID } from '../wishes/ids.js'
 import { agentInputs } from '../wishes/wish-list.js'
-import type { AgentPart, PackageRequest, RequestStatus } from '../wishes/wish-list.js'
+import type { AgentPart, PackageRequest, RequestStatus, WishRequest } from '../wishes/wish-list.js'
 import { NOT_RUNNING, SESSION_CLOSED, problemLine, submit } from './change.js'
 import type { AddPackageArgs, RemovePackageArgs } from './schemas.js'
 import type { OpenRequest, Tool, ToolContext, ToolResult } from './types.js'
@@ -91,15 +91,20 @@ const waitUntil = <T>(
     test()
   })
 
-const requestOf = (context: ToolContext, seq: number): PackageRequest | undefined =>
+const requestOf = (context: ToolContext, seq: number): WishRequest | undefined =>
   (context.port.read()[AGENT_ID] as AgentPart | undefined)?.wishes
     .find((entry) => entry.wish === context.wish)
     ?.requests?.find((request) => request.seq === seq)
 
+const packageRequestOf = (context: ToolContext, seq: number): PackageRequest | undefined => {
+  const request = requestOf(context, seq)
+  return request?.kind === 'run' ? undefined : request
+}
+
 /**
  * Waits until the request leaves `waiting`. A request that the part does not hold counts as `stopped`.
  */
-const waitForAnswer = (
+export const waitForAnswer = (
   context: ToolContext,
   seq: number,
   deadline: number,
@@ -421,8 +426,8 @@ const waitInstall = async (context: ToolContext, call: Call, open: OpenRequest):
   }
   return successResult(context, call, {
     seq: after,
-    installScript: requestOf(context, open.seq)?.installScript,
-    fallbackVersion: requestOf(context, open.seq)?.version,
+    installScript: packageRequestOf(context, open.seq)?.installScript,
+    fallbackVersion: packageRequestOf(context, open.seq)?.version,
   })
 }
 
@@ -465,7 +470,10 @@ const afterAsk = async (context: ToolContext, call: Call, open: OpenRequest): Pr
   const part = packagesOf(context)
   if (part !== undefined && dependencyRange(part, call.side, call.name) === call.range) {
     forget(context, open)
-    return successResult(context, call, { unchanged: true, fallbackVersion: requestOf(context, open.seq)?.version })
+    return successResult(context, call, {
+      unchanged: true,
+      fallbackVersion: packageRequestOf(context, open.seq)?.version,
+    })
   }
   const adding = (async (): Promise<ToolResult | undefined> => {
     const sent = await submit(context, 'addPackage', call.side, () =>

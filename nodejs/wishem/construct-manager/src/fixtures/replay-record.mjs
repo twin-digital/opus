@@ -1,5 +1,5 @@
 // A child program of the recorded library tests. It has no scripts folder.
-// It gets a spec file with `record`, `code`, `part`, and `hubCode`, replays the record, and prints the result as JSON.
+// It gets a spec file with `record`, `code`, `part`, `hubCode`, and `builtInScripts`, replays the record, and prints the result as JSON.
 // Usage: node replay-record.mjs <spec.json>. The packages come from `dist/`.
 import { readFile } from 'node:fs/promises'
 import { createCode, createStore } from '@thrashplay/wishem-core'
@@ -34,12 +34,15 @@ const library = await recordedLibrary({
   record: spec.record,
   ...(spec.code === undefined ? {} : { code: spec.code }),
   part: spec.part,
+  builtInScripts: spec.builtInScripts,
 })
 const versions = {}
+const scripts = {}
 for (let version = 1; version <= library.latest; version += 1) {
   versions[version] = library.get(version)?.digest ?? null
+  scripts[version] = library.get(version)?.scripts.map((script) => script.name) ?? null
 }
-const out = { latest: library.latest, versions }
+const out = { latest: library.latest, versions, scripts }
 try {
   const hub = createHub({
     subsystems: [

@@ -10,11 +10,12 @@ import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
 import { createAssetFilesPart, createByteIndex, createCode, createProblems, createStore } from '@thrashplay/wishem-core'
 import type { AssetFilesPart, ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub, type HubRecord } from '@thrashplay/wishem-hub'
+import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { createTasks, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
 
 const record = JSON.parse(await readFile(process.argv[2] ?? '', 'utf8')) as HubRecord
 const { state } = record.start
-const library = await recordedLibrary({ record, part: 'code' })
+const library = await recordedLibrary({ record, part: 'code', builtInScripts: stagesFolder })
 const store = createStore({ model: state.store as Model, byteIndex: 'bytes' })
 const product = createStore({ id: 'product', model: state.product as Model, byteIndex: 'product-bytes' })
 const update = createUpdateSubsystem({

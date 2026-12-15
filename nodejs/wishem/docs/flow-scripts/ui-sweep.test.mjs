@@ -1,10 +1,12 @@
 // Usage: node --test ui-sweep.test.mjs
 // No test starts a process, reads the real state folder, or calls GitHub: `io` is a fake.
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { bugBody, HEADER, lastGreen, main, parseRows, prsInRange, sweepRow, testsOfPart } from './ui-sweep.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const SHA = 'abc1234def5678abc1234def5678abc1234def56'
 const GREEN = 'def5678abc1234def5678abc1234def5678abc12'
@@ -13,8 +15,7 @@ const SPEC_LOG = (specs) =>
   specs.map((spec, n) => `  ${n + 1}) [chromium] › ${spec}:10:5 › title of ${n} ───────────`).join('\n')
 
 const folder = () => {
-  mkdirSync('.superpowers', { recursive: true })
-  return resolve(mkdtempSync(join('.superpowers', 'ui-sweep-test-')))
+  return resolve(testFolder('ui-sweep-test-'))
 }
 
 /** Makes a fake `io`. `checks` is the list of results of check-change.mjs, one for each call. */
@@ -51,6 +52,7 @@ const setup = ({ checks = [], gh = {}, env = {}, rows, lock, worktree = false, g
       calls.push(`pnpm ${args.join(' ')}`)
       return { status: git.install ?? 0, stdout: '' }
     },
+    uiRoom: () => ({ ok: true }),
     check: (args) => {
       calls.push(`check ${args.join(' ')}`)
       const next = queue.shift()
@@ -61,7 +63,7 @@ const setup = ({ checks = [], gh = {}, env = {}, rows, lock, worktree = false, g
       calls.push(`gh ${args.join(' ')}`)
       if (gh.down) throw new Error('gh: no credentials')
       if (args.includes('--paginate')) return gh.open ?? ''
-      if (args.includes('PATCH') || args[0] === 'project') return ''
+      if (args.includes('PATCH')) return ''
       return `${gh.created ?? 2100}\n`
     },
     send: (mail) => {
@@ -167,6 +169,7 @@ test('start with no lock spawns a run, takes the lock, and prints one line', asy
 
 test('start with a live lock starts no run and names the time and the SHA', async () => {
   const { io, calls, lines } = setup({ lock: { pid: 1111, time: '2026-12-11T18:00:01Z', sha: SHA } })
+  io.uiRoom = () => assert.fail('start asked for room during an active run')
   assert.equal(await main(['start'], io), 0)
   assert.ok(!calls.some((call) => call.startsWith('spawn')))
   assert.deepEqual(lines, [`UI-SWEEP running since 2026-12-11T18:00:01Z (${SHA.slice(0, 8)})`])
@@ -177,6 +180,27 @@ test('start with a lock of a dead process removes it and starts a run', async ()
   assert.equal(await main(['start'], io), 0)
   assert.equal(calls.filter((call) => call.startsWith('spawn')).length, 1)
   assert.match(lines[0], /^UI-SWEEP started /)
+})
+
+const refused = () => ({ ok: false, reasons: ['4 Playwright containers run (cap 4)', 'docker-host.csv has no row'] })
+const NO_ROOM = 'UI-SWEEP no room: 4 Playwright containers run (cap 4); docker-host.csv has no row'
+
+test('start with no room prints the reasons, takes no lock, starts no run, and exits 75', async () => {
+  const { io, calls, lines, state } = setup()
+  io.uiRoom = refused
+  assert.equal(await main(['start'], io), 75)
+  assert.deepEqual(lines, [NO_ROOM])
+  assert.ok(!existsSync(join(state, 'ui-sweep/run.lock')))
+  assert.deepEqual(calls, [])
+})
+
+test('start with no room removes the lock of a dead process and starts no run', async () => {
+  const { io, calls, lines, state } = setup({ lock: { pid: 2222, time: '2026-12-11T18:00:01Z', sha: GREEN } })
+  io.uiRoom = refused
+  assert.equal(await main(['start'], io), 75)
+  assert.deepEqual(lines, [NO_ROOM])
+  assert.ok(!existsSync(join(state, 'ui-sweep/run.lock')))
+  assert.deepEqual(calls, [])
 })
 
 test('run for a passed run sets the worktree, installs, adds one row with a header, and sends no mail', async () => {
@@ -232,7 +256,13 @@ test('run for a failed run files the bug, writes the row, and mails the lead age
   assert.ok(
     fixture.calls.some((call) => call.includes('PATCH') && call.includes('issues/2100') && call.includes('type=Bug')),
   )
-  assert.ok(fixture.calls.some((call) => call.startsWith('gh project item-add 6 --owner twin-digital')))
+  assert.ok(
+    fixture.calls.includes(
+      'gh api --method POST orgs/twin-digital/projectsV2/6/items -f type=Issue -f owner=twin-digital -f repo=opus -F number=2100 --jq .node_id',
+    ),
+    fixture.calls.join('\n'),
+  )
+  assert.ok(!fixture.calls.some((call) => call.startsWith('gh project ')))
   assert.ok(fixture.calls.includes(`git log --first-parent --format=%s ${GREEN}..${SHA}`))
   assert.equal(
     fixture.csv().split('\n')[2],
@@ -340,6 +370,13 @@ test('exit code 3 after 3 hours is an error', async () => {
   assert.match(csv(), /,error,,,,200\.0,3 hours/)
 })
 
+test('run does not ask for room', async () => {
+  const { io, csv } = setup({ checks: [{ status: 0 }] })
+  io.uiRoom = () => assert.fail('run asked for room')
+  assert.equal(await main(['run'], io), 0)
+  assert.match(csv(), /,pass,/)
+})
+
 test('a run that cannot take the lock ends with one line and writes no row', async () => {
   const { io, calls, lines, state } = setup({ lock: { pid: 1111, time: '2026-12-11T18:00:01Z', sha: SHA } })
   assert.equal(await main(['run'], io), 0)
@@ -437,4 +474,72 @@ test('testsOfPart reads a node --test "test at" line with the turbo prefix', () 
 
 test('testsOfPart gives the part id when the log is missing', () => {
   assert.deepEqual(testsOfPart({ id: 'ui-part', log: join(folder(), 'none.log') }), [{ file: 'ui-part', title: '' }])
+})
+
+/** A fake of the workflow run: `passed` are the successful runs of the workflow, newest first. */
+const ci = ({ passed = [], open = '', logs = {} } = {}) => {
+  const made = setup({ env: { GITHUB_SHA: SHA } })
+  const outputs = []
+  made.io.output = (line) => outputs.push(line)
+  made.io.gh = (args) => {
+    made.calls.push(`gh ${args.join(' ')}`)
+    if (args.some((arg) => arg.includes('ui-sweep.yaml/runs')))
+      return `${JSON.stringify(passed.filter((sha) => !args.includes(`head_sha=${SHA}`) || sha === SHA))}\n`
+    if (args.includes('--paginate')) return open
+    return args.includes('PATCH') ? '' : '2100\n'
+  }
+  const dir = join(made.dir, 'logs')
+  mkdirSync(dir)
+  for (const [name, text] of Object.entries(logs)) writeFileSync(join(dir, name), text)
+  return { ...made, outputs, logs: dir }
+}
+
+test('ci-check skips a commit that already passed the workflow', async () => {
+  const made = ci({ passed: [SHA] })
+  assert.equal(await main(['ci-check'], made.io), 0)
+  assert.deepEqual(made.outputs, ['skip=true'])
+})
+
+test('ci-check runs a commit that did not pass yet', async () => {
+  const made = ci({ passed: [GREEN] })
+  assert.equal(await main(['ci-check'], made.io), 0)
+  assert.deepEqual(made.outputs, ['skip=false'])
+})
+
+test('ci-report files the bug with the failed specs of each log and the range from the last green run', async () => {
+  const made = ci({
+    passed: [GREEN],
+    logs: { 'a.log': SPEC_LOG(['tests/a.spec.ts']), 'b.log': SPEC_LOG(['tests/b.spec.ts']) },
+  })
+  assert.equal(await main(['ci-report', '--logs', made.logs], made.io), 0)
+  const create = made.calls.find((call) => call.includes('title=UI sweep fails on main at abc1234'))
+  assert.match(create, /tests\/a\.spec\.ts/)
+  assert.match(create, /tests\/b\.spec\.ts/)
+  assert.match(create, /def5678\.\.abc1234/)
+  assert.match(create, /labels\[\]=app:wishem/)
+})
+
+test('ci-report uses the open bug of the commit and creates no second one', async () => {
+  const made = ci({ open: '2090\n' })
+  assert.equal(await main(['ci-report', '--logs', made.logs], made.io), 0)
+  assert.equal(made.calls.filter((call) => call.includes('title=')).length, 0)
+  assert.ok(made.lines.some((line) => line.includes('#2090')))
+})
+
+test('ci-report exits 1 when the bug is not filed, with no log folder too', async () => {
+  const made = ci()
+  made.io.gh = () => {
+    throw new Error('gh: 403')
+  }
+  assert.equal(await main(['ci-report', '--logs', join(made.dir, 'none')], made.io), 1)
+})
+
+test('the process of ui-sweep.mjs exits with the code of the command', { timeout: 30_000 }, () => {
+  const script = join(import.meta.dirname, 'ui-sweep.mjs')
+  const made = spawnSync(process.execPath, [script, 'ci-report'], {
+    env: { PATH: process.env.PATH, WISHEM_SWEEP_NO_GITHUB: '1' },
+    encoding: 'utf8',
+    timeout: 20_000,
+  })
+  assert.equal(made.status, 2, made.stderr)
 })

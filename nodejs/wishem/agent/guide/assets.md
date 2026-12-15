@@ -21,7 +21,7 @@ The name of an asset is the value of its `Name` field. `query` gives it as the k
 
 Call `setAssetName` with the ID of the asset and the name. When the asset has no `Name` field, the tool adds a `Name` component. An empty name clears the name.
 
-In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `name` or `file` to find the asset that the designer names. Assets with the same bytes share one file, so they have the same `file`.
+In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `name` or `file` to find the asset that the designer names. Each `bytes` value has its own file, so assets with the same bytes have different `file` values.
 
 ## The three layers
 
@@ -35,6 +35,10 @@ An image has three layers. Each layer holds different data.
 
 The bytes hold only the data. The asset holds settings that are true in each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
 
+## The picture of an image asset
+
+An image asset of the game gets its picture from a pipeline: the stages, and then the pipeline component, which gives the result and holds the size. Change that picture and its size only with the tools of the pipeline, not with `setField`. Read the topic `image-pipeline`. It also gives the earlier states of an image and the removal of pictures.
+
 ## Files of the designer
 
 The import of the workbench accepts only PNG files. No tool reads a file of the designer. An audio file cannot be imported. When a wish needs a file of the designer that is not a PNG, say in the reply that it cannot be imported. Do not tell the designer to import it, and do not add a component type for it.
@@ -42,6 +46,8 @@ The import of the workbench accepts only PNG files. No tool reads a file of the 
 ## The tool putImage
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It changes no model. Use the hash as the value of a `bytes` field.
+
+With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product. Thus a script of the workbench can write the hash into a product asset.
 
 Give exactly one of two forms.
 
@@ -51,7 +57,7 @@ Give exactly one of two forms.
   - `scale` repeats each pixel. It is an integer from 1 to 16. The default is 1. Each side of the PNG has at most 1024 pixels.
 - `svg` is SVG text of 1 to 262144 bytes. It gives an SVG image. The tool refuses a script, a style, an image, a link, and each element or attribute that is not in its allow list.
 
-`name` is optional. It has 1 to 64 characters. It names the asset file of the first asset that uses the image.
+`name` is optional. It has 1 to 64 characters. It names each new asset file of the image. A second file gets `-2`, `-3`, and so on.
 
 The React renderer draws a PNG and an SVG image. PixiJS and Godot draw no SVG image. A sprite always uses `pixels`. Use `svg` only for an image that only a React view draws.
 

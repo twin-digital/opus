@@ -1,5 +1,44 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.5.0
+
+### Minor Changes
+
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- 3cf4751: Add the subpath `session-log`: the line format of the session log of the workbench, the writer, the list and the summary of the sessions, and the text of the summary.
+- cb8cf61: Each image value of the model has its own asset file. Two values with equal bytes use two asset files, for example `assets/ring.png` and `assets/ring-2.png`.
+- 07aaafb: The session log has the actions `picture` and `image-call`, the source `by` of an asset change, and the pictures and image calls in the summary.
+
+### Patch Changes
+
+- 21665a1: The secret store refuses a value with a character in U+0080 to U+009F, U+2028, or U+2029, or a value that is not well formed.
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- f51b7eb: Locate the problems of a model file with one pass over the text.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path. The start gives one warning for each such entry (#1690).
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- cb8cf61: A save of one asset file changes only the values of that file. A different value with equal bytes keeps its bytes.
+- 53538e1: Use the new versions of the packages of Wishem.
+- 303b53c: Take in two or more asset files that changed while no construct ran, in one input, at the first open.
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [10db05b]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [53538e1]
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

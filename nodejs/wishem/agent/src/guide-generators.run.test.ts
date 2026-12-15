@@ -1,16 +1,13 @@
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { runInThisContext } from 'node:vm'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { decode, encode } from 'fast-png'
-import { GUIDE_FOLDER } from './guide.js'
-import { blocksOf } from '../tests/markdown-blocks.js'
 
 /**
- * Runs the ts blocks of the guide with fake services: the generator and the select step of `generators.md`, and the
- * repair step `Snap` of `image-filters.md` with the real `fast-png`.
+ * Runs the fixtures of `src/test/topics/` with fake services: the generator, the select step, its view, and the
+ * repair step `Snap` with the real `fast-png`.
  */
 
 interface Result {
@@ -22,20 +19,15 @@ interface Result {
 
 type Handler = (props: Record<string, unknown>, context: Record<string, unknown>) => Promise<Result>
 
-let generators = ''
-let filters = ''
+const sources = new Map<string, string>()
 
 beforeAll(async () => {
-  generators = await readFile(join(GUIDE_FOLDER, 'generators.md'), 'utf8')
-  filters = await readFile(join(GUIDE_FOLDER, 'image-filters.md'), 'utf8')
+  for (const file of ['generator.ts.txt', 'latest.ts.txt', 'latest.tsx.txt', 'snap.ts.txt']) {
+    sources.set(file, await readFile(new URL(`./test/topics/${file}`, import.meta.url), 'utf8'))
+  }
 })
 
-const blockOf = (text: string, title: string, language = 'ts'): string => {
-  const start = text.indexOf(`\n## ${title}\n`)
-  expect(start, title).toBeGreaterThanOrEqual(0)
-  const end = text.indexOf('\n## ', start + 1)
-  return blocksOf(text.slice(start, end === -1 ? undefined : end)).find((block) => block.language === language)!.text
-}
+const sourceOf = (file: string): string => sources.get(file) ?? ''
 
 const load = (source: string): Record<string, Handler> => {
   const { outputText } = ts.transpileModule(source, {
@@ -89,13 +81,13 @@ const fakeContext = (usage: unknown) => {
 
 const generate = (batch: number, usage: unknown, extra: Record<string, unknown> = {}) => {
   const fake = fakeContext(usage)
-  const script = load(blockOf(generators, 'The script'))
+  const script = load(sourceOf('generator.ts.txt'))
   const run = () =>
     script.generate({ prompt: 'a fox', service: 'http://fake', batch, target: 'cmp', ...extra }, fake.context)
   return { ...fake, run }
 }
 
-describe('the generator of the topic generators', () => {
+describe('the generator of the generator fixture', () => {
   it('keeps the raw image of each candidate and gives the same hash to its item', async () => {
     const fake = generate(2, { type: 'usd', usd: 0.007 })
     const result = await fake.run()
@@ -130,7 +122,7 @@ describe('the generator of the topic generators', () => {
 })
 
 const select = (images: object[], selected: string | undefined, props = ['images']) => {
-  const script = load(blockOf(generators, 'The select step'))
+  const script = load(sourceOf('latest.ts.txt'))
   const assets: Record<string, object> = {}
   for (const item of images as { image: string; candidate: string }[]) {
     assets[item.candidate] = { fields: { bytes: item.image, prompt: item.candidate } }
@@ -147,7 +139,7 @@ const BATCH = [
 ]
 const MORE = [...BATCH, { image: 'h3', candidate: 'a3', notes: {} }]
 
-describe('the select step of the topic generators, by ID', () => {
+describe('the select step of the generator fixture, by ID', () => {
   it('selects the candidate by its ID, also after a new batch', async () => {
     const before = await select(BATCH, 'a1')
     const after = await select(MORE, 'a1')
@@ -193,11 +185,11 @@ const textOf = (node: Node): string =>
     .join('')
 
 /**
- * Calls the component of the tsx block of `The view of the select step` with a fake toolkit that gives each element as
+ * Calls the component of the tsx fixture with a fake toolkit that gives each element as
  * a plain node.
  */
 const latestView = (images: object[], selected: string | undefined) => {
-  const { outputText } = ts.transpileModule(blockOf(generators, 'The view of the select step', 'tsx'), {
+  const { outputText } = ts.transpileModule(sourceOf('latest.tsx.txt'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   })
   const exports: { default?: (props: object) => unknown } = {}
@@ -214,7 +206,7 @@ const latestView = (images: object[], selected: string | undefined) => {
   return { nodes: nodesOf(tree), setField }
 }
 
-describe('the view of the select step of the topic generators', () => {
+describe('the view of the select step of the generator fixture', () => {
   it('lists the kept items with a Pick button that sets selected to the candidate', () => {
     const dropped = [...BATCH, { image: 'h3', candidate: 'a3', notes: { dropped: 'x' } }]
     const { nodes, setField } = latestView(dropped, undefined)
@@ -232,12 +224,12 @@ describe('the view of the select step of the topic generators', () => {
   })
 })
 
-describe('a changed repair step of the topic image-filters', () => {
+describe('a changed repair step of the fixture Snap', () => {
   it('reads the raw image again and calls the service no more', async () => {
     const fake = generate(1, undefined)
     const { images } = await fake.run()
     expect(fake.requests).toHaveLength(1)
-    const snap = load(blockOf(filters, 'A repair step'))
+    const snap = load(sourceOf('snap.ts.txt'))
     const repair = async (palette: string) => {
       const out: Uint8Array[] = []
       const context = {
