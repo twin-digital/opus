@@ -8,6 +8,8 @@
 '@thrashplay/wishem-workbench-app': patch
 '@thrashplay/wishem': patch
 '@thrashplay/wishem-workbench': patch
+'@thrashplay/wishem-change-check': patch
+'@thrashplay/wishem-windows-export': patch
 '@thrashplay/wishem-agent': patch
 '@thrashplay/wishem-art-judge': patch
 '@thrashplay/wishem-command': patch
