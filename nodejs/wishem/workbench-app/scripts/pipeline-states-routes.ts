@@ -43,7 +43,8 @@ const hostOf = (origin: string): string | undefined => {
 }
 
 /**
- * Makes the handler of the route `GET /@wishem/pipeline-states?asset=<id>`, which gives the result of `listStates`.
+ * Makes the handler of the route `GET /@wishem/pipeline-states?asset=<id>`, which gives the result of `listStates`
+ * after `idle`, so that a state that the history records now is in the list.
  * The handler gives `false`, and does nothing, for a different path. Only the page can use the route: the host must be
  * the host of the page, and an `Origin` header, when the request has one, must be its origin.
  */
@@ -85,6 +86,8 @@ export const createPipelineStatesRoutes =
       refuse(404, NOT_IMAGE)
       return true
     }
+    // The history records a state after the page sees it: wait for the open check.
+    await held.idle()
     answer(response, 200, { states: await held.listStates(asset) })
     return true
   }
