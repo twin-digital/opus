@@ -10,3 +10,4 @@ T3-I2 | I | lintGutter and lint base theme show raw colors | fixed | theme overr
 T3-M1 | M | theme uses the surface token not in the catalog requirement | deferred | follow-up: logged by the reviewer
 T3-M2 | M | cursorBlinkRate 0 applies to every editor | fixed | design.md D5 and Risks say no editor cursor blinks; code kept (ruling)
 T3-M3 | M | problems are error severity only | deferred | follow-up: logged by the reviewer
+T3-I3 | I | no on-disk failing run of the owner test and marker-color test | fixed | T3-fix-red.txt shows both tests failing with the fix reverted (2 failed, 11 passed)

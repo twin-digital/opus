@@ -33,10 +33,10 @@ Read: design.md D1, D5, D11, "Interfaces", "UI", "Risks / Trade-offs"; spec `wis
 Files: `pnpm-workspace.yaml` (catalog: the packages of D1), `workbench-app/package.json` (the dependencies with `catalog:`), `pnpm-lock.yaml`, `workbench-app/src/components/CodeEditor.tsx` (new) and `CodeEditor.test.tsx` (new), `workbench-app/src/style-guide/sections/components/CodeEditorSpecimens.tsx` (new: "Code editor, a file", "Code editor, problem line") and its test, `workbench-app/src/style-guide/sections/Components.tsx`, `workbench-app/tests/__screenshots__/` (new baselines from CI), `.changeset/1662-03-workbench-app-code-editor.md`
 Interfaces: produces `CodeEditor`, `CodeEditorProps`, `createEditorState(path, text)`
 
-- [ ] 3.1 Add the catalog entries and run `pnpm install`. Record the license of each new package in the report, and the size of the page bundle before and after (`vite build` output).
-- [ ] 3.2 Write the tests first with the real `EditorView` and show the failing run: the text and the line numbers; `aria-label` `Code of scripts/Count.ts`; a key calls `onChange` with a new state; `Mod-s` calls `onSave` and the event has `defaultPrevented`; Tab inserts an indent; Esc, then Tab, does not insert one; problems give one diagnostic for each problem at its line and column; a line past the end goes to the last line; `markedLine` gives the line decoration; a new `state` prop replaces the text.
+- [x] 3.1 Add the catalog entries and run `pnpm install`. Record the license of each new package in the report, and the size of the page bundle before and after (`vite build` output).
+- [x] 3.2 Write the tests first with the real `EditorView` and show the failing run: the text and the line numbers; `aria-label` `Code of scripts/Count.ts`; a key calls `onChange` with a new state; `Mod-s` calls `onSave` and the event has `defaultPrevented`; Tab inserts an indent; Esc, then Tab, does not insert one; problems give one diagnostic for each problem at its line and column; a line past the end goes to the last line; `markedLine` gives the line decoration; a new `state` prop replaces the text.
 - [ ] 3.3 Write the code with the theme of tokens only (no raw color). Add the specimens in light and dark. Run `test:ui --project=style-guide --grep "type-panel"` with `heavy.mjs`; axe finds no violation. Take the baselines from the CI run of the pull request and look at each image.
-- [ ] 3.4 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+- [x] 3.4 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: The tab Code edits and saves
 
