@@ -134,6 +134,11 @@
       "id": "fld_a52d9682-6622-42bf-8927-010234ccbbf6",
       "label": "pushed",
       "type": "string"
+    },
+    {
+      "id": "fld_762b27e0-7fcf-43d8-beb9-1676b267603f",
+      "label": "hold",
+      "type": "boolean"
     }
   ]
 }

@@ -112,7 +112,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
  */
 export const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}),
-  stageType(PIPELINE_TYPE, { state: ['pushed'] }),
+  stageType(PIPELINE_TYPE, { state: ['pushed', 'hold'] }),
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, { cost: 0.02 }, true),
   stageType(PICK_TYPE, {}, true),
@@ -456,6 +456,7 @@ export const createTestHub = ({
     const type = loaded.find(({ componentType }) => componentType === target.type) as StageType
     const { props } = type
     const input = (entry.props.input ?? []) as readonly ImageItem[]
+    started.push({ component: id, input })
     let output: readonly ImageItem[] = input
     const writes: Record<string, FieldValue> = {}
     let asset: { bytes: string; width?: number; height?: number } | undefined
@@ -503,6 +504,7 @@ export const createTestHub = ({
   }
 
   const executions: Promise<void>[] = []
+  const started: { component: Id; input: readonly ImageItem[] }[] = []
 
   const answerWith = async (id: Id, handler: Execute) => {
     const type = loaded.find(({ componentType }) => componentType === component(id).type) as StageType
@@ -550,14 +552,25 @@ export const createTestHub = ({
   let ids = 100
   let attached: ReturnType<typeof attachPipelines> | undefined
 
+  let pause: { matches: (input: Input) => boolean; reached: () => void; released: Promise<undefined> } | undefined
+
   // A rule with no end fails the test, and does not hang the run.
   const limited = (port: Port): Pick<Port, 'submit'> => {
     let count = 0
     return {
-      submit: (input) =>
-        (count += 1) > SEND_LIMIT ?
-          Promise.resolve({ ok: false, reason: 'not-permitted', problems: [{ message: 'Too many inputs.' }] })
-        : port.submit(input),
+      submit: async (input) => {
+        if ((count += 1) > SEND_LIMIT) {
+          return { ok: false, reason: 'not-permitted', problems: [{ message: 'Too many inputs.' }] }
+        }
+        const outcome = await port.submit(input)
+        const held = pause
+        if (held?.matches(input)) {
+          pause = undefined
+          held.reached()
+          await held.released
+        }
+        return outcome
+      },
     }
   }
 
@@ -676,6 +689,37 @@ export const createTestHub = ({
      */
     submitAsReconciler: (input: Input) => ports[1].submit(input),
     submit,
+    /**
+     * The runs of the fake runner, each with the input that it got.
+     */
+    started,
+    /**
+     * Holds the answer to the next input of the reconciler that matches, after the hub applied it. `reached` settles
+     * when the hold starts. `release` ends it.
+     */
+    pauseAfter: (matches: (input: Input) => boolean) => {
+      const released = Promise.withResolvers<undefined>()
+      const reached = Promise.withResolvers<undefined>()
+      pause = {
+        matches,
+        reached: () => {
+          reached.resolve(undefined)
+        },
+        released: released.promise,
+      }
+      return {
+        reached: reached.promise,
+        release: () => {
+          released.resolve(undefined)
+        },
+      }
+    },
+    /**
+     * Sends inputs with no wait between them, and no wait for the reconciler.
+     */
+    submitNow: async (inputs: readonly Input[]) => {
+      await Promise.all(inputs.map((input) => tester.submit(input)))
+    },
     /**
      * Sends inputs with no wait between them.
      */

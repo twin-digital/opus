@@ -581,6 +581,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'image-history',
+      testMatch: 'image-history.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('image-history'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'tool-tabs',
       testMatch: ['tabs.guide.spec.ts', 'image-tab.guide.spec.ts'],
       use: {

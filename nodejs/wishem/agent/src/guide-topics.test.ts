@@ -21,11 +21,16 @@ import {
   addImageAssetSchema,
   addStageSchema,
   addStageTypeSchema,
+  collectGarbageSchema,
   deriveStageTypeSchema,
+  listPipelineStatesSchema,
   moveStageSchema,
+  promotePictureSchema,
   putImageSchema,
   readPipelineSchema,
+  removePicturesSchema,
   replySchema,
+  restorePipelineStateSchema,
   runStageSchema,
   selectOutputSchema,
   setReferencesSchema,
@@ -223,6 +228,11 @@ describe('image-pipeline', () => {
     setResult: setResultSchema,
     keepOutput: stageArgsSchema,
     setReferences: setReferencesSchema,
+    listPipelineStates: listPipelineStatesSchema,
+    restorePipelineState: restorePipelineStateSchema,
+    removePictures: removePicturesSchema,
+    collectGarbage: collectGarbageSchema,
+    promotePicture: promotePictureSchema,
   }
 
   const calls = () =>
@@ -337,6 +347,28 @@ describe('image-pipeline', () => {
     const body = text('image-pipeline')
     expect(body).toContain('`runStage` asks the designer before a run that costs money. The question gives the price.')
     expect(body).toContain('Each run asks.')
+  })
+
+  it('The earlier states: gives the five tools, picked, the garbage rules, and the local history', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('## The earlier states and the pictures')
+    for (const tool of [
+      'listPipelineStates',
+      'restorePipelineState',
+      'removePictures',
+      'collectGarbage',
+      'promotePicture',
+    ]) {
+      expect(body, tool).toContain(`\`${tool}\``)
+      expect(
+        calls().some((call) => call.tool === tool),
+        tool,
+      ).toBe(true)
+    }
+    expect(body).toContain('`picked`')
+    expect(body).toMatch(/collect[^.]*keeps/i)
+    expect(body).toMatch(/earlier states are local to the computer/)
+    expect(body).toContain('Call `collectGarbage` with `confirm` only when the wish asks for the removal.')
   })
 
   it('has a pointer from the topic assets', () => {

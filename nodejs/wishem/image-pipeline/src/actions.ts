@@ -13,6 +13,7 @@ import {
 } from '@thrashplay/wishem-core'
 import { SEND_INPUT, type EventValues } from '@thrashplay/wishem-scripts'
 import { IMAGE_REQUIRES, imageType } from './definitions.js'
+import type { GarbagePlan } from './garbage.js'
 import {
   ASSET_TYPE,
   FILE_FIELDS,
@@ -31,13 +32,15 @@ import {
   loopProblem,
   pipelineOf,
   readPipeline,
+  readPipelines,
   referenceLoop,
   type PipelineState,
   type PipelineView,
   type StageView,
 } from './read.js'
 import { followsOf, REFERENCE_NAME_LIMIT, referenceSettingsOf, type ReferenceArg } from './references.js'
-import type { Plan } from './run-plan.js'
+import { restoreState, type RestorableState } from './restore.js'
+import type { Input, Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
 export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 'field') => Id
@@ -96,6 +99,31 @@ export interface Actions {
   setReferences(
     state: PipelineState,
     args: { asset: Id; stage: string; setting?: string; references: readonly ReferenceArg[] },
+    newId: NewId,
+  ): Plan
+  /**
+   * Gives back the pipeline and the picture of a state of the asset, under a hold of the reconciler.
+   */
+  restoreState(state: PipelineState, args: { asset: Id; snapshot: RestorableState }): Plan
+  /**
+   * Removes pictures of `runs` of one stage. `kept` has the hashes of the states of the history of the asset. A picked
+   * picture and a picture of a state need `force`.
+   */
+  removePictures(
+    state: PipelineState,
+    args: { asset: Id; stage: string; pictures: readonly string[]; force?: boolean },
+    kept: ReadonlySet<string>,
+  ): Plan
+  /**
+   * Removes each picture and each entity of the plan.
+   */
+  collectGarbage(state: PipelineState, plan: GarbagePlan): Plan
+  /**
+   * Adds an image asset with a picture of a stage, which stays in its stage.
+   */
+  promotePicture(
+    state: PipelineState,
+    args: { asset: Id; stage: string; picture: string; name?: string },
     newId: NewId,
   ): Plan
 }
@@ -574,11 +602,131 @@ const selectOutput: Actions['selectOutput'] = (state, args) =>
       return refuse(`The stage ${view.name} has no picture "${missing}".`)
     }
     // `view.runs` has the items of the field `runs` in their order, each with its label.
-    const value = itemsOf(component.fields[runs]).filter((_, index) => {
+    const isNamed = (index: number) => {
       const { image, label } = view.runs[index]
       return named.has(image) || (label !== undefined && named.has(label))
+    }
+    const items = itemsOf(component.fields[runs]).map((held, index) =>
+      isNamed(index) ? { ...held, notes: { ...held.notes, picked: true } } : held,
+    )
+    return planOf({
+      inputs: [
+        storeInputs().writeFields({
+          writes: [
+            { type: 'set-field', payload: { component: component.id, field: runs, value: items } },
+            {
+              type: 'set-field',
+              payload: { component: component.id, field: output, value: items.filter((_, index) => isNamed(index)) },
+            },
+          ],
+        }),
+      ],
     })
-    return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output, value })] })
+  })
+
+const NOT_SETTLED = 'A stage works. Try again after the run.'
+
+/**
+ * The first picture of the `runs` of a stage that the name (a label or a hash) gives.
+ */
+const pictureOf = (view: StageView, name: string): { index: number; image: string; label: string } | undefined => {
+  const index = view.runs.findIndex(({ image, label }) => image === name || label === name)
+  return index < 0 ? undefined : { index, image: view.runs[index].image, label: view.runs[index].label ?? name }
+}
+
+const noPicture = (view: StageView, name: string) => refuse(`The stage ${view.name} has no picture "${name}".`)
+
+const removePictures: Actions['removePictures'] = (state, args, kept) =>
+  atStage(state, args, ({ view, component }) => {
+    const runs = stageFieldId(state, view, 'runs')
+    const outputs = new Set(view.output.map(({ image }) => image))
+    const views = readPipelines(state)
+    const removed = new Set<number>()
+    for (const name of args.pictures) {
+      const found = pictureOf(view, name)
+      if (found === undefined) {
+        return noPicture(view, name)
+      }
+      const { index, image, label } = found
+      const holder = views.find(({ stages }) =>
+        stages.some(({ references }) => references.some(({ items }) => items.some((held) => held.image === image))),
+      )
+      if (outputs.has(image)) {
+        return refuse(`The picture ${label} is in the output.`)
+      }
+      if (holder !== undefined) {
+        return refuse(`The picture ${label} is a reference of ${fileOfAsset(state.files, holder.asset)}.`)
+      }
+      if (args.force !== true) {
+        if (view.runs[index].notes.picked === true) {
+          return refuse(`The picture ${label} is picked. Give force to remove it.`)
+        }
+        if (kept.has(image)) {
+          return refuse(`The picture ${label} is in an earlier state. Give force to remove it.`)
+        }
+      }
+      removed.add(index)
+    }
+    const value = itemsOf(component.fields[runs]).filter((_, index) => !removed.has(index))
+    return planOf({
+      inputs:
+        removed.size === 0 ?
+          []
+        : [
+            storeInputs().writeFields({
+              writes: [{ type: 'set-field', payload: { component: component.id, field: runs, value } }],
+            }),
+          ],
+    })
+  })
+
+const collectGarbage: Actions['collectGarbage'] = (state, { pictures, entities }) => {
+  const inputs: Input[] = []
+  for (const asset of new Set(pictures.map((picture) => picture.asset))) {
+    const found = pipeline(state, asset)
+    if (found === undefined) {
+      return refuse(NO_PICTURE)
+    }
+    if (!found.view.settled) {
+      return refuse(NOT_SETTLED)
+    }
+    const writes: FieldWrite[] = releaseOf(state, asset).map((payload) => ({ type: 'set-field', payload }))
+    for (const stage of new Set(pictures.filter((picture) => picture.asset === asset).map(({ stage }) => stage))) {
+      const view = found.stages.find(({ component }) => component === stage)
+      if (view === undefined) {
+        return refuse(`The pipeline has no stage "${stage}".`)
+      }
+      const gone = new Set(
+        pictures.filter((picture) => picture.asset === asset && picture.stage === stage).map(({ image }) => image),
+      )
+      const missing = pictures.find(
+        (picture) => picture.asset === asset && picture.stage === stage && pictureOf(view, picture.image) === undefined,
+      )
+      if (missing !== undefined) {
+        return noPicture(view, missing.label)
+      }
+      const field = stageFieldId(state, view, 'runs')
+      const value = itemsOf(componentOf(state, stage).fields[field]).filter(({ image }) => !gone.has(image))
+      writes.push({ type: 'set-field', payload: { component: stage, field, value } })
+    }
+    inputs.push(storeInputs().writeFields({ writes }))
+  }
+  return planOf({ inputs: [...inputs, ...entities.map((entity) => storeInputs().removeEntity(entity))] })
+}
+
+const promotePicture: Actions['promotePicture'] = (state, args, newId) =>
+  atStage(state, args, ({ view }) => {
+    const found = pictureOf(view, args.picture)
+    if (found === undefined) {
+      return noPicture(view, args.picture)
+    }
+    const name = args.name ?? view.runs[found.index].label
+    const plan = newImageAsset(
+      state,
+      { source: 'file', file: found.image, ...(name === undefined ? {} : { name }) },
+      newId,
+    )
+    return plan.ok ? { ...plan, copy: [], copyToProduct: [found.image] } : plan
   })
 
 const nameProblem = (references: readonly ReferenceArg[]): string | undefined => {
@@ -707,19 +855,50 @@ const setReferences: Actions['setReferences'] = (state, args) =>
   })
 
 /**
+ * The write that clears the hold of a restore that did not end, or none.
+ */
+const releaseOf = (state: PipelineState, asset: Id) => {
+  const found = pipelineOf(state.product, state.workbench, asset)
+  return found?.component.fields[PIPELINE_FIELDS.hold] === true ?
+      [{ component: found.component.id, field: PIPELINE_FIELDS.hold, value: false }]
+    : []
+}
+
+/**
+ * The action with the input that clears a hold of its pipeline as its first input.
+ */
+const unheld =
+  <Args extends { asset: Id }, Rest extends unknown[]>(
+    action: (state: PipelineState, args: Args, ...rest: Rest) => Plan,
+  ) =>
+  (state: PipelineState, args: Args, ...rest: Rest): Plan => {
+    const plan = action(state, args, ...rest)
+    return plan.ok ?
+        {
+          ...plan,
+          inputs: [...releaseOf(state, args.asset).map((payload) => storeInputs().setField(payload)), ...plan.inputs],
+        }
+      : plan
+  }
+
+/**
  * Each action gives a plan from the state, and sends nothing.
  */
 export const actions: Actions = {
   newImageAsset,
   adopt,
-  setResult,
-  addStage,
-  removeStage,
-  moveStage,
-  setStage,
-  runStage,
-  stopStage,
-  keepOutput,
-  selectOutput,
-  setReferences,
+  setResult: unheld(setResult),
+  addStage: unheld(addStage),
+  removeStage: unheld(removeStage),
+  moveStage: unheld(moveStage),
+  setStage: unheld(setStage),
+  runStage: unheld(runStage),
+  stopStage: unheld(stopStage),
+  keepOutput: unheld(keepOutput),
+  selectOutput: unheld(selectOutput),
+  setReferences: unheld(setReferences),
+  restoreState,
+  removePictures: unheld(removePictures),
+  collectGarbage,
+  promotePicture,
 }

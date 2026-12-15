@@ -661,6 +661,18 @@ The tools of the image pipeline read and change the pipeline of an image asset o
 | `keepOutput`    | `asset`, `stage`                                   | `seq`                                |
 | `setReferences` | `asset`, `stage`, `setting?`, `references`         | `seq`                                |
 
+The tools of the earlier states use the option `history` of `startToolServer`, a `PipelineHistory` of `@thrashplay/wishem-image-pipeline/node`. With no option, `listPipelineStates` and `restorePipelineState` give an error.
+
+| Tool                   | Arguments                              | Result                                                           |
+| ---------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `listPipelineStates`   | `asset`                                | `states`, newest first                                           |
+| `restorePipelineState` | `asset`, `state`                       | `seq`                                                            |
+| `removePictures`       | `asset`, `stage`, `pictures`, `force?` | `seq`                                                            |
+| `collectGarbage`       | `asset?`, `confirm?`                   | `count`, `entities`, `removed`, `pictures` (no `confirm`), `seq` |
+| `promotePicture`       | `asset`, `stage`, `picture`, `name?`   | `seq`, `asset`, `pipeline`                                       |
+
+`state` is a `key` that `listPipelineStates` gave. `restorePipelineState` runs the plan of `restoreState`: it also makes the byte storages hold the bytes of the state. A key that the list does not hold gives `state: This key is not a state of the asset. Call listPipelineStates.`. `removePictures` names the first picture that the plan refuses, for example `pictures.0`. `collectGarbage` with no `confirm` sends no input.
+
 The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset. With `asset` and `wait`, `readPipeline` gives the pipeline when it is settled, or after `timeout` seconds (1 to 900, default 60). It also waits for the pipeline of an image asset that has none yet.
 
 `stage` is the name or the component ID of a stage. `runStage` and `stopStage` with no `stage` act on the pipeline component, which gives the result. `addStage` takes the label or the ID of a stage type that is offered. `pick` of `setResult` is the label or the hash of a picture of the input of the pipeline component, and `null` clears a value. `keepOutput` makes a stage that is out of date current with no run. `setReferences` replaces the references of a stage. Each reference is `{ name, asset }`, `{ name, asset, stage }`, `{ name, picture }`, or `{ name, keep }`. `keep` is the name of a reference of the setting, which stays as it is with the name `name`.

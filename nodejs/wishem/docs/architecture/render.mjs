@@ -3950,16 +3950,19 @@ const entitiesModelFolder = {
 
 // Entity of the hidden byte store (`host-nodejs/src/byte-store.ts`)
 const eBytes = ent(ENTITY_LEFT, 72, H_SHORT, 'Bytes', [pk('hash')])
+const eState = ent(ENTITY_RIGHT, 72, H_MID, 'PipelineState', [pk('asset'), pk('key')])
 
 const entitiesByteStore = {
   name: 'entities-byte-store',
   title: 'Entity diagram: the hidden byte store',
   description:
-    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. A start needs no file of the store for a hash that an asset file or a byte file holds. The byte index is part of the joined state, and no file of the store holds it.',
+    'The hidden byte store has two entities. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. PipelineState has the keys asset and key, and the file .wishem/pipeline-history.json of the workbench model folder keeps it. A PipelineState record names zero or more Bytes records by their hashes, and a state can name a hash whose file the store no longer has. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. A start needs no file of the store for a hash that an asset file or a byte file holds. The byte index is part of the joined state, and no file of the store holds it.',
   width: WIDTH_PX,
   height: 230,
   items: [
     eBytes,
+    eState,
+    link(right(eBytes, 104), 'many', left(eState, 104), 'many', { line: 'Names by hash', at: [440, 104] }),
     {
       kind: 'legend',
       x: 24,
@@ -3968,6 +3971,7 @@ const entitiesByteStore = {
       entries: [
         ['entity', 'Entity'],
         ['pk', 'Primary key'],
+        ['many', 'Zero or more'],
       ],
     },
   ],

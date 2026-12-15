@@ -53,7 +53,7 @@ describe('the built-in definitions', () => {
     expect(labelsOf(FILE_TYPE)).toEqual([...STANDARD, ['file', 'bytes']])
   })
 
-  it('give Pipeline the standard fields, stages, target, width, height, blank, pick, and pushed', () => {
+  it('give Pipeline the standard fields, stages, target, width, height, blank, pick, pushed, and hold', () => {
     expect(labelsOf(PIPELINE_TYPE)).toEqual([
       ...STANDARD,
       ['stages', 'component-list'],
@@ -63,6 +63,7 @@ describe('the built-in definitions', () => {
       ['blank', 'string'],
       ['pick', 'string'],
       ['pushed', 'string'],
+      ['hold', 'boolean'],
     ])
   })
 })

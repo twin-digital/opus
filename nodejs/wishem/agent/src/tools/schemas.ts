@@ -653,3 +653,41 @@ export const setResultSchema = z.object({
 })
 
 export type SetResultArgs = z.infer<typeof setResultSchema>
+
+export const listPipelineStatesSchema = z.object({ asset: assetSchema })
+
+export type ListPipelineStatesArgs = z.infer<typeof listPipelineStatesSchema>
+
+export const restorePipelineStateSchema = z.object({
+  asset: assetSchema,
+  state: z.string().describe('The key of a state that listPipelineStates gave.'),
+})
+
+export type RestorePipelineStateArgs = z.infer<typeof restorePipelineStateSchema>
+
+export const removePicturesSchema = stageArgsSchema.extend({
+  pictures: z.array(z.string()).describe('The labels or the hashes of pictures of the runs of the stage.'),
+  force: z
+    .boolean()
+    .optional()
+    .describe('true: also remove a picked picture and a picture of an earlier state. Never removes an output picture.'),
+})
+
+export type RemovePicturesArgs = z.infer<typeof removePicturesSchema>
+
+export const collectGarbageSchema = z.object({
+  asset: assetSchema.optional().describe('Leave it out for each image asset.'),
+  confirm: z
+    .boolean()
+    .optional()
+    .describe('true: remove the pictures. Leave it out for the count and the labels, with no change.'),
+})
+
+export type CollectGarbageArgs = z.infer<typeof collectGarbageSchema>
+
+export const promotePictureSchema = stageArgsSchema.extend({
+  picture: z.string().describe('The label or the hash of a picture of the runs of the stage.'),
+  name: z.string().optional().describe('The name of the new asset. Default: the label of the picture.'),
+})
+
+export type PromotePictureArgs = z.infer<typeof promotePictureSchema>

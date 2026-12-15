@@ -1,18 +1,20 @@
 import type { Id } from '@thrashplay/wishem-core'
 import {
   actions,
+  readPipelines,
+  type NewId,
   type PipelineState,
   type PipelineView,
   type Plan,
   type StageView,
 } from '@thrashplay/wishem-image-pipeline'
 import { Button, Callout, Field, TextInput, ZeroState } from '@thrashplay/wishem-ui'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { newId } from '../tools/new-id.js'
 import { useSecrets } from '../tools/use-secrets.js'
 import { ReferenceList } from './ReferenceList.js'
 import { RunLine } from './RunLine.js'
-import { StagePictures } from './StagePictures.js'
+import { StagePictures, type PictureActions } from './StagePictures.js'
 import { badgeOf, StateBadge } from './StageRow.js'
 import { PlanProblem, usePlanAction } from './use-plan-action.js'
 
@@ -39,7 +41,15 @@ export interface StagePanelProps {
    * The names of the stored secrets, for the style guide and the tests. With no value, the panel reads the secret store.
    */
   secretNames?: readonly string[]
+  /**
+   * With a value, each picture has a menu. `kept` has the hashes of the earlier states of the asset, or no value while
+   * they are not read. `waiting` is the reason that `Remove` waits for them.
+   */
+  pictures?: { kept: ReadonlySet<string> | undefined; waiting?: string }
 }
+
+const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
+const newPlanId: NewId = (kind) => newId(PREFIXES[kind])
 
 const sectionLabel = 'font-mono text-label font-medium text-fg-muted uppercase'
 const newComponentId = () => newId('c')
@@ -129,6 +139,7 @@ const Panel = ({
   renderSetting,
   viewFields,
   missingKeys,
+  pictures,
 }: Omit<StagePanelProps, 'secretNames'> & { missingKeys: readonly string[] }) => {
   const { asset } = pipeline
   const { component, name, cost, price, status, outOfDate, settings } = stage
@@ -142,6 +153,24 @@ const Panel = ({
   const rows = settings.filter(
     (row) => !inView.includes(row.field) && !stage.references.some(({ setting }) => setting === row.name),
   )
+  const referenced = useMemo(
+    () =>
+      new Set(
+        readPipelines(state).flatMap((view) =>
+          view.stages.flatMap(({ references }) => references.flatMap(({ items }) => items.map(({ image }) => image))),
+        ),
+      ),
+    [state],
+  )
+  const menu: PictureActions | undefined = pictures && {
+    disabled,
+    waiting: pictures.waiting,
+    referenced: (image) => referenced.has(image),
+    kept: (image) => pictures.kept?.has(image) === true,
+    onPromote: (picture) => run(actions.promotePicture(state, { ...at, picture }, newPlanId)),
+    onRemove: (picture, force) =>
+      run(actions.removePictures(state, { ...at, pictures: [picture], force }, pictures.kept ?? new Set())),
+  }
   const kept = cost && outOfDate && stage.output.length > 0 && status !== 'working'
 
   return (
@@ -207,6 +236,7 @@ const Panel = ({
       <StagePictures
         runs={stage.runs}
         bytesUrl={bytesUrl}
+        menu={menu}
         selection={{
           output: stage.output,
           disabled,

@@ -13,23 +13,28 @@ const refusalOf = async (response: Response): Promise<string> => {
 }
 
 /**
- * The host that `runPlan` uses in the page. It sends each input with the input port, and copies the bytes of a plan
+ * The host that `runPlan` uses in the page. It sends each input with the input port, and reaches the bytes of a plan
  * with the route `/@wishem/pipeline-bytes` of the workbench process. `send` is `fetch` by default.
  */
 export const pagePipelineHost = (
   input: InputPort | undefined,
   send: typeof fetch = (url, init) => fetch(url, init),
-): PipelineHost => ({
-  submit: (message) => sendInput(input, message),
-  copyBytes: async (hash) => {
+): PipelineHost => {
+  const post = async (hash: string, query: string) => {
     let response: Response
     try {
-      response = await send(`${ROUTE}?hash=${encodeURIComponent(hash)}`, { method: 'POST' })
+      response = await send(`${ROUTE}?hash=${encodeURIComponent(hash)}${query}`, { method: 'POST' })
     } catch {
       throw new Error(NOT_COPIED)
     }
     if (!response.ok) {
       throw new Error(await refusalOf(response))
     }
-  },
-})
+  }
+  return {
+    submit: (message) => sendInput(input, message),
+    copyBytes: (hash) => post(hash, ''),
+    ensure: (hash) => post(hash, '&ensure=1'),
+    copyToProduct: (hash) => post(hash, '&to=product'),
+  }
+}

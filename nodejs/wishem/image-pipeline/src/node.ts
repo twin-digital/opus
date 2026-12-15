@@ -54,3 +54,6 @@ export const loadGeneratePrice = async (): Promise<GeneratePrice> => {
   const loaded = (await import(/* @vite-ignore */ url)) as { generatePrice: GeneratePrice }
   return loaded.generatePrice
 }
+
+export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'
+export type { ListedState, PipelineHistory, PipelineHistoryFile, PipelineHistoryOptions } from './history.js'

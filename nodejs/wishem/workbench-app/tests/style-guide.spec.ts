@@ -32,6 +32,7 @@ const groups = [
   'stage-panel',
   'image-tab',
   'add-image',
+  'history',
 ] as const
 const themes = ['light', 'dark'] as const
 

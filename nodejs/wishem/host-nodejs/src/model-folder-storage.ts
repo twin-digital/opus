@@ -10,7 +10,7 @@ import {
   storeInputs,
   validateModel,
 } from '@thrashplay/wishem-core'
-import type { Asset, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
+import type { Asset, ByteEntry, ByteIndexPart, Entity, Model, Problem, ProductProblem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable, groupPaths, OCTET_STREAM } from './asset-files.js'
@@ -1591,14 +1591,34 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const outcome = await files.submit(bytesInputs.add({ hash, ...entry }))
     return outcome.ok ? { ok: true, hash, entry } : { ok: false, reason: outcome.reason, problems: outcome.problems }
   }
+  const queued = <T>(job: () => Promise<T>): Promise<T> => {
+    const result = putting.then(job)
+    putting = result.catch(() => undefined)
+    return result
+  }
+  const ensureBytes = async (hash: string): Promise<ByteEntry | undefined> => {
+    if (hidden === undefined || byteIndex === undefined) {
+      throw new Error('the storage subsystem has no byte index')
+    }
+    const index = hub.read()[byteIndex] as ByteIndexPart
+    if (Object.hasOwn(index, hash)) {
+      return index[hash]
+    }
+    const data = await hidden.read(hash)
+    if (data === undefined) {
+      return undefined
+    }
+    const result = await putBytes(data)
+    if (!result.ok) {
+      throw new Error(`the byte index refused the entry of ${hash}: ${result.reason}`)
+    }
+    return result.entry
+  }
   const stored: StoredBytes | undefined =
     hidden === undefined ? undefined : (
       {
-        put: (data, putOptions) => {
-          const result = putting.then(() => putBytes(data, putOptions))
-          putting = result.catch(() => undefined)
-          return result
-        },
+        put: (data, putOptions) => queued(() => putBytes(data, putOptions)),
+        ensure: (hash) => queued(() => ensureBytes(hash)),
         read: (hash) => hidden.read(hash),
         fileOf: (asset, component, field) => table?.pathOf(asset, component, field),
       }

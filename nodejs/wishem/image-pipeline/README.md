@@ -22,6 +22,8 @@ An item of the list is a stage when its component is a component of the workbenc
 | `readPipeline(state, asset)`                                | The `PipelineView` of an image asset, or no value.                                                       |
 | `readPipelines(state)`                                      | The pipeline of each image asset that has one, in the order of the assets.                               |
 | `attachPipelines(options)`                                  | The reconciler of the pipelines of a hub.                                                                |
+| `snapshotOf(state, asset)`                                  | The state of the pipeline of an asset (with a key), or no value.                                         |
+| `attachPipelineHistory(options)` (`./node`)                 | The earlier states of each image asset, in `.wishem/pipeline-history.json`.                              |
 | `referenceLoop(state, from, to)`                            | The loop of references that a new reference would close, or no value.                                    |
 | `pipelineCost(view)`, `projectCost(state)`                  | What the stages of a pipeline, and of all pipelines, spent in US dollars.                                |
 | `actions`                                                   | The actions of the pipeline. Each action gives a `Plan` and sends no input.                              |
@@ -144,3 +146,7 @@ const sent = await runPlan(plan, { submit, copyBytes })
 | `No stage of the pipeline has the picture "<picture>".`                                     | No stage of the pipeline holds the picture in `runs`.                                 |
 | `The stage type Asset takes one reference.`                                                 | `setReferences` gives `Asset` two references.                                         |
 | `The stage type Asset takes no picture of this asset.`                                      | `setReferences` gives `Asset` a picture.                                              |
+
+## The pipeline history
+
+`attachPipelineHistory` keeps at most 50 states for each image asset in `.wishem/pipeline-history.json` of the workbench model folder. After an applied input, and at the attach, it records the state of each asset whose pipeline is settled and whose key is not the key of the newest state. The key is a hash of what `snapshotOf` gives: the active picture, the pipeline component, and each stage, with no `input`, `runs`, `run`, `spent`, or `hold`. `listStates` gives the states newest first, with the byte index entry of each active picture (from `ensure`), `missing` for a picture with no bytes, and the changes from the state before.

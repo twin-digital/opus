@@ -156,7 +156,8 @@ const tablist = (page: Page) => page.getByRole('tablist', { name: 'Workbench' })
 const tab = (page: Page, name: string) => tablist(page).getByRole('tab', { name, exact: true })
 const panel = (page: Page, name: string) => page.getByRole('tabpanel', { name, exact: true })
 const stageList = (area: Locator) => area.getByRole('listbox', { name: 'Stages' })
-const rows = (area: Locator) => stageList(area).getByRole('option')
+const rows = (area: Locator) => stageList(area).locator('[role="option"]:not([data-earlier-item])')
+const earlierItem = (area: Locator) => stageList(area).locator('[data-earlier-item]')
 const row = (area: Locator, name: string) =>
   rows(area).filter({ has: area.page().locator('[data-row-name]').getByText(name, { exact: true }) })
 // The controls of a row are over its middle: a click goes to the name.
@@ -229,7 +230,7 @@ const watchResultBadge = (area: Locator) =>
     const seen: string[] = []
     ;(window as { resultBadges?: string[] }).resultBadges = seen
     const read = () => {
-      const options = list.querySelectorAll('[role="option"]')
+      const options = list.querySelectorAll('[role="option"]:not([data-earlier-item])')
       const text = Array.from(options).at(-1)?.querySelector('[data-row-badge]')?.textContent.trim() ?? ''
       if (seen.at(-1) !== text) {
         seen.push(text)
@@ -365,11 +366,18 @@ test('steps 2 to 9: the image tabs of a new project', async ({ page }) => {
         await page.keyboard.press('Tab')
         await expect(only).toBeFocused({ timeout: 100 })
       }).toPass({ timeout: WAIT })
-      for (const key of ['ArrowDown', 'ArrowUp']) {
-        await page.keyboard.press(key)
-        await expect(only).toBeFocused()
-        await expect(only).toHaveAttribute('aria-selected', 'true')
-      }
+      // The item `Earlier states` is below the only stage: the arrows stop at the edges of the list.
+      const earlier = earlierItem(panel(page, 'block'))
+      await page.keyboard.press('ArrowUp')
+      await expect(only).toBeFocused()
+      await expect(only).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('ArrowDown')
+      await expect(earlier).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(earlier).toBeFocused()
+      await page.keyboard.press('ArrowUp')
+      await expect(only).toBeFocused()
+      await expect(only).toHaveAttribute('aria-selected', 'true')
       await expect(rows(panel(page, 'block'))).toHaveCount(1)
     })
   } finally {

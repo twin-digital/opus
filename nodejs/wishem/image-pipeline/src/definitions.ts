@@ -72,6 +72,7 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
       { id: PIPELINE_FIELDS.blank, label: 'blank', type: 'string' },
       { id: PIPELINE_FIELDS.pick, label: 'pick', type: 'string' },
       { id: PIPELINE_FIELDS.pushed, label: 'pushed', type: 'string' },
+      { id: PIPELINE_FIELDS.hold, label: 'hold', type: 'boolean' },
     ],
   },
 ]
