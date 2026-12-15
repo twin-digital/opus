@@ -29,6 +29,7 @@ describe('ImportControls', () => {
         skipped={0}
         onFiles={() => undefined}
         onClear={() => undefined}
+        onGenerate={() => undefined}
         renderNewImage={() => null}
         {...props}
       />,
@@ -67,6 +68,18 @@ describe('ImportControls', () => {
     expect(input().accept).toBe('image/png,image/jpeg,image/webp')
     expect(input().tabIndex).toBe(-1)
     expect(input().getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('calls onGenerate with Generate image...', async () => {
+    const onGenerate = vi.fn()
+    draw({ onGenerate })
+    await choose('Generate image...')
+    expect(onGenerate).toHaveBeenCalledOnce()
+  })
+
+  it('shows the problem of an action', () => {
+    draw({ problem: 'The product has no image type.' })
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('The product has no image type.')
   })
 
   it('opens the file dialog with Add image from file..., and the focus stays on Add image', async () => {

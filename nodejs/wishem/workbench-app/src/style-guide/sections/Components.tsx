@@ -6,6 +6,7 @@ import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
 import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
+import { GenerateSpecimens } from './components/GenerateSpecimens.js'
 import { LayoutSpecimens } from './components/LayoutSpecimens.js'
 import { LongListSpecimens } from './components/LongListSpecimens.js'
 import { Narrow } from './components/Narrow.js'
@@ -120,6 +121,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='add-image'>
       <AddImageSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='generate'>
+      <GenerateSpecimens />
     </SpecimenGroup>
   </Section>
 )

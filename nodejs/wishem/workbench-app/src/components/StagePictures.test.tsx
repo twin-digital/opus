@@ -41,6 +41,16 @@ describe('StagePictures', () => {
     expect(listed()[11]).toBe('Flip 1.1')
   })
 
+  it('shows what made a picture from its notes', () => {
+    screen.draw(
+      <StagePictures
+        runs={[{ image: hashOf(1), label: 'Generate 1.1', notes: { prompt: 'a ship', references: 'hero' } }]}
+        bytesUrl={(hash) => `bytes/${hash}`}
+      />,
+    )
+    expect(listed()).toEqual(['Generate 1.1"a ship" · references hero'])
+  })
+
   it('has no check box with no selection', () => {
     draw(2)
     expect(screen.container.querySelector('input')).toBeNull()

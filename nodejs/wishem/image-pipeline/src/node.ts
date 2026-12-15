@@ -46,11 +46,11 @@ export type GeneratePrice = (
 
 /**
  * `generatePrice` of the stages folder. The file is not in `dist`: the hook of the script loads strips its types in a
- * `node_modules` folder.
+ * `node_modules` folder. The hook gives the query only to the files of one folder, so this loads the table itself.
  */
 export const loadGeneratePrice = async (): Promise<GeneratePrice> => {
   registerVersionHook()
-  const url = `${new URL('../stages/generate-price.ts', import.meta.url).href}?load=0`
+  const url = `${new URL('../stages/views/generate-price.ts', import.meta.url).href}?load=0`
   const loaded = (await import(/* @vite-ignore */ url)) as { generatePrice: GeneratePrice }
   return loaded.generatePrice
 }

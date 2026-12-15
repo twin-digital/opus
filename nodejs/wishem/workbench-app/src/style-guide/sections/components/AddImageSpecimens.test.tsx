@@ -20,7 +20,7 @@ describe('AddImageSpecimens', () => {
     view.draw(<AddImageSpecimens />)
     await vi.waitFor(
       () => {
-        expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(2)
+        expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(3)
       },
       { timeout: 2000 },
     )

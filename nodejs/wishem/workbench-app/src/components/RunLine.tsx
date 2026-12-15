@@ -7,6 +7,10 @@ export interface RunLineProps {
   run: Pick<RunView, 'status' | 'progress' | 'error' | 'problem'>
   disabled: boolean
   /**
+   * Disables the run button only.
+   */
+  runDisabled?: boolean
+  /**
    * Each gives the problem of a refusal.
    */
   onStop: () => Promise<string | undefined>
@@ -35,6 +39,7 @@ export interface RunLineProps {
 export const RunLine = ({
   run,
   disabled,
+  runDisabled = false,
   onStop,
   onRunAgain,
   label = 'Run again',
@@ -63,7 +68,11 @@ export const RunLine = ({
         </>
       )}
       {runnable && (
-        <Button disabled={disabled || again.pending} focusableWhenDisabled={again.pending} onClick={again.run}>
+        <Button
+          disabled={disabled || runDisabled || again.pending}
+          focusableWhenDisabled={again.pending}
+          onClick={again.run}
+        >
           {label}
         </Button>
       )}

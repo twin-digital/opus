@@ -122,6 +122,21 @@ describe('AssetList', () => {
     expect(container.querySelector('ul')).toBeNull()
   })
 
+  describe('the cost of all images', () => {
+    it.each([
+      ['items', items],
+      ['no item', []],
+    ])('shows the total with %s', (_, list) => {
+      draw({ items: list, cost: 1.92 })
+      expect(container.textContent).toContain('Cost of all images: $1.92')
+    })
+
+    it.each([0, undefined])('shows no line with the total %s', (cost) => {
+      draw({ cost })
+      expect(container.textContent).not.toContain('Cost of all images')
+    })
+  })
+
   describe('selection and keys', () => {
     const third: AssetItem = { ...first, id: 'a_3c9d-cccc', shortId: 'a_3c9d', label: 'Third' }
     const three = [first, second, third]

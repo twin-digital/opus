@@ -11,7 +11,7 @@ const state = stateOf([])
 
 const Menu = (props: Partial<AddImageMenuProps>) => (
   <div className={`flex justify-end p-3 ${props.open === true ? 'min-h-32 items-start' : ''}`}>
-    <AddImageMenu onFile={noop} onNew={noop} disabled={false} {...props} />
+    <AddImageMenu onFile={noop} onNew={noop} onGenerate={noop} disabled={false} {...props} />
   </div>
 )
 

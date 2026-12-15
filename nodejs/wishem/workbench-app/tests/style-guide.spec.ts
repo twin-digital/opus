@@ -28,6 +28,7 @@ const groups = [
   'undo-bar',
   'layout',
   'stages',
+  'generate',
   'stage-panel',
   'image-tab',
   'add-image',

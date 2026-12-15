@@ -89,7 +89,7 @@ interface BelowProps {
   onSelection: (selection: readonly string[]) => void
   open: OpenType | undefined
   onOpen: (open: OpenType | undefined) => void
-  onEditImage: (asset: Id) => void
+  onEditImage: (asset: Id, stage?: Id) => void
 }
 
 /**
@@ -574,12 +574,16 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
 
   const focusImage = useRef<Id>(undefined)
   const onEditImage = useCallback(
-    (asset: Id) => {
+    (asset: Id, stage?: Id) => {
       focusImage.current = asset
       const list = opened ?? []
+      const image = { asset, ...(stage !== undefined && { stage }) }
       setLayout({
         tab: asset,
-        images: list.some((image) => image.asset === asset) ? list : [...list, { asset }],
+        images:
+          list.some((each) => each.asset === asset) ?
+            list.map((each) => (each.asset === asset && stage !== undefined ? image : each))
+          : [...list, image],
       })
     },
     [opened, setLayout],

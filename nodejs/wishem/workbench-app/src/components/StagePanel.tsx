@@ -6,9 +6,11 @@ import {
   type Plan,
   type StageView,
 } from '@thrashplay/wishem-image-pipeline'
-import { Button, Field, TextInput, ZeroState } from '@thrashplay/wishem-ui'
+import { Button, Callout, Field, TextInput, ZeroState } from '@thrashplay/wishem-ui'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { newId } from '../tools/new-id.js'
+import { useSecrets } from '../tools/use-secrets.js'
+import { ReferenceList } from './ReferenceList.js'
 import { RunLine } from './RunLine.js'
 import { StagePictures } from './StagePictures.js'
 import { badgeOf, StateBadge } from './StageRow.js'
@@ -29,6 +31,10 @@ export interface StagePanelProps {
    */
   renderView: (component: Id) => ReactNode | undefined
   renderSetting: (component: Id, field: Id) => ReactNode
+  /**
+   * The names of the stored secrets, for the style guide and the tests. With no value, the panel reads the secret store.
+   */
+  secretNames?: readonly string[]
 }
 
 const sectionLabel = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -108,7 +114,17 @@ const KeepOutput = ({ disabled, onKeep }: { disabled: boolean; onKeep: () => Pro
   )
 }
 
-const Panel = ({ pipeline, stage, state, run, disabled, bytesUrl, renderView, renderSetting }: StagePanelProps) => {
+const Panel = ({
+  pipeline,
+  stage,
+  state,
+  run,
+  disabled,
+  bytesUrl,
+  renderView,
+  renderSetting,
+  missingKeys,
+}: Omit<StagePanelProps, 'secretNames'> & { missingKeys: readonly string[] }) => {
   const { asset } = pipeline
   const { component, name, cost, price, status, outOfDate, settings } = stage
   const at = { asset, stage: component }
@@ -137,9 +153,17 @@ const Panel = ({ pipeline, stage, state, run, disabled, bytesUrl, renderView, re
           </span>
         )}
       </div>
+      {missingKeys.map((key) => (
+        <div key={key} className='justify-self-stretch'>
+          <Callout variant='warning'>
+            {stage.typeLabel} needs the key {key}. Add it in Settings.
+          </Callout>
+        </div>
+      ))}
       <RunLine
         run={stage}
         disabled={disabled}
+        runDisabled={missingKeys.length > 0}
         label={price === undefined ? label : `${label} · about $${String(price)}`}
         always={cost}
         onStop={() => run(actions.stopStage(state, at))}
@@ -147,6 +171,19 @@ const Panel = ({ pipeline, stage, state, run, disabled, bytesUrl, renderView, re
         after={kept && <KeepOutput disabled={disabled} onKeep={() => run(actions.keepOutput(state, at))} />}
         note={stage.codeChanged ? 'The stage type changed after the last run.' : undefined}
       />
+      {stage.references.map(({ setting }) => (
+        <div key={setting} className='min-w-0 justify-self-stretch'>
+          <ReferenceList
+            state={state}
+            pipeline={pipeline}
+            stage={stage}
+            setting={setting}
+            run={run}
+            disabled={disabled}
+            bytesUrl={bytesUrl}
+          />
+        </div>
+      ))}
       <div className='min-w-0 justify-self-stretch'>
         {view ??
           (settings.length > 0 ?
@@ -167,7 +204,24 @@ const Panel = ({ pipeline, stage, state, run, disabled, bytesUrl, renderView, re
   )
 }
 
+type KeyedProps = Omit<StagePanelProps, 'secretNames'> & { secrets: readonly string[] }
+
 /**
- * The panel of a stage: its name, the run of the stage, the view of its type or its setting rows, and its pictures.
+ * Reads the secret store. A key is missing only when the store was read.
  */
-export const StagePanel = (props: StagePanelProps) => <Panel key={props.stage.component} {...props} />
+const StoredKeys = ({ secrets, ...props }: KeyedProps) => {
+  const { status, names } = useSecrets()
+  return <Panel {...props} missingKeys={status === 'ready' ? secrets.filter((key) => !names.includes(key)) : []} />
+}
+
+/**
+ * The panel of a stage: its name, the missing keys of its type, the run of the stage, its references, the view of its
+ * type or its setting rows, and its pictures.
+ */
+export const StagePanel = ({ secretNames, ...props }: StagePanelProps) => {
+  const { component, type } = props.stage
+  const secrets = props.state.stageTypes.find(({ componentType }) => componentType === type)?.secrets ?? []
+  return secretNames === undefined && secrets.length > 0 ?
+      <StoredKeys key={component} {...props} secrets={secrets} />
+    : <Panel key={component} {...props} missingKeys={secrets.filter((key) => !secretNames?.includes(key))} />
+}

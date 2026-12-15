@@ -83,6 +83,7 @@ export const idleImports: ImportControlsProps = {
   skipped: 0,
   onFiles: noop,
   onClear: noop,
+  onGenerate: noop,
   renderNewImage: () => null,
 }
 

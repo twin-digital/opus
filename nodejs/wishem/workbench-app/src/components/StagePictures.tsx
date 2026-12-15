@@ -2,6 +2,7 @@ import type { RunView } from '@thrashplay/wishem-image-pipeline'
 import { Button, Checkbox, Thumbnail } from '@thrashplay/wishem-ui'
 import { useEffect, useRef, useState } from 'react'
 import { LIST_LIMIT } from './list-limit.js'
+import { PictureOrigin } from './PictureOrigin.js'
 import { PlanProblem, usePlanAction } from './use-plan-action.js'
 
 export interface PictureSelection {
@@ -113,6 +114,9 @@ export const StagePictures = ({ runs, bytesUrl, selection }: StagePicturesProps)
               <span className='font-mono text-label font-medium text-fg-muted uppercase'>Saving</span>
             )}
             {changed === index && <PlanProblem text={action.error} />}
+            <div className='basis-full empty:hidden'>
+              <PictureOrigin notes={picture.notes} />
+            </div>
           </li>
         ))}
       </ul>

@@ -120,6 +120,10 @@ export interface ProductPanelProps {
    */
   imports: ImportControlsProps
   /**
+   * What all images of the project cost, in US dollars.
+   */
+  cost?: number
+  /**
    * The value of the select Model.
    */
   source: PanelModel
@@ -206,6 +210,7 @@ export const ProductPanel = ({
   files,
   bytesUrl,
   imports,
+  cost,
   source,
   onSource,
   selected,
@@ -507,6 +512,7 @@ export const ProductPanel = ({
             items={assetItems(model, modelFiles)}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
+            cost={cost}
             selected={asset?.id}
             onSelect={onSelectAsset}
             onOpen={editImage}

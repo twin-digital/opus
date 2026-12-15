@@ -12,7 +12,7 @@ export const pipelineCost = ({ stages }: Pick<PipelineView, 'stages'>): number =
  * What the stages of each pipeline entity of the workbench model spent, in US dollars. A pipeline whose asset is gone
  * counts too.
  */
-export const projectCost = ({ workbench }: PipelineState): number => {
+export const projectCost = ({ workbench }: Pick<PipelineState, 'workbench'>): number => {
   const components = workbench.entities.flatMap((entity) => entity.components)
   const listed = new Set(
     components.flatMap(({ type, fields }): readonly Id[] => {

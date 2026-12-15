@@ -149,6 +149,9 @@ describe('copyPackage', () => {
       'Asset.view.json',
       'File.tsx',
       'File.view.json',
+      'Generate.tsx',
+      'Generate.view.json',
+      'generate-price.ts',
     ])
     // An installed archive holds the dependencies of the package.
     await symlink(join(source, 'node_modules'), join(to, 'node_modules'))

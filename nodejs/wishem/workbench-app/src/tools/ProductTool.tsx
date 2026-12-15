@@ -7,7 +7,7 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import { runPlan, type Plan } from '@thrashplay/wishem-image-pipeline'
+import { actions, GENERATE_TYPE, projectCost, runPlan, type NewId, type Plan } from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   useCallback,
@@ -62,6 +62,9 @@ export interface PanelSelection {
 
 const EMPTY_MODEL: Model = { assets: [], definitions: [], entities: [] }
 
+const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
+const newPlanId: NewId = (kind) => newId(PREFIXES[kind])
+
 export interface ProductToolProps {
   port: PagePort
   /**
@@ -84,7 +87,7 @@ export interface ProductToolProps {
   /**
    * Opens the image tab of an asset of the product. With no value, the panel offers no image tab.
    */
-  onEditImage?: (asset: Id) => void
+  onEditImage?: (asset: Id, stage?: Id) => void
   /**
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
@@ -168,6 +171,50 @@ export const ProductTool = ({
   )
   const dragging = useFileDrop(imported.onFiles, product !== undefined)
   const [newAsset, setNewAsset] = useState<Id>()
+  // The asset and the entity of the last `Generate image...`.
+  const [generated, setGenerated] = useState<Readonly<Record<string, Id>>>()
+  const [generateProblem, setGenerateProblem] = useState<string>()
+  const total = useMemo(() => workbench && projectCost({ workbench }), [workbench])
+
+  const generateImage = async () => {
+    if (product === undefined) {
+      return
+    }
+    setGenerateProblem(undefined)
+    // The action reads the product model only.
+    const state = {
+      product,
+      workbench: workbench ?? EMPTY_MODEL,
+      tasks: {},
+      digest: '',
+      files: {},
+      stageTypes: [],
+    }
+    const plan = actions.newImageAsset(state, { source: 'generate' }, newPlanId)
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    if (!outcome.ok) {
+      setGenerateProblem(outcome.problem)
+    } else if (plan.ok) {
+      setGenerated(plan.made)
+    }
+  }
+
+  // The new asset is selected, and its image opens, when the two models hold it.
+  useEffect(() => {
+    if (generated === undefined || !product?.assets.some(({ id }) => id === generated.asset)) {
+      return
+    }
+    const stage = workbench?.entities
+      .find(({ id }) => id === generated.entity)
+      ?.components.find(({ type }) => type === GENERATE_TYPE)
+    if (stage === undefined) {
+      return
+    }
+    setGenerated(undefined)
+    setSource('product')
+    setSelected({ kind: 'asset', id: generated.asset })
+    onEditImage?.(generated.asset, stage.id)
+  }, [generated, product, workbench, onEditImage])
 
   // The page closes the tab of an asset that the model does not hold: the tab opens when the model holds the asset.
   useEffect(() => {
@@ -274,10 +321,13 @@ export const ProductTool = ({
     >
       <ProductPanel
         model={model}
+        cost={total}
         files={files}
         bytesUrl={bytesUrl}
         imports={{
           ...imported.controls,
+          onGenerate: () => void generateImage(),
+          problem: generateProblem,
           renderNewImage: (close) => (
             <PagePartsContext value={port}>
               <NewImage input={input} onCreated={setNewAsset} onClose={close} />

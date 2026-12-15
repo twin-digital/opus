@@ -1,5 +1,6 @@
-// The waits: none.
+// The waits: a menu opens, or the page takes new parts, each at most 2000 ms in a test of 5000 ms (expected under 100 ms).
 import type { Model } from '@thrashplay/wishem-core'
+import { GENERATE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { collectViews, type ViewProps, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { act, useEffect, useLayoutEffect, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
@@ -11,6 +12,7 @@ import {
   FLIP,
   HERO,
   HERO_HASH,
+  imageParts,
   imagePort,
   productModel,
   stageId,
@@ -21,6 +23,7 @@ import { useRender } from '../test/render.js'
 import { collectAppViews } from '../views.js'
 import { ProductTool } from './ProductTool.js'
 import { STAGE_OFF } from '../test/stage.js'
+import { stubSecrets } from '../test/fake-secrets.js'
 
 /**
  * jsdom gives no trusted event: the test says which clicks are trusted.
@@ -33,6 +36,7 @@ vi.mock('./view-click.js', async (original) => {
 })
 
 const REFUSAL = 'A run that costs money starts only from a click.'
+const WAIT = { timeout: 2000 }
 
 const dispatched = () => (window as unknown as { event?: Event }).event
 
@@ -95,6 +99,133 @@ describe('ProductTool and the image pipeline', () => {
     expect(onEditImage).not.toHaveBeenCalled()
     doubleClick(page.asset(HERO))
     expect(onEditImage).toHaveBeenCalledExactlyOnceWith(HERO)
+  })
+})
+
+/**
+ * The parts after the hub applied the inputs of `newImageAsset`.
+ */
+const appliedParts = (inputs: readonly unknown[]) => {
+  const parts = imageParts()
+  for (const input of inputs as { type: string; payload: Record<string, never> }[]) {
+    if (input.type === 'store/add-entity') {
+      const { entity } = input.payload as unknown as { entity: Model['entities'][number] }
+      parts.store = { ...parts.store, entities: [...parts.store.entities, { ...entity, enabled: true }] }
+    }
+    if (input.type === 'product/add-asset') {
+      const { asset } = input.payload as unknown as { asset: Model['assets'][number] }
+      parts.product = { ...parts.product, assets: [...parts.product.assets, { ...asset, enabled: true }] }
+    }
+  }
+  return parts
+}
+
+const chooseGenerate = async (page: ReturnType<typeof imagePage>, within: () => Element) => {
+  await page.click(page.button('Add image▾', within))
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(0)
+  }, WAIT)
+  await page.click(
+    Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) => item.textContent === 'Generate image...'),
+  )
+}
+
+describe('Generate image...', () => {
+  const screen = useRender()
+  const page = imagePage(() => screen.container)
+  const onEditImage = vi.fn((_asset: string, _stage?: string) => undefined)
+  const submit = vi.fn((_input: unknown) => Promise.resolve({ ok: true as const, seq: 1 }))
+  const inputs = () => submit.mock.calls.map(([input]) => input)
+
+  beforeEach(() => {
+    onEditImage.mockClear()
+    submit.mockClear()
+    stubStorage()
+    sessionStorage.clear()
+  })
+
+  const draw = () => {
+    const port = imagePort()
+    screen.draw(<ProductTool port={port} input={{ submit }} stage={STAGE_OFF} onEditImage={onEditImage} />)
+    return port
+  }
+
+  it('makes an asset with a stage Generate, selects it, and opens its image with that stage', async () => {
+    const port = draw()
+    await chooseGenerate(page, () => screen.container)
+    await vi.waitFor(() => {
+      expect(inputs()).toHaveLength(2)
+    }, WAIT)
+    expect(onEditImage).not.toHaveBeenCalled()
+    const parts = appliedParts(inputs())
+    act(() => {
+      port.set(parts)
+    })
+    const made = parts.product.assets.at(-1) as Model['assets'][number]
+    const stage = parts.store.entities.at(-1)?.components.find((component) => component.type === GENERATE_TYPE)
+    expect(stage).toBeDefined()
+    expect(onEditImage).toHaveBeenCalledExactlyOnceWith(made.id, stage?.id)
+    expect(page.asset(made.id)?.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('shows the problem of a refused input, and opens nothing', async () => {
+    submit.mockImplementationOnce(
+      () => Promise.resolve({ ok: false as const, reason: 'invalid', problems: [{ message: 'No.' }] }) as never,
+    )
+    draw()
+    await chooseGenerate(page, () => screen.container)
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe('No.')
+    }, WAIT)
+    expect(onEditImage).not.toHaveBeenCalled()
+  })
+
+  it('opens the image tab with the row Generate selected, and the panel shows its view', async () => {
+    stubSecrets({ pixellab: 'test-value-1' })
+    const port = imagePort()
+    screen.draw(
+      <Page
+        port={port}
+        input={{ submit }}
+        views={collectAppViews()}
+        builtInTypes={new Set(collectAppViews().keys())}
+        productViews={{ views: new Map(), problems: [], loadFailed: new Set() }}
+      />,
+    )
+    await chooseGenerate(page, () => screen.container)
+    await vi.waitFor(() => {
+      expect(inputs()).toHaveLength(2)
+    }, WAIT)
+    await act(async () => {
+      port.set(appliedParts(inputs()))
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => {
+      expect(page.selectedRow()).toContain('Generate')
+    }, WAIT)
+    expect(page.panel().querySelector('[data-stage-body]')?.textContent).toContain('Number of pictures')
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('the total of the costs', () => {
+  const screen = useRender()
+
+  const draw = (spent: number) => {
+    const parts = imageParts()
+    const flip = parts.store.entities[0].components[1]
+    ;(flip.fields as Record<string, number>).fld_flip_spent = spent
+    screen.draw(<ProductTool port={imagePort({ store: parts.store })} input={undefined} stage={STAGE_OFF} />)
+  }
+
+  it('shows the cost of all images in the assets section', () => {
+    draw(1.92)
+    expect(screen.container.querySelector('[data-assets]')?.textContent).toContain('Cost of all images: $1.92')
+  })
+
+  it('shows no line with no cost', () => {
+    draw(0)
+    expect(screen.container.textContent).not.toContain('Cost of all images')
   })
 })
 

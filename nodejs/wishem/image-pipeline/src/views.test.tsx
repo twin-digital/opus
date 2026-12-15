@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseSidecar, stubViewTools, type InputOutcome } from '@thrashplay/wishem-renderer-react'
+import { IDLE_TASK, parseSidecar, stubViewTools, type InputOutcome } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Asset from '../stages/views/Asset.js'
 import File from '../stages/views/File.js'
+import Generate from '../stages/views/Generate.js'
 import { builtInDefinitions } from './definitions.js'
-import { ASSET_FIELDS, ASSET_TYPE, FILE_FIELDS, FILE_TYPE } from './ids.js'
+import { ASSET_FIELDS, ASSET_TYPE, FILE_FIELDS, FILE_TYPE, GENERATE_FIELDS, GENERATE_TYPE } from './ids.js'
 
 const HASH = `sha256-${'4'.repeat(64)}`
 const OTHER = `sha256-${'5'.repeat(64)}`
@@ -232,5 +233,259 @@ describe('the view of Asset', () => {
     expect(builtInDefinitions.find(({ id }) => id === ASSET_TYPE)?.fields.map(({ id }) => id)).toContain(
       ASSET_FIELDS.asset,
     )
+  })
+})
+
+describe('the view of Generate', () => {
+  type Props = Parameters<typeof Generate>[0]
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  const picture = (run: number, number: number) => ({ image: HASH, notes: { run, number } })
+  const two = [picture(1, 1), picture(1, 2)]
+
+  const draw = (
+    props: Partial<Omit<Props, 'wishem'>> = {},
+    { outcome, task }: { outcome?: InputOutcome; task?: 'working' } = {},
+  ) => {
+    const stub = stubViewTools(outcome, { bytesUrl }, task && { task: { ...IDLE_TASK, status: task } })
+    const element = (next: Partial<Omit<Props, 'wishem'>>) => (
+      <Generate
+        name='Generate'
+        prompt='a red ship'
+        width={undefined}
+        height={undefined}
+        count={undefined}
+        transparent={undefined}
+        references={undefined}
+        output={undefined}
+        runs={undefined}
+        {...next}
+        wishem={stub.tools as unknown as Props['wishem']}
+      />
+    )
+    act(() => {
+      root.render(element(props))
+    })
+    return {
+      ...stub,
+      redraw: (next: Partial<Omit<Props, 'wishem'>>) => {
+        act(() => {
+          root.render(element(next))
+        })
+      },
+    }
+  }
+
+  const field = (label: string) =>
+    Array.from(container.querySelectorAll('input')).find(
+      (input) => input.labels?.[0]?.textContent === label,
+    ) as HTMLInputElement
+  const box = (name: string) => container.querySelector(`input[aria-label="${name}"]`) as HTMLInputElement
+  const button = (name: string) =>
+    Array.from(container.querySelectorAll('button')).find((each) => each.textContent === name) as HTMLButtonElement
+  const statuses = () => Array.from(container.querySelectorAll('[role="status"]')).map((each) => each.textContent)
+  const type = (input: HTMLInputElement, value: string) => {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const leave = async (input: HTMLInputElement) => {
+    await act(async () => {
+      input.focus()
+      input.blur()
+      await Promise.resolve()
+    })
+  }
+  const press = async (element: HTMLElement) => {
+    await act(async () => {
+      element.click()
+      await Promise.resolve()
+    })
+  }
+
+  it('has the fields of the settings, with the defaults of an empty one', () => {
+    draw({ prompt: undefined })
+    expect(field('Prompt').value).toBe('')
+    expect(field('Width').value).toBe('')
+    expect(field('Height').value).toBe('')
+    expect(field('Number of pictures').value).toBe('')
+    expect(box('Transparent background').checked).toBe(true)
+  })
+
+  it('shows the values of the settings', () => {
+    draw({ width: 64, height: 32, count: 4, transparent: false })
+    expect(field('Prompt').value).toBe('a red ship')
+    expect(field('Width').value).toBe('64')
+    expect(field('Height').value).toBe('32')
+    expect(field('Number of pictures').value).toBe('4')
+    expect(box('Transparent background').checked).toBe(false)
+  })
+
+  it('sets the prompt one time when the person leaves the field', async () => {
+    const stub = draw({ prompt: undefined })
+    type(field('Prompt'), 'a ship')
+    await leave(field('Prompt'))
+    await leave(field('Prompt'))
+    expect(stub.calls).toEqual([{ kind: 'setField', name: 'prompt', value: 'a ship' }])
+  })
+
+  it('sets a field one time for Enter and then a leave', async () => {
+    const stub = draw()
+    type(field('Width'), '64')
+    await act(async () => {
+      field('Width').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await Promise.resolve()
+    })
+    await leave(field('Width'))
+    expect(stub.calls).toEqual([{ kind: 'setField', name: 'width', value: 64 }])
+  })
+
+  it.each([
+    ['Height', 'height'],
+    ['Number of pictures', 'count'],
+  ])('sets the number of %s', async (label, name) => {
+    const stub = draw()
+    type(field(label), '8')
+    await leave(field(label))
+    expect(stub.calls).toEqual([{ kind: 'setField', name, value: 8 }])
+  })
+
+  it('sends nothing with no change, and goes back to the value for a text that is no number', async () => {
+    const stub = draw({ width: 64 })
+    await leave(field('Width'))
+    type(field('Width'), 'wide')
+    await leave(field('Width'))
+    expect(field('Width').value).toBe('64')
+    type(field('Width'), '')
+    await leave(field('Width'))
+    expect(field('Width').value).toBe('64')
+    expect(stub.calls).toEqual([])
+  })
+
+  it('sets transparent', async () => {
+    const stub = draw()
+    await press(box('Transparent background'))
+    expect(stub.calls).toEqual([{ kind: 'setField', name: 'transparent', value: false }])
+  })
+
+  it('shows that a field is not saved when the hub refuses it, and keeps the text', async () => {
+    draw({}, { outcome: { ok: false, reason: 'invalid', problems: [{ message: 'The value is not valid.' }] } })
+    type(field('Prompt'), 'a ship')
+    await leave(field('Prompt'))
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Not saved. The value is not valid.')
+    expect(field('Prompt').value).toBe('a ship')
+  })
+
+  it.each([
+    ['four pictures of 64 by 64', { count: 4 }, 'About $0.03 for 4 pictures'],
+    ['one picture, at least one cent', {}, 'About $0.01 for 1 picture'],
+    ['a reference', { references: [{ image: HASH, notes: { name: 'hero' } }] }, 'About $0.08 for 1 picture'],
+  ])('shows the price of a run: %s', (_, props, text) => {
+    draw(props)
+    expect(statuses()).toContain(text)
+  })
+
+  it('shows that the price is not known for a size with no row', () => {
+    draw({ width: 96, height: 96 })
+    expect(statuses()).toContain('The price is not known.')
+  })
+
+  it('shows the price of a refine next to Refine, for each picture of the count', () => {
+    draw({ count: 4, runs: two })
+    expect(button('Refine').parentElement?.textContent).toContain('About $0.32 for 4 pictures')
+  })
+
+  it('shows Generate more only with a picture in the output, and sends run with add', async () => {
+    const stub = draw({ output: [] })
+    expect(button('Generate more')).toBeUndefined()
+    stub.redraw({ output: two, runs: two })
+    await press(button('Generate more'))
+    expect(stub.calls).toEqual([{ kind: 'send', name: 'run', values: { add: true } }])
+  })
+
+  it('shows each picture of runs with its check box of a refine', () => {
+    draw({ name: 'Ship', runs: [picture(1, 1), picture(2, 1)] })
+    expect(box('Refine from Ship 1.1').checked).toBe(false)
+    expect(box('Refine from Ship 2.1').checked).toBe(false)
+    expect(container.querySelectorAll('img')).toHaveLength(2)
+  })
+
+  it('sends run with refine and instructions', async () => {
+    const stub = draw({ runs: two })
+    await press(box('Refine from Generate 1.2'))
+    type(field('Instructions'), 'longer wings')
+    await press(button('Refine'))
+    expect(stub.calls).toEqual([
+      { kind: 'send', name: 'run', values: { refine: 'Generate 1.2', instructions: 'longer wings' } },
+    ])
+  })
+
+  it('sends the labels of two pictures in the order of the runs', async () => {
+    const stub = draw({ runs: two })
+    await press(box('Refine from Generate 1.2'))
+    await press(box('Refine from Generate 1.1'))
+    type(field('Instructions'), 'red')
+    await press(button('Refine'))
+    expect(stub.calls).toEqual([
+      { kind: 'send', name: 'run', values: { refine: 'Generate 1.1, Generate 1.2', instructions: 'red' } },
+    ])
+  })
+
+  it('disables Refine with no selected picture or no instructions', async () => {
+    draw({ runs: two })
+    expect(button('Refine').disabled).toBe(true)
+    type(field('Instructions'), 'red')
+    expect(button('Refine').disabled).toBe(true)
+    await press(box('Refine from Generate 1.1'))
+    expect(button('Refine').disabled).toBe(false)
+    type(field('Instructions'), '  ')
+    expect(button('Refine').disabled).toBe(true)
+    type(field('Instructions'), 'red')
+    await press(box('Refine from Generate 1.1'))
+    expect(button('Refine').disabled).toBe(true)
+  })
+
+  it('disables Refine and Generate more while the task works', async () => {
+    draw({ runs: two, output: two }, { task: 'working' })
+    await press(box('Refine from Generate 1.1'))
+    type(field('Instructions'), 'red')
+    expect(button('Refine').disabled).toBe(true)
+    expect(button('Generate more').disabled).toBe(true)
+  })
+
+  it('shows the problem of a refused send', async () => {
+    draw({ output: two }, { outcome: { ok: false, reason: 'not-permitted', problems: [{ message: 'No.' }] } })
+    await press(button('Generate more'))
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('Not started. No.')
+  })
+
+  it('has a sidecar that maps each prop to the field of the stage type Generate', () => {
+    const text = readFileSync(join(import.meta.dirname, '..', 'stages', 'views', 'Generate.view.json'), 'utf8')
+    const sidecar = parseSidecar(JSON.parse(text))
+
+    const names = ['name', 'prompt', 'width', 'height', 'count', 'transparent', 'references', 'output', 'runs'] as const
+    expect(sidecar).toEqual({
+      kind: 'react',
+      componentType: GENERATE_TYPE,
+      props: Object.fromEntries(names.map((name) => [name, GENERATE_FIELDS[name]])),
+    })
+    const fields = builtInDefinitions.find(({ id }) => id === GENERATE_TYPE)?.fields.map(({ id }) => id)
+    expect(fields).toEqual(expect.arrayContaining(names.map((name) => GENERATE_FIELDS[name])))
   })
 })

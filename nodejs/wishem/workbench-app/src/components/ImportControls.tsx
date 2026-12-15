@@ -1,6 +1,7 @@
 import { Button } from '@thrashplay/wishem-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AddImageMenu } from './AddImageMenu.js'
+import { PlanProblem } from './use-plan-action.js'
 
 export interface ImportResult {
   id: number
@@ -24,6 +25,14 @@ export interface ImportControlsProps {
    */
   onFiles?: (files: File[]) => void
   onClear: () => void
+  /**
+   * `Generate image...`.
+   */
+  onGenerate: () => void
+  /**
+   * The problem of the last `Generate image...`.
+   */
+  problem?: string
   /**
    * Draws the dialog of `New image asset...`. The dialog calls `close` to close.
    */
@@ -51,7 +60,16 @@ const skippedText = (count: number) =>
  * The file input is hidden and not in the tab order. `Add image from file...` opens it. After the close of the dialog
  * of `New image asset...`, `Add image` has the focus.
  */
-export const ImportControls = ({ results, skipped, note, onFiles, onClear, renderNewImage }: ImportControlsProps) => {
+export const ImportControls = ({
+  results,
+  skipped,
+  note,
+  onFiles,
+  onClear,
+  onGenerate,
+  problem,
+  renderNewImage,
+}: ImportControlsProps) => {
   const picker = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [naming, setNaming] = useState(false)
@@ -74,6 +92,7 @@ export const ImportControls = ({ results, skipped, note, onFiles, onClear, rende
         <AddImageMenu
           disabled={!onFiles}
           onFile={() => picker.current?.click()}
+          onGenerate={onGenerate}
           onNew={() => {
             setNaming(true)
           }}
@@ -102,6 +121,7 @@ export const ImportControls = ({ results, skipped, note, onFiles, onClear, rende
           }
         }}
       />
+      <PlanProblem text={problem} />
       {note !== undefined && <p className='text-control text-fg-muted'>{note}</p>}
       <div role='status' aria-atomic='false' className='min-w-0'>
         {results.length > 0 && (

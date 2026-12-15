@@ -125,6 +125,12 @@ describe('the price table of the stages folder for a Node.js process', () => {
     expect(generatePrice({ width: 96, height: 96 }, false)).toBeUndefined()
     expect(await loadGeneratePrice()).toBe(generatePrice)
   })
+
+  it('loads the helper file of the view itself, which has no import of another folder', async () => {
+    const url = `${new URL('../stages/views/generate-price.ts', import.meta.url).href}?load=0`
+    const table = (await import(/* @vite-ignore */ url)) as { generatePrice: unknown }
+    expect(await loadGeneratePrice()).toBe(table.generatePrice)
+  })
 })
 
 describe('the loader and a reader of the stages folder', () => {

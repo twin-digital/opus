@@ -200,6 +200,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
           bytesUrl={bytesUrl}
           entry={entry}
           uses={assetUses(product).get(asset) ?? 0}
+          cost={pipeline?.cost}
         />
         <ImageTabPanel
           pipeline={pipeline}

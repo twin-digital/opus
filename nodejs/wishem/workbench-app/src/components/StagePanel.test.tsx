@@ -2,12 +2,14 @@
 import { actions, componentMark, type PipelineState, type Plan } from '@thrashplay/wishem-image-pipeline'
 import { collectViews, stubViewTools, type ViewProps } from '@thrashplay/wishem-renderer-react'
 import { act, createElement, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { heldRun, keyDown, loseFocus, pressAndSettle, typeInto } from '../test/drive.js'
 import { ASSET, FLIP_TYPE, pictures, stage, stageTypes, stateOf, viewOfState } from '../test/pipeline.js'
 import { guardViews } from '../view-guard.js'
 import { StagePanel, type StagePanelProps } from './StagePanel.js'
+import { stubSecrets } from '../test/fake-secrets.js'
+import { follows, generateStage, referenceState, shipPipeline, type ReferenceStateOptions } from '../test/references.js'
 
 const STAGE = 'c_a'
 
@@ -418,5 +420,122 @@ describe('StagePanel', () => {
     ).toEqual([true, true])
     draw(stateFor({ task: { status: 'working' } }), { disabled: true })
     expect(button('Stop').disabled).toBe(true)
+  })
+})
+
+describe('StagePanel of a stage Generate', () => {
+  const screen = useRender()
+  const NEEDS = 'Generate needs the key pixellab. Add it in Settings.'
+
+  const draw = (options: ReferenceStateOptions = {}, props: Partial<StagePanelProps> = {}) => {
+    const state = referenceState(options)
+    screen.draw(
+      <StagePanel
+        pipeline={shipPipeline(state)}
+        stage={generateStage(state)}
+        state={state}
+        run={() => Promise.resolve(undefined)}
+        disabled={false}
+        bytesUrl={(hash) => `bytes/${hash}`}
+        renderView={() => <p data-view=''>view</p>}
+        renderSetting={() => null}
+        {...props}
+      />,
+    )
+  }
+  const text = () => screen.container.textContent
+  const button = (name: string) =>
+    Array.from(screen.container.querySelectorAll('button')).find(
+      (each) => each.textContent === name,
+    ) as HTMLButtonElement
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows that the stage needs the key, and disables Generate', async () => {
+    stubSecrets()
+    draw()
+    await settle()
+    expect(text()).toContain(NEEDS)
+    expect(button('Generate').disabled).toBe(true)
+  })
+
+  it('shows no callout with the key, and Generate is enabled', async () => {
+    stubSecrets({ pixellab: 'test-value-1' })
+    draw()
+    await settle()
+    expect(text()).not.toContain('needs the key')
+    expect(button('Generate').disabled).toBe(false)
+  })
+
+  it('shows no callout while the store is read, or when it cannot be read', async () => {
+    const fake = stubSecrets()
+    fake.storeError = 'The store is broken.'
+    draw()
+    expect(text()).not.toContain('needs the key')
+    await settle()
+    expect(text()).not.toContain('needs the key')
+    expect(button('Generate').disabled).toBe(false)
+  })
+
+  it('takes the names of a specimen, with no read of the store', async () => {
+    const fake = stubSecrets()
+    draw({}, { secretNames: [] })
+    await settle()
+    expect(text()).toContain(NEEDS)
+    expect(fake.requests).toEqual([])
+  })
+
+  it('keeps Stop enabled while the task works with no key', () => {
+    draw({ values: {} }, { secretNames: [] })
+    const state = referenceState()
+    const pipeline = shipPipeline(state)
+    screen.draw(
+      <StagePanel
+        pipeline={pipeline}
+        stage={{ ...pipeline.stages[0], status: 'working' }}
+        state={state}
+        run={() => Promise.resolve(undefined)}
+        disabled={false}
+        bytesUrl={(hash) => `bytes/${hash}`}
+        renderView={() => undefined}
+        renderSetting={() => null}
+        secretNames={[]}
+      />,
+    )
+    expect(button('Stop').disabled).toBe(false)
+  })
+
+  it('shows the control of the reference setting above the view', () => {
+    draw({ items: [follows('hero', 'c_hero_result')] }, { secretNames: ['pixellab'] })
+    const control = screen.container.querySelector('[role="group"][aria-label="References"]') as HTMLElement
+    expect(control.textContent).toContain('assets/hero.png')
+    const view = screen.container.querySelector('[data-view]') as Node
+    expect(control.compareDocumentPosition(view)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('shows what made each picture of the list', () => {
+    const state = referenceState()
+    const pipeline = shipPipeline(state)
+    const [stage] = pipeline.stages
+    screen.draw(
+      <StagePanel
+        pipeline={pipeline}
+        stage={{ ...stage, runs: [{ ...stage.runs[0], notes: { prompt: 'a ship', price: 0.08 } }] }}
+        state={state}
+        run={() => Promise.resolve(undefined)}
+        disabled={false}
+        bytesUrl={(hash) => `bytes/${hash}`}
+        renderView={() => undefined}
+        renderSetting={() => null}
+        secretNames={['pixellab']}
+      />,
+    )
+    expect(screen.container.querySelector('[data-picture]')?.textContent).toContain('"a ship" · $0.08')
   })
 })

@@ -20,7 +20,10 @@ export const useImport = (
   input: InputPort | undefined,
   definitions: readonly ComponentTypeDefinition[],
   note?: string,
-): { controls: Omit<ImportControlsProps, 'renderNewImage'>; onFiles: ((files: File[]) => void) | undefined } => {
+): {
+  controls: Omit<ImportControlsProps, 'renderNewImage' | 'onGenerate' | 'problem'>
+  onFiles: ((files: File[]) => void) | undefined
+} => {
   const [state, setState] = useState<ImportState>(IDLE)
   const [queue, setQueue] = useState<ImportQueue>()
   const inputRef = useRef(input)
