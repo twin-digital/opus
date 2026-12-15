@@ -8,6 +8,7 @@ import { attachPipelineHistory, type PipelineHistory, type PipelineHistoryFile }
 import { FILE_TYPE, GENERATE_TYPE as GENERATE_STAGE_TYPE, PIPELINE_TYPE } from './ids.js'
 import type { PipelineSnapshot } from './snapshot.js'
 import {
+  BYTES_FIELD,
   createTestHub,
   fieldOf,
   FLIP_TYPE,
@@ -288,6 +289,17 @@ describe('The writer records a state when the pipeline is settled', () => {
 
     expect(actives(started)).toEqual([picture('h2'), picture('h1')])
     expect((await readFileOf(folder)).assets[asset]).toHaveLength(2)
+  })
+
+  it('a hand edit records one state, after the File stage took it', async () => {
+    const started = await plain('h1')
+
+    await change(
+      started,
+      storeInputs('product').setField({ component: shipIds.target, field: BYTES_FIELD, value: picture('h2') }),
+    )
+
+    expect(actives(started)).toEqual([picture('h2'), picture('h1')])
   })
 
   it('records nothing at the start when the newest state is the current state', async () => {

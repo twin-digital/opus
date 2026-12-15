@@ -35,7 +35,7 @@ A state SHALL hold the ID of the pipeline entity, the active picture, the pipeli
 
 ### Requirement: The writer records a state when the pipeline is settled
 
-After each applied input, the history SHALL record the state of each image asset whose pipeline is settled and whose key is not the key of its newest state. At its start, it SHALL record the state of each image asset in the same way. A read SHALL record nothing.
+After each applied input, the history SHALL record the state of each image asset whose pipeline is settled and whose key is not the key of its newest state. At its start, it SHALL record the state of each image asset in the same way. A read SHALL record nothing. A pipeline whose asset picture is not `pushed` of its pipeline component is not settled for the history.
 
 #### Scenario: A run of three stages
 
@@ -46,6 +46,11 @@ After each applied input, the history SHALL record the state of each image asset
 
 - **WHEN** a person saves a new picture in an asset file while no workbench runs, and starts the workbench
 - **THEN** the new picture is the newest state, and the state of the last run is the second
+
+#### Scenario: A hand edit
+
+- **WHEN** a person saves a new picture in the asset file of a pipeline with one File stage
+- **THEN** the history gets one new state, after the run of the File stage
 
 ### Requirement: A history file that is not correct
 

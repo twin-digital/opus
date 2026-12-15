@@ -18,12 +18,12 @@ T5-I1 | I | hostOf.ensure edit outside file list, no agent test | fixed | agent-
 T5-I2 | I | test guide step 10 removes one file, needs four | fixed | text of design.md corrected
 T5-M1 | M | ensure=1 with to=product: ensure wins silently | deferred | follow-up (logged in minor log)
 T5-M2 | M | start ensure returns first entry only | deferred | follow-up (logged in minor log)
-T6-I1 | I | guide step 9 not covered in the browser (count or none) | escalated | needs fixture or guide ruling, with I2
-T6-I2 | I | writer records intermediate state on hand edit; step 4 gets two rows | escalated | fault in T2/T3 writer: design choice, stop
-T6-I3 | I | step 5 and step 8 asserts weaker than the guide | escalated | depends on the ruling of I2
-T6-I4 | I | UI spec ran 8 times, five-run check missing | escalated | process fault; lead decides on a rerun
-T6-I5 | I | axe test of group history not run | escalated | needs a UI run that the brief did not give
-T6-I6 | I | no failing run before page and specimen tests | escalated | process fault; break checks exist; lead decides
+T6-I1 | I | guide step 9 not covered in the browser (count or none) | fixed | design.md step 9 and spec assert Nothing to remove.
+T6-I2 | I | writer records intermediate state on hand edit; step 4 gets two rows | fixed | Ruling 1: history.ts check() skips a pipeline whose active is not pushed; test, spec delta, step 4 asserts 1 row
+T6-I3 | I | step 5 and step 8 asserts weaker than the guide | fixed | design.md step 8; spec asserts 3 rows
+T6-I4 | I | UI spec ran 8 times, five-run check missing | fixed | five-run check: 3 plain, 2 under load, all passed
+T6-I5 | I | axe test of group history not run | fixed | axe of history passed (2 of 2 tests)
+T6-I6 | I | no failing run before page and specimen tests | fixed | break checks in .superpowers/T6-fix-break.txt
 T6-M1 | M | picture menu trigger shows text, no icon | deferred | follow-up (logged in minor log)
 T6-M2 | M | all-images dialog text and singular count wording | deferred | follow-up (logged in minor log)
 T6-M3 | M | states read does not wait for the writer | deferred | follow-up (logged in minor log)

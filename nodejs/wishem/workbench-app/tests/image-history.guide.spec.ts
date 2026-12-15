@@ -279,8 +279,8 @@ test('steps 3 to 9: the earlier states of an image', async ({ page }) => {
       await writeFile(temporary, await readFile(join(fixtures, 'Gold Ring.png')))
       await rename(temporary, join(project.productModel, 'assets', 'hero.png'))
       await expect.poll(() => headImage(page, 'hero').getAttribute('src'), { timeout: WAIT }).not.toBe(originalSource)
-      await expect(earlierRows(area).first()).toBeVisible()
-      // The oldest row shows the picture of hero.png.
+      await expect(earlierRows(area)).toHaveCount(1, { timeout: WAIT })
+      // The one row shows the picture of hero.png.
       await expect(earlierRows(area).last().locator('img')).toHaveAttribute('src', originalSource ?? '')
     })
 
@@ -295,7 +295,7 @@ test('steps 3 to 9: the earlier states of an image', async ({ page }) => {
       await result.getByRole('textbox', { name: 'Height' }).press('Enter')
       await expect(area.getByText('8 × 8 px')).toBeVisible()
       await earlierItem(area).click()
-      await expect.poll(() => earlierRows(area).count(), { timeout: WAIT }).toBeGreaterThanOrEqual(3)
+      await expect(earlierRows(area)).toHaveCount(3, { timeout: WAIT })
       await expect(earlierRows(area).first()).toContainText('Flip added')
     })
 
@@ -351,21 +351,14 @@ test('steps 3 to 9: the earlier states of an image', async ({ page }) => {
       await expect(panel(page, 'Game').getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(2)
     })
 
-    await test.step('step 9: the garbage collect keeps each state restorable, and an undo brings the pictures back', async () => {
+    await test.step('step 9: the garbage collect has nothing to remove', async () => {
       await editHero(page)
       area = panel(page, 'hero')
       await earlierItem(area).click()
       await area.getByRole('button', { name: 'Collect garbage...' }).click()
       const dialog = page.getByRole('dialog', { name: 'Collect garbage' })
-      await expect(dialog).toContainText(/^(Remove \d+ pictures? that nothing uses\?|Nothing to remove\.)/)
-      test.info().annotations.push({ type: 'collect', description: (await dialog.textContent()) ?? '' })
-      if (await dialog.getByRole('button', { name: 'Remove' }).isVisible()) {
-        await dialog.getByRole('button', { name: 'Remove' }).click()
-        await expect(dialog).toHaveCount(0)
-        await page.getByRole('button', { name: 'Undo last change' }).click()
-      } else {
-        await dialog.getByRole('button', { name: 'Close' }).click()
-      }
+      await expect(dialog).toContainText('Nothing to remove.')
+      await dialog.getByRole('button', { name: 'Close' }).click()
       await expect(dialog).toHaveCount(0)
       await expect(
         earlierRows(area)

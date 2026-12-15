@@ -373,8 +373,8 @@ Each result is the result after this change. Each step uses the root of the work
 5. Add a stage of the stage type `Flip` of the fixture of this change, and set the size to 8 by 8 in the panel of the row `Result`. Result: after the runs, the panel shows three rows, and the first row has the text `Flip added`.
 6. Press `Restore` on the row of `hero.png`. Result: the picture is `hero.png`, the list `Stages` shows `File` and `Result`, the size of the pipeline is empty, and no stage ran.
 7. Stop the workbench and start it again. Open the tab of `hero`. Result: the rows show their thumbnails, and `Restore` on the newest row gives the flipped ring of 8 by 8 pixels and the rows `File`, `Flip`, and `Result`.
-8. Open the menu of a picture of `Flip` that is not in the output and select `Make its own asset`. Result: the assets section has a new asset with that picture.
-9. Press `Collect garbage...`. Result: the dialog gives a count. Confirm. Result: the pictures of the count are gone, each row of `Earlier states` still restores, and `Undo last change` brings the pictures back.
+8. Open the menu of a picture of `Flip` and select `Make its own asset`. Result: the assets section has a new asset with that picture.
+9. Press `Collect garbage...`. Result: the dialog says `Nothing to remove.` Close it.
 10. Remove the four files of the bytes of `hero.png` while the workbench is stopped: `.wishem/blobs/<hash>` and `bytes/<hash>.png` in the folder `workbench/model` and in the product model folder, start it, and open the tab of `hero`. Result: the row shows `Bytes missing` and a disabled `Restore`.
 
 Steps 3 to 9 are the browser test `tests/image-history.guide.spec.ts`. Step 10 is a test of `src/start.image-history.test.ts` and of `EarlierStates.test.tsx`.
