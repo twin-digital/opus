@@ -7,7 +7,18 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import { actions, GENERATE_TYPE, projectCost, runPlan, type NewId, type Plan } from '@thrashplay/wishem-image-pipeline'
+import {
+  actions,
+  garbagePlan,
+  GENERATE_TYPE,
+  projectCost,
+  readPipelines,
+  runPlan,
+  type GarbagePlan,
+  type NewId,
+  type PipelineState,
+  type Plan,
+} from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   useCallback,
@@ -20,6 +31,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
+import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { NewImageDialog } from '../components/NewImageDialog.js'
 import { assetImageHash } from '../components/assets.js'
@@ -38,6 +50,7 @@ import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
 import { usePart } from './use-part.js'
 import { usePipelineState } from './use-pipeline.js'
+import { keptHashes, readStates, type ListedState } from './use-pipeline-states.js'
 import type { StageState } from './use-stage-link.js'
 
 /**
@@ -121,6 +134,81 @@ const NewImage = ({
   return state ? <NewImageDialog state={state} run={run} onCreated={onCreated} onClose={onClose} /> : null
 }
 
+const NOT_SETTLED = 'A stage works. Try again after the run.'
+const NOT_READ = 'The earlier states could not be read.'
+
+type Collect =
+  | { phase: 'reading' }
+  | { phase: 'stopped'; text: string }
+  | { phase: 'ready'; state: PipelineState; plan: GarbagePlan }
+
+/**
+ * The dialog of `Collect garbage of all images...`. It reads the earlier states of each image asset, and then asks.
+ */
+const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose: () => void }) => {
+  const state = usePipelineState()
+  const [collect, setCollect] = useState<Collect>({ phase: 'reading' })
+  const started = useRef(false)
+
+  useEffect(() => {
+    if (state === undefined || started.current) {
+      return
+    }
+    started.current = true
+    const views = readPipelines(state)
+    if (views.some(({ settled }) => !settled)) {
+      setCollect({ phase: 'stopped', text: NOT_SETTLED })
+      return
+    }
+    void Promise.all(views.map(async ({ asset }) => [asset, await readStates(asset)] as const)).then(
+      (read) => {
+        const kept = new Map<Id, ReadonlySet<string>>(
+          read.map(([asset, states]: readonly [Id, readonly ListedState[]]) => [asset, keptHashes(states)] as const),
+        )
+        setCollect({
+          phase: 'ready',
+          state,
+          plan: garbagePlan(state, (asset) => kept.get(asset) ?? new Set()),
+        })
+      },
+      () => {
+        setCollect({ phase: 'stopped', text: NOT_READ })
+      },
+    )
+  }, [state])
+
+  const run = async (plan: Plan) => {
+    const outcome = await runPlan(plan, pagePipelineHost(input))
+    return outcome.ok ? undefined : outcome.problem
+  }
+
+  if (collect.phase !== 'ready') {
+    return (
+      <ConfirmDialog
+        title='Collect garbage of all images'
+        message={collect.phase === 'reading' ? 'Reading states' : collect.text}
+        onClose={onClose}
+      />
+    )
+  }
+  const { plan } = collect
+  const count = plan.pictures.length
+  const empty = count === 0 && plan.entities.length === 0
+  return (
+    <ConfirmDialog
+      title='Collect garbage of all images'
+      message={
+        empty ? 'Nothing to remove.'
+        : count === 0 ?
+          'Remove the pipelines of the images that are gone?'
+        : `Remove ${String(count)} ${count === 1 ? 'picture' : 'pictures'} that nothing uses?`
+      }
+      confirm={empty ? undefined : { label: 'Remove', run: () => run(actions.collectGarbage(collect.state, plan)) }}
+      onClose={onClose}
+    />
+  )
+}
+
 /**
  * Draws nothing when the port reads no part `product`.
  */
@@ -174,6 +262,7 @@ export const ProductTool = ({
   // The asset and the entity of the last `Generate image...`.
   const [generated, setGenerated] = useState<Readonly<Record<string, Id>>>()
   const [generateProblem, setGenerateProblem] = useState<string>()
+  const [collecting, setCollecting] = useState(false)
   const total = useMemo(() => workbench && projectCost({ workbench }), [workbench])
 
   const generateImage = async () => {
@@ -327,6 +416,12 @@ export const ProductTool = ({
         imports={{
           ...imported.controls,
           onGenerate: () => void generateImage(),
+          onCollect:
+            input === undefined ? undefined : (
+              () => {
+                setCollecting(true)
+              }
+            ),
           problem: generateProblem,
           renderNewImage: (close) => (
             <PagePartsContext value={port}>
@@ -419,6 +514,16 @@ export const ProductTool = ({
           })
         }
       />
+      {collecting && (
+        <PagePartsContext value={port}>
+          <CollectAll
+            input={input}
+            onClose={() => {
+              setCollecting(false)
+            }}
+          />
+        </PagePartsContext>
+      )}
       {dragging && <DropOverlay />}
     </div>
   )

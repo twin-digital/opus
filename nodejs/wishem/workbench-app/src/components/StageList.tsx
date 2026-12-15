@@ -18,6 +18,17 @@ export interface StageListProps {
    */
   run: (plan: Plan) => Promise<string | undefined>
   disabled: boolean
+  /**
+   * The item `Earlier states` below the stages. With no value, the list has no such item.
+   */
+  earlier?: {
+    /**
+     * The number of the earlier states. With no value, the item shows no number.
+     */
+    count: number | undefined
+    selected: boolean
+    onSelect: () => void
+  }
 }
 
 /**
@@ -35,7 +46,7 @@ const newComponentId = () => newId('c')
  * selection. The controls of a row are outside the list, and the grid puts them in their row. A `status` region says
  * each new state of a row.
  */
-export const StageList = ({ pipeline, state, selected, onSelect, run, disabled }: StageListProps) => {
+export const StageList = ({ pipeline, state, selected, onSelect, run, disabled, earlier }: StageListProps) => {
   const { asset, stages, result } = pipeline
   const rows = [
     ...stages.map((stage) => ({
@@ -53,13 +64,21 @@ export const StageList = ({ pipeline, state, selected, onSelect, run, disabled }
       badge: badgeOf(result),
     },
   ]
-  const current = rows.some(({ id }) => id === selected) ? selected : result.component
+  const current =
+    earlier?.selected === true ? undefined
+    : rows.some(({ id }) => id === selected) ? selected
+    : result.component
+  const options = rows.length + (earlier === undefined ? 0 : 1)
 
   const root = useRef<HTMLDivElement>(null)
   const option = (index: number) => root.current?.querySelectorAll<HTMLElement>('[role="option"]')[index]
   const select = (index: number) => {
-    if (index >= 0 && index < rows.length) {
-      onSelect(rows[index].id)
+    if (index >= 0 && index < options) {
+      if (index < rows.length) {
+        onSelect(rows[index].id)
+      } else {
+        earlier?.onSelect()
+      }
       option(index)?.focus()
     }
   }
@@ -143,7 +162,7 @@ export const StageList = ({ pipeline, state, selected, onSelect, run, disabled }
         <div
           role='listbox'
           aria-label='Stages'
-          style={{ gridRow: `1 / span ${3 * rows.length}` }}
+          style={{ gridRow: `1 / span ${3 * options}` }}
           className='col-start-1 grid grid-rows-subgrid'
         >
           {rows.map(({ id, ...row }, index) => (
@@ -158,6 +177,25 @@ export const StageList = ({ pipeline, state, selected, onSelect, run, disabled }
               onKeyDown={keys(index)}
             />
           ))}
+          {earlier !== undefined && (
+            <div
+              role='option'
+              data-earlier-item=''
+              aria-selected={earlier.selected}
+              tabIndex={earlier.selected ? 0 : -1}
+              onClick={earlier.onSelect}
+              onKeyDown={keys(rows.length)}
+              style={{ gridRow: `${3 * rows.length + 1} / span 3` }}
+              className={`row-span-3 grid cursor-pointer grid-rows-subgrid border-s-2 border-t border-t-line px-3 py-2 hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${earlier.selected ? 'border-s-accent' : 'border-s-transparent'}`}
+            >
+              <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                <span className={`text-ui break-words ${earlier.selected ? 'text-accent-text' : 'text-fg'}`}>
+                  Earlier states
+                </span>
+                {earlier.count !== undefined && <span className='text-label text-fg-muted'>({earlier.count})</span>}
+              </span>
+            </div>
+          )}
         </div>
         {stages.map((stage, index) => (
           <StageRowControls

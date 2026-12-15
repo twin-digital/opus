@@ -4,6 +4,10 @@ export interface AddImageMenuProps {
   onFile: () => void
   onNew: () => void
   onGenerate: () => void
+  /**
+   * `Collect garbage of all images...`. With no value, the menu has no such item.
+   */
+  onCollect?: () => void
   disabled: boolean
   /**
    * Holds the menu open, for the style guide.
@@ -11,6 +15,7 @@ export interface AddImageMenuProps {
   open?: boolean
 }
 
+const COLLECT = { id: 'collect', label: 'Collect garbage of all images...' }
 const ITEMS = [
   { id: 'file', label: 'Add image from file...' },
   { id: 'generate', label: 'Generate image...' },
@@ -20,11 +25,11 @@ const ITEMS = [
 /**
  * The menu button `Add image`.
  */
-export const AddImageMenu = ({ onFile, onNew, onGenerate, disabled, open }: AddImageMenuProps) => (
+export const AddImageMenu = ({ onFile, onNew, onGenerate, onCollect, disabled, open }: AddImageMenuProps) => (
   <MenuButton
     label='Add image'
     variant='maker'
-    items={ITEMS}
+    items={onCollect === undefined ? ITEMS : [...ITEMS, COLLECT]}
     disabled={disabled}
     open={open}
     onSelect={(id) => {
@@ -32,6 +37,8 @@ export const AddImageMenu = ({ onFile, onNew, onGenerate, disabled, open }: AddI
         onFile()
       } else if (id === 'generate') {
         onGenerate()
+      } else if (id === 'collect') {
+        onCollect?.()
       } else {
         onNew()
       }

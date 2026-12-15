@@ -5,10 +5,20 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import { readPipeline, runPlan, type Plan } from '@thrashplay/wishem-image-pipeline'
+import {
+  actions,
+  garbagePlan,
+  readPipeline,
+  runPlan,
+  snapshotOf,
+  type GarbagePlan,
+  type PipelineState,
+  type Plan,
+} from '@thrashplay/wishem-image-pipeline'
 import { Renderer, sendInput, type InputPort, type PortReader, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { assetImageHash, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from '../components/assets.js'
+import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { entityName, shortId } from '../components/entity-name.js'
 import { FieldRow, type ChangeOutcome } from '../components/FieldRow.js'
 import { ImageTabHead } from '../components/ImageTabHead.js'
@@ -22,6 +32,7 @@ import { pagePipelineHost } from './pipeline-host.js'
 import { useByteEntry } from './use-byte-entry.js'
 import { usePart } from './use-part.js'
 import { usePipelineState } from './use-pipeline.js'
+import { keptHashes, usePipelineStates, type ListedState } from './use-pipeline-states.js'
 
 export interface ImageTabToolProps {
   port: PagePort
@@ -98,6 +109,35 @@ const toChange = async (sent: ReturnType<typeof sendInput>): Promise<ChangeOutco
   return outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome) }
 }
 
+/**
+ * The question before the garbage collect of one asset: the count of the plan, or `Nothing to remove.`.
+ */
+const CollectDialog = ({
+  state,
+  plan,
+  run,
+  onClose,
+}: {
+  state: PipelineState
+  plan: GarbagePlan
+  run: (plan: Plan) => Promise<string | undefined>
+  onClose: () => void
+}) => {
+  const count = plan.pictures.length
+  return (
+    <ConfirmDialog
+      title='Collect garbage'
+      message={
+        count === 0 ? 'Nothing to remove.' : (
+          `Remove ${String(count)} ${count === 1 ? 'picture' : 'pictures'} that nothing uses?`
+        )
+      }
+      confirm={count === 0 ? undefined : { label: 'Remove', run: () => run(actions.collectGarbage(state, plan)) }}
+      onClose={onClose}
+    />
+  )
+}
+
 const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolProps) => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -109,6 +149,16 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
   )
   const state = usePipelineState()
   const pipeline = useMemo(() => state && readPipeline(state, asset), [state, asset])
+  // The states are read again when the current state or the settled flag changes.
+  const stateKey = useMemo(
+    () =>
+      state === undefined || pipeline === undefined ?
+        undefined
+      : `${pipeline.settled ? 's' : 'u'}:${snapshotOf(state, asset)?.key ?? ''}`,
+    [state, pipeline, asset],
+  )
+  const states = usePipelineStates(asset, stateKey)
+  const [collecting, setCollecting] = useState<{ state: PipelineState; plan: GarbagePlan }>()
   const guarded = useMemo(() => guardViews(views), [views])
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const owner = product?.assets.find(({ id }) => id === asset)
@@ -194,6 +244,27 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
     return outcome.ok ? undefined : outcome.problem
   }
 
+  const history =
+    state === undefined ? undefined : (
+      {
+        read: states.read,
+        onRestore: (listed: ListedState) => run(actions.restoreState(state, { asset, snapshot: listed })),
+        onRetry: states.reload,
+        onCollect: () => {
+          if (states.read.status === 'ready') {
+            setCollecting({
+              state,
+              plan: garbagePlan(
+                state,
+                () => keptHashes(states.read.status === 'ready' ? states.read.states : []),
+                asset,
+              ),
+            })
+          }
+        },
+      }
+    )
+
   return (
     <div className={`@container min-w-0 ${fill ? 'h-full' : ''}`}>
       <div className={`flex min-w-0 flex-col ${fill ? '@min-[720px]:h-full' : '@min-[720px]:h-[85vh]'}`}>
@@ -218,8 +289,19 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
           renderView={renderView}
           renderSetting={renderSetting}
           viewFields={viewFields}
+          history={history}
         />
       </div>
+      {collecting && (
+        <CollectDialog
+          state={collecting.state}
+          plan={collecting.plan}
+          run={run}
+          onClose={() => {
+            setCollecting(undefined)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -30,6 +30,10 @@ export interface ImportControlsProps {
    */
   onGenerate: () => void
   /**
+   * `Collect garbage of all images...`. With no value, the menu has no such item.
+   */
+  onCollect?: () => void
+  /**
    * The problem of the last `Generate image...`.
    */
   problem?: string
@@ -67,6 +71,7 @@ export const ImportControls = ({
   onFiles,
   onClear,
   onGenerate,
+  onCollect,
   problem,
   renderNewImage,
 }: ImportControlsProps) => {
@@ -93,6 +98,7 @@ export const ImportControls = ({
           disabled={!onFiles}
           onFile={() => picker.current?.click()}
           onGenerate={onGenerate}
+          onCollect={onCollect}
           onNew={() => {
             setNaming(true)
           }}

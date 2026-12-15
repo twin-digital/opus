@@ -1,20 +1,32 @@
 // The waits: a menu opens, or the page takes new parts, each at most 2000 ms in a test of 5000 ms (expected under 100 ms).
 import type { Model } from '@thrashplay/wishem-core'
-import { GENERATE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import {
+  actions,
+  builtInDefinitions,
+  componentMark,
+  garbagePlan,
+  GENERATE_TYPE,
+  PIPELINE_TYPE,
+  snapshotOf,
+  type PipelineState,
+} from '@thrashplay/wishem-image-pipeline'
 import { collectViews, type ViewProps, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { act, useEffect, useLayoutEffect, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page } from '../Page.js'
 import { imagePage, stubStorage } from '../test/image-drive.js'
 import {
   assets,
+  flipCode,
+  flipDefinition,
   FLIP,
   HERO,
   HERO_HASH,
   imageParts,
   imagePort,
   productModel,
+  SHIP,
   stageId,
   workbenchModel,
   type ImagePageParts,
@@ -23,6 +35,10 @@ import { useRender } from '../test/render.js'
 import { collectAppViews } from '../views.js'
 import { ProductTool } from './ProductTool.js'
 import { STAGE_OFF } from '../test/stage.js'
+import { stubShowModal } from '../test/dialog.js'
+import { hashOf } from '../test/pipeline.js'
+import { keptHashes, type ListedState } from './use-pipeline-states.js'
+import { stageTypesOfParts } from './use-pipeline.js'
 import { stubSecrets } from '../test/fake-secrets.js'
 
 /**
@@ -376,7 +392,8 @@ describe('the view and the settings of a stage in an image tab', () => {
       port.set({ ...port.read(), store: full })
     })
     expect(page.panel().textContent).not.toContain('Reading the image')
-    expect(page.rows()).toHaveLength(3)
+    // File, Flip, Result, and the item Earlier states.
+    expect(page.rows()).toHaveLength(4)
   })
 
   it('shows the media type and the size of the active picture in the head', async () => {
@@ -457,5 +474,324 @@ describe('the view and the settings of a stage in an image tab', () => {
     expect(phases).toEqual([Event.BUBBLING_PHASE])
     expect(refused).toEqual([`Error: ${REFUSAL}`])
     expect(sent()).toEqual([])
+  })
+})
+
+describe('the earlier states, the menu of a picture, and the garbage collect', () => {
+  const screen = useRender()
+  const page = imagePage(() => screen.container)
+  const submit = vi.fn((_input: unknown) => Promise.resolve({ ok: true as const, seq: 1 }))
+  const sent = () => submit.mock.calls.map(([input]) => input)
+  const requests: { url: string; method: string }[] = []
+  let states: Record<string, ListedState[]> = {}
+  const WAIT = { timeout: 2000 }
+
+  const fieldOf = (type: string, label: string) =>
+    [...builtInDefinitions, flipDefinition].find(({ id }) => id === type)?.fields.find((found) => found.label === label)
+      ?.id as string
+
+  /**
+   * The parts with a settled pipeline for hero and ship: each component has its mark `made`.
+   */
+  const settledParts = (edit: (store: ReturnType<typeof workbenchModel>) => void = () => undefined) => {
+    const store = workbenchModel()
+    edit(store)
+    const types = stageTypesOfParts(flipCode(), store.definitions)
+    for (const entity of store.entities) {
+      for (const component of entity.components) {
+        const type = types.find(({ componentType }) => componentType === component.type)
+        if (type !== undefined) {
+          ;(component.fields as Record<string, string>)[fieldOf(component.type, 'made')] = componentMark(
+            component,
+            type,
+          )
+        }
+      }
+    }
+    return { store, product: productModel(assets.hero, assets.ship) }
+  }
+  const stateOfParts = (parts: ReturnType<typeof settledParts>): PipelineState => ({
+    product: parts.product,
+    workbench: parts.store,
+    tasks: {},
+    digest: '',
+    files: {},
+    stageTypes: stageTypesOfParts(flipCode(), parts.store.definitions),
+  })
+  const listed = (state: PipelineState, asset: string, extra: Partial<ListedState> = {}): ListedState => ({
+    ...(snapshotOf(state, asset) as NonNullable<ReturnType<typeof snapshotOf>>),
+    at: new Date(2026, 11, 14, 9, 5).toISOString(),
+    current: true,
+    changes: [],
+    ...extra,
+  })
+
+  beforeEach(() => {
+    submit.mockClear()
+    requests.length = 0
+    states = {}
+    stubStorage()
+    stubShowModal()
+    sessionStorage.clear()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) => {
+        requests.push({ url, method: init?.method ?? 'GET' })
+        const asset = new URL(url, 'http://localhost').searchParams.get('asset')
+        return Promise.resolve(
+          url.startsWith('/@wishem/pipeline-states') ?
+            new Response(JSON.stringify({ states: states[asset ?? ''] ?? [] }))
+          : new Response('{}'),
+        )
+      }),
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const open = async (parts: ReturnType<typeof settledParts>) => {
+    screen.draw(
+      <Page
+        port={imagePort(parts)}
+        input={{ submit }}
+        views={collectAppViews()}
+        builtInTypes={new Set(collectAppViews().keys())}
+        productViews={{ views: new Map(), problems: [], loadFailed: new Set() }}
+      />,
+    )
+    await page.edit(HERO)
+  }
+  const earlierItem = () => page.panel().querySelector<HTMLElement>('[data-earlier-item]') as HTMLElement
+  const row = (name: string) => page.rows().find((option) => option.textContent.startsWith(name))
+  const buttonNamed = (name: string, within: () => Element = () => page.panel()) =>
+    Array.from(within().querySelectorAll<HTMLButtonElement>('button')).find((candidate) =>
+      (candidate.getAttribute('aria-label') ?? candidate.textContent).startsWith(name),
+    )
+  const chooseItem = async (trigger: Element | undefined, item: string) => {
+    await page.click(trigger)
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(0)
+    }, WAIT)
+    await page.click(
+      Array.from(document.querySelectorAll('[role="menuitem"]')).find((found) => found.textContent.startsWith(item)),
+    )
+  }
+  const dialog = () => document.querySelector('dialog')
+  const dialogButton = (name: string) =>
+    Array.from(dialog()?.querySelectorAll('button') ?? []).find((found) => found.textContent === name)
+
+  it('reads the route of the asset when the image tab opens, and shows the number of the earlier states', async () => {
+    const parts = settledParts()
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO), listed(state, HERO, { key: 'k-old', current: false })]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(1)')
+    }, WAIT)
+    expect(requests.filter(({ url }) => url.startsWith('/@wishem/pipeline-states')).map(({ url }) => url)).toContain(
+      `/@wishem/pipeline-states?asset=${HERO}`,
+    )
+    await page.click(earlierItem())
+    expect(page.panel().querySelectorAll('[role="list"][aria-label="Earlier states"] li')).toHaveLength(1)
+  })
+
+  it('restores a state whose entity, settings, and active picture differ: the requests and the inputs', async () => {
+    const parts = settledParts()
+    const state = stateOfParts(parts)
+    const current = listed(state, HERO)
+    const file = fieldOf('ct_file', 'file')
+    const earlier = listed(state, HERO, {
+      key: 'k-old',
+      current: false,
+      at: new Date(2026, 11, 13, 13, 47).toISOString(),
+      active: hashOf(9),
+      size: { width: 8, height: 8 },
+      stages: current.stages.slice(0, 1).map((stage) => ({ ...stage, fields: { ...stage.fields, [file]: hashOf(8) } })),
+      changes: ['Flip added'],
+    })
+    states[HERO] = [current, earlier]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(1)')
+    }, WAIT)
+    await page.click(earlierItem())
+    await page.click(buttonNamed('Restore the state of 13 Dec, 13:47'))
+    const plan = actions.restoreState(state, { asset: HERO, snapshot: earlier })
+    expect(plan.ok).toBe(true)
+    await vi.waitFor(() => {
+      expect(sent()).toEqual(plan.ok ? plan.inputs : [])
+    }, WAIT)
+    const ensured = requests.filter(({ method }) => method === 'POST').map(({ url }) => url)
+    expect(ensured).toEqual(
+      (plan.ok ? (plan.ensure ?? []) : []).map((hash) => `/@wishem/pipeline-bytes?hash=${hash}&ensure=1`),
+    )
+    expect(ensured).toContain(`/@wishem/pipeline-bytes?hash=${hashOf(9)}&ensure=1`)
+  })
+
+  it('shows Not restored with the problem of a refusal, and sends no input', async () => {
+    const parts = settledParts()
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO), listed(state, HERO, { key: 'k-old', current: false, missing: true })]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(1)')
+    }, WAIT)
+    await page.click(earlierItem())
+    expect(buttonNamed('Restore the state of')?.disabled).toBe(true)
+    expect(page.panel().textContent).toContain('Bytes missing')
+    expect(sent()).toEqual([])
+  })
+
+  const withRuns = (store: ReturnType<typeof workbenchModel>) => {
+    const flip = store.entities[0].components[1]
+    const fields = flip.fields as Record<string, unknown>
+    const runs = [1, 2, 3, 4, 5].map((digit) => ({
+      image: hashOf(digit),
+      notes: { run: 1, number: digit, ...(digit === 2 ? { picked: true } : {}) },
+    }))
+    fields[fieldOf(FLIP, 'runs')] = runs
+    fields[fieldOf(FLIP, 'output')] = [runs[0]]
+    // The input of Result is the output of the last stage.
+    ;(store.entities[0].components[2].fields as Record<string, unknown>)[fieldOf(PIPELINE_TYPE, 'input')] = [runs[0]]
+  }
+
+  it('asks before the removal of a picked picture, and sends one write-fields input after the confirmation', async () => {
+    const parts = settledParts(withRuns)
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO)]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(0)')
+    }, WAIT)
+    await page.click(row('Flip'))
+    await chooseItem(buttonNamed('Menu of Flip 1.2'), 'Remove')
+    await vi.waitFor(() => {
+      expect(dialog()?.textContent).toContain('Remove Flip 1.2? A restore of an earlier state can need it.')
+    }, WAIT)
+    expect(sent()).toEqual([])
+    await page.click(dialogButton('Remove'))
+    const plan = actions.removePictures(
+      state,
+      { asset: HERO, stage: stageId('flip'), pictures: ['Flip 1.2'], force: true },
+      keptHashes(states[HERO]),
+    )
+    expect(sent()).toEqual(plan.ok ? plan.inputs : [])
+    expect(sent()).toHaveLength(1)
+    expect((sent()[0] as { type: string }).type).toBe('store/write-fields')
+  })
+
+  it('removes a picture that nothing keeps with no dialog', async () => {
+    const parts = settledParts(withRuns)
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO)]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(0)')
+    }, WAIT)
+    await page.click(row('Flip'))
+    await chooseItem(buttonNamed('Menu of Flip 1.4'), 'Remove')
+    await vi.waitFor(() => {
+      expect(sent()).toHaveLength(1)
+    }, WAIT)
+    expect(dialog()).toBeNull()
+  })
+
+  it('collects the garbage of one asset only after the confirmation, and a cancel sends nothing', async () => {
+    const parts = settledParts(withRuns)
+    const state = stateOfParts(parts)
+    const current = listed(state, HERO)
+    // A state of the history names the picture 3.
+    const earlier = {
+      ...current,
+      key: 'k-old',
+      current: false,
+      stages: current.stages.map((stage, index) =>
+        index === 0 ? { ...stage, fields: { ...stage.fields, [fieldOf('ct_file', 'file')]: hashOf(3) } } : stage,
+      ),
+    }
+    states[HERO] = [current, earlier]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(1)')
+    }, WAIT)
+    await page.click(earlierItem())
+    await page.click(buttonNamed('Collect garbage...'))
+    const plan = garbagePlan(state, () => keptHashes(states[HERO]), HERO)
+    expect(plan.pictures.map(({ label }) => label)).toEqual(['Flip 1.4', 'Flip 1.5'])
+    expect(dialog()?.textContent).toContain('Remove 2 pictures that nothing uses?')
+    await page.click(dialogButton('Cancel'))
+    expect(sent()).toEqual([])
+    await page.click(buttonNamed('Collect garbage...'))
+    await page.click(dialogButton('Remove'))
+    const expected = actions.collectGarbage(state, plan)
+    expect(sent()).toEqual(expected.ok ? expected.inputs : [])
+    expect(sent()).toHaveLength(1)
+  })
+
+  it('says Nothing to remove. for an empty plan, and sends no input', async () => {
+    const parts = settledParts()
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO)]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(0)')
+    }, WAIT)
+    await page.click(earlierItem())
+    await page.click(buttonNamed('Collect garbage...'))
+    expect(dialog()?.textContent).toContain('Nothing to remove.')
+    expect(dialogButton('Remove')).toBeUndefined()
+    await page.click(dialogButton('Close'))
+    expect(sent()).toEqual([])
+  })
+
+  it('collects the garbage of the project from the menu Add image, with the states of each asset', async () => {
+    const parts = settledParts(withRuns)
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO)]
+    states[SHIP] = [listed(state, SHIP)]
+    screen.draw(
+      <Page
+        port={imagePort(parts)}
+        input={{ submit }}
+        views={collectAppViews()}
+        builtInTypes={new Set(collectAppViews().keys())}
+        productViews={{ views: new Map(), problems: [], loadFailed: new Set() }}
+      />,
+    )
+    await page.click(page.tab('Game'))
+    await chooseItem(page.button('Add image▾', page.panel), 'Collect garbage of all images...')
+    await vi.waitFor(() => {
+      expect(dialog()?.textContent).toContain('Remove 3 pictures that nothing uses?')
+    }, WAIT)
+    expect(requests.map(({ url }) => url)).toEqual(
+      expect.arrayContaining([`/@wishem/pipeline-states?asset=${HERO}`, `/@wishem/pipeline-states?asset=${SHIP}`]),
+    )
+    expect(sent()).toEqual([])
+    await page.click(dialogButton('Remove'))
+    const expected = actions.collectGarbage(
+      state,
+      garbagePlan(state, (asset) => keptHashes(states[asset] ?? [])),
+    )
+    expect(sent()).toEqual(expected.ok ? expected.inputs : [])
+  })
+
+  it('makes a picture its own asset: the copy to the product and the inputs of the plan', async () => {
+    const parts = settledParts(withRuns)
+    const state = stateOfParts(parts)
+    states[HERO] = [listed(state, HERO)]
+    await open(parts)
+    await vi.waitFor(() => {
+      expect(earlierItem().textContent).toBe('Earlier states(0)')
+    }, WAIT)
+    await page.click(row('Flip'))
+    await chooseItem(buttonNamed('Menu of Flip 1.3'), 'Make its own asset')
+    await vi.waitFor(() => {
+      expect(sent().length).toBeGreaterThan(0)
+    }, WAIT)
+    expect(requests.filter(({ method }) => method === 'POST').map(({ url }) => url)).toEqual([
+      `/@wishem/pipeline-bytes?hash=${hashOf(3)}&to=product`,
+    ])
+    expect((sent() as { type: string }[]).map(({ type }) => type)).toContain('product/add-asset')
   })
 })

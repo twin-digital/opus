@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { heldRun, loseFocus, pressAndSettle } from '../test/drive.js'
 import { hashOf } from '../test/pipeline.js'
-import { StagePictures, type PictureSelection } from './StagePictures.js'
+import { StagePictures, type PictureActions, type PictureSelection } from './StagePictures.js'
+import { stubShowModal } from '../test/dialog.js'
 
 const runs = Array.from({ length: 12 }, (_, index) => ({
   image: hashOf(index % 10),
@@ -168,6 +169,190 @@ describe('StagePictures', () => {
       expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe(
         'Not saved. The workbench does not run.',
       )
+    })
+  })
+
+  it('shows the badge Picked on a picture with the note picked', () => {
+    screen.draw(
+      <StagePictures
+        runs={[
+          { image: hashOf(1), label: 'Flip 1.1', notes: { picked: true } },
+          { image: hashOf(2), label: 'Flip 1.2', notes: {} },
+        ]}
+        bytesUrl={(hash) => `bytes/${hash}`}
+      />,
+    )
+    const rows = Array.from(screen.container.querySelectorAll('[data-picture]'))
+    expect(rows[1]?.textContent).toContain('Picked')
+    expect(rows[0]?.textContent).not.toContain('Picked')
+  })
+
+  describe('with the menu of a picture', () => {
+    const WAIT = { timeout: 2000 }
+    const four = runs.slice(0, 4)
+    const onPromote = vi.fn((_label: string): Promise<string | undefined> => Promise.resolve(undefined))
+    const onRemove = vi.fn((_label: string, _force: boolean): Promise<string | undefined> => Promise.resolve(undefined))
+
+    beforeEach(() => {
+      stubShowModal()
+      onPromote.mockReset()
+      onPromote.mockResolvedValue(undefined)
+      onRemove.mockReset()
+      onRemove.mockResolvedValue(undefined)
+    })
+
+    const menu = (props: Partial<PictureActions> = {}): PictureActions => ({
+      disabled: false,
+      referenced: () => false,
+      kept: () => false,
+      onPromote,
+      onRemove,
+      ...props,
+    })
+    const withMenu = (
+      props: Partial<PictureActions> = {},
+      output: readonly (typeof runs)[number][] = [],
+      list = four,
+    ) => {
+      screen.draw(
+        <StagePictures
+          runs={list}
+          bytesUrl={(hash) => `bytes/${hash}`}
+          selection={{ output, disabled: false, onSelect: () => Promise.resolve(undefined) }}
+          menu={menu(props)}
+        />,
+      )
+    }
+    const trigger = (label: string) =>
+      Array.from(screen.container.querySelectorAll('button')).find((candidate) =>
+        candidate.textContent.startsWith(`Menu of ${label}`),
+      ) as HTMLButtonElement
+    const items = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const choose = async (label: string, item: string) => {
+      await pressAndSettle(trigger(label))
+      await vi.waitFor(() => {
+        expect(items().length).toBeGreaterThan(0)
+      }, WAIT)
+      await pressAndSettle(items().find((found) => found.textContent.startsWith(item)) as HTMLElement)
+    }
+    const dialog = () => screen.container.querySelector('dialog')
+
+    it('has a menu button for each picture, and none without a menu', () => {
+      withMenu()
+      expect(Array.from(screen.container.querySelectorAll('[data-picture-menu]'))).toHaveLength(4)
+      draw(2)
+      expect(screen.container.querySelector('[data-picture-menu]')).toBeNull()
+    })
+
+    it('removes a picture that nothing keeps at once, with no dialog and no force', async () => {
+      withMenu()
+      await choose('Flip 1.2', 'Remove')
+      await vi.waitFor(() => {
+        expect(onRemove).toHaveBeenCalledExactlyOnceWith('Flip 1.2', false)
+      }, WAIT)
+      expect(dialog()).toBeNull()
+    })
+
+    it('asks before the removal of a picked picture, and gives force after the confirmation', async () => {
+      const picked = four.map((one, index) => (index === 1 ? { ...one, notes: { picked: true } } : one))
+      withMenu({}, [], picked)
+      await choose('Flip 1.2', 'Remove')
+      await vi.waitFor(() => {
+        expect(dialog()?.textContent).toContain('Remove Flip 1.2? A restore of an earlier state can need it.')
+      }, WAIT)
+      expect(onRemove).not.toHaveBeenCalled()
+      const confirm = Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Remove')
+      await pressAndSettle(confirm as HTMLElement)
+      expect(onRemove).toHaveBeenCalledExactlyOnceWith('Flip 1.2', true)
+      expect(dialog()).toBeNull()
+    })
+
+    it('asks before the removal of a picture that a state names, and a cancel removes nothing', async () => {
+      withMenu({ kept: (image) => image === four[0].image })
+      await choose('Flip 1.1', 'Remove')
+      await vi.waitFor(() => {
+        expect(dialog()).not.toBeNull()
+      }, WAIT)
+      const cancel = Array.from(dialog()?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Cancel')
+      await pressAndSettle(cancel as HTMLElement)
+      expect(onRemove).not.toHaveBeenCalled()
+      expect(dialog()).toBeNull()
+    })
+
+    it('disables Remove for a picture of the output, and for a reference', async () => {
+      withMenu({ referenced: (image) => image === four[0].image }, [four[1]])
+      await pressAndSettle(trigger('Flip 1.2'))
+      await vi.waitFor(() => {
+        expect(items().map((item) => item.textContent)).toEqual(['Make its own asset', 'Remove · In the output'])
+      }, WAIT)
+    })
+
+    it('says A reference uses it for a picture of a reference', async () => {
+      withMenu({ referenced: (image) => image === four[0].image })
+      await pressAndSettle(trigger('Flip 1.1'))
+      await vi.waitFor(() => {
+        expect(items().map((item) => item.textContent)).toEqual(['Make its own asset', 'Remove · A reference uses it'])
+      }, WAIT)
+    })
+
+    it('disables Remove with the reason of the menu while the states are not read', async () => {
+      withMenu({ waiting: 'Earlier states not read' })
+      await pressAndSettle(trigger('Flip 1.1'))
+      await vi.waitFor(() => {
+        expect(items()[1]?.textContent).toBe('Remove · Earlier states not read')
+      }, WAIT)
+    })
+
+    it('promotes the picture of the label', async () => {
+      withMenu()
+      await choose('Flip 1.3', 'Make its own asset')
+      await vi.waitFor(() => {
+        expect(onPromote).toHaveBeenCalledExactlyOnceWith('Flip 1.3')
+      }, WAIT)
+    })
+
+    it('shows the problem of a refused removal in the row of the picture', async () => {
+      onRemove.mockResolvedValue('The picture Flip 1.2 is in the output.')
+      withMenu()
+      await choose('Flip 1.2', 'Remove')
+      await vi.waitFor(() => {
+        expect(screen.container.querySelector('[role="alert"]')?.textContent).toBe(
+          'Not saved. The picture Flip 1.2 is in the output.',
+        )
+      }, WAIT)
+      expect(screen.container.querySelector('[role="alert"]')?.closest('[data-picture]')?.textContent).toContain(
+        'Flip 1.2',
+      )
+    })
+
+    it('moves the focus to the menu button of the next picture after a removal', async () => {
+      withMenu()
+      await choose('Flip 1.3', 'Remove')
+      await vi.waitFor(() => {
+        expect(onRemove).toHaveBeenCalledOnce()
+      }, WAIT)
+      withMenu(
+        {},
+        [],
+        four.filter((one) => one.label !== 'Flip 1.3'),
+      )
+      expect(document.activeElement).toBe(trigger('Flip 1.2'))
+    })
+
+    it('moves the focus to the previous picture after the removal of the last one', async () => {
+      withMenu()
+      await choose('Flip 1.1', 'Remove')
+      await vi.waitFor(() => {
+        expect(onRemove).toHaveBeenCalledOnce()
+      }, WAIT)
+      withMenu({}, [], four.slice(1))
+      expect(document.activeElement).toBe(trigger('Flip 1.2'))
+    })
+
+    it('disables each menu button with no input port', () => {
+      withMenu({ disabled: true })
+      const triggers = Array.from(screen.container.querySelectorAll<HTMLButtonElement>('[data-picture-menu] button'))
+      expect(triggers.map((found) => found.disabled)).toEqual([true, true, true, true])
     })
   })
 })

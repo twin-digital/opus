@@ -1,6 +1,7 @@
 import { Section } from '../Section.js'
 import { SpecimenGroup } from '../SpecimenGroup.js'
 import { AddImageSpecimens } from './components/AddImageSpecimens.js'
+import { HistorySpecimens } from './components/HistorySpecimens.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
 import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
@@ -121,6 +122,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='add-image'>
       <AddImageSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='history'>
+      <HistorySpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='generate'>
       <GenerateSpecimens />
