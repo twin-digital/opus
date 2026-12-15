@@ -610,7 +610,7 @@ describe('attachConstructManager with product construct processes', () => {
       const begin = Date.now()
       const result = await tester.submit(setColor('#b91c1c'))
       expect(result.ok).toBe(true)
-      expect(Date.now() - begin).toBeLessThan(1000)
+      expect(Date.now() - begin).toBeLessThan(700)
       await eventually(() => entry('play')?.status === 'failed', 20000)
       expect(entry('play')?.message).toBe('The construct did not answer in 1 second.')
     })
