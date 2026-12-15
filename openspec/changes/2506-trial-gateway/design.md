@@ -73,8 +73,9 @@ The bin `wishem-image-trial-model` is the model command of a run. The operator s
 
 1. reads `run.json`, `state.json`, and `model.jsonl`;
 2. refuses the call with exit code 3 and one stderr line when the run has not started (`The run has not started.`), when the time from `startedAt` is more than `minutes` (`The time of the run ended.`), or when the count of model calls of the run is `modelCalls` (`The safety stop of the model calls is <modelCalls>.`), and appends a line with the reason;
-3. else runs `claude` (or the one program path of `WISHEM_IMAGE_TRIAL_CLAUDE`, for the tests) with the same arguments, the same working folder, and the same standard input; writes the stdout and the stderr of `claude` unchanged; ends with its exit code;
-4. appends one line with the time, the phase, the model (`--model`), the count of `*.png` files of the working folder, the status, and the tokens of `usage` of the JSON output (input: `input_tokens` plus the two cache counts; output: `output_tokens`), and writes `result` of the output to `private/model/<n>.json`.
+3. appends a line with `status` `started` before it runs `claude`; the count of model calls of the run is the count of `started` lines of the phase `run`;
+4. else runs `claude` (or the one program path of `WISHEM_IMAGE_TRIAL_CLAUDE`, for the tests) with the same arguments, the same working folder, and the same standard input; writes the stdout and the stderr of `claude` unchanged; ends with its exit code;
+5. appends one line with `status` `done` or `failed` (the end line does not count), with the time, the phase, the model (`--model`), the count of `*.png` files of the working folder, the status, and the tokens of `usage` of the JSON output (input: `input_tokens` plus the two cache counts; output: `output_tokens`), and writes `result` of the output to `private/model/<n>.json`.
 
 A call counts as `phase` `run`. #2509 adds the phase `operator`. The model command reads the arguments only to find `--model`; it writes no argument to a file, so no record holds the system text or the criteria. A non-zero exit of `claude` counts as a call.
 
@@ -303,6 +304,8 @@ Steps 2 to 4 are automated in `gateway.test.ts` and `model-command.test.ts` (ste
 - [A designer who reads the private folder] → The procedure of #2510 keeps the private folder out of the reach of the designer agent (Q8).
 - [A wished script asks the model to repeat the criteria through a fixed text] → The answer is a judge answer of the fixed task; #2508 marks the script, and the owner decides if the run is valid.
 - [The model calls use the subscription of the owner, which has its own use limits] → The safety stop `modelCalls` and the minutes hold the run; the record gives the tokens of each call. The dry run of #2510 shows the count.
+- [Two parallel model calls read the same count] → The run can pass `modelCalls` by the count of parallel calls; the samples of one stage run one after the other.
+- [A wished stage asks the model to read a file outside its temporary folder, for example criteria.txt or the secret store] → The model host lets the `Read` tool read only the temporary folder (`Read(./**)`, `--restricted`; #2505 D2). The real check of #2505 Task 4 shows that a read outside the folder fails.
 - [The model command runs `claude` from the path of the workbench process] → The procedure of #2510 has the owner step: log in with `claude` on the machine that runs the workbench of the run.
 
 ## Migration Plan

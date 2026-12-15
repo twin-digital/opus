@@ -28,9 +28,11 @@ Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision o
 
 ```
 <command> -p <text + the line of the files> --model <model> --system-prompt <system> --output-format json
-  --no-session-persistence --tools Read --allowedTools Read --permission-mode dontAsk
+  --no-session-persistence --tools Read --allowedTools "Read(./**)" --permission-mode dontAsk --restricted
   --strict-mcp-config --disable-slash-commands --safe-mode
 ```
+
+The host never passes a bare `Read` allow rule; the model can read only the files of the temporary folder.
 
 in that folder, in its own process group, with the environment of the workbench process. The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The answer text is `result` of the JSON output. The tokens are `usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens`. The host removes the folder after each ask, also after a failure or a stop. A stop of the task kills the process group. The implementer checks each flag against `claude --help` of the installed version before the first real call (the dry run of #2510 is the first real call), and keeps the flags of `art-judge/src/runner.ts` where they agree.
 
