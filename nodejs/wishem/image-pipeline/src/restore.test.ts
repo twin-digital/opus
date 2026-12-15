@@ -75,9 +75,11 @@ const folders: string[] = []
 const histories: PipelineHistory[] = []
 
 afterEach(async () => {
-  histories.splice(0).forEach((history) => {
+  const open = histories.splice(0)
+  open.forEach((history) => {
     history.close()
   })
+  await Promise.all(open.map((history) => history.idle()))
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
 })
 
