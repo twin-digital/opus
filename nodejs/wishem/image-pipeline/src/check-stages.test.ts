@@ -197,6 +197,23 @@ describe('the picture check stage types', () => {
     expect(second.result).toBe('2 of 4 pictures pass.')
     expect(notesOf(second, d)).toMatchObject({ dropped: 'The picture is 2 x 2 pixels, not 8 x 8.' })
   })
+
+  it('gives the note check pass to a picture that an earlier run dropped', async () => {
+    const store = storage()
+    const small = store.png(solid(48, 48))
+    const first = await run('Size check', store, { name: 'Size check', width: 64, height: 64, input: [item(small)] })
+    expect(notesOf(first, small)).toMatchObject({ dropped: 'The picture is 48 x 48 pixels, not 64 x 64.' })
+    const second = await run('Size check', store, {
+      ...first,
+      name: 'Size check',
+      width: 48,
+      height: 48,
+      input: [item(small)],
+    })
+    expect(outputOf(second)).toEqual([small])
+    expect(notesOf(second, small)).toMatchObject({ check: 'pass' })
+    expect(notesOf(second, small)).not.toHaveProperty('dropped')
+  })
 })
 
 describe('the set check stage types', () => {

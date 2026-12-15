@@ -468,6 +468,18 @@ describe('a dropped picture', () => {
     expect(result.runs).toStrictEqual([passed])
   })
 
+  it('gets the notes of make when it passes in a later run, and keeps its label', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', dropped: 'too small' })
+    const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { check: 'pass' } }] }), {
+      input,
+      runs: [held],
+      run: 1,
+    })
+    const passed = item('a', { run: 1, number: 7, name: 'hero', check: 'pass' })
+    expect(result.output).toStrictEqual([passed])
+    expect(result.runs).toStrictEqual([passed])
+  })
+
   it('leaves the old output of a run that adds', async () => {
     const [a, b] = input
     const { result } = await start(
