@@ -10,3 +10,7 @@ T3-M1 | M | run set on a restored stage is in no spec text | deferred | follow-u
 T3-M2 | M | ensure and copyToProduct optional on Plan and host | deferred | follow-up, Tasks 4 and 5 make them required
 T3-M3 | M | hashesOf copied in restore.ts | deferred | follow-up in the minor log
 T3-M4 | M | collectGarbage settled check covers only pipelines with plan pictures | deferred | follow-up in the minor log
+T4-I1 | I | agent pipeline tests fail after the R4 write of Task 3 | fixed | commit b0beb93d0 rule order, re-reviewed
+T4-M1 | M | ambiguous pronoun in guide image-pipeline.md | deferred | follow-up in the minor log
+T4-I2 | I | stage added during the follow write runs with empty input | fixed | commit 4842d82dc, re-reviewed
+T4-M2 | M | test holds the R4 write with a microtask loop | deferred | follow-up in the minor log
