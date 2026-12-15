@@ -420,6 +420,23 @@ The panel of the row `Result` shows these parts:
 - `Input`: each picture of the last stage. The text `Result` marks the picture that the pipeline takes. Press `Use` to take a different picture.
 - The pictures of the result.
 
+### Earlier states and pictures
+
+The workbench keeps the earlier states of each image asset. A state holds the active picture, the size, the stages, and their settings. Each change of the pipeline that settles adds a state. The history keeps at most 50 states for each asset. The oldest state goes first.
+
+The history is local. It is the file `.wishem/pipeline-history.json` of the model folder of the workbench, and git does not hold `.wishem/`. A copy of your project from git has no earlier state. The garbage collect on a copy can remove a picture that a state of a different computer names.
+
+The section `Earlier states` is in the image tab. It shows each state, newest first, with a thumbnail of its active picture, its time, and what it changes, for example `Flip turned off`. Press `Restore` to give the pipeline the stages, the settings, the size, and the picture of a state. A restore runs nothing. A state shows `Bytes missing` when its picture files are gone, and its `Restore` is disabled. A restore is several inputs, and `Undo last change` undoes them one at a time (see "Undo"). The stage of a type whose code changed after the state can run again after the restore. A stage that costs money shows `Out of date` and never runs by itself.
+
+A picture of a run that you select as the output has the badge `Picked`. Each picture has a menu:
+
+- `Make its own asset` makes a new image asset of the picture. The new asset has a pipeline with one `File` stage.
+- `Remove` removes the picture from the runs of its stage. A dialog asks you first. `Remove` is disabled for a picture of the output and for a picture that a reference holds. A picked picture, and a picture of an earlier state, need a second confirm in the dialog. `Undo last change` brings a removed picture back.
+
+`Collect garbage...` in the section `Earlier states` removes the pictures that nothing needs in this image. `Collect garbage of all images...` in the menu `Add image` does the same for each image asset. A dialog shows the number of pictures first, and nothing changes until you confirm. The garbage collect keeps a picture that is in the input or the output of a stage or of the pipeline component, that is picked, that a reference holds, that a state of the history holds, or that a kept picture names in its note `from`. `Undo last change` undoes the garbage collect.
+
+The agent has the tools `listPipelineStates`, `restorePipelineState`, `removePictures`, `collectGarbage`, and `promotePicture` for the same actions.
+
 ### Generate pictures
 
 A `Generate` stage asks the image service PixelLab for pictures. It costs money, so it never runs by itself. It needs the key `pixellab`. With no key, the panel shows `Generate needs the key pixellab. Add it in Settings.`, and the run button is disabled (see "Secrets").

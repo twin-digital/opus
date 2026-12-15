@@ -16,9 +16,10 @@
     "height": "fld_2ba74cfe-77f6-4208-af09-0c87890642ed",
     "blank": "fld_9119eda1-ed4a-4bf9-ba5b-316457cfee95",
     "pick": "fld_3fc4c68a-fb69-40a6-8fdf-209eb9aecfef",
-    "pushed": "fld_a52d9682-6622-42bf-8927-010234ccbbf6"
+    "pushed": "fld_a52d9682-6622-42bf-8927-010234ccbbf6",
+    "hold": "fld_762b27e0-7fcf-43d8-beb9-1676b267603f"
   },
   "stage": {
-    "state": ["pushed"]
+    "state": ["pushed", "hold"]
   }
 }

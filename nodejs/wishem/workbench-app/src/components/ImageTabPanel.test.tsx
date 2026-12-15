@@ -3,8 +3,11 @@ import type { PipelineState, Plan } from '@thrashplay/wishem-image-pipeline'
 import { act, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
-import { ASSET, stage, stageTypes, stateOf, viewOfState } from '../test/pipeline.js'
-import { ImageTabPanel, type ImageTabPanelProps } from './ImageTabPanel.js'
+import { ASSET, pictures, stage, stageTypes, stateOf, viewOfState } from '../test/pipeline.js'
+import { hashOf } from '../test/pipeline.js'
+import type { ListedState, StatesRead } from '../tools/use-pipeline-states.js'
+import { pressAndSettle } from '../test/drive.js'
+import { ImageTabPanel, type ImageHistory, type ImageTabPanelProps } from './ImageTabPanel.js'
 
 const two = () => stateOf({ stages: [stage('c_a', 'Flip')] })
 const three = () => stateOf({ stages: [stage('c_a', 'Flip'), stage('c_b', 'Blur')] })
@@ -178,5 +181,120 @@ describe('ImageTabPanel', () => {
     const before = options()[0]
     draw(two(), { pipeline: { ...viewOfState(two()), asset: `${ASSET}_other` } })
     expect(options()[0]).not.toBe(before)
+  })
+
+  describe('the item Earlier states', () => {
+    const NOW = {
+      key: 'now',
+      at: new Date(2026, 11, 14, 9, 5).toISOString(),
+      active: hashOf(1),
+      size: {},
+      entity: 'e_hero',
+      pipeline: { component: 'c_result', fields: {} },
+      stages: [],
+      current: true,
+      changes: [],
+    }
+    const OLD = {
+      ...NOW,
+      key: 'old',
+      at: new Date(2026, 11, 13, 13, 47).toISOString(),
+      current: false,
+      changes: ['Flip added'],
+    }
+    const onRestore = vi.fn((_state: ListedState): Promise<string | undefined> => Promise.resolve(undefined))
+    const onRetry = vi.fn()
+    const onCollect = vi.fn()
+
+    beforeEach(() => {
+      onRestore.mockReset()
+      onRestore.mockResolvedValue(undefined)
+      onRetry.mockReset()
+      onCollect.mockReset()
+    })
+
+    const history = (read: StatesRead): ImageHistory => ({ read, onRestore, onRetry, onCollect })
+    const item = () => screen.container.querySelector<HTMLElement>('[data-earlier-item]') as HTMLElement
+    const earlierList = () => screen.container.querySelector('[role="list"][aria-label="Earlier states"]')
+
+    it('has no item with no history', () => {
+      draw(two())
+      expect(item()).toBeNull()
+    })
+
+    it('shows the number of the earlier states, and the panel in the place of the panel of a stage', async () => {
+      draw(two(), { history: history({ status: 'ready', states: [NOW, OLD] }) })
+      expect(item().textContent).toBe('Earlier states(1)')
+      expect(group()).not.toBeNull()
+      await pressAndSettle(item())
+      expect(item().getAttribute('aria-selected')).toBe('true')
+      expect(group()).toBeNull()
+      expect(earlierList()?.querySelectorAll('li')).toHaveLength(1)
+      expect(options().filter((option) => option.getAttribute('aria-selected') === 'true')).toEqual([item()])
+    })
+
+    it('shows the empty text when the asset has only its current state', async () => {
+      draw(two(), { history: history({ status: 'ready', states: [NOW] }) })
+      await pressAndSettle(item())
+      expect(screen.container.textContent).toContain('No earlier states. Each change of this image adds one.')
+    })
+
+    it('shows Reading states while the states are read, and no number', async () => {
+      draw(two(), { history: history({ status: 'loading' }) })
+      expect(item().textContent).toBe('Earlier states')
+      await pressAndSettle(item())
+      expect(
+        Array.from(screen.container.querySelectorAll('[role="status"]')).map((found) => found.textContent),
+      ).toContain('Reading states')
+    })
+
+    it('goes back to the panel of a stage with a click on a stage row', async () => {
+      draw(two(), { history: history({ status: 'ready', states: [NOW, OLD] }) })
+      await pressAndSettle(item())
+      await pressAndSettle(options()[0])
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('c_a')
+      expect(earlierList()).toBeNull()
+      expect(item().getAttribute('aria-selected')).toBe('false')
+    })
+
+    it('restores a state with the state of the row', async () => {
+      draw(two(), { history: history({ status: 'ready', states: [NOW, OLD] }) })
+      await pressAndSettle(item())
+      await pressAndSettle(
+        screen.container.querySelector('button[aria-label="Restore the state of 13 Dec, 13:47"]') as HTMLElement,
+      )
+      expect(onRestore).toHaveBeenCalledExactlyOnceWith(OLD)
+    })
+
+    it('has Collect garbage... in the panel, and disables it while a stage works', async () => {
+      const settled = stateOf()
+      draw(settled, {
+        pipeline: { ...viewOfState(settled), settled: true },
+        history: history({ status: 'ready', states: [NOW] }),
+      })
+      await pressAndSettle(item())
+      const collect = () =>
+        Array.from(screen.container.querySelectorAll('button')).find(
+          (found) => found.textContent === 'Collect garbage...',
+        ) as HTMLButtonElement
+      expect(collect().disabled).toBe(false)
+      await pressAndSettle(collect())
+      expect(onCollect).toHaveBeenCalledOnce()
+      const busy = stateOf({ stages: [stage('c_a', 'Flip', {})], tasks: { c_a: { status: 'working', digest: 'd1' } } })
+      draw(busy, {
+        pipeline: { ...viewOfState(busy), settled: false },
+        history: history({ status: 'ready', states: [NOW] }),
+      })
+      expect(collect().disabled).toBe(true)
+    })
+
+    it('gives each picture a menu with a history, and no menu without one', () => {
+      const runs = pictures(1, 2).map((picture, index) => ({ ...picture, label: `Flip 1.${index + 1}` }))
+      const state = stateOf({ stages: [stage('c_a', 'Flip', { runs, output: [runs[1]] })] })
+      draw(state, { selected: 'c_a', history: history({ status: 'loading' }) })
+      expect(screen.container.querySelectorAll('[data-picture-menu]')).toHaveLength(2)
+      draw(state, { selected: 'c_a' })
+      expect(screen.container.querySelector('[data-picture-menu]')).toBeNull()
+    })
   })
 })

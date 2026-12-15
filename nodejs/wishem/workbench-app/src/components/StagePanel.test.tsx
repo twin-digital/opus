@@ -3,13 +3,21 @@ import { actions, componentMark, type PipelineState, type Plan } from '@thrashpl
 import { collectViews, stubViewTools, type ViewProps } from '@thrashplay/wishem-renderer-react'
 import { act, createElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubShowModal } from '../test/dialog.js'
 import { useRender } from '../test/render.js'
 import { heldRun, keyDown, loseFocus, pressAndSettle, typeInto } from '../test/drive.js'
 import { ASSET, FLIP_TYPE, pictures, stage, stageTypes, stateOf, viewOfState } from '../test/pipeline.js'
 import { guardViews } from '../view-guard.js'
 import { StagePanel, type StagePanelProps } from './StagePanel.js'
 import { stubSecrets } from '../test/fake-secrets.js'
-import { follows, generateStage, referenceState, shipPipeline, type ReferenceStateOptions } from '../test/references.js'
+import {
+  fixed,
+  follows,
+  generateStage,
+  referenceState,
+  shipPipeline,
+  type ReferenceStateOptions,
+} from '../test/references.js'
 
 const STAGE = 'c_a'
 
@@ -458,6 +466,129 @@ describe('StagePanel', () => {
     ).toEqual([true, true])
     draw(stateFor({ task: { status: 'working' } }), { disabled: true })
     expect(button('Stop').disabled).toBe(true)
+  })
+
+  describe('the menu of a picture', () => {
+    const WAIT = { timeout: 2000 }
+
+    beforeEach(() => {
+      stubShowModal()
+    })
+
+    const runs = pictures(1, 2, 3).map((picture, index) => ({ ...picture, label: `Flip 1.${index + 1}` }))
+    const withRuns = (output = [runs[0]]) => stateFor({ values: { runs, output } })
+    const trigger = (label: string) =>
+      Array.from(screen.container.querySelectorAll('button')).find((candidate) =>
+        candidate.textContent.startsWith(`Menu of ${label}`),
+      ) as HTMLButtonElement
+    const choose = async (label: string, item: string) => {
+      await pressAndSettle(trigger(label))
+      await vi.waitFor(() => {
+        expect(document.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(0)
+      }, WAIT)
+      await pressAndSettle(
+        Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((found) =>
+          found.textContent.startsWith(item),
+        ) as HTMLElement,
+      )
+    }
+
+    it('has no menu with no pictures prop', () => {
+      draw(withRuns())
+      expect(screen.container.querySelector('[data-picture-menu]')).toBeNull()
+    })
+
+    it('runs the plan of removePictures with the kept hashes', async () => {
+      const state = withRuns()
+      const kept = new Set<string>()
+      draw(state, { pictures: { kept } })
+      await choose('Flip 1.2', 'Remove')
+      await vi.waitFor(() => {
+        expect(run).toHaveBeenCalledOnce()
+      }, WAIT)
+      const pipeline = viewOfState(state)
+      expect(run).toHaveBeenCalledWith(
+        actions.removePictures(
+          state,
+          { asset: ASSET, stage: pipeline.stages[0].component, pictures: ['Flip 1.2'] },
+          kept,
+        ),
+      )
+    })
+
+    it('asks first for a picture that a state names, and then gives force', async () => {
+      const state = withRuns()
+      const kept = new Set<string>([runs[2].image])
+      draw(state, { pictures: { kept } })
+      await choose('Flip 1.3', 'Remove')
+      await vi.waitFor(() => {
+        expect(screen.container.querySelector('dialog')).not.toBeNull()
+      }, WAIT)
+      expect(run).not.toHaveBeenCalled()
+      const confirm = Array.from(screen.container.querySelectorAll('dialog button')).find(
+        (found) => found.textContent === 'Remove',
+      )
+      await pressAndSettle(confirm as HTMLElement)
+      const pipeline = viewOfState(state)
+      expect(run).toHaveBeenCalledExactlyOnceWith(
+        actions.removePictures(
+          state,
+          { asset: ASSET, stage: pipeline.stages[0].component, pictures: ['Flip 1.3'], force: true },
+          kept,
+        ),
+      )
+    })
+
+    it('runs the plan of promotePicture', async () => {
+      const state = withRuns()
+      draw(state, { pictures: { kept: new Set() } })
+      await choose('Flip 1.3', 'Make its own asset')
+      await vi.waitFor(() => {
+        expect(run).toHaveBeenCalledOnce()
+      }, WAIT)
+      const [plan] = run.mock.calls[0] as [Extract<Plan, { ok: true }>]
+      expect(plan.ok).toBe(true)
+      expect(plan.copyToProduct).toEqual([runs[2].image])
+      expect(plan.inputs.map(({ type }) => type)).toContain('product/add-asset')
+    })
+
+    it('disables Remove with the reason while the states are not read', async () => {
+      draw(withRuns(), { pictures: { kept: undefined, waiting: 'Earlier states not read' } })
+      await pressAndSettle(trigger('Flip 1.2'))
+      await vi.waitFor(() => {
+        expect(Array.from(document.querySelectorAll('[role="menuitem"]')).map((found) => found.textContent)).toEqual([
+          'Make its own asset',
+          'Remove · Earlier states not read',
+        ])
+      }, WAIT)
+    })
+
+    it('disables Remove for a picture that a reference of the project holds', async () => {
+      const state = referenceState({ items: [fixed('ref', 'Generate 1.2', `sha256-${'5'.repeat(64)}`)] })
+      const stage = generateStage(state)
+      screen.draw(
+        <StagePanel
+          pipeline={shipPipeline(state)}
+          stage={stage}
+          state={state}
+          run={run}
+          disabled={false}
+          bytesUrl={(hash) => `bytes/${hash}`}
+          renderView={renderView}
+          renderSetting={renderSetting}
+          viewFields={viewFields}
+          secretNames={['pixellab']}
+          pictures={{ kept: new Set() }}
+        />,
+      )
+      await pressAndSettle(trigger('Generate 1.2'))
+      await vi.waitFor(() => {
+        expect(document.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(0)
+      }, WAIT)
+      expect(Array.from(document.querySelectorAll('[role="menuitem"]'))[1]?.textContent).toBe(
+        'Remove · A reference uses it',
+      )
+    })
   })
 })
 

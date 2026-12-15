@@ -47,6 +47,7 @@ import {
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ModelError,
+  TASKS_ID,
   type CodePart,
   type InstalledVersions,
   type InstallState,
@@ -79,7 +80,8 @@ import {
 } from '@thrashplay/wishem-host-nodejs'
 import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
-import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
+import { readPipeline } from '@thrashplay/wishem-image-pipeline'
+import { attachPipelineHistory, stagesFolder, type PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { createSessionLog, type SessionLog } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
@@ -95,6 +97,7 @@ import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
 import { pipelineBytesPlugin } from './pipeline-bytes-routes.ts'
+import { pipelineStatesPlugin } from './pipeline-states-routes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
@@ -1294,10 +1297,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
 
   let changeUndo: ChangeUndoRunner | undefined
   let pipelines: WorkbenchPipelines | undefined
-  // The reconciler and the change runner end first, then the task storage writes its last facts, then the hub stops.
+  let history: PipelineHistory | undefined
+  // The history, the reconciler, and the change runner end first, then the task storage, then the hub.
   const closeConstruct = async () => {
     try {
       try {
+        history?.close()
+        await history?.idle()
         await pipelines?.close()
         await changeUndo?.close()
       } finally {
@@ -1314,6 +1320,22 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       pipelines = await attachWorkbenchPipelines({
         hub: construct.hub,
         bytes: { workbench: construct.bytes.store, product: construct.bytes.product },
+        log,
+      })
+      const stored = [construct.bytes.store, construct.bytes.product]
+      history = attachPipelineHistory({
+        reader: construct.hub.attach({ id: 'pipeline-history', kind: 'output' }),
+        folder: model,
+        stageTypes: pipelines.stageTypes,
+        ensure: async (hash) => {
+          for (const bytes of stored) {
+            const entry = await bytes.ensure(hash)
+            if (entry !== undefined) {
+              return entry
+            }
+          }
+          return undefined
+        },
         log,
       })
     }
@@ -1415,6 +1437,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       ...(projectPackages === undefined ? {} : { project: { root: projectPackages.root, hidden: [secretStore.file] } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
       ...(pipelines === undefined ? {} : { stageTypes: pipelines.stageTypes }),
+      ...(history === undefined ? {} : { history }),
       ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?
         {}
@@ -1552,6 +1575,27 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           productBytesPlugin(() => manager, {
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
+          }),
+          pipelineStatesPlugin({
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            history: () => history,
+            isImageAsset: (asset) => {
+              const joined = construct.hub.read()
+              return (
+                pipelines !== undefined &&
+                readPipeline(
+                  {
+                    product: joined[PRODUCT_ID] as Model,
+                    workbench: joined.store as Model,
+                    tasks: joined[TASKS_ID],
+                    digest: '',
+                    files: {},
+                    stageTypes: pipelines.stageTypes(),
+                  },
+                  asset,
+                ) !== undefined
+              )
+            },
           }),
           importPlugin(() => (product === undefined ? undefined : construct.bytes.product), {
             workbench: () => construct.bytes.store,

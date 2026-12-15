@@ -96,6 +96,11 @@ describe('tools/list', () => {
         'selectOutput',
         'keepOutput',
         'setReferences',
+        'listPipelineStates',
+        'restorePipelineState',
+        'removePictures',
+        'collectGarbage',
+        'promotePicture',
         'addPackage',
         'removePackage',
         'playTest',
@@ -120,12 +125,15 @@ describe('tools/list', () => {
       expect(schemaOf('stopStage')?.required).toEqual(['asset'])
       expect(schemaOf('keepOutput')?.required).toEqual(['asset', 'stage'])
       expect(schemaOf('setReferences')?.required).toEqual(['asset', 'stage', 'references'])
+      expect(schemaOf('restorePipelineState')?.required).toEqual(['asset', 'state'])
+      expect(schemaOf('collectGarbage')?.required ?? []).toEqual([])
       expect(Object.keys(schemaOf('readPipeline')?.properties ?? {})).toEqual(['asset', 'wait', 'timeout'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
           [
             'readPipeline',
+            'listPipelineStates',
             'readInputMap',
             'checkInputMap',
             'playTest',
@@ -137,7 +145,7 @@ describe('tools/list', () => {
             'readProjectFile',
             'reply',
           ].includes(tool.name)
-        const removes = tool.name.startsWith('remove')
+        const removes = tool.name.startsWith('remove') || tool.name === 'collectGarbage'
         const writes = ['writeScript', 'writeView', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)

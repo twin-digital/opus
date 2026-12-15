@@ -86,4 +86,35 @@ describe('pagePipelineHost', () => {
     expect(await runPlan(planOf([first], [hash]), pagePipelineHost(input, send))).toEqual({ ok: false, problem })
     expect(sent).toEqual([])
   })
+
+  it('ensures and copies to the product with the queries of the route, before the inputs', async () => {
+    const { input, sent } = fakePort()
+    const requests: unknown[] = []
+    const send: typeof fetch = (url, init) => {
+      requests.push([url, init?.method, sent.length])
+      return Promise.resolve(Response.json({ hash }))
+    }
+    const plan = { ...planOf([first]), ensure: [hash], copyToProduct: [hash] } as Plan
+
+    expect(await runPlan(plan, pagePipelineHost(input, send))).toEqual({ ok: true, seq: 11 })
+    expect(requests).toEqual([
+      [`/@wishem/pipeline-bytes?hash=${hash}&ensure=1`, 'POST', 0],
+      [`/@wishem/pipeline-bytes?hash=${hash}&to=product`, 'POST', 0],
+    ])
+  })
+
+  it.each([
+    ['ensure', { ensure: [hash] }],
+    ['copyToProduct', { copyToProduct: [hash] }],
+  ])('sends no input after a refusal of %s', async (_, extra) => {
+    const { input, sent } = fakePort()
+    const send: typeof fetch = () =>
+      Promise.resolve(Response.json({ error: 'No bytes for this hash.' }, { status: 404 }))
+
+    expect(await runPlan({ ...planOf([first]), ...extra }, pagePipelineHost(input, send))).toEqual({
+      ok: false,
+      problem: 'No bytes for this hash.',
+    })
+    expect(sent).toEqual([])
+  })
 })

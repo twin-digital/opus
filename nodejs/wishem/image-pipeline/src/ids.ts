@@ -64,6 +64,7 @@ export const PIPELINE_FIELDS = {
   width: 'fld_d56abcbb-f565-49b0-b3e4-27c20c5ac270',
   height: 'fld_2ba74cfe-77f6-4208-af09-0c87890642ed',
   blank: 'fld_9119eda1-ed4a-4bf9-ba5b-316457cfee95',
+  hold: 'fld_762b27e0-7fcf-43d8-beb9-1676b267603f',
 } as const
 
 /**

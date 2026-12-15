@@ -10,6 +10,7 @@ const FOREIGN = 'The request is not from the page of the workbench.'
 const NOT_ALLOWED = 'The method is not allowed.'
 const NOT_HASH = 'The hash is not correct.'
 const NO_BYTES = 'No bytes for this hash.'
+const NOT_TARGET = 'The target is not correct.'
 const FAILED = 'The picture was not copied.'
 
 export interface PipelineBytesOptions {
@@ -20,11 +21,11 @@ export interface PipelineBytesOptions {
   /**
    * The product byte storage, when the workbench has a product.
    */
-  product: () => Pick<StoredBytes, 'read'> | undefined
+  product: () => Pick<StoredBytes, 'read' | 'put' | 'ensure'> | undefined
   /**
    * The workbench byte storage.
    */
-  workbench: () => Pick<StoredBytes, 'put'>
+  workbench: () => Pick<StoredBytes, 'put' | 'read' | 'ensure'>
 }
 
 const answer = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
@@ -45,7 +46,9 @@ const hostOf = (origin: string): string | undefined => {
 
 /**
  * Makes the handler of the route `POST /@wishem/pipeline-bytes?hash=<hash>`, which puts the bytes of a hash of the
- * product byte storage into the workbench byte storage. The handler gives `false`, and does nothing, for a different
+ * product byte storage into the workbench byte storage. The query `ensure=1` adds the byte index entry of a hash that
+ * the hidden store of a byte storage has. The query `to=product` puts the bytes of the workbench into the product
+ * storage. The handler gives `false`, and does nothing, for a different
  * path. Only the exact origin and host of the page can use the route.
  */
 export const createPipelineBytesRoutes =
@@ -79,6 +82,37 @@ export const createPipelineBytesRoutes =
     const hash = url.searchParams.get('hash')
     if (!isBytesHash(hash)) {
       refuse(400, NOT_HASH)
+      return true
+    }
+    const ensure = url.searchParams.get('ensure')
+    const to = url.searchParams.get('to')
+    if (to !== null && to !== 'product') {
+      refuse(400, NOT_TARGET)
+      return true
+    }
+    if (ensure === '1') {
+      const entries = await Promise.all([workbench().ensure(hash), product()?.ensure(hash)])
+      if (entries.every((entry) => entry === undefined)) {
+        refuse(404, NO_BYTES)
+        return true
+      }
+      answer(response, 200, { hash })
+      return true
+    }
+    if (to === 'product') {
+      const target = product()
+      const entry = await workbench().ensure(hash)
+      const bytes = target === undefined || entry === undefined ? undefined : await workbench().read(hash)
+      if (target === undefined || bytes === undefined) {
+        refuse(404, NO_BYTES)
+        return true
+      }
+      const stored = await target.put(bytes, entry?.mediaType === undefined ? {} : { mediaType: entry.mediaType })
+      if (!stored.ok) {
+        refuse(500, stored.problems[0]?.message ?? FAILED)
+        return true
+      }
+      answer(response, 200, { hash: stored.hash })
       return true
     }
     const data = await product()?.read(hash)

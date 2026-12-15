@@ -267,6 +267,73 @@ describe('StageList', () => {
     draw(two)
     expect(screen.container.textContent).toContain('Add step')
   })
+
+  describe('the item Earlier states', () => {
+    const onEarlier = vi.fn()
+
+    beforeEach(() => {
+      onEarlier.mockReset()
+    })
+
+    const withEarlier = (count: number | undefined, selected = false, extra: Partial<StageListProps> = {}) => {
+      draw(two, { earlier: { count, selected, onSelect: onEarlier }, ...extra })
+    }
+    const item = () => list().querySelector<HTMLElement>('[data-earlier-item]') as HTMLElement
+
+    it('has no item with no earlier prop', () => {
+      draw(two)
+      expect(list().querySelector('[data-earlier-item]')).toBeNull()
+    })
+
+    it('is the last option of the list Stages, below Result, with the number of the earlier states', () => {
+      withEarlier(2)
+      expect(options()).toHaveLength(4)
+      expect(options().at(-1)).toBe(item())
+      expect(item().textContent).toBe('Earlier states(2)')
+    })
+
+    it('shows no number while the states are not read', () => {
+      withEarlier(undefined)
+      expect(item().textContent).toBe('Earlier states')
+    })
+
+    it('is selected alone when it is the selection', () => {
+      withEarlier(1, true)
+      expect(selected()).toEqual([false, false, false, true])
+      expect(item().tabIndex).toBe(0)
+      expect(options()[2]?.tabIndex).toBe(-1)
+    })
+
+    it('is not selected with a stage selected', () => {
+      withEarlier(1)
+      expect(selected()).toEqual([false, false, true, false])
+      expect(item().tabIndex).toBe(-1)
+    })
+
+    it('selects with a click', async () => {
+      withEarlier(1)
+      await pressAndSettle(item())
+      expect(onEarlier).toHaveBeenCalledOnce()
+    })
+
+    it('moves to it with arrow down from Result, and back with arrow up', () => {
+      withEarlier(1)
+      keyDown(options()[2], 'ArrowDown')
+      expect(onEarlier).toHaveBeenCalledOnce()
+      onSelect.mockReset()
+      withEarlier(1, true)
+      keyDown(item(), 'ArrowUp')
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(RESULT)
+      expect(document.activeElement).toBe(options()[2])
+    })
+
+    it('has no row below it for arrow down', () => {
+      withEarlier(1, true)
+      keyDown(item(), 'ArrowDown')
+      expect(onEarlier).not.toHaveBeenCalled()
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+  })
 })
 
 /**

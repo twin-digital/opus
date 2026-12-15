@@ -55,6 +55,8 @@ The GitHub milestone `[WSH] Image pipeline` gives each image asset a pipeline: a
 | [#2335](https://github.com/twin-digital/opus/issues/2335) | The generate stage: references, refine, price, progress, and stop.                                                    |
 | [#2336](https://github.com/twin-digital/opus/issues/2336) | Earlier states of an image, removal of results, garbage collect, and promote.                                         |
 
+The issue #2336 replaces the picture versions of #2280 (**Agreed**, the owner). The earlier states of the pipeline hold the earlier pictures of an image, and a restore gives them back.
+
 ## Order
 
 **Proposed:** do not finish one milestone before the next one starts. Let the first game pull a thin thread through milestones 1 to 4 early: one room, one hero, one behavior prompt, one generated sprite, one change made from a paused game. Then widen each milestone.
