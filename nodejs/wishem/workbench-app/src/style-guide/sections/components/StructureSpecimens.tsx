@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { ThemeScope } from '@thrashplay/wishem-ui'
+import { useSectionTheme } from '../../Section.js'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -34,6 +36,34 @@ const listItems: EntityListItem[] = [
   { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true },
   { id: 'e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'No components', shortId: 'e_1a2b3c4d', enabled: true },
 ]
+
+const menuItems: EntityListItem[] = [
+  listItems[0],
+  { id: 'e_4a1c9b7e-2d3f-4e5a-8b6c-7d8e9f0a1b2c', name: 'Hero', shortId: 'e_4a1c9b7e', enabled: true },
+  listItems[1],
+]
+const menuActions = { duplicate: noop, remove: noop, addComponent: noop }
+
+/**
+ * The entity list with the menu of its second row held open. The scope holds the popup inside the specimen.
+ */
+const HeldMenu = ({ width, testId }: { width: number; testId: string }) => {
+  const theme = useSectionTheme() ?? 'light'
+  return (
+    <ThemeScope theme={theme} testId={testId}>
+      <div className='h-[340px]' style={{ width }}>
+        <EntityList
+          items={menuItems}
+          selected={menuItems[1].id}
+          onSelect={noop}
+          onCreate={keep}
+          actions={menuActions}
+          menuOpen={menuItems[1].id}
+        />
+      </div>
+    </ThemeScope>
+  )
+}
 
 const colorType = {
   id: COLOR_TYPE,
@@ -134,6 +164,15 @@ const longName = 'A very long name of an entity that wraps in a narrow column wi
  */
 export const StructureSpecimens = () => (
   <div className='grid gap-4'>
+    <Specimen label='Entity list, menu open'>
+      <HeldMenu width={288} testId='entity-list-menu-open' />
+    </Specimen>
+    <Specimen label='Entity list, menu open, narrow'>
+      <HeldMenu width={390} testId='entity-list-menu-narrow' />
+    </Specimen>
+    <Specimen label='Entity list, item highlighted'>
+      <HeldMenu width={288} testId='entity-list-menu-highlighted' />
+    </Specimen>
     <Specimen label='Entity list, header'>
       <div className='w-[288px]'>
         <EntityList items={listItems} onSelect={noop} onCreate={keep} />

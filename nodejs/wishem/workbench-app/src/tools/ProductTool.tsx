@@ -245,7 +245,7 @@ export const ProductTool = ({
   const [selected, setSelected] = useState<PanelSelection>()
   const lastKind = useRef<PanelSelection['kind']>('entity')
   const [source, setSource] = useState<PanelModel>('product')
-  const [created, setCreated] = useState<Id>()
+  const [created, setCreated] = useState<{ id: Id; focus: 'type' | 'row' }>()
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -261,7 +261,7 @@ export const ProductTool = ({
     : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
-  const focusNew = useRef(false)
+  const focusNew = useRef<{ id: Id; focus: 'type' | 'row' } | undefined>(undefined)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const imported = useImport(
     input,
@@ -353,11 +353,11 @@ export const ProductTool = ({
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
 
-  // The new entity is selected when the model holds it, whether the outcome or the part arrives first.
-  if (created !== undefined && model?.entities.some((entity) => entity.id === created)) {
-    setSelected({ kind: 'entity', id: created })
+  // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
+  if (created !== undefined && model?.entities.some((entity) => entity.id === created.id)) {
+    setSelected({ kind: 'entity', id: created.id })
     setCreated(undefined)
-    focusNew.current = true
+    focusNew.current = created
   }
 
   const selectionKey = entityId === undefined ? '' : `${source}:${entityId}`
@@ -388,11 +388,16 @@ export const ProductTool = ({
     }
   }, [selected])
 
-  // After the creation, the focus goes to the select `Component type` of the new entity.
+  // After a creation, the focus goes to the select `Component type` of the new entity. After a copy, it goes to the row of the copy.
   useLayoutEffect(() => {
-    if (focusNew.current && selected !== undefined) {
-      focusNew.current = false
-      wrapper.current?.querySelector<HTMLElement>('[data-add-component] [role="combobox"]')?.focus()
+    const target = focusNew.current
+    if (target && selected !== undefined) {
+      focusNew.current = undefined
+      wrapper.current
+        ?.querySelector<HTMLElement>(
+          target.focus === 'type' ? '[data-add-component] [role="combobox"]' : `[data-entity-row="${target.id}"]`,
+        )
+        ?.focus()
     }
   }, [selected])
 
@@ -486,7 +491,12 @@ export const ProductTool = ({
         }}
         onEditImage={onEditImage}
         makeId={makeId}
-        onCreated={setCreated}
+        onCreated={(id) => {
+          setCreated({ id, focus: 'type' })
+        }}
+        onDuplicated={(id) => {
+          setCreated({ id, focus: 'row' })
+        }}
         onOpenType={
           onOpenType &&
           ((component, type) => {

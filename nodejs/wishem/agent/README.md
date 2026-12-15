@@ -565,6 +565,7 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
 | `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
 | `removeEntity`        | `entity`                                                           |                                                    |
+| `duplicateEntity`     | `entity`                                                           | `entity`, `components` (the IDs in their order)    |
 | `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
 | `removeComponent`     | `component`                                                        |                                                    |
 | `setField`            | `component`, `field`, `value`                                      |                                                    |

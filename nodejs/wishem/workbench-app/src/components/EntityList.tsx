@@ -1,6 +1,6 @@
-import { useState, type Ref } from 'react'
+import { useState, type KeyboardEvent, type Ref } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
-import { Badge, Button, ZeroState } from '@thrashplay/wishem-ui'
+import { Badge, Button, Menu, ZeroState, type MenuItem } from '@thrashplay/wishem-ui'
 import type { ChangeOutcome } from './FieldRow.js'
 import { ListFilter } from './ListFilter.js'
 import { matchesFilter } from './list-filter.js'
@@ -28,6 +28,15 @@ export interface EntityListItem {
   terms?: readonly string[]
 }
 
+/**
+ * The actions of a row. Each one acts on the entity with the ID.
+ */
+export interface EntityListActions {
+  duplicate: (id: Id) => void
+  remove: (id: Id) => void
+  addComponent: (id: Id) => void
+}
+
 export interface EntityListProps {
   items: readonly EntityListItem[]
   selected?: Id
@@ -48,12 +57,35 @@ export interface EntityListProps {
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
+  /**
+   * The actions of a row. With no value, a row has no action.
+   */
+  actions?: EntityListActions
+  /**
+   * The text of the alert of a refused duplicate. Its place is the place of the alert of `Create entity`.
+   */
+  duplicateError?: string
+  /**
+   * Holds the menu of this row open, for the style guide.
+   */
+  menuOpen?: Id
 }
+
+const menuItems: readonly MenuItem[] = [
+  { id: 'duplicate', label: 'Duplicate', shortcut: 'Ctrl+D' },
+  { id: 'remove', label: 'Remove', shortcut: 'Delete' },
+  { id: 'add-component', label: 'Add component' },
+]
+
+const isDuplicateKey = (event: KeyboardEvent) =>
+  event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'd'
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
 /**
- * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
+ * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. Each button has `data-entity-row` with the ID. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
+ *
+ * Each row has a menu (`Duplicate`, `Remove`, `Add component`) that a right click, Shift+F10, or the menu key opens. With the focus on a row, ArrowDown, ArrowUp, Home, and End select and focus a row, Delete removes, and Ctrl+D duplicates. With no `actions`, the menu does not open, and Delete and Ctrl+D do nothing.
  */
 export const EntityList = ({
   items,
@@ -63,6 +95,9 @@ export const EntityList = ({
   initialCreate,
   filterRef,
   initialFilter = '',
+  actions,
+  duplicateError,
+  menuOpen,
 }: EntityListProps) => {
   const [filter, setFilter] = useState(initialFilter)
   const action = useStructureAction('The entity is not created.', onCreate, initialCreate)
@@ -71,13 +106,55 @@ export const EntityList = ({
       Create entity
     </Button>
   )
-  const alert = action.error !== undefined && (
+  const alertText = action.error ?? duplicateError
+  const alert = alertText !== undefined && (
     <p role='alert' className='px-4 pb-2 text-ui break-words text-danger-text'>
-      {action.error}
+      {alertText}
     </p>
   )
   const filtering = filter.trim() !== ''
   const shown = items.filter((item) => matchesFilter(filter, item.terms ?? [item.name, item.id]))
+
+  const moveTo = (id: Id) => {
+    onSelect(id)
+    document.querySelector<HTMLElement>(`[data-entity-row="${CSS.escape(id)}"]`)?.focus()
+  }
+
+  const onRowKey = (event: KeyboardEvent<HTMLElement>, index: number) => {
+    const id = shown[index].id
+    const target =
+      event.key === 'ArrowDown' ? index + 1
+      : event.key === 'ArrowUp' ? index - 1
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? shown.length - 1
+      : undefined
+    if (target !== undefined) {
+      event.preventDefault()
+      if (target !== index && target >= 0 && target < shown.length) {
+        moveTo(shown[target].id)
+      }
+    } else if (event.key === 'Delete' && actions) {
+      onSelect(id)
+      actions.remove(id)
+    } else if (isDuplicateKey(event) && actions) {
+      event.preventDefault()
+      onSelect(id)
+      actions.duplicate(id)
+    }
+  }
+
+  const choose = (id: Id, item: string) => {
+    if (actions === undefined) {
+      return
+    }
+    if (item === 'duplicate') {
+      actions.duplicate(id)
+    } else if (item === 'remove') {
+      actions.remove(id)
+    } else {
+      actions.addComponent(id)
+    }
+  }
   return (
     <nav aria-label='Entities' tabIndex={-1} className='min-w-0 focus:outline-none'>
       {items.length === 0 ?
@@ -103,33 +180,61 @@ export const EntityList = ({
           {shown.length === 0 ?
             <p className='px-4 py-2 text-small text-fg-muted'>No entity matches the filter.</p>
           : <ul>
-              {shown.map((item) => {
+              {shown.map((item, index) => {
                 const current = item.id === selected
                 return (
                   <li key={item.id}>
-                    <button
-                      type='button'
-                      aria-current={current ? 'true' : undefined}
-                      onClick={() => {
-                        onSelect(item.id)
+                    <Menu
+                      label={`Actions of ${item.name} ${item.shortId}`}
+                      items={menuItems}
+                      disabled={!actions}
+                      open={menuOpen === item.id}
+                      onSelect={(choice) => {
+                        choose(item.id, choice)
                       }}
-                      className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
                     >
-                      <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                        <span
-                          data-entity-name
-                          className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}
+                      {(target) => (
+                        <button
+                          type='button'
+                          ref={target.ref}
+                          data-entity-row={item.id}
+                          aria-current={current ? 'true' : undefined}
+                          onClick={() => {
+                            onSelect(item.id)
+                          }}
+                          onContextMenu={(event) => {
+                            target.onContextMenu(event)
+                            if (event.defaultPrevented) {
+                              onSelect(item.id)
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            target.onKeyDown(event)
+                            if (event.defaultPrevented) {
+                              onSelect(item.id)
+                              return
+                            }
+                            onRowKey(event, index)
+                          }}
+                          className={`grid w-full gap-0.5 border-s-2 px-4 py-2 text-start hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${current ? 'border-accent' : 'border-transparent'}`}
                         >
-                          {item.name}
-                        </span>
-                        {!item.enabled && <Badge>Disabled</Badge>}
-                        {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
-                        {item.scriptWaits === true && <Badge variant='warning'>Script waits</Badge>}
-                      </span>
-                      <span data-entity-id className={label}>
-                        {item.shortId}
-                      </span>
-                    </button>
+                          <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                            <span
+                              data-entity-name
+                              className={`text-ui break-words ${current ? 'text-accent-text' : 'text-fg'}`}
+                            >
+                              {item.name}
+                            </span>
+                            {!item.enabled && <Badge>Disabled</Badge>}
+                            {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
+                            {item.scriptWaits === true && <Badge variant='warning'>Script waits</Badge>}
+                          </span>
+                          <span data-entity-id className={label}>
+                            {item.shortId}
+                          </span>
+                        </button>
+                      )}
+                    </Menu>
                   </li>
                 )
               })}

@@ -304,6 +304,10 @@ export const removeEntitySchema = z.object({ target: targetSchema, entity: idSch
 
 export type RemoveEntityArgs = z.infer<typeof removeEntitySchema>
 
+export const duplicateEntitySchema = z.object({ target: targetSchema, entity: idSchema('the entity') })
+
+export type DuplicateEntityArgs = z.infer<typeof duplicateEntitySchema>
+
 export const addComponentSchema = z.object({
   target: targetSchema,
   entity: idSchema('the entity').optional().describe('The ID of the entity. Give this or asset, not both.'),

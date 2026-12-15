@@ -6,6 +6,20 @@ import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } fro
 import { ProductPanel, type ProductPanelProps } from './ProductPanel.js'
 import { cid, comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
+import type { EntityListProps } from './EntityList.js'
+
+const listing: { props: unknown } = vi.hoisted(() => ({ props: undefined }))
+
+vi.mock('./EntityList.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./EntityList.js')>()
+  return {
+    ...actual,
+    EntityList: (props: EntityListProps) => {
+      listing.props = props
+      return actual.EntityList(props)
+    },
+  }
+})
 
 const SWITCH_TYPE = 'ct_switch'
 const TARGET_FIELD = 'fld_target'
@@ -1206,6 +1220,37 @@ describe('ProductPanel', () => {
     })
   })
 
+  it('keeps Delete in a string field of the inspector: it is not prevented and sends no input', () => {
+    const NAME = 'fld_hero_name'
+    const hero: Model = {
+      assets: [],
+      definitions: [{ id: 'ct_hero', label: 'Hero', fields: [{ id: NAME, label: 'name', type: 'string' }] }],
+      entities: [
+        { id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, 'ct_hero', { [NAME]: 'Hero' })] },
+        { id: SWITCH_ENTITY, enabled: true, components: [] },
+      ],
+    }
+    const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+    draw({ model: hero, scope: [{ store: 'product', model: hero }], selected: SAMPLE_ENTITY, onChange })
+    const input = Array.from(container.querySelectorAll<HTMLTextAreaElement>('textarea')).find(
+      (element) => element.value === 'Hero',
+    )
+    expect(input).toBeDefined()
+    act(() => {
+      input?.focus()
+      input?.setSelectionRange(2, 2)
+    })
+    const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+    act(() => {
+      input?.dispatchEvent(event)
+    })
+    expect(event.defaultPrevented).toBe(false)
+    expect(document.activeElement).toBe(input)
+    expect(input?.value).toBe('Hero')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(items()).toHaveLength(2)
+  })
+
   describe('Ctrl+F', () => {
     const key = (target: Element, init: KeyboardEventInit): KeyboardEvent => {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
@@ -2015,6 +2060,245 @@ describe('ProductPanel', () => {
         })
         await flush()
         expect(document.activeElement).not.toBe(rm(CH))
+      })
+    })
+    describe('the actions of the entity list', () => {
+      const L1 = 'e_d1000000-0000-4000-8000-000000000501'
+      const L2 = 'e_d2000000-0000-4000-8000-000000000502'
+      const L3 = 'e_d3000000-0000-4000-8000-000000000503'
+      const plain = (...entities: string[]): Model => ({
+        assets: [],
+        definitions,
+        entities: entities.map((id) => ({ id, enabled: true, components: [] })),
+      })
+      const three = plain(L1, L2, L3)
+      const actions = () => (listing.props as EntityListProps).actions
+      const duplicateError = () => (listing.props as EntityListProps).duplicateError
+      const call = (run: () => void) => {
+        act(() => {
+          run()
+        })
+      }
+      const rowOf = (id: string) => container.querySelector<HTMLElement>(`[data-entity-row="${id}"]`)
+      const drawModel = (m: Model, props: Partial<ProductPanelProps> = {}) => {
+        draw({ model: m, scope: [{ store: 'product', model: m }], ...props })
+      }
+      const settle = async (wait: ReturnType<typeof deferred>) => {
+        await act(async () => {
+          wait.resolve({ saved: true })
+          await Promise.resolve()
+        })
+      }
+      const ids = () => {
+        let count = 0
+        return vi.fn((prefix: string) => (prefix === 'e' ? 'e_copy' : `c_copy_${++count}`))
+      }
+
+      it('gives no actions with no onChange', () => {
+        drawR()
+        expect(actions()).toBeUndefined()
+      })
+
+      it('duplicate sends one add-entity input with the copy directly after the original', async () => {
+        const onChange = vi.fn(ok)
+        drawR({ onChange, makeId: ids() })
+        call(() => actions()?.duplicate(E3))
+        await flush()
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({
+          operation: 'add-entity',
+          payload: {
+            entity: {
+              id: 'e_copy',
+              enabled: true,
+              components: [part('c_copy_1', LINK, { [NAME]: 'x' }), part('c_copy_2', LINK, { [NAME]: 'z' })],
+            },
+            index: 3,
+          },
+        })
+      })
+
+      it('duplicate calls onDuplicated with the ID of the copy after saved, and not after a refusal', async () => {
+        const onDuplicated = vi.fn()
+        const outcomes = [{ saved: false as const, reason: 'No.' }, { saved: true as const }]
+        const onChange = vi.fn(() => Promise.resolve(outcomes.shift() ?? { saved: true as const }))
+        drawR({ onChange, onDuplicated, makeId: ids() })
+        call(() => actions()?.duplicate(E2))
+        await flush()
+        expect(onDuplicated).not.toHaveBeenCalled()
+        call(() => actions()?.duplicate(E2))
+        await flush()
+        expect(onDuplicated).toHaveBeenCalledExactlyOnceWith('e_copy')
+      })
+
+      it('duplicate shows the alert after a refusal, and the next action clears it', async () => {
+        const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'The ID is in use.' }))
+        drawR({ onChange })
+        call(() => actions()?.duplicate(E2))
+        await flush()
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+          'The entity is not duplicated. The ID is in use.',
+        )
+        expect(duplicateError()).toBe('The entity is not duplicated. The ID is in use.')
+        call(() => actions()?.duplicate(E2))
+        expect(container.querySelector('[role="alert"]')).toBeNull()
+        await flush()
+        expect(container.querySelectorAll('[role="alert"]')).toHaveLength(1)
+      })
+
+      it('duplicate sends no second input while one waits', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        drawR({ onChange })
+        call(() => actions()?.duplicate(E2))
+        call(() => actions()?.duplicate(E2))
+        call(() => actions()?.duplicate(E3))
+        expect(onChange).toHaveBeenCalledTimes(1)
+        await settle(wait)
+        call(() => actions()?.duplicate(E2))
+        expect(onChange).toHaveBeenCalledTimes(2)
+      })
+
+      it('remove sends remove-entity at once when the removal has no impact', async () => {
+        const onChange = vi.fn(ok)
+        drawR({ selected: EMPTY, onChange })
+        call(() => actions()?.remove(EMPTY))
+        await flush()
+        expect(onChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-entity', payload: { entity: EMPTY } })
+        expect(cancel()).toBeNull()
+      })
+
+      it('remove opens the check when the removal has an impact, with the focus on Cancel', () => {
+        const onChange = vi.fn(ok)
+        drawR({ selected: E3, onChange })
+        call(() => actions()?.remove(E3))
+        expect(onChange).not.toHaveBeenCalled()
+        expect(cancel()).not.toBeNull()
+        expect(document.activeElement).toBe(cancel())
+      })
+
+      it('remove selects the entity of the row when it is not selected', () => {
+        const onSelect = vi.fn()
+        drawR({ selected: E1, onChange: ok, onSelect })
+        call(() => actions()?.remove(EMPTY))
+        expect(onSelect).toHaveBeenCalledWith(EMPTY)
+      })
+
+      it('Escape in a check that the list opened puts the focus on the row', () => {
+        drawR({ selected: E3, onChange: ok })
+        call(() => actions()?.remove(E3))
+        escape(cancel())
+        expect(cancel()).toBeNull()
+        expect(document.activeElement).toBe(rowOf(E3))
+      })
+
+      it('Cancel in a check that the list opened puts the focus on the row', () => {
+        const onChange = vi.fn(ok)
+        drawR({ selected: E3, onChange })
+        call(() => actions()?.remove(E3))
+        pressElement(cancel() as Element)
+        expect(cancel()).toBeNull()
+        expect(document.activeElement).toBe(rowOf(E3))
+        expect(onChange).not.toHaveBeenCalled()
+      })
+
+      it('Escape in a check that Remove entity of the inspector opened keeps the focus on that button', () => {
+        drawR({ selected: E3, onChange: ok })
+        pressElement(rmEntity() as Element)
+        escape(cancel())
+        expect(document.activeElement).toBe(rmEntity())
+      })
+
+      it.each([
+        ['the first', L1, L2],
+        ['a middle', L2, L3],
+        ['the last', L3, L2],
+      ])(
+        'after a saved removal of %s entity, the next entity is selected and its row has the focus',
+        async (_n, gone, next) => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          const onSelect = vi.fn()
+          drawModel(three, { selected: gone, onChange, onSelect })
+          call(() => actions()?.remove(gone))
+          expect(onChange).toHaveBeenCalledTimes(1)
+          expect(onSelect).not.toHaveBeenCalled()
+          await settle(wait)
+          expect(onSelect).toHaveBeenLastCalledWith(next)
+          const after = plain(...three.entities.map((e) => e.id).filter((id) => id !== gone))
+          act(() => {
+            ;(document.activeElement as HTMLElement | null)?.blur()
+          })
+          drawModel(after, { selected: next, onChange, onSelect })
+          expect(document.activeElement).toBe(rowOf(next))
+        },
+      )
+
+      it('the part first: the focus moves when the outcome arrives', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        drawModel(three, { selected: L1, onChange })
+        call(() => actions()?.remove(L1))
+        drawModel(plain(L2, L3), { selected: L2, onChange })
+        expect(document.activeElement).not.toBe(rowOf(L2))
+        await settle(wait)
+        expect(document.activeElement).toBe(rowOf(L2))
+      })
+
+      it('does not move the focus after a refusal', async () => {
+        const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No.' }))
+        drawModel(three, { selected: L1, onChange })
+        act(() => {
+          rowOf(L1)?.focus()
+        })
+        call(() => actions()?.remove(L1))
+        await flush()
+        expect(document.activeElement).toBe(rowOf(L1))
+      })
+
+      it('after the removal of the last entity, the focus goes to Create entity', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        const onSelect = vi.fn()
+        drawModel(plain(L1), { selected: L1, onChange, onSelect })
+        call(() => actions()?.remove(L1))
+        await settle(wait)
+        expect(onSelect).not.toHaveBeenCalled()
+        drawModel(plain(), { onChange, onSelect })
+        expect(document.activeElement).toBe(container.querySelector('[data-create-entity]'))
+      })
+
+      it('after a removal from the check that the list opened, the same focus rule holds', async () => {
+        const wait = deferred()
+        const onChange = vi.fn(() => wait.promise)
+        const onSelect = vi.fn()
+        drawR({ selected: E4, onChange, onSelect })
+        call(() => actions()?.remove(E4))
+        pressElement(checkRemove() as Element)
+        await settle(wait)
+        expect(onSelect).toHaveBeenLastCalledWith(EMPTY)
+        const after = { ...removal, entities: removal.entities.filter((e) => e.id !== E4) }
+        act(() => {
+          ;(document.activeElement as HTMLElement | null)?.blur()
+        })
+        drawR({ model: after, scope: [{ store: 'product', model: after }], selected: EMPTY, onChange })
+        expect(document.activeElement).toBe(rowOf(EMPTY))
+      })
+
+      it('addComponent selects the entity and puts the focus on the select Component type', () => {
+        const onSelect = vi.fn()
+        drawR({ selected: E1, onChange: ok, onSelect })
+        call(() => actions()?.addComponent(E3))
+        expect(onSelect).toHaveBeenCalledWith(E3)
+        drawR({ selected: E3, onChange: ok, onSelect })
+        expect(document.activeElement).toBe(container.querySelector('[data-add-component] [role="combobox"]'))
+      })
+
+      it('addComponent on the selected entity puts the focus at once and sends no input', () => {
+        const onChange = vi.fn(ok)
+        drawR({ selected: E3, onChange })
+        call(() => actions()?.addComponent(E3))
+        expect(document.activeElement).toBe(container.querySelector('[data-add-component] [role="combobox"]'))
+        expect(onChange).not.toHaveBeenCalled()
       })
     })
   })

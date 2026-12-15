@@ -24,6 +24,7 @@ import {
   addEntity,
   clearField,
   removeComponent,
+  duplicateEntity,
   removeEntity,
   setEnabled,
   setField,
@@ -58,6 +59,7 @@ import {
   setAssetNameSchema,
   removeComponentSchema,
   removeComponentTypeSchema,
+  duplicateEntitySchema,
   removeEntitySchema,
   removeFieldSchema,
   setEnabledSchema,
@@ -298,6 +300,13 @@ const TOOLS = [
     schema: removeEntitySchema,
     run: removeEntity,
     destructive: true,
+  }),
+  defineTool({
+    name: 'duplicateEntity',
+    description:
+      'Adds a copy of an entity directly after it, with new IDs. A component field that names a component of the same entity names the copy. Gives the ID of the copy and the ID of each new component.',
+    schema: duplicateEntitySchema,
+    run: duplicateEntity,
   }),
   defineTool({
     name: 'addComponent',
