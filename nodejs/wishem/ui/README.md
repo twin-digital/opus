@@ -84,6 +84,8 @@ The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gi
 
 `Table` shows a `table` in a region that has the name `label` and the focus order 0. The region scrolls across when the table is wider than its container, so that the arrow keys scroll it. `columns` give the header and an optional CSS `width` for each column. A column with no width takes the rest. `rows` give a `key` and the `cells` by column ID, in the order to show. With no row, `Table` shows `empty` and no table.
 
+`selection` (`{ selected?, onActivate }`) makes the rows selectable. The `table` then has the role `grid` and `aria-readonly`, and each row has `aria-selected` (`true` for the key `selected`). The rows take the focus in place of the region, which then has no focus order. One row has the focus order 0: the row with the focus, else the selected row, else the first row. Up, Down, Home, and End move the focus and do not select. Enter, Space, and a click call `onActivate` with the key of the row. A click that ends a text selection does not call it. Left and Right scroll the region by 40 pixels. The selected row has the surface `ground` and a start border of 2 pixels in `accent`. A row with the focus shows an outline in `accent`.
+
 ## Tabs
 
 `TabItem.after` shows content after the label, inside the tab. Its text is a part of the name of the tab.
