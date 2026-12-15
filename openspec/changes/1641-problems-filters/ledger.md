@@ -30,3 +30,7 @@ Plan of #1641.
 - Ruling: R10, reject Minor 10. The unit test of Task 2.1 covers a match on the label of the thing only.
 - Ruling: R11, accept Minor 11. The specimen "Table, sortable" shows an ascending and a descending column.
 - Note: the MODIFIED requirements of `problem-navigation` copy the text of the branch `1640-go-to-problem` (18cd6996e), because #1640 is not on `main`. The finisher reads the main spec again before the archive.
+
+## Apply progress
+
+- Task 1: code written (uncommitted-then-committed on branch 1641-apply), task review done (.superpowers/T1-review.txt). STOP: T1-I1 (Important) needs 5 UI run result lines; the dispatch hook gate G2 refused the fixer without a ruling report. Next: a ruling or a fixer that runs `test:ui -- --project=style-guide --grep "forms|tables"` 5 times; then screenshot baselines of `forms` and `tables` from the CI run (ci-baselines.mjs); then Task 2.

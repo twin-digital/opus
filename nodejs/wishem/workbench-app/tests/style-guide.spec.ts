@@ -2697,8 +2697,15 @@ test.describe('tables specimens', only('components-tables'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the five specimens show, and the empty one has no table`, async ({ page }) => {
-      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow', 'Table, selectable']) {
+    test(`${theme}: the six specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of [
+        'Table',
+        'Table, empty',
+        'Table, long text',
+        'Table, narrow',
+        'Table, selectable',
+        'Table, sortable',
+      ]) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
       await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
@@ -2720,6 +2727,24 @@ test.describe('tables specimens', only('components-tables'), () => {
       await page.keyboard.press('ArrowDown')
       await expect(rows.nth(1)).toBeFocused()
       await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    test(`${theme}: the sortable tables show the sorted column, and Tab reaches a header button with a focus ring`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Table, sortable')
+      const up = box.getByRole('table', { name: 'Sample table, sorted ascending' })
+      const down = box.getByRole('table', { name: 'Sample table, sorted descending' })
+      await expect(up.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'ascending')
+      await expect(down.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'descending')
+      await expect(up.getByRole('columnheader', { name: /Severity/ })).not.toHaveAttribute('aria-sort')
+      const button = up.getByRole('button', { name: /Severity/ })
+      await specimen(page, 'Table, selectable').getByRole('grid').locator('tbody tr').first().focus()
+      await page.keyboard.press('Tab')
+      await expect(box.getByRole('region', { name: 'Sample table, sorted ascending' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(button).toBeFocused()
+      expect(await button.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
     })
 
     test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
