@@ -4,6 +4,7 @@ import { createChangeList } from '@thrashplay/wishem-agent/changes/change-list'
 import { AGENT_ID, agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import {
   attachProblemList,
+  createCode,
   createPackages,
   createProblems,
   createStore,
@@ -43,6 +44,39 @@ import {
   stageId,
   workbenchModel,
 } from './test/image-page.js'
+
+const seen = vi.hoisted(() => ({ panel: [] as unknown[], product: [] as unknown[], type: [] as unknown[] }))
+
+vi.mock('./components/ProblemsPanel.js', async (original) => {
+  const actual = await original<typeof import('./components/ProblemsPanel.js')>()
+  return {
+    ...actual,
+    ProblemsPanel: (props: Parameters<typeof actual.ProblemsPanel>[0]) => {
+      seen.panel.push(props)
+      return actual.ProblemsPanel(props)
+    },
+  }
+})
+vi.mock('./tools/ProductTool.js', async (original) => {
+  const actual = await original<typeof import('./tools/ProductTool.js')>()
+  return {
+    ...actual,
+    ProductTool: (props: Parameters<typeof actual.ProductTool>[0]) => {
+      seen.product.push(props)
+      return actual.ProductTool(props)
+    },
+  }
+})
+vi.mock('./tools/ComponentTypeTool.js', async (original) => {
+  const actual = await original<typeof import('./tools/ComponentTypeTool.js')>()
+  return {
+    ...actual,
+    ComponentTypeTool: (props: Parameters<typeof actual.ComponentTypeTool>[0]) => {
+      seen.type.push(props)
+      return actual.ComponentTypeTool(props)
+    },
+  }
+})
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
 const readJson = (path: string): unknown => JSON.parse(readFileSync(resolve(modelFolder, path), 'utf8'))
@@ -947,6 +981,195 @@ describe('Page', () => {
         kind: 'component-type',
         target: 'product',
       })
+    })
+  })
+
+  describe('a row of the Problems panel goes to its place', () => {
+    const rows = {
+      entity: {
+        severity: 'error' as const,
+        source: 'model' as const,
+        message: 'bad count',
+        file: 'state.json',
+        line: 3,
+        thing: { kind: 'entity' as const, entity: SAMPLE_ENTITY, label: 'Entity of the sample' },
+      },
+      type: {
+        severity: 'warning' as const,
+        source: 'model' as const,
+        message: 'bad type',
+        thing: { kind: 'component-type' as const, componentType: COUNTER_TYPE, label: 'Type Counter' },
+      },
+      code: {
+        severity: 'error' as const,
+        source: 'run' as const,
+        message: 'Count failed in tick: boom',
+        file: 'Count.ts',
+        line: 3,
+        thing: { kind: 'script' as const, script: 'Count', label: 'Script Count · Counter' },
+      },
+      gone: {
+        severity: 'error' as const,
+        source: 'model' as const,
+        message: 'bad count of a removed one',
+        thing: { kind: 'entity' as const, entity: 'e_gone0000', label: 'Entity e_gone0000' },
+      },
+    }
+    const goHub = () => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [
+                { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+              ],
+              entities: [
+                {
+                  id: SAMPLE_ENTITY,
+                  enabled: true,
+                  components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
+                },
+              ],
+            },
+          }),
+          createCode({
+            id: 'product-code',
+            files: {
+              'scripts/Count.ts': 'export default {}\n',
+              'scripts/Count.script.json': JSON.stringify({ componentType: COUNTER_TYPE }),
+            },
+          }),
+          createProblems(),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const setup = async () => {
+      const hub = goHub()
+      const list = attachProblemList(hub)
+      seen.panel.length = 0
+      seen.product.length = 0
+      seen.type.length = 0
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      await act(async () => {
+        await list.set('model', [rows.entity, rows.type, rows.code, rows.gone])
+      })
+      return list
+    }
+    const tableRow = (text: string) =>
+      Array.from(container.querySelectorAll<HTMLElement>('tbody tr')).find((each) => each.textContent.includes(text))
+    const goTo = (text: string) => {
+      const target = tableRow(text)
+      act(() => {
+        target?.focus()
+        target?.click()
+      })
+      return target
+    }
+    const typePanel = () => container.querySelector('section[aria-label="Component type Counter"]')
+    const lastReveal = () => (seen.product.at(-1) as { reveal?: { n: number; place: { kind: string } } }).reveal
+    const status = () =>
+      container
+        .querySelector('table[aria-label="Problems"]')
+        ?.closest('[role="tabpanel"]')
+        ?.querySelector('[role="status"]')?.textContent
+    const press = (button: Element | undefined) => {
+      act(() => {
+        ;(button as HTMLElement).click()
+      })
+    }
+    const selectFirst = () => {
+      press(container.querySelector('nav li button') ?? undefined)
+    }
+    const typeButton = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find(
+        (b) => b.textContent === 'Counter',
+      )
+    const back = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back'))
+
+    it('gives the dock, ProductTool, and ComponentTypeTool the same list object', async () => {
+      await setup()
+      goTo('bad type')
+      expect(typePanel()).not.toBeNull()
+      const list = (seen.panel.at(-1) as { problems: unknown }).problems
+      expect((seen.product.at(-1) as { problems: unknown }).problems).toBe(list)
+      expect((seen.type.at(-1) as { problems: unknown }).problems).toBe(list)
+      expect(list).toHaveLength(4)
+    })
+
+    it('shows the line of a place that is found', async () => {
+      await setup()
+      goTo('bad count')
+      expect(status()).toBe('Shown in the product panel: Entity of the sample')
+    })
+
+    it('closes an open type panel with no focus move for an entity place, and gives reveal with a new n', async () => {
+      await setup()
+      selectFirst()
+      press(typeButton())
+      expect(typePanel()).not.toBeNull()
+      expect(lastReveal()).toBeUndefined()
+      const target = tableRow('bad count')
+      act(() => {
+        target?.focus()
+        target?.click()
+      })
+      expect(typePanel()).toBeNull()
+      expect(document.activeElement).toBe(target)
+      const first = lastReveal()
+      expect(first?.place).toEqual({ kind: 'entity', entity: SAMPLE_ENTITY })
+      goTo('bad count')
+      expect(lastReveal()?.n).toBe((first?.n ?? 0) + 1)
+      expect(document.activeElement).toBe(target)
+    })
+
+    it('opens the type panel for a type place, and a close puts the focus on the entity list', async () => {
+      await setup()
+      goTo('bad type')
+      expect(typePanel()).not.toBeNull()
+      expect((seen.type.at(-1) as { reveal?: { place: { kind: string } } }).reveal?.place).toEqual({
+        kind: 'type',
+        componentType: COUNTER_TYPE,
+      })
+      press(back())
+      expect(typePanel()).toBeNull()
+      expect(document.activeElement).toBe(container.querySelector('nav'))
+    })
+
+    it('opens the type panel for a code place with the file and the line in reveal', async () => {
+      await setup()
+      goTo('Count failed')
+      expect(typePanel()).not.toBeNull()
+      const reveal = (seen.type.at(-1) as { reveal?: { place: unknown; severity: string; message: string } }).reveal
+      expect(reveal).toMatchObject({
+        place: { kind: 'code', componentType: COUNTER_TYPE, file: 'scripts/Count.ts', line: 3 },
+        severity: 'error',
+        message: 'Count failed in tick: boom',
+      })
+      expect(status()).toBe('Shown in the component type: Script Count · Counter')
+    })
+
+    it('shows the text of a thing that is gone and changes nothing', async () => {
+      await setup()
+      selectFirst()
+      press(typeButton())
+      goTo('bad count of a removed one')
+      expect(status()).toBe('Entity e_gone0000 is not on the page now.')
+      expect(typePanel()).not.toBeNull()
+    })
+
+    it('puts the focus on the button of the type after the origin component, and on the entity list after the origin problem', async () => {
+      await setup()
+      selectFirst()
+      press(typeButton())
+      press(back())
+      expect(document.activeElement).toBe(typeButton())
+      goTo('bad type')
+      press(back())
+      expect(document.activeElement).toBe(container.querySelector('nav'))
     })
   })
 

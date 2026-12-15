@@ -1,5 +1,6 @@
+import type { Reveal } from '../components/reveal.js'
 import { agentInputs, lastTurns, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent/wishes'
-import { storeInputs, type CodePart, type Id, type Model } from '@thrashplay/wishem-core'
+import { storeInputs, type CodePart, type Id, type Model, type ProductProblem } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
@@ -37,6 +38,14 @@ export interface ComponentTypeToolProps {
    * Each selected entity, as `<source>:<id>`.
    */
   selection: readonly string[]
+  /**
+   * The joined list of the problems of the page.
+   */
+  problems?: readonly ProductProblem[]
+  /**
+   * The last go-to of the page from a row of the Problems panel.
+   */
+  reveal?: Reveal
   onBack: () => void
 }
 

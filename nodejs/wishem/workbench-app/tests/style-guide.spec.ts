@@ -1811,6 +1811,9 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, no line and no thing',
     'Problems, views',
     'Problems, more than the limit',
+    'Problems, selected row with a place',
+    'Problems, selected row with no place',
+    'Problems, thing not on the page',
     'Dock, problems tab',
     'Dock, folded with problems',
     'Dock, narrow',
@@ -1820,7 +1823,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1884,6 +1887,19 @@ test.describe('problems specimens', only('components-problems'), () => {
       await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('3:18')
       await expect(rows.nth(3).getByRole('cell').nth(0)).toHaveText('Warning')
       await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
+    })
+
+    test(`${theme}: a selected row shows its line and Copy location`, async ({ page }) => {
+      const place = specimen(page, 'Problems, selected row with a place')
+      await expect(place.getByRole('row', { selected: true })).toHaveCount(1)
+      await expect(place.getByRole('status')).toHaveText('Shown in the component type: Entity e_1a2b3c4d · Counter')
+      await expect(place.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const none = specimen(page, 'Problems, selected row with no place')
+      await expect(none.getByRole('status')).toHaveText('This problem has no place on the page.')
+      await expect(none.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const gone = specimen(page, 'Problems, thing not on the page')
+      await expect(gone.getByRole('status')).toHaveText('Entity e_1a2b3c4d is not on the page now.')
+      await expect(gone.getByRole('button', { name: 'Copy location' })).toHaveCount(0)
     })
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {

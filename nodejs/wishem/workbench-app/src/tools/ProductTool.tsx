@@ -1,3 +1,4 @@
+import type { Reveal } from '../components/reveal.js'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
@@ -6,6 +7,7 @@ import {
   storeInputs,
   type Id,
   type Model,
+  type ProductProblem,
 } from '@thrashplay/wishem-core'
 import {
   actions,
@@ -103,6 +105,14 @@ export interface ProductToolProps {
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
   makeId?: (prefix: IdPrefix) => string
+  /**
+   * The joined list of the problems of the page.
+   */
+  problems?: readonly ProductProblem[]
+  /**
+   * The last go-to of the page from a row of the Problems panel.
+   */
+  reveal?: Reveal
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
