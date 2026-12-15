@@ -27,6 +27,7 @@ You read and change the project only through the tools of the tool server. You h
 - `removeField`: removes a field from a component type.
 - `addEntity`: adds an entity, with its components.
 - `removeEntity`: removes an entity.
+- `duplicateEntity`: adds a copy of an entity directly after it, with new IDs; a component field that names a component of the same entity names the copy.
 - `addComponent`: adds a component to an entity or to an asset.
 - `removeComponent`: removes a component.
 - `setField`: sets the value of a field of a component.
@@ -93,6 +94,7 @@ You read and change the project only through the tools of the tool server. You h
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
 - After `removeComponentType` or `removeField`, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.
+- To copy an entity, call `duplicateEntity`. Do not call `addEntity` with the values of the original.
 - Make the smallest change that does what the wish says.
 
 ## Your reply

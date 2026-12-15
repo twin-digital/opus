@@ -39,6 +39,19 @@ describe('the line of removeAsset', () => {
   })
 })
 
+describe('the prompt of duplicateEntity', () => {
+  it('duplicateEntity has its line directly after removeEntity, and a rule against addEntity with the values', async () => {
+    const lines = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n')
+    const at = lines.findIndex((l) => l.startsWith('- `removeEntity`'))
+    expect(lines[at + 1]).toBe(
+      '- `duplicateEntity`: adds a copy of an entity directly after it, with new IDs; a component field that names a component of the same entity names the copy.',
+    )
+    expect(lines.join('\n')).toContain(
+      'To copy an entity, call `duplicateEntity`. Do not call `addEntity` with the values of the original.',
+    )
+  })
+})
+
 describe('readSystemPrompt', () => {
   it('gives the text of the file', async () => {
     expect(await readSystemPrompt()).toBe(await readFile(SYSTEM_PROMPT_FILE, 'utf8'))

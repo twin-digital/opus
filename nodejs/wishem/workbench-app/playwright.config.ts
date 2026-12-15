@@ -240,9 +240,10 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
+      // Files run in name order: `scope-stage-styles` must sort after `layout` and `position`, before `stage-fit`.
       testMatch: [
+        'scope-stage-styles.guide.spec.ts',
         'stage-fit.guide.spec.ts',
-        'stage-styles.guide.spec.ts',
         'layout.guide.spec.ts',
         'position.guide.spec.ts',
       ],
@@ -550,6 +551,15 @@ const config = defineConfig({
     {
       name: 'structure',
       testMatch: 'structure.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'duplicate',
+      testMatch: 'duplicate.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),
