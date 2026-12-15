@@ -23,9 +23,9 @@ const EXTRA = 'definitions/extra.json'
 
 const tab = (page: Page, name: 'Wishes' | 'Problems') => page.getByRole('tab', { name: new RegExp(`^${name}`) })
 const panel = (page: Page) => page.getByRole('tabpanel', { name: /^Problems/ })
-const table = (page: Page) => panel(page).getByRole('table', { name: 'Problems' })
+const table = (page: Page) => panel(page).getByRole('grid', { name: 'Problems' })
 const rows = (page: Page) => table(page).locator('tbody tr')
-const cells = (row: Locator) => row.getByRole('cell')
+const cells = (row: Locator) => row.getByRole('gridcell')
 
 const open = async (page: Page, name: 'Wishes' | 'Problems') => {
   await tab(page, name).click({ timeout: WAIT })

@@ -101,9 +101,7 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   await quickExpect(trimStatus.getByText('Cycle', { exact: true })).toBeVisible()
   await expect(generator).toContainText('Target: failed')
   await problemsTab(page).click()
-  await expect(
-    page.getByRole('tabpanel', { name: /^Problems/ }).getByRole('table', { name: 'Problems' }),
-  ).toContainText(
+  await expect(page.getByRole('tabpanel', { name: /^Problems/ }).getByRole('grid', { name: 'Problems' })).toContainText(
     `The task of the workbench script Trim failed: The write through the reference "next" enters a cycle: ${PATH}.`,
   )
   await expect(problemsTab(page)).toContainText(new RegExp(`(^|\\D)${String(errorsBefore + 1)} errors?`))
