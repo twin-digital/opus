@@ -24,3 +24,7 @@ Plan of #1640.
 - Ruling: R6. When the code place of D3 rule 1 is `none` or `gone`, rule 2 and the next rules apply. Cost if wrong: one fallback in `problemPlace`.
 - Ruling: R7. The examples of a removed entity use `e_1a2b3c4d`, and the fixture adds this entity. Cost if wrong: one ID in the fixture.
 - Ruling: R8. Task 1 has two changesets, and "Package Impact" names `@thrashplay/wishem-agent`. Cost if wrong: one changeset file.
+
+## Apply log
+
+- T1 implemented (commit 7361bfa4f) and reviewed once. T1-I1 (Important) is open: the fix dispatch needs a ruling report (gate G2). Tasks 2 to 6 not started.
