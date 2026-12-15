@@ -6,9 +6,12 @@ export {
   FILE_TYPE,
   GENERATE_TYPE,
   MARGIN_CHECK_TYPE,
+  PAIR_CHECK_TYPE,
   PALETTE_CHECK_TYPE,
   PIPELINE_TYPE,
   RECONCILER_SOURCE,
+  SERIES_CHECK_TYPE,
+  SET_PALETTE_CHECK_TYPE,
   SIZE_CHECK_TYPE,
 } from './ids.js'
 export { stageTypesOf } from './stage-types.js'

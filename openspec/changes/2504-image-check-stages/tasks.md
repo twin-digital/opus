@@ -29,9 +29,9 @@ Read: design.md "Context", D4, "Interfaces", "The test guide", "Rules of the tes
 Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Set palette check.ts` (new, and one script `<label>.ts` and sidecar `<label>.script.json` for each of the three types, named by the label of the type), `nodejs/wishem/image-pipeline/src/check-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `checks` (Task 1)
 
-- [ ] 3.1 Write the tests of each scenario of "The set check stage types", with a hub in the test process and references that follow two pipelines (test guide steps 2 to 4); show the failing run
-- [ ] 3.2 Add the IDs, the definitions, the scripts, and the sidecars (D4); write the definition files; verify the tests pass
-- [ ] 3.3 Add the three types to the README
+- [x] 3.1 Write the tests of each scenario of "The set check stage types", with a hub in the test process and references that follow two pipelines (test guide steps 2 to 4); show the failing run
+- [x] 3.2 Add the IDs, the definitions, the scripts, and the sidecars (D4); write the definition files; verify the tests pass
+- [x] 3.3 Add the three types to the README
 
 ## Task 4: The guide topic
 

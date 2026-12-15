@@ -18,10 +18,16 @@ import {
   GENERATE_TYPE,
   MARGIN_CHECK_FIELDS,
   MARGIN_CHECK_TYPE,
+  PAIR_CHECK_FIELDS,
+  PAIR_CHECK_TYPE,
   PALETTE_CHECK_FIELDS,
   PALETTE_CHECK_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
+  SERIES_CHECK_FIELDS,
+  SERIES_CHECK_TYPE,
+  SET_PALETTE_CHECK_FIELDS,
+  SET_PALETTE_CHECK_TYPE,
   SIZE_CHECK_FIELDS,
   SIZE_CHECK_TYPE,
 } from './ids.js'
@@ -50,6 +56,22 @@ const checkDefinition = (
   fields: [
     ...standardFields(ids),
     ...settings.map(([name, type]) => ({ id: ids[name], label: name, type })),
+    { id: ids.result, label: 'result', type: 'string' },
+  ],
+})
+
+const setCheckDefinition = (
+  id: string,
+  label: string,
+  ids: Readonly<Record<StandardName | 'set' | 'result', string>> & Readonly<Record<string, string>>,
+  settings: readonly string[],
+): ComponentTypeDefinition => ({
+  id,
+  label,
+  fields: [
+    ...standardFields(ids),
+    { id: ids.set, label: 'set', type: 'image-list' },
+    ...settings.map((name) => ({ id: ids[name], label: name, type: 'number' as const })),
     { id: ids.result, label: 'result', type: 'string' },
   ],
 })
@@ -112,6 +134,14 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
     ['max', 'number'],
   ]),
   checkDefinition(BODY_CHECK_TYPE, 'Body check', BODY_CHECK_FIELDS, [['share', 'number']]),
+  setCheckDefinition(SET_PALETTE_CHECK_TYPE, 'Set palette check', SET_PALETTE_CHECK_FIELDS, ['colours']),
+  setCheckDefinition(PAIR_CHECK_TYPE, 'Pair check', PAIR_CHECK_FIELDS, ['differ']),
+  setCheckDefinition(SERIES_CHECK_TYPE, 'Series check', SERIES_CHECK_FIELDS, [
+    'keep2Min',
+    'keep2Max',
+    'keep3Min',
+    'keep3Max',
+  ]),
 ]
 
 /**

@@ -12,6 +12,7 @@ An item of the list is a stage when its component is a component of the workbenc
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ASSET_TYPE`, `FILE_TYPE`, `GENERATE_TYPE`, `PIPELINE_TYPE`                                         | The fixed IDs of the stage types `Asset`, `File`, and `Generate` and of the type `Pipeline`.                                                                        |
 | `SIZE_CHECK_TYPE`, `ALPHA_CHECK_TYPE`, `PALETTE_CHECK_TYPE`, `MARGIN_CHECK_TYPE`, `BODY_CHECK_TYPE` | The fixed IDs of the picture check stage types `Size check`, `Alpha check`, `Palette check`, `Margin check`, and `Body check`. Each has a `<NAME>_FIELDS` constant. |
+| `SET_PALETTE_CHECK_TYPE`, `PAIR_CHECK_TYPE`, `SERIES_CHECK_TYPE`                                    | The fixed IDs of the set check stage types `Set palette check`, `Pair check`, and `Series check`. Each has a `<NAME>_FIELDS` constant.                              |
 | `builtInDefinitions`                                                                                | The component type definitions of `File`, `Asset`, `Generate`, `Pipeline`, and the five picture check stage types.                                                  |
 | `stagesFolder` (`./node`)                                                                           | The folder of the scripts of the stage types and of `Pipeline`: the value of `builtInScripts`.                                                                      |
 | `readStageFiles()` (`./node`)                                                                       | The text of each code file of that folder, for `stageTypesOf`.                                                                                                      |
@@ -58,6 +59,14 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
   | `Palette check` | `colours`              | 24                              |
   | `Margin check`  | `margin`, `min`, `max` | 1, 25, and 90                   |
   | `Body check`    | `share`                | 80                              |
+
+- `Set palette check`, `Pair check`, and `Series check` are the set check stage types. Each one has the reference setting `set`, declares no secret, and has the action label `Check`. A run reads the pictures of `set` in order, with the `name` note of each item, and runs its check. It gives its input as its output, with no change. The state field `result` holds `pass` or `fail: <reason>`, and a fail also writes the reason in `problem`. A `set` with the wrong number of items fails the run with `The <type> needs <n> pictures in set.` (`Pair check`: 2, `Series check`: 3; `Set palette check` takes any number). A picture of `set` that is not a PNG file fails the run with `The picture <name> is not a PNG file.` A stage that follows a pipeline in `set` is out of date when that pipeline gets a new result, so the reconciler runs it again. The scripts are `stages/<label>.ts`, and they share `stages/check-stage.ts` and `stages/image-checks.ts`.
+
+  | Type                | Settings of the check                          | Defaults of the check |
+  | ------------------- | ---------------------------------------------- | --------------------- |
+  | `Set palette check` | `colours`                                      | 24                    |
+  | `Pair check`        | `differ`                                       | 8                     |
+  | `Series check`      | `keep2Min`, `keep2Max`, `keep3Min`, `keep3Max` | 65, 85, 30, and 50    |
 
 | Problem or error of `Pipeline`                               | When                                                 |
 | ------------------------------------------------------------ | ---------------------------------------------------- |
