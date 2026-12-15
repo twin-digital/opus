@@ -107,6 +107,12 @@ describe('ComponentTypeTool tab Code with an editor', () => {
   const text = () => view.container.textContent
   const status = () => view.container.querySelector('[data-code-status]')?.textContent
 
+  it('gives the root a full-height flex column', () => {
+    draw()
+    const root = view.container.firstElementChild as HTMLElement
+    expect(root.className).toBe('flex h-full min-h-0 flex-col')
+  })
+
   it('shows the script of a product type in the editor', () => {
     draw()
     expect(doc()).toBe(SCRIPT)

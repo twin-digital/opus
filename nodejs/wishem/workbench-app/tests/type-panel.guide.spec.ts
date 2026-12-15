@@ -170,8 +170,8 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await page.keyboard.press('ArrowRight')
   await expect(tab(page, 'Color', 'Code')).toHaveAttribute('aria-selected', 'true')
   await expect(
-    panel(page, 'Color').getByRole('tabpanel', { name: 'Code' }).getByText('scripts/Color.ts', { exact: true }),
-  ).toBeVisible()
+    panel(page, 'Color').getByRole('tabpanel', { name: 'Code' }).getByRole('combobox', { name: 'File' }),
+  ).toHaveText('scripts/Color.ts')
   await expect(codeRegion(page, 'Color', 'scripts/Color.ts')).toContainText('COLORS')
 
   // Step 3: an edit sends nothing. Make a wish sends the stored wish.

@@ -347,7 +347,7 @@ const entityText = (count: number): string =>
   : count === 1 ? '1 entity'
   : `${count} entities`
 
-const sectionClass = 'flex flex-col gap-3 bg-surface p-4'
+const sectionClass = 'flex min-h-0 flex-1 flex-col gap-3 bg-surface p-4'
 
 interface RowProps {
   name: string
@@ -571,7 +571,7 @@ export const ComponentTypePanel = ({
           </>
         }
       />
-      <dl className='@container grid gap-2'>
+      <dl className='@container grid shrink-0 gap-2'>
         <Row name='Fields'>
           <FieldEditor fields={fields} assetTypes={assetTypes} edit={edit} sending={sending} run={run} />
         </Row>
@@ -600,53 +600,59 @@ export const ComponentTypePanel = ({
         label='Component type views'
         items={[WISH_TAB, codeTab(codeMark)]}
         selected={tab}
+        fill
         onSelect={(id) => {
           onTab(id as 'wish' | 'code')
         }}
-      >
-        {tab === 'wish' ?
-          <div
-            ref={boxRef}
-            className='grid gap-2'
-            onFocus={() => {
-              boxHadFocus.current = true
-            }}
-            onBlur={(event) => {
-              // A removed element gives no real blur.
-              if (event.target.isConnected) {
-                boxHadFocus.current = false
-              }
-            }}
-          >
-            <PromptBox
-              key={box.key}
-              label='Stored wish'
-              placeholder={PLACEHOLDER}
-              minLines={2}
-              maxLines={8}
-              defaultValue={box.draft}
-              working={working}
-              disabled={disabledReason !== undefined}
-              disabledReason={disabledReason}
-              onSend={onSend}
-              onStop={onStop}
-            />
-            {info.stored?.by === 'agent' && <p className='text-small text-fg-muted'>The agent wrote this wish.</p>}
-            {info.storedProblem !== undefined && (
-              <p data-shown-error='' className='text-small break-words text-danger-text'>
-                {info.storedProblem}
-              </p>
-            )}
-            {sendLine !== undefined && (
-              <p data-shown-error='' className='text-small break-words text-danger-text'>
-                {sendLine}
-              </p>
-            )}
-          </div>
-        : files.length === 0 ?
-          <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
-        : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} codeEdit={codeEdit} />}
-      </Tabs>
+        panels={{
+          wish:
+            tab === 'wish' ?
+              <div
+                ref={boxRef}
+                className='grid gap-2'
+                onFocus={() => {
+                  boxHadFocus.current = true
+                }}
+                onBlur={(event) => {
+                  // A removed element gives no real blur.
+                  if (event.target.isConnected) {
+                    boxHadFocus.current = false
+                  }
+                }}
+              >
+                <PromptBox
+                  key={box.key}
+                  label='Stored wish'
+                  placeholder={PLACEHOLDER}
+                  minLines={2}
+                  maxLines={8}
+                  defaultValue={box.draft}
+                  working={working}
+                  disabled={disabledReason !== undefined}
+                  disabledReason={disabledReason}
+                  onSend={onSend}
+                  onStop={onStop}
+                />
+                {info.stored?.by === 'agent' && <p className='text-small text-fg-muted'>The agent wrote this wish.</p>}
+                {info.storedProblem !== undefined && (
+                  <p data-shown-error='' className='text-small break-words text-danger-text'>
+                    {info.storedProblem}
+                  </p>
+                )}
+                {sendLine !== undefined && (
+                  <p data-shown-error='' className='text-small break-words text-danger-text'>
+                    {sendLine}
+                  </p>
+                )}
+              </div>
+            : null,
+          code:
+            tab !== 'code' ? null
+            : files.length === 0 ?
+              <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
+            : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} codeEdit={codeEdit} />,
+        }}
+      />
     </section>
   )
 }

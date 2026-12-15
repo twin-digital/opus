@@ -71,6 +71,16 @@ describe('ComponentTypePanel tab Code with an editor', () => {
     return event
   }
 
+  it('fills the free height with the Tabs, the panel, and the code section', () => {
+    draw(editOf())
+    const tabs = view.container.querySelector('[role="tablist"]')?.parentElement as HTMLElement
+    expect(tabs.className).toContain('flex h-full min-h-0 flex-col')
+    const panel = view.container.querySelector('[role="tabpanel"]:not([hidden])') as HTMLElement
+    expect(panel.className).toContain('min-h-0 flex-1')
+    expect(panel.firstElementChild?.className).toContain('flex min-h-0 flex-1 flex-col')
+    expect(view.container.querySelector('section')?.className).toContain('min-h-0 flex-1')
+  })
+
   it('shows the file with a draft in the editor, and no read-only region', () => {
     draw(editOf())
     expect(view.container.querySelector('.cm-content')?.getAttribute('aria-label')).toBe('Code of scripts/Count.ts')

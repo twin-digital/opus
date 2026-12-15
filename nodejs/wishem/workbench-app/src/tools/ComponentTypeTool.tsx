@@ -369,7 +369,7 @@ export const ComponentTypeTool = ({
     : undefined
 
   return (
-    <div ref={wrapper}>
+    <div ref={wrapper} className='flex h-full min-h-0 flex-col'>
       <ComponentTypePanel
         label={definition?.label ?? type}
         target={target}
