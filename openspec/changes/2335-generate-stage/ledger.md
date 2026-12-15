@@ -44,3 +44,6 @@ Task 5: NOT complete. STOP at T5-C1. image-pipeline test: 2 failed (T5-C1, T5-I1
 Task 5: complete (commits a9af31f47..d162ea79c, re-reviewed, .superpowers/T5-rereview.txt). 5.3 is not ticked: axe not run, no UI test run in the brief.
 Task 6: started (base HEAD after this commit)
 Task 6: implemented (boxes 6.1 to 6.5 ticked); report .superpowers/sdd/tasks/task-6-report.txt. Open for the lead: refine with references (edit-images-v2 takes no reference_images), 64 pictures for one request of generate-image-v2, price table and usage form (generations).
+Task 6: implemented 8668c82bc, review .superpowers/T6-review.txt. Boxes 6.1 to 6.5 are ticked by the implementer. Real calls done on 2026-12-15, one to each endpoint; the answers differ from D2 (the fix is in code, fake service, design and spec).
+Task 6: NOT complete. STOP at T6-I1 and T6-I2 (design choices; the lead rules). Task 7 not started.
+- Next: rule on T6-I1 (drop the references in a refine, or use edit_with_reference) and T6-I2 (cut to count, or price per request); one fixer, re-review, then Task 7.
