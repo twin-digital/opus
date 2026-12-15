@@ -5,3 +5,8 @@ T2-I1 | I | width and height changes of a stage give no change text | fixed | co
 T2-I2 | I | pick and blank changes of the pipeline give no change text | fixed | commit 85307f56e, re-reviewed
 T2-M1 | M | tmp file stays when the rename fails | deferred | follow-up in the minor log
 T2-M2 | M | fixer report lacks the failing assertion lines | deferred | follow-up in the minor log
+T3-I1 | I | history records a state while a restore hold is open | fixed | commit 9db691102, re-reviewed
+T3-M1 | M | run set on a restored stage is in no spec text | deferred | follow-up in the minor log
+T3-M2 | M | ensure and copyToProduct optional on Plan and host | deferred | follow-up, Tasks 4 and 5 make them required
+T3-M3 | M | hashesOf copied in restore.ts | deferred | follow-up in the minor log
+T3-M4 | M | collectGarbage settled check covers only pipelines with plan pictures | deferred | follow-up in the minor log
