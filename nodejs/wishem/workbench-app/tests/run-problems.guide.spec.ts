@@ -121,8 +121,8 @@ const reloadWith = async (page: Page, change: () => Promise<void>) => {
 
 const tab = (page: Page) => page.getByRole('tab', { name: /^Problems/ })
 const panel = (page: Page) => page.getByRole('tabpanel', { name: /^Problems/ })
-const rows = (page: Page) => panel(page).getByRole('table', { name: 'Problems' }).locator('tbody tr')
-const cells = (row: Locator) => row.getByRole('cell')
+const rows = (page: Page) => panel(page).getByRole('grid', { name: 'Problems' }).locator('tbody tr')
+const cells = (row: Locator) => row.getByRole('gridcell')
 const rowOf = (page: Page, text: string) => rows(page).filter({ hasText: text })
 
 const openProblems = async (page: Page) => {
