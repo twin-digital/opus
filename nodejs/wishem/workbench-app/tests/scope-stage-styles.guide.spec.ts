@@ -341,15 +341,22 @@ for (const [index, [name, source]] of SHOT_VIEWS.entries()) {
       if ((await control(page, 'Pause').count()) > 0) {
         await control(page, 'Pause').click()
       }
-      await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Paused', WITHIN)
-      await page.evaluate(async () => document.fonts.ready)
-      // The pointer would show a hover state.
-      await page.mouse.move(0, 0)
-      await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
-        // The free room of the stage: the frame height follows the picture.
-        mask: [stage(page).locator('xpath=..'), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
-        ...WITHIN,
-      })
+      const state = run(page).getByRole('status', { name: 'Run state' })
+      await expect(state).toHaveText('Paused', WITHIN)
+      try {
+        await page.evaluate(async () => document.fonts.ready)
+        // The pointer would show a hover state.
+        await page.mouse.move(0, 0)
+        await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
+          // The free room of the stage: the frame height follows the picture.
+          mask: [stage(page).locator('xpath=..'), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
+          ...WITHIN,
+        })
+      } finally {
+        // The later tests of the server start with a running product.
+        await control(page, 'Resume').click()
+        await expect(state).toHaveText('Running', WITHIN)
+      }
     })
   })
 }
