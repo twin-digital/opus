@@ -7,8 +7,9 @@
 //   - the role does not permit the model. A line `Owner-rule: <YYYY-MM-DD>` of the brief names an owner rule that permits it;
 //   - gate G1: the role is `final-review`, and the gate record of the change (`reports/<change>/gate.json`, which
 //     review-gate.mjs writes) is not `pass` for the head commit of its worktree;
-//   - gate G2: the role is `fixer`, the brief names a Critical or Important finding, and the change has no rulings file.
-//     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
+//   - gate G2: the role is `fixer`, `implementer`, or `plan-fix`, the brief names a Critical or Important finding, and the brief has no line
+//     `Ruling-report: <file name>` that names a rulings file of the change (`reports/<change>/<change>-<step>-rulings.txt`)
+//     that a ruling agent of the change wrote (the work events: a `ruling` dispatch before the file, its return not before it).
 // The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
 // file of the folder `briefs/` of the state folder that the prompt names.
 // The path rule: it refuses a write of a subagent (an input with `agent_id`) unless the real path of the file is in a linked
@@ -54,7 +55,7 @@ const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
 const TOOLS = ['Agent', 'Task']
 const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
-const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
+const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2', implementer: 'G2', 'plan-fix': 'G2' }
 const PROC = process.env.WISHEM_PROC_DIR ?? '/proc'
 
 const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
@@ -173,7 +174,6 @@ const FINDING_WORDS = [
   [/\bImportant findings?\b/, 'an Important finding'],
 ]
 const escape = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const cell = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
 
 /** Returns the prompt and the text of each file of the folder `briefs/` that the prompt names. */
 const briefText = (prompt) => {
@@ -182,7 +182,7 @@ const briefText = (prompt) => {
   return [prompt, ...files.map((file) => readFileSync(file, 'utf8'))].join('\n')
 }
 
-/** Gate G2. Returns the reason that a fixer dispatch is refused, or `null`. */
+/** Gate G2. Returns the reason that a dispatch of a fixer, an implementer, or a plan-fix agent is refused, or `null`. */
 const fixerFault = (call, input, gates) => {
   const brief = briefText(call.prompt)
   const findings = [
@@ -192,22 +192,11 @@ const fixerFault = (call, input, gates) => {
   if (findings.length === 0) return null
   const change = gates.changeNumber(call.description)
   if (change === undefined) return `gate G2 cannot decide: ${NO_CHANGE}`
-  if (gates.rulingsFiles(change).length > 0) return null
-  const reason = /^No-ruling:[ \t]*(\S.*?)[ \t]*$/m.exec(brief)?.[1]
-  if (reason === undefined)
-    return `gate G2: the brief names ${findings.join(', ')}, and #${change} has no rulings file (${join(gates.reportFolder(change), `${change}-<step>-rulings.txt`)}). Ask for a ruling (flow/rulings.md). When no finding needs a ruling, add the line \`No-ruling: <reason>\` to the brief.`
-  mkdirSync(CONTROL, { recursive: true })
-  const ids = findings.filter((name) => !name.includes(' '))
-  const row = [
-    new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-    change,
-    input.agent_id === undefined ? 'lead' : 'subagent',
-    (ids.length > 0 ? ids : findings).join(' '),
-    reason,
-  ]
-  const header = existsSync(gates.SKIPS_FILE) ? '' : `${gates.SKIPS_HEADER}\n`
-  appendFileSync(gates.SKIPS_FILE, `${header}${row.map(cell).join(',')}\n`)
-  return null
+  const id = /^Ruling-report:[ \t]*(\S+)[ \t]*$/m.exec(brief)?.[1]
+  if (id !== undefined && gates.rulingsFiles(change).includes(id)) return gates.rulingFileFault(change, id)
+  const why =
+    id === undefined ? 'gives no ruling report' : `gives the ruling report ${id}, which does not exist for #${change}`
+  return `gate G2: the brief names ${findings.join(', ')}, and ${why}. Ask for a ruling (flow/rulings.md). Add the line \`Ruling-report: <file name>\` of the report of the ruling agent (${join(gates.reportFolder(change), `${change}-<step>-rulings.txt`)}) to the brief.`
 }
 
 const HOOK_OPTIONS = [
@@ -336,7 +325,9 @@ const gateOf = (input) => {
   const role =
     Object.hasOwn(GATE_ROLES, call.subagent_type ?? '') ?
       call.subagent_type
-    : /^\s*Role:[ \t]*(final-review|fixer)\b/.exec(typeof call.prompt === 'string' ? call.prompt : '')?.[1]
+    : /^\s*Role:[ \t]*(final-review|fixer|implementer|plan-fix)\b/.exec(
+        typeof call.prompt === 'string' ? call.prompt : '',
+      )?.[1]
   return role === undefined ? null : GATE_ROLES[role]
 }
 

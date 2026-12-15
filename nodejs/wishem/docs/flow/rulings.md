@@ -9,7 +9,7 @@ The lead agent runs on sonnet. It dispatches, merges, and keeps the record. One 
 A ruling is a decision that needs judgement and that the rules of the flow do not give. These decisions are rulings:
 
 - **The scope of a plan.** To decompose an outline or to keep it as one change. To start a plan that depends on one interface of a change that is not fully planned. To drop, split, or move a requirement or a task.
-- **A finding of a review.** The disposition of each Critical or Important finding of a plan review or of a final review, when the review gives no correction, or the correction changes the design, a specification, or the scope. A finding that a sublead escalated. A finding that an author or a fixer disputes. The Minor findings that go into the final fix wave, when the 15-minute rule does not decide it.
+- **A finding of a review.** The disposition of each Critical or Important finding of a plan review, a task review, or a final review that a fixer, an implementer, or the agent `plan-fix` applies, also when the review gives the exact correction. A finding that a sublead escalated. A finding that an author or a fixer disputes. The Minor findings that go into the final fix wave, when the 15-minute rule does not decide it.
 - **A root cause.** The choice between two or more possible causes of a failure. The decision that a fix did not remove the cause. The decision to close or to keep an issue of the milestone `[WSH] CI Stability`.
 - **A question of the flow.** A rule that is not clear. Two rules that disagree. A step in a lighter form than the workflow gives. A change of a procedure of the flow.
 - **A design decision** that "When to ask the owner" gives to the lead agent, and the decision that a question goes to the owner.
@@ -17,7 +17,7 @@ A ruling is a decision that needs judgement and that the rules of the flow do no
 These are not rulings. The lead agent does them:
 
 - A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board (`board-sync.mjs` sets `In Progress` and `Done`), the lead sheet, a notice.
-- A rule that has one reading. A correction that the review gives in exact text and that changes no design, specification, or scope.
+- A rule that has one reading.
 - The answer of a script (`dispatch-check.mjs`, `review-gate.mjs`, `main-health.mjs`).
 
 When the lead agent is not sure that a decision is a ruling, it is a ruling.
@@ -27,26 +27,26 @@ When the lead agent is not sure that a decision is a ruling, it is a ruling.
 1. Collect the questions of one event (one review, one diagnosis, one escalation) in one brief. One ruling agent answers all of them. Do not start one agent for each question.
 2. Give the brief the line `Check: --delegation --total <n>`. The dispatch hook runs `dispatch-check.mjs` with it.
 3. Start one agent `ruling` (`subagent_type`; the agent holds the model opus) with the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
-4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The fixer dispatch that applies a ruling passes the gate G2 because the rulings file exists. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
+4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The fixer dispatch that applies a ruling passes the gate G2 when its brief has the line `Ruling-report: <file name>` with the file name of the rulings file. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
 
 ## The ruling gates
 
 Four gates refuse a dispatch, a merge, or a write that needs a ruling or a gate result. `node nodejs/wishem/docs/flow-scripts/control.mjs gates` prints each gate with its switch.
 
-| Gate | Where                                | It refuses                                                                                                                         |
-| ---- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| G1   | `review-gate.mjs`, the dispatch hook | The start of the agent `final-review` when the newest gate record of the change is not `pass` for the head commit of its worktree. |
-| G2   | The dispatch hook                    | The start of the agent `fixer` when the brief names a Critical or Important finding and the change has no rulings file.            |
-| G3   | `land.mjs`                           | The merge with an `--issue` of the milestone `[WSH] CI Stability` when the issue has no rulings file for the close.                |
-| G4   | The dispatch hook                    | A call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.                                     |
+| Gate | Where                                | It refuses                                                                                                                                                                                |
+| ---- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1   | `review-gate.mjs`, the dispatch hook | The start of the agent `final-review` when the newest gate record of the change is not `pass` for the head commit of its worktree.                                                        |
+| G2   | The dispatch hook                    | The start of the agent `fixer`, `implementer`, or `plan-fix` when the brief names a Critical or Important finding and the brief gives no id of a ruling report that a ruling agent wrote. |
+| G3   | `land.mjs`                           | The merge with an `--issue` of the milestone `[WSH] CI Stability` when the issue has no rulings file for the close.                                                                       |
+| G4   | The dispatch hook                    | A call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.                                                                                            |
 
 The exact conditions:
 
 - **The change of a dispatch.** For G1 and G2, the change is the first `#<number>` of the description of the `Agent` call, for example `#1556 final review` or `#897 T3 fixer`. The report folder of the change is `<state>/reports/<number>/`.
-- **A rulings file.** A rulings file of a change is a file `<number>-<step>-rulings.txt` in the report folder of the change that has a line that starts with `Ruling `. A file with a different name does not count. For G2, the rulings file of each step of the change counts.
+- **A rulings file.** A rulings file of a change is a file `<number>-<step>-rulings.txt` in the report folder of the change that has a line that starts with `Ruling `. A file with a different name does not count. For G2, the rulings file of each step of the change counts when the brief names it.
 - **G1.** `review-gate.mjs` writes the gate record `gate.json` to the report folder at each run. The hook refuses when the file does not exist, when its result is `fail`, or when its commit is not the head commit of the worktree that the record names. After a new commit, run `review-gate.mjs` again.
 - **G2: a finding.** The brief is the prompt of the call and each file of `<state>/briefs/` that the prompt names. The brief names a Critical or Important finding when it holds a finding ID with the severity letter `C` or `I` (`T3-C1`, `T3-I2`, `F-I1`, `I1`, `C-1`), or the words `Critical finding` or `Important finding`. The words `C4 model`, `C4 diagram`, and `C4 level` are not a finding. A brief with only Minor findings passes.
-- **G2: the line `No-ruling:`.** When no finding of the brief needs a ruling (see [What a ruling is](#what-a-ruling-is)), put the line `No-ruling: <reason>` in the brief, for example `No-ruling: the review gives the exact correction`. The hook then permits the dispatch and adds one row to `control/ruling-skips.csv`: the time, the change, `lead` or `subagent`, the finding IDs, and the reason. A line with no reason does not permit the dispatch. With a rulings file, the line adds no row. `control.mjs gates` gives the number of rows in the line of G2: `skips <total> (lead <n>, subagent <m>)`. The retrospective and the concierge count the rows.
+- **G2: the line `Ruling-report:`.** The id of a ruling report is the file name of the rulings file that a ruling agent wrote, for example `897-final-rulings.txt`. Put the line `Ruling-report: <file name>` in the brief. The hook permits the dispatch when the report folder of the change has that file, the file has a line that starts with `Ruling `, and the work events (`work/events-<UTC date>.jsonl`) show that a ruling agent of the change (a `dispatched` event with the role `ruling` and the issue of the change) was dispatched before the file was written and returned after it. A file that the lead agent copies after the ruling agent returned does not count. A rulings file of the change that the brief does not name does not count. A path, a file of another change, and a file that does not exist do not count. No line permits a dispatch with no ruling report. When the review gives the exact correction, the lead agent still asks for a ruling (see [What a ruling is](#what-a-ruling-is)). `control.mjs gates` still gives the rows of `control/ruling-skips.csv` that the hook wrote before.
 - **G3.** The rulings file for the close is `<issue>-close-rulings.txt` in the report folder of the issue. `land.mjs` reads the milestone of each issue of `--issue` before the merge, and prints `LAND <pr> NOT merged: gate G3: ...`. The step of the ruling brief for this decision is `close`.
 - **G4.** The gate applies to the lead agent and to each subagent of the lead session. It reads the real path of the file, so a link to the control folder does not go around it. The tools are `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`.
 - **A gate that cannot decide refuses.** Examples: the description names no change; the gate record does not parse; git gives no head commit; a brief file that the prompt names does not exist; GitHub does not give the milestone. The reason has the words `cannot decide`. Correct the cause. Do not go around the gate.
