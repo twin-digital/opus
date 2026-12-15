@@ -5,7 +5,7 @@ import { storeInputs, type ByteEntry, type FieldValue, type Id } from '@thrashpl
 import type { Input } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { attachPipelineHistory, type PipelineHistory, type PipelineHistoryFile } from './history.js'
-import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { FILE_TYPE, GENERATE_TYPE as GENERATE_STAGE_TYPE, PIPELINE_TYPE } from './ids.js'
 import type { PipelineSnapshot } from './snapshot.js'
 import {
   createTestHub,
@@ -397,6 +397,38 @@ describe('A list of the states gives back the byte index entries', () => {
       [],
     ])
     expect(started.ensured).toContain(picture('h2'))
+  })
+
+  it('names a change of the width of a Generate stage', async () => {
+    const items = [item(picture('h1'))]
+    const stages = [
+      ...oneStage('h1').slice(0, 1),
+      made(
+        stageComponent(
+          GENERATE_STAGE_TYPE,
+          second,
+          { name: 'Generate', width: 512, output: items, runs: items, run: 1 },
+          false,
+        ),
+      ),
+      made(pipelineComponent({ stages: [first, second], input: items, output: items, run: 1, pushed: picture('h1') })),
+    ]
+    const started = await start({ ship: { stages, bytes: picture('h1') } })
+    await change(started, set(second, GENERATE_STAGE_TYPE, 'width', 1024))
+
+    const states = await started.history.listStates(asset)
+
+    expect(states.map(({ changes }) => changes)).toEqual([['width of Generate'], []])
+  })
+
+  it('names a change of the pick or of the blank color of the pipeline', async () => {
+    const started = await plain('h1')
+    await change(started, set(result, PIPELINE_TYPE, 'blank', '#00ff00'))
+    await change(started, set(result, PIPELINE_TYPE, 'pick', picture('h1')))
+
+    const states = await started.history.listStates(asset)
+
+    expect(states.map(({ changes }) => changes)).toEqual([['pick of Result'], ['blank of Result'], []])
   })
 
   it('gives missing true for a hash with no bytes', async () => {

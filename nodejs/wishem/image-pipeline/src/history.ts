@@ -11,7 +11,7 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import { readPipeline, type PipelineState } from './read.js'
+import { componentsOf, readPipeline, type PipelineState } from './read.js'
 import type { HubReader } from './reconciler.js'
 import { snapshotOf, type PipelineSnapshot, type StageSnapshot } from './snapshot.js'
 import type { StageType } from './stage-types.js'
@@ -99,7 +99,12 @@ const isHistoryFile = (value: unknown): value is PipelineHistoryFile =>
 /**
  * The fields of a snapshot that a person did not set: the results of a run, and the fields that other text gives.
  */
-const NOT_A_CHANGE: readonly string[] = ['output', 'made', 'taken', 'problem', 'pushed', 'stages', 'width', 'height']
+const NOT_A_CHANGE: readonly string[] = ['output', 'made', 'taken', 'problem', 'pushed', 'stages']
+
+/**
+ * The size of the pipeline component shows as `Size changed`.
+ */
+const SIZE_OF_PIPELINE: readonly string[] = ['width', 'height']
 
 const textOf = (value: FieldValue | undefined): string => (typeof value === 'string' ? value : '')
 
@@ -143,10 +148,11 @@ const changesOf = (state: PipelineState, now: PipelineSnapshot, before: Pipeline
     name: string,
     newer: Readonly<Record<Id, FieldValue>>,
     older: Readonly<Record<Id, FieldValue>>,
+    leftOut: readonly string[] = NOT_A_CHANGE,
   ) => {
     const definition = state.workbench.definitions.find(({ id }) => id === type)
     const skipped = new Set(
-      definition === undefined ? [] : NOT_A_CHANGE.flatMap((field) => newPropMap(definition).props[field] ?? []),
+      definition === undefined ? [] : leftOut.flatMap((field) => newPropMap(definition).props[field] ?? []),
     )
     const nameField = definition === undefined ? undefined : newPropMap(definition).props.name
     for (const field of new Set([...Object.keys(newer), ...Object.keys(older)])) {
@@ -154,6 +160,16 @@ const changesOf = (state: PipelineState, now: PipelineSnapshot, before: Pipeline
         changes.push(`${labelOf(type, field)} of ${name}`)
       }
     }
+  }
+  const pipelineType = componentsOf(state.workbench).get(now.pipeline.component)?.type
+  if (pipelineType !== undefined) {
+    compare(
+      pipelineType,
+      nameOf({ component: now.pipeline.component, type: pipelineType, enabled: true, fields: now.pipeline.fields }),
+      now.pipeline.fields,
+      before.pipeline.fields,
+      [...NOT_A_CHANGE, ...SIZE_OF_PIPELINE],
+    )
   }
   for (const stage of now.stages) {
     const other = before.stages.find(({ component }) => component === stage.component)
