@@ -60,6 +60,7 @@ describe('the start script of the base workbench', () => {
       const store = link.ports['start-test'].read().store as Model
       expect(store.definitions.map((definition) => definition.label)).toEqual([
         'AppBar',
+        'Services',
         'Pipeline',
         'Generate',
         'Asset',

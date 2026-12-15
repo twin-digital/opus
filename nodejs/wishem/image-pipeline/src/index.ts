@@ -1,5 +1,13 @@
 export { builtInDefinitions, imageType } from './definitions.js'
-export { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE, RECONCILER_SOURCE } from './ids.js'
+export {
+  ASSET_TYPE,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  PIPELINE_TYPE,
+  RECONCILER_SOURCE,
+  SERVICES_FIELDS,
+  SERVICES_TYPE,
+} from './ids.js'
 export { stageTypesOf } from './stage-types.js'
 export type { StageType } from './stage-types.js'
 export { componentMark } from './mark.js'

@@ -169,14 +169,18 @@ const wait = (signal: TaskSignal): Promise<void> =>
  */
 export const send = async (
   { fetch, signal }: Service,
-  { base, key }: { base: string; key: string },
+  { base, key, target }: { base: string; key: string; target?: string },
   { endpoint, body }: Request,
   progress: () => void,
 ): Promise<Answer> => {
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
   progress()
   const first = await bodyOf(
-    await fetch(`${base}/${endpoint}`, { method: 'POST', headers, body: JSON.stringify(body) }),
+    await fetch(`${base}/${endpoint}`, {
+      method: 'POST',
+      headers: target === undefined ? headers : { ...headers, 'x-wishem-target': target },
+      body: JSON.stringify(body),
+    }),
   )
   const job = first.background_job_id
   if (typeof job !== 'string') {

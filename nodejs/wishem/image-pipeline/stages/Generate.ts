@@ -1,4 +1,4 @@
-import { stage, type PictureNotes, type StagePicture } from '@thrashplay/wishem-scripts'
+import { stage, type PictureNotes, type StageContext, type StagePicture } from '@thrashplay/wishem-scripts'
 import { pictureOf, requestOf, send, sizeOf, type Service } from './generate-requests.ts'
 
 interface Settings {
@@ -12,6 +12,9 @@ interface Settings {
 }
 
 const SERVICE = 'https://api.pixellab.ai/v2'
+// The IDs of the types Pipeline and Services of Wishem.
+const PIPELINE_TYPE = 'ct_6f6f96f8-e2a6-4397-812a-cabab2c244ae'
+const SERVICES_TYPE = 'ct_43f2b68c-45f5-4951-9028-de96c885e98e'
 const TIME_LIMIT = 900
 // The limit of the runner starts before this handler starts.
 const TIME_LIMIT_MARGIN = 10
@@ -93,6 +96,36 @@ const wantedOf = async (
 }
 
 /**
+ * `image` of the first enabled component of the type Services, or no value.
+ */
+const imageServiceOf = ({ entitiesWith }: Pick<StageContext, 'entitiesWith'>): string | undefined => {
+  for (const entity of entitiesWith(SERVICES_TYPE)) {
+    const found =
+      entity.enabled ? entity.components.find((c) => c.enabled && c.componentType === SERVICES_TYPE) : undefined
+    if (found !== undefined) {
+      const { image } = found.props ?? {}
+      return typeof image === 'string' ? image : undefined
+    }
+  }
+  return undefined
+}
+
+/**
+ * The `target` of the first pipeline whose `stages` hold this stage, or no value.
+ */
+const targetOf = ({ entitiesWith, self }: Pick<StageContext, 'entitiesWith' | 'self'>): string | undefined => {
+  for (const entity of entitiesWith(PIPELINE_TYPE)) {
+    for (const { componentType, props } of entity.components) {
+      const { stages, target } = props ?? {}
+      if (componentType === PIPELINE_TYPE && Array.isArray(stages) && stages.includes(self.component)) {
+        return typeof target === 'string' ? target : undefined
+      }
+    }
+  }
+  return undefined
+}
+
+/**
  * The stage type Generate: it asks the image service for pictures until it has `count` of them. A run that cannot get
  * all of them keeps the pictures that it has, and gives the problem.
  */
@@ -103,7 +136,11 @@ export default stage<Settings, Record<string, never>, 'pixellab'>(
     // A call, so that the type check does not keep the value of an earlier read.
     const aborted = () => signal.aborted
     const { count, request, notes } = await wantedOf(settings, values, runs, context)
-    const service = { base: settings.service ?? SERVICE, key: context.secrets.pixellab }
+    const service = {
+      base: settings.service ?? imageServiceOf(context) ?? SERVICE,
+      key: context.secrets.pixellab,
+      target: targetOf(context),
+    }
     const seconds = () => Math.floor((Date.now() - started) / 1000)
     const stopText = () =>
       seconds() < TIME_LIMIT - TIME_LIMIT_MARGIN ?

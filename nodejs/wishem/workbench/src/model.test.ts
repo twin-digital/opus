@@ -16,6 +16,7 @@ describe('the base workbench model', () => {
     expect(result.warnings).toEqual([])
     expect(result.model.definitions.map((definition) => definition.label)).toEqual([
       'AppBar',
+      'Services',
       'Pipeline',
       'Generate',
       'Asset',

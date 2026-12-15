@@ -4303,6 +4303,9 @@ importers:
       '@thrashplay/wishem-lint-rules':
         specifier: workspace:*
         version: link:../lint-rules
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config

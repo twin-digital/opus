@@ -17,8 +17,8 @@ Read: design.md D2, D5; spec `wishem/image-pipeline/generate-stage` requirement 
 Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/workbench/model/definitions/` (new file), `nodejs/wishem/image-pipeline/stages/Generate.ts`, `nodejs/wishem/image-pipeline/stages/generate-requests.ts`, `nodejs/wishem/image-pipeline/src/generate.test.ts`, `nodejs/wishem/image-pipeline/README.md`, `nodejs/wishem/image-pipeline/stages/Services.ts` (new), `nodejs/wishem/image-pipeline/stages/Services.script.json` (new)
 Interfaces: produces `SERVICES_TYPE`, `SERVICES_FIELDS`, the type `Services`, and the header `x-wishem-target`
 
-- [ ] 2.1 Write the tests of "The service of the project", "A setting wins", "The target of the request", and a stage in no pipeline; show the failing run
-- [ ] 2.2 Add the type `Services` and its definition file; implement the service order and the header (D2, D5); verify the tests pass; name `Services` and the header in the README; add the script `Services` with no handler and the prop `image`, with no key `stage`; a test with the real loaded set of `stages/` and `runTask` shows that `Generate` reads `image` of `Services` and `stages` and `target` of `Pipeline`
+- [x] 2.1 Write the tests of "The service of the project", "A setting wins", "The target of the request", and a stage in no pipeline; show the failing run
+- [x] 2.2 Add the type `Services` and its definition file; implement the service order and the header (D2, D5); verify the tests pass; name `Services` and the header in the README; add the script `Services` with no handler and the prop `image`, with no key `stage`; a test with the real loaded set of `stages/` and `runTask` shows that `Generate` reads `image` of `Services` and `stages` and `target` of `Pipeline`
 
 ## Task 3: The package and init
 

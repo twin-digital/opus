@@ -14,6 +14,8 @@ import {
   GENERATE_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
+  SERVICES_FIELDS,
+  SERVICES_TYPE,
 } from './ids.js'
 import { STANDARD_FIELDS, type StandardName } from './stage-types.js'
 
@@ -74,6 +76,11 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
       { id: PIPELINE_FIELDS.pushed, label: 'pushed', type: 'string' },
       { id: PIPELINE_FIELDS.hold, label: 'hold', type: 'boolean' },
     ],
+  },
+  {
+    id: SERVICES_TYPE,
+    label: 'Services',
+    fields: [{ id: SERVICES_FIELDS.image, label: 'image', type: 'string' }],
   },
 ]
 

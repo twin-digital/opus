@@ -7,7 +7,7 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
-import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE, SERVICES_TYPE } from './ids.js'
 import { loadGeneratePrice, readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 
@@ -99,12 +99,13 @@ beforeAll(async () => {
 })
 
 describe('the folder of the types of Wishem', () => {
-  it('gives the scripts Asset, File, Generate, and Pipeline with the fields of their definitions', () => {
+  it('gives the scripts Asset, File, Generate, Pipeline, and Services with the fields of their definitions', () => {
     expect(scripts.map(({ name, componentType }) => [name, componentType])).toEqual([
       ['Asset', ASSET_TYPE],
       ['File', FILE_TYPE],
       ['Generate', GENERATE_TYPE],
       ['Pipeline', PIPELINE_TYPE],
+      ['Services', SERVICES_TYPE],
     ])
     for (const script of scripts) {
       const definition = builtInDefinitions.find((each) => each.id === script.componentType)
@@ -113,7 +114,8 @@ describe('the folder of the types of Wishem', () => {
     expect(scriptNamed('Asset').stage).toEqual({ references: ['asset'] })
     expect(scriptNamed('File').stage).toEqual({})
     expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed', 'hold'] })
-    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined, ['pixellab'], undefined])
+    expect(scriptNamed('Services').stage).toBeUndefined()
+    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined, ['pixellab'], undefined, undefined])
   })
 })
 
@@ -144,6 +146,8 @@ describe('the loader and a reader of the stages folder', () => {
       'Generate.ts',
       'Pipeline.script.json',
       'Pipeline.ts',
+      'Services.script.json',
+      'Services.ts',
       'generate-price.ts',
       'generate-requests.ts',
       'result-picture.ts',

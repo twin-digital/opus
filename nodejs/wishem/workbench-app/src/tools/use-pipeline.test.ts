@@ -6,6 +6,7 @@ import {
   FILE_TYPE,
   GENERATE_TYPE,
   PIPELINE_TYPE,
+  SERVICES_TYPE,
   stageTypesOf,
 } from '@thrashplay/wishem-image-pipeline'
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
@@ -92,14 +93,16 @@ describe('the hooks of the pipeline', () => {
       ['File', true],
       ['Generate', true],
       ['Pipeline', true],
+      ['Services', true],
       ['Flip', false],
     ])
-    expect(types.slice(0, 4)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
+    expect(types.slice(0, 5)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
     expect(types.map(({ componentType }) => componentType)).toEqual([
       ASSET_TYPE,
       FILE_TYPE,
       GENERATE_TYPE,
       PIPELINE_TYPE,
+      SERVICES_TYPE,
       FLIP_TYPE,
     ])
   })
@@ -108,7 +111,7 @@ describe('the hooks of the pipeline', () => {
     const copy = JSON.stringify({ componentType: FILE_TYPE, props: {}, stage: {} })
     const port = fakeStagePort({ ...parts, code: { 'scripts/Copy.script.json': copy, 'scripts/Copy.ts': '' } })
     const types = drawHook(port, useStageTypes).last()
-    expect(types.map(({ label }) => label)).toEqual(['Asset', 'File', 'Generate', 'Pipeline'])
+    expect(types.map(({ label }) => label)).toEqual(['Asset', 'File', 'Generate', 'Pipeline', 'Services'])
   })
 
   it('gives no stage type with no port', () => {
