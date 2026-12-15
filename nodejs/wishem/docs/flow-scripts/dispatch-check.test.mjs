@@ -6,8 +6,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fresh, mainRepo, run as runScript } from './control-fixture.mjs'
-import { CAPS, argvFaults, dispatch, fileStore } from './dispatch-check.mjs'
+import { CAPS, argvFaults, dispatch as dispatchStamped, fileStore } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
 
 const HEADER =
@@ -41,9 +42,18 @@ const make = (over = {}) => {
     currentSession: () => undefined,
     shadowLog: true,
     mismatchLog: (text) => mismatches.push(text),
+    scriptCommit: () => 'abc123456',
+    limitsPath: () => join(STATE_DIR, 'control', 'limits.json'),
     ...over,
   }
   return { deps, calls, mismatches }
+}
+const STAMP = ` [script abc123456, limits ${join(STATE_DIR, 'control', 'limits.json')}]`
+// The stamp of the script has its own tests: each other test reads the answer with no stamp.
+const bare = (text) => text.replace(/ \[script [^\]]*\]/, '')
+const dispatch = (...args) => {
+  const result = dispatchStamped(...args)
+  return { ...result, output: bare(result.output) }
 }
 const who = [
   '--role',
@@ -64,7 +74,8 @@ const run = (args = base, over) => {
   const named = args.includes('--role') ? args : [...args, ...who]
   const numbered =
     named.includes('--issue-number') || named.includes('fable-slot') ? named : [...named, '--issue-number', '51']
-  return { ...dispatch(numbered, deps), calls, mismatches }
+  const result = dispatch(numbered, deps)
+  return { ...result, calls, mismatches }
 }
 
 test('says yes when each check passes', () => {
@@ -990,12 +1001,12 @@ test('a limits.json with a fault refuses the dispatch', () => {
 test('the command reads control/limits.json of the state folder', () => {
   const dir = fresh()
   const args = ['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus']
-  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH yes')
+  assert.equal(bare(runScript(dir, 'dispatch-check.mjs', args).out), 'DISPATCH yes')
   writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ caps: { total: 1 } }))
-  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH no: total 1 (cap 1)')
+  assert.equal(bare(runScript(dir, 'dispatch-check.mjs', args).out), 'DISPATCH no: total 1 (cap 1)')
   writeFileSync(join(dir, 'control/limits.json'), '{')
   assert.match(
-    runScript(dir, 'dispatch-check.mjs', args).out,
+    bare(runScript(dir, 'dispatch-check.mjs', args).out),
     /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
   )
 })
@@ -1038,7 +1049,7 @@ test('the default wiring adds the sheet row and writes the hand-off file in the 
   const state = stateWithLog()
   try {
     const result = spawnCheck(state, '--issue', '51', '--row', 'a1 | run')
-    assert.deepEqual([result.status, result.stdout.trim()], [0, 'DISPATCH yes'])
+    assert.deepEqual([result.status, bare(result.stdout.trim())], [0, 'DISPATCH yes'])
     assert.match(readFileSync(join(state, 'lead.md'), 'utf8'), /\| a1 \| run \[final-review opus\] \|/)
     const written = JSON.parse(readFileSync(join(state, 'work/next/51-final-review.json'), 'utf8'))
     assert.equal(written.next, 'a1 | run [final-review opus]')
@@ -1488,7 +1499,7 @@ test('a copy of the command outside a repository reads the repository of --repo 
       const role = ['--role', 'implementer', '--model', 'sonnet', '--stability', '--issue-number', '51']
       const args = [join(copy, 'dispatch-check.mjs'), ...base, ...role, ...extra]
       const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10_000, env })
-      const [first, head, ...commits] = result.stdout.trim().split('\n')
+      const [first, head, ...commits] = bare(result.stdout.trim()).split('\n')
       assert.equal(
         first,
         `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
@@ -1500,6 +1511,53 @@ test('a copy of the command outside a repository reads the repository of --repo 
         ['feat: body', 'fix: the thing (#51)'],
       )
     }
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+const raw = (over) => dispatchStamped([...base, ...who], make(over).deps)
+
+test('each answer ends its first line with the commit of the script and the path of limits.json', () => {
+  assert.equal(raw().output, `DISPATCH yes${STAMP}`)
+  const refused = raw({ freeBytes: () => 0, issueOnMain: () => ({ plans: [], commits: ['abc fix (#51)'] }) })
+  const [first, ...rest] = refused.output.split('\n')
+  assert.match(first, /^DISPATCH no: less than 10 GB free/)
+  assert.ok(first.endsWith(STAMP), first)
+  assert.equal(rest.at(-1), '  abc fix (#51)')
+  assert.ok(
+    raw({ limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: ['bad'] }) }).output.endsWith(STAMP),
+  )
+})
+
+test('the command prints the commit of its copy, else of its checkout, and the limits.json of the state folder', () => {
+  const state = mkdtempSync(join(tmpdir(), 'dispatch-stamp-'))
+  try {
+    const copy = join(state, 'copy')
+    cpSync(import.meta.dirname, copy, { recursive: true, filter: (source) => !source.endsWith('commit.txt') })
+    mkdirSync(join(state, 'bin'))
+    writeFileSync(join(state, 'bin/gh'), `#!/bin/sh\necho '{"labels":[],"milestone":1}'\n`, { mode: 0o755 })
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+    env.WISHEM_STATE_DIR = state
+    env.PATH = `${join(state, 'bin')}:${env.PATH}`
+    const args = ['--role', 'ruling', '--model', 'opus', '--delegation', '--total', '0']
+    const first = (folder) =>
+      spawnSync(process.execPath, [join(folder, 'dispatch-check.mjs'), ...args], {
+        cwd: state,
+        encoding: 'utf8',
+        timeout: 10_000,
+        env,
+      }).stdout.trim()
+    const limits = join(state, 'control', 'limits.json')
+    assert.equal(first(copy), `DISPATCH yes [script unknown, limits ${limits}]`)
+    writeFileSync(join(copy, 'commit.txt'), 'fedcba987\n')
+    assert.equal(first(copy), `DISPATCH yes [script fedcba987, limits ${limits}]`)
+    const head = spawnSync('git', ['-C', import.meta.dirname, 'rev-parse', '--short=9', 'HEAD'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env,
+    }).stdout.trim()
+    assert.equal(first(import.meta.dirname), `DISPATCH yes [script ${head}, limits ${limits}]`)
   } finally {
     rmSync(state, { recursive: true, force: true })
   }

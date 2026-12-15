@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -104,6 +105,7 @@ test('first run: the link, the files of the new folder, one output line', T, () 
   assert.equal(output, `refresh-flow-main: flow-main -> ${name} (removed 0)`)
   assert.equal(readFileSync(join(state, 'flow-main', AGENTS, 'lead.md'), 'utf8'), 'v1\n')
   assert.ok(existsSync(join(state, 'flow-main', SCRIPTS, 'agents.mjs')))
+  assert.equal(readFileSync(join(state, 'flow-main', SCRIPTS, 'commit.txt'), 'utf8'), `${head()}\n`)
   assert.equal(existsSync(join(state, 'flow-main', 'other.txt')), false)
   assert.deepEqual(readdirSync(state).sort(), ['control', 'flow-main', name, 'flow-repo.txt'])
 })
@@ -349,4 +351,49 @@ if (isMain(import.meta.url)) console.log(process.pid, readdirSync(${JSON.stringi
   const [pid, held] = result.stdout.trim().split(' ')
   assert.equal(held, pid)
   assert.deepEqual(readdirSync(join(folder, '.held')), [])
+})
+
+const DOCS = join(here, '..')
+
+/**
+ * Returns the documents of `nodejs/wishem/docs` that a flow script or a flow document names. A script can name a
+ * document by its file name only, so the folders `flow` and `flow-scripts` are searched too.
+ */
+const namedDocuments = () => {
+  const sources = [
+    ...readdirSync(here)
+      .filter((n) => n.endsWith('.mjs') && !n.endsWith('.test.mjs'))
+      .map((n) => join(here, n)),
+    ...readdirSync(join(DOCS, 'flow'))
+      .filter((n) => n.endsWith('.md'))
+      .map((n) => join(DOCS, 'flow', n)),
+    join(DOCS, 'autonomous-flow.md'),
+  ]
+  const found = new Set()
+  for (const file of sources) {
+    for (const [token] of readFileSync(file, 'utf8').matchAll(/[\w./-]+\.md\b/g)) {
+      const name = token.replace(/^(\.\/)?(nodejs\/wishem\/)?(docs\/)?/, '')
+      for (const rel of [name, `flow/${name}`, `flow-scripts/${name}`]) {
+        if (!rel.startsWith('.') && !rel.startsWith('/') && existsSync(join(DOCS, rel))) found.add(join(rel))
+      }
+    }
+  }
+  return [...found].sort()
+}
+
+test('the copy has each document that a flow script or a flow document names', T, () => {
+  cpSync(DOCS, join(clone, 'nodejs/wishem/docs'), {
+    recursive: true,
+    // The fixture keeps its own stub scripts.
+    filter: (source) => source === here || !source.startsWith(`${here}/`) || source.endsWith('.md'),
+  })
+  commit(clone, {}, 'real documents')
+  const { output, code } = refreshFlowMain({ stateDir: state, cwd: clone })
+  assert.equal(code, 0, output)
+  const named = namedDocuments()
+  for (const rel of ['autonomous-flow.md', 'flow/ci-flakes.md', 'flow/retrospective.md', 'briefs/facts-retro.md']) {
+    assert.ok(named.includes(rel), `the search does not find ${rel}`)
+  }
+  const missing = named.filter((rel) => !existsSync(join(state, 'flow-main', 'nodejs/wishem/docs', rel)))
+  assert.deepEqual(missing, [])
 })

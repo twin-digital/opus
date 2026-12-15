@@ -57,6 +57,10 @@ export interface ScriptHostOptions {
    */
   holdStart?: Promise<void>
   /**
+   * For tests: the `killAfterMs` of the bridge of each script process.
+   */
+  closeKillMs?: number
+  /**
    * The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash.
    */
   byteIndex?: string
@@ -321,7 +325,12 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
     })
     const versions = sideVersions(options.folder)
-    const bridge = startBridge<HostRequest, HostReply>({ modulePath: PROCESS_FILE, execArgv, env })
+    const bridge = startBridge<HostRequest, HostReply>({
+      modulePath: PROCESS_FILE,
+      execArgv,
+      env,
+      ...(options.closeKillMs === undefined ? {} : { killAfterMs: options.closeKillMs }),
+    })
     bridges.add(bridge)
     if (readPaths?.warning !== undefined) {
       onWarning(readPaths.warning)

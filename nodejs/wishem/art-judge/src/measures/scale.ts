@@ -1,4 +1,3 @@
-import { rgbToHex } from '../colour.js'
 import type { Image } from '../png.js'
 
 const MAX_BLOCK = 8
@@ -23,14 +22,18 @@ const constantBlocks = ({ width, height, data }: Image, k: number): boolean => {
   return true
 }
 
-const opaqueColours = ({ data }: Image): number => {
-  const seen = new Set<string>()
+const hasTwoOpaqueColours = ({ data }: Image): boolean => {
+  let first: number | undefined
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] === 255) {
-      seen.add(rgbToHex([data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0]))
+      const colour = ((data[i] ?? 0) << 16) | ((data[i + 1] ?? 0) << 8) | (data[i + 2] ?? 0)
+      first ??= colour
+      if (colour !== first) {
+        return true
+      }
     }
   }
-  return seen.size
+  return false
 }
 
 /**
@@ -38,7 +41,7 @@ const opaqueColours = ({ data }: Image): number => {
  * A block size above `pixelScale` needs 2 opaque colours and 4 blocks on each side.
  */
 export const scaleOf = (image: Image, pixelScale: number): number => {
-  const rich = opaqueColours(image) >= 2
+  const rich = hasTwoOpaqueColours(image)
   for (let k = MAX_BLOCK; k > 1; k--) {
     if (image.width % k !== 0 || image.height % k !== 0) {
       continue
