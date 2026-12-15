@@ -1330,7 +1330,7 @@ describe('EntityInspector', () => {
     it('shows the pixel view directly after the header and before the check box Asset enabled', () => {
       draw({ entity: assetEntity, asset })
       const view = pixelView()
-      const header = container.querySelector('dl')?.parentElement
+      const header = container.querySelector('dl')?.parentElement?.parentElement
       expect(view).not.toBeNull()
       expect(header?.nextElementSibling).toBe(view)
       expect((view as Element).compareDocumentPosition(box('Asset enabled') as Node)).toBe(
