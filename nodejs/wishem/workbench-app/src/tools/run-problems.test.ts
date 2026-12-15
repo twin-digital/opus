@@ -268,6 +268,9 @@ describe('withoutPaths', () => {
     ['no path here', 'no path here'],
     ['a relative a/b.txt stays', 'a relative a/b.txt stays'],
     ['a / b', 'a / b'],
+    ['path=/home/x/y', 'path=y'],
+    ['[/home/x/y.txt]', '[y.txt]'],
+    ['a,/home/x/y.txt', 'a,y.txt'],
   ])('changes %j to %j', (text, expected) => {
     expect(withoutPaths(text)).toBe(expected)
   })

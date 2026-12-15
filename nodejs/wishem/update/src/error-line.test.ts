@@ -19,6 +19,11 @@ describe('errorLine', () => {
     expect(errorLine(withStack(stack), 'Bomb.ts')).toBe(7)
   })
 
+  it('ignores a position in the message before the first frame', () => {
+    const stack = 'Error: x /Bomb.ts?load=1:55:1\n    at f (file:///a/Bomb.ts?load=1:7:3)'
+    expect(errorLine(withStack(stack), 'Bomb.ts')).toBe(7)
+  })
+
   it('gives the line of a frame with no function name', () => {
     expect(errorLine(withStack('Error\n    at file:///a/b/Bomb.ts?load=12:3:1'), 'Bomb.ts')).toBe(3)
   })

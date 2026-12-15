@@ -17,7 +17,11 @@ export const errorLine = (error: unknown, file: string): number | undefined => {
   if (typeof stack !== 'string') {
     return undefined
   }
-  const match = new RegExp(`/${escape(file)}\\?load=\\d+:(\\d+):\\d+`).exec(stack)
+  const at = stack.search(/^\s*at /mu)
+  if (at < 0) {
+    return undefined
+  }
+  const match = new RegExp(`/${escape(file)}\\?load=\\d+:(\\d+):\\d+`).exec(stack.slice(at))
   const line = match === null ? 0 : Number(match[1])
   return Number.isSafeInteger(line) && line >= 1 ? line : undefined
 }

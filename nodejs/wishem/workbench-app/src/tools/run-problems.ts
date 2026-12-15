@@ -18,7 +18,7 @@ const lastName = (path: string): string => {
 
 const withoutUrls = (text: string): string => text.replace(/file:\/\/(?=\/)/gu, '').replace(/\?load=\d+/gu, '')
 
-const ABSOLUTE = /(^|[\s"'`(])((?:\/|[A-Za-z]:[\\/])[^\s"'`),;]*)/gu
+const ABSOLUTE = /(^|[\s"'`(=[,])((?:\/|[A-Za-z]:[\\/])[^\s"'`),;\]]*)/gu
 const ANY_PATH = /(^|[\s"'`(])([^\s"'`),;]*[\\/][^\s"'`),;]*)/gu
 
 /**
