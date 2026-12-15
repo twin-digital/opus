@@ -10,15 +10,18 @@ const TIMEOUT = 60_000
 const UI = '@thrashplay/wishem-ui'
 
 describe('the views of the stage types of Wishem', () => {
-  it(
-    'pass the check of a project view: File',
-    async () => {
+  it.each([
+    ['Asset', 'asset'],
+    ['File', 'file'],
+  ])(
+    'pass the check of a project view: %s',
+    async (name, prop) => {
       const folder = join(stagesFolder, 'views')
       const result = await checkViewOnDisk({
         kind: 'view',
-        name: 'File',
-        code: await readFile(join(folder, 'File.tsx'), 'utf8'),
-        sidecar: await readFile(join(folder, 'File.view.json'), 'utf8'),
+        name,
+        code: await readFile(join(folder, `${name}.tsx`), 'utf8'),
+        sidecar: await readFile(join(folder, `${name}.view.json`), 'utf8'),
         definitions: builtInDefinitions,
         folder,
         root: folder,
@@ -26,7 +29,7 @@ describe('the views of the stage types of Wishem', () => {
         viewPackages: { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`)) },
       })
       expect(result.problems).toEqual([])
-      expect(result.types).toContain('file')
+      expect(result.types).toContain(prop)
     },
     TIMEOUT,
   )

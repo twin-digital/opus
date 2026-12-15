@@ -154,7 +154,7 @@ export interface AskedRun {
    */
   stage: string
   file: string
-  price: number | null
+  price: number | 'unknown' | null
   /**
    * The source hash of the component.
    */

@@ -11,6 +11,8 @@ import {
 import {
   actions,
   componentMark,
+  GENERATE_TYPE,
+  projectCost,
   readPipeline as pipelineView,
   runPlan,
   type NewId,
@@ -22,6 +24,7 @@ import {
   type StageType,
 } from '@thrashplay/wishem-image-pipeline'
 import { imageOf } from '@thrashplay/wishem-image-pipeline/actions'
+import { loadGeneratePrice } from '@thrashplay/wishem-image-pipeline/node'
 import type { StagePicture } from '@thrashplay/wishem-scripts'
 import { agentInputs } from '../wishes/wish-list.js'
 import { NOT_RUNNING, SESSION_CLOSED, problemLine } from './change.js'
@@ -34,6 +37,7 @@ import type {
   ReadPipelineArgs,
   RunStageArgs,
   SelectOutputArgs,
+  SetReferencesArgs,
   SetResultArgs,
   SetStageArgs,
   StageArgs,
@@ -60,6 +64,8 @@ const READ_LIMIT_S = 60
 const UPDATE_ID = 'update'
 
 const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct', field: 'fld' } as const
+
+const generatePrice = await loadGeneratePrice()
 
 const newPipelineId: NewId = (kind) => newId(PREFIXES[kind])
 
@@ -109,6 +115,7 @@ const describePipeline = (context: ToolContext, view: PipelineView) => {
     stages: view.stages.map((stage) => ({
       ...described(stage),
       settings: Object.fromEntries(stage.settings.map(({ name, value }) => [name, value ?? null])),
+      references: stage.references.map(({ setting, items }) => ({ setting, items: pictures(items) })),
     })),
   }
 }
@@ -133,17 +140,21 @@ const listPipelines = (state: PipelineState): ToolResult => {
         },
         stages: view?.stages.length ?? 0,
         settled: view?.settled ?? false,
+        cost: view?.cost ?? 0,
       },
     ]
   })
-  const lines = assets.map(({ asset, file, size, stages, settled }) => {
+  const total = projectCost(state)
+  const money = (value: number) => `$${value.toFixed(2)}`
+  const lines = assets.map(({ asset, file, size, stages, settled, cost }) => {
     const pixels = 'width' in size && 'height' in size ? `${String(size.width)}x${String(size.height)}` : 'no size'
-    return `${asset} ${file ?? 'no file'} ${pixels} stages: ${String(stages)} settled: ${String(settled)}`
+    return `${asset} ${file ?? 'no file'} ${pixels} stages: ${String(stages)} settled: ${String(settled)} cost: ${money(cost)}`
   })
+  const listed = lines.length === 0 ? ['The product has no image asset.'] : lines
   return {
     ok: true,
-    value: { assets },
-    text: lines.length === 0 ? 'The product has no image asset.' : lines.join('\n'),
+    value: { assets, total },
+    text: [...listed, `Total cost: ${money(total)}`].join('\n'),
   }
 }
 
@@ -265,15 +276,53 @@ const ARGUMENTS: readonly (readonly [RegExp, string])[] = [
  */
 type Fallback = string | ((problem: string) => string)
 
-const namedProblem = (problem: string, fallback: Fallback): ToolResult => {
+/**
+ * The argument of a problem that a tool knows better than the rules of `ARGUMENTS`, or no value.
+ */
+type Own = (problem: string) => string | undefined
+
+const namedProblem = (problem: string, fallback: Fallback, own?: Own): ToolResult => {
   if (problem === NOT_RUNNING || problem === SESSION_CLOSED) {
     return { ok: false, text: problem }
   }
   const argument =
+    own?.(problem) ??
     ARGUMENTS.find(([pattern]) => pattern.test(problem))?.[1] ??
     (typeof fallback === 'string' ? fallback : fallback(problem))
   return { ok: false, text: `${argument}: ${problem}` }
 }
+
+/**
+ * The argument of a problem of `setReferences`, when it is not the argument that the rules of `ARGUMENTS` give. A
+ * problem of one reference is the first one that the list up to that reference gives.
+ */
+const referenceArgument = (state: PipelineState, args: SetReferencesArgs, problem: string): string | undefined => {
+  const plan = (references: SetReferencesArgs['references']) =>
+    actions.setReferences(state, { ...args, references }, newPipelineId)
+  const problemOf = (made: Plan) => (made.ok ? undefined : made.problem)
+  if (problemOf(plan([])) === problem) {
+    if (!problem.includes(' has no reference setting')) {
+      return undefined
+    }
+    return args.setting === undefined ? 'stage' : 'setting'
+  }
+  const index = args.references.findIndex((_, at) => problemOf(plan(args.references.slice(0, at + 1))) === problem)
+  if (index === -1) {
+    return 'references'
+  }
+  const field = REFERENCE_FIELDS.find(([pattern]) => pattern.test(problem))?.[1]
+  return `references.${String(index)}${field === undefined ? '' : `.${field}`}`
+}
+
+/**
+ * The field of a reference that a problem of one reference is about.
+ */
+const REFERENCE_FIELDS: readonly (readonly [RegExp, string])[] = [
+  [/^The name /, 'name'],
+  [/ has no stage "| has a stage and no asset\./, 'stage'],
+  [/^No stage of the pipeline has the picture /, 'picture'],
+  [/^The reference to |^An asset cannot refer | is not an image asset\.| has no pipeline\./, 'asset'],
+]
 
 type Applied = { ok: true; seq: number; made: Readonly<Record<string, Id>> } | { ok: false; result: ToolResult }
 
@@ -285,6 +334,7 @@ const apply = async (
   tool: string,
   fallback: Fallback,
   plan: (state: PipelineState) => Plan,
+  own?: (state: PipelineState, problem: string) => string | undefined,
 ): Promise<Applied> => {
   await context.holdBeforeSubmit?.(tool)
   if (!context.isOpen()) {
@@ -298,7 +348,10 @@ const apply = async (
   const outcome = await runPlan(made, hostOf(context))
   return outcome.ok && made.ok ?
       { ok: true, seq: outcome.seq, made: made.made }
-    : { ok: false, result: namedProblem(outcome.ok ? '' : outcome.problem, fallback) }
+    : {
+        ok: false,
+        result: namedProblem(outcome.ok ? '' : outcome.problem, fallback, (problem) => own?.(state, problem)),
+      }
 }
 
 const change = async (
@@ -403,6 +456,17 @@ export const stopStage: Tool<StopStageArgs> = (context, { asset, stage }) =>
     actions.stopStage(state, { asset, ...(stage === undefined ? {} : { stage }) }),
   )
 
+export const setReferences: Tool<SetReferencesArgs> = async (context, args) => {
+  const applied = await apply(
+    context,
+    'setReferences',
+    'references',
+    (state) => actions.setReferences(state, args, newPipelineId),
+    (state, problem) => referenceArgument(state, args, problem),
+  )
+  return applied.ok ? { ok: true, value: { ok: true, seq: applied.seq } } : applied.result
+}
+
 export const selectOutput: Tool<SelectOutputArgs> = (context, args) =>
   change(context, 'selectOutput', 'pictures', (state) => actions.selectOutput(state, args, newPipelineId))
 
@@ -438,11 +502,23 @@ const pendingRun = (seq: number): ToolResult => ({
 })
 
 /**
+ * The price of the question: the estimate of `Generate` in whole cents, at least one, or else `cost` of the sidecar.
+ */
+const priceOf = (stage: StageView, values: RunStageArgs['values']): AskedRun['price'] => {
+  if (stage.type !== GENERATE_TYPE) {
+    return stage.price ?? null
+  }
+  const settings = Object.fromEntries(stage.settings.map(({ name, value }) => [name, value]))
+  const estimate = generatePrice(settings, typeof values?.refine === 'string')
+  return estimate === undefined ? 'unknown' : Math.max(1, Math.round(estimate * 100)) / 100
+}
+
+/**
  * The component that a call of `runStage` runs. `paid` is set when its stage type costs money.
  */
 interface RunTarget {
   component: Id
-  paid?: { stage: string; file: string; price: number | null }
+  paid?: { stage: string; file: string; price: AskedRun['price'] }
 }
 
 const planRun = (state: PipelineState, { asset, stage, values }: RunStageArgs): Plan =>
@@ -469,7 +545,7 @@ const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolRes
     return { component }
   }
   const file = (state.files as Partial<AssetFilesPart>)[args.asset]?.[0] ?? args.asset
-  return { component, paid: { stage: stage.name, file, price: stage.price ?? null } }
+  return { component, paid: { stage: stage.name, file, price: priceOf(stage, args.values) } }
 }
 
 /**

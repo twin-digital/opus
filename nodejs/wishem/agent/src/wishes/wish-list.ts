@@ -73,9 +73,10 @@ export interface RunRequest {
   stage: string
   file: string
   /**
-   * The price of one run in US dollars, or null.
+   * The price of one run in US dollars, `unknown` when the price table has no price for it, or null when the stage type
+   * gives no price.
    */
-  price: number | null
+  price: number | 'unknown' | null
   status: RequestStatus
 }
 
@@ -301,8 +302,8 @@ const isVersion = (value: unknown): value is string =>
 const isText = (value: unknown, limit: number): value is string =>
   typeof value === 'string' && value.length >= 1 && value.length <= limit
 
-const isPrice = (value: unknown): value is number | null =>
-  value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0)
+const isPrice = (value: unknown): value is RunRequest['price'] =>
+  value === null || value === 'unknown' || (typeof value === 'number' && Number.isFinite(value) && value >= 0)
 
 const parseRunRequest = (value: Fields): RunRequest | undefined => {
   const { seq, stage, file, price, status } = value

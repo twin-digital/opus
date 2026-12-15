@@ -607,6 +607,25 @@ export const selectOutputSchema = stageArgsSchema.extend({
 
 export type SelectOutputArgs = z.infer<typeof selectOutputSchema>
 
+const referenceSchema = z
+  .object({
+    name: z.string().describe('The name of the reference, 1 to 32 characters, one time in the list.'),
+    asset: z
+      .string()
+      .optional()
+      .describe('The ID of an image asset: the item follows the result of its pipeline. Give asset or picture.'),
+    stage: z.string().optional().describe('With asset: the name or the ID of a stage of its pipeline to follow.'),
+    picture: z.string().optional().describe('The label or the hash of a picture of this pipeline, which stays fixed.'),
+  })
+  .strict()
+
+export const setReferencesSchema = stageArgsSchema.extend({
+  setting: z.string().optional().describe('The reference setting. Default: the first one of the stage type.'),
+  references: z.array(referenceSchema).describe('The whole list: it replaces the references of the setting.'),
+})
+
+export type SetReferencesArgs = z.infer<typeof setReferencesSchema>
+
 export const setResultSchema = z.object({
   asset: assetSchema,
   width: z.number().nullable().optional().describe('The width in pixels, from 1 to 1024. null clears it.'),

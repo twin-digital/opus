@@ -12,6 +12,7 @@ import {
   removeStage,
   runStage,
   selectOutput,
+  setReferences,
   setResult,
   setStage,
   stopStage,
@@ -79,6 +80,7 @@ import {
   setStageSchema,
   runStageSchema,
   selectOutputSchema,
+  setReferencesSchema,
   setResultSchema,
   stopStageSchema,
 } from './tools/schemas.js'
@@ -420,6 +422,14 @@ const TOOLS = [
       'Keeps the output of a stage that is out of date: the stage is current with no run, so it costs no money. Use it only when the wish asks to keep the output.',
     schema: stageArgsSchema,
     run: keepOutput,
+  }),
+  defineTool({
+    name: 'setReferences',
+    description:
+      'Sets the reference pictures of a stage of the pipeline of an image asset. Each reference has a name and one of: asset (follows the result of that image asset, or with stage that stage of its pipeline), or picture (a label or a hash of a picture of this pipeline, which stays fixed). The list replaces the references of the setting. Starts no run of a stage that costs money. Refuses a loop of references.',
+    schema: setReferencesSchema,
+    run: setReferences,
+    idempotent: true,
   }),
   defineTool({
     name: 'addPackage',
