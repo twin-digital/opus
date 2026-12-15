@@ -58,20 +58,32 @@ export const spriteRequestImage = (sprite: Image, background: Image | undefined)
   const width = sprite.width * factor
   const height = sprite.height * factor
   const data = new Uint8Array(width * height * 4)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const sx = Math.floor(x / factor)
-      const sy = Math.floor(y / factor)
+  const rowBytes = width * 4
+  for (let sy = 0; sy < sprite.height; sy++) {
+    const first = sy * factor * rowBytes
+    for (let sx = 0; sx < sprite.width; sx++) {
       const from = (sy * sprite.width + sx) * 4
       const alpha = sprite.data[from + 3] ?? 0
-      const to = (y * width + x) * 4
-      if (alpha !== 0) {
-        data.set(sprite.data.subarray(from, from + 3), to)
-        data[to + 3] = 255
-      } else if (background !== undefined) {
-        const b = ((sy % background.height) * background.width + (sx % background.width)) * 4
-        data.set(background.data.subarray(b, b + 4), to)
+      let source = sprite.data
+      let at = from
+      if (alpha === 0) {
+        if (background === undefined) {
+          continue
+        }
+        source = background.data
+        at = ((sy % background.height) * background.width + (sx % background.width)) * 4
       }
+      const opaque = alpha !== 0
+      for (let dx = 0; dx < factor; dx++) {
+        const to = first + (sx * factor + dx) * 4
+        data[to] = source[at] ?? 0
+        data[to + 1] = source[at + 1] ?? 0
+        data[to + 2] = source[at + 2] ?? 0
+        data[to + 3] = opaque ? 255 : (source[at + 3] ?? 0)
+      }
+    }
+    for (let dy = 1; dy < factor; dy++) {
+      data.copyWithin(first + dy * rowBytes, first, first + rowBytes)
     }
   }
   return { width, height, data }
@@ -182,8 +194,14 @@ export const scoreAbsolute = async ({
   const next = random(seed)
   const valid = new Map<string, Record<CriterionName, number>[]>()
 
-  const sample = async (key: string, words: string | null, image: Image) => {
-    const request = { prompt: prompt(rubric, brief, words), images: [writePng(image)], model: pack.model }
+  const encoded = new Map<string, Uint8Array>()
+  const sample = async (key: string, words: string | null, make: () => Image) => {
+    let bytes = encoded.get(key)
+    if (bytes === undefined) {
+      bytes = writePng(make())
+      encoded.set(key, bytes)
+    }
+    const request = { prompt: prompt(rubric, brief, words), images: [bytes], model: pack.model }
     for (let attempt = 0; attempt < 2; attempt++) {
       let text: string
       try {
@@ -206,13 +224,11 @@ export const scoreAbsolute = async ({
   const present = sprites.filter((slot) => images.has(slot.name))
   for (let n = 0; n < pack.samples; n++) {
     for (const slot of shuffle(present, next)) {
-      await sample(
-        slot.name,
-        brief.slots[slot.name] ?? slot.description,
+      await sample(slot.name, brief.slots[slot.name] ?? slot.description, () =>
         spriteRequestImage(images.get(slot.name) as Image, background),
       )
     }
-    await sample('\0set', null, sheet)
+    await sample('\0set', null, () => sheet)
   }
 
   return {
