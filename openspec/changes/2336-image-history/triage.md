@@ -14,3 +14,7 @@ T4-I1 | I | agent pipeline tests fail after the R4 write of Task 3 | fixed | com
 T4-M1 | M | ambiguous pronoun in guide image-pipeline.md | deferred | follow-up in the minor log
 T4-I2 | I | stage added during the follow write runs with empty input | fixed | commit 4842d82dc, re-reviewed
 T4-M2 | M | test holds the R4 write with a microtask loop | deferred | follow-up in the minor log
+T5-I1 | I | hostOf.ensure edit outside file list, no agent test | fixed | agent-level test added with two break checks
+T5-I2 | I | test guide step 10 removes one file, needs four | fixed | text of design.md corrected
+T5-M1 | M | ensure=1 with to=product: ensure wins silently | deferred | follow-up (logged in minor log)
+T5-M2 | M | start ensure returns first entry only | deferred | follow-up (logged in minor log)
