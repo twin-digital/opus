@@ -783,7 +783,7 @@ Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4
 
 6. Click the row `The type Unused has no use.` Result: the panel of the component type `Unused` opens and shows `No entity`.
 
-7. Click the row `The state has a fault with no thing.` (the file `state.json`, the line 3). Result: the line below the table says `This problem has no place on the page.`, and the panel of `Unused` stays. Press `Copy location`. Result: the line says `This problem has no place on the page. Copied state.json:3.`, and the clipboard holds `state.json:3`. No text on the page holds a folder of the computer.
+7. Click the row `The state has a fault with no thing.` (the file `state.json`, the line 3). Result: the line below the table says `This problem has no place on the page.`, and the panel of `Unused` stays. Press `Copy location`. Result: the line says `This problem has no place on the page. Copied state.json:3.`, and the clipboard holds `state.json:3`. No text of the panel holds a folder of the computer.
 
 8. Press `Back to the product panel`. Remove the entity `e_1a2b3c4d` through the link of the server (the line `wishem: link at ws://…/link` of the terminal): send the input `product/remove-entity` with the payload `{ "entity": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }`. Result: the item `Color` leaves the entity list. Click the row `The removed entity has a fault.` Result: the line below the table says `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
 

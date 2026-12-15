@@ -1,0 +1,18 @@
+T6-I2 proof of each Result line, on the branch head. Spec = nodejs/wishem/workbench-app/tests/problem-selection.guide.spec.ts. Runs: T6-browser-runs.txt (problem-selection, 5 of 5 "1 passed").
+Milestone guide manual-game-creation-r1.md, "A row goes to its thing":
+- Server start: Result lines "wishem: product: 5 component types, 2 entities" and "wishem: workbench at http://127.0.0.1:4799/": recorded output of the real command, T6-implementer.txt line 6 (6.4).
+- Tab: "5 ERRORS", "4 WARNINGS": spec lines 75-76 (new). "nine rows": spec line 73.
+- Step 1: badge ERROR on "Counter, Color": lines 82 (new), 81; no WARNING: 84; accessible name holds Error: 85; ERROR on Color: 83 (new); tab Code badge ERROR: 87-88 (88 new).
+- Step 2: current item 95; Model Game 96; two components 97; line text 98; no mark 99.
+- Step 3: marks and view: 104-106, 109-112.
+- Step 4: tab Code and file 117-118; line 3 marked, text, in view 120-123; status line 124.
+- Step 5: File select 128; line 2 marked 130-132.
+- Step 6: panel Unused, "No entity": 136-137.
+- Step 7: no place line 141; Unused stays 142; copied line 144; clipboard 146. "No text of the panel holds a folder of the computer": lineOf checks panel innerText for root and tmpdir (helper lineOf); the Result line is reworded to the panel (it was "the page").
+- Step 8: item Color leaves: 163; line "Entity e_1a2b3c4d is not on the page now.": 165; no error box: 166.
+- Step 9: focus and selection 174-176; Home/Down/Enter 181-191; Tab to Copy location 193; focus leaves 195.
+- Step 10: answer {} : line 202 (new); status 200: 201; table empty 203; line leaves 204; badges leave 205, 207.
+- Step 11: "1 passed": 5 runs in T6-browser-runs.txt. "keys of step 9 and a read of the clipboard in step 7": lines 168-195, 145-146.
+Designer guide designer-guide.md, "A row goes to its thing" (no Result lines; statements):
+- Proven by the spec above: select by click, line texts "Shown in the product panel/component type", "no place", "not on the page now", Copied <text>, mark scroll and replace, badge Error on item and tab Code, badge goes with rows, keyboard Tab/Home/Down/Enter, focus stays on the row.
+- Not proven by this spec (no change; the unit tests of the task hold them, not re-checked here): Space key, "Shown in the assets" and the asset mark, the colour of the mark by severity, no badge for Message, End and Up keys, "The location cannot be copied.", marks leaving at a change of Model or a close of the panel, the componentType of the sidecar. No claim of a real run for these.

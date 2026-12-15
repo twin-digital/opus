@@ -71,15 +71,23 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   await page.goto('/')
   await page.getByRole('tab', { name: /^Problems/ }).click()
   await expect(rows(page)).toHaveCount(9)
+  const problemsTab = page.getByRole('tab', { name: /^Problems/ })
+  await expect(problemsTab).toContainText('5 ERRORS', { useInnerText: true })
+  await expect(problemsTab).toContainText('4 WARNINGS', { useInnerText: true })
   const counterItem = /Counter, Color/
   const removedItem = /e_1a2b3c4d/
 
   // Step 1: the marks of the entity and of the tab Code.
   await expect(entityItem(page, counterItem)).toContainText(/error/i)
+  await expect(entityItem(page, counterItem)).toContainText('ERROR', { useInnerText: true })
+  await expect(entityItem(page, /^Color/)).toContainText('ERROR', { useInnerText: true })
   await expect(entityItem(page, counterItem)).not.toContainText(/warning/i)
   await expect(entityItem(page, counterItem)).toHaveAccessibleName(/error/i)
   await openType(page, counterItem, 'Counter')
   await expect(typePanel(page, 'Counter').getByRole('tab', { name: /Code/ })).toContainText(/error/i)
+  await expect(typePanel(page, 'Counter').getByRole('tab', { name: /Code/ })).toContainText('ERROR', {
+    useInnerText: true,
+  })
   await back(page).click()
 
   // Step 2: the row of an entity.
@@ -191,6 +199,7 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
     signal: AbortSignal.timeout(WAIT),
   })
   expect(cleared.status).toBe(200)
+  expect(await cleared.text()).toBe('{}')
   await expect(rows(page)).toHaveCount(0)
   await expect(status(page)).toHaveCount(0)
   await expect(entityItem(page, counterItem)).not.toContainText(/error|warning/i)

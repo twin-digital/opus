@@ -9,3 +9,4 @@ Findings / out of scope:
  1. Earlier tasks (T3: the table is role grid with onGoTo) broke 3 other specs that look for role table and cell: problems.guide.spec.ts, view-problems.guide.spec.ts (7 failed), tasks.cycle.guide.spec.ts. Fixed here by the minimum change (getByRole grid / gridcell) so that the project problems passes: they pass now (view-problems 7, problems 1, tasks.cycle 1). Please accept or move to a fix commit.
  2. Choice (spec silent): additions.json adds the definition and the entity, no asset (steps 1 to 10 use none).
  3. Not run: the full test suite of workbench-app (time), other projects of test:ui, style-guide.
+T6-I1/T6-I2 fix: T6-grid-runs.txt (5 runs of each of 3 specs), T6-guide-results.txt, 5 runs of problem-selection in T6-browser-runs.txt; spec asserts the tab counts, the badge ERROR, and the answer {}.
