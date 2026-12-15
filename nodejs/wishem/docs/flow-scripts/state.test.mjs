@@ -1,7 +1,7 @@
 // Usage: node --test state.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { testFolder } from './test-folders.mjs'
@@ -62,7 +62,18 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = [[]], git = '#!/bin/sh\n', snapshot, milestones, log, limits, now } = {}) => {
+const state = ({
+  pages = {},
+  board = [[]],
+  git = '#!/bin/sh\n',
+  snapshot,
+  milestones,
+  log,
+  limits,
+  now,
+  mail,
+  lead,
+} = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
   if (milestones) {
     mkdirSync(join(bin, 'control'), { recursive: true })
@@ -82,7 +93,28 @@ const state = ({ pages = {}, board = [[]], git = '#!/bin/sh\n', snapshot, milest
     mkdirSync(join(bin, 'work'))
     writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify(snapshot))
   }
+  for (const [reader, name, sent] of mail ?? []) {
+    mkdirSync(join(bin, 'mail', `to-${reader}`), { recursive: true })
+    writeFileSync(join(bin, 'mail', `to-${reader}`, `${name}.md`), `---\nid: ${name}\nsent: ${sent}\n---\ntext\n`)
+  }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  if (lead) {
+    // A fake proc folder with one live lead process, and a transcript that a tool call wrote at `lead.touched`.
+    const proc = join(bin, 'proc')
+    mkdirSync(join(proc, '77'), { recursive: true })
+    writeFileSync(join(proc, '77', 'stat'), `77 (claude) S 1 ${Array(17).fill(0).join(' ')} 555 0`)
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(
+      join(bin, 'control/lead-pids.json'),
+      JSON.stringify({ sess: { pid: 77, started: lead.dead ? '1' : '555', at: AT } }),
+    )
+    mkdirSync(join(bin, 'projects/-workspace-opus'), { recursive: true })
+    const transcript = join(bin, 'projects/-workspace-opus/sess.jsonl')
+    writeFileSync(transcript, '{}\n')
+    utimesSync(transcript, new Date(lead.touched), new Date(lead.touched))
+    env.WISHEM_PROC_DIR = proc
+    env.WISHEM_PROJECTS_DIR = join(bin, 'projects')
+  }
   if (now) env.WISHEM_NOW = now
   delete env.WISHEM_LEAD_SHEET
   const result = spawnSync(process.execPath, [join(import.meta.dirname, 'state.mjs')], { encoding: 'utf8', env })
@@ -301,4 +333,69 @@ test('prints no stale line for a fresh log, a missing log, or a limit that the a
   const limits = { stops: { maxLogAgeMinutes: 30 } }
   assert.doesNotMatch(state({ log: LOG('2026-12-10T11:50:00.000Z'), now: AT, limits }), /RESOURCE LOG STALE/)
   assert.match(state({ log: LOG('2026-12-10T11:20:00.000Z'), now: AT, limits }), /^RESOURCE LOG STALE 40$/m)
+})
+
+const MAIL_AT = '2026-12-10T12:00:00.000Z'
+
+test('prints MAIL UNREAD for each mail of the concierge and of the lead that waits more than 30 minutes', () => {
+  const out = state({
+    now: MAIL_AT,
+    mail: [
+      ['lead', 'old-lead', '2026-12-10T09:00:00.000Z'],
+      ['concierge', 'old-concierge', '2026-12-10T11:20:00.000Z'],
+      ['lead', 'fresh-lead', '2026-12-10T11:45:00.000Z'],
+    ],
+  })
+  assert.match(out, /^MAIL UNREAD lead old-lead 180 min$/m)
+  assert.match(out, /^MAIL UNREAD concierge old-concierge 40 min$/m)
+  assert.doesNotMatch(out, /fresh-lead/)
+})
+
+test('prints at most 3 MAIL UNREAD lines for each reader and then one line with the count of the rest', () => {
+  const mail = Array.from({ length: 5 }, (_, index) => ['lead', `m${index}`, '2026-12-10T09:00:00.000Z'])
+  const out = state({ now: MAIL_AT, mail })
+  assert.equal(out.match(/^MAIL UNREAD lead m\d /gm)?.length, 3)
+  assert.match(out, /^MAIL UNREAD lead 2 more$/m)
+  assert.doesNotMatch(state({ now: MAIL_AT, mail: mail.slice(0, 3) }), /more/)
+})
+
+test('prints no MAIL UNREAD line for an empty mailbox', () => {
+  assert.doesNotMatch(state({ now: MAIL_AT }), /MAIL UNREAD/)
+})
+
+const waitingPull = { ...pull(7, 'ok'), title: 'feat(wishem): waits' }
+const passed = {
+  'pulls?': [[waitingPull]],
+  'commits/ok/check-runs': checks([check('one', 'success')]),
+  'commits/ok/status': noStatus,
+}
+const busy = { at: 1, slots: { total: { milestones: { 9: [{ id: 'a', verdict: 'live' }] } } } }
+const quiet = { at: 1, current: [], leftovers: [], slots: { total: { milestones: {} } } }
+
+test('prints LEAD IDLE when the lead has no tool call for 20 minutes, no agent runs, and a pull request waits', () => {
+  const out = state({ now: AT, pages: passed, snapshot: quiet, lead: { touched: '2026-12-10T11:30:00.000Z' } })
+  assert.match(out, /^LEAD IDLE 30 min with no running agent while #7 waits$/m)
+})
+
+test('prints no LEAD IDLE line when a tool call is recent, an agent runs, no pull request waits, or the lead is dead', () => {
+  const idle = { touched: '2026-12-10T11:30:00.000Z' }
+  const cases = {
+    recent: { lead: { touched: '2026-12-10T11:50:00.000Z' }, snapshot: quiet, pages: passed },
+    agent: { lead: idle, snapshot: busy, pages: passed },
+    'no pull request': { lead: idle, snapshot: quiet, pages: {} },
+    dead: { lead: { ...idle, dead: true }, snapshot: quiet, pages: passed },
+    unread: {
+      lead: idle,
+      snapshot: { ...quiet, slots: { total: { milestones: { 9: [{ id: 'a', verdict: 'unread' }] } } } },
+      pages: passed,
+    },
+    draft: { lead: idle, snapshot: quiet, pages: { ...passed, 'pulls?': [[{ ...waitingPull, draft: true }]] } },
+    'checks run': {
+      lead: idle,
+      snapshot: quiet,
+      pages: { ...passed, 'commits/ok/check-runs': checks([check('one', null)]) },
+    },
+  }
+  for (const [name, options] of Object.entries(cases))
+    assert.doesNotMatch(state({ now: AT, ...options }), /LEAD IDLE/, name)
 })
