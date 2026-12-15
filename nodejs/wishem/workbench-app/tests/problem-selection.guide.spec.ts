@@ -175,11 +175,12 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
 
   // Step 9: the keyboard only.
   await page.getByRole('tab', { name: /^Problems/ }).focus()
-  const inTable = () => page.evaluate(() => document.activeElement?.closest('table') !== null)
-  for (let press = 0; press < 20 && !(await inTable()); press += 1) {
+  const onRow = () => page.evaluate(() => document.activeElement?.closest('tbody tr') != null)
+  // The Tab passes the filter bar and the 5 sort buttons of the header before it reaches a row.
+  for (let press = 0; press < 30 && !(await onRow()); press += 1) {
     await page.keyboard.press('Tab')
   }
-  expect(await inTable()).toBe(true)
+  expect(await onRow()).toBe(true)
   await expect(rowOf(page, REMOVED_FAULT)).toBeFocused()
   await expect(rowOf(page, REMOVED_FAULT)).toHaveAttribute('aria-selected', 'true')
   const index = await rows(page).evaluateAll(

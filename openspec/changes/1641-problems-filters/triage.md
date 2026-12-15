@@ -3,3 +3,5 @@ T1-M1 | M | Space and Enter tests press no key | deferred | follow-up (logged by
 T1-M2 | M | runs 4 and 5 show no sign that under-load.mjs ran | deferred | follow-up (logged by the reviewer with minor-log.mjs)
 T2-M1 | M | no test for unknown product id or multi-selection scope | deferred | follow-up (logged by the reviewer with minor-log.mjs)
 T2-M2 | M | task 2.2 text says tests pass unchanged, but two need messages | deferred | follow-up (logged by the reviewer with minor-log.mjs)
+T3-M1 | M | Clear filters of the empty state has no focus and sort test | deferred | follow-up (logged by the reviewer with minor-log.mjs)
+T3-M2 | M | runs 4 and 5 show no sign that under-load.mjs ran | deferred | follow-up (logged by the reviewer with minor-log.mjs)

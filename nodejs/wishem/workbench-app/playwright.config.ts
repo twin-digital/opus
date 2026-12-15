@@ -62,6 +62,7 @@ const servers = [
   server('view-problems'),
   server('problems'),
   server('problem-selection'),
+  server('problem-filters'),
   server('tool-tabs'),
 ]
 
@@ -314,6 +315,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('problem-selection'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'problem-filters',
+      testMatch: 'problem-filters.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('problem-filters'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
