@@ -66,6 +66,13 @@ const make = (over = {}) => {
     now: () => '2026-12-09T10:00:00.000Z',
     worktree: () => '/w/9-x',
     record: (record) => records.push(record),
+    changes: () => [
+      ...new Set(
+        Object.keys(files)
+          .filter((path) => files[path] !== undefined && path.startsWith('openspec/changes/'))
+          .map((path) => path.split('/')[2]),
+      ),
+    ],
     ...over.io,
   }
   const records = []
@@ -99,12 +106,39 @@ test('fails when the change exists and tasks.md does not exist', () => {
   assert.match(line(result, 'tasks'), /^FAIL tasks: no openspec\/changes\/9-x\/tasks\.md/)
 })
 
-test('skips the tasks check when no OpenSpec change exists', () => {
+test('fails when the folder of the change does not exist, though tasks.md has open boxes', () => {
   const result = make({
-    files: { 'openspec/changes/9-x/proposal.md': undefined, 'openspec/changes/9-x/tasks.md': undefined },
+    argv: ['9-x', '--receipt', '/r/abc.json'],
+    files: { 'openspec/changes/9-x/proposal.md': undefined, 'openspec/changes/9-x/tasks.md': '- [ ] 1.1 open\n' },
+  })
+  assert.match(line(result, 'tasks'), /^FAIL tasks/)
+  assert.equal(result.output.split('\n').at(-1), 'GATE fail: 1 check')
+})
+
+test('skips the tasks check for <issue>-fix with no OpenSpec change', () => {
+  const result = make({
+    argv: ['9-fix', '--receipt', '/r/abc.json'],
+    files: {
+      'openspec/changes/9-x/proposal.md': undefined,
+      'openspec/changes/9-x/tasks.md': undefined,
+      'openspec/changes/9-x/design.md': undefined,
+    },
   })
   assert.equal(line(result, 'tasks'), 'SKIP tasks: no OpenSpec change')
-  assert.doesNotMatch(result.output, /FAIL tasks/)
+  assert.equal(result.output.split('\n').at(-1), 'GATE pass')
+  assert.equal(result.records[0].change, '9-fix')
+})
+
+test('fails <issue>-fix when a change of the issue exists', () => {
+  const result = make({ argv: ['9-fix', '--receipt', '/r/abc.json'] })
+  assert.equal(line(result, 'tasks'), 'FAIL tasks: no folder openspec/changes/9-fix; the change is 9-x')
+  assert.equal(result.code, 1)
+})
+
+test('fails a change name with a typo', () => {
+  const result = make({ argv: ['9-y', '--receipt', '/r/abc.json'] })
+  assert.equal(line(result, 'tasks'), 'FAIL tasks: no folder openspec/changes/9-y')
+  assert.equal(result.code, 1)
 })
 
 test('fails when no changeset names a touched package or a dependent', () => {
