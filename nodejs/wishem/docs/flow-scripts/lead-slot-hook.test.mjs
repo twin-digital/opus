@@ -461,9 +461,11 @@ test('hook: 50 blocks leave lead.md at the same size as one block', { timeout: 1
   const state = fresh()
   setup(state, { sheet: '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n', csv: null })
   const sheet = join(state, 'lead.md')
-  const real = deps(state, { now: () => new Date() })
   const sizes = []
   for (let at = 0; at < 50; at += 1) {
+    // A new slot count in each round, so each first stop blocks.
+    const work = Array(at % 2).fill(1)
+    const real = deps(state, { now: () => new Date(), lib: lib({ slotView: () => ({ work }) }) })
     assert.equal((await hook({}, real)).decision, 'block')
     const written = spawnSync(process.execPath, [SHEET, 'no-start', '45', 'held', '51', 'held'], {
       encoding: 'utf8',
@@ -472,7 +474,7 @@ test('hook: 50 blocks leave lead.md at the same size as one block', { timeout: 1
     })
     assert.equal(written.status, 0, written.stderr)
     assert.equal(await hook(ACTIVE, real), null)
-    assert.match(lastRow(state), /,passed,2,0,2$/)
+    assert.match(lastRow(state), /,passed,\d,\d,2$/)
     sizes.push(statSync(sheet).size)
   }
   assert.equal(sizes[49], sizes[0])
@@ -647,4 +649,78 @@ test('an item with no done record is late from its creation: it blocks after 3 h
 test('an overdue every item that says "For the concierge only" does not block the lead', () => {
   const state = stateWith(isoAgo(3 * HOUR), 'For the concierge only. Do it.')
   assert.equal(run(state, 'lead-slot-hook.mjs', [], '{}').out, '')
+})
+
+// The slot rules of `slotView` of the state folder that these tests use.
+const realView = (agents) => {
+  const live = agents.filter((agent) => agent.status !== 'ended')
+  const top = live
+    .filter((agent) => agent.depth <= 1 || !live.some((parent) => parent.id === agent.parent))
+    .map((agent) => ({ ...agent, children: live.filter((child) => child.parent === agent.id) }))
+  return { work: top.filter((agent) => agent.role !== 'reviewer'), fable: [], other: [] }
+}
+const sublead = { id: 's', role: 'sublead', depth: 1, parent: null, status: 'ended' }
+const child = (status) => ({ id: 'c', role: 'reviewer', depth: 2, parent: 's', status })
+
+test('an ended sublead holds its slot while one of its subagents runs', () => {
+  const slotsOf = (agents) => freeSlots({ agents, caps: {}, soft: { implementers: 2 }, slotView: realView })
+  for (const status of ['running', 'silent', 'shell']) assert.equal(slotsOf([sublead, child(status)]).used, 1, status)
+  assert.equal(slotsOf([sublead, child('ended')]).used, 0)
+  assert.equal(slotsOf([{ ...sublead, role: 'implementer' }, child('running')]).used, 0)
+})
+
+const used = (count) => lib({ slotView: () => ({ work: Array(count).fill(1) }) })
+const answered = async () => {
+  const state = fresh()
+  setup(state, { sheet: block('- M45: 09:01Z a\n- M51: 09:00Z b\n') })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  return state
+}
+const milestones = (state, released, paused = {}) =>
+  writeFileSync(join(state, 'control/milestones.json'), JSON.stringify({ released, paused }))
+
+test('hook: after no-start, a first stop with no change does not block', async () => {
+  const state = await answered()
+  for (let turn = 0; turn < 3; turn += 1) assert.equal(await hook({}, later(state)), null)
+  assert.match(lastRow(state), /,passed,2,0,2$/)
+  assert.equal(rows(state).length, 0)
+})
+
+test('hook: after no-start, a change of the slot count blocks again, also after it changes back', async () => {
+  const state = await answered()
+  assert.equal((await hook({}, later(state, { lib: used(1) }))).decision, 'block')
+  assert.equal((await hook({}, later(state))).decision, 'block')
+})
+
+test('hook: after no-start, a stop with no free slot ends the pass', async () => {
+  const state = await answered()
+  assert.equal(await hook({}, later(state, { lib: used(2) })), null)
+  assert.equal((await hook({}, later(state))).decision, 'block')
+})
+
+test('hook: after no-start, a change of the released work blocks again', async () => {
+  for (const [released, paused] of [
+    [[45, 51, 60], {}],
+    [[45], {}],
+    [[45, 51], { 45: {} }],
+  ]) {
+    const state = await answered()
+    milestones(state, released, paused)
+    assert.equal((await hook({}, later(state))).decision, 'block', JSON.stringify([released, paused]))
+  }
+})
+
+test('hook: a later stop after a different block does not take a new count as answered', async () => {
+  const state = await answered()
+  // A stop after the block of a due item: the old lines are still fresh.
+  assert.equal(await hook(ACTIVE, later(state, { lib: used(1) })), null)
+  assert.equal((await hook({}, later(state, { lib: used(1) }))).decision, 'block')
+})
+
+test('hook: passed-no-lines does not stop the next demand', async () => {
+  const state = fresh()
+  const csv = `${CSV_HEAD}${T},blocked,2,0,2\n${T},lines-missing,2,0,2\n${T},lines-missing,2,0,2\n`
+  setup(state, { sheet: block(''), csv })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.equal((await hook({}, later(state))).decision, 'block')
 })

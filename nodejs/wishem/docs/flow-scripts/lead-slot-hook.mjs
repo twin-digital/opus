@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Stop hook of the lead session: it blocks a stop while a due item is overdue by more than its interval and has no `due.mjs start` record (each stop, also after a block). It blocks the first turn end while an implementation slot under the soft cap is free and caps.total has room.
+// A sublead that ended holds its slot while one of its subagents runs. After the no-start lines, a first turn end passes until the slot count or the released work changes (lead-no-start.json).
 // Usage: node lead-slot-hook.mjs < hook-input.json. A stop after a block (stop_hook_active) passes only with a fresh no-start line for each released milestone.
 // Each stop with a free slot goes to lead-stops.csv: blocked, lines-missing (at most 2 after a block), passed-no-lines (bound reached), or passed.
 // Each block adds one row (class stop) to hook-faults.csv. The reason ends with the brief head.
@@ -7,7 +8,7 @@
 // It does nothing while the last pace check is above pace.slotDownAbove.
 // A fault of the hook or of the line check never blocks: it goes to control/hook-errors.log. The file control/hook-off or control/hold makes it do nothing.
 // It loads tools/agents-lib.mjs of the state folder at run time.
-import { appendFileSync, existsSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -19,6 +20,18 @@ import { isMain } from './main-guard.mjs'
 import { NO_START_LINE, noStartBlock } from './sheet-lib.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
+/** A sublead that waits for its subagents shows as ended; it counts as running while one of them is not ended. */
+const withWaiting = (agents) =>
+  agents?.map((agent) =>
+    (
+      agent.role === 'sublead' &&
+      agent.status === 'ended' &&
+      agents.some((child) => child.parent === agent.id && child.status !== 'ended')
+    ) ?
+      { ...agent, status: 'running' }
+    : agent,
+  )
+
 /**
  * The free implementation slots: `{ free, limit, used }`, or null when no cap is known.
  * The total of caps.total (implementer, Fable, and other agents) limits `free`.
@@ -28,7 +41,7 @@ export const freeSlots = ({ agents, caps, soft, slotView }) => {
     low = soft?.implementers ?? null
   const limit = hard != null && low != null ? Math.min(hard, low) : (low ?? hard)
   if (limit == null) return null
-  const view = slotView(agents)
+  const view = slotView(withWaiting(agents))
   const used = view.work.length
   const inTotal = [...view.work, ...(view.fable ?? []), ...(view.other ?? [])].reduce(
     (n, agent) => n + 1 + (agent.children?.length ?? 0),
@@ -77,7 +90,12 @@ export const lastBlock = (csv) => {
   if (at < 0) return null
   const time = new Date(rows[at][0])
   if (Number.isNaN(time.getTime())) return null
-  return { time, linesMissing: rows.slice(at + 1).filter((row) => row[1] === 'lines-missing').length }
+  const after = rows.slice(at + 1)
+  return {
+    time,
+    linesMissing: after.filter((row) => row[1] === 'lines-missing').length,
+    answered: after.some((row) => row[1] === 'passed'),
+  }
 }
 
 /** The released milestones with no line that is not before the minute of the block, in the order of released. */
@@ -130,16 +148,44 @@ export const dueBlock = (items) => {
   }
 }
 
+const NO_START_STATE = 'lead-no-start.json'
+
+/** The released work of control/milestones.json: the released milestones and the paused ones. */
+const releasedWork = (state) => {
+  const { released, paused } = JSON.parse(readFileSync(join(state, 'control', 'milestones.json'), 'utf8'))
+  if (!Array.isArray(released)) throw new Error('control/milestones.json has no array released')
+  return { released, paused: Object.keys(paused ?? {}) }
+}
+
+/** The text that changes with the slot count or the released work. */
+const signature = ({ free, used, limit }, work) => JSON.stringify({ free, used, limit, ...work })
+
+/** True while the slot count and the released work are those of the answered no-start lines. A change removes the record. */
+const noStartHolds = (state, now, slots) => {
+  const file = join(state, NO_START_STATE)
+  if (!slots || !existsSync(file)) return false
+  try {
+    if (readFileSync(file, 'utf8') === signature(slots, releasedWork(state))) return true
+    rmSync(file)
+  } catch (error) {
+    logError(state, now, error)
+  }
+  return false
+}
+
 /** The line check of a stop after a block, or null with one error line when a file is bad. */
 const checkLines = (state, now) => {
   try {
     const text = readFileSync(join(state, 'lead.md'), 'utf8')
-    const { released } = JSON.parse(readFileSync(join(state, 'control', 'milestones.json'), 'utf8'))
-    if (!Array.isArray(released)) throw new Error('control/milestones.json has no array released')
+    const work = releasedWork(state)
     const block = lastBlock(readFileSync(join(state, 'lead-stops.csv'), 'utf8'))
     if (!block) throw new Error('lead-stops.csv has no blocked row')
-    const missing = missingLines({ released, times: lineTimes(noStartBlock(text), now), block: block.time })
-    return { missing, block: block.time, linesMissing: block.linesMissing }
+    const missing = missingLines({
+      released: work.released,
+      times: lineTimes(noStartBlock(text), now),
+      block: block.time,
+    })
+    return { missing, block: block.time, linesMissing: block.linesMissing, answered: block.answered, work }
   } catch (error) {
     logError(state, now, error)
     return null
@@ -196,14 +242,18 @@ export const hook = async (input, deps = defaultDeps()) => {
     const { agents, error } = scanAgents()
     if (error) throw new Error(error)
     const slots = freeSlots({ agents, caps, soft, slotView })
+    const holds = noStartHolds(state, deps.now(), slots)
     const lines = input?.stop_hook_active && slots && slots.free > 0 ? checkLines(state, deps.now()) : null
-    const out = decide(input, slots, lines)
+    const out = holds ? null : decide(input, slots, lines)
+    // Only the first pass after a block answers it.
+    if (lines && lines.missing.length === 0 && !lines.answered)
+      writeFileSync(join(state, NO_START_STATE), signature(slots, lines.work))
     const result =
       out ?
         input?.stop_hook_active ?
           'lines-missing'
         : 'blocked'
-      : lines?.missing.length ? 'passed-no-lines'
+      : lines?.missing.length && !holds ? 'passed-no-lines'
       : 'passed'
     const line = stopLine(result, slots, deps.now())
     if (line) {
