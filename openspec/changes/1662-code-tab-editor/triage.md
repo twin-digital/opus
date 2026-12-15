@@ -4,7 +4,7 @@ T2-I1 | I | start test runs and failing route run not evidenced | fixed | 5 runs
 T2-M1 | M | non-digit Content-Length answers 413 and has no test | deferred | follow-up: logged by the reviewer, final review
 T2-M2 | M | 200 body cast to SaveCodeOutcome with no shape check | deferred | follow-up: logged by the reviewer
 T2-M3 | M | order of 405 and 403 untested | deferred | follow-up: logged by the reviewer
-T3-C1 | C | applyMarks dispatches without fromProps so onChange loops | fixed | setDiagnostics now carries fromProps; failing run of the owner test shown, then pass
+T3-C1 | C | applyMarks dispatches without fromProps so onChange loops | escalated | ruling 1662-t3-rulings.txt: real and in scope; fixed by bff5c420d, owner test failed then passed (T3-fix-red.txt), re-review T3-rereview.txt
 T3-I1 | I | no test with an owner that keeps state from onChange | fixed | test with an owner that keeps the state from onChange
 T3-I2 | I | lintGutter and lint base theme show raw colors | fixed | theme overrides the lint gutter, range, point, and diagnostic colors with tokens; test of the marker color
 T3-M1 | M | theme uses the surface token not in the catalog requirement | deferred | follow-up: logged by the reviewer
