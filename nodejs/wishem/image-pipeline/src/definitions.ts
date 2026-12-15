@@ -24,6 +24,8 @@ import {
   PALETTE_CHECK_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
+  SERVICES_FIELDS,
+  SERVICES_TYPE,
   SERIES_CHECK_FIELDS,
   SERIES_CHECK_TYPE,
   SET_PALETTE_CHECK_FIELDS,
@@ -121,6 +123,11 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
       { id: PIPELINE_FIELDS.pushed, label: 'pushed', type: 'string' },
       { id: PIPELINE_FIELDS.hold, label: 'hold', type: 'boolean' },
     ],
+  },
+  {
+    id: SERVICES_TYPE,
+    label: 'Services',
+    fields: [{ id: SERVICES_FIELDS.image, label: 'image', type: 'string' }],
   },
   checkDefinition(SIZE_CHECK_TYPE, 'Size check', SIZE_CHECK_FIELDS, [
     ['width', 'number'],

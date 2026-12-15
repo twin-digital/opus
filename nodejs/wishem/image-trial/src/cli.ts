@@ -1,0 +1,116 @@
+import { parseArgs } from 'node:util'
+import { RunError } from './config.js'
+import { startGateway } from './gateway.js'
+import { initRun, startRun } from './run.js'
+
+export interface CliIo {
+  out: (text: string) => void
+  err: (text: string) => void
+}
+
+export const USAGE = `usage:
+  wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
+  wishem-image-trial start <run>
+  wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
+`
+
+const processIo: CliIo = {
+  out: (text) => process.stdout.write(text),
+  err: (text) => process.stderr.write(text),
+}
+
+/**
+ * The options of the command line. `repo` and `clock` are for tests.
+ */
+export interface CliOptions {
+  io?: CliIo
+  repo?: string
+  clock?: () => number
+  /**
+   * Ends the command `gateway`. The default is `SIGTERM` or `SIGINT`.
+   */
+  stop?: Promise<void>
+}
+
+const signalled = (): Promise<void> =>
+  new Promise((resolve) => {
+    process.once('SIGTERM', resolve)
+    process.once('SIGINT', resolve)
+  })
+
+/**
+ * Runs one command. Gives the exit code: 0 done, 1 a fault of the run, 2 a wrong command line.
+ */
+export const runCli = async (argv: string[], options: CliOptions = {}): Promise<number> => {
+  const io = options.io ?? processIo
+  let parsed
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        project: { type: 'string' },
+        config: { type: 'string' },
+        brief: { type: 'string' },
+        criteria: { type: 'string' },
+        port: { type: 'string' },
+        'image-service': { type: 'string' },
+      },
+    })
+  } catch {
+    io.err(USAGE)
+    return 2
+  }
+  const [command, run] = parsed.positionals
+  const count = parsed.positionals.length
+  const { project, config, brief, criteria } = parsed.values
+  try {
+    if (command === 'init' && count === 2) {
+      if (project === undefined || config === undefined || brief === undefined || criteria === undefined) {
+        io.err(USAGE)
+        return 2
+      }
+      await initRun({
+        run,
+        project,
+        config,
+        brief,
+        criteria,
+        repo: options.repo,
+      })
+      io.out(`init: ${run}\n`)
+      return 0
+    }
+    if (command === 'gateway' && count === 2) {
+      const portText = parsed.values.port
+      const port = portText === undefined ? undefined : Number(portText)
+      if (port !== undefined && (!Number.isInteger(port) || port < 0 || port > 65_535)) {
+        io.err(USAGE)
+        return 2
+      }
+      const stopped = options.stop ?? signalled()
+      const gateway = await startGateway({
+        run,
+        ...(port === undefined ? {} : { port }),
+        ...(parsed.values['image-service'] === undefined ? {} : { imageService: parsed.values['image-service'] }),
+      })
+      io.out(`gateway: listening at ${gateway.url}\n`)
+      await stopped
+      await gateway.close()
+      return 0
+    }
+    if (command === 'start' && count === 2) {
+      const startedAt = await startRun(run, { clock: options.clock })
+      io.out(`start: ${run} at ${startedAt}\n`)
+      return 0
+    }
+  } catch (error) {
+    if (error instanceof RunError) {
+      io.err(error.raw ? `${error.message}\n` : `${command}: ${error.message}\n`)
+      return 1
+    }
+    throw error
+  }
+  io.err(USAGE)
+  return 2
+}

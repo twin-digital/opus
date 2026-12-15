@@ -99,7 +99,11 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
         },
         ...(version === undefined ? {} : { images: { cache, version } }),
       },
-      { inScript: inLoadedScript, targets },
+      {
+        inScript: inLoadedScript,
+        targets,
+        propMapOf: (componentType) => set.scripts.find((candidate) => candidate.componentType === componentType)?.props,
+      },
     )
   }
 

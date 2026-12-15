@@ -273,6 +273,54 @@ describe('a task process', () => {
     )
 
   it(
+    'reads the props of a component of a second script of the loaded set',
+    async () => {
+      const folder = snapFolder()
+      const WIDGET = 'ct_11111111-1111-4111-8111-111111111111'
+      const URL_FIELD = 'fld_11111111-1111-4111-8111-111111111111'
+      const PEEK = 'ct_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      const OUT = 'fld_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      const OTHER = 'c_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      const NONE = 'c_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      writeFileSync(
+        join(folder, 'Peek.ts'),
+        `export default {
+  peek: (_props, { component }) => ({
+    out: JSON.stringify([component('${OTHER}')?.props?.url ?? null, component('${NONE}')?.props ?? null]),
+  }),
+}
+`,
+      )
+      writeFileSync(join(folder, 'Peek.script.json'), JSON.stringify({ componentType: PEEK, props: { out: OUT } }))
+      const base = await requestOf(folder, 'peek', {}, 1, 'Peek')
+      const model: Model = {
+        assets: [],
+        definitions: [
+          { id: PEEK, label: 'Peek', fields: [{ id: OUT, label: 'out', type: 'string' }] },
+          { id: WIDGET, label: 'Widget', fields: [{ id: URL_FIELD, label: 'url', type: 'string' }] },
+          { id: 'ct_dddddddd-dddd-4ddd-8ddd-dddddddddddd', label: 'Bare', fields: [] },
+        ],
+        entities: [
+          {
+            id: ENTITY,
+            enabled: true,
+            components: [
+              { id: COMPONENT, type: PEEK, enabled: true, fields: {} },
+              { id: OTHER, type: WIDGET, enabled: true, fields: { [URL_FIELD]: 'http://widget.test' } },
+              { id: NONE, type: 'ct_dddddddd-dddd-4ddd-8ddd-dddddddddddd', enabled: true, fields: {} },
+            ],
+          },
+        ],
+      }
+      const task = start(folder)
+      expect(await execute(task, { ...base, state: { store: model } })).toEqual({
+        result: { out: JSON.stringify(['http://widget.test', null]) },
+      })
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
     'keeps the results of eachImage from one run to the next',
     async () => {
       const folder = snapFolder()

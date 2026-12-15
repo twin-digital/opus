@@ -18,6 +18,7 @@ import {
   PALETTE_CHECK_TYPE,
   PIPELINE_TYPE,
   SERIES_CHECK_TYPE,
+  SERVICES_TYPE,
   SET_PALETTE_CHECK_TYPE,
   SIZE_CHECK_TYPE,
 } from './ids.js'
@@ -124,6 +125,7 @@ describe('the folder of the types of Wishem', () => {
       ['Palette check', PALETTE_CHECK_TYPE],
       ['Pipeline', PIPELINE_TYPE],
       ['Series check', SERIES_CHECK_TYPE],
+      ['Services', SERVICES_TYPE],
       ['Set palette check', SET_PALETTE_CHECK_TYPE],
       ['Size check', SIZE_CHECK_TYPE],
     ])
@@ -134,6 +136,7 @@ describe('the folder of the types of Wishem', () => {
     expect(scriptNamed('Asset').stage).toEqual({ references: ['asset'] })
     expect(scriptNamed('File').stage).toEqual({})
     expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed', 'hold'] })
+    expect(scriptNamed('Services').stage).toBeUndefined()
     expect(scripts.map(({ name, secrets }) => [name, secrets])).toContainEqual(['Generate', ['pixellab']])
     expect(scripts.filter(({ secrets }) => secrets !== undefined)).toHaveLength(1)
   })
@@ -178,6 +181,8 @@ describe('the loader and a reader of the stages folder', () => {
       'Pipeline.ts',
       'Series check.script.json',
       'Series check.ts',
+      'Services.script.json',
+      'Services.ts',
       'Set palette check.script.json',
       'Set palette check.ts',
       'Size check.script.json',

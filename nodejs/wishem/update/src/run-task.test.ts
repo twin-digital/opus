@@ -14,7 +14,14 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { createImageCache, type ImageCache } from './each-image.js'
 import type { TaskEntry } from './part.js'
-import { SECRET_MISSING, TASK_ENDED, runTask, type TaskRequest, type TaskServices } from './run-task.js'
+import {
+  SECRET_MISSING,
+  TASK_ENDED,
+  runTask,
+  type RunTaskOptions,
+  type TaskRequest,
+  type TaskServices,
+} from './run-task.js'
 
 /**
  * `LoadedScript.handlers` has no type for a task, so a test casts it.
@@ -259,6 +266,61 @@ describe('runTask and the declared secrets', () => {
     expect(outcome).toEqual({ error: 'The secret "fake-image" is not in the secret store.' })
     expect(SECRET_MISSING('fake-image')).toBe('The secret "fake-image" is not in the secret store.')
     expect(handler).not.toHaveBeenCalled()
+  })
+})
+
+describe('runTask and the props of a second script type', () => {
+  const C_OTHER = 'c_66666666-6666-4666-8666-666666666666'
+  const withSprite: Model = {
+    ...workbench,
+    definitions: [
+      ...workbench.definitions,
+      {
+        id: SPRITE,
+        label: 'Sprite',
+        fields: [{ id: SPRITE_IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }],
+      },
+    ],
+    entities: [
+      ...workbench.entities,
+      {
+        id: 'e_66666666-6666-4666-8666-666666666666',
+        enabled: true,
+        components: [{ id: C_OTHER, type: SPRITE, enabled: true, fields: { [SPRITE_IMAGE]: H1 } }],
+      },
+    ],
+  }
+  const spriteProps = (type: string) => (type === SPRITE ? { image: SPRITE_IMAGE } : undefined)
+
+  const readOther = async (options: RunTaskOptions) => {
+    let seen: unknown
+    const outcome = await runTask(
+      scriptOf(
+        asTask((_props, context) => {
+          seen = context.component(C_OTHER)?.props
+          return Promise.resolve(undefined)
+        }),
+      ),
+      { ...request, state: { store: withSprite, product } },
+      servicesOf(),
+      options,
+    )
+    expect(outcome).toEqual({ result: undefined })
+    return seen
+  }
+
+  it('reads the props of a component of a second script type with propMapOf', async () => {
+    expect(await readOther({ propMapOf: spriteProps })).toEqual({
+      image: H1,
+    })
+  })
+
+  it('gives no props for a component type that propMapOf has no map for', async () => {
+    expect(await readOther({ propMapOf: () => undefined })).toBeUndefined()
+  })
+
+  it('reads the props of the script of the task only by default', async () => {
+    expect(await readOther({})).toBeUndefined()
   })
 })
 
