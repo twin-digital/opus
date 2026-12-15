@@ -1000,12 +1000,13 @@ export default {
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
-  it('gives ended when the thaw start limit kills the old process before its close', { timeout: TEST_MS }, async () => {
+  it('gives ended when the thaw limit kills the old process before its close', { timeout: TEST_MS }, async () => {
     await makeProject()
     let port = 0
     let oldPid = 0
     const opened = await open({
       startMs: START_MS,
+      thawMs: 2000,
       answerMs: 60_000,
       holdRestart: async (point, earlier) => {
         if (point === 'serve') {
@@ -1033,7 +1034,7 @@ export default {
       message: expect.stringContaining('EADDRINUSE') as string,
       ended: true,
     })
-    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
+    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 2 seconds.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
