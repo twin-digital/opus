@@ -1,11 +1,59 @@
 import { describe, expect, it } from 'vitest'
-import { scoreAbsolute, totalS } from './absolute.js'
+import { scoreAbsolute, spriteRequestImage, totalS } from './absolute.js'
 import type { RubricScore } from './absolute.js'
 import { ClaudeMissingError } from './errors.js'
 import type { Brief, Slot } from './inputs.js'
 import type { JudgePack } from './pack.js'
 import type { ModelRunner } from './runner.js'
+import type { Image } from './png.js'
 import { solidImage } from './test-images.js'
+
+describe('spriteRequestImage', () => {
+  const image = (width: number, height: number, pixel: (x: number, y: number) => number[]): Image => {
+    const data = new Uint8Array(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        data.set(pixel(x, y), (y * width + x) * 4)
+      }
+    }
+    return { width, height, data }
+  }
+  const sprite = image(3, 2, (x, y) => ((x + y) % 2 === 0 ? [10 * x, 20, 30 + y, 255] : [9, 9, 9, 0]))
+  const background = image(2, 1, (x) => [100 + x, 110, 120, 200])
+
+  it('scales each pixel by 8, keeps an opaque pixel, and fills the rest from the repeated background', () => {
+    const result = spriteRequestImage(sprite, background)
+    expect([result.width, result.height]).toEqual([24, 16])
+    const at = (x: number, y: number) => [...result.data.subarray((y * 24 + x) * 4, (y * 24 + x) * 4 + 4)]
+    for (const [x, y] of [
+      [0, 0],
+      [7, 7],
+      [8, 15],
+    ] as const) {
+      const sx = Math.floor(x / 8)
+      const sy = Math.floor(y / 8)
+      const from = (sy * 3 + sx) * 4
+      expect(at(x, y)).toEqual(
+        sprite.data[from + 3] === 255 ?
+          [...sprite.data.subarray(from, from + 3), 255]
+        : [100 + (sx % 2), 110, 120, 200],
+      )
+    }
+    expect(at(8, 0)).toEqual([100 + 1, 110, 120, 200])
+    expect(at(15, 7)).toEqual([100 + 1, 110, 120, 200])
+    expect(at(16, 7)).toEqual([20, 20, 30, 255])
+    expect(at(15, 15)).toEqual([10, 20, 31, 255])
+    expect(at(23, 15)).toEqual([100, 110, 120, 200])
+    expect(at(0, 8)).toEqual([100, 110, 120, 200])
+  })
+
+  it('leaves a transparent pixel empty when there is no background', () => {
+    const result = spriteRequestImage(sprite, undefined)
+    expect([...result.data.subarray(8 * 4, 8 * 4 + 4)]).toEqual([0, 0, 0, 0])
+    expect([...result.data.subarray((15 * 24 + 23) * 4, (15 * 24 + 23) * 4 + 4)]).toEqual([0, 0, 0, 0])
+    expect([...result.data.subarray((7 * 24 + 0) * 4, (7 * 24 + 0) * 4 + 4)]).toEqual([0, 20, 30, 255])
+  })
+})
 
 const pack: JudgePack = {
   model: 'model-a',

@@ -93,12 +93,12 @@ describe('run.mjs of a real build: the start', () => {
       const port = await freePort()
       const started = runProduct(build.folder, ['--port', String(port)], {
         preload: HOLD_LISTEN,
-        env: { WISHEM_TEST_START_LIMIT_MS: '2000' },
+        env: { WISHEM_TEST_START_LIMIT_MS: '1500' },
       })
       const pid = await earlyConstruct(started)
 
       expect(await started.exit).toBe(1)
-      expect(started.output()).toContain('wishem: the construct process did not start in 2 seconds')
+      expect(started.output()).toContain('wishem: the construct process did not start in 1.5 seconds')
       expect(pidAlive(pid)).toBe(false)
       expect(await isFree(port)).toBe(true)
       expect(groupAlive(started)).toBe(false)

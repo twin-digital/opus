@@ -13,7 +13,7 @@ const FAST_MS = 5_000
 const RUN_MS = 20_000
 const START_MS = 10_000
 // More than 3 times the start time of a construct process on a loaded CI runner.
-const START_LIMIT_MS = 5_000
+const START_LIMIT_MS = 1200
 const AFTER_LIMIT_MS = 500
 
 let build: RunBuild
