@@ -51,7 +51,7 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
 
 `runStage` gives the values of a run in `values`:
 
-- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`.
+- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
 - `instructions`: the text of a refine. It is the description of the edit.
 - `add`: `true` adds the new pictures to the output of the stage. With no `add`, the new pictures replace it.
 
@@ -68,7 +68,7 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
 ]
 ```
 
-Each new picture has the notes `prompt`, `references`, `from`, and `price`. `readPipeline` gives them with each picture, and it gives `spent` (the dollars of the stage) and `cost` (the dollars of the pipeline, the sum of `spent` of its stages). A price is the `usage.usd` of an answer. An answer with no price in dollars gives no `price`.
+Each new picture has the notes `prompt`, `references`, `from`, and `price`. `readPipeline` gives them with each picture, and it gives `spent` (the dollars of the stage) and `cost` (the dollars of the pipeline, the sum of `spent` of its stages). A price is the `usage.usd` of an answer, divided by the pictures that the run keeps from it. A run keeps at most `count` pictures. An answer with no price in dollars gives no `price`.
 
 `runStage` of a stage that costs money asks the designer, and the question gives the price. The designer can refuse, and then the run does not start and the result is an error. Each run asks. This includes a second run of the same stage.
 

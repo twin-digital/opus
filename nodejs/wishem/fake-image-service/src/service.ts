@@ -53,6 +53,10 @@ export interface FakeImageServiceOptions {
    */
   readonly job?: number
   /**
+   * The mode `job`: a completed job holds this number of pictures, from the files of `images`. The default is 1.
+   */
+  readonly pictures?: number
+  /**
    * The mode `fail-at`: the request with this `seq` gets 500, when it passes the checks.
    */
   readonly failAt?: number
@@ -116,16 +120,23 @@ const imageBody = (base64: string, plain: boolean) => ({
 
 interface Job {
   processing: number
-  readonly base64: string
+  readonly base64s: readonly string[]
 }
 
 /**
  * A completed job as the real service gives it: `usage` at the top, and the pictures in `last_response.images`.
  */
-const jobBody = (base64: string) => ({
+const jobBody = (base64s: readonly string[]) => ({
   status: 'completed',
   usage: USAGE,
-  last_response: { images: [{ type: 'base64', width: FAKE_PNG_SIZE.width, height: FAKE_PNG_SIZE.height, base64 }] },
+  last_response: {
+    images: base64s.map((base64) => ({
+      type: 'base64',
+      width: FAKE_PNG_SIZE.width,
+      height: FAKE_PNG_SIZE.height,
+      base64,
+    })),
+  },
 })
 
 const readBody = (req: IncomingMessage): Promise<{ text: string; tooLarge: boolean }> =>
@@ -159,7 +170,7 @@ const authOf = (header: string | undefined, key: string): FakeAuth => {
  * Starts the fake image service on 127.0.0.1.
  */
 export const startFakeImageService = async (options: FakeImageServiceOptions): Promise<FakeImageService> => {
-  const { key, port = 0, images = 'same', plain = false, job: jobReads, failAt, onLog } = options
+  const { key, port = 0, images = 'same', plain = false, job: jobReads, pictures = 1, failAt, onLog } = options
   if (key === '') {
     throw new Error('The key of the fake image service is empty.')
   }
@@ -203,7 +214,7 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
       job.processing--
       return { status: 200, body: { status: 'processing' } }
     }
-    return { status: 200, body: jobBody(job.base64) }
+    return { status: 200, body: jobBody(job.base64s) }
   }
 
   const giveImage = (): Reply => {
@@ -212,7 +223,8 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
       return { status: 200, body: imageBody(base64, plain) }
     }
     const id = `fake-job-${jobs.size + 1}`
-    jobs.set(id, { processing: jobReads, base64 })
+    const base64s = [base64, ...Array.from({ length: pictures - 1 }, nextImage)]
+    jobs.set(id, { processing: jobReads, base64s })
     return { status: 202, body: { background_job_id: id } }
   }
 

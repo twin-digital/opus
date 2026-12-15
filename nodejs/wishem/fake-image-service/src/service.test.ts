@@ -702,6 +702,16 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(await picture(second)).toBe(Buffer.from(FAKE_PNGS[1] ?? []).toString('base64'))
     })
 
+    it('gives the number of pictures of the option pictures in one completed job', async () => {
+      const running = await start(KEY, 'sequence', { job: 0, pictures: 10 })
+      const id = await jobIdOf(await postTo(running, GENERATE_PATH))
+      const json = (await (await readJob(running, id)).json()) as { last_response: { images: { base64: string }[] } }
+      const given = json.last_response.images.map(({ base64 }) => base64)
+      expect(given).toHaveLength(10)
+      expect(given.slice(0, 8)).toEqual(FAKE_PNGS.map((png) => Buffer.from(png).toString('base64')))
+      expect(given[8]).toBe(given[0])
+    })
+
     it.each([false, true])(
       'gives the completed picture as plain base64 with no format, with plain %s',
       async (plain) => {

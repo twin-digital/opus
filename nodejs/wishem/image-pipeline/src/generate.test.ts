@@ -238,10 +238,28 @@ describe('a run asks the service for the pictures', () => {
     const service = await startService()
     service.failNext(200, answer([colored(1), colored(2), colored(3)]))
 
-    const { output } = await run(service, { count: 2 })
+    const { output } = await run(service, { count: 3 })
 
     expect(output.map(({ image }) => image)).toEqual([1, 2, 3].map((seed) => hashOf(colored(seed))))
     expect(service.requests()).toHaveLength(1)
+  })
+
+  it('keeps the pictures that are still missing from an answer with more pictures', async () => {
+    const service = await startService({ job: 0, pictures: 16 })
+    fastWaits()
+
+    const { output, result } = await run(service, { count: 4 })
+
+    expect(service.requests().filter(({ method }) => method === 'POST')).toHaveLength(1)
+    expect(output).toHaveLength(4)
+    expect(notesOf(output).map(({ run, number }) => [run, number])).toEqual([
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [1, 4],
+    ])
+    expect(notesOf(output).map(({ price }) => price)).toEqual([0.02, 0.02, 0.02, 0.02])
+    expect(result.spent).toBe(0.08)
   })
 
   it('sends a reference with its picture, its size, and its name to generate-image-v2', async () => {
@@ -585,7 +603,7 @@ describe('a refine makes new pictures from selected results', () => {
     expect(runs.map(({ image }) => image)).toEqual([...settings.runs.map(({ image }) => image), output[0].image])
   })
 
-  it('takes two pictures and the references, and needs no prompt', async () => {
+  it('takes two pictures, sends no reference, and needs no prompt', async () => {
     const service = await startService()
     const { store, settings } = earlier()
     const references = [{ image: store.hold(colored(9)), notes: { name: 'hero' } }]
@@ -595,8 +613,11 @@ describe('a refine makes new pictures from selected results', () => {
 
     const [{ body }] = requestsOf(service)
     expect(body.edit_images).toHaveLength(2)
-    expect(body.reference_images).toMatchObject([{ usage_description: 'hero' }])
-    expect(notesOf(output)[0]).toMatchObject({ from: 'Generate 1.1, Generate 1.2', references: 'hero' })
+    expect(body.method).toBe('edit_with_text')
+    expect(body).not.toHaveProperty('reference_images')
+    expect(body).not.toHaveProperty('reference_image')
+    expect(notesOf(output)[0]).toMatchObject({ from: 'Generate 1.1, Generate 1.2' })
+    expect(notesOf(output)[0]).not.toHaveProperty('references')
   })
 
   it('refuses a label that names no result', async () => {
@@ -745,7 +766,11 @@ describe('the estimate of the price', () => {
     [{}, false, 0.00718],
     [{ count: 4 }, false, 4 * 0.00718],
     [{ width: 128, height: 128 }, false, 0.00793],
-    [{ count: 4, references: [{}] }, false, 0.32],
+    [{ count: 4, references: [{}] }, false, 0.08],
+    [{ width: 32, height: 32, count: 8, references: [{}] }, false, 0.08],
+    [{ width: 128, height: 128, count: 8, references: [{}] }, false, 0.16],
+    [{ width: 200, height: 200, count: 2, references: [{}] }, false, 0.16],
+    [{ width: 40, height: 40, count: 3, references: [{}] }, false, 0.24],
     [{ width: 256, height: 256, references: [{}] }, false, 0.08],
     [{}, true, 0.08],
   ])('gives the price of %o, refine %s', (settings, refine, price) => {

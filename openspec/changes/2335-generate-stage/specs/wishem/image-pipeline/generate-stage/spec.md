@@ -26,12 +26,17 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the stage type `Gener
 
 ### Requirement: A run asks the service for the pictures
 
-A run SHALL send requests to the service of `service` with the key of the secret `pixellab`, until it has `count` pictures. With no reference and no refine, it SHALL use `create-image-pixen`. With one reference or more, it SHALL use `generate-image-v2` and SHALL give each reference with its picture, its size, and its name. It SHALL take each picture of an answer, as a `data:` URL or as plain base64, from `image`, from `images`, or, for a completed job, from `last_response.images`.
+A run SHALL send requests to the service of `service` with the key of the secret `pixellab`, until it has `count` pictures. With no reference and no refine, it SHALL use `create-image-pixen`. With one reference or more, it SHALL use `generate-image-v2` and SHALL give each reference with its picture, its size, and its name. It SHALL take each picture of an answer, as a `data:` URL or as plain base64, from `image`, from `images`, or, for a completed job, from `last_response.images`. It SHALL keep at most the number of pictures still missing from an answer.
 
 #### Scenario: Four pictures with no reference
 
 - **WHEN** a run has `count` 4, the prompt `a red ship`, and no reference, and the fake image service gives one picture for each request
 - **THEN** the service gets four requests to `create-image-pixen`, and `output` holds four pictures with the labels `Generate 1.1` to `Generate 1.4`
+
+#### Scenario: An answer with more pictures than count
+
+- **WHEN** `count` is 4 and one answer holds 16 pictures
+- **THEN** the service gets one request, and `output` holds four pictures
 
 #### Scenario: A reference
 
@@ -73,7 +78,7 @@ For an answer with `background_job_id`, the run SHALL read `background-jobs/<id>
 
 ### Requirement: Each picture holds what made it
 
-Each new picture of a run SHALL have the notes `prompt` (the prompt, or the instructions of a refine), `references` (the names of the references, with commas, when there are any), `from` (the labels of the pictures of a refine), and `price` (when the answer gives one).
+Each new picture of a run SHALL have the notes `prompt` (the prompt, or the instructions of a refine), `references` (the names of the references that the request sent, when there are any), `from` (the labels of the pictures of a refine), and `price` (when the answer gives one).
 
 #### Scenario: A picture with a reference
 
@@ -82,12 +87,17 @@ Each new picture of a run SHALL have the notes `prompt` (the prompt, or the inst
 
 ### Requirement: A refine makes new pictures from selected results
 
-A run with the value `refine` SHALL be a refine. `refine` SHALL hold labels of pictures of `runs` of the stage, with commas. The run SHALL send the pictures and the value `instructions` to `edit-images-v2`. A label that names no picture SHALL fail the run with `The picture <label> is not a result of this stage.`, and empty instructions SHALL fail it with `The instructions are empty.`, each before the first request.
+A run with the value `refine` SHALL be a refine. `refine` SHALL hold labels of pictures of `runs` of the stage, with commas. The run SHALL send the pictures and the value `instructions` to `edit-images-v2`. The request SHALL hold no reference. A label that names no picture SHALL fail the run with `The picture <label> is not a result of this stage.`, and empty instructions SHALL fail it with `The instructions are empty.`, each before the first request.
 
 #### Scenario: A refine of one result
 
 - **WHEN** a person runs the stage with `refine` `Generate 1.2` and `instructions` `longer wings`
 - **THEN** the request goes to `edit-images-v2` with the picture `Generate 1.2`, and the new picture has the note `from` `Generate 1.2`
+
+#### Scenario: A refine of a stage with a reference
+
+- **WHEN** the stage has a reference, and a person refines `Generate 1.2`
+- **THEN** the request holds no reference, and the new picture has no note `references`
 
 #### Scenario: The output after a refine
 

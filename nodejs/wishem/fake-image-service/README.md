@@ -23,11 +23,12 @@ const service = await startFakeImageService({ key: 'fake-key-5f2c' })
 await service.close()
 ```
 
-- `startFakeImageService({ key, port?, images?, plain?, job?, failAt?, hold?, onLog? })`: starts the service. An empty key rejects with `The key of the fake image service is empty.`. The default port 0 gives a free port. `onLog` is called once for each entry, with its final status.
+- `startFakeImageService({ key, port?, images?, plain?, job?, pictures?, failAt?, hold?, onLog? })`: starts the service. An empty key rejects with `The key of the fake image service is empty.`. The default port 0 gives a free port. `onLog` is called once for each entry, with its final status.
 - `FAKE_IMAGE_PATH`, `FAKE_GENERATE_PATH`, `FAKE_EDIT_PATH`: `/v2/create-image-pixen`, `/v2/generate-image-v2`, `/v2/edit-images-v2`, the paths of the image requests.
 - `FAKE_JOBS_PATH`: `/v2/background-jobs`. The read of a job is `GET /v2/background-jobs/<id>`.
 - `FAKE_PNG`, `FAKE_PNG_HASH`, `FAKE_PNG_SIZE`: the known PNG (32 by 32 pixels, RGBA, an opaque square `#3b82f6` on a transparent background), its hash (`sha256-` and the hexadecimal SHA-256), and its size. The requested size does not change the PNG.
 - `images`: `same` (default) gives `FAKE_PNG` for each request. `sequence` gives the files of `FAKE_PNGS` in order, then starts again. Only a request that gets an image uses a file, in the order of arrival. A held request that the client stops also uses its file.
+- `pictures`: with the mode `job`, a completed job holds this number of pictures in `last_response.images` (default 1). Each picture uses the next file of `images`, so a job of more than 8 pictures starts the files again.
 - `FAKE_PNGS`, `FAKE_PNG_HASHES`: 8 PNG files and their hashes at the same indexes. Each file has the square of `FAKE_PNG` in one color: `#3b82f6`, `#ef4444`, `#22c55e`, `#eab308`, `#a855f7`, `#f97316`, `#06b6d4`, `#ec4899`. The first file is `FAKE_PNG`.
 
 ## The modes

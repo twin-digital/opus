@@ -86,7 +86,7 @@ const wantedOf = async (
   })
   const notes: PictureNotes = {
     prompt: description,
-    ...(names.length === 0 ? {} : { references: names.join(', ') }),
+    ...(names.length === 0 || refined !== undefined ? {} : { references: names.join(', ') }),
     ...(refined === undefined ? {} : { from: refined.map(({ label }) => label).join(', ') }),
   }
   return { count, request, notes }
@@ -123,8 +123,9 @@ export default stage<Settings, Record<string, never>, 'pixellab'>(
           context.progress(`Picture ${pictures.length + 1} of ${count}, ${seconds()} s`)
         })
         const { usd } = answer
-        const price: PictureNotes = usd === undefined ? {} : { price: usd / answer.pictures.length }
-        pictures.push(...answer.pictures.map((image) => ({ image, notes: { ...notes, ...price } })))
+        const kept = answer.pictures.slice(0, count - pictures.length)
+        const price: PictureNotes = usd === undefined ? {} : { price: usd / kept.length }
+        pictures.push(...kept.map((image) => ({ image, notes: { ...notes, ...price } })))
         if (usd !== undefined) {
           spent = (spent ?? 0) + usd
         }

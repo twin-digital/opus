@@ -92,7 +92,8 @@ interface Wanted {
 }
 
 /**
- * The request for new pictures, for new pictures with references, or for an edit of pictures.
+ * The request for new pictures, for new pictures with references, or for an edit of pictures. An edit sends no
+ * reference: `edit-images-v2` takes none.
  */
 export const requestOf = ({ description, size, transparent, references, edits }: Wanted): Request => {
   const body = { description, image_size: size, no_background: transparent }
@@ -104,7 +105,6 @@ export const requestOf = ({ description, size, transparent, references, edits }:
         method: 'edit_with_text',
         ...body,
         edit_images: edits.map(({ image, size: { width, height } }) => ({ image, width, height })),
-        ...referred,
       },
     }
   }

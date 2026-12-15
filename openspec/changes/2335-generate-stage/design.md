@@ -43,13 +43,13 @@ A run takes the values `refine` (labels of pictures of this stage, with commas) 
 
 ### D2. The requests
 
-| Run                     | Endpoint             | What the request holds                                                                       |
-| ----------------------- | -------------------- | -------------------------------------------------------------------------------------------- |
-| No reference, no refine | `create-image-pixen` | `description`, `image_size`, `no_background`                                                 |
-| With references         | `generate-image-v2`  | The same, and `reference_images`: the picture, its size, and its name as `usage_description` |
-| Refine                  | `edit-images-v2`     | The selected pictures, `instructions` as the description, and the references                 |
+| Run                     | Endpoint             | What the request holds                                                                                                                                                        |
+| ----------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No reference, no refine | `create-image-pixen` | `description`, `image_size`, `no_background`                                                                                                                                  |
+| With references         | `generate-image-v2`  | The same, and `reference_images`: the picture, its size, and its name as `usage_description`                                                                                  |
+| Refine                  | `edit-images-v2`     | The selected pictures as `edit_images`, `instructions` as the description, and the method `edit_with_text`. No reference: `edit-images-v2` takes none (the topic `pixellab`). |
 
-- The stage sends one request for each picture that is still missing, and takes each picture of an answer (`image`, `images`, or `last_response.images` of a completed job). It stops when it has `count` pictures.
+- The stage sends one request for each picture that is still missing, and takes the pictures of an answer (`image`, `images`, or `last_response.images` of a completed job), at most the number still missing, and drops the rest. One answer of `generate-image-v2` can hold up to 64 pictures (the topic `pixellab`). It stops when it has `count` pictures.
 - An answer with `background_job_id` is a background job: the stage reads `background-jobs/<id>` each 5 seconds until the status is `completed` or `failed`.
 - A picture of an answer is a `data:` URL or plain base64. The stage accepts the two forms.
 - A refused request gives the error `The service answered <status>: <detail>`. `detail` of the answer is the text, or its JSON text when it is not a string. With no `detail`, the error is `The service answered <status>.`
@@ -99,8 +99,8 @@ A component depends on the component before it in its list (the feed), a pipelin
 
 ### D7. The price
 
-- **Before a run.** `generatePrice(settings, values)` of `stages/generate-price.ts` gives the estimate from a table of the endpoint and the size. The view shows `About $0.03 for 4 pictures`, or `The price is not known.` for a size with no row. The topic `pixellab` holds the table with its sources.
-- **After a run.** The price of an answer is `usage.usd`. Each picture of the answer gets the note `price` (the price of the answer divided by its pictures). The run gives the sum as `spent`.
+- **Before a run.** `generatePrice(settings, values)` of `stages/generate-price.ts` gives the estimate from a table of the endpoint and the size. The table gives the price of a request. The estimate is that price times the number of requests: `count` divided by the pictures of one answer (the topic `pixellab`), rounded up. The view shows `About $0.03 for 4 pictures`, or `The price is not known.` for a size with no row. The topic `pixellab` holds the table with its sources.
+- **After a run.** The price of an answer is `usage.usd`. Each picture of the answer gets the note `price` (the price of the answer divided by the pictures that the run keeps from the answer). The run gives the sum as `spent`.
 - **Totals.** `pipelineCost(view)` is the sum of `spent` of the stages. `projectCost(state)` is the sum over each pipeline, also a pipeline whose asset is gone. A removal of a picture does not change `spent`.
 
 ### D8. The view of Generate, and what the panel shows

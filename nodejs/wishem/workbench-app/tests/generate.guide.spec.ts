@@ -295,6 +295,7 @@ test('steps 4 to 10: a Generate stage makes, refines, and stops', async ({ page 
       const body = sent[0]?.body as { method: string; description: string; edit_images: unknown[] }
       expect(body).toMatchObject({ method: 'edit_with_text', description: 'longer wings' })
       expect(body.edit_images).toHaveLength(1)
+      expect(body).not.toHaveProperty('reference_images')
     })
 
     await test.step('step 10: Stop after the second picture keeps two pictures', async () => {

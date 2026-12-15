@@ -2,7 +2,7 @@
 
 ### Requirement: The view of Generate shows the price before the run
 
-The view SHALL show the estimate of `generatePrice` for the settings as `About $<price> for <count> pictures`, with two decimal places and at least `$0.01`, in its price line, below the fields, and the estimate of a refine next to `Refine`. For an empty prompt in a run that is not a refine, the view SHALL show `Write a prompt.` in the price line. For settings with no row in the price table, it SHALL show `The price is not known.`
+The estimate SHALL be the price of a request times the number of requests that `count` needs. The view SHALL show the estimate of `generatePrice` for the settings as `About $<price> for <count> pictures`, with two decimal places and at least `$0.01`, in its price line, below the fields, and the estimate of a refine next to `Refine`. For an empty prompt in a run that is not a refine, the view SHALL show `Write a prompt.` in the price line. For settings with no row in the price table, it SHALL show `The price is not known.`
 
 #### Scenario: Four pictures of 64 by 64
 
@@ -21,7 +21,7 @@ The view SHALL show the estimate of `generatePrice` for the settings as `About $
 
 ### Requirement: A run records its price
 
-A run of `Generate` SHALL give each picture of an answer with `usage.type` `usd` the note `price`: `usage.usd` divided by the number of pictures of the answer. It SHALL give the sum of the prices of the answers as `spent`, also for a run that ends with a problem. An answer with no price SHALL add nothing.
+A run of `Generate` SHALL give each picture of an answer with `usage.type` `usd` the note `price`: `usage.usd` divided by the number of pictures that the run keeps from the answer. It SHALL give the sum of the prices of the answers as `spent`, also for a run that ends with a problem. An answer with no price SHALL add nothing.
 
 #### Scenario: Two answers
 
