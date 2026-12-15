@@ -34,3 +34,4 @@ Plan of #1641.
 ## Apply progress
 
 - Task 1: done. T1-I1 fixed (5 UI runs, all 16 passed). Baselines of the groups forms and tables wait for the CI run of PR 2527 (ci-baselines.mjs; the lead takes them later).
+- Task 2: done (f91d4f2d5), review T2-review.txt, 2 Minor deferred.

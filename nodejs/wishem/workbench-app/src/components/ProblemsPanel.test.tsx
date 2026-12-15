@@ -1,8 +1,9 @@
 import type { ProductProblem } from '@thrashplay/wishem-core'
-import { act } from 'react'
+import { act, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { problemKey, type PlaceResult } from './problem-place.js'
+import { START_VIEW, type ProblemScope, type ProblemView } from './problem-view.js'
 import { ProblemsPanel } from './ProblemsPanel.js'
 
 const row = (extra: Partial<ProductProblem> & { message: string }): ProductProblem => ({
@@ -23,7 +24,7 @@ describe('ProblemsPanel', () => {
     view.draw(<ProblemsPanel problems={[row({ message: 'm' })]} />)
     expect(view.container.querySelector('table')?.getAttribute('aria-label')).toBe('Problems')
     expect(Array.from(view.container.querySelectorAll('th')).map((cell) => cell.textContent)).toEqual([
-      'Severity',
+      'Severity▲',
       'Message',
       'File',
       'Line',
@@ -33,7 +34,8 @@ describe('ProblemsPanel', () => {
 
   it('shows `No problems.` and no table with no problem', () => {
     view.draw(<ProblemsPanel problems={[]} />)
-    expect(text()).toBe('No problems.')
+    expect(text()).toContain('No problems.')
+    expect(text()).not.toContain('shown.')
     expect(view.container.querySelector('table')).toBeNull()
   })
 
@@ -85,7 +87,7 @@ describe('ProblemsPanel', () => {
   it('shows 100 rows and the limit line for 130 problems', () => {
     const problems = Array.from({ length: 130 }, (_, index) => row({ message: `m${String(index).padStart(3, '0')}` }))
     view.draw(<ProblemsPanel problems={problems} />)
-    expect(text()).toContain('100 of 130 problems shown.')
+    expect(text()).toContain('100 of 130 shown.')
     expect(view.container.querySelectorAll('tbody tr')).toHaveLength(100)
     expect(cells(99)[1]).toBe('m099')
   })
@@ -94,7 +96,7 @@ describe('ProblemsPanel', () => {
     view.draw(
       <ProblemsPanel problems={Array.from({ length: 100 }, (_, index) => row({ message: `m${String(index)}` }))} />,
     )
-    expect(text()).not.toContain('problems shown.')
+    expect(text()).not.toContain('shown.')
     expect(view.container.querySelectorAll('tbody tr')).toHaveLength(100)
   })
 
@@ -102,7 +104,7 @@ describe('ProblemsPanel', () => {
     view.draw(
       <ProblemsPanel limit={2} problems={[row({ message: 'a' }), row({ message: 'b' }), row({ message: 'c' })]} />,
     )
-    expect(text()).toContain('2 of 3 problems shown.')
+    expect(text()).toContain('2 of 3 shown.')
     expect(view.container.querySelectorAll('tbody tr')).toHaveLength(2)
   })
 
@@ -313,6 +315,276 @@ describe('ProblemsPanel', () => {
       view.draw(<ProblemsPanel problems={[row({ message: 'same' }), row({ message: 'same' })]} onGoTo={onGoTo} />)
       click(bodyRows()[1])
       expect(bodyRows().map((each) => each.getAttribute('aria-selected'))).toEqual(['false', 'true'])
+    })
+  })
+})
+
+describe('ProblemsPanel filters and sort', () => {
+  const view = useRender()
+  const text = () => view.container.textContent
+  const bodyRows = () => Array.from(view.container.querySelectorAll<HTMLElement>('tbody tr'))
+  const messages = () => bodyRows().map((each) => each.querySelectorAll('td')[1].textContent)
+  const button = (name: string | RegExp) =>
+    Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find((each) =>
+      typeof name === 'string' ? each.textContent.replace(/^✓/, '').trim() === name : name.test(each.textContent),
+    )
+  const box = () => view.container.querySelector<HTMLInputElement>('input[type="search"]')
+  const click = (element: Element | undefined) => {
+    act(() => {
+      ;(element as HTMLElement).click()
+    })
+  }
+  const type = (value: string) => {
+    const input = box()
+    if (input === null) {
+      throw new Error('no text box')
+    }
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  const guide: ProductProblem[] = [
+    row({
+      message: 'Count failed in tick: no coin left',
+      source: 'run',
+      file: 'Count.ts',
+      line: 3,
+      thing: { kind: 'entity', entity: 'e_1', label: 'Entity e_99969ed3 · Counter' },
+    }),
+    row({ message: 'the text is not valid JSON', file: 'state.json', line: 3, column: 12 }),
+    row({ message: 'warn a', severity: 'warning', file: 'a.json' }),
+    row({ message: 'warn b', severity: 'warning', file: 'b.json' }),
+    row({ message: 'warn coin', severity: 'warning', file: 'c.json' }),
+    row({ message: 'note', severity: 'message' }),
+  ]
+
+  const off = (...severities: ('error' | 'warning' | 'message')[]): ProblemView => ({
+    ...START_VIEW,
+    severities: {
+      ...START_VIEW.severities,
+      ...Object.fromEntries(severities.map((severity) => [severity, false])),
+    },
+  })
+
+  // Holds the view in state, like the page.
+  const Held = ({
+    problems = guide,
+    start = START_VIEW,
+    scope,
+    onView,
+    limit,
+    onGoTo,
+  }: {
+    problems?: readonly ProductProblem[]
+    start?: ProblemView
+    scope?: ProblemScope
+    onView?: (view: ProblemView) => void
+    limit?: number
+    onGoTo?: () => PlaceResult
+  }) => {
+    const [current, setCurrent] = useState(start)
+    return (
+      <ProblemsPanel
+        problems={problems}
+        view={current}
+        scope={scope}
+        {...(limit !== undefined && { limit })}
+        {...(onGoTo && { onGoTo })}
+        onView={(next) => {
+          onView?.(next)
+          setCurrent(next)
+        }}
+      />
+    )
+  }
+
+  describe('the bar', () => {
+    it('is a group Filters with the controls in the order of the design', () => {
+      view.draw(<ProblemsPanel problems={guide} view={START_VIEW} onView={vi.fn()} />)
+      const group = view.container.querySelector('[role="group"][aria-label="Filters"]')
+      expect(group).not.toBeNull()
+      const controls = Array.from(group?.querySelectorAll('button, input') ?? [])
+      expect(controls.map((each) => each.getAttribute('aria-label') ?? each.textContent)).toEqual([
+        '✓Errors 2',
+        '✓Warnings 3',
+        '✓Messages 1',
+        'Filter problems',
+        'Selected entity only',
+      ])
+    })
+
+    it('has the text box with the name and the placeholder Filter problems and no label', () => {
+      view.draw(<ProblemsPanel problems={guide} view={START_VIEW} onView={vi.fn()} />)
+      expect(box()?.getAttribute('aria-label')).toBe('Filter problems')
+      expect(box()?.placeholder).toBe('Filter problems')
+      expect(view.container.querySelector('label')).toBeNull()
+    })
+
+    it('counts the buttons from the full list, also with a filter on', () => {
+      view.draw(<ProblemsPanel problems={guide} view={off('error')} onView={vi.fn()} />)
+      expect(button('Errors 2')?.getAttribute('aria-pressed')).toBe('false')
+      expect(button('Warnings 3')?.getAttribute('aria-pressed')).toBe('true')
+      expect(button('Messages 1')).toBeDefined()
+    })
+
+    it('calls onView with the severity off on a press', () => {
+      const onView = vi.fn()
+      view.draw(<ProblemsPanel problems={guide} view={START_VIEW} onView={onView} />)
+      click(button('Warnings 3'))
+      expect(onView).toHaveBeenCalledWith({ ...START_VIEW, severities: { error: true, warning: false, message: true } })
+    })
+
+    it('calls onView with the text and with entityOnly', () => {
+      const onView = vi.fn()
+      view.draw(<ProblemsPanel problems={guide} view={START_VIEW} onView={onView} />)
+      type('coin')
+      expect(onView).toHaveBeenLastCalledWith({ ...START_VIEW, text: 'coin' })
+      click(button('Selected entity only'))
+      expect(onView).toHaveBeenLastCalledWith({ ...START_VIEW, entityOnly: true })
+    })
+
+    it('filters the rows by severity and by text', () => {
+      view.draw(<Held />)
+      click(button('Warnings 3'))
+      click(button('Messages 1'))
+      expect(messages()).toEqual(['Count failed in tick: no coin left', 'the text is not valid JSON'])
+      click(button('Warnings 3'))
+      type('coin')
+      expect(messages()).toEqual(['Count failed in tick: no coin left', 'warn coin'])
+    })
+
+    it('filters by the scope with entityOnly', () => {
+      const scope: ProblemScope = (problem) => problem.file === 'a.json'
+      view.draw(<Held scope={scope} />)
+      click(button('Selected entity only'))
+      expect(messages()).toEqual(['warn a'])
+    })
+  })
+
+  describe('the lines', () => {
+    it('shows `2 of 6 shown.` with Clear filters when two rows show', () => {
+      view.draw(<Held start={off('warning', 'message')} />)
+      expect(text()).toContain('2 of 6 shown.')
+      expect(button('Clear filters')).toBeDefined()
+    })
+
+    it('shows `100 of 130 shown.` with no button for the limit alone', () => {
+      const many = Array.from({ length: 130 }, (_, index) => row({ message: `m${String(index).padStart(3, '0')}` }))
+      view.draw(<Held problems={many} />)
+      expect(text()).toContain('100 of 130 shown.')
+      expect(button('Clear filters')).toBeUndefined()
+    })
+
+    it('shows no shown line when no row is hidden', () => {
+      view.draw(<Held />)
+      expect(text()).not.toContain('shown.')
+    })
+
+    it('shows the empty state of a text with no row, with Clear filters and no table', () => {
+      view.draw(<Held start={{ ...START_VIEW, text: 'zzz' }} />)
+      expect(text()).toContain('No problem matches the filters.')
+      expect(button('Clear filters')).toBeDefined()
+      expect(view.container.querySelector('table')).toBeNull()
+      expect(text()).not.toContain('No problems.')
+    })
+
+    it('shows the text of no entity when entityOnly is on with no scope', () => {
+      view.draw(<Held start={{ ...START_VIEW, entityOnly: true }} />)
+      expect(text()).toContain('No entity of the product is selected.')
+      expect(button('Clear filters')).toBeDefined()
+      expect(view.container.querySelector('table')).toBeNull()
+    })
+
+    it('shows `No problems.` with an empty list and a filter on, and no Clear filters', () => {
+      view.draw(<Held problems={[]} start={off('error')} />)
+      expect(text()).toContain('No problems.')
+      expect(text()).not.toContain('No problem matches')
+      expect(view.container.querySelector('table')).toBeNull()
+      expect(button('Clear filters')).toBeUndefined()
+    })
+  })
+
+  describe('Clear filters', () => {
+    it('keeps the sort, sets each filter of START_VIEW, and focuses the text box', () => {
+      const onView = vi.fn()
+      const start: ProblemView = {
+        severities: { error: true, warning: false, message: true },
+        text: 'coin',
+        entityOnly: true,
+        sort: { column: 'file', direction: 'descending' },
+      }
+      view.draw(<Held start={start} scope={() => true} onView={onView} />)
+      click(button('Clear filters'))
+      expect(onView).toHaveBeenCalledWith({ ...START_VIEW, sort: start.sort })
+      expect(document.activeElement).toBe(box())
+      expect(box()?.value).toBe('')
+      expect(text()).not.toContain('shown.')
+    })
+  })
+
+  describe('the sort', () => {
+    it('calls onView with nextSort on a header click, and shows the direction', () => {
+      const onView = vi.fn()
+      view.draw(<Held onView={onView} />)
+      click(button('Message'))
+      expect(onView).toHaveBeenLastCalledWith({ ...START_VIEW, sort: { column: 'message', direction: 'ascending' } })
+      click(button(/^Message/))
+      expect(onView).toHaveBeenLastCalledWith({ ...START_VIEW, sort: { column: 'message', direction: 'descending' } })
+      expect(view.container.querySelector('th[aria-sort="descending"]')?.textContent).toContain('Message')
+    })
+
+    it('sorts the rows by File with no file last', () => {
+      view.draw(<Held start={{ ...START_VIEW, sort: { column: 'file', direction: 'descending' } }} />)
+      expect(messages().slice(0, 2)).toEqual(['the text is not valid JSON', 'warn coin'])
+      expect(messages().at(-1)).toBe('note')
+    })
+  })
+
+  describe('the selection of the rows that show', () => {
+    const goTo = (): PlaceResult => ({ found: false, text: 'No place.' })
+    const select = (name: string) => {
+      click(bodyRows().find((each) => each.textContent.includes(name)))
+    }
+
+    it('leaves when a filter hides the selected row', () => {
+      view.draw(<Held onGoTo={goTo} />)
+      select('the text is not valid JSON')
+      expect(view.container.querySelector('tr[aria-selected="true"]')).not.toBeNull()
+      expect(view.container.querySelector('[role="status"]')).not.toBeNull()
+      click(button('Errors 2'))
+      expect(view.container.querySelector('tr[aria-selected="true"]')).toBeNull()
+      expect(view.container.querySelector('[role="status"]')).toBeNull()
+      click(button('Errors 2'))
+      expect(view.container.querySelector('tr[aria-selected="true"]')).toBeNull()
+    })
+
+    it('stays when a filter keeps the selected row', () => {
+      view.draw(<Held onGoTo={goTo} />)
+      select('the text is not valid JSON')
+      click(button('Warnings 3'))
+      expect(view.container.querySelector('tr[aria-selected="true"]')?.textContent).toContain('not valid JSON')
+    })
+
+    it('leaves when a sort moves the selected row past the limit', () => {
+      view.draw(<Held onGoTo={goTo} limit={2} />)
+      select('the text is not valid JSON')
+      click(button(/^Severity/))
+      click(button(/^Severity/))
+      expect(messages()).toHaveLength(2)
+      expect(view.container.querySelector('tr[aria-selected="true"]')).toBeNull()
+      expect(view.container.querySelector('[role="status"]')).toBeNull()
+    })
+  })
+
+  describe('with no view', () => {
+    it('shows the rows with the sort Severity ascending', () => {
+      view.draw(<ProblemsPanel problems={[...guide].reverse()} />)
+      expect(messages()[0]).toBe('Count failed in tick: no coin left')
+      expect(messages().at(-1)).toBe('note')
+      expect(view.container.querySelector('th[aria-sort="ascending"]')?.textContent).toContain('Severity')
+      expect(button('Errors 2')?.getAttribute('aria-pressed')).toBe('true')
     })
   })
 })

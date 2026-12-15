@@ -1856,6 +1856,11 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, selected row with a place',
     'Problems, selected row with no place',
     'Problems, thing not on the page',
+    'Problems, filters at the start',
+    'Problems, a filter on',
+    'Problems, no matching row',
+    'Problems, no selected entity',
+    'Problems, sorted by file',
     'Dock, problems tab',
     'Dock, folded with problems',
     'Dock, narrow',
@@ -1946,8 +1951,53 @@ test.describe('problems specimens', only('components-problems'), () => {
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
       const box = specimen(page, 'Problems, more than the limit')
-      await expect(box.getByText('100 of 130 problems shown.')).toBeVisible()
+      await expect(box.getByText('100 of 130 shown.')).toBeVisible()
       await expect(box.getByRole('row')).toHaveCount(101)
+    })
+
+    test(`${theme}: the filter bar at the start has each control, and no shown line`, async ({ page }) => {
+      const box = specimen(page, 'Problems, filters at the start')
+      const bar = box.getByRole('group', { name: 'Filters' })
+      await expect(bar.getByRole('button', { name: 'Errors 2' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Messages 1' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('searchbox', { name: 'Filter problems' })).toBeVisible()
+      await expect(bar.getByRole('button', { name: 'Selected entity only' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('columnheader', { name: 'Severity' })).toHaveAttribute('aria-sort', 'ascending')
+    })
+
+    test(`${theme}: a filter on shows the shown line, and Clear filters brings back each row`, async ({ page }) => {
+      const box = specimen(page, 'Problems, a filter on')
+      await expect(box.getByText('1 of 6 shown.')).toBeVisible()
+      await expect(box.getByRole('row')).toHaveCount(2)
+      await expect(box.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toHaveValue('coin')
+      await box.getByRole('button', { name: 'Clear filters' }).click()
+      await expect(box.getByRole('row')).toHaveCount(7)
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toBeFocused()
+    })
+
+    test(`${theme}: no matching row shows its text, Clear filters, and no table`, async ({ page }) => {
+      const box = specimen(page, 'Problems, no matching row')
+      await expect(box.getByText('No problem matches the filters.')).toBeVisible()
+      await expect(box.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(box.getByRole('table')).toHaveCount(0)
+      const none = specimen(page, 'Problems, no selected entity')
+      await expect(none.getByText('No entity of the product is selected.')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(none.getByRole('table')).toHaveCount(0)
+    })
+
+    test(`${theme}: sorted by file shows the file column ascending, and a click turns it`, async ({ page }) => {
+      const box = specimen(page, 'Problems, sorted by file')
+      const header = box.getByRole('columnheader', { name: 'File' })
+      await expect(header).toHaveAttribute('aria-sort', 'ascending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('Count.ts')
+      await header.getByRole('button').click()
+      await expect(header).toHaveAttribute('aria-sort', 'descending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('tasks/Fetch.ts')
     })
 
     test(`${theme}: the dock has the counts in the tab, and the dock is at most the maximum height`, async ({
