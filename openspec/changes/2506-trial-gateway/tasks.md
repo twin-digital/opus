@@ -7,8 +7,8 @@ Read: design.md D10; spec `wishem/scripts/script-contract` requirement "The look
 Files: `nodejs/wishem/update/src/run-task.ts`, `nodejs/wishem/update/src/run-task.test.ts`, `nodejs/wishem/construct-manager/src/task-process-child.ts`, `nodejs/wishem/construct-manager/src/task-process.test.ts` (or the existing test file of the task process)
 Interfaces: produces the option `propMapOf` of `RunTaskOptions`
 
-- [ ] 1.1 Write the tests: a task of a script reads the props of a component of a second script type of the same set; a component of a type with no script gives no props; a test of the task process with a loaded set of two scripts gives the same; show the failing run
-- [ ] 1.2 Add the option `propMapOf` (default: the prop map of the script of the task only); the task process gives the prop maps of each script of the loaded set; verify the tests pass
+- [x] 1.1 Write the tests: a task of a script reads the props of a component of a second script type of the same set; a component of a type with no script gives no props; a test of the task process with a loaded set of two scripts gives the same; show the failing run
+- [x] 1.2 Add the option `propMapOf` (default: the prop map of the script of the task only); the task process gives the prop maps of each script of the loaded set; verify the tests pass
 
 ## Task 2: The type Services and the asset header of Generate
 
