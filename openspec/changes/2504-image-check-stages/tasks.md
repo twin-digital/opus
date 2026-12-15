@@ -26,7 +26,7 @@ Interfaces: consumes `checks` (Task 1)
 
 Read: design.md "Context", D4, "Interfaces", "The test guide", "Rules of the tests"; spec `wishem/image-pipeline/check-stages` requirement "The set check stage types"; spec `wishem/image-pipeline/built-in-stages` requirement "The types of Wishem are in the package"
 
-Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Set palette check.ts` (new, and one script `<label>.ts` and sidecar `<label>.script.json` for each of the three types, named by the label of the type), `nodejs/wishem/image-pipeline/src/check-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
+Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Set palette check.ts` (new, and one script `<label>.ts` and sidecar `<label>.script.json` for each of the three types, named by the label of the type), `nodejs/wishem/image-pipeline/src/check-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`, `nodejs/wishem/workbench-app/src/e2e-server.modes.test.ts`
 Interfaces: consumes `checks` (Task 1)
 
 - [x] 3.1 Write the tests of each scenario of "The set check stage types", with a hub in the test process and references that follow two pipelines (test guide steps 2 to 4); show the failing run
