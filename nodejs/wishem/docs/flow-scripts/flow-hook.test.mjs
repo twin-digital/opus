@@ -1366,6 +1366,91 @@ test('the drain session (a subagent), no drain, and a dead drain add no count', 
   assert.equal(gone.decision, 'allow')
   assert.doesNotMatch(gone.context, /drain: added/)
 })
+// --- the hook counts the running agents itself (#2028) ---
+/** Puts a stub `tools/agents-lib.mjs` in the state folder. `agents` are the running agents: `{ role, issues?, model? }`. */
+const agentsLib = (dir, agents) => {
+  mkdirSync(join(dir, 'tools'), { recursive: true })
+  const list = JSON.stringify(agents.map((agent, at) => ({ id: `a${at}`, status: 'running', depth: 1, ...agent })))
+  writeFileSync(
+    join(dir, 'tools/agents-lib.mjs'),
+    `export const scanAgents = () => ({ agents: ${list}, error: null })
+export const slotView = (agents) => ({
+  work: agents.filter((agent) => agent.role === 'implementer'),
+  fable: agents.filter((agent) => agent.role === 'fable-slot'),
+  other: agents.filter((agent) => !['implementer', 'fable-slot'].includes(agent.role)),
+})
+`,
+  )
+}
+const COUNTED = /counted: implementers (\d+), total (\d+), fable (\d+), milestone slot (\d+)/
+
+test('the counts of the line Check are ignored: the count of the running agents refuses at the cap', () => {
+  const dir = capped({ implementers: 2 })
+  agentsLib(dir, [{ role: 'implementer' }, { role: 'implementer' }, { role: 'task-review' }])
+  const result = checked(dir, withCheck('--implementers 0 --total 0 --stability'), {}, labelled(dir, []))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: implementers 2 \(cap 2\)/)
+  assert.deepEqual(COUNTED.exec(result.reason).slice(1), ['2', '3', '0', '0'])
+})
+test('a count of the line that is too high does not refuse, and the answer names the real count', () => {
+  const dir = capped({ implementers: 2 })
+  agentsLib(dir, [{ role: 'implementer' }])
+  const result = checked(dir, withCheck('--implementers 9 --total 9 --stability'), {}, labelled(dir, []))
+  assert.equal(result.decision, 'allow', result.reason)
+  assert.deepEqual(COUNTED.exec(result.context).slice(1), ['1', '1', '0', '0'])
+})
+test('the agents of #1072 count only in the milestone slot, and the Fable agents in --fable-running', () => {
+  const dir = capped({ implementers: 2, fableSlots: 2 })
+  agentsLib(dir, [{ role: 'implementer', issues: [1072] }, { role: 'implementer' }, { role: 'fable-slot' }])
+  const result = checked(dir, withCheck('--implementers 0 --total 0 --stability'), {}, labelled(dir, []))
+  assert.equal(result.decision, 'allow', result.reason)
+  assert.deepEqual(COUNTED.exec(result.context).slice(1), ['1', '2', '1', '1'])
+})
+test('a line Check with no count of the running agents is valid and gets the real count', () => {
+  const dir = capped({ implementers: 2 })
+  agentsLib(dir, [{ role: 'implementer' }, { role: 'implementer' }])
+  const env = labelled(dir, ['agent:fable'])
+  const result = checked(dir, withCheck('--stability'), {}, env)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: implementers 2 \(cap 2\)/)
+  const fable = checked(dir, FABLE(''), {}, env)
+  assert.equal(fable.decision, 'allow', fable.reason)
+})
+test('a library that fails gives back the counts of the line', () => {
+  const dir = capped({ implementers: 2 })
+  mkdirSync(join(dir, 'tools'))
+  writeFileSync(join(dir, 'tools/agents-lib.mjs'), 'throw new Error("broken")\n')
+  const result = checked(dir, withCheck('--implementers 2 --total 2 --stability'), {}, labelled(dir, []))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: implementers 2 \(cap 2\)$/)
+})
+test('a missing library says so, gives the count form, and logs the fault', () => {
+  const dir = capped({ implementers: 2 })
+  const env = labelled(dir, [])
+  const result = checked(dir, withCheck('--stability'), {}, env)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /no count of the running agents \(tools\/agents-lib\.mjs: /)
+  assert.match(result.reason, /give --implementers and --total in the line/)
+  assert.match(
+    result.reason,
+    /Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row/,
+  )
+  assert.match(readFileSync(errors(dir), 'utf8'), /agents-lib/)
+  const full = checked(dir, withCheck('--implementers 0 --total 0 --stability'), {}, env)
+  assert.equal(full.decision, 'allow', full.reason)
+  assert.doesNotMatch(full.context, /no count of the running agents/)
+})
+test('the line Check refuses --for-token-use unless the issue of the brief is #1072', () => {
+  const dir = capped({ implementers: 2 })
+  agentsLib(dir, [{ role: 'implementer' }, { role: 'implementer' }])
+  const line = '--for-token-use --milestone-slot 0'
+  const env = labelled(dir, [])
+  const other = checked(dir, withCheck(line), {}, env)
+  assert.equal(other.decision, 'deny')
+  assert.match(other.reason, /--for-token-use is only for the issue #1072/)
+  const milestone = checked(dir, withCheck(line, 1072), {}, env)
+  assert.doesNotMatch(milestone.reason ?? '', /--for-token-use is only/)
+})
 test('the holders of the logger end', () => holders.forEach((child) => child.kill('SIGKILL')))
 test('cleanup of the drain fixtures', () => rmSync(PROCS, { recursive: true, force: true }))
 

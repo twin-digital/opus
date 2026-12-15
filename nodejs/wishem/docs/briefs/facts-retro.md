@@ -1,6 +1,6 @@
 Role: fixer
 Issue: #521
-Check: --implementers <n> --total <n> --stability-running 0 --stability-ready 0 --row "#521 retrospective fact collection [fixer sonnet]"
+Check: --stability-running 0 --stability-ready 0 --row "#521 retrospective fact collection [fixer sonnet]"
 Collect the facts for the retrospective of the period <period end of the last retrospective> to now. Read `git show origin/main:nodejs/wishem/docs/flow/retrospective.md`, step 1 (the list of facts). Collect each item that you can with the scripts that the step names:
 
 - `control.mjs gates` (skips).

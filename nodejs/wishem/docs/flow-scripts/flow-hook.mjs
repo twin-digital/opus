@@ -17,7 +17,10 @@
 // A call that the rule cannot decide passes, and the fault goes to `control/hook-errors.log`.
 // The dispatch check: for a dispatch of the lead agent that no rule above refuses, it runs the check of dispatch-check.mjs.
 // The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
-//   Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> [--row "<row>"]
+//   Check: --stability-running <n> --stability-ready <n> [--row "<row>"]
+// The hook counts the running agents itself (`runningCounts` of lead-slot-hook.mjs, with `tools/agents-lib.mjs` of the state folder).
+// It sets --implementers, --total, --fable-running, and --milestone-slot from that count and ignores the values of the line.
+// The answer names the count. When the library gives no count, the hook uses the values of the line.
 // The line holds the options of dispatch-check.mjs. In a row, write `\"` for a `"`. The hook gives --role, --model, --owner-rule,
 // --issue-number, --repo (the `cwd` of the input), and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
 // such line, and with a line that is not valid. On `DISPATCH yes` the check adds the sheet row and writes the hand-off file.
@@ -46,6 +49,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
 import { briefHead, checkLine } from './brief-head.mjs'
 import { appendFault } from './hook-faults.mjs'
@@ -263,7 +267,28 @@ const dispatchCheck = async (call, role, models, input = {}) => {
       if (words[at + 1] !== undefined && !words[at + 1].startsWith('--')) at += 1
     } else kept.push(words[at])
   }
-  const added = await outgoingAdded(input)
+  if (words.includes('--for-token-use') && issue !== 1072)
+    return {
+      kind: 'usage',
+      refused: `dispatch check: the line Check is not valid: --for-token-use is only for the issue #1072 (the brief has ${issue === undefined ? 'no issue' : `#${issue}`}).`,
+    }
+  const { counts: counted, reason: missing } = await runningAgents()
+  const missingText =
+    missing === undefined ? '' : (
+      ` (no count of the running agents (tools/agents-lib.mjs: ${missing}); give --implementers and --total in the line)`
+    )
+  const added = missing !== undefined ? await outgoingAdded(input) : { implementation: 0, fable: 0, total: 0 }
+  for (const [name, value] of [
+    ['--implementers', counted?.implementation],
+    ['--total', counted?.total],
+    ['--fable-running', counted?.fable],
+    ['--milestone-slot', counted?.milestone],
+  ]) {
+    const at = kept.indexOf(name)
+    if (value === undefined) continue
+    if (at === -1) kept.push(name, String(value))
+    else kept[at + 1] = String(value)
+  }
   for (const [name, value] of [
     ['--implementers', added.implementation],
     ['--total', added.total],
@@ -300,18 +325,19 @@ const dispatchCheck = async (call, role, models, input = {}) => {
   if (faults.length > 0)
     return {
       kind: 'usage',
-      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role)}`,
+      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role, { counts: missing !== undefined })}${missingText}`,
     }
   const { output, code, milestone } = dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
   const drainLine = added.line === undefined ? [] : [added.line]
-  if (code === 0) return { line: `dispatch check: ${output}`, drainLine }
+  const countedLine = counted === undefined ? '' : ` (${countedText(counted)})`
+  if (code === 0) return { line: `dispatch check: ${output}${countedLine}`, drainLine }
   return {
     kind: code === 2 ? 'usage' : 'correct',
     refused:
       code === 2 ?
         `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
-      : `dispatch check: ${output}${RESOURCE_REASON.test(output) ? CAPACITY_HINT : ''}`,
+      : `dispatch check: ${output}${countedLine}${RESOURCE_REASON.test(output) ? CAPACITY_HINT : ''}`,
   }
 }
 
@@ -377,6 +403,27 @@ const recordLead = async (input) => {
     ;(await import('./drain-lib.mjs')).recordLeadPid(input.session_id, { proc: PROC })
   } catch (error) {
     logFault(error)
+  }
+}
+
+/** Returns the "counted: ..." text of the hook answer. */
+const countedText = (counts) =>
+  `counted: implementers ${counts.implementation}, total ${counts.total}, fable ${counts.fable}, milestone slot ${counts.milestone}; the counts of the line Check are ignored`
+
+/**
+ * Returns the counts of the running agents from `tools/agents-lib.mjs` of the state folder (`runningCounts` of lead-slot-hook.mjs),
+ * or `{ reason }` when the library gives no count. Each fault is logged.
+ */
+const runningAgents = async () => {
+  try {
+    const { runningCounts } = await import('./lead-slot-hook.mjs')
+    const { scanAgents, slotView } = await import(pathToFileURL(join(STATE, 'tools', 'agents-lib.mjs')).href)
+    const { agents, error } = scanAgents()
+    if (error) throw new Error(error)
+    return { counts: runningCounts({ agents, slotView }) }
+  } catch (error) {
+    logFault(error)
+    return { reason: oneLine(error) }
   }
 }
 
