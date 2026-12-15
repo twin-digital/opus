@@ -15,3 +15,4 @@ Choices (spec silent):
  8. Specimen "Code, marked line" holds three panels (error, warning, message); the first has codeMark error.
 Gaps: none for this task. Specimens "Entity list, problem marks" etc. belong to T4.
 Full pnpm test (coverage on): exit 124 at the 140 s limit (same gap as T3, T4); the parts above ran in groups.
+Runs of the project type-panel (5 runs, all pass): see .superpowers/T5-type-panel-runs.txt
