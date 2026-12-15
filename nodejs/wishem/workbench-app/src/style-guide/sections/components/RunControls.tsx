@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
@@ -33,6 +34,10 @@ const runBarStates = {
   failed: { status: 'Failed', enabled: controls('run') },
   noLink: { status: 'Stopped', enabled: controls() },
 } satisfies Record<string, RunState>
+
+// The content of a picture stands for a product view: it uses inline styles, not the classes of the workbench.
+const ACCENT_BOX: CSSProperties = { height: 180, width: 320, background: 'var(--accent)' }
+const COUNT_LINE: CSSProperties = { margin: 0, color: 'var(--fg)' }
 
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 const FAULT_RELOADED_LINE =
@@ -150,23 +155,23 @@ export const RunControls = () => (
     <Specimen label='Stage, not reachable'>
       <div className='w-[672px] p-4'>
         <StageFrame notes={['The product is not reachable. The page tries again.']}>
-          <div className='h-[180px] w-[320px] bg-accent' />
+          <div style={ACCENT_BOX} />
         </StageFrame>
       </div>
     </Specimen>
     <Specimen label='Stage, a picture'>
       <div className='w-[672px] p-4'>
         <StageFrame>
-          <div className='h-[180px] w-[320px] bg-accent' />
-          <p className='text-fg'>Count 7</p>
+          <div style={ACCENT_BOX} />
+          <p style={COUNT_LINE}>Count 7</p>
         </StageFrame>
       </div>
     </Specimen>
     <Specimen label='Stage, refused input'>
       <div className='w-[672px] p-4'>
         <StageFrame>
-          <div className='h-[180px] w-[320px] bg-accent' />
-          <p className='text-fg'>Count 7</p>
+          <div style={ACCENT_BOX} />
+          <p style={COUNT_LINE}>Count 7</p>
         </StageFrame>
         <StageRefusal shown />
       </div>
@@ -174,24 +179,26 @@ export const RunControls = () => (
     <Specimen label='Stage, a picture scaled to fit'>
       <div className='flex h-[300px] w-[672px] flex-col p-4'>
         <StageFrame>
-          <div className='h-[320px] w-[900px] bg-accent' />
-          <p className='text-fg'>Count 7</p>
+          <div style={{ ...ACCENT_BOX, height: 320, width: 900 }} />
+          <p style={COUNT_LINE}>Count 7</p>
         </StageFrame>
       </div>
     </Specimen>
     <Specimen label='Stage, positioned elements'>
       <div className='flex h-[300px] w-[672px] flex-col p-4'>
         <StageFrame>
-          <div className='fixed top-0 left-0 h-[40px] w-[40px] bg-accent' />
-          <div className='absolute top-[120px] left-[200px] z-[9999] h-[60px] w-[120px] bg-accent' />
-          <p className='absolute top-[120px] left-[340px] text-fg'>At 340, 120</p>
+          <div style={{ ...ACCENT_BOX, position: 'fixed', top: 0, left: 0, height: 40, width: 40 }} />
+          <div
+            style={{ ...ACCENT_BOX, position: 'absolute', top: 120, left: 200, zIndex: 9999, height: 60, width: 120 }}
+          />
+          <p style={{ ...COUNT_LINE, position: 'absolute', top: 120, left: 340 }}>At 340, 120</p>
         </StageFrame>
       </div>
     </Specimen>
     <Specimen label='Stage, a picture larger than the stage'>
       <div className='flex h-[300px] w-[672px] flex-col p-4'>
         <StageFrame>
-          <div className='h-[600px] w-[1400px] bg-accent' />
+          <div style={{ ...ACCENT_BOX, height: 600, width: 1400 }} />
         </StageFrame>
       </div>
     </Specimen>
@@ -199,8 +206,8 @@ export const RunControls = () => (
       <div className='w-[672px] p-4'>
         <Forced state='focus' testId='stage-keys-focus'>
           <StageFrame takesKeys>
-            <div className='h-[180px] w-[320px] bg-accent' />
-            <p className='text-fg'>Count 7</p>
+            <div style={ACCENT_BOX} />
+            <p style={COUNT_LINE}>Count 7</p>
           </StageFrame>
         </Forced>
       </div>
@@ -208,8 +215,8 @@ export const RunControls = () => (
     <Specimen label='Stage, an input map that is not correct'>
       <div className='w-[672px] p-4'>
         <StageFrame notes={['The input map Runner is not correct: The key "Tab" is not a valid key name.']}>
-          <div className='h-[180px] w-[320px] bg-accent' />
-          <p className='text-fg'>Count 7</p>
+          <div style={ACCENT_BOX} />
+          <p style={COUNT_LINE}>Count 7</p>
         </StageFrame>
       </div>
     </Specimen>
