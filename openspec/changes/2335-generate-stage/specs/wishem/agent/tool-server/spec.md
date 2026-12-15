@@ -36,3 +36,24 @@ The result of `readPipeline` for an asset SHALL hold `cost`, `spent` of each sta
 
 - **WHEN** two pipelines have the costs `0.40` and `1.52`, and a client calls `readPipeline` with no argument
 - **THEN** the result holds `total` `1.92`
+
+## MODIFIED Requirements
+
+### Requirement: runStage asks the designer before a run that costs money
+
+For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with a price sentence: for a `Generate` stage, `The price is about $<price>.` with the estimate of `generatePrice`, or `The price is not known.` for a size with no row in the price table; for each other stage type, `The price is about $<price>.` with `cost` of the sidecar, and no price sentence when the stage type has no `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. No other tool SHALL send the event `run`.
+
+#### Scenario: An approval
+
+- **WHEN** a client calls `runStage` for a stage whose script has the secret `pixellab`, and the designer approves
+- **THEN** the record holds one `update/send` input of the wish, and the task of the stage starts
+
+#### Scenario: A refusal
+
+- **WHEN** the designer does not approve
+- **THEN** the result is the error result, and the record holds no new input
+
+#### Scenario: A stage that does not cost money
+
+- **WHEN** a client calls `runStage` for a `File` stage
+- **THEN** the tool asks no question
