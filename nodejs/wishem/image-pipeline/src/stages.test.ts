@@ -7,8 +7,8 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
-import { FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from './ids.js'
-import { readStageFiles, stagesFolder } from './node.js'
+import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { loadGeneratePrice, readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 
 type Props = Record<string, PropValue>
@@ -99,8 +99,9 @@ beforeAll(async () => {
 })
 
 describe('the folder of the types of Wishem', () => {
-  it('gives the scripts File, Generate, and Pipeline with the fields of their definitions', () => {
+  it('gives the scripts Asset, File, Generate, and Pipeline with the fields of their definitions', () => {
     expect(scripts.map(({ name, componentType }) => [name, componentType])).toEqual([
+      ['Asset', ASSET_TYPE],
       ['File', FILE_TYPE],
       ['Generate', GENERATE_TYPE],
       ['Pipeline', PIPELINE_TYPE],
@@ -109,15 +110,28 @@ describe('the folder of the types of Wishem', () => {
       const definition = builtInDefinitions.find((each) => each.id === script.componentType)
       expect(script.props).toEqual(Object.fromEntries((definition?.fields ?? []).map(({ label, id }) => [label, id])))
     }
+    expect(scriptNamed('Asset').stage).toEqual({ references: ['asset'] })
     expect(scriptNamed('File').stage).toEqual({})
     expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed'] })
-    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, ['pixellab'], undefined])
+    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined, ['pixellab'], undefined])
+  })
+})
+
+describe('the price table of the stages folder for a Node.js process', () => {
+  it('loads generatePrice from the file of the folder', async () => {
+    const generatePrice = await loadGeneratePrice()
+
+    expect(generatePrice({ count: 4 }, false)).toBeCloseTo(0.02872, 10)
+    expect(generatePrice({ width: 96, height: 96 }, false)).toBeUndefined()
+    expect(await loadGeneratePrice()).toBe(generatePrice)
   })
 })
 
 describe('the loader and a reader of the stages folder', () => {
   it('gives the text of each code file of the folder', async () => {
     expect(Object.keys(await readStageFiles()).sort()).toEqual([
+      'Asset.script.json',
+      'Asset.ts',
       'File.script.json',
       'File.ts',
       'Generate.script.json',
@@ -326,5 +340,37 @@ describe('the writes of the pipeline component', () => {
     expect(result).not.toHaveProperty('through')
     expect(outputOf(result)).toEqual([input])
     expect(result.pushed).toBe(input)
+  })
+})
+
+describe('the stage type Asset gives the picture of a different asset', () => {
+  const reference = (image: string): ImageItem => ({ image, notes: { name: 'hero', follows: 'c_1' } })
+
+  it('gives the picture of its item', async () => {
+    const store = storage()
+    const hero = store.png(picture(2, 2))
+
+    expect(outputOf(await run('Asset', store, { asset: [reference(hero)] }))).toEqual([hero])
+  })
+
+  it('gives no picture with no item', async () => {
+    const result = await run('Asset', storage(), { output: [item('old')], runs: [item('old')] })
+
+    expect(result.output).toEqual([])
+  })
+
+  it('does not use its input', async () => {
+    const store = storage()
+    const hero = store.png(picture(2, 2))
+    const input = [item(store.png(picture(1, 1)))]
+
+    expect(outputOf(await run('Asset', store, { asset: [reference(hero)], input }))).toEqual([hero])
+    expect((await run('Asset', store, { input })).output).toEqual([])
+  })
+
+  it('fails for a picture that the byte storage does not have', async () => {
+    await expect(run('Asset', storage(), { asset: [reference('sha256-none')] })).rejects.toThrow(
+      'The picture sha256-none is not in the byte storage.',
+    )
   })
 })

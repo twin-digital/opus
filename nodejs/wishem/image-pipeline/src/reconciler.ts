@@ -21,10 +21,12 @@ import {
   itemsOf,
   pipelineOf,
   readPipeline,
+  referenceGraph,
   type PipelineState,
   type PipelineView,
   type RunView,
 } from './read.js'
+import { followsOf, loopIn, referenceSettingsOf } from './references.js'
 import { runPlan, type Input, type InputOutcome } from './run-plan.js'
 import type { StageType } from './stage-types.js'
 
@@ -81,8 +83,8 @@ const tryOf = (mark: string, digest: string): string => `${mark} ${digest}`
 
 /**
  * Keeps the rules of the pipelines of a hub: the feed of each stage and of the pipeline component (R1), the runs of
- * those that do not cost money (R2), a pipeline for each image asset (R5), and a picture that changed outside its
- * pipeline (R7). It checks the rules at
+ * those that do not cost money (R2), the picture of each reference that follows a component (R3), a pipeline for each
+ * image asset (R5), and a picture that changed outside its pipeline (R7). It checks the rules at
  * the attach, at the start of the hub, and after each applied input. Attach it one time to a hub.
  *
  * `idle()` resolves when no check is open. `close()` stops the checks, and leaves the two ports open.
@@ -246,6 +248,43 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
+   * R3: the picture of each reference that follows a component is the first one of the output of that component. An
+   * output with no picture, a component that is gone, and a loop change no item.
+   */
+  const follow = async (asset: Id) => {
+    const found = pipeline(asset)
+    if (found === undefined) {
+      return
+    }
+    const graph = referenceGraph(found.current)
+    const components = componentsOf(found.current.workbench)
+    const firstOutput = (id: Id): string | undefined => {
+      const component = components.get(id) as Component
+      const type = found.current.stageTypes.find(({ componentType }) => componentType === component.type) as StageType
+      const field = standardField(found.current, type.componentType, type.label, 'output')
+      return 'id' in field ? itemsOf(component.fields[field.id]).at(0)?.image : undefined
+    }
+    const writes = found.stages.flatMap(({ component, type }) =>
+      referenceSettingsOf(component, type).flatMap(({ field, items }): FieldWrite[] => {
+        const value = items.map((item) => {
+          const followed = followsOf(item)
+          if (followed === undefined || !graph.has(followed) || loopIn(graph, component.id, followed) !== undefined) {
+            return item
+          }
+          const image = firstOutput(followed)
+          return image === undefined || image === item.image ? item : { ...item, image }
+        })
+        return value.every((item, index) => item === items[index]) ?
+            []
+          : [{ type: 'set-field', payload: { component: component.id, field, value } }]
+      }),
+    )
+    if (writes.length > 0) {
+      await send(storeInputs().writeFields({ writes }), `the references of the asset ${asset} got no picture`)
+    }
+  }
+
+  /**
    * R2: a run of each stage, and of the pipeline component, that is out of date and does not cost money.
    */
   const run = async (asset: Id) => {
@@ -334,7 +373,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
 
   const check = async () => {
     for (const { id } of state().product.assets) {
-      for (const rule of [adopt, feed, run, repair]) {
+      for (const rule of [adopt, feed, follow, run, repair]) {
         if (closed) {
           return
         }

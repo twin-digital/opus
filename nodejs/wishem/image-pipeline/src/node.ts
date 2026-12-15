@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
+import { registerVersionHook } from '@thrashplay/wishem-scripts/version-hook'
 import { readStageFrom, type BuiltInStage } from './built-in-stage.js'
 import { builtInDefinitions } from './definitions.js'
 import { PIPELINE_TYPE } from './ids.js'
@@ -34,3 +35,22 @@ export const readBuiltInStage = (label: string): Promise<BuiltInStage | undefine
     builtInDefinitions.filter(({ id }) => id !== PIPELINE_TYPE),
     label,
   )
+
+/**
+ * The estimate in US dollars of a run of `Generate`, or no value for a size with no row in the price table.
+ */
+export type GeneratePrice = (
+  settings: { width?: number; height?: number; count?: number; references?: readonly unknown[] },
+  refine: boolean,
+) => number | undefined
+
+/**
+ * `generatePrice` of the stages folder. The file is not in `dist`: the hook of the script loads strips its types in a
+ * `node_modules` folder.
+ */
+export const loadGeneratePrice = async (): Promise<GeneratePrice> => {
+  registerVersionHook()
+  const url = `${new URL('../stages/generate-price.ts', import.meta.url).href}?load=0`
+  const loaded = (await import(/* @vite-ignore */ url)) as { generatePrice: GeneratePrice }
+  return loaded.generatePrice
+}

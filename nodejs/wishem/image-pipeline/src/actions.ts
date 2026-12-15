@@ -13,18 +13,30 @@ import {
 } from '@thrashplay/wishem-core'
 import { SEND_INPUT, type EventValues } from '@thrashplay/wishem-scripts'
 import { IMAGE_REQUIRES, imageType } from './definitions.js'
-import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
+import {
+  ASSET_TYPE,
+  FILE_FIELDS,
+  FILE_TYPE,
+  GENERATE_FIELDS,
+  GENERATE_TYPE,
+  PIPELINE_FIELDS,
+  PIPELINE_TYPE,
+} from './ids.js'
 import { componentMark } from './mark.js'
 import {
   componentsOf,
+  fileOfAsset,
   itemsOf,
   listOf,
+  loopProblem,
   pipelineOf,
   readPipeline,
+  referenceLoop,
   type PipelineState,
   type PipelineView,
   type StageView,
 } from './read.js'
+import { followsOf, REFERENCE_NAME_LIMIT, referenceSettingsOf, type ReferenceArg } from './references.js'
 import type { Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
@@ -33,7 +45,7 @@ export type NewId = (kind: 'asset' | 'entity' | 'component' | 'componentType' | 
 export interface Actions {
   newImageAsset(
     state: PipelineState,
-    args: { source: 'empty' | 'file'; file?: string; name?: string; width?: number; height?: number },
+    args: { source: 'empty' | 'file' | 'generate'; file?: string; name?: string; width?: number; height?: number },
     newId: NewId,
   ): Plan
   /**
@@ -76,6 +88,14 @@ export interface Actions {
   selectOutput(
     state: PipelineState,
     args: { asset: Id; stage: string; pictures: readonly string[] },
+    newId: NewId,
+  ): Plan
+  /**
+   * Writes the items of a reference setting. With no `setting`, the first reference setting of the stage type.
+   */
+  setReferences(
+    state: PipelineState,
+    args: { asset: Id; stage: string; setting?: string; references: readonly ReferenceArg[] },
     newId: NewId,
   ): Plan
 }
@@ -248,6 +268,13 @@ const fileStage = (id: Id, fields: Component['fields']): Component => ({
   fields: { [FILE_FIELDS.name]: 'File', ...fields },
 })
 
+const generateStage = (id: Id): Component => ({
+  id,
+  type: GENERATE_TYPE,
+  enabled: true,
+  fields: { [GENERATE_FIELDS.name]: 'Generate' },
+})
+
 const pipelineComponent = (id: Id, target: Id, fields: Component['fields'] = {}): Component => ({
   id,
   type: PIPELINE_TYPE,
@@ -289,7 +316,10 @@ const newImageAsset: Actions['newImageAsset'] = (state, { source, file, name = '
           ids: { componentType: newId('componentType'), field: newId('field'), component: newId('component') },
         }),
       ]
-  const stages = source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })] : []
+  const stages =
+    source === 'file' ? [fileStage(newId('component'), { [FILE_FIELDS.file]: file as string })]
+    : source === 'generate' ? [generateStage(newId('component'))]
+    : []
   const parts = [
     ...stages,
     pipelineComponent(newId('component'), target, { [PIPELINE_FIELDS.stages]: stages.map(({ id }) => id), ...size }),
@@ -551,6 +581,116 @@ const selectOutput: Actions['selectOutput'] = (state, args) =>
     return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output, value })] })
   })
 
+const nameProblem = (references: readonly ReferenceArg[]): string | undefined => {
+  if (references.some(({ name }) => name.trim() === '' || name.length > REFERENCE_NAME_LIMIT)) {
+    return `The name of a reference has 1 to ${REFERENCE_NAME_LIMIT} characters.`
+  }
+  const twice = references.find(({ name }, index) => references.findIndex((other) => other.name === name) !== index)
+  return twice === undefined ? undefined : `The name "${twice.name}" is used two times.`
+}
+
+/**
+ * The item of a reference to a picture that a stage of the pipeline holds.
+ */
+const fixedItem = ({ stages }: PipelineView, name: string, picture: string): ImageItem | string => {
+  const held = stages.flatMap(({ runs }) => runs).find(({ image, label }) => image === picture || label === picture)
+  return held === undefined ?
+      `No stage of the pipeline has the picture "${picture}".`
+    : { image: held.image, notes: { name, source: held.label ?? picture } }
+}
+
+/**
+ * The item that follows the pipeline component of an asset, or with `stage` that stage of its pipeline. Its picture is
+ * the first one of the output, or else the picture of an item of `old` that follows the same component.
+ */
+const followedItem = (
+  state: PipelineState,
+  at: { asset: Id; component: Id },
+  { name, asset, stage }: ReferenceArg & { asset: Id },
+  old: readonly ImageItem[],
+): ImageItem | string => {
+  const file = fileOfAsset(state.files, asset)
+  if (asset === at.asset && stage === undefined) {
+    return 'An asset cannot refer to its own result. Use a picture of this asset.'
+  }
+  if (imageOf(state, asset) === undefined) {
+    return `"${asset}" is not an image asset.`
+  }
+  const view = readPipeline(state, asset)
+  if (view === undefined) {
+    return `The asset ${file} has no pipeline.`
+  }
+  const followed =
+    stage === undefined ?
+      view.result
+    : (view.stages.find(({ component }) => component === stage) ??
+      view.stages.find((candidate) => candidate.name === stage))
+  if (followed === undefined) {
+    return `The pipeline of ${file} has no stage "${stage}".`
+  }
+  const loop = referenceLoop(state, at.component, followed.component)
+  if (loop !== undefined) {
+    return loopProblem(state.files, loop)
+  }
+  const image = followed.output.at(0)?.image ?? old.find((item) => followsOf(item) === followed.component)?.image
+  return image === undefined ?
+      `The reference to ${file} has no picture yet.`
+    : { image, notes: { name, follows: followed.component } }
+}
+
+const setReferences: Actions['setReferences'] = (state, args) =>
+  atStage(state, args, ({ found, view, component }) => {
+    const type = state.stageTypes.find(({ componentType }) => componentType === view.type) as StageType
+    const settings = referenceSettingsOf(component, type)
+    const setting = args.setting === undefined ? settings.at(0) : settings.find((s) => s.setting === args.setting)
+    if (setting === undefined) {
+      const named = args.setting === undefined ? '' : ` "${args.setting}"`
+      return refuse(`The stage type ${view.typeLabel} has no reference setting${named}.`)
+    }
+    const named = nameProblem(args.references)
+    if (named !== undefined) {
+      return refuse(named)
+    }
+    if (view.type === ASSET_TYPE) {
+      if (args.references.length > 1) {
+        return refuse(`The stage type ${view.typeLabel} takes one reference.`)
+      }
+      if (args.references.some(({ picture }) => picture !== undefined)) {
+        return refuse(`The stage type ${view.typeLabel} takes no picture of this asset.`)
+      }
+    }
+    const items: ImageItem[] = []
+    for (const reference of args.references) {
+      const { name, asset, stage, picture } = reference
+      if ((asset === undefined) === (picture === undefined)) {
+        return refuse(`The reference "${name}" needs an asset or a picture, and not both.`)
+      }
+      if (asset === undefined && stage !== undefined) {
+        return refuse(`The reference "${name}" has a stage and no asset.`)
+      }
+      const item =
+        asset === undefined ?
+          fixedItem(found.view, name, picture as string)
+        : followedItem(
+            state,
+            { asset: found.view.asset, component: component.id },
+            { ...reference, asset },
+            setting.items,
+          )
+      if (typeof item === 'string') {
+        return refuse(item)
+      }
+      items.push(item)
+    }
+    return planOf({
+      inputs: [
+        storeInputs().writeFields({
+          writes: [{ type: 'set-field', payload: { component: component.id, field: setting.field, value: items } }],
+        }),
+      ],
+    })
+  })
+
 /**
  * Each action gives a plan from the state, and sends nothing.
  */
@@ -566,4 +706,5 @@ export const actions: Actions = {
   stopStage,
   keepOutput,
   selectOutput,
+  setReferences,
 }

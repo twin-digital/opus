@@ -5,9 +5,10 @@ import { parseSidecar, stubViewTools, type InputOutcome } from '@thrashplay/wish
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Asset from '../stages/views/Asset.js'
 import File from '../stages/views/File.js'
 import { builtInDefinitions } from './definitions.js'
-import { FILE_FIELDS, FILE_TYPE } from './ids.js'
+import { ASSET_FIELDS, ASSET_TYPE, FILE_FIELDS, FILE_TYPE } from './ids.js'
 
 const HASH = `sha256-${'4'.repeat(64)}`
 const OTHER = `sha256-${'5'.repeat(64)}`
@@ -179,6 +180,57 @@ describe('the view of File', () => {
     })
     expect(builtInDefinitions.find(({ id }) => id === FILE_TYPE)?.fields.map(({ id }) => id)).toContain(
       FILE_FIELDS.file,
+    )
+  })
+})
+
+describe('the view of Asset', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  const draw = (asset: Parameters<typeof Asset>[0]['asset']) => {
+    const stub = stubViewTools<{ asset: NonNullable<Parameters<typeof Asset>[0]['asset']> }>(undefined, { bytesUrl })
+    act(() => {
+      root.render(<Asset asset={asset} wishem={stub.tools} />)
+    })
+  }
+
+  it('shows the picture and the name of the reference', () => {
+    draw([{ image: HASH, notes: { name: 'hero', follows: 'c_1' } }])
+
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(`/bytes/${HASH}`)
+    expect(container.textContent).toBe('hero')
+  })
+
+  it.each([
+    ['no value', undefined],
+    ['no item', []],
+  ])('shows No asset. with %s', (_, asset) => {
+    draw(asset)
+
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.textContent).toBe('No asset.')
+  })
+
+  it('has a sidecar that maps the prop asset to the field of the stage type Asset', () => {
+    const text = readFileSync(join(import.meta.dirname, '..', 'stages', 'views', 'Asset.view.json'), 'utf8')
+    const sidecar = parseSidecar(JSON.parse(text))
+
+    expect(sidecar).toMatchObject({ componentType: ASSET_TYPE, props: { asset: ASSET_FIELDS.asset } })
+    expect(builtInDefinitions.find(({ id }) => id === ASSET_TYPE)?.fields.map(({ id }) => id)).toContain(
+      ASSET_FIELDS.asset,
     )
   })
 })

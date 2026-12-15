@@ -7,9 +7,26 @@ export const RECONCILER_SOURCE = 'reconciler'
 
 // The IDs are in each project that uses a stage type of Wishem. Do not change an ID.
 
+export const ASSET_TYPE: Id = 'ct_827c3d8d-60a5-449f-9481-ac95b93c539f'
 export const FILE_TYPE: Id = 'ct_86f06e9d-5c41-48e8-88ae-4010db68521d'
 export const GENERATE_TYPE: Id = 'ct_82658058-3bb0-4e83-aa2d-38a5c51fb7b1'
 export const PIPELINE_TYPE: Id = 'ct_6f6f96f8-e2a6-4397-812a-cabab2c244ae'
+
+/**
+ * The field IDs of the stage type `Asset`.
+ */
+export const ASSET_FIELDS = {
+  name: 'fld_1958862c-b808-4b03-9513-7b8d94bc39f5',
+  input: 'fld_68b24101-4e7d-4bf1-8925-cd6ff24a3078',
+  output: 'fld_8be2eee1-8917-469d-82ba-730b1ed9fe4f',
+  runs: 'fld_fa6dabe5-47d0-44fa-9e99-5ada20334c57',
+  run: 'fld_cc3747c0-d7a5-475a-914e-d66918b12d64',
+  made: 'fld_660508d7-d7d1-42b0-80a0-00ce43b01d8b',
+  taken: 'fld_99f8e20b-d606-4820-9de1-b95c2689051f',
+  problem: 'fld_1d56782a-023b-418c-ab2a-2089a84cc637',
+  spent: 'fld_3c90ee09-76cf-4b1b-aeb8-69d33abab0e9',
+  asset: 'fld_3be0d786-672a-4a0b-8e45-4382466c15e0',
+} as const
 
 /**
  * The field IDs of the stage type `File`.
