@@ -70,7 +70,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The scripts that can reach the criteria
 
-`submit` SHALL read each sidecar of the product scripts folder and of the workbench scripts folder of the copy. A sidecar other than the built-in `Judge` and `Set judge` that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite`, SHALL give the run the mark `criteria reachable` with the script paths in `result.json`. The mark SHALL NOT change the result of the submit, and SHALL NOT be in the output for the designer.
+`submit` SHALL read each sidecar of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite`, SHALL give the run the mark `criteria reachable` with the script paths in `result.json`. The mark SHALL NOT change the result of the submit, and SHALL NOT be in the output for the designer.
 
 #### Scenario: A wished stage with the model key
 

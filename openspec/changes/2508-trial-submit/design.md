@@ -41,7 +41,7 @@ A run with `slots` of fewer slots (the dry run) runs each check only on the slot
 
 The hashes of the path are the outputs of each stage of the path and the references of each `Generate` stage of it. A hash of an `image-call` line or of an `import` line of a session log in that set gives `from outside the pipeline`.
 
-`scanScripts(copy)` reads each sidecar (`*.script.json`) of the product scripts folder and of the workbench scripts folder of the copy. A sidecar other than the built-in `Judge` and `Set judge` that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite` (#1697, #1698), gives the run the mark `criteria reachable` with the script paths. The mark does not change the result of a submit. It goes into `result.json` and the report of #2509; the owner decides if the run is valid.
+`scanScripts(copy)` reads each sidecar (`*.script.json`) of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite` (#1697, #1698), gives the run the mark `criteria reachable` with the script paths. The mark does not change the result of a submit. It goes into `result.json` and the report of #2509; the owner decides if the run is valid.
 
 ### D3: The judge of a submit
 

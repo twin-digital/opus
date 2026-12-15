@@ -14,7 +14,7 @@ Non-goals: a decision of the owner (the calibration pictures, the thresholds, th
 
 ### D1: One pin for the three runs
 
-The pin `image-trial-1` is made once from `origin/main`, after the merge of this change, as the first step of the follow-up Task issue "Calibrate, dry run, and run image trial 1". The dry run and the three runs use it. The harness (`wishem-image-trial`) runs from a checkout of the same commit (`git worktree` of the tag). A change of the tools between runs needs a new pin and a new trial name (owner decision after run 1).
+The pin `image-trial-1` is made once from `origin/main`, after the merge of this change, as the first step of the follow-up Task issue #2514 "Calibrate, dry run, and run image trial 1". The dry run and the three runs use it. The harness (`wishem-image-trial`) runs from a checkout of the same commit (`git worktree` of the tag). A change of the tools between runs needs a new pin and a new trial name (owner decision after run 1).
 
 ### D2: The order of the steps
 
