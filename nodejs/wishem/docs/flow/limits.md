@@ -10,7 +10,7 @@ Owner rule of 2026-12-09 at 01:26 UTC ([note](https://github.com/twin-digital/op
 
 The current owner rule is R-047 (in `control/rules/` of the state folder): the caps of `control/limits.json` are hard caps, and the lead agent sets soft caps at or below them by the pace. The lead agent never dispatches above the hard caps. It sets soft caps for the implementers and for the total, and dispatches up to the soft caps.
 
-Each hour the lead agent runs `node nodejs/wishem/docs/flow-scripts/pace-check.mjs` one time. The check takes one step from two inputs: the window pace and the weekly pace. `--note <text>` adds a note to the row. `--dry-run` prints the row and writes no file.
+Each hour the lead agent runs `node nodejs/wishem/docs/flow-scripts/pace-check.mjs` one time. The check takes one step from two inputs: the window pace and the weekly pace. `--note <text>` adds a note to the row. `--dry-run` prints the row and writes no file. The guard: a live run less than 60 minutes after the time of the last row of `pace-log.csv` changes no cap and writes no row. It prints the time of that row and exits with code 0. A dry run has no guard.
 
 - The window pace is the weighted units of the last `pace.windowHours` hours (default 2) from `token-log.mjs`, divided by these hours. Its band is `high` above `pace.slotDownAbove`, `low` below `pace.slotUpBelow`, and `on` otherwise.
 - The weekly pace is the field `pace` of `usage-report.mjs status --json`: points against an even use of the week (positive: more use). Its band is `ahead` above `pace.weekBandPoints` (default 3), `behind` below the negative of that value, and `even` otherwise. Its band is `unknown` when the command fails, gives no pace, or gives `reportDue` true.

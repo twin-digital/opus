@@ -223,6 +223,8 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 A `UserPromptSubmit` hook of the concierge runs `<state>/tools/concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
 
+At each request of the owner, run `node nodejs/wishem/docs/flow-scripts/state.mjs` when the summary line shows `LATE` or the lead has no tool call for 20 minutes. For each line `MAIL UNREAD lead ...` and each line `LEAD IDLE ...`, send one `request` mail with the priority `now` to the lead, and tell the owner. Apply each line `MAIL UNREAD concierge ...` before the request of the owner.
+
 ## How the owner starts the concierge
 
 Run these commands in a second terminal of the devcontainer:

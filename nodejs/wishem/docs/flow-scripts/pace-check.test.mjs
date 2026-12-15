@@ -424,3 +424,40 @@ test('the command ends with code 2 and one line on stderr for a fault or a bad a
   )
   assert.equal(readLog(dir), 'a,b,c\n')
 })
+
+const RECENT = `${NEW_HEADER}\n2026-12-12T03:00Z,30.0,2,30,20,20,20,20,0,on,even,none,\n2026-12-12T04:30Z,30.0,2,30,20,20,20,20,0,on,even,none,\n`
+
+test('paceCheck: a live run within 60 minutes of the last row changes no cap and names the last run', async () => {
+  const dir = stateFolder({ text: RECENT })
+  const { calls, deps } = fakeDeps(dir)
+  const result = await paceCheck({}, deps)
+  assert.deepEqual(result, {
+    code: 0,
+    out: 'pace check skipped: the last live run was at 2026-12-12T04:30Z, less than 60 minutes before 2026-12-12T05:00Z; no cap changed',
+  })
+  assert.equal(readLog(dir), RECENT)
+  assert.deepEqual(calls, [])
+})
+
+test('paceCheck: a live run 60 minutes after the last row writes a row', async () => {
+  const dir = stateFolder({ text: `${NEW_HEADER}\n2026-12-12T04:00Z,30.0,2,30,20,20,20,20,0,on,even,none,\n` })
+  const result = await paceCheck({}, fakeDeps(dir).deps)
+  assert.ok(result.row)
+  assert.equal(readLog(dir).split('\n').length, 4)
+})
+
+test('paceCheck: a dry run within 60 minutes of the last row is not blocked and writes no file', async () => {
+  const dir = stateFolder({ text: RECENT })
+  const result = await paceCheck({ dryRun: true }, fakeDeps(dir).deps)
+  assert.match(result.out, /dry run: no row written/)
+  assert.equal(readLog(dir), RECENT)
+})
+
+test('the command exits 0 and prints the guard text for a second run within the hour', { timeout: 40_000 }, () => {
+  const dir = stateFolder()
+  assert.equal(runCommand(dir).status, 0)
+  const second = runCommand(dir)
+  assert.equal(second.status, 0)
+  assert.match(second.stdout, /^pace check skipped: the last live run was at \d{4}-.*no cap changed\n$/)
+  assert.equal(readLog(dir).split('\n').length, 3)
+})
