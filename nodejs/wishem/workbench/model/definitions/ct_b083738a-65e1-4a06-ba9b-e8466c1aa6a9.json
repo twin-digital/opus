@@ -1,0 +1,61 @@
+{
+  "id": "ct_b083738a-65e1-4a06-ba9b-e8466c1aa6a9",
+  "label": "Body check",
+  "fields": [
+    {
+      "id": "fld_75dfe0c3-fd50-48e5-9bc1-b54bc6463ade",
+      "label": "name",
+      "type": "string"
+    },
+    {
+      "id": "fld_53ffad09-c812-4e1f-8bc5-887209e3a940",
+      "label": "input",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_07559193-1a79-4b6e-bff3-9ef23a964348",
+      "label": "output",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_7b734cbe-81f3-41e3-bc70-40ea182ec212",
+      "label": "runs",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_2893bc8a-88b4-4277-8da4-e53e4eb13b3f",
+      "label": "run",
+      "type": "number"
+    },
+    {
+      "id": "fld_2d0f9c97-2192-4aaa-bd5d-1b5cccddb06c",
+      "label": "made",
+      "type": "string"
+    },
+    {
+      "id": "fld_b61d25f4-cc10-43ae-bf1b-a05aee41dd02",
+      "label": "taken",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_f2362386-b342-4b44-9e58-c0adc4fa41ef",
+      "label": "problem",
+      "type": "string"
+    },
+    {
+      "id": "fld_15c3897c-4858-4640-b025-89ddbba665f9",
+      "label": "spent",
+      "type": "number"
+    },
+    {
+      "id": "fld_5952b1a6-4016-48e1-8320-f83f617d710a",
+      "label": "share",
+      "type": "number"
+    },
+    {
+      "id": "fld_00cd5d44-d428-4a15-93e8-fccec7abdee8",
+      "label": "result",
+      "type": "string"
+    }
+  ]
+}

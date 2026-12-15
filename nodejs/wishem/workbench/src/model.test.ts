@@ -1,7 +1,15 @@
+import { readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { validateModel } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { modelFolder } from './index.js'
+
+// The stage types of Wishem: one sidecar `<label>.script.json` each in the stages folder of image-pipeline.
+const STAGES = fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url))
+const stageLabels = readdirSync(STAGES)
+  .filter((name) => name.endsWith('.script.json'))
+  .map((name) => name.slice(0, -'.script.json'.length))
 
 describe('the base workbench model', () => {
   it('is a correct model with one AppBar entity and the types of Wishem', async () => {
@@ -14,14 +22,9 @@ describe('the base workbench model', () => {
     }
 
     expect(result.warnings).toEqual([])
-    expect(result.model.definitions.map((definition) => definition.label)).toEqual([
-      'AppBar',
-      'Services',
-      'Pipeline',
-      'Generate',
-      'Asset',
-      'File',
-    ])
+    const labels = result.model.definitions.map((definition) => definition.label)
+    expect(labels).toHaveLength(stageLabels.length + 1)
+    expect(new Set(labels)).toEqual(new Set(['AppBar', ...stageLabels]))
     const type = result.model.definitions.find((definition) => definition.label === 'AppBar')!
     expect(type.fields).toHaveLength(2)
     expect(type.fields[0]).toMatchObject({ label: 'title', type: 'string' })

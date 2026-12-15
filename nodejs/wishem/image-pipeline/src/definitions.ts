@@ -6,16 +6,32 @@ import {
   type Model,
 } from '@thrashplay/wishem-core'
 import {
+  ALPHA_CHECK_FIELDS,
+  ALPHA_CHECK_TYPE,
   ASSET_FIELDS,
   ASSET_TYPE,
+  BODY_CHECK_FIELDS,
+  BODY_CHECK_TYPE,
   FILE_FIELDS,
   FILE_TYPE,
   GENERATE_FIELDS,
   GENERATE_TYPE,
+  MARGIN_CHECK_FIELDS,
+  MARGIN_CHECK_TYPE,
+  PAIR_CHECK_FIELDS,
+  PAIR_CHECK_TYPE,
+  PALETTE_CHECK_FIELDS,
+  PALETTE_CHECK_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
   SERVICES_FIELDS,
   SERVICES_TYPE,
+  SERIES_CHECK_FIELDS,
+  SERIES_CHECK_TYPE,
+  SET_PALETTE_CHECK_FIELDS,
+  SET_PALETTE_CHECK_TYPE,
+  SIZE_CHECK_FIELDS,
+  SIZE_CHECK_TYPE,
 } from './ids.js'
 import { STANDARD_FIELDS, type StandardName } from './stage-types.js'
 
@@ -30,6 +46,37 @@ export const IMAGE_REQUIRES: readonly FieldRequirement[] = [
 
 const standardFields = (ids: Readonly<Record<StandardName, string>>): FieldDefinition[] =>
   STANDARD_FIELDS.map(({ name, type }) => ({ id: ids[name], label: name, type }))
+
+const checkDefinition = (
+  id: string,
+  label: string,
+  ids: Readonly<Record<StandardName | 'result', string>> & Readonly<Record<string, string>>,
+  settings: readonly (readonly [name: string, type: 'number' | 'boolean'])[],
+): ComponentTypeDefinition => ({
+  id,
+  label,
+  fields: [
+    ...standardFields(ids),
+    ...settings.map(([name, type]) => ({ id: ids[name], label: name, type })),
+    { id: ids.result, label: 'result', type: 'string' },
+  ],
+})
+
+const setCheckDefinition = (
+  id: string,
+  label: string,
+  ids: Readonly<Record<StandardName | 'set' | 'result', string>> & Readonly<Record<string, string>>,
+  settings: readonly string[],
+): ComponentTypeDefinition => ({
+  id,
+  label,
+  fields: [
+    ...standardFields(ids),
+    { id: ids.set, label: 'set', type: 'image-list' },
+    ...settings.map((name) => ({ id: ids[name], label: name, type: 'number' as const })),
+    { id: ids.result, label: 'result', type: 'string' },
+  ],
+})
 
 /**
  * The definitions of the types of Wishem.
@@ -82,6 +129,26 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
     label: 'Services',
     fields: [{ id: SERVICES_FIELDS.image, label: 'image', type: 'string' }],
   },
+  checkDefinition(SIZE_CHECK_TYPE, 'Size check', SIZE_CHECK_FIELDS, [
+    ['width', 'number'],
+    ['height', 'number'],
+  ]),
+  checkDefinition(ALPHA_CHECK_TYPE, 'Alpha check', ALPHA_CHECK_FIELDS, [['opaque', 'boolean']]),
+  checkDefinition(PALETTE_CHECK_TYPE, 'Palette check', PALETTE_CHECK_FIELDS, [['colours', 'number']]),
+  checkDefinition(MARGIN_CHECK_TYPE, 'Margin check', MARGIN_CHECK_FIELDS, [
+    ['margin', 'number'],
+    ['min', 'number'],
+    ['max', 'number'],
+  ]),
+  checkDefinition(BODY_CHECK_TYPE, 'Body check', BODY_CHECK_FIELDS, [['share', 'number']]),
+  setCheckDefinition(SET_PALETTE_CHECK_TYPE, 'Set palette check', SET_PALETTE_CHECK_FIELDS, ['colours']),
+  setCheckDefinition(PAIR_CHECK_TYPE, 'Pair check', PAIR_CHECK_FIELDS, ['differ']),
+  setCheckDefinition(SERIES_CHECK_TYPE, 'Series check', SERIES_CHECK_FIELDS, [
+    'keep2Min',
+    'keep2Max',
+    'keep3Min',
+    'keep3Max',
+  ]),
 ]
 
 /**

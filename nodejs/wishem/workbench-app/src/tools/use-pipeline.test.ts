@@ -1,14 +1,6 @@
 // The waits: none.
 import { isCodeFileName, newPropMap, type ComponentTypeDefinition, type Model } from '@thrashplay/wishem-core'
-import {
-  ASSET_TYPE,
-  builtInDefinitions,
-  FILE_TYPE,
-  GENERATE_TYPE,
-  PIPELINE_TYPE,
-  SERVICES_TYPE,
-  stageTypesOf,
-} from '@thrashplay/wishem-image-pipeline'
+import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE, stageTypesOf } from '@thrashplay/wishem-image-pipeline'
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,6 +18,8 @@ const stageFolderFiles = Object.fromEntries(
     .filter((file) => isCodeFileName('scripts', file))
     .map((file) => [file, readFileSync(join(folder, file), 'utf8')]),
 )
+// The stage types of Wishem, in the order of the sidecar file names.
+const builtInTypes = stageTypesOf(stageFolderFiles, builtInDefinitions, true)
 const FLIP_TYPE = 'ct_flip'
 const flip: ComponentTypeDefinition = { id: FLIP_TYPE, label: 'Flip', fields: [] }
 const flipSidecar = JSON.stringify({ componentType: FLIP_TYPE, props: newPropMap(flip).props, stage: {} })
@@ -88,21 +82,16 @@ describe('the hooks of the pipeline', () => {
 
   it('gives the stage types of Wishem with the code hash of the workbench process, then those of the part code', () => {
     const types = drawHook(fakeStagePort(parts), useStageTypes).last()
+    expect(new Set(builtInTypes.map(({ componentType }) => componentType))).toEqual(
+      new Set(builtInDefinitions.map(({ id }) => id)),
+    )
     expect(types.map(({ label, builtIn }) => [label, builtIn])).toEqual([
-      ['Asset', true],
-      ['File', true],
-      ['Generate', true],
-      ['Pipeline', true],
-      ['Services', true],
+      ...builtInTypes.map(({ label }) => [label, true]),
       ['Flip', false],
     ])
-    expect(types.slice(0, 5)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
+    expect(types.slice(0, builtInTypes.length)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
     expect(types.map(({ componentType }) => componentType)).toEqual([
-      ASSET_TYPE,
-      FILE_TYPE,
-      GENERATE_TYPE,
-      PIPELINE_TYPE,
-      SERVICES_TYPE,
+      ...builtInTypes.map(({ componentType }) => componentType),
       FLIP_TYPE,
     ])
   })
@@ -111,7 +100,7 @@ describe('the hooks of the pipeline', () => {
     const copy = JSON.stringify({ componentType: FILE_TYPE, props: {}, stage: {} })
     const port = fakeStagePort({ ...parts, code: { 'scripts/Copy.script.json': copy, 'scripts/Copy.ts': '' } })
     const types = drawHook(port, useStageTypes).last()
-    expect(types.map(({ label }) => label)).toEqual(['Asset', 'File', 'Generate', 'Pipeline', 'Services'])
+    expect(types.map(({ label }) => label)).toEqual(builtInTypes.map(({ label }) => label))
   })
 
   it('gives no stage type with no port', () => {

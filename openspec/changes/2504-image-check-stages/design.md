@@ -100,11 +100,12 @@ No network and no multi-step write. A picture that `png.decode` refuses is dropp
 
 ## Package Impact
 
-| Package                             | Published | Bump  | Why                                                |
-| ----------------------------------- | --------- | ----- | -------------------------------------------------- |
-| `@thrashplay/wishem-image-pipeline` | private   | minor | Eight stage types, `loadChecks`.                   |
-| `@thrashplay/wishem-agent`          | private   | patch | Guide topic `image-pipeline`.                      |
-| `@thrashplay/wishem-workbench`      | private   | patch | Eight new definition files of the workbench model. |
+| Package                             | Published | Bump  | Why                                                          |
+| ----------------------------------- | --------- | ----- | ------------------------------------------------------------ |
+| `@thrashplay/wishem-image-pipeline` | private   | minor | Eight stage types, `loadChecks`.                             |
+| `@thrashplay/wishem-agent`          | private   | minor | Guide topic `image-pipeline`; `readPipeline` gives `state`.  |
+| `@thrashplay/wishem-workbench`      | private   | minor | Eight new definition files of the workbench model.           |
+| `@thrashplay/wishem-scripts`        | private   | patch | A picture that passes after a drop gets the notes of `make`. |
 
 Each package that depends on `image-pipeline` and has a changed behavior is named by `pnpm exec changeset` at the gate.
 
@@ -119,9 +120,10 @@ Each package that depends on `image-pipeline` and has a changed behavior is name
 The results are the results after the change.
 
 1. `pnpm --filter @thrashplay/wishem-image-pipeline test` passes, with the new files `image-checks.test.ts` and `check-stages.test.ts`.
-2. Make a new project and start its workbench (`wishem new <dir>`, `wishem workbench <dir>`). Add an image asset with the source file and a PNG of 48 x 48 pixels. Add the stage `Size check` with 64 and 64. Result: the stage output is empty, and `readPipeline` gives the dropped picture with `The picture is 48 x 48 pixels, not 64 x 64.` Set the size to 48 and 48. Result: the stage runs with no click, and `result` is `1 of 1 pictures pass.`
-3. Stop and start the workbench. Result: the check is current and does not run again.
-4. Add a second image asset `b`. In a pipeline, add a `Pair check` with `set` = the two assets. Result: `result` is `fail: ...` with a reason. Change the picture of `b` by a new file. Result: the pair check runs again by itself.
+2. Start the workbench of a new project with `scripts/call-tools.ts` (README of workbench-app, "Send tool calls from a file"). Use the options of `start` for a new empty project folder, with the workbench scripts, and a port that is not 4771 to 4773 and not in docs/flow/ports.md. Use `--calls <dir>/step2.json` with these calls: (1) `putImage` `{target:"product", name:"hero", pixels:{palette:{"r":"#ff0000"}, rows:<48 strings of 48 "r">}}`; (2) `addImageAsset` `{source:"file", file:"$1.hash", name:"hero"}`; (3) `addStage` `{asset:"$2.asset", type:"Size check"}`; (4) `setStage` `{asset:"$2.asset", stage:"Size check", settings:{width:64, height:64}}`; (5) `readPipeline` `{asset:"$2.asset", wait:true}`; (6) `setStage` `{asset:"$2.asset", stage:"Size check", settings:{width:48, height:48}}`; (7) `readPipeline` `{asset:"$2.asset", wait:true}`. Result: call 1 gives `"width":48,"height":48`. In call 5, the stage with `"typeLabel":"Size check"` has `"output":[]`, its `runs` hold the picture with the note `"dropped":"The picture is 48 x 48 pixels, not 64 x 64."`, and its `"state":{"result":"0 of 1 pictures pass."}`. In call 7 (no `runStage` call: the stage runs with no click), that stage has `"outOfDate":false`, one output picture with the note `"check":"pass"`, and `"state":{"result":"1 of 1 pictures pass."}`.
+3. Stop the script with SIGINT. Start it again with the same options and a calls file with one call: `readPipeline` `{asset:"<the asset ID of call 2 of step 2>", wait:true}`. Result: the `Size check` stage has `"outOfDate":false` and `"state":{"result":"1 of 1 pictures pass."}`, and its `runs` hold the same pictures as call 7 of step 2 (no new run).
+4. In the same session, a calls file with: (1) `putImage` `{target:"product", name:"b", pixels: 48 x 48 of "r" as in step 2}`; (2) `addImageAsset` `{source:"file", file:"$1.hash", name:"b"}`; (3) `addStage` `{asset:"$2.asset", type:"Pair check"}`; (4) `readPipeline` `{asset:"$2.asset", wait:true}` (the File stage then has a picture); (5) `setReferences` `{asset:"$2.asset", stage:"Pair check", setting:"set", references:[{name:"hero", asset:"<hero asset ID>"}, {name:"b", asset:"$2.asset", stage:"File"}]}`; (6) `readPipeline` `{asset:"$2.asset", wait:true}`; (7) `putImage` `{target:"product", name:"b2", pixels:{palette:{"r":"#ff0000","t":"transparent"}, rows:<24 strings of 48 "r", then 24 strings of 48 "t">}}`; (8) `setStage` `{asset:"$2.asset", stage:"File", settings:{file:"$7.hash"}}`; (9) `readPipeline` `{asset:"$2.asset", wait:true}`. Result: in call 6, the `Pair check` stage has `"state":{"result":"fail: The two pictures differ in 0 percent of the pixels, less than 8."}` and `problem` has the same text without `fail: `. In call 9 (no `runStage` call: the check runs again by itself), it has `"state":{"result":"pass"}` and no `problem`.
+   (If the name of the File stage of addImageAsset or the setting `file` differs, use the stage name and the setting name that call 6 gives. Do not change the expected results.)
 
 Step 1 is automated. Steps 2 to 4 are also in `check-stages.test.ts` with a hub in the test process.
 
