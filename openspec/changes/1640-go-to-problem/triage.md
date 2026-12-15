@@ -12,5 +12,5 @@ T4-I2 | I | new browser test has no failing run and no five-run lines | fixed | 
 T4-I3 | I | mark does not end at close of type panel, README and spec say it does | fixed | ruling 3, commit c083649bb; re-review found 0
 T4-M1 | M | go-to block of ProductTool sets state five times during render | deferred | follow-up, logged by the reviewer
 T4-M2 | M | EntityInspector wraps each FieldRow in a new div, no layout test | deferred | follow-up, logged by the reviewer
-T5-I1 | I | changed step 7 of type-panel guide has one run, no five-run lines | escalated | evidence-only fix needs a ruling report (gate G2)
+T5-I1 | I | changed step 7 of type-panel guide has one run, no five-run lines | fixed | ruling 1, evidence in .superpowers/T5-type-panel-runs.txt; re-review found 0
 T5-M1 | M | markedLine memo keys on n and file, same n new line not moved | deferred | follow-up, logged by the reviewer
