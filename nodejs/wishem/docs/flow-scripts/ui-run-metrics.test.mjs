@@ -965,7 +965,15 @@ const ciRun = (id, time, extra = {}) => ({
   run_started_at: time,
   ...extra,
 })
-const job = (id, name, conclusion = 'success') => ({ id, name, conclusion })
+const job = (id, name, conclusion = 'success', test = conclusion) => ({
+  id,
+  name,
+  conclusion,
+  steps: [
+    { name: 'Set up job', conclusion: 'success' },
+    { name: 'Test', conclusion: test },
+  ],
+})
 const passedJobs = () => [job(1, 'check'), job(2, 'ui-part (workbench-a)'), job(3, 'report', 'skipped')]
 const skippedJobs = () => [
   job(1, 'check'),
@@ -1088,6 +1096,45 @@ test('collector: a CI run with no UI result is an error, and a part past its tim
       ['error', '2500', [], []],
       ['error', '', [], []],
       ['fail', 'not-filed', ['workbench-a'], ['workbench-a']],
+    ],
+  )
+})
+
+test('collector: a part that fails or is cancelled before or after its Test step gives an error, not a fail', async () => {
+  const failed = { conclusion: 'failure' }
+  const { io } = fakeIo([], {
+    ci: ciApi(
+      [
+        ciRun(1, '2026-12-12T01:00:00Z', failed),
+        ciRun(2, '2026-12-12T02:00:00Z', { conclusion: 'cancelled' }),
+        ciRun(3, '2026-12-12T03:00:00Z', failed),
+        ciRun(4, '2026-12-12T04:00:00Z', failed),
+        ciRun(5, '2026-12-12T05:00:00Z', failed),
+      ],
+      {
+        1: [job(11, 'ui-part (other)', 'failure', 'skipped'), job(14, 'report')],
+        2: [job(21, 'ui-part (other)', 'cancelled', 'skipped'), job(24, 'report')],
+        3: [job(31, 'ui-part (other)', 'failure', 'success'), job(34, 'report')],
+        4: [{ id: 41, name: 'ui-part (other)', conclusion: 'failure' }, job(44, 'report')],
+        5: [
+          job(51, 'ui-part (other)', 'failure', 'skipped'),
+          job(52, 'ui-part (workbench-a)', 'failure'),
+          job(54, 'report'),
+        ],
+      },
+    ),
+    ghText: logsOf({ 14: REPORT_LOG, 24: REPORT_LOG, 34: REPORT_LOG, 44: REPORT_LOG, 52: PART_LOG, 54: REPORT_LOG }),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(
+    out.runs.map((run) => [run.result, run.failing, run.parts]),
+    [
+      ['error', [], []],
+      ['error', [], []],
+      ['error', [], []],
+      ['error', [], []],
+      ['fail', ['tests/a.spec.ts', 'tests/b.spec.ts'], ['workbench-a']],
     ],
   )
 })

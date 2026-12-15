@@ -308,7 +308,7 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 10
 const CI_BATCH = 8
 const CI_EVENTS = new Set(['schedule', 'workflow_dispatch'])
-const FAILED_JOB = new Set(['failure', 'cancelled', 'timed_out'])
+const FAILED_STEP = new Set(['failure', 'cancelled'])
 const LOG_TIME = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /
 const BUG_LINE = /UI-SWEEP bug #(\d+)/
 const partName = (job) => /\((.+)\)$/.exec(job.name)?.[1] ?? job.name
@@ -328,8 +328,9 @@ const listCiRuns = async (gh, from) => {
 }
 
 /**
- * Returns the row of one completed CI run, or null for a run that skipped a passed commit. A run is `fail` when a UI
- * part failed and the `report` job ran, `pass` on success, else `error`. A log that is not read adds a line to `errors`.
+ * Returns the row of one completed CI run, or null for a run that skipped a passed commit. A run is `fail` when the
+ * `Test` step of a UI part failed or was cancelled and the `report` job ran, `pass` on success, else `error`. A log that
+ * is not read adds a line to `errors`.
  */
 const ciRow = async (source, entry, errors) => {
   const { jobs } = await source.gh(`repos/${REPO}/actions/runs/${entry.id}/jobs?per_page=${PAGE_SIZE}`)
@@ -337,7 +338,7 @@ const ciRow = async (source, entry, errors) => {
   const passed = entry.conclusion === 'success'
   if (passed && ui.length === 0) return null
   const report = jobs.find((job) => job.name === 'report' && job.conclusion !== 'skipped')
-  const failed = ui.filter((job) => FAILED_JOB.has(job.conclusion))
+  const failed = ui.filter((job) => job.steps?.some((step) => step.name === 'Test' && FAILED_STEP.has(step.conclusion)))
   const result =
     passed ? 'pass'
     : report && failed.length > 0 ? 'fail'
