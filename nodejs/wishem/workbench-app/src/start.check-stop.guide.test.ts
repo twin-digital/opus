@@ -14,9 +14,9 @@ const child = join(import.meta.dirname, 'test', 'start-check.child.ts')
 const wishem = join(import.meta.dirname, '..', '..')
 const sample = join(wishem, 'sample-product')
 
-// The first test sets a check limit of 5 s, so the check of the types that do not end stops after 5 s. A check that ends
+// The first test sets a check limit of 3 s, so the check of the types that do not end stops after 3 s. A check that ends
 // takes about 1 s. The wait for the stop line has a limit of 30 s. Each other wait has at least 3 times its time.
-const CHECK_LIMIT_MS = 5000
+const CHECK_LIMIT_MS = 3000
 const TIME_LINE_LIMIT_MS = 30_000
 const START_LIMIT_MS = 45_000
 const EXIT_LIMIT_MS = 15_000
@@ -143,7 +143,7 @@ describe('the test guide of the code check, steps 7 and 10', () => {
       const started = run([...args, '--check-limit', String(CHECK_LIMIT_MS)])
       const first = Number((await started.line(/^started (\d+)$/m, START_LIMIT_MS))[1])
       pids.add(first)
-      await started.line(/^wishem: call 1 checkScript: error: The check did not end in 5 seconds/m, TIME_LINE_LIMIT_MS)
+      await started.line(/^wishem: call 1 checkScript: error: The check did not end in 3 seconds/m, TIME_LINE_LIMIT_MS)
       await started.line(/^wishem: call 2 checkScript: ok .*"passes":false/m, START_LIMIT_MS)
       const starts = [...started.output().matchAll(/^started (\d+)$/gm)].map((match) => Number(match[1]))
       expect(starts).toHaveLength(2)

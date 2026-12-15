@@ -181,6 +181,10 @@ export interface WorkbenchOptions {
    */
   startTimeoutMs?: number
   /**
+   * The time between the close message and `SIGKILL` of the script process. Default 5000. Only a test sets it.
+   */
+  closeKillMs?: number
+  /**
    * The start of the first script input waits for this promise. Only a test sets it.
    */
   holdScriptsStart?: Promise<void>
@@ -1130,6 +1134,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
+        ...(options.closeKillMs === undefined ? {} : { closeKillMs: options.closeKillMs }),
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
         },
