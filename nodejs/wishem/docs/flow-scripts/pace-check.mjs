@@ -1,6 +1,7 @@
 // The hourly pace check: the window pace and the weekly pace give one step for the soft caps.
 // Usage: node pace-check.mjs [--dry-run] [--note <text>]
 // Each run adds one row to `<state>/pace-log.csv`. `--dry-run` prints the row and writes no file. Exit code 2: a fault.
+// A live run less than 60 minutes after the last row changes nothing, prints the time of that row, and exits 0.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,6 +26,7 @@ const WEEK_BAND_POINTS = 3
 const LOW_SLOTS = 2
 const WINDOW_HOURS = 2
 const HOUR = 3600 * 1000
+const MIN_GAP = HOUR
 const COMMAND_TIMEOUT = 120_000
 const USAGE = 'usage: node pace-check.mjs [--dry-run] [--note <text>]'
 const DELTAS = { down: -1, none: 0, up: 1 }
@@ -63,6 +65,17 @@ export const lastSoftCaps = (text) => {
   if (!caps.every((cell) => /^\d+$/.test(cell ?? ''))) return null
   const [implementers, total] = caps.map(Number)
   return { implementers, total }
+}
+
+/** The time (ms) of the last row of the log, or null. */
+export const lastRunTime = (text) => {
+  const last = text
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .slice(1)
+    .at(-1)
+  const time = Date.parse(last?.split(',')[0] ?? '')
+  return Number.isNaN(time) ? null : time
 }
 
 /** { text } with the new header, or { error } for a header that is not known. text '' gives the header only. */
@@ -133,6 +146,18 @@ export const paceCheck = async (options, deps) => {
   if (error) return fault(error)
 
   const now = deps.now()
+  // Guard: a live run less than 60 minutes after the last live run changes no cap.
+  if (!options.dryRun) {
+    const file = join(deps.stateDir, 'pace-log.csv')
+    const last = lastRunTime(deps.readText(file))
+    if (last !== null && now - last < MIN_GAP) {
+      const at = (ms) => `${new Date(ms).toISOString().slice(0, 16)}Z`
+      return {
+        code: 0,
+        out: `pace check skipped: the last live run was at ${at(last)}, less than 60 minutes before ${at(now)}; no cap changed`,
+      }
+    }
+  }
   const windowHours = pace.windowHours ?? WINDOW_HOURS
   const since = new Date(now - windowHours * HOUR).toISOString()
   const tokens = deps.runJson('token-log.mjs', ['--since', since, '--by', 'model', '--json'])
