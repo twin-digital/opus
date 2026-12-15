@@ -45,6 +45,8 @@ const state = (gates = {}) => {
   holders.push(spawn(process.execPath, [script], { env: { ...process.env, WISHEM_STATE_DIR: dir }, stdio: 'ignore' }))
   return dir
 }
+// dispatch-check.test.mjs tests the stamp of the script.
+const bare = (text) => text?.replace(/ \[script [^\]]*\]/, '')
 /** Runs the hook with one `Agent` call. Returns `{ decision, reason, context, out }`. */
 const hook = (dir, call, extra = {}, env = {}) => {
   const input = JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra })
@@ -53,8 +55,9 @@ const hook = (dir, call, extra = {}, env = {}) => {
   return {
     ...result,
     decision: output.permissionDecision,
-    reason: output.permissionDecisionReason,
-    context: output.additionalContext,
+    rawReason: output.permissionDecisionReason,
+    reason: bare(output.permissionDecisionReason),
+    context: bare(output.additionalContext),
   }
 }
 const events = (dir) => {
@@ -100,6 +103,7 @@ test('it refuses the dispatch on DISPATCH no, with the reasons', () => {
   assert.equal(result.decision, 'deny')
   assert.equal(result.reason, 'flow-hook: dispatch refused: dispatch check: DISPATCH no: total 9 (cap 9)')
   assert.equal(events(dir)[0].ev, 'dispatch-refused')
+  assert.ok(events(dir)[0].why.endsWith(`, limits ${join(dir, 'control', 'limits.json')}]`), events(dir)[0].why)
 })
 
 test('the check uses the limits and the resource log of the state folder', () => {
@@ -400,7 +404,7 @@ const oneRow = (dir, kind, result) => {
   const found = /^(\d{4}-\d\d-\d\dT[\d:.]+Z),flow-hook,(\w+),"(.*)"$/.exec(lines[1])
   assert.ok(found, lines[1])
   assert.equal(found[2], kind)
-  const text = result.reason.replace(/^flow-hook: \w+ refused: /, '')
+  const text = result.rawReason.replace(/^flow-hook: \w+ refused: /, '')
   assert.equal(found[3], text.replaceAll(/\s+/g, ' ').trim().slice(0, 160).replaceAll('"', '""'))
 }
 const ROWS = [

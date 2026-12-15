@@ -1,6 +1,6 @@
 // Usage: node <state>/flow-main/nodejs/wishem/docs/flow-scripts/refresh-flow-main.mjs
 // Fetches origin/main, extracts the flow scripts and agent files into <state>/flow-main-<UTC time>,
-// checks them with agents.mjs and the rule table, and switches the link <state>/flow-main to the new folder (one rename).
+// writes the commit to `commit.txt` of the script folder, checks them with agents.mjs and the rule table, and switches the link <state>/flow-main to the new folder (one rename).
 // The repository is that of the current folder, else WISHEM_REPO_DIR, else the main checkout of the repository of
 // the last refresh that succeeded (<state>/flow-repo.txt).
 // After the switch it records the control change with control.mjs.
@@ -137,6 +137,7 @@ export const refreshFlowMain = ({ stateDir = STATE_DIR, cwd = process.cwd() } = 
     commit = run('git', ['rev-parse', '--short=9', 'origin/main'], repo).trim()
     run('git', ['archive', '-o', tar, commit, ...PATHS], repo)
     run('tar', ['-x', '-f', tar, '-C', dir], repo)
+    writeFileSync(join(dir, SCRIPTS, 'commit.txt'), `${commit}\n`)
     run('node', [join(dir, SCRIPTS, 'agents.mjs')], repo)
     run('node', ['--input-type=module', '-e', rulesCheck(dir)], repo)
     rmSync(tmpLink, { force: true })
