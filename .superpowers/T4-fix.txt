@@ -1,5 +1,0 @@
-T4-I2: red run and 5 results in .superpowers/T4-browser-runs.txt (red at style-guide.spec.ts:432 toHaveCount(1); plain 3x pass, under-load 2x pass). No code change; file restored.
-T4-I3: test "ends the reveal at a close of the type panel, and a new go-to gets a new n" in Page.test.tsx; red run in .superpowers/T4-red.txt (expected undefined, got reveal n:1).
-Fix in Page.tsx: onOpen(undefined) calls setReveal(undefined); n from useRef counter revealCount.
-Page + ProductTool tests: 229 passed. typecheck rc=0, lint rc=0.
-Not done: Ruling 1 (baselines, lead). Mutation check of the fix = the red run itself (code before fix).

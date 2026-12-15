@@ -1,9 +1,0 @@
-T4-I2 browser test "the product panel specimens of the marks ..." (style-guide project, light and dark)
-Break: deleted the `mark={{ component: COUNTER_COMPONENT, ..., n: 0 }}` line at ProductPanelSpecimens.tsx:731 (Inspector, marked field).
-Failing line: style-guide.spec.ts:432 `await expect(field).toHaveCount(1)` Expected: 1, Received: 0; 2 failed (components-light, components-dark).
-Restored by git checkout of that file; git status clean.
-plain1 rc=0 2 passed (2.7s)
-plain2 rc=0 2 passed (3.0s)
-plain3 rc=0 2 passed (2.5s)
-underload1 rc=0 2 passed (2.0s)
-underload2 rc=0 2 passed (2.0s)

@@ -1,6 +1,0 @@
-Finding T4-I1: tests/__screenshots__/components-product-{light,dark}.png are not updated (task 4.2 requires it); the new specimens change the group `product`, so the screenshot test of that group fails until baselines are committed, and the implementer report says they are "pending from CI".
-Finding T4-I2: tests/style-guide.spec.ts (new test "the product panel specimens of the marks ...") is a browser test; the report holds one local run (8 passed), no failing run before the code, and no result lines of five runs.
-Finding T4-I3: README.md (new bullet) and spec "A go-to marks its target" say the mark ends on a close of the component type panel, but ProductTool clears the mark only when `reveal` is undefined and Page does not clear `reveal` on that close, so the doc states behavior the code lacks (gap acknowledged in the report, owner Task 5/Page not named in tasks.md).
-Finding T4-M1: ProductTool.tsx (go-to block, ~line 373) calls five setState functions during render for a new `n`; the reveal of an entity that does not exist selects it and clears it one render later, which flashes one render with a stale selection (no test).
-Finding T4-M2: EntityInspector.tsx wraps each FieldRow in a new div, with no test of the layout (spacing/grid) in the inspector screenshots, which are not rebaselined.
-Findings: 5
