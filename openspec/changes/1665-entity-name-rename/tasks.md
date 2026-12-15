@@ -82,6 +82,6 @@ Read: design.md D6, "UI"; spec `wishem/design-system/component-catalog` requirem
 Files: `workbench-app`: `src/style-guide/sections/components/StructureSpecimens.tsx`, `tests/style-guide.spec.ts`, `tests/__screenshots__/` (the new baselines); `.changeset/1665-10-workbench-app-style-guide.md`
 Interfaces: consumes `EntityListProps.initialRename` (Task 6).
 
-- [ ] 7.1 Add the five specimens of the requirement with `initialRename` to the group `structure`, the narrow one in a `w-[390px]` box. Add to `tests/style-guide.spec.ts` a check that each specimen has a text box whose accessible name starts with `Name of`.
-- [ ] 7.2 When the brief gives a UI test run: run the style guide test of the group `structure`, update the baselines in each theme, look at each new image, and verify that axe finds no violation. Else report the run as not run.
-- [ ] 7.3 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app`, each in a slot.
+- [x] 7.1 Add the five specimens of the requirement with `initialRename` to the group `structure`, the narrow one in a `w-[390px]` box. Add to `tests/style-guide.spec.ts` a check that each specimen has a text box whose accessible name starts with `Name of`.
+- [x] 7.2 When the brief gives a UI test run: run the style guide test of the group `structure`, update the baselines in each theme, look at each new image, and verify that axe finds no violation. Else report the run as not run. Not run: the brief gives no UI test run.
+- [x] 7.3 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app`, each in a slot.
