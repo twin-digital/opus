@@ -38,3 +38,8 @@ Task 5: started (base HEAD after this commit)
 Task 5: implemented a9af31f47, review .superpowers/T5-review.txt. Boxes 5.1 and 5.2 are ticked. The implementer's workbench-app test run ended with 124; the reviewer ran it in 6 shards, all passed.
 Task 5: NOT complete. STOP at T5-C1. image-pipeline test: 2 failed (T5-C1, T5-I1), 505 passed.
 - Next: rule on T5-C1 and T5-I2 to T5-I4, one fixer for T5-C1, T5-I1 and the rulings, re-review, then tick 5.3 and 5.4, then Tasks 6 and 7.
+
+## Sublead 2335e
+- Ruling: T5-C1, T5-I1 to I4 (reports/2335/2335-t5-rulings.txt), applied in d162ea79c.
+Task 5: complete (commits a9af31f47..d162ea79c, re-reviewed, .superpowers/T5-rereview.txt). 5.3 is not ticked: axe not run, no UI test run in the brief.
+Task 6: started (base HEAD after this commit)
