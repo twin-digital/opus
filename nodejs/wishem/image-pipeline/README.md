@@ -8,27 +8,28 @@ An item of the list is a stage when its component is a component of the workbenc
 
 ## Exports
 
-| Name                                                        | What it gives                                                                                            |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `ASSET_TYPE`, `FILE_TYPE`, `GENERATE_TYPE`, `PIPELINE_TYPE` | The fixed IDs of the stage types `Asset`, `File`, and `Generate` and of the type `Pipeline`.             |
-| `builtInDefinitions`                                        | The component type definitions of `File`, `Asset`, `Generate`, and `Pipeline`.                           |
-| `stagesFolder` (`./node`)                                   | The folder of the scripts of `Asset`, `File`, `Generate`, and `Pipeline`: the value of `builtInScripts`. |
-| `readStageFiles()` (`./node`)                               | The text of each code file of that folder, for `stageTypesOf`.                                           |
-| `loadGeneratePrice()` (`./node`)                            | `generatePrice` of the stages folder, for a Node.js process.                                             |
-| `loadChecks()` (`./node`)                                   | The eight check functions of the stages folder, for a Node.js process.                                   |
-| `readBuiltInStage(label)` (`./node`)                        | The definition, script, and view of a stage type of Wishem, for a copy.                                  |
-| `imageType(product)`                                        | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`.              |
-| `componentMark(c, type)`                                    | The source hash of a stage component of the stage type.                                                  |
-| `stageTypesOf(files, d, b)`                                 | The type of each script of the file texts of a scripts folder, with the definitions `d`.                 |
-| `readPipeline(state, asset)`                                | The `PipelineView` of an image asset, or no value.                                                       |
-| `readPipelines(state)`                                      | The pipeline of each image asset that has one, in the order of the assets.                               |
-| `attachPipelines(options)`                                  | The reconciler of the pipelines of a hub.                                                                |
-| `snapshotOf(state, asset)`                                  | The state of the pipeline of an asset (with a key), or no value.                                         |
-| `attachPipelineHistory(options)` (`./node`)                 | The earlier states of each image asset, in `.wishem/pipeline-history.json`.                              |
-| `referenceLoop(state, from, to)`                            | The loop of references that a new reference would close, or no value.                                    |
-| `pipelineCost(view)`, `projectCost(state)`                  | What the stages of a pipeline, and of all pipelines, spent in US dollars.                                |
-| `actions`                                                   | The actions of the pipeline. Each action gives a `Plan` and sends no input.                              |
-| `runPlan(plan, host)`                                       | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.                        |
+| Name                                                                                                | What it gives                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ASSET_TYPE`, `FILE_TYPE`, `GENERATE_TYPE`, `PIPELINE_TYPE`                                         | The fixed IDs of the stage types `Asset`, `File`, and `Generate` and of the type `Pipeline`.                                                                        |
+| `SIZE_CHECK_TYPE`, `ALPHA_CHECK_TYPE`, `PALETTE_CHECK_TYPE`, `MARGIN_CHECK_TYPE`, `BODY_CHECK_TYPE` | The fixed IDs of the picture check stage types `Size check`, `Alpha check`, `Palette check`, `Margin check`, and `Body check`. Each has a `<NAME>_FIELDS` constant. |
+| `builtInDefinitions`                                                                                | The component type definitions of `File`, `Asset`, `Generate`, `Pipeline`, and the five picture check stage types.                                                  |
+| `stagesFolder` (`./node`)                                                                           | The folder of the scripts of the stage types and of `Pipeline`: the value of `builtInScripts`.                                                                      |
+| `readStageFiles()` (`./node`)                                                                       | The text of each code file of that folder, for `stageTypesOf`.                                                                                                      |
+| `loadGeneratePrice()` (`./node`)                                                                    | `generatePrice` of the stages folder, for a Node.js process.                                                                                                        |
+| `loadChecks()` (`./node`)                                                                           | The eight check functions of the stages folder, for a Node.js process.                                                                                              |
+| `readBuiltInStage(label)` (`./node`)                                                                | The definition, script, and view of a stage type of Wishem, for a copy.                                                                                             |
+| `imageType(product)`                                                                                | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`.                                                                         |
+| `componentMark(c, type)`                                                                            | The source hash of a stage component of the stage type.                                                                                                             |
+| `stageTypesOf(files, d, b)`                                                                         | The type of each script of the file texts of a scripts folder, with the definitions `d`.                                                                            |
+| `readPipeline(state, asset)`                                                                        | The `PipelineView` of an image asset, or no value.                                                                                                                  |
+| `readPipelines(state)`                                                                              | The pipeline of each image asset that has one, in the order of the assets.                                                                                          |
+| `attachPipelines(options)`                                                                          | The reconciler of the pipelines of a hub.                                                                                                                           |
+| `snapshotOf(state, asset)`                                                                          | The state of the pipeline of an asset (with a key), or no value.                                                                                                    |
+| `attachPipelineHistory(options)` (`./node`)                                                         | The earlier states of each image asset, in `.wishem/pipeline-history.json`.                                                                                         |
+| `referenceLoop(state, from, to)`                                                                    | The loop of references that a new reference would close, or no value.                                                                                               |
+| `pipelineCost(view)`, `projectCost(state)`                                                          | What the stages of a pipeline, and of all pipelines, spent in US dollars.                                                                                           |
+| `actions`                                                                                           | The actions of the pipeline. Each action gives a `Plan` and sends no input.                                                                                         |
+| `runPlan(plan, host)`                                                                               | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.                                                                                   |
 
 `offered` of a `StageType` is `true` when the sidecar has the key `stage`. `addStage` and each list of stage types offer only these types.
 
@@ -39,7 +40,7 @@ const view = readPipeline({ product, workbench, tasks, digest, files, stageTypes
 view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 'current'}`)
 ```
 
-## The stage types `Asset`, `File`, and `Generate` and the type `Pipeline`
+## The stage types and the type `Pipeline`
 
 The scripts and the sidecars are in `stages/`. A script host loads them with `builtInScripts: stagesFolder`.
 
@@ -48,6 +49,15 @@ The scripts and the sidecars are in `stages/`. A script host loads them with `bu
 - `stages/views/File.tsx`, with its sidecar `File.view.json`, is the view of `File` in the page: the picture of `file` and the button `Choose a file...`. The button sends the file to `POST /import?store=workbench&name=<file name>` of the workbench process and sets `file`. A view of `stages/views/` imports only React, `@thrashplay/wishem-ui`, and types of `@thrashplay/wishem-renderer-react`.
 - `Generate` asks the image service of its setting `service` for `count` pictures, with the key of the secret `pixellab`, so it costs money. A run that cannot get all pictures keeps the pictures that it has, and gives the problem.
 - `Pipeline` gives one picture: the input whose hash is `pick`, else the first input. With no input, the picture is opaque, of the color `blank` (`#ff00ff` with no value), and 32 by 32 pixels with no size. With a `width` and a `height` of its own, it crops or pads the picture about its centre and does not scale it. It writes the hash into the field `bytes` of the asset, and writes its `width` and `height` into the asset, or clears them with no size. It does not read the size of the asset.
+- `Size check`, `Alpha check`, `Palette check`, `Margin check`, and `Body check` are the picture check stage types. Each one works on each input picture alone (`each`), declares no secret, and has the action label `Check`. A picture that passes is an output picture with the note `check` `pass`. Each other picture is dropped with the reason of its check, and a picture that is not a PNG file is dropped with `The picture is not a PNG file.` The state field `result` holds `<passed> of <count> pictures pass.`; a run with `add` counts the pictures of the whole output. The scripts are `stages/<label>.ts`, and they share `stages/check-stage.ts` and `stages/image-checks.ts`.
+
+  | Type            | Settings               | Defaults of the check           |
+  | --------------- | ---------------------- | ------------------------------- |
+  | `Size check`    | `width`, `height`      | none: a run with no value fails |
+  | `Alpha check`   | `opaque` (`boolean`)   | the alpha 0 or 255              |
+  | `Palette check` | `colours`              | 24                              |
+  | `Margin check`  | `margin`, `min`, `max` | 1, 25, and 90                   |
+  | `Body check`    | `share`                | 80                              |
 
 | Problem or error of `Pipeline`                               | When                                                 |
 | ------------------------------------------------------------ | ---------------------------------------------------- |

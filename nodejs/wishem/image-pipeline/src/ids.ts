@@ -88,3 +88,97 @@ export const GENERATE_FIELDS = {
   transparent: 'fld_011e4bc7-0cb3-4966-a162-c1def491276f',
   service: 'fld_12840960-c284-4a07-a94b-a76f4d9964dc',
 } as const
+
+export const SIZE_CHECK_TYPE: Id = 'ct_f24c532e-7f6a-4aba-a143-86f416a3b07e'
+export const ALPHA_CHECK_TYPE: Id = 'ct_c0cf2ddc-d02b-421e-9c19-b928c07d4877'
+export const PALETTE_CHECK_TYPE: Id = 'ct_68543b28-c48e-402b-8707-0c1bdbe3c83f'
+export const MARGIN_CHECK_TYPE: Id = 'ct_c7cb2188-c40b-462c-9507-c92c0a3c166d'
+export const BODY_CHECK_TYPE: Id = 'ct_b083738a-65e1-4a06-ba9b-e8466c1aa6a9'
+
+/**
+ * The field IDs of the stage type `Size check`.
+ */
+export const SIZE_CHECK_FIELDS = {
+  name: 'fld_03b28a20-edaf-44c0-a0c4-5c07cf1b4b74',
+  input: 'fld_d5463bcb-d78d-4e1b-9426-6c28988dbc5f',
+  output: 'fld_e6e25f3d-785e-437a-abe8-9754a003346f',
+  runs: 'fld_3e94e1f3-f344-416a-aa21-f953e3bf5c9d',
+  run: 'fld_15c87a7a-f229-4a6b-bdf5-04b230325de6',
+  made: 'fld_3aa445b4-3ad9-4607-b2fe-229c55863950',
+  taken: 'fld_45c36d8d-22b1-4335-bbd9-f7888ad0f83c',
+  problem: 'fld_68725436-3506-4e60-a89c-7958bb14fea0',
+  spent: 'fld_7e589da1-55e8-4d33-b145-f2c95cd9f456',
+  width: 'fld_6db47eb6-fc08-4225-8372-849aa9a0b8bd',
+  height: 'fld_8dc2dc65-0b62-4e20-96a5-98cefbd63959',
+  result: 'fld_5065eff1-06e0-464f-ab75-c93fb9d0671e',
+} as const
+
+/**
+ * The field IDs of the stage type `Alpha check`.
+ */
+export const ALPHA_CHECK_FIELDS = {
+  name: 'fld_4bdc744a-1666-4324-9ea8-e7b1500f2add',
+  input: 'fld_85ee2e22-e78e-4ece-9ed3-b6f45fd9d9b5',
+  output: 'fld_6f93a9fc-7b45-463e-b219-cc8bab415629',
+  runs: 'fld_5a6e6923-5d98-4160-ab5d-a5cc02367172',
+  run: 'fld_76e81c70-8d7f-419d-afec-8eb2fa5ccf87',
+  made: 'fld_3c88415c-6737-49ff-aa17-b03fd5011f7a',
+  taken: 'fld_b34bba19-ee1e-4a32-a955-e5a5da548035',
+  problem: 'fld_9b8b5077-172f-4ecc-9886-2ffe049bb42e',
+  spent: 'fld_2528bbc0-9bf6-484a-bc48-d11d841ee596',
+  opaque: 'fld_3e111abc-b9cb-4bb2-ae8c-db4dfc3d46fa',
+  result: 'fld_a6112c25-e307-482f-bd82-51ac545c9095',
+} as const
+
+/**
+ * The field IDs of the stage type `Palette check`.
+ */
+export const PALETTE_CHECK_FIELDS = {
+  name: 'fld_c8c288df-2629-4bbf-ace9-c87976cddda8',
+  input: 'fld_7635bb4c-708d-4693-b9c7-aa974c074f0f',
+  output: 'fld_ce7a5883-fc26-4fd6-aef0-611b8afaa7b6',
+  runs: 'fld_cc8219b8-5905-4322-b069-ac6feb79cb7d',
+  run: 'fld_7366c911-cf9c-4f0e-a044-cf30f7fdf33f',
+  made: 'fld_c07dca1b-bac7-4421-b65a-28e738bc6b5f',
+  taken: 'fld_beba24cd-4d8e-4bc1-9797-da893de87d58',
+  problem: 'fld_9da8241f-e767-4389-a1a7-852d319deff1',
+  spent: 'fld_c629e77a-7229-476c-8504-a210c038711b',
+  colours: 'fld_a58d69f2-fec4-4a8d-bfdd-021f0e58556d',
+  result: 'fld_9c1dcf50-d4e9-48b6-9b74-0902fdbde1e8',
+} as const
+
+/**
+ * The field IDs of the stage type `Margin check`.
+ */
+export const MARGIN_CHECK_FIELDS = {
+  name: 'fld_f766a257-a876-447a-ac87-66c46ffa1259',
+  input: 'fld_6ce64162-e8cd-419b-88cc-ac07762c8685',
+  output: 'fld_309d28f6-d16f-47b5-b77c-02939c737166',
+  runs: 'fld_2e0d86cf-66d7-41d8-b14d-6ae1a1dfb704',
+  run: 'fld_9f6cf154-df06-44c3-9e55-8e47e2ca3d04',
+  made: 'fld_b85670fa-2377-4962-9530-fa14eb2e3be2',
+  taken: 'fld_9e480b9b-24ff-4d32-8086-5e35412f6334',
+  problem: 'fld_119190fb-c83c-4709-a397-6ad0dbe98504',
+  spent: 'fld_115f449e-2611-4ad8-83ee-909b5cad96a0',
+  margin: 'fld_d2b410bc-a757-4cb6-a0e5-2eccfe771b8c',
+  min: 'fld_823250f0-e663-4da8-a777-6583f1edfc50',
+  max: 'fld_8da15f6c-b188-494b-81ca-b7e0d0698002',
+  result: 'fld_ba32a4df-1670-4cf4-948f-a4bdde676a9a',
+} as const
+
+/**
+ * The field IDs of the stage type `Body check`.
+ */
+export const BODY_CHECK_FIELDS = {
+  name: 'fld_75dfe0c3-fd50-48e5-9bc1-b54bc6463ade',
+  input: 'fld_53ffad09-c812-4e1f-8bc5-887209e3a940',
+  output: 'fld_07559193-1a79-4b6e-bff3-9ef23a964348',
+  runs: 'fld_7b734cbe-81f3-41e3-bc70-40ea182ec212',
+  run: 'fld_2893bc8a-88b4-4277-8da4-e53e4eb13b3f',
+  made: 'fld_2d0f9c97-2192-4aaa-bd5d-1b5cccddb06c',
+  taken: 'fld_b61d25f4-cc10-43ae-bf1b-a05aee41dd02',
+  problem: 'fld_f2362386-b342-4b44-9e58-c0adc4fa41ef',
+  spent: 'fld_15c3897c-4858-4640-b025-89ddbba665f9',
+  share: 'fld_5952b1a6-4016-48e1-8320-f83f617d710a',
+  result: 'fld_00cd5d44-d428-4a15-93e8-fccec7abdee8',
+} as const

@@ -18,9 +18,9 @@ Read: design.md "Context", D3, "Interfaces", "Examples", "Rules of the tests"; s
 Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/SizeCheck.ts` (new, and one script and sidecar for each of the five types), `nodejs/wishem/image-pipeline/src/check-stages.test.ts` (new), `nodejs/wishem/image-pipeline/src/built-in-stage.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `checks` (Task 1)
 
-- [ ] 2.1 Write the tests of each scenario of "The picture check stage types" and the changed scenarios of "The types of Wishem are in the package"; show the failing run
-- [ ] 2.2 Add the IDs, the definitions, the scripts, and the sidecars (D3); write the definition files of the workbench model of the repository; verify the tests and the test of the repository definitions pass
-- [ ] 2.3 Add the five types to the section of the stage types of the README
+- [x] 2.1 Write the tests of each scenario of "The picture check stage types" and the changed scenarios of "The types of Wishem are in the package"; show the failing run
+- [x] 2.2 Add the IDs, the definitions, the scripts, and the sidecars (D3); write the definition files of the workbench model of the repository; verify the tests and the test of the repository definitions pass
+- [x] 2.3 Add the five types to the section of the stage types of the README
 
 ## Task 3: The set check stage types
 

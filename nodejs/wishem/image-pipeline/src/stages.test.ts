@@ -7,7 +7,17 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
-import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from './ids.js'
+import {
+  ALPHA_CHECK_TYPE,
+  ASSET_TYPE,
+  BODY_CHECK_TYPE,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  MARGIN_CHECK_TYPE,
+  PALETTE_CHECK_TYPE,
+  PIPELINE_TYPE,
+  SIZE_CHECK_TYPE,
+} from './ids.js'
 import { loadGeneratePrice, readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 
@@ -99,12 +109,17 @@ beforeAll(async () => {
 })
 
 describe('the folder of the types of Wishem', () => {
-  it('gives the scripts Asset, File, Generate, and Pipeline with the fields of their definitions', () => {
+  it('gives the scripts of the types of Wishem with the fields of their definitions', () => {
     expect(scripts.map(({ name, componentType }) => [name, componentType])).toEqual([
+      ['Alpha check', ALPHA_CHECK_TYPE],
       ['Asset', ASSET_TYPE],
+      ['Body check', BODY_CHECK_TYPE],
       ['File', FILE_TYPE],
       ['Generate', GENERATE_TYPE],
+      ['Margin check', MARGIN_CHECK_TYPE],
+      ['Palette check', PALETTE_CHECK_TYPE],
       ['Pipeline', PIPELINE_TYPE],
+      ['Size check', SIZE_CHECK_TYPE],
     ])
     for (const script of scripts) {
       const definition = builtInDefinitions.find((each) => each.id === script.componentType)
@@ -113,7 +128,8 @@ describe('the folder of the types of Wishem', () => {
     expect(scriptNamed('Asset').stage).toEqual({ references: ['asset'] })
     expect(scriptNamed('File').stage).toEqual({})
     expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed', 'hold'] })
-    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined, ['pixellab'], undefined])
+    expect(scripts.map(({ name, secrets }) => [name, secrets])).toContainEqual(['Generate', ['pixellab']])
+    expect(scripts.filter(({ secrets }) => secrets !== undefined)).toHaveLength(1)
   })
 })
 
@@ -136,14 +152,25 @@ describe('the price table of the stages folder for a Node.js process', () => {
 describe('the loader and a reader of the stages folder', () => {
   it('gives the text of each code file of the folder', async () => {
     expect(Object.keys(await readStageFiles()).sort()).toEqual([
+      'Alpha check.script.json',
+      'Alpha check.ts',
       'Asset.script.json',
       'Asset.ts',
+      'Body check.script.json',
+      'Body check.ts',
       'File.script.json',
       'File.ts',
       'Generate.script.json',
       'Generate.ts',
+      'Margin check.script.json',
+      'Margin check.ts',
+      'Palette check.script.json',
+      'Palette check.ts',
       'Pipeline.script.json',
       'Pipeline.ts',
+      'Size check.script.json',
+      'Size check.ts',
+      'check-stage.ts',
       'generate-price.ts',
       'generate-requests.ts',
       'image-checks.ts',
