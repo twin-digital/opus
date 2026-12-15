@@ -1,5 +1,13 @@
 // The waits: the menu opens or closes, each at most 2000 ms in a test of 5000 ms (expected under 100 ms).
-import { actions, type Plan } from '@thrashplay/wishem-image-pipeline'
+import type { Id } from '@thrashplay/wishem-core'
+import {
+  actions,
+  ASSET_TYPE,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  type Plan,
+  type StageType,
+} from '@thrashplay/wishem-image-pipeline'
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
@@ -50,6 +58,29 @@ describe('AddStepMenu', () => {
     expect(trigger().textContent).toBe('Add step▾')
     await open()
     expect(items().map((item) => item.textContent)).toEqual(['File', 'Flip', 'Blur'])
+    act(() => {
+      items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+  })
+
+  it('lists File, Asset, and Generate first, in this order', async () => {
+    const offered = (componentType: Id, label: string): StageType => ({
+      ...(state.stageTypes.find((type) => type.label === 'File') as StageType),
+      componentType,
+      label,
+    })
+    // The order of the loaded files.
+    const stageTypes = [
+      offered(ASSET_TYPE, 'Asset'),
+      offered(FILE_TYPE, 'File'),
+      offered(GENERATE_TYPE, 'Generate'),
+      ...state.stageTypes.filter((type) => !type.builtIn),
+    ]
+    draw({ state: { ...state, stageTypes } })
+
+    await open()
+
+    expect(items().map((item) => item.textContent)).toEqual(['File', 'Asset', 'Generate', 'Flip', 'Blur'])
     act(() => {
       items()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })

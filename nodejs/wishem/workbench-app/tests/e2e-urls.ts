@@ -40,6 +40,7 @@ export const E2E_SERVERS = [
   'pixel-view',
   'tool-tabs',
   'image-tab',
+  'generate',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

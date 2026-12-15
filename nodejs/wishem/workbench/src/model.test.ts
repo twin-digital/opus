@@ -14,7 +14,13 @@ describe('the base workbench model', () => {
     }
 
     expect(result.warnings).toEqual([])
-    expect(result.model.definitions.map((definition) => definition.label)).toEqual(['AppBar', 'Pipeline', 'File'])
+    expect(result.model.definitions.map((definition) => definition.label)).toEqual([
+      'AppBar',
+      'Pipeline',
+      'Generate',
+      'Asset',
+      'File',
+    ])
     const type = result.model.definitions.find((definition) => definition.label === 'AppBar')!
     expect(type.fields).toHaveLength(2)
     expect(type.fields[0]).toMatchObject({ label: 'title', type: 'string' })

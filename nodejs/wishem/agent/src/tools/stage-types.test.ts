@@ -311,7 +311,7 @@ describe('deriveStageType copies a stage type of Wishem', () => {
   )
 
   it(
-    'copies a helper file of the view folder, and keeps a file of the project with that name',
+    'copies a helper file of the view folder, skips a file with the same content, and refuses one with a different content',
     async () => {
       const original = await builtInFile()
       const view = original.view
@@ -319,20 +319,24 @@ describe('deriveStageType copies a stage type of Wishem', () => {
         throw new Error('File has no view.')
       }
       const code = view.code.replace('No file.', '{EMPTY}')
+      const texts = "export const EMPTY = 'No file.'\n"
       const tool = deriveStageTypeWith(() =>
         Promise.resolve({
           ...original,
-          view: {
-            ...view,
-            code: `import { EMPTY } from './texts.js'\n${code}`,
-            helpers: { 'texts.ts': "export const EMPTY = 'No file.'\n" },
-          },
+          view: { ...view, code: `import { EMPTY } from './texts.js'\n${code}`, helpers: { 'texts.ts': texts } },
         }),
       )
       const r = await workbenchRig()
 
       derived(await derive(r, { from: 'File', label: 'My file' }, tool))
-      expect(workbenchCode(r)['views/texts.ts']).toBe("export const EMPTY = 'No file.'\n")
+      expect(workbenchCode(r)['views/texts.ts']).toBe(texts)
+
+      const before = r.hub.record().length
+      derived(await derive(r, { from: 'File', label: 'Other file' }, tool))
+      expect(workbenchCode(r)['views/texts.ts']).toBe(texts)
+      const view2 = r.hub.record().slice(before)
+      expect(view2.map((input) => input.type)).toEqual(['store/add-component-type', 'code/set-files', 'code/set-files'])
+      expect(Object.keys((view2[2]?.payload as { files: object }).files)).not.toContain('views/texts.ts')
 
       const own = "export const EMPTY = 'Nothing.'\n"
       const edited = await within(
@@ -342,8 +346,60 @@ describe('deriveStageType copies a stage type of Wishem', () => {
         WAIT_MS,
       )
       expect(edited.ok).toBe(true)
-      derived(await derive(r, { from: 'File', label: 'Other file' }, tool))
+      const recorded = r.hub.record().length
+      expect(await derive(r, { from: 'File', label: 'Third file' }, tool)).toEqual({
+        ok: false,
+        text: 'The file views/texts.ts of the workbench has a different content, so the stage type was not made.',
+      })
+      expect(r.hub.record()).toHaveLength(recorded)
       expect(workbenchCode(r)['views/texts.ts']).toBe(own)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'copies a helper file of the script folder, skips a file with the same content, and refuses one with a different content',
+    async () => {
+      const original = await builtInFile()
+      const steps = 'export const PREFIX = "The picture "\n'
+      const code = original.script.code.replace('`The picture ${file}', '`${PREFIX}${file}')
+      const tool = deriveStageTypeWith(() =>
+        Promise.resolve({
+          ...original,
+          script: {
+            ...original.script,
+            code: `import { PREFIX } from './steps.ts'\n${code}`,
+            helpers: { 'steps.ts': steps },
+          },
+        }),
+      )
+      const r = await workbenchRig()
+
+      derived(await derive(r, { from: 'File', label: 'My file' }, tool))
+      expect(workbenchCode(r)['scripts/steps.ts']).toBe(steps)
+
+      const before = r.hub.record().length
+      derived(await derive(r, { from: 'File', label: 'Other file' }, tool))
+      const second = r.hub.record().slice(before)
+      const written = second.flatMap((input) => Object.keys((input.payload as { files?: object }).files ?? {}))
+      expect(written).not.toContain('scripts/steps.ts')
+      expect(written).toContain('scripts/OtherFile.ts')
+
+      const own = 'export const PREFIX = "Nothing "\n'
+      const edited = await within(
+        r.hub
+          .attach({ id: 'code-storage', kind: 'input' })
+          .submit(codeInputs('code').setFiles({ 'scripts/steps.ts': own })),
+        WAIT_MS,
+      )
+      expect(edited.ok).toBe(true)
+      const recorded = r.hub.record().length
+      expect(await derive(r, { from: 'File', label: 'Third file' }, tool)).toEqual({
+        ok: false,
+        text: 'The file scripts/steps.ts of the workbench has a different content, so the stage type was not made.',
+      })
+      expect(r.hub.record()).toHaveLength(recorded)
+      expect(workbenchCode(r)['scripts/steps.ts']).toBe(own)
     },
     TEST_TIMEOUT,
   )

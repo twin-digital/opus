@@ -17,7 +17,14 @@ import {
 import { createHub, InputRefusedError, type Input, type ModelSubsystem, type Port } from '@thrashplay/wishem-hub'
 import { SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { builtInDefinitions } from '../definitions.js'
-import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from '../ids.js'
+import {
+  ASSET_TYPE,
+  FILE_FIELDS,
+  FILE_TYPE,
+  GENERATE_TYPE as GENERATE_STAGE_TYPE,
+  PIPELINE_FIELDS,
+  PIPELINE_TYPE,
+} from '../ids.js'
 import { componentMark, propsMark } from '../mark.js'
 import { readPipeline, type PipelineState } from '../read.js'
 import { attachPipelines } from '../reconciler.js'
@@ -43,6 +50,10 @@ export const IMAGE_TYPE = uid('ct', 1)
 export const FLIP_TYPE = uid('ct', 2)
 export const GENERATE_TYPE = uid('ct', 3)
 export const PICK_TYPE = uid('ct', 4)
+/**
+ * A stage type that costs no money, with the reference setting `overlay`.
+ */
+export const OVERLAY_TYPE = uid('ct', 5)
 
 export const BYTES_FIELD = uid('fld', 1)
 export const WIDTH_FIELD = uid('fld', 2)
@@ -58,10 +69,15 @@ const imageDefinition: ComponentTypeDefinition = {
   ],
 }
 
-const stageDefinition = (id: Id, label: string, first: number): ComponentTypeDefinition => ({
+const stageDefinition = (
+  id: Id,
+  label: string,
+  first: number,
+  setting: { name: string; type: FieldType } = { name: 'axis', type: 'string' },
+): ComponentTypeDefinition => ({
   id,
   label,
-  fields: [...STANDARD_FIELDS, { name: 'axis', type: 'string' as FieldType }].map(({ name, type }, index) => ({
+  fields: [...STANDARD_FIELDS, setting].map(({ name, type }, index) => ({
     id: uid('fld', first + index),
     label: name,
     type,
@@ -73,6 +89,7 @@ export const workbenchDefinitions: readonly ComponentTypeDefinition[] = [
   stageDefinition(FLIP_TYPE, 'Flip', 100),
   stageDefinition(GENERATE_TYPE, 'Generate', 200),
   stageDefinition(PICK_TYPE, 'Pick', 300),
+  stageDefinition(OVERLAY_TYPE, 'Overlay', 400, { name: 'overlay', type: 'image-list' }),
 ]
 
 const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageType => {
@@ -99,6 +116,9 @@ export const stageTypes: readonly StageType[] = [
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, { cost: 0.02 }, true),
   stageType(PICK_TYPE, {}, true),
+  stageType(OVERLAY_TYPE, { references: ['overlay'] }),
+  stageType(GENERATE_STAGE_TYPE, { action: 'Generate', references: ['references'] }, true),
+  stageType(ASSET_TYPE, { references: ['asset'] }),
 ]
 
 const typeOf = (componentType: Id): StageType =>
@@ -190,22 +210,44 @@ export const fileAndResult = (name: string): Component[] => {
   ]
 }
 
+/**
+ * The IDs of a second pipeline, of the asset `hero`.
+ */
+export const heroIds = {
+  asset: uid('a', 2),
+  target: uid('c', 11),
+  entity: uid('e', 2),
+  first: uid('c', 12),
+  second: uid('c', 13),
+  result: uid('c', 19),
+}
+
 export interface Ship {
   readonly stages: Component[]
   readonly bytes?: string
   readonly width?: number
   readonly height?: number
+  /**
+   * The pipeline of `hero`, before that of `ship`.
+   */
+  readonly hero?: { readonly stages: Component[]; readonly bytes?: string }
 }
 
-const shipModels = ({ stages, ...values }: Ship) => ({
+const shipModels = ({ stages, hero, ...values }: Ship) => ({
   product: {
     definitions: [imageDefinition],
     entities: [],
-    assets: [imageAsset(shipIds.asset, shipIds.target, values)],
+    assets: [
+      ...(hero === undefined ? [] : [imageAsset(heroIds.asset, heroIds.target, { bytes: hero.bytes })]),
+      imageAsset(shipIds.asset, shipIds.target, values),
+    ],
   } satisfies Model,
   workbench: {
     definitions: [...workbenchDefinitions],
-    entities: [{ id: shipIds.entity, enabled: true, components: stages }],
+    entities: [
+      ...(hero === undefined ? [] : [{ id: heroIds.entity, enabled: true, components: hero.stages }]),
+      { id: shipIds.entity, enabled: true, components: stages },
+    ],
     assets: [],
   } satisfies Model,
 })
@@ -306,7 +348,20 @@ const createFakeTasks = (
   },
 })
 
+/**
+ * The handler of a run of the fake runner: it gets the mark of the task, and gives the result.
+ */
+export type Execute = (task: {
+  component: Id
+  props: Record<string, PropValue>
+  values: Record<string, PropValue>
+}) => Promise<Record<string, unknown>>
+
 export interface TestHubOptions {
+  /**
+   * The component types whose runs call a handler, in place of the fixed answer.
+   */
+  readonly execute?: Readonly<Record<Id, Execute>>
   readonly ship?: Ship
   /**
    * The component types that the hub refuses to run.
@@ -336,6 +391,7 @@ export const createTestHub = ({
   isPerson,
   replaced = [],
   assetFiles = true,
+  execute = {},
 }: TestHubOptions = {}) => {
   const ownTypes = stageTypes.map(
     (type) => replaced.find(({ componentType }) => componentType === type.componentType) ?? type,
@@ -347,7 +403,12 @@ export const createTestHub = ({
       createStore({ model: models.workbench }),
       createStore({ id: 'product', model: models.product }),
       ...(assetFiles ?
-        [createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths: { [shipIds.asset]: ['assets/ship.png'] } })]
+        [
+          createAssetFilesPart({
+            id: PRODUCT_ASSET_FILES_ID,
+            paths: { [shipIds.asset]: ['assets/ship.png'], [heroIds.asset]: ['assets/hero.png'] },
+          }),
+        ]
       : []),
       fakeUpdate,
       createFakeTasks(ownTypes, refusedTypes, isPerson),
@@ -400,6 +461,9 @@ export const createTestHub = ({
     let asset: { bytes: string; width?: number; height?: number } | undefined
     if (target.type === FILE_TYPE) {
       output = typeof entry.props.file === 'string' ? [item(entry.props.file)] : []
+    } else if (target.type === ASSET_TYPE) {
+      const followed = (entry.props.asset ?? []) as readonly ImageItem[]
+      output = followed.slice(0, 1).map(({ image }) => item(image))
     } else if (target.type === GENERATE_TYPE) {
       output = [item(picture('generated'))]
       writes.runs = output
@@ -438,13 +502,43 @@ export const createTestHub = ({
     send(TEST_RESULT, { component: id })
   }
 
+  const executions: Promise<void>[] = []
+
+  const answerWith = async (id: Id, handler: Execute) => {
+    const type = loaded.find(({ componentType }) => componentType === component(id).type) as StageType
+    const entry = (runnerReader.read()[TASKS_ID] as Tasks)[id]
+    let result: Record<string, unknown>
+    try {
+      result = await handler({ component: id, props: { ...entry.props }, values: { ...entry.event.values } })
+    } catch (error) {
+      send(TEST_RESULT, { component: id, error: (error as Error).message })
+      return
+    }
+    const held = (runnerReader.read()[TASKS_ID] as Tasks)[id]
+    // A run that was interrupted gives no result.
+    if (held.status !== 'working' || held.seq !== entry.seq) {
+      return
+    }
+    send('store/write-fields', {
+      writes: Object.entries(result).map(([name, value]) =>
+        value === undefined ?
+          { type: 'clear-field', payload: { component: id, field: type.props[name] } }
+        : { type: 'set-field', payload: { component: id, field: type.props[name], value } },
+      ),
+    })
+    send(TEST_RESULT, { component: id })
+  }
+
   runnerReader.subscribe((event) => {
     if (event.type === 'applied' && event.input.type === UPDATE_RELOAD) {
       loaded = types
     }
     if (event.type === 'applied' && event.input.type === SEND_INPUT) {
       const id = (event.input.payload as { component: Id }).component
-      if (!holding.has(component(id).type)) {
+      const { type } = component(id)
+      if (Object.hasOwn(execute, type)) {
+        executions.push(answerWith(id, execute[type]))
+      } else if (!holding.has(type)) {
         answer(id)
       }
     }
@@ -497,6 +591,18 @@ export const createTestHub = ({
   const idle = () => (attached as ReturnType<typeof attachPipelines>).idle()
 
   /**
+   * Waits for each handler of `execute`, also one that a result of another one starts.
+   */
+  const settled = async () => {
+    let count = -1
+    while (count !== executions.length) {
+      count = executions.length
+      await Promise.all(executions)
+      await idle()
+    }
+  }
+
+  /**
    * Stops the reconciler, and attaches a new one with an empty memory, as a restart of the workbench does.
    */
   const restart = async () => {
@@ -528,6 +634,7 @@ export const createTestHub = ({
     attach,
     idle,
     restart,
+    settled,
     logs,
     copies,
     copyFailure,

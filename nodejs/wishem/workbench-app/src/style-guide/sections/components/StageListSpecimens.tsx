@@ -72,6 +72,7 @@ export const stageView = (name: string, values: Partial<StageView> = {}): StageV
   cost: false,
   enabled: true,
   settings: [],
+  references: [],
   output: [pictureOf(name, 1)],
   ...values,
 })
@@ -86,6 +87,7 @@ export const pipelineOf = (stages: readonly StageView[], result: Partial<RunView
   settled: true,
   stages,
   problems: [],
+  cost: 0,
 })
 
 const file = stageView('File', { type: FILE_TYPE, typeLabel: 'File', builtIn: true })

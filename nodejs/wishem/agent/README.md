@@ -316,13 +316,11 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has thirteen topics:
+The guide has twelve topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
-| `generators`            | The pattern of a generator, and a complete image generator.               |
-| `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
 | `image-pipeline`        | The pipeline of an image asset, its terms, its tools, and its rules.      |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
@@ -661,16 +659,19 @@ The tools of the image pipeline read and change the pipeline of an image asset o
 | `stopStage`     | `asset`, `stage?`                                  | `seq`                                |
 | `selectOutput`  | `asset`, `stage`, `pictures`                       | `seq`                                |
 | `keepOutput`    | `asset`, `stage`                                   | `seq`                                |
+| `setReferences` | `asset`, `stage`, `setting?`, `references`         | `seq`                                |
 
 The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset. With `asset` and `wait`, `readPipeline` gives the pipeline when it is settled, or after `timeout` seconds (1 to 900, default 60). It also waits for the pipeline of an image asset that has none yet.
 
-`stage` is the name or the component ID of a stage. `runStage` and `stopStage` with no `stage` act on the pipeline component, which gives the result. `addStage` takes the label or the ID of a stage type that is offered. `pick` of `setResult` is the label or the hash of a picture of the input of the pipeline component, and `null` clears a value. `keepOutput` makes a stage that is out of date current with no run.
+`stage` is the name or the component ID of a stage. `runStage` and `stopStage` with no `stage` act on the pipeline component, which gives the result. `addStage` takes the label or the ID of a stage type that is offered. `pick` of `setResult` is the label or the hash of a picture of the input of the pipeline component, and `null` clears a value. `keepOutput` makes a stage that is out of date current with no run. `setReferences` replaces the references of a stage. Each reference is `{ name, asset }`, `{ name, asset, stage }`, `{ name, picture }`, or `{ name, keep }`. `keep` is the name of a reference of the setting, which stays as it is with the name `name`.
+
+`readPipeline` gives `cost` of each pipeline, `spent` and `references` of each stage, and with no `asset` the `total` of the project.
 
 A problem of a plan is an error result that starts with the name of the argument, for example `position: The position is not from 0 to 1.`. The tool then sends no input.
 
 Before the inputs of a plan, a tool copies each picture of the plan into the workbench byte storage with `read` and `put` of the `ByteWriter`. The picture can be in the product byte storage or in the workbench byte storage.
 
-Before each run of a stage that costs money, `runStage` sends a run request (`agent/ask`) and waits for the answer of the designer. `file` is the first path of the asset, or the asset ID. After `allow`, the tool sends the event `run`. After `deny`, `expired`, or a stop, it sends no input and gives the error `The designer did not approve the run.` A call that ends while the request waits (`callLimitMs`) gives the pending result `{ ok: false, pending: true, stage: "waiting", seq }`. It is not an error. A call with the same `asset` and `stage` joins the open request.
+Before each run of a stage that costs money, `runStage` sends a run request (`agent/ask`) and waits for the answer of the designer. `file` is the first path of the asset, or the asset ID. `price` is the estimate of `generatePrice` for a `Generate` stage, or `unknown` for a size with no price. For each other stage type it is `cost` of the sidecar, or null. After `allow`, the tool sends the event `run`. After `deny`, `expired`, or a stop, it sends no input and gives the error `The designer did not approve the run.` A call that ends while the request waits (`callLimitMs`) gives the pending result `{ ok: false, pending: true, stage: "waiting", seq }`. It is not an error. A call with the same `asset` and `stage` joins the open request.
 
 With `wait` (the default), `runStage` ends when the pipeline is settled, when a task of the pipeline fails, or at the time limit of the task and 30 seconds.
 

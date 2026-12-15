@@ -366,7 +366,8 @@ describe('the start of the workbench with the image pipeline', () => {
       expect(adopted.stages.map((stage) => stage.typeLabel)).toEqual(['File'])
       expect(adopted.active).toBe(given)
       const listed = (structured(11) as { assets: Listed[] }).assets
-      expect(results[10]?.text.split('\n')).toHaveLength(3)
+      // One line for each image asset, and the line of the total.
+      expect(results[10]?.text.split('\n')).toHaveLength(4)
       expect(listed).toHaveLength(3)
       expect(listed[2]).toMatchObject({ asset: third, stages: 1 })
       // The storage writes the files after the hub holds the asset, and the build of step 9 reads the files.

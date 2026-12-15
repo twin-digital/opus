@@ -29,6 +29,7 @@ export interface ImageTabPanelProps {
    */
   renderView: (component: Id) => ReactNode | undefined
   renderSetting: (component: Id, field: Id) => ReactNode
+  viewFields: (component: Id) => readonly Id[]
 }
 
 /**
@@ -76,6 +77,7 @@ export const ImageTabPanel = ({
   bytesUrl,
   renderView,
   renderSetting,
+  viewFields,
 }: ImageTabPanelProps) => {
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const narrow = useNarrow(root)
@@ -115,7 +117,13 @@ export const ImageTabPanel = ({
           {/* `translate` makes the box the containing block of `fixed` and `absolute` elements of a view. */}
           <div className='relative min-h-full [translate:0]'>
             {stage ?
-              <StagePanel {...props} stage={stage} renderView={renderView} renderSetting={renderSetting} />
+              <StagePanel
+                {...props}
+                stage={stage}
+                renderView={renderView}
+                renderSetting={renderSetting}
+                viewFields={viewFields}
+              />
             : <ResultPanel key={pipeline.asset} {...props} />}
           </div>
         </div>

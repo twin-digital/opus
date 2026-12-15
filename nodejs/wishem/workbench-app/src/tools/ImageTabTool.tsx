@@ -121,8 +121,12 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
 
   const components = workbench?.entities.flatMap((entity) => entity.components) ?? []
 
+  const typeOf = (component: Id) => components.find(({ id }) => id === component)?.type
+
+  const viewFields = (component: Id) => Object.values(guarded.get(typeOf(component) ?? '')?.props ?? {})
+
   const renderView = (component: Id) => {
-    const type = components.find(({ id }) => id === component)?.type
+    const type = typeOf(component)
     const known = type !== undefined && workbench?.definitions.some(({ id }) => id === type) === true
     return known && guarded.has(type) && pipeline ?
         <StageView
@@ -200,6 +204,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
           bytesUrl={bytesUrl}
           entry={entry}
           uses={assetUses(product).get(asset) ?? 0}
+          cost={pipeline?.cost}
         />
         <ImageTabPanel
           pipeline={pipeline}
@@ -212,6 +217,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
           bytesUrl={bytesUrl}
           renderView={renderView}
           renderSetting={renderSetting}
+          viewFields={viewFields}
         />
       </div>
     </div>

@@ -205,12 +205,6 @@ describe('the system prompt', () => {
     }
   })
 
-  it('tells the agent to read the topic generators before it builds a generator', async () => {
-    const prompt = await readSystemPrompt()
-    expect(prompt).toContain('Read the topic `generators` before you build a generator.')
-    expect(prompt).toContain('A generator is a component of the workbench')
-  })
-
   it('tells the agent to write a workbench view with the toolkit', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('@thrashplay/wishem-ui')
@@ -253,13 +247,10 @@ describe('the system prompt', () => {
     )
   })
 
-  it('tells the agent to read the topic image-filters after the line of the topic tasks', async () => {
-    const lines = (await readSystemPrompt()).split('\n')
-    const tasks = lines.findIndex((line) => line.startsWith('- Read the topic `tasks` before you write a task.'))
-    expect(tasks).toBeGreaterThan(-1)
-    expect(lines[tasks + 1]).toBe(
-      '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
-    )
+  it('names no topic generators and no topic image-filters in a rule', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).not.toContain('generators')
+    expect(prompt).not.toContain('image-filters')
   })
 
   it('says that a step of an image asset is a stage type, and not a chain of targets', async () => {
@@ -270,7 +261,6 @@ describe('the system prompt', () => {
     expect(rule).toContain('`stage-types`')
     expect(rule).toContain('`addStageType`')
     expect(rule).toContain('Do not build a chain of targets for an image asset')
-    expect(rule).toContain('do not use the topics `generators` and `image-filters` for an image asset')
   })
 
   it('gives the rules of the package tools', async () => {

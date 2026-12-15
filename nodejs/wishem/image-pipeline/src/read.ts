@@ -13,9 +13,11 @@ import {
   type Model,
 } from '@thrashplay/wishem-core'
 import type { PropValue, StagePicture } from '@thrashplay/wishem-scripts'
+import { pipelineCost } from './cost.js'
 import { IMAGE_REQUIRES } from './definitions.js'
 import { PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { componentMark, propsMark } from './mark.js'
+import { followsOf, loopIn, referenceSettingsOf, type GraphNode, type ReferenceGraph } from './references.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
 export interface PipelineState {
@@ -71,6 +73,10 @@ export interface StageView extends RunView {
   readonly price?: number
   readonly enabled: boolean
   readonly settings: readonly { field: Id; name: string; type: FieldType; value: FieldValue | undefined }[]
+  /**
+   * The items of each reference setting.
+   */
+  readonly references: readonly { setting: string; items: readonly StagePicture[] }[]
 }
 
 export interface PipelineView {
@@ -100,6 +106,10 @@ export interface PipelineView {
    */
   readonly stages: readonly StageView[]
   readonly problems: readonly string[]
+  /**
+   * What the stages spent, in US dollars.
+   */
+  readonly cost: number
 }
 
 /**
@@ -236,6 +246,10 @@ const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): 
     ...(type.stage.cost === undefined ? {} : { price: type.stage.cost }),
     enabled: component.enabled,
     settings: settingsOf(stage),
+    references: referenceSettingsOf(component, type).map(({ setting, items }) => ({
+      setting,
+      items: picturesOf(items, ''),
+    })),
   }
 }
 
@@ -360,6 +374,69 @@ const listedStages = (state: PipelineState, entity: Entity, own: Component) => {
 }
 
 /**
+ * The text of a loop of references, from the asset of the reference back to it.
+ */
+export const loopProblem = (files: AssetFilesPart, loop: readonly Id[]): string => {
+  const names = loop.map((asset) => fileOfAsset(files, asset))
+  return `The reference to ${names[1]} makes a loop: ${names.join(' → ')}.`
+}
+
+/**
+ * The components of the pipelines of the image assets of the product, with their dependencies.
+ */
+export const referenceGraph = (state: PipelineState): ReferenceGraph => {
+  const graph = new Map<Id, GraphNode>()
+  for (const { id: asset } of state.product.assets) {
+    const pipeline = pipelineOf(state.product, state.workbench, asset)
+    if (pipeline === undefined || stageOf(state, pipeline.component) === undefined) {
+      continue
+    }
+    let before: Id | undefined
+    for (const { component, type } of listedStages(state, pipeline.entity, pipeline.component).stages) {
+      const follows = referenceSettingsOf(component, type).flatMap(({ items }) =>
+        items.flatMap((item) => followsOf(item) ?? []),
+      )
+      graph.set(component.id, { asset, follows, ...(before === undefined ? {} : { before }) })
+      before = component.id
+    }
+    graph.set(pipeline.component.id, { asset, follows: [], ...(before === undefined ? {} : { before }) })
+  }
+  return graph
+}
+
+/**
+ * The loop that a reference of the component `from` to the component `to` would close, as the IDs of the assets of their
+ * pipelines, or no value.
+ */
+export const referenceLoop = (state: PipelineState, from: Id, to: Id): readonly Id[] | undefined =>
+  loopIn(referenceGraph(state), from, to)
+
+/**
+ * The problem of each reference of the stages: a followed component that is gone, or a loop.
+ */
+const referenceProblems = (state: PipelineState, stages: readonly Stage[]): readonly string[] => {
+  const followed = stages.flatMap(({ component, type }) =>
+    referenceSettingsOf(component, type).flatMap(({ items }) =>
+      items.flatMap((item) => {
+        const follows = followsOf(item)
+        return follows === undefined ? [] : [{ from: component.id, to: follows, name: textOf(item.notes.name) }]
+      }),
+    ),
+  )
+  if (followed.length === 0) {
+    return []
+  }
+  const graph = referenceGraph(state)
+  return followed.flatMap(({ from, to, name }) => {
+    if (!graph.has(to)) {
+      return [`The reference ${name} names an asset that is gone.`]
+    }
+    const loop = loopIn(graph, from, to)
+    return loop === undefined ? [] : [loopProblem(state.files, loop)]
+  })
+}
+
+/**
  * The pipeline of an image asset of the product, or no value. No value also when the type `Pipeline` is not loaded.
  */
 export const readPipeline = (state: PipelineState, asset: Id): PipelineView | undefined => {
@@ -404,6 +481,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
     }
   }
   check(last)
+  referenceProblems(state, listed.stages).forEach((problem) => problems.add(problem))
 
   return {
     asset,
@@ -420,6 +498,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
     settled,
     stages,
     problems: [...problems],
+    cost: pipelineCost({ stages }),
   }
 }
 

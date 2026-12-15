@@ -22,6 +22,7 @@ import {
   attachPipelines,
   builtInDefinitions,
   FILE_TYPE,
+  GENERATE_TYPE,
   PIPELINE_TYPE,
   readPipeline as readState,
   RECONCILER_SOURCE,
@@ -55,10 +56,12 @@ import {
   removeStage,
   runStage,
   selectOutput,
+  setReferences,
   setResult,
   setStage,
   stopStage,
 } from './pipeline.js'
+import { setReferencesSchema } from './schemas.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 const IMAGE = 'ct_aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
@@ -141,12 +144,13 @@ const WORKBENCH_DEFINITIONS = [
   generate.definition,
 ]
 
-const builtInType = async (name: 'File' | 'Pipeline', componentType: Id): Promise<StageType> => {
+const builtInType = async (name: 'File' | 'Generate' | 'Pipeline', componentType: Id): Promise<StageType> => {
   const file = `${name}.script.json`
   const sidecar = parseScriptSidecar(file, JSON.parse(await readFile(join(stagesFolder, file), 'utf8')))
   const stage = sidecar.stage as StageSidecar
   const code = codeHash(await readStageFiles(), name)
-  return { componentType, label: name, builtIn: true, stage, props: sidecar.props, cost: false, code, offered: true }
+  const cost = sidecar.secrets !== undefined
+  return { componentType, label: name, builtIn: true, stage, props: sidecar.props, cost, code, offered: true }
 }
 
 const STAGE_TYPES: readonly StageType[] = [
@@ -192,6 +196,8 @@ const STAGE_TYPES: readonly StageType[] = [
     code: 'fnv1a64-00000000000000c1',
     offered: true,
   },
+  // The stage type Generate of Wishem, after the one of the project with the same label.
+  await builtInType('Generate', GENERATE_TYPE),
 ]
 
 interface Entry {
@@ -427,7 +433,7 @@ const start = async (productDefinitions = PRODUCT_DEFINITIONS): Promise<Harness>
         const flipped = png.encode({ ...source, data: source.data.slice().reverse() })
         images.push(await putBoth(flipped))
       }
-    } else if (component.type === PAINT || component.type === GENERATE) {
+    } else if (component.type === PAINT || component.type === GENERATE || component.type === GENERATE_TYPE) {
       for (let count = 0; count < batch.paint; count += 1) {
         images.push(await putBoth(picture(2, 2, (runs += 1) + 100)))
       }
@@ -628,6 +634,8 @@ interface Stage {
   codeChanged: boolean
   status: string
   error?: string
+  spent: number
+  references: { setting: string; items: Picture[] }[]
   input: Picture[]
   settings: Record<string, unknown>
   output: Picture[]
@@ -714,10 +722,10 @@ describe('readPipeline', () => {
       const result = await readPipeline(h.context, {})
       const { assets } = values(result) as { assets: Record<string, unknown>[] }
       expect(assets).toEqual([
-        { asset: one.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true },
-        { asset: two.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true },
+        { asset: one.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true, cost: 0 },
+        { asset: two.asset, file: expect.stringContaining('assets/'), size: {}, stages: 1, settled: true, cost: 0 },
       ])
-      expect(result.ok && result.text?.split('\n')).toHaveLength(2)
+      expect(result.ok && result.text?.split('\n')).toHaveLength(3)
       expect(h.sent()).toEqual([])
     },
     TEST_TIMEOUT,
@@ -2149,6 +2157,319 @@ describe('the tools of a closed session', () => {
         text: 'The wish session is closed.',
       })
       expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+/**
+ * An image asset with a `Generate` stage of Wishem, which has the pictures `Generate 1.1` and `Generate 1.2`.
+ */
+const generated = async (h: Harness, seed: number) => {
+  const { asset } = await h.importImage(seed)
+  const component = await withStage(h, asset, GENERATE_TYPE)
+  await runByPerson(h, asset, component)
+  return { asset, component }
+}
+
+const referencesOf = async (h: Harness, asset: Id) =>
+  (await view(h, asset)).stages.find(({ name }) => name === 'Generate')?.references
+
+const fileOf = (h: Harness, asset: Id): string =>
+  (h.construct.hub.read()[PRODUCT_ASSET_FILES_ID] as AssetFilesPart)[asset][0]
+
+const write = (h: Harness, component: Id, name: string, value: FieldValue) =>
+  h.person.submit(storeInputs().setField({ component, field: STAGE_TYPES.at(-1)?.props[name] as Id, value }))
+
+describe('the tool setReferences', () => {
+  it(
+    'Two references: one store/write-fields of the wish, and readPipeline gives the two',
+    async () => {
+      const h = await start()
+      h.batch.paint = 2
+      const hero = await generated(h, 1)
+      const ship = await generated(h, 2)
+
+      const before = h.sent().length
+
+      const result = await setReferences(h.context, {
+        asset: ship.asset,
+        stage: 'Generate',
+        references: [
+          { name: 'hero', asset: hero.asset },
+          { name: 'first try', picture: 'Generate 1.2' },
+        ],
+      })
+
+      expect(values(result)).toEqual({ ok: true, seq: expect.any(Number) })
+      expect(
+        h
+          .sent()
+          .slice(before)
+          .map(({ type, source }) => [type, source]),
+      ).toEqual([['store/write-fields', WISH]])
+      const [setting] = (await referencesOf(h, ship.asset)) ?? []
+      expect(setting.setting).toBe('references')
+      expect(setting.items.map(({ notes, width }) => [notes, width])).toEqual([
+        [{ name: 'hero', follows: await pipelineIdOf(h, hero.asset) }, 2],
+        [{ name: 'first try', source: 'Generate 1.2' }, 2],
+      ])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'A loop: names references.0.asset and gives the loop, with no new input',
+    async () => {
+      const h = await start()
+      const hero = await generated(h, 1)
+      const ship = await generated(h, 2)
+      values(
+        await setReferences(h.context, {
+          asset: ship.asset,
+          stage: 'Generate',
+          references: [{ name: 'hero', asset: hero.asset }],
+        }),
+      )
+      await h.settled(ship.asset)
+      const before = h.sent().length
+
+      const result = await setReferences(h.context, {
+        asset: hero.asset,
+        stage: 'Generate',
+        references: [{ name: 'ship', asset: ship.asset }],
+      })
+
+      const [heroFile, shipFile] = [fileOf(h, hero.asset), fileOf(h, ship.asset)]
+      expect(errorOf(result)).toBe(
+        `references.0.asset: The reference to ${shipFile} makes a loop: ${heroFile} → ${shipFile} → ${heroFile}.`,
+      )
+      expect(h.sent()).toHaveLength(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps an item whose asset is gone with { name, keep }',
+    async () => {
+      const h = await start()
+      h.batch.paint = 2
+      const hero = await generated(h, 1)
+      const ship = await generated(h, 2)
+      const toShip = (references: Parameters<typeof setReferences>[1]['references']) => ({
+        asset: ship.asset,
+        stage: 'Generate',
+        references,
+      })
+      values(await setReferences(h.context, toShip([{ name: 'hero', asset: hero.asset }])))
+      const [{ items: held }] = (await referencesOf(h, ship.asset)) ?? []
+      expect((await h.person.submit(storeInputs('product').removeAsset(hero.asset))).ok).toBe(true)
+
+      const args = toShip([
+        { name: 'villain', keep: 'hero' },
+        { name: 'first try', picture: 'Generate 1.1' },
+      ])
+      expect(setReferencesSchema.parse(args)).toEqual(args)
+      values(await setReferences(h.context, args))
+
+      const [{ items }] = (await referencesOf(h, ship.asset)) ?? []
+      expect(items.map(({ image, notes }) => [image, notes])).toEqual([
+        [held[0].image, { ...(held[0].notes as object), name: 'villain' }],
+        [expect.any(String), { name: 'first try', source: 'Generate 1.1' }],
+      ])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names the argument of each problem, and sends no input',
+    async () => {
+      const h = await start()
+      const { asset } = await generated(h, 1)
+      const before = h.sent().length
+      const refused = async (args: Partial<Parameters<typeof setReferences>[1]>) =>
+        errorOf(await setReferences(h.context, { asset, stage: 'Generate', references: [], ...args }))
+
+      expect(
+        await refused({
+          references: [
+            { name: 'a', picture: 'Generate 1.1' },
+            { name: 'a', picture: 'Generate 1.1' },
+          ],
+        }),
+      ).toBe('references.1.name: The name "a" is used two times.')
+      expect(await refused({ references: [{ name: '', picture: 'Generate 1.1' }] })).toBe(
+        'references.0.name: The name of a reference has 1 to 32 characters.',
+      )
+      expect(await refused({ references: [{ name: 'a', picture: 'Generate 9.9' }] })).toBe(
+        'references.0.picture: No stage of the pipeline has the picture "Generate 9.9".',
+      )
+      expect(await refused({ references: [{ name: 'a' }] })).toBe(
+        'references.0: The reference "a" needs one of an asset, a picture, or keep.',
+      )
+      expect(
+        await refused({
+          references: [
+            { name: 'a', picture: 'Generate 1.1' },
+            { name: 'x', keep: 'x' },
+          ],
+        }),
+      ).toBe('references.1.keep: The setting has no reference "x".')
+      expect(await refused({ references: [{ name: 'a', asset }] })).toBe(
+        'references.0.asset: An asset cannot refer to its own result. Use a picture of this asset.',
+      )
+      expect(await refused({ stage: 'Paint' })).toBe('stage: The pipeline has no stage "Paint".')
+      expect(await refused({ stage: 'File' })).toBe('stage: The stage type File has no reference setting.')
+      expect(await refused({ setting: 'prompt' })).toBe(
+        'setting: The stage type Generate has no reference setting "prompt".',
+      )
+      expect(h.sent()).toHaveLength(before)
+      values(
+        await setReferences(h.context, {
+          asset,
+          stage: 'Generate',
+          references: [{ name: 'a', picture: 'Generate 1.1' }],
+        }),
+      )
+      expect(
+        await refused({
+          references: [
+            { name: 'b', keep: 'a' },
+            { name: 'c', keep: 'a' },
+          ],
+        }),
+      ).toBe('references.1.keep: The reference "a" is kept two times.')
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('the question of runStage gives the price of a Generate stage', () => {
+  /**
+   * A call of `runStage` for a `Generate` stage with the settings, held at its question.
+   */
+  const asking = async (settings: Record<string, FieldValue>, extra: { values?: Record<string, string> } = {}) => {
+    const h = await start()
+    expect((await h.person.submit(agentInputs.wish({ wish: WISH, text: 'generate a ship' }))).ok).toBe(true)
+    const { asset, component } = await generated(h, 1)
+    for (const [name, value] of Object.entries(settings)) {
+      expect((await write(h, component, name, value)).ok).toBe(true)
+    }
+    const call = runStage(h.context, { asset, stage: 'Generate', ...extra })
+    const reader = h.construct.hub.attach({ id: 'asked', kind: 'output' })
+    const request = await waitFor(
+      reader,
+      () =>
+        (reader.read()[AGENT_ID] as AgentPart).wishes
+          .find((entry) => entry.wish === WISH)
+          ?.requests?.find(({ status }) => status === 'waiting'),
+      WAIT,
+    )
+    const answer = async (value: ApproveAnswer) => {
+      const outcome = await h.person.submit(agentInputs.approve({ wish: WISH, seq: request.seq, answer: value }))
+      expect(outcome.ok).toBe(true)
+    }
+    const sends = () => h.sent().filter(({ type }) => type === SEND_INPUT)
+    return { h, asset, component, call, request, answer, sends }
+  }
+
+  it(
+    'An approved run: asks with the estimate, sends the run, and gives the pipeline',
+    async () => {
+      const { call, request, answer, sends, component } = await asking({ count: 4 })
+      expect(request).toMatchObject({ kind: 'run', stage: 'Generate', price: 0.03 })
+      await answer('allow')
+
+      const result = values(await within(call, WAIT))
+
+      expect(sends().map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+      expect(stage(result.pipeline as View, 'Generate').status).toBe('idle')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['a refine', { count: 4 }, { values: { refine: 'Generate 1.1', instructions: 'longer' } }, 0.32],
+    ['a size with no row in the price table', { width: 96, height: 96 }, {}, 'unknown'],
+    ['one small picture, at least one cent', {}, {}, 0.01],
+  ])(
+    'asks with the price of %s',
+    async (_, settings, extra, price) => {
+      const { call, request, answer } = await asking(settings, extra)
+
+      expect(request).toMatchObject({ price })
+
+      await answer('deny')
+      await within(call, WAIT)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'A refused run: gives the error result, and sends no run',
+    async () => {
+      const { call, answer, sends } = await asking({})
+      await answer('deny')
+
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: NOT_APPROVED })
+      expect(sends()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('readPipeline gives the costs and the references', () => {
+  it(
+    'gives cost, spent of each stage, the references, and the price of each picture',
+    async () => {
+      const h = await start()
+      const { asset, component } = await generated(h, 1)
+      const [picture] = stage(await view(h, asset), 'Generate').runs
+      const notes = { run: 1, number: 1, price: 0.08 }
+      expect((await write(h, component, 'runs', [{ image: picture.image, notes }])).ok).toBe(true)
+      expect((await write(h, component, 'spent', 0.4)).ok).toBe(true)
+      values(
+        await setReferences(h.context, {
+          asset,
+          stage: 'Generate',
+          references: [{ name: 'try', picture: picture.image }],
+        }),
+      )
+
+      const read = (await view(h, asset)) as View & { cost: number }
+
+      expect(read.cost).toBe(0.4)
+      expect(read.stages.map(({ name, spent }) => [name, spent])).toEqual([
+        ['File', 0],
+        ['Generate', 0.4],
+      ])
+      expect(stage(read, 'Generate').runs.map((item) => item.notes)).toEqual([notes])
+      expect(stage(read, 'Generate').references).toMatchObject([
+        { setting: 'references', items: [{ notes: { name: 'try', source: 'Generate 1.1' } }] },
+      ])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'The total: gives the cost of each line and the total of the project',
+    async () => {
+      const h = await start()
+      const one = await generated(h, 1)
+      const two = await generated(h, 2)
+      expect((await write(h, one.component, 'spent', 0.4)).ok).toBe(true)
+      expect((await write(h, two.component, 'spent', 1.52)).ok).toBe(true)
+
+      const result = await readPipeline(h.context, {})
+
+      const { assets, total } = values(result) as { assets: { cost: number }[]; total: number }
+      expect(assets.map(({ cost }) => cost)).toEqual([0.4, 1.52])
+      expect(total).toBeCloseTo(1.92, 10)
+      expect(result.ok && result.text?.split('\n').map((line) => line.replace(/^a_.* cost: /, 'cost: '))).toEqual([
+        'cost: $0.40',
+        'cost: $1.52',
+        'Total cost: $1.92',
+      ])
     },
     TEST_TIMEOUT,
   )

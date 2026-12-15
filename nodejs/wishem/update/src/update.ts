@@ -340,8 +340,8 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       if (current === undefined) {
         continue
       }
-      const timeLimit = taskOptions(handler)?.timeLimit
-      if (timeLimit !== undefined) {
+      const settings = taskOptions(handler)
+      if (settings !== undefined) {
         const gated =
           options.isPerson !== undefined &&
           (script.secrets?.length ?? 0) > 0 &&
@@ -359,7 +359,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             props: { ...lookups.component(event.component)?.props },
             version: view.version,
             digest: view.digest,
-            timeLimit,
+            ...settings,
             seq: input.seq,
             path: [...(chain?.path ?? []), event.component],
             ...(script.secrets === undefined || script.secrets.length === 0 ? {} : { secrets: [...script.secrets] }),

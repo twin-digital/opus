@@ -195,6 +195,12 @@ describe('PackageApproval of a run request', () => {
     expect(view.container.querySelector('dl')).toBeNull()
   })
 
+  it('says that the price is not known', () => {
+    draw({ price: 'unknown' })
+
+    expect(lines()).toEqual(['This stage costs money. The price is not known.'])
+  })
+
   it('shows no price sentence for a price of null', () => {
     draw({ price: null })
     expect(lines()).toEqual(['This stage costs money.'])

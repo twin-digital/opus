@@ -45,6 +45,16 @@ describe('ImageTabHead', () => {
     expect(text()).toContain('none · none · 0 uses')
   })
 
+  it('shows the cost of a pipeline with a cost above zero', () => {
+    draw({ cost: 0.4 })
+    expect(text()).toContain('Cost $0.40')
+  })
+
+  it.each([0, undefined])('shows no Cost with the cost %s', (cost) => {
+    draw({ cost })
+    expect(text()).not.toContain('Cost')
+  })
+
   it('lets the keyboard scroll the enlarged view', () => {
     draw({ initialEnlarged: true })
     const enlarged = screen.container.querySelector<HTMLElement>('[data-enlarged]')

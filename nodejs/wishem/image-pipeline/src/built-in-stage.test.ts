@@ -26,12 +26,25 @@ describe('readBuiltInStage', () => {
       script: {
         code: await text('File.ts'),
         sidecar: { componentType: FILE_TYPE, props: { ...FILE_FIELDS }, stage: {} },
+        helpers: {},
       },
       view: {
         code: await text('views/File.tsx'),
         sidecar: { kind: 'react', componentType: FILE_TYPE, props: { file: FILE_FIELDS.file } },
         helpers: {},
       },
+    })
+  })
+
+  it('gives the helper generate-price.ts of the view of Generate', async () => {
+    expect((await readBuiltInStage('Generate'))?.view?.helpers).toEqual({
+      'generate-price.ts': await text('views/generate-price.ts'),
+    })
+  })
+
+  it('gives the helper generate-requests.ts of the script of Generate', async () => {
+    expect((await readBuiltInStage('Generate'))?.script.helpers).toEqual({
+      'generate-requests.ts': await text('generate-requests.ts'),
     })
   })
 
@@ -79,22 +92,62 @@ describe('readStageFrom', () => {
       script: {
         code: 'export default {}\n',
         sidecar: { componentType: 'ct_note', props: { name: 'fld_1' }, secrets: ['key'], stage: {} },
+        helpers: {},
       },
     })
   })
 
-  it('gives the helper files of the view folder, and not the other views', async () => {
+  it('gives the helper files that the script imports, also through a helper, and not the other files', async () => {
     const folder = await folderWith({
       ...script,
-      'views/Note.tsx': 'export default () => null\n',
+      'Note.ts': [
+        "import { A } from './steps.js'",
+        "import type { T } from './types.ts'",
+        "import { B } from '@thrashplay/wishem-scripts'",
+        "import { O } from './Other.ts'",
+        'export default {}',
+        '',
+      ].join('\n'),
+      'steps.ts': "import { D } from './deep.ts'\nexport const A = D\n",
+      'deep.ts': 'export const D = 1\n',
+      'types.ts': 'export type T = 1\n',
+      'unused.ts': 'export const U = 1\n',
+      'Other.ts': 'export const O = 1\n',
+      'Other.script.json': JSON.stringify({ componentType: 'ct_other', props: {}, stage: {} }),
+    })
+
+    expect((await readStageFrom(folder, [definition], 'Note'))?.script.helpers).toEqual({
+      'steps.ts': "import { D } from './deep.ts'\nexport const A = D\n",
+      'deep.ts': 'export const D = 1\n',
+      'types.ts': 'export type T = 1\n',
+    })
+  })
+
+  it('gives the helper files that the view imports, and not the other files', async () => {
+    const folder = await folderWith({
+      ...script,
+      'views/Note.tsx': [
+        "import type { T } from './types.ts'",
+        "import { A } from './shared.js'",
+        "export { B } from './bare'",
+        "import Other from './Other.tsx'",
+        "import { C } from 'unused'",
+        'export default () => null',
+        '',
+      ].join('\n'),
       'views/Note.view.json': '{ "kind": "react", "componentType": "ct_note" }',
+      'views/types.ts': 'export type T = 1\n',
       'views/shared.ts': 'export const A = 1\n',
+      'views/bare.tsx': 'export const B = 1\n',
+      'views/unused.ts': 'export const C = 1\n',
       'views/Other.tsx': 'export default () => null\n',
       'views/Other.view.json': '{ "kind": "react", "componentType": "ct_other" }',
     })
 
     expect((await readStageFrom(folder, [definition], 'Note'))?.view?.helpers).toEqual({
+      'bare.tsx': 'export const B = 1\n',
       'shared.ts': 'export const A = 1\n',
+      'types.ts': 'export type T = 1\n',
     })
   })
 })

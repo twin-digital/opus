@@ -23,15 +23,84 @@ The designer opens an image asset with `Edit image` (or a double click) and gets
 ## The types of Wishem
 
 - The stage type `File`: its output is the picture of its setting `file`. It does not use its input.
+- The stage type `Asset`: its output is the picture of the image asset that its setting `asset` follows, or no picture. It does not cost money and does not use its input.
+- The stage type `Generate`: it asks PixelLab for pictures. See "The stage Generate".
 - The type `Pipeline`, the type of the pipeline component: it gives the picture of its setting `pick`, or the first picture of its input. With no input, it gives the blank picture, which is magenta when `blank` has no value. It crops or pads the picture to the size. It scales no picture.
 
 No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
 
 When a wish needs a step, a filter, or a stage that the list of `Add step` does not have, make a stage type in the project. See the topic `stage-types`.
 
+## The stage Generate
+
+`Generate` makes pictures from a prompt, with reference pictures, and refines a result with new instructions. It costs money: its script has the secret `pixellab`. The designer adds the key in `Settings`. With no key, the panel shows the callout and the run button is disabled. The topic `pixellab` gives the requests of the service.
+
+The settings of `Generate`:
+
+| Setting       | Meaning                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `prompt`      | The description of the picture. A run that is not a refine fails with `The prompt is empty.` without it. |
+| `width`       | The width in pixels. With no value, 64.                                                                  |
+| `height`      | The height in pixels. With no value, 64.                                                                 |
+| `count`       | The number of pictures, from 1 to 8. With no value, 1.                                                   |
+| `references`  | The reference pictures, at most 4. Use `setReferences` to change them.                                   |
+| `transparent` | `true` gives a transparent background. With no value, `true`.                                            |
+| `service`     | The address of the service. With no value, the PixelLab service.                                         |
+
+A run with no reference uses `create-image-pixen`. A run with one reference or more uses `generate-image-v2`, and each reference holds its picture, its size, and its name. A run that fails after at least one picture ends with the pictures that it has and the `problem` of the stage.
+
+`runStage` gives the values of a run in `values`:
+
+- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
+- `instructions`: the text of a refine. It is the description of the edit.
+- `add`: `true` adds the new pictures to the output of the stage. With no `add`, the new pictures replace it.
+
+```json
+[
+  {
+    "tool": "runStage",
+    "arguments": {
+      "asset": "<asset ID>",
+      "stage": "Generate",
+      "values": { "refine": "Generate 1.2", "instructions": "make the wings longer" }
+    }
+  }
+]
+```
+
+Each new picture has the notes `prompt`, `references`, `from`, and `price`. `readPipeline` gives them with each picture, and it gives `spent` (the dollars of the stage) and `cost` (the dollars of the pipeline, the sum of `spent` of its stages). A price is the `usage.usd` of an answer, divided by the pictures that the run keeps from it. A run keeps at most `count` pictures. An answer with no price in dollars gives no `price`.
+
+`runStage` of a stage that costs money asks the designer, and the question gives the price. The designer can refuse, and then the run does not start and the result is an error. Each run asks. This includes a second run of the same stage.
+
+## References
+
+A reference setting is a setting of the type `image-list` that the stage type names as a reference setting. `Generate` has `references`, and `Asset` has `asset`. `setReferences` writes the whole list of one reference setting. Do not use `setStage` for it. Each item has a `name` (from 1 to 32 characters, one time in the list) and one of three forms:
+
+- `asset`: the item follows the result of the pipeline of that image asset, so the picture changes when that result changes. With `stage`, it follows that stage of the pipeline.
+- `picture`: the label or the hash of a picture of this pipeline, which stays fixed.
+- `keep`: the name of an item of the list now. The item stays as it is. Use it for each item that you do not change, also for an item whose asset is gone.
+
+```json
+[
+  {
+    "tool": "setReferences",
+    "arguments": {
+      "asset": "<asset ID>",
+      "stage": "Generate",
+      "references": [
+        { "name": "hero", "asset": "<ID of the asset hero>" },
+        { "name": "first try", "picture": "Generate 1.2" }
+      ]
+    }
+  }
+]
+```
+
+`setReferences` refuses a reference that closes a loop of assets, and it refuses a name that is not unique. A change of a reference makes the stage out of date, and it makes each stage that follows it run again.
+
 ## When a stage runs
 
-A stage, or the pipeline component, that is out of date and does not cost money runs by itself. A stage that costs money runs only when `runStage` or the designer starts it. `runStage` asks the designer before a run that costs money. A run that failed or that a person stopped waits for a change of its sources, or for `runStage`.
+A stage, or the pipeline component, that is out of date and does not cost money runs by itself. A stage that costs money runs only when `runStage` or the designer starts it. `runStage` asks the designer before a run that costs money. The question gives the price. A run that failed or that a person stopped waits for a change of its sources, or for `runStage`.
 
 ## Change a picture only through the pipeline
 

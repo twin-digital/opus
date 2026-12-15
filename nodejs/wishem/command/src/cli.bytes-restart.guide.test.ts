@@ -60,7 +60,7 @@ describe('the test guide: the command starts again with the bytes of an asset fi
     expect(first.run.output().split('\n').slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${clone}`,
-      'wishem: 3 component types, 1 entity',
+      'wishem: 5 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${first.address}`,
     ])
@@ -77,7 +77,7 @@ describe('the test guide: the command starts again with the bytes of an asset fi
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       changed,
-      'wishem: 3 component types, 1 entity',
+      'wishem: 5 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])

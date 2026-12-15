@@ -17,6 +17,10 @@ export interface StageType {
    */
   readonly cost: boolean
   /**
+   * The names of the secrets of the script. No value for a script with none.
+   */
+  readonly secrets?: readonly string[]
+  /**
    * The code hash of the script.
    */
   readonly code: string
@@ -75,5 +79,8 @@ export const stageTypesOf = (
       const { componentType, stage, props, secrets } = sidecar
       const code = codeHash(files, file.slice(0, -SIDECAR_SUFFIX.length))
       const offered = stage !== undefined
-      return [{ componentType, label, builtIn, stage: stage ?? {}, props, cost: secrets !== undefined, code, offered }]
+      const cost = secrets !== undefined
+      return [
+        { componentType, label, builtIn, stage: stage ?? {}, props, cost, ...(cost && { secrets }), code, offered },
+      ]
     })

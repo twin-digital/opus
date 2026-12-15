@@ -48,6 +48,7 @@ const Stage = ({ values = {}, ...props }: Partial<StagePanelProps> & { values?: 
       bytesUrl={specimenBytesUrl}
       renderView={() => undefined}
       renderSetting={(_component, field) => rows[field]}
+      viewFields={() => []}
       {...props}
     />
   )
@@ -68,6 +69,9 @@ export const StagePanelSpecimens = () => (
   <>
     <Specimen label='Stage panel, with a view'>
       <Stage renderView={() => axis} />
+    </Specimen>
+    <Specimen label='Stage panel, a view and a setting row'>
+      <Stage values={{ settings }} renderView={() => axis} viewFields={() => ['fld_axis']} />
     </Specimen>
     <Specimen label='Stage panel, setting rows'>
       <Stage values={{ settings }} />

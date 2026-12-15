@@ -1,6 +1,6 @@
 # Tasks
 
-A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the status in a view, a chain of tasks, the network, the secrets of a task, and the new assets of a task.
+A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the status in a view, a chain of tasks, the network, the secrets of a task, the new assets of a task, and `eachImage`.
 
 ## The handler
 
@@ -15,6 +15,8 @@ import { task } from '@thrashplay/wishem-scripts'
 - `timeLimit` of `options` is the time that a run can last: an integer of 1 to 3600 seconds. The default is 120 seconds. A value that is not valid throws a `TypeError` when the script loads.
 - The `props` are the props of the component as they were at the event. They do not change while the task runs.
 
+Use the option `partial` of `options` for a task that can give a part of its result, for example some of the pictures that it asked for. With `{ partial: true }`, a stop and the time limit abort the signal of the context, and the handler then has 10 seconds to return. The writes of a result that the handler returns in that time apply. Read `signal.aborted` between two requests, and return what the task has. With nothing to keep, throw an error. A stage made with `stage` of the topic `stage-types` has `partial`.
+
 ## The context of a task
 
 The context of a task has these members:
@@ -28,7 +30,7 @@ The context of a task has these members:
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
 - `newId`: `newId('asset')` or `newId('component')` gives a new ID for an asset or a component of `newAssets`. A pure handler has no `newId`. See "New assets".
-- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.
+- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See "eachImage".
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 
@@ -55,6 +57,8 @@ The part `tasks` of the model holds one entry for each component that had a task
 - `idle`: the task ended and its writes applied.
 - `failed`: the task ended with an error. The entry holds the text as `error`. An error that the handler throws, a stop, and the time limit end a task with no writes. The texts of a stop and of the time limit are `The task was stopped.` and `The task did not end in <n> seconds.`
 - `interrupted`: a rewind or a restart left a task that no runner runs. The text is `The task was interrupted.`
+
+A stop and the time limit of a task with the option `partial` do not end the task at once. The entry stays `working` for at most 10 seconds, and a second stop gets the refusal `The task of the component <ID> is stopping.` A result in that time makes the entry `idle`. An error, or no result in that time, makes it `failed` with the text of the stop or of the time limit. A rewind that ends the run in that time makes it `interrupted`.
 
 The rules of a run:
 
@@ -232,6 +236,76 @@ export default {
 ```
 
 The check gives a wrong prop of a task the error TS2322 for an expression body and TS2345 for a block body. Correct it as any other problem of a check.
+
+## eachImage
+
+Only the context of a task has `eachImage`. It runs a function on each image of an `image-list` value, with a cache:
+
+```text
+eachImage(items, fn, options?)
+```
+
+- `items`: the list of an `image-list` prop. `undefined` is the same as `[]`.
+- `fn(image)`: gets only the bytes of one item. It can be `async`.
+- `options.mediaType`: the media type of each new image. The default is `image/png`.
+
+`fn` gives an object with these optional members:
+
+- `image`: the bytes of a new image, a `Uint8Array`. The item gets the hash of these bytes.
+- `notes`: notes to add. A note replaces the input note of the same name.
+- `drop`: the reason to drop the item. The item keeps its image and gets the note `dropped` with the reason.
+
+`{}` keeps the item as it is. Do not give both `image` and `drop`.
+
+The result is a new list in the order of `items`. `eachImage` works on one item at a time, in order. An input item with the note `dropped` goes into the result with no change and no call of `fn`.
+
+### The errors
+
+`eachImage` rejects, and the task fails with the text:
+
+- `The function of eachImage gave a value that is not an object.`
+- `The image of a result of eachImage is not a Uint8Array.`
+- `The drop of a result of eachImage is not a text.` (`drop` is a string of at least one character.)
+- `A result of eachImage gives image or drop, not both.`
+- `The note "dropped" is reserved. Give drop to drop an image.`
+- `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.`
+- `The bytes of the image <hash> are not in the store.`
+- `The task was stopped.` (The signal of the task aborted before the next item.)
+
+An error that `fn` throws, or a rejection of `bytes.put`, also rejects `eachImage`. The cache does not keep the failed item.
+
+### The cache
+
+A task process keeps the results of `fn` in a cache. The key of a result holds these parts:
+
+- The name of the script, and the digest of its file, its sidecar, and the helper files of its folder.
+- The event of the task.
+- The position of the `eachImage` call in the run.
+- The media type.
+- The hash of the input image.
+- The name and the value of each prop that is not an `image-list` field or a `component` field. These props are the option fields.
+
+For an item in the cache, `eachImage` does not get the image, does not call `fn`, and does not decode the image.
+
+The cache lives only as long as its task process. It is empty after a restart of the workbench and after the task process ends. A new version of a package needs a restart. The cache holds at most 4096 results and 64 MiB of images, and removes the least recently used first. A product build has no cache.
+
+A rewind and a replay run no task. A replay uses the recorded task results and not the cache.
+
+### The rule for fn
+
+The result of `fn` must depend only on the image and the option fields. `fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`. The cache cannot see such a value, so a change of the value does not change the result.
+
+This rule is stricter than the rule of a task. A task can read the clock and use `Math.random`, because the record holds its result. `fn` cannot, because a hit gives the stored result again.
+
+### The line of a run
+
+The workbench prints this line when a run that called `eachImage` succeeds:
+
+```text
+wishem: the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)
+```
+
+`<run>` is the number of calls of `fn`. `<cached>` is the number of items from the cache. The model does not hold these counts.
 
 ## New assets
 

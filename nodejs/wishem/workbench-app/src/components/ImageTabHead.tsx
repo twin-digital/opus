@@ -2,6 +2,7 @@ import type { ByteEntry, Id } from '@thrashplay/wishem-core'
 import { Button, Thumbnail } from '@thrashplay/wishem-ui'
 import { useId, useState } from 'react'
 import { headerFacts } from './assets.js'
+import { CostLine } from './CostLine.js'
 import { shortId } from './entity-name.js'
 import { PixelView } from './PixelView.js'
 
@@ -25,6 +26,10 @@ export interface ImageTabHeadProps {
    */
   uses: number
   /**
+   * What the stages of the pipeline spent, in US dollars. It shows when it is above zero.
+   */
+  cost?: number
+  /**
    * Shows the enlarged picture at first, for the style guide.
    */
   initialEnlarged?: boolean
@@ -41,6 +46,7 @@ export const ImageTabHead = ({
   bytesUrl,
   entry,
   uses,
+  cost = 0,
   initialEnlarged = false,
 }: ImageTabHeadProps) => {
   const [enlarged, setEnlarged] = useState(initialEnlarged)
@@ -56,6 +62,7 @@ export const ImageTabHead = ({
             <span className='font-mono text-label font-medium text-fg-muted uppercase'>{shortId(id)}</span>
           </div>
           <p className='text-ui text-fg-muted'>{[facts.mediaType, facts.size, facts.uses].join(' · ')}</p>
+          <CostLine label='Cost' cost={cost > 0 ? cost : undefined} />
           <div>
             <Button
               variant='quiet'

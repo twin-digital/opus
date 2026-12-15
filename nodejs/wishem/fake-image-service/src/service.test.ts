@@ -3,7 +3,7 @@ import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE, FAKE_PNGS } from './fake-png.js'
 import { FAKE_IMAGE_PATH, startFakeImageService } from './service.js'
-import type { FakeImageService, FakeRequest } from './service.js'
+import type { FakeImageService, FakeImageServiceOptions, FakeRequest } from './service.js'
 
 const KEY = 'fake-key-5f2c'
 const OTHER_KEY = 'other-key-91ab'
@@ -11,6 +11,11 @@ const TEST_TIMEOUT = 40_000
 // Each wait has a limit of at least 3 times its expected time (0.2 s) and less than the test timeout.
 const WAIT_MS = 3000
 const MIB = 1024 * 1024
+
+const GENERATE_PATH = '/v2/generate-image-v2'
+const EDIT_PATH = '/v2/edit-images-v2'
+const PNG_BASE64 = Buffer.from(FAKE_PNG).toString('base64')
+const IMAGE_PATHS = [FAKE_IMAGE_PATH, GENERATE_PATH, EDIT_PATH]
 
 const VALID = { description: 'a green slime', image_size: { width: 64, height: 64 }, no_background: true }
 
@@ -31,8 +36,9 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
   let logged: FakeRequest[]
   let waiters: ((entry: FakeRequest) => void)[]
 
-  const start = async (key = KEY, images?: 'same' | 'sequence') => {
+  const start = async (key = KEY, images?: 'same' | 'sequence', options: Partial<FakeImageServiceOptions> = {}) => {
     service = await startFakeImageService({
+      ...options,
       key,
       ...(images ? { images } : {}),
       onLog: (entry) => {
@@ -216,7 +222,7 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toContain('application/json')
       const json = (await response.json()) as { usage: unknown; image: { type: string; base64: string } }
-      expect(json.usage).toEqual({ type: 'usd', usd: 0 })
+      expect(json.usage).toEqual({ type: 'usd', usd: 0.08 })
       expect(json.image.type).toBe('base64')
       const prefix = 'data:image/png;base64,'
       expect(json.image.base64.startsWith(prefix)).toBe(true)
@@ -562,6 +568,222 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       const responses = await Promise.all([post(running), post(running, VALID, {})])
       expect(responses.map((response) => response.status).sort()).toEqual([200, 401])
       expect(running.requests().map((entry) => entry.seq)).toEqual([1, 2])
+    })
+  })
+
+  const postTo = (target: FakeImageService, path: string, body: unknown = VALID, key = KEY) =>
+    within(
+      fetch(`${target.url}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        body: JSON.stringify(body),
+      }),
+      `POST ${path}`,
+    )
+
+  const readJob = (target: FakeImageService, id: string, key = KEY) =>
+    within(
+      fetch(`${target.url}/v2/background-jobs/${id}`, { headers: { authorization: `Bearer ${key}` } }),
+      'the job read',
+    )
+
+  const jobIdOf = async (response: Response) =>
+    ((await response.json()) as { background_job_id: string }).background_job_id
+
+  const DATA_IMAGE = { type: 'base64', base64: `data:image/png;base64,${PNG_BASE64}` }
+  const USAGE = { type: 'usd', usd: 0.08 }
+  // The picture of a completed job, as the real service gives it: plain base64 in `last_response.images`.
+  const JOB_IMAGE = { type: 'base64', width: 32, height: 32, base64: PNG_BASE64 }
+
+  describe('the endpoints of the generate stage', () => {
+    const reference = {
+      image: { type: 'base64', base64: PNG_BASE64, format: 'png' },
+      size: { width: 32, height: 32 },
+      usage_description: 'hero',
+    }
+
+    it('answers generate-image-v2 with one picture and logs the usage description of the reference', async () => {
+      const running = await start()
+      const body = { ...VALID, reference_images: [reference] }
+      const response = await postTo(running, GENERATE_PATH, body)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ usage: USAGE, image: DATA_IMAGE })
+      expect(running.requests()).toEqual([
+        { seq: 1, method: 'POST', path: GENERATE_PATH, auth: 'ok', body, status: 200 },
+      ])
+    })
+
+    it('answers edit-images-v2 with one picture and logs the endpoint and the body', async () => {
+      const running = await start()
+      const body = { description: 'longer wings', images: [reference] }
+      const response = await postTo(running, EDIT_PATH, body)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ usage: USAGE, image: DATA_IMAGE })
+      expect(running.requests()).toMatchObject([{ path: EDIT_PATH, body, status: 200 }])
+    })
+
+    it.each([GENERATE_PATH, EDIT_PATH])('needs the key for %s', async (path) => {
+      const running = await start()
+      const response = await postTo(running, path, VALID, OTHER_KEY)
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ detail: 'Invalid API token' })
+      expect(running.requests()[0]).toMatchObject({ path, auth: 'wrong', status: 401 })
+    })
+
+    it('gives the next known picture to each endpoint in order', async () => {
+      const running = await start(KEY, 'sequence')
+      for (const [index, path] of IMAGE_PATHS.entries()) {
+        expect(await imageOf(await postTo(running, path))).toEqual(FAKE_PNGS[index])
+      }
+    })
+  })
+
+  describe('the mode plain', () => {
+    it.each(IMAGE_PATHS)('gives plain base64 with a format for %s', async (path) => {
+      const running = await start(KEY, 'same', { plain: true })
+      const response = await postTo(running, path)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        usage: USAGE,
+        image: { type: 'base64', base64: PNG_BASE64, format: 'png' },
+      })
+    })
+  })
+
+  describe('the mode job', () => {
+    it.each(IMAGE_PATHS)('gives a job for %s, processing two times, then the picture', async (path) => {
+      const running = await start(KEY, 'same', { job: 2 })
+      const response = await postTo(running, path)
+      expect(response.status).toBe(202)
+      const json = (await response.json()) as { background_job_id: string }
+      expect(json).toEqual({ background_job_id: expect.any(String) as unknown })
+      const reads: unknown[] = []
+      for (let index = 0; index < 3; index++) {
+        const read = await readJob(running, json.background_job_id)
+        expect(read.status).toBe(200)
+        reads.push(await read.json())
+      }
+      expect(reads).toEqual([
+        { status: 'processing' },
+        { status: 'processing' },
+        { status: 'completed', usage: USAGE, last_response: { images: [JOB_IMAGE] } },
+      ])
+      expect(running.requests().map((entry) => [entry.method, entry.path, entry.status])).toEqual([
+        ['POST', path, 202],
+        ...Array.from({ length: 3 }, () => ['GET', `/v2/background-jobs/${json.background_job_id}`, 200]),
+      ])
+    })
+
+    it('completes at the first read with 0, and gives the picture again at a later read', async () => {
+      const running = await start(KEY, 'same', { job: 0 })
+      const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+      for (let index = 0; index < 2; index++) {
+        expect(await (await readJob(running, id)).json()).toMatchObject({
+          status: 'completed',
+          last_response: { images: [JOB_IMAGE] },
+        })
+      }
+    })
+
+    it('keeps the picture and the count of each job', async () => {
+      const running = await start(KEY, 'sequence', { job: 1 })
+      const first = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+      const second = await jobIdOf(await postTo(running, GENERATE_PATH))
+      expect(second).not.toBe(first)
+      const picture = async (id: string) => {
+        const json = (await (await readJob(running, id)).json()) as {
+          last_response?: { images: { base64: string }[] }
+        }
+        return json.last_response?.images[0]?.base64
+      }
+      expect(await picture(second)).toBeUndefined()
+      expect(await picture(first)).toBeUndefined()
+      expect(await picture(first)).toBe(Buffer.from(FAKE_PNGS[0] ?? []).toString('base64'))
+      expect(await picture(second)).toBe(Buffer.from(FAKE_PNGS[1] ?? []).toString('base64'))
+    })
+
+    it('gives the number of pictures of the option pictures in one completed job', async () => {
+      const running = await start(KEY, 'sequence', { job: 0, pictures: 10 })
+      const id = await jobIdOf(await postTo(running, GENERATE_PATH))
+      const json = (await (await readJob(running, id)).json()) as { last_response: { images: { base64: string }[] } }
+      const given = json.last_response.images.map(({ base64 }) => base64)
+      expect(given).toHaveLength(10)
+      expect(given.slice(0, 8)).toEqual(FAKE_PNGS.map((png) => Buffer.from(png).toString('base64')))
+      expect(given[8]).toBe(given[0])
+    })
+
+    it.each([false, true])(
+      'gives the completed picture as plain base64 with no format, with plain %s',
+      async (plain) => {
+        const running = await start(KEY, 'same', { job: 0, plain })
+        const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+        const json = (await (await readJob(running, id)).json()) as { image?: unknown; last_response: unknown }
+        expect(json.last_response).toEqual({ images: [JOB_IMAGE] })
+        expect(json.image).toBeUndefined()
+      },
+    )
+
+    it('needs the key for a read, knows no other job, and permits only GET', async () => {
+      const running = await start(KEY, 'same', { job: 0 })
+      const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+      expect((await readJob(running, id, OTHER_KEY)).status).toBe(401)
+      const unknown = await readJob(running, 'no-such-job')
+      expect(unknown.status).toBe(404)
+      expect(await unknown.json()).toEqual({ detail: 'Not Found' })
+      expect((await postTo(running, `/v2/background-jobs/${id}`)).status).toBe(405)
+    })
+  })
+
+  describe('the mode fail-at', () => {
+    it('gives 500 with no detail to the third request only', async () => {
+      const running = await start(KEY, 'sequence', { failAt: 3 })
+      const statuses: number[] = []
+      for (const path of [FAKE_IMAGE_PATH, GENERATE_PATH]) {
+        statuses.push((await postTo(running, path)).status)
+      }
+      const third = await postTo(running, EDIT_PATH)
+      statuses.push(third.status)
+      expect(await third.json()).toEqual({})
+      // the failed request uses no picture
+      expect(await imageOf(await postTo(running, FAKE_IMAGE_PATH))).toEqual(FAKE_PNGS[2])
+      expect(statuses).toEqual([200, 200, 500])
+      expect(running.requests().map((entry) => entry.status)).toEqual([200, 200, 500, 200])
+    })
+
+    it('counts a job read as a request', async () => {
+      const running = await start(KEY, 'same', { job: 0, failAt: 2 })
+      const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+      expect((await readJob(running, id)).status).toBe(500)
+      expect((await readJob(running, id)).status).toBe(200)
+    })
+  })
+
+  describe('the mode hold', () => {
+    it('holds each request from the start until release', async () => {
+      const running = await start(KEY, 'same', { hold: true })
+      const arrived = running.nextRequest()
+      const pending = postTo(running, GENERATE_PATH)
+      expect((await within(arrived, 'nextRequest')).status).toBeNull()
+      expect(running.requests()[0]?.status).toBeNull()
+      running.release()
+      expect((await pending).status).toBe(200)
+    })
+
+    it('lets one request through with release then hold', async () => {
+      const running = await start(KEY, 'same', { hold: true })
+      const firstArrived = running.nextRequest()
+      const first = postTo(running, FAKE_IMAGE_PATH)
+      await within(firstArrived, 'the first arrival')
+      expect(running.requests()[0]?.status).toBeNull()
+      running.release()
+      running.hold()
+      expect((await first).status).toBe(200)
+      const secondArrived = running.nextRequest()
+      const second = postTo(running, FAKE_IMAGE_PATH)
+      await within(secondArrived, 'the second arrival')
+      expect(running.requests()[1]?.status).toBeNull()
+      running.release()
+      expect((await second).status).toBe(200)
     })
   })
 })

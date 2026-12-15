@@ -10,14 +10,16 @@ describe('AddImageMenu', () => {
   const screen = useRender()
   const onFile = vi.fn()
   const onNew = vi.fn()
+  const onGenerate = vi.fn()
 
   beforeEach(() => {
+    onGenerate.mockReset()
     onFile.mockReset()
     onNew.mockReset()
   })
 
   const draw = (props: Partial<AddImageMenuProps> = {}) => {
-    screen.draw(<AddImageMenu onFile={onFile} onNew={onNew} disabled={false} {...props} />)
+    screen.draw(<AddImageMenu onFile={onFile} onNew={onNew} onGenerate={onGenerate} disabled={false} {...props} />)
   }
   const trigger = () => screen.container.querySelector('button') as HTMLButtonElement
   const items = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
@@ -29,23 +31,29 @@ describe('AddImageMenu', () => {
     await pressAndSettle(items().find((item) => item.textContent === label) as HTMLElement)
   }
 
-  it('is the menu button Add image with its two items', async () => {
+  it('is the menu button Add image with its three items', async () => {
     draw()
     expect(trigger().textContent).toBe('Add image▾')
     await pressAndSettle(trigger())
     await vi.waitFor(() => {
-      expect(items().map((item) => item.textContent)).toEqual(['Add image from file...', 'New image asset...'])
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Add image from file...',
+        'Generate image...',
+        'New image asset...',
+      ])
     }, WAIT)
   })
 
   it.each([
-    ['Add image from file...', 1, 0],
-    ['New image asset...', 0, 1],
-  ])('calls the handler of %s', async (label, files, dialogs) => {
+    ['Add image from file...', 1, 0, 0],
+    ['New image asset...', 0, 1, 0],
+    ['Generate image...', 0, 0, 1],
+  ])('calls the handler of %s', async (label, files, dialogs, generated) => {
     draw()
     await choose(label)
     expect(onFile).toHaveBeenCalledTimes(files)
     expect(onNew).toHaveBeenCalledTimes(dialogs)
+    expect(onGenerate).toHaveBeenCalledTimes(generated)
   })
 
   it('is disabled', () => {
@@ -55,6 +63,6 @@ describe('AddImageMenu', () => {
 
   it('holds the menu open', () => {
     draw({ open: true })
-    expect(items()).toHaveLength(2)
+    expect(items()).toHaveLength(3)
   })
 })

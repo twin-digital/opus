@@ -28,6 +28,7 @@ import {
   replySchema,
   runStageSchema,
   selectOutputSchema,
+  setReferencesSchema,
   setResultSchema,
   setStageSchema,
   stageArgsSchema,
@@ -40,8 +41,6 @@ import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = [
   'assets',
-  'generators',
-  'image-filters',
   'image-pipeline',
   'model-contract',
   'packages',
@@ -223,6 +222,7 @@ describe('image-pipeline', () => {
     selectOutput: selectOutputSchema,
     setResult: setResultSchema,
     keepOutput: stageArgsSchema,
+    setReferences: setReferencesSchema,
   }
 
   const calls = () =>
@@ -288,6 +288,55 @@ describe('image-pipeline', () => {
       const result = SCHEMAS[call.tool as keyof typeof SCHEMAS].strict().safeParse(call.arguments)
       expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
     }
+  })
+
+  it('The stage Generate: gives its settings, the values of a run, and the price in readPipeline', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('## The stage Generate')
+    for (const setting of ['prompt', 'width', 'height', 'count', 'references', 'transparent', 'service']) {
+      expect(body, setting).toContain(`\`${setting}\``)
+    }
+    for (const part of [
+      '`refine`',
+      '`instructions`',
+      '`add`',
+      '`price`',
+      '`spent`',
+      '`cost`',
+      '`pixellab`',
+      'The stage type `Asset`',
+    ]) {
+      expect(body, part).toContain(part)
+    }
+    expect(body).toMatch(/`readPipeline`[^.]*`cost`/)
+  })
+
+  it('The tool setReferences: gives the two kinds of reference and the kept item', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`setReferences`')
+    expect(body).toMatch(/follows[^.]*asset/)
+    expect(body).toMatch(/`picture`[^.]*fixed/)
+    expect(body).toMatch(/`keep`/)
+    const kinds = calls()
+      .filter(({ tool }) => tool === 'setReferences')
+      .flatMap(({ arguments: args }) => (args as { references: object[] }).references)
+    expect(kinds.some((item) => 'asset' in item)).toBe(true)
+    expect(kinds.some((item) => 'picture' in item)).toBe(true)
+  })
+
+  it('The example of a refine: calls runStage with refine and instructions', () => {
+    const refine = calls().find(
+      ({ tool, arguments: args }) =>
+        tool === 'runStage' && typeof (args as { values?: { refine?: unknown } }).values?.refine === 'string',
+    )
+    expect(refine).toBeDefined()
+    expect((refine?.arguments as { values: Record<string, unknown> }).values).toHaveProperty('instructions')
+  })
+
+  it('says that runStage asks the designer before a paid run, with the price, and that each run asks', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`runStage` asks the designer before a run that costs money. The question gives the price.')
+    expect(body).toContain('Each run asks.')
   })
 
   it('has a pointer from the topic assets', () => {
@@ -1461,54 +1510,37 @@ describe('view-api: the tab of a workbench tool', () => {
   })
 })
 
-const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
-
-describe('image-filters', () => {
-  it('has the title and the sections in their order', () => {
-    expect(text('image-filters').startsWith('# Image filters\n')).toBe(true)
-    expect([...text('image-filters').matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
-      'A step',
-      'The items',
-      'The push chain',
-      'eachImage',
-      'The background',
-      'PNG files',
-      'A repair step',
-      'A measure step',
-      'A select step',
-      'A fit step',
+describe('eachImage in the topic tasks', () => {
+  it('has the section eachImage with its parts', () => {
+    const body = text('tasks')
+    expect([...body.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toContain('eachImage')
+    expect([...sectionOf(body, 'eachImage').matchAll(/^### (.+)$/gm)].map((match) => match[1])).toEqual([
+      'The errors',
+      'The cache',
+      'The rule for fn',
+      'The line of a run',
     ])
   })
 
-  it('names the parts of a chain', () => {
-    for (const name of ['eachImage', 'dropped', 'candidate', 'changed', 'target', 'fast-png', 'addPackage']) {
-      expect(text('image-filters'), name).toContain(name)
-    }
-    expect(text('image-filters')).toContain('topic `tasks`')
-    expect(text('image-filters')).toContain('See the topic `generators`.')
+  it('names the section in the context list of the topic tasks', () => {
+    expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
+      '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See "eachImage".',
+    )
   })
 
-  it('gives a step and its items', () => {
-    const step = sectionOf(text('image-filters'), 'A step')
-    for (const word of ['workbench', 'task on `changed`', '`image-list`', '`component`', 'requirement']) {
-      expect(step, word).toContain(word)
-    }
-    for (const form of ['**repair**', '**measure**', '**select**']) {
-      expect(step, form).toContain(form)
-    }
-    const items = sectionOf(text('image-filters'), 'The items')
-    expect(items).toContain('{ image, candidate?, notes }')
-    expect(items).toContain('`dropped`')
-    expect(items).toContain('keeps `candidate`')
+  it('gives the parts of the cache key and the rule that fn depends only on the image and the option fields', () => {
+    const section = sectionOf(text('tasks'), 'eachImage')
+    const part = (title: string) => section.split(/^### /m).find((text) => text.startsWith(`${title}\n`)) ?? ''
+    expect(part('The cache')).toContain('- The hash of the input image.')
+    expect(part('The rule for fn')).toContain('The result of `fn` must depend only on the image and the option fields.')
   })
 
-  it('gives the push chain, its runs, and a cycle', () => {
-    const chain = sectionOf(text('image-filters'), 'The push chain')
-    for (const word of ['generator', '`target`', '`bytes`', '`changed`', 'option field', 'equal', 'warning']) {
-      expect(chain, word).toContain(word)
+  it('has no pointer to a removed topic', () => {
+    for (const name of ['generators', 'image-filters']) {
+      for (const topic of TOPICS) {
+        expect(text(topic), `${topic}: ${name}`).not.toContain(`topic \`${name}\``)
+      }
     }
-    expect(chain).toContain('A list cannot go into a field of one image.')
-    expect(chain).toContain('The write through the reference "target" enters a cycle: <cycle>.')
   })
 
   it.each([
@@ -1528,96 +1560,10 @@ describe('image-filters', () => {
     '`fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.',
     'A task can read the clock and use `Math.random`, because the record holds its result.',
   ])('gives in the section eachImage: %s', (words) => {
-    expect(sectionOf(text('image-filters'), 'eachImage')).toContain(words)
-  })
-
-  it('gives the package of the PNG files', () => {
-    const png = sectionOf(text('image-filters'), 'PNG files')
-    for (const word of ['addPackage', 'fast-png', '^8.0.0', 'workbench', 'decode', 'encode', 'channels', 'depth']) {
-      expect(png, word).toContain(word)
-    }
-    expect(png).toContain('no `Buffer`')
-    expect(png).toContain('no image API')
-  })
-
-  it('has three examples, each with one task on changed', () => {
-    const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
-    expect(blocks).toHaveLength(4)
-    for (const block of blocks) {
-      expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
-      expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
-      expect(block.text).toMatch(/^import type \{ ImageListItem, Script \} from '@thrashplay\/wishem-scripts'$/m)
-      expect(block.text).toContain('Script<Props, never, Refs>')
-      expect(block.text.match(/\btask\(/g)).toHaveLength(1)
-      expect(block.text).toMatch(/\bchanged: task\(/)
-    }
-    const [snap, fill, best, fit] = blocks.map((block) => block.text)
-    expect(snap).toContain("import { decode, encode } from 'fast-png'")
-    expect(fill).toContain("import { decode } from 'fast-png'")
-    expect(snap).toContain('eachImage(')
-    expect(fill).toContain('eachImage(')
-    expect(best).toContain(NO_IMAGE)
-    expect(fit).toContain("import { decode, encode } from 'fast-png'")
-    expect(fit).toContain('eachImage(')
-  })
-
-  it('gives the rule of an empty list', () => {
-    const select = sectionOf(text('image-filters'), 'A select step')
-    expect(select).toContain(NO_IMAGE)
-    expect(select).toContain('The target keeps its last image.')
-    expect(select).toContain('`failed`')
+    expect(sectionOf(text('tasks'), 'eachImage')).toContain(words)
   })
 
   it.each([
-    ['a step', 'A step', 'A step is a component type of the workbench with a task on `changed`.'],
-    ['the images field', 'A step', '- `images` (`image-list`): the input of the step.'],
-    ['the option fields', 'A step', '- The option fields: the settings of the step, for example a number or a string.'],
-    [
-      'the target field',
-      'A step',
-      '- `target` (`component`): the component that gets the output of the step. It has a requirement',
-    ],
-    ['repair', 'A step', '- A **repair** step changes images.'],
-    ['measure', 'A step', '- A **measure** step gives notes to each image, and can drop an image.'],
-    ['select', 'A step', '- A **select** step takes one image of the list.'],
-    [
-      'the requirement of a select step',
-      'The push chain',
-      'The requirement of its `target` is `bytes` of the type `bytes` that accepts `image/*`.',
-    ],
-    [
-      'the list of the generator',
-      'The push chain',
-      'To add images, the generator keeps its list in its own field `images`, adds the new items to it, and writes that list.',
-    ],
-    [
-      'the target of Best',
-      'A select step',
-      '- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.',
-    ],
-    ['the item form', 'The items', 'An item of an `image-list` value is `{ image, candidate?, notes }`:'],
-    ['the reserved note', 'The items', 'The note `dropped` is reserved.'],
-    ['candidate', 'The items', 'A step keeps `candidate` of each item.'],
-    ['the generator pushes', 'The push chain', 'pushes its images into `images` of the first step.'],
-    [
-      'each step pushes',
-      'The push chain',
-      'Each repair step and measure step pushes its list through `target` into `images` of the next step.',
-    ],
-    ['a select step pushes', 'The push chain', 'A select step pushes one image into a `bytes` field.'],
-    [
-      'a write sends changed',
-      'The push chain',
-      'A write through a reference in a task result sends `changed` to its target',
-    ],
-    [
-      'an option change',
-      'The push chain',
-      'The step runs again on its images, and each step after it that gets a new list also runs.',
-    ],
-    ['no call of the generator', 'The push chain', 'The generator is not called.'],
-    ['an equal list', 'The push chain', 'An equal list gives no write.'],
-    ['the warning of a cycle', 'The push chain', 'A cycle of targets gives a warning of the validation.'],
     ['the result image', 'eachImage', '- `image`: the bytes of a new image, a `Uint8Array`.'],
     ['the result notes', 'eachImage', '- `notes`: notes to add.'],
     ['the result drop', 'eachImage', '- `drop`: the reason to drop the item.'],
@@ -1650,35 +1596,8 @@ describe('image-filters', () => {
     ['a replay', 'eachImage', 'A replay uses the recorded task results and not the cache.'],
     ['what fn depends on', 'eachImage', 'The result of `fn` must depend only on the image and the option fields.'],
     ['fn cannot', 'eachImage', '`fn` cannot, because a hit gives the stored result again.'],
-    ['the check of the pixels', 'PNG files', 'Check `channels === 4 && depth === 8` before you read pixels.'],
-    [
-      'not RGBA',
-      'A repair step',
-      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
-    ],
-    [
-      'not RGBA',
-      'A measure step',
-      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
-    ],
-    ['a dropped item stays', 'The items', 'A dropped item stays in the list'],
-    ['select skips dropped', 'A select step', 'A select step looks only at the items with no note `dropped`.'],
-    ['no push', 'A select step', 'The step pushes nothing'],
-    ['the empty list', 'A select step', 'it throws `No image to select: the list has no image that is not dropped.`'],
-    [
-      'the status in a view',
-      'A select step',
-      'Show the status of the task in a view of the step: give `wishem.task` to `TaskStatus`.',
-    ],
-    ['the pointer to tasks', 'A select step', 'See the topic `tasks`, "The status in a view".'],
   ])('%s: the section %s holds %s', (_clause, section, sentence) => {
-    expect(sectionOf(text('image-filters'), section)).toContain(sentence)
-  })
-
-  it('has a pointer in the context list of the topic tasks', () => {
-    expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
-      '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
-    )
+    expect(sectionOf(text('tasks'), section)).toContain(sentence)
   })
 })
 

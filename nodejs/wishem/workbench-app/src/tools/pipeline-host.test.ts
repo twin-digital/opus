@@ -57,13 +57,33 @@ describe('pagePipelineHost', () => {
     })
   })
 
-  it('copies no bytes, so a plan with a copy sends no input', async () => {
+  const hash = `sha256-${'a'.repeat(64)}`
+
+  it('copies the bytes of a plan with the route, and then sends the inputs', async () => {
     const { input, sent } = fakePort()
-    const hash = `sha256-${'a'.repeat(64)}`
-    expect(await runPlan(planOf([first], [hash]), pagePipelineHost(input))).toEqual({
-      ok: false,
-      problem: 'The page cannot copy bytes.',
-    })
+    const requests: unknown[] = []
+    const send: typeof fetch = (url, init) => {
+      requests.push([url, init?.method, sent.length])
+      return Promise.resolve(Response.json({ hash }))
+    }
+
+    expect(await runPlan(planOf([first], [hash]), pagePipelineHost(input, send))).toEqual({ ok: true, seq: 11 })
+    expect(requests).toEqual([[`/@wishem/pipeline-bytes?hash=${hash}`, 'POST', 0]])
+    expect(sent).toEqual([first])
+  })
+
+  it.each([
+    [
+      'a refusal',
+      () => Promise.resolve(Response.json({ error: 'No bytes for this hash.' }, { status: 404 })),
+      'No bytes for this hash.',
+    ],
+    ['an answer with no text', () => Promise.resolve(new Response('', { status: 500 })), 'The picture was not copied.'],
+    ['a connection that ends', () => Promise.reject(new TypeError('fetch failed')), 'The picture was not copied.'],
+  ])('sends no input after %s', async (_, send, problem) => {
+    const { input, sent } = fakePort()
+
+    expect(await runPlan(planOf([first], [hash]), pagePipelineHost(input, send))).toEqual({ ok: false, problem })
     expect(sent).toEqual([])
   })
 })

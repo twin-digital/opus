@@ -968,6 +968,7 @@ describe('agent/ask can ask for a run', () => {
   it.each([
     ['price', null],
     ['price', 0],
+    ['price', 'unknown'],
     ['stage', 'a'.repeat(200)],
     ['file', 'a'.repeat(500)],
   ])('accepts the %s %j', async (key, value) => {

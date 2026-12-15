@@ -78,7 +78,7 @@ describe('the test guide: the inputs for a component of an asset in the command'
     expect(run.output().split('\n').slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 3 component types, 1 entity',
+      'wishem: 5 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])

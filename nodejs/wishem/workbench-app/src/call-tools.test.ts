@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
@@ -592,7 +592,7 @@ describe('call-tools.ts as a process', () => {
   })
 
   it(
-    'sends the 11 calls of the topic generators, and the generator holds the URL of --service',
+    'sends the 11 calls of the fixture generators, and the generator holds the URL of the calls',
     { timeout: 70000 },
     async () => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
@@ -603,13 +603,21 @@ describe('call-tools.ts as a process', () => {
       writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { pixellab: 'fake-key-5f2c' } }), { mode: 0o600 })
       // No `generate` is sent, so nothing listens at this address.
       const service = 'http://127.0.0.1:9/v2/create-image-pixen'
+      const callsFile = join(folder, 'generators-calls.json')
+      writeFileSync(
+        callsFile,
+        readFileSync(join(folder, 'calls.json'), 'utf8').replaceAll(
+          'http://127.0.0.1:5383/v2/create-image-pixen',
+          service,
+        ),
+      )
       const folders = [
         ['--model', 'wb'],
         ['--scripts', 'wbs'],
         ['--views', 'wbv'],
         ['--product', 'product'],
       ].flatMap(([option = '', name = '']) => [option, join(folder, name)])
-      const args = ['--topic', 'generators', '--service', service, ...folders, '--port', '0', '--hub-port', '0']
+      const args = ['--calls', callsFile, ...folders, '--port', '0', '--hub-port', '0']
       const child = spawn('node', [script, ...args], {
         env: { ...process.env, WISHEM_SECRETS_FILE: secrets },
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -676,67 +684,17 @@ describe('call-tools.ts as a process', () => {
   )
 
   it.each([
-    { what: 'a section that the topic does not have', sections: '' },
-    { what: 'a section with no block of the language', sections: '## The script\n\n```tsx\na\n```\n' },
+    { what: '--topic', args: ['--topic', 'generators'], option: '--topic' },
+    {
+      what: '--topic with --service',
+      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/'],
+      option: '--topic',
+    },
+    { what: '--service', args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'], option: '--service' },
   ])(
-    'refuses a placeholder of $what with one line and exit code 1, and starts no workbench',
+    'stops with a usage problem for $what, with one line and exit code 1, and starts no workbench',
     { timeout: 30000 },
-    async ({ sections }) => {
-      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
-      const calls = [{ tool: 'writeScript', arguments: { code: '<the ts block of the section: The script>' } }]
-      const topic = `## The calls\n\n\`\`\`json\n${JSON.stringify(calls)}\n\`\`\`\n\n${sections}`
-      // The child reads this text in place of the guide topic generators.
-      const preload = join(folder, 'topic.mjs')
-      writeFileSync(
-        preload,
-        `import fs from 'node:fs/promises'
-import { syncBuiltinESMExports } from 'node:module'
-const read = fs.readFile
-fs.readFile = (path, ...rest) =>
-  String(path).endsWith('generators.md') ? Promise.resolve(${JSON.stringify(topic)}) : read(path, ...rest)
-syncBuiltinESMExports()
-`,
-      )
-      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
-      const args = ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', ...folders]
-      const child = spawn('node', ['--import', preload, script, ...args, '--port', '0', '--hub-port', '0'], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        detached: true,
-      })
-      children.push(child)
-      let out = ''
-      let errors = ''
-      child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
-      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
-      const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
-
-      expect(code).toBe(1)
-      expect(out).toBe('wishem: the topic generators has no ts block in the section "The script"\n')
-    },
-  )
-
-  it.each([
-    {
-      what: 'a topic with no calls',
-      args: ['--topic', 'assets', '--service', 'http://127.0.0.1:9/'],
-      line: 'wishem: the topic assets has no section "The calls"',
-    },
-    {
-      what: '--topic together with --calls',
-      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
-      line: 'wishem: --topic and --calls cannot be used together',
-    },
-    { what: '--topic with no --service', args: ['--topic', 'generators'], line: 'wishem: --topic needs --service' },
-    {
-      what: '--service with no --topic',
-      args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
-      line: 'wishem: --service needs --topic',
-    },
-  ])(
-    'refuses $what with one line and exit code 1, and starts no workbench',
-    { timeout: 30000 },
-    async ({ args, line }) => {
+    async ({ args, option }) => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
       const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
       const child = spawn('node', [script, ...args, ...folders, '--port', '0', '--hub-port', '0'], {
@@ -752,7 +710,9 @@ syncBuiltinESMExports()
       const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
 
       expect(code).toBe(1)
-      expect(out).toBe(`${line}\n`)
+      expect(out.split('\n').filter((line) => line !== '')).toHaveLength(1)
+      expect(out).toMatch(new RegExp(`^wishem: Unknown option '${option}'`))
+      expect(`${out}${errors}`).not.toContain('tool server')
     },
   )
 })

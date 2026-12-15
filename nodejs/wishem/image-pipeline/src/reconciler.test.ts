@@ -3,7 +3,7 @@ import { SEND_INPUT } from '@thrashplay/wishem-scripts'
 import { REWIND_INPUT_TYPE, type Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { actions } from './actions.js'
-import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE as GENERATE_TYPE_OF_WISHEM, PIPELINE_TYPE } from './ids.js'
 import { stageTypesOf } from './stage-types.js'
 import {
   BYTES_FIELD,
@@ -12,9 +12,11 @@ import {
   fileAndResult,
   FLIP_TYPE,
   GENERATE_TYPE,
+  heroIds,
   imageAsset,
   item,
   made,
+  OVERLAY_TYPE,
   PICK_TYPE,
   picture,
   pipelineComponent,
@@ -999,5 +1001,236 @@ describe('close', () => {
     await pipelines.idle()
 
     expect(test.sent()).toEqual([])
+  })
+})
+
+/**
+ * The pipeline of `hero`: the stage `File` with the picture `name`, and the pipeline component.
+ */
+const heroPipeline = (name: string) => {
+  const items = [item(picture(name))]
+  return {
+    bytes: picture(name),
+    stages: [
+      made(
+        stageComponent(FILE_TYPE, heroIds.first, {
+          name: 'File',
+          file: picture(name),
+          output: items,
+          runs: items,
+          run: 1,
+        }),
+      ),
+      made(
+        stageComponent(PIPELINE_TYPE, heroIds.result, {
+          name: 'Result',
+          target: heroIds.target,
+          stages: [heroIds.first],
+          input: items,
+          output: items,
+          run: 1,
+          pushed: picture(name),
+        }),
+      ),
+    ],
+  }
+}
+
+const follow = (name: string, component: Id, held: string) => ({
+  image: picture(held),
+  notes: { name, follows: component },
+})
+
+const fixed = (name: string, held: string) => ({ image: picture(held), notes: { name, source: 'Generate 1.1' } })
+
+/**
+ * The pipeline of `ship` with one stage of the type, with the items in its reference setting.
+ */
+const shipWith = (type: Id, setting: string, references: readonly ReturnType<typeof follow | typeof fixed>[]) => {
+  const items = [item(picture('s1'))]
+  return {
+    bytes: picture('s1'),
+    stages: [
+      made(stageComponent(type, first, { name: 'Draw', [setting]: [...references], output: items, runs: items })),
+      made(pipelineComponent({ stages: [first], input: items, output: items, run: 1, pushed: picture('s1') })),
+    ],
+  }
+}
+
+const referencing = (type: Id, setting: string, references: readonly ReturnType<typeof follow | typeof fixed>[]) =>
+  running({
+    ship: { ...shipWith(type, setting, references), hero: heroPipeline('h1') },
+    isPerson: (source) => source === 'test',
+  })
+
+const setHero = (name: string): Input => set(heroIds.first, FILE_TYPE, 'file', picture(name))
+
+const writesOf = (sent: { type: string; payload: Record<string, unknown> }[], component: Id) =>
+  sent.filter(
+    ({ type, payload }) =>
+      type === 'store/write-fields' &&
+      (payload.writes as { payload: { component: Id; field: Id } }[]).some(
+        (write) => write.payload.component === component,
+      ),
+  )
+
+describe('a reference that follows a component gets its picture', () => {
+  it('writes the new picture of the followed asset, and a stage that costs money waits', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [
+      follow('hero', heroIds.result, 'h1'),
+      fixed('first try', 'a1'),
+    ])
+    expect(writesOf(test.sent(), first)).toEqual([])
+    expect(test.view()?.stages[0].outOfDate).toBe(false)
+
+    const seq = await test.submit(setHero('h2'))
+
+    expect(writesOf(test.sent(seq), first)).toEqual([
+      {
+        type: 'store/write-fields',
+        payload: {
+          writes: [
+            {
+              type: 'set-field',
+              payload: {
+                component: first,
+                field: fieldOf(GENERATE_TYPE_OF_WISHEM, 'references'),
+                value: [follow('hero', heroIds.result, 'h2'), fixed('first try', 'a1')],
+              },
+            },
+          ],
+        },
+      },
+    ])
+    expect(test.view()?.stages[0].outOfDate).toBe(true)
+    expect(test.runs(seq).map(({ component }) => component)).not.toContain(first)
+  })
+
+  it('runs a stage that costs no money again, with a new settings part of its source hash', async () => {
+    const test = await referencing(OVERLAY_TYPE, 'overlay', [follow('hero', heroIds.result, 'h1')])
+    const before = (test.value(first, 'made') as string).split('/')
+
+    const seq = await test.submit(setHero('h2'))
+
+    expect(test.runs(seq).map(({ component }) => component)).toContain(first)
+    const after = (test.value(first, 'made') as string).split('/')
+    expect(after[0]).not.toBe(before[0])
+    expect(after[1]).toBe(before[1])
+  })
+
+  it('writes each wrong item of a pipeline in one input', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [
+      follow('hero', heroIds.result, 'old'),
+      follow('raw', heroIds.first, 'old'),
+    ])
+
+    expect(writesOf(test.sent(), first)).toHaveLength(1)
+    expect(test.value(first, 'references')).toEqual([
+      follow('hero', heroIds.result, 'h1'),
+      follow('raw', heroIds.first, 'h1'),
+    ])
+  })
+
+  it('keeps the item when the followed output has no picture', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [follow('hero', heroIds.result, 'h1')])
+
+    const seq = await test.submit(set(heroIds.result, PIPELINE_TYPE, 'output', []))
+
+    expect(writesOf(test.sent(seq), first)).toEqual([])
+    // A write that the hub refuses is only in the log.
+    expect(test.logs).toEqual([])
+    expect(test.value(first, 'references')).toEqual([follow('hero', heroIds.result, 'h1')])
+  })
+
+  it('keeps the item of an asset that is gone, and gives the problem', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [follow('hero', heroIds.result, 'h1')])
+
+    const seq = await test.submit(storeInputs('product').removeAsset(heroIds.asset))
+
+    expect(writesOf(test.sent(seq), first)).toEqual([])
+    expect(test.value(first, 'references')).toEqual([follow('hero', heroIds.result, 'h1')])
+    expect(test.view()?.problems).toEqual(['The reference hero names an asset that is gone.'])
+  })
+
+  it('writes nothing for a gone item that setReferences keeps, and gives its problem', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [follow('hero', heroIds.result, 'h1')])
+    await test.submit(storeInputs('product').removeAsset(heroIds.asset))
+
+    const plan = actions.setReferences(
+      test.state(),
+      { asset: shipIds.asset, stage: first, references: [{ name: 'stone', keep: 'hero' }] },
+      () => '',
+    )
+    if (!plan.ok) {
+      throw new Error(plan.problem)
+    }
+    const seq = await test.submit(plan.inputs[0])
+
+    // `sent` has only the inputs of the reconciler.
+    expect(writesOf(test.sent(seq), first)).toEqual([])
+    expect(test.logs).toEqual([])
+    expect(test.value(first, 'references')).toEqual([follow('stone', heroIds.result, 'h1')])
+    expect(test.view()?.problems).toEqual(['The reference stone names an asset that is gone.'])
+  })
+
+  it('writes no item of a loop from a hand edit, and gives the problem of the loop in each pipeline', async () => {
+    const items = [item(picture('h1'))]
+    const test = await running({
+      ship: {
+        ...shipWith(GENERATE_TYPE_OF_WISHEM, 'references', [follow('hero', heroIds.result, 'old hero')]),
+        hero: {
+          bytes: picture('h1'),
+          stages: [
+            made(
+              stageComponent(GENERATE_TYPE_OF_WISHEM, heroIds.first, {
+                name: 'Draw',
+                references: [follow('ship', result, 'old ship')],
+                output: items,
+                runs: items,
+              }),
+            ),
+            made(
+              stageComponent(PIPELINE_TYPE, heroIds.result, {
+                name: 'Result',
+                target: heroIds.target,
+                stages: [heroIds.first],
+                input: items,
+                output: items,
+                run: 1,
+                pushed: picture('h1'),
+              }),
+            ),
+          ],
+        },
+      },
+      isPerson: (source) => source === 'test',
+    })
+
+    expect(writesOf(test.sent(), first)).toEqual([])
+    expect(writesOf(test.sent(), heroIds.first)).toEqual([])
+    expect(test.view()?.problems).toEqual([
+      'The reference to assets/hero.png makes a loop: assets/ship.png → assets/hero.png → assets/ship.png.',
+    ])
+    expect(test.view(heroIds.asset)?.problems).toEqual([
+      'The reference to assets/ship.png makes a loop: assets/hero.png → assets/ship.png → assets/hero.png.',
+    ])
+  })
+})
+
+describe('the stage type Asset gives the picture of a different asset', () => {
+  /**
+   * The pipeline of `ship` is the banner with the one stage `Asset`, which follows `hero`.
+   */
+  const banner = () => referencing(ASSET_TYPE, 'asset', [follow('hero', heroIds.result, 'h1')])
+
+  it('runs again when the picture of the other asset changes, and gives the new picture', async () => {
+    const test = await banner()
+
+    const seq = await test.submit(setHero('h2'))
+
+    expect(test.runs(seq).map(({ component }) => component)).toContain(first)
+    expect(test.value(first, 'output')).toEqual([item(picture('h2'))])
+    expect(test.bytes()).toBe(picture('h2'))
+    expect(test.view()?.stages[0].outOfDate).toBe(false)
   })
 })

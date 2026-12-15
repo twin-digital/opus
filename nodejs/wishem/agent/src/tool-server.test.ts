@@ -95,6 +95,7 @@ describe('tools/list', () => {
         'stopStage',
         'selectOutput',
         'keepOutput',
+        'setReferences',
         'addPackage',
         'removePackage',
         'playTest',
@@ -118,6 +119,7 @@ describe('tools/list', () => {
       expect(schemaOf('runStage')?.required).toEqual(['asset'])
       expect(schemaOf('stopStage')?.required).toEqual(['asset'])
       expect(schemaOf('keepOutput')?.required).toEqual(['asset', 'stage'])
+      expect(schemaOf('setReferences')?.required).toEqual(['asset', 'stage', 'references'])
       expect(Object.keys(schemaOf('readPipeline')?.properties ?? {})).toEqual(['asset', 'wait', 'timeout'])
       for (const tool of tools) {
         const reads =
@@ -149,6 +151,7 @@ describe('tools/list', () => {
             'setStage',
             'selectOutput',
             'setResult',
+            'setReferences',
           ].includes(tool.name),
         )
       }

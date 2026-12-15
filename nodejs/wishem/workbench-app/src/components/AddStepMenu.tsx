@@ -1,6 +1,7 @@
 import type { Id } from '@thrashplay/wishem-core'
 import {
   actions,
+  builtInDefinitions,
   PIPELINE_TYPE,
   type PipelineState,
   type PipelineView,
@@ -34,8 +35,11 @@ export interface AddStepMenuProps {
  * The stage types of Wishem, then those of the project in the order of the definitions.
  */
 const offeredTypes = ({ stageTypes, workbench }: PipelineState): readonly StageType[] => {
-  const position = ({ builtIn, componentType }: StageType) =>
-    builtIn ? -1 : workbench.definitions.findIndex(({ id }) => id === componentType)
+  const position = ({ builtIn, componentType }: StageType) => {
+    const definitions = builtIn ? builtInDefinitions : workbench.definitions
+    const index = definitions.findIndex(({ id }) => id === componentType)
+    return builtIn ? index - definitions.length : index
+  }
   return stageTypes
     .filter(({ offered, componentType }) => offered && componentType !== PIPELINE_TYPE)
     .toSorted((a, b) => position(a) - position(b))
