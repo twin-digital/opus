@@ -29,3 +29,4 @@ Plan of #1640.
 
 - T1 done: implemented (7361bfa4f), reviewed, fixed (606aa920), re-reviewed. Baselines of `tables` wait for the CI run of the PR.
 - T2 done (commit of #1640 T2), reviewed once, 2 Minor deferred.
+- T3 implemented and reviewed once. T3-I1 (Important) is open: the fix dispatch needs a ruling report (gate G2). Tasks 4 to 6 not started.
