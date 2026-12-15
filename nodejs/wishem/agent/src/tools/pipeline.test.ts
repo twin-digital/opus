@@ -700,7 +700,7 @@ describe('readPipeline', () => {
       expect(stage(pipeline, 'File').settings).toEqual({ file: hash })
       const item = { label: 'File 1.1', image: hash, width: 4, height: 2, notes: { run: 1, number: 1 } }
       expect(stage(pipeline, 'File').output).toEqual([item])
-      expect(stage(pipeline, 'File').runs).toEqual([item])
+      expect(stage(pipeline, 'File').runs).toEqual([{ ...item, notes: { ...item.notes, picked: true } }])
       expect(pipeline.result.output).toEqual([{ ...item, label: 'Result 1.1' }])
       expect(pipeline.result.input).toEqual([item])
       expect(h.sent()).toEqual([])
@@ -1260,9 +1260,14 @@ describe('the tools of the stages', () => {
       expect(before.runs.map(({ label }) => label)).toEqual(['Paint 1.1', 'Paint 2.1'])
       values(await selectOutput(h.context, { asset, stage: 'Paint', pictures: ['Paint 1.1'] }))
       await h.settled(asset)
-      expect(stage(await view(h, asset), 'Paint').output).toEqual([before.runs[0]])
+      const picked = { ...before.runs[0], notes: { ...(before.runs[0].notes as object), picked: true } }
+      expect(stage(await view(h, asset), 'Paint').output).toEqual([picked])
       expect((await view(h, asset)).active).toBe(before.runs[0].image)
-      expect(h.sent().at(-1)).toMatchObject({ type: 'store/set-field', source: WISH, payload: { component } })
+      expect(h.sent().at(-1)).toMatchObject({
+        type: 'store/write-fields',
+        source: WISH,
+        payload: { writes: [{ payload: { component } }, { payload: { component } }] },
+      })
     },
     TEST_TIMEOUT,
   )

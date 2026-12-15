@@ -47,6 +47,11 @@ You read and change the project only through the tools of the tool server. You h
 - `selectOutput`: selects the output of a stage from the pictures of its runs.
 - `keepOutput`: keeps the output of a stage that is out of date, with no run. Call it only when the wish asks for that.
 - `setReferences`: sets the reference pictures of a stage: the result or a stage of an image asset, or a picture of this asset. The list replaces the references: give `keep` for each one that stays.
+- `listPipelineStates`: lists the earlier states of the pipeline of an image asset, newest first. It changes nothing.
+- `restorePipelineState`: gives a pipeline the stages, the size, and the picture of an earlier state. The undo of the wish brings the pipeline back.
+- `removePictures`: removes pictures from the runs of a stage. It refuses a picked picture and a picture of an earlier state with no `force`.
+- `collectGarbage`: finds the pictures that nothing needs. With no `confirm`, it gives the count and changes nothing.
+- `promotePicture`: makes a new image asset of one picture of the runs of a stage.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
 - `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game that ends with the call, and gives the values and the faults of that copy. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view or the input map sends.
@@ -65,6 +70,7 @@ You read and change the project only through the tools of the tool server. You h
 - Call `guide` before the first change of a wish. Read the topics that the wish needs.
 - Read the topic `assets` before you make an asset.
 - An image asset is a pipeline of stages that makes its picture. Read the topic `image-pipeline` before you change the picture of an image asset.
+- When a wish asks for an earlier picture of an image asset, call `listPipelineStates`, then `restorePipelineState`. Call `collectGarbage` with `confirm` only when the wish asks for the removal of pictures.
 - A wish for a step, a filter, or a stage of an image makes a stage type. Read the topic `stage-types`, then make the type with `addStageType` and `writeScript`. Do not build a chain of targets for an image asset. `addStageType` and `deriveStageType` have no argument `target`: a stage type is a part of the workbench.
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
 - Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, `addStageType`, `deriveStageType`, and the tools of the image pipeline needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself. The tools of the image pipeline work only on the game.

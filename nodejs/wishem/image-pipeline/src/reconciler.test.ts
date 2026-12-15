@@ -221,6 +221,43 @@ describe('the list of an action and the reconciler', () => {
     expect(test.view()?.settled).toBe(true)
   })
 
+  it('runs a step that is added while R4 marks the picture of File once, after the feed of its input', async () => {
+    const test = await running({})
+    const imported = test.submit(addAsset(picture('hero')))
+    const asset = uid('a', 2)
+    // The step comes in the same turn as the write of R4.
+    for (let tick = 0; tick < 200 && test.view(asset)?.stages[0]?.runs[0]?.notes.picked !== true; tick += 1) {
+      await Promise.resolve()
+    }
+    expect(test.view(asset)?.stages[0].runs[0].notes.picked).toBe(true)
+    const plan = actions.addStage(test.state(), { asset, type: FLIP_TYPE }, ids())
+    expect(plan).toMatchObject({ ok: true })
+    await test.submitAll((plan as Extract<typeof plan, { ok: true }>).inputs)
+    await imported
+    await test.idle()
+
+    const flip = test.view(asset)?.stages[1].component
+    expect(test.runs().filter(({ component }) => component === flip)).toHaveLength(1)
+  })
+
+  it('runs a step that is added while R3 writes the picture of a reference, and gets no run with an empty input', async () => {
+    const test = await referencing(ASSET_TYPE, 'asset', [follow('hero', heroIds.result, 'h1')])
+    const hold = test.pauseAfter(({ type, payload }) => type === 'store/write-fields' && isWriteOf(payload, first))
+    const hero = test.submit(setHero('h2'))
+    await hold.reached
+    const plan = actions.addStage(test.state(), { asset: shipIds.asset, type: FLIP_TYPE }, ids())
+    expect(plan).toMatchObject({ ok: true })
+    await test.submitNow((plan as Extract<typeof plan, { ok: true }>).inputs)
+    hold.release()
+    await hero
+    await test.idle()
+
+    const flip = test.view()?.stages[1].component
+    const runs = test.started.filter(({ component }) => component === flip)
+    expect(runs.length).toBeGreaterThan(0)
+    expect(runs.filter(({ input }) => input.length === 0)).toEqual([])
+  })
+
   it('feeds the pipeline component from File again after a removed step', async () => {
     const test = await withStep()
 
@@ -317,7 +354,7 @@ describe('a stage that is out of date and does not cost money runs', () => {
       },
     })
 
-    expect(test.sent()).toEqual([])
+    expect(test.runs()).toEqual([])
   })
 })
 
@@ -747,7 +784,7 @@ describe('each image asset gets a pipeline entity', () => {
   it('makes a File stage and a pipeline component for an imported file, and nothing runs', async () => {
     const { test, seq } = await imported()
 
-    expect(test.sent(seq).map((input) => input.type)).toEqual(['store/add-entity'])
+    expect(test.sent(seq).map((input) => input.type)).toEqual(['store/add-entity', 'store/set-field'])
     expect(test.view(uid('a', 2))).toMatchObject({
       settled: true,
       stages: [{ typeLabel: 'File', outOfDate: false }],
@@ -875,7 +912,11 @@ describe('a picture that changed outside its pipeline', () => {
     const seq = await test.submit(unrelated())
 
     expect(test.sent(seq)).toEqual([])
-    expect(test.sent().filter((input) => input.type === 'store/set-field')).toHaveLength(1)
+    expect(
+      test
+        .sent()
+        .filter((input) => input.type === 'store/set-field' && input.payload.field === fieldOf(FILE_TYPE, 'file')),
+    ).toHaveLength(1)
     expect(test.bytes()).toBe(picture('edit'))
   })
 
@@ -995,12 +1036,13 @@ describe('close', () => {
     test.hub.start()
     const pipelines = test.attach()
     await pipelines.idle()
+    const before = test.sent().length
 
     pipelines.close()
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
     await pipelines.idle()
 
-    expect(test.sent()).toEqual([])
+    expect(test.sent()).toHaveLength(before)
   })
 })
 
@@ -1064,6 +1106,11 @@ const referencing = (type: Id, setting: string, references: readonly ReturnType<
   })
 
 const setHero = (name: string): Input => set(heroIds.first, FILE_TYPE, 'file', picture(name))
+
+const isWriteOf = (payload: unknown, component: Id) =>
+  (payload as { writes: { payload: { component: Id } }[] }).writes.some(
+    (write) => write.payload.component === component,
+  )
 
 const writesOf = (sent: { type: string; payload: Record<string, unknown> }[], component: Id) =>
   sent.filter(
@@ -1232,5 +1279,75 @@ describe('the stage type Asset gives the picture of a different asset', () => {
     expect(test.value(first, 'output')).toEqual([item(picture('h2'))])
     expect(test.bytes()).toBe(picture('h2'))
     expect(test.view()?.stages[0].outOfDate).toBe(false)
+  })
+})
+
+describe('R4: the picture that gives the result has the note picked', () => {
+  const noted = (name: string) => ({ ...item(picture(name)), notes: { run: 1, number: 1, picked: true } })
+
+  it('gives the note to the picture of runs that the pipeline component takes', async () => {
+    const test = await plain()
+
+    expect(test.value(first, 'runs')).toEqual([noted('h1')])
+  })
+
+  it('takes the first of three inputs with no pick', async () => {
+    const items = ['g1', 'g2', 'g3'].map((name, index) => ({
+      image: picture(name),
+      notes: { run: 1, number: index + 1 },
+    }))
+    const test = await running({
+      ship: {
+        stages: [
+          made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
+          made(pipelineComponent({ stages: [first], input: items, output: items, pushed: picture('g1') })),
+        ],
+        bytes: picture('g1'),
+      },
+    })
+
+    expect(test.value(first, 'runs')).toEqual([
+      { ...items[0], notes: { ...items[0].notes, picked: true } },
+      items[1],
+      items[2],
+    ])
+  })
+
+  it('takes the pick of the pipeline component', async () => {
+    const items = ['g1', 'g2', 'g3'].map((name, index) => ({
+      image: picture(name),
+      notes: { run: 1, number: index + 1 },
+    }))
+    const test = await running({
+      ship: {
+        stages: [
+          made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
+          made(
+            pipelineComponent({
+              stages: [first],
+              input: items,
+              output: items,
+              pick: picture('g2'),
+              pushed: picture('g2'),
+            }),
+          ),
+        ],
+        bytes: picture('g2'),
+      },
+    })
+
+    expect(test.value(first, 'runs')).toEqual([
+      items[0],
+      { ...items[1], notes: { ...items[1].notes, picked: true } },
+      items[2],
+    ])
+  })
+
+  it('removes no note and sends no second input', async () => {
+    const test = await plain()
+    const seq = await test.submit(unrelated())
+
+    expect(test.sent(seq)).toEqual([])
+    expect(test.value(first, 'runs')).toEqual([noted('h1')])
   })
 })

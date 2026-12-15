@@ -1841,7 +1841,7 @@ describe('the image tabs of the page', () => {
     expect(page.tabNames()).toEqual(['Game', 'hero', 'Packages', 'Settings'])
     expect(page.selectedTab()).toBe('hero')
     expect(document.activeElement).toBe(page.tab('hero'))
-    expect(page.rows().map((row) => row.textContent.slice(0, 4))).toEqual(['File', 'Flip', 'Resu'])
+    expect(page.rows().map((row) => row.textContent.slice(0, 4))).toEqual(['File', 'Flip', 'Resu', 'Earl'])
     expect(page.panel().querySelector('h2')?.textContent).toBe('hero')
     expect(page.panel().querySelector('img')?.getAttribute('src')).toBe(`/bytes/${HERO_HASH}`)
   })

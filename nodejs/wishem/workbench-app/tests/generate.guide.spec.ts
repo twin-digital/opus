@@ -102,7 +102,7 @@ const newProjectIn = async (folder: string) => {
 
 const panel = (page: Page, name: string) => page.getByRole('tabpanel', { name, exact: true })
 const stageList = (area: Locator) => area.getByRole('listbox', { name: 'Stages' })
-const rows = (area: Locator) => stageList(area).getByRole('option')
+const rows = (area: Locator) => stageList(area).locator('[role="option"]:not([data-earlier-item])')
 const row = (area: Locator, name: string) =>
   rows(area).filter({ has: area.page().locator('[data-row-name]').getByText(name, { exact: true }) })
 // The controls of a row are over its middle: a click goes to the name.

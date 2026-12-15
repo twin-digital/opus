@@ -65,4 +65,23 @@ describe('AddImageMenu', () => {
     draw({ open: true })
     expect(items()).toHaveLength(3)
   })
+
+  it('has the item Collect garbage of all images... only with onCollect, and calls it', async () => {
+    const onCollect = vi.fn()
+    draw({ onCollect })
+    await pressAndSettle(trigger())
+    await vi.waitFor(() => {
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Add image from file...',
+        'Generate image...',
+        'New image asset...',
+        'Collect garbage of all images...',
+      ])
+    }, WAIT)
+    await pressAndSettle(items()[3])
+    await vi.waitFor(() => {
+      expect(onCollect).toHaveBeenCalledOnce()
+    }, WAIT)
+    expect(onGenerate).not.toHaveBeenCalled()
+  })
 })

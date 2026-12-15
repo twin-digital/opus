@@ -112,7 +112,7 @@ describe('the folder of the types of Wishem', () => {
     }
     expect(scriptNamed('Asset').stage).toEqual({ references: ['asset'] })
     expect(scriptNamed('File').stage).toEqual({})
-    expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed'] })
+    expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed', 'hold'] })
     expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined, ['pixellab'], undefined])
   })
 })

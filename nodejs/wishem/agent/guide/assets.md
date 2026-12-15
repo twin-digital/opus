@@ -33,7 +33,7 @@ The bytes hold only the data. The asset holds settings that are true in each use
 
 ## The picture of an image asset
 
-An image asset of the game gets its picture from a pipeline: the stages, and then the pipeline component, which gives the result and holds the size. Change that picture and its size only with the tools of the pipeline, not with `setField`. Read the topic `image-pipeline`.
+An image asset of the game gets its picture from a pipeline: the stages, and then the pipeline component, which gives the result and holds the size. Change that picture and its size only with the tools of the pipeline, not with `setField`. Read the topic `image-pipeline`. It also gives the earlier states of an image and the removal of pictures.
 
 ## Files of the designer
 
