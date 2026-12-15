@@ -23,6 +23,7 @@ import type {
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { duplicateEntity } from '@thrashplay/wishem-core'
 import { newId, type IdPrefix } from '../tools/new-id.js'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
@@ -197,7 +198,13 @@ export interface ProductPanelProps {
    * The highest severity of the problems of each entity: the badge of its item.
    */
   marks?: ReadonlyMap<Id, MarkSeverity>
+  /**
+   * Called after the outcome `saved` of the `add-entity` input of Duplicate, with the ID of the copy.
+   */
+  onDuplicated?: (entity: Id) => void
 }
+
+type Origin = 'list' | 'inspector'
 
 /**
  * The section `Component types`: its heading, the button `New component type`, and the form.
@@ -243,16 +250,20 @@ export const ProductPanel = ({
   onCreated,
   reveal,
   marks,
+  onDuplicated,
 }: ProductPanelProps) => {
   const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
-  const [check, setCheck] = useState<{ entity: Id; target: Id }>()
+  const [check, setCheck] = useState<{ entity: Id; target: Id; origin: Origin }>()
   const [removing, setRemoving] = useState<{ entity: Id; target: Id }>()
   const [removeError, setRemoveError] = useState<{ entity: Id; target: Id; text: string }>()
   const [refocus, setRefocus] = useState<{ entity: Id; component: Id; index: number }>()
+  const [duplicateError, setDuplicateError] = useState<string>()
+  const [listFocus, setListFocus] = useState<{ removed: Id; next?: Id }>()
+  const [addFocus, setAddFocus] = useState<Id>()
 
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
@@ -360,6 +371,28 @@ export const ProductPanel = ({
     target?.focus()
   }, [refocus, model]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // After a removal from the list, the focus goes to the row of the next entity, else to `Create entity`.
+  useLayoutEffect(() => {
+    if (!listFocus || model.entities.some(({ id }) => id === listFocus.removed)) {
+      return
+    }
+    setListFocus(undefined)
+    const row =
+      listFocus.next === undefined ?
+        undefined
+      : root.current?.querySelector<HTMLElement>(`[data-entity-row="${listFocus.next}"]`)
+    ;(row ?? root.current?.querySelector<HTMLElement>('[data-create-entity]'))?.focus()
+  }, [listFocus, model])
+
+  // `Add component` of a row: the focus goes to the select `Component type` of that entity.
+  useLayoutEffect(() => {
+    if (addFocus === undefined || addFocus !== entity?.id) {
+      return
+    }
+    setAddFocus(undefined)
+    root.current?.querySelector<HTMLElement>('[data-add-component] [role="combobox"]')?.focus()
+  }, [addFocus, entity?.id])
+
   const buttonOf = (target: Id): HTMLElement | undefined =>
     target === 'entity' ?
       (root.current?.querySelector<HTMLElement>('[data-remove-entity]') ?? undefined)
@@ -367,13 +400,17 @@ export const ProductPanel = ({
         (button) => button.getAttribute('data-remove-component') === target,
       )
 
-  const remove = async (target: Id) => {
-    if (!onChange || !entity || busy.current) {
+  const remove = async (target: Id, owner: Id, origin: Origin) => {
+    if (!onChange || busy.current) {
       return
     }
     busy.current = true
-    const owner = entity.id
     const index = inspected?.components.findIndex(({ id }) => id === target) ?? -1
+    const at = items.findIndex(({ id }) => id === owner)
+    const next = (
+      at + 1 < items.length ? items.at(at + 1)
+      : at > 0 ? items.at(at - 1)
+      : undefined)?.id
     setRemoveError(undefined)
     setRemoving({ entity: owner, target })
     let outcome: ChangeOutcome
@@ -396,6 +433,11 @@ export const ProductPanel = ({
       setCheck(undefined)
       if (target !== 'entity') {
         setRefocus({ entity: owner, component: target, index })
+      } else if (origin === 'list') {
+        if (next !== undefined) {
+          onSelect(next)
+        }
+        setListFocus({ removed: owner, next })
       }
     } else {
       const failure = target === 'entity' ? 'The entity is not removed.' : 'The component is not removed.'
@@ -403,24 +445,74 @@ export const ProductPanel = ({
     }
   }
 
-  const press = (target: Id) => {
-    if (!onChange || !entity || busy.current) {
+  const press = (target: Id, origin: Origin = 'inspector', owner = entity?.id) => {
+    if (!onChange || owner === undefined || busy.current) {
       return
     }
     setRemoveError(undefined)
-    const impact =
-      target === 'entity' ? entityRemoval(holders, store, entity.id) : componentRemoval(holders, store, target)
+    setDuplicateError(undefined)
+    const impact = target === 'entity' ? entityRemoval(holders, store, owner) : componentRemoval(holders, store, target)
     if (hasImpact(impact)) {
-      setCheck({ entity: entity.id, target })
+      setCheck({ entity: owner, target, origin })
     } else {
-      void remove(target)
+      void remove(target, owner, origin)
     }
   }
 
   const close = (target: Id) => {
+    const from = check?.origin
     setCheck(undefined)
     setRemoveError(undefined)
-    buttonOf(target)?.focus()
+    if (target === 'entity' && from === 'list') {
+      root.current?.querySelector<HTMLElement>(`[data-entity-row="${check?.entity}"]`)?.focus()
+    } else {
+      buttonOf(target)?.focus()
+    }
+  }
+
+  const duplicate = async (id: Id) => {
+    const index = model.entities.findIndex((candidate) => candidate.id === id)
+    const original = index < 0 ? undefined : model.entities.at(index)
+    if (!onChange || !original || busy.current) {
+      return
+    }
+    busy.current = true
+    setDuplicateError(undefined)
+    const copy = duplicateEntity(original, model.definitions, makeId)
+    let outcome: ChangeOutcome
+    try {
+      outcome = await onChange({ operation: 'add-entity', payload: { entity: copy, index: index + 1 } })
+    } catch (thrown) {
+      console.error(thrown)
+      outcome = { saved: false, reason: FAILED }
+    }
+    busy.current = false
+    if (!mounted.current) {
+      return
+    }
+    if (outcome.saved) {
+      onDuplicated?.(copy.id)
+    } else {
+      setDuplicateError(`The entity is not duplicated. ${outcome.reason}`.trim())
+    }
+  }
+
+  const actions = onChange && {
+    duplicate: (id: Id) => {
+      void duplicate(id)
+    },
+    remove: (id: Id) => {
+      if (id !== entity?.id) {
+        onSelect(id)
+      }
+      press('entity', 'list', id)
+    },
+    addComponent: (id: Id) => {
+      if (id !== entity?.id) {
+        onSelect(id)
+      }
+      setAddFocus(id)
+    },
   }
 
   const checkOf = (target: Id): ReactNode => {
@@ -445,7 +537,7 @@ export const ProductPanel = ({
         onCancel={() => {
           close(target)
         }}
-        onRemove={() => void remove(target)}
+        onRemove={() => void remove(target, entity.id, check?.origin ?? 'inspector')}
         onSelectHolder={(holder: RemovalHolder) => {
           setCheck(undefined)
           onSelect(holder.owner)
@@ -506,9 +598,12 @@ export const ProductPanel = ({
           items={items}
           selected={entity?.id}
           onSelect={onSelect}
+          actions={actions}
+          duplicateError={duplicateError}
           onCreate={
             onChange &&
             (async () => {
+              setDuplicateError(undefined)
               const id = makeId('e')
               const outcome = await onChange({ operation: 'add-entity', payload: { entity: { id, components: [] } } })
               if (outcome.saved) {

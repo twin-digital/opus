@@ -221,6 +221,16 @@ You can change the structure of your product in the product panel. The change al
 
 Press `Create entity` at the end of the list header. The new entity has no component. Its name is `No components`. The panel selects it and puts the focus on the select `Component type`.
 
+### Use the menu and the keys of the entity list
+
+Right-click a row of the entity list, or focus a row and press Shift+F10 or the menu key. The panel selects the entity and opens the menu `Actions of <name> <short ID>`. The menu has three items:
+
+- `Duplicate` (Ctrl+D) makes a copy of the entity with its components and values. The panel selects the copy. A link between components of the entity names the components of the copy.
+- `Remove` (Delete) removes the entity, with the check of "Remove a component or an entity".
+- `Add component` selects the entity and puts the focus on the select `Component type`.
+
+Press Escape to close the menu. The focus returns to the row. With the focus on a row, press ArrowDown and ArrowUp to select the next and the previous row, and Home and End to select the first and the last row. The selection does not wrap. Press Delete to remove the entity, and Ctrl+D to duplicate it. These keys act only when the focus is on a row. In a text box, Delete keeps its normal action. When the page has no input port, the menu does not open, and Delete and Ctrl+D do nothing.
+
 ### Add a component
 
 1. Select an entity.

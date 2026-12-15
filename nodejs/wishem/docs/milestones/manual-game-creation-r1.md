@@ -809,6 +809,39 @@ Stop the server with Ctrl+C.
 
     Result: `1 passed`. The test does steps 1 to 10, with the keys of step 9 and a read of the clipboard in step 7.
 
+## Duplicate an entity, the menu, and the keys
+
+Each row of the entity list has a menu with `Duplicate`, `Remove`, and `Add component`. The keys of the list act when the focus is on a row.
+
+Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The list shows one entity, `Counter, Color`.
+
+1. Right-click the row `Counter, Color`. Result: the menu `Actions of Counter, Color <short ID>` shows `Duplicate`, `Remove`, and `Add component`. Press Escape. Result: the menu closes, and the focus is on the row.
+2. Right-click the row again and choose `Duplicate`. Result: the list shows a second row `Counter, Color`, the copy is selected, the focus is on its row, and `state.json` holds the copy with a new entity ID, new component IDs, and the same values.
+3. Set the field `count` of the copy to 7 and press Enter. Result: `state.json` holds 7 for the copy and 0 for the original.
+4. Make a component type `Link` with a field `to` of the type `component`. Right-click the row of the original, choose `Add component`, and choose `Link`. Result: the focus is on the select `Component type`. Press `Add component`, and set `to` to the `Counter` component of the entity. Right-click the row of the original and choose `Duplicate`. Result: in `state.json`, the field `to` of the copy names the `Counter` component of the copy, and the field `to` of the original names its own `Counter` component.
+5. Click the row of the original. Press ArrowDown, ArrowUp, End, and Home. Result: the selection and the focus move to the next row, the previous row, the last row, and the first row. Press Ctrl+D. Result: a copy is selected, and the web browser adds no bookmark. Press Delete. Result: the check of the removal opens (the copy holds values), and the focus is on `Cancel`. Press Escape. Result: the check closes, and the focus is on the row. Press Delete and then choose `Remove` in the check. Result: the copy is removed, and the entity at the same place is selected, with the focus on its row. Press `Create entity`, click the new row `No components`, and press Delete. Result: the entity is removed at once with no check, and the previous row is selected.
+6. Click the row of the original. In the text box `color`, press Home and then Delete. Result: the text box loses its first character, the focus stays in it, and the list keeps each entity. Write the old value back and press Enter.
+7. Press `Run` and wait until the mark says `Running` and the stage shows a view for each entity that has a `Counter`. Click the row of the original and press Ctrl+D. Result: the stage shows one more view, and the mark still says `Running`. Press `Stop`.
+8. Note the number n of the entities. Click the row of the original, set `count` to 5, and press Enter. Result: `state.json` holds 5. Press Ctrl+D on the row of the original. Result: the list shows n+1 entities. Rewind the workbench one input. Result: the list shows n entities, `state.json` holds no entity with the ID of the copy, and the original keeps `count` 5. The state after the rewind (no copy, `count` 5) differs from the state before it (a copy) and from the state of a rewind of two inputs (`count` 0). Then click the first row and press Delete, and choose `Remove` in the check, until no entity is left. Result: after each removal the entity at the same place is selected with the focus on its row. After the last removal the list shows `No entities yet.`, and the focus is on `Create entity`.
+
+Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+9. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=duplicate
+   ```
+
+   Result: `1 passed`. The test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind" is in `tests/duplicate.guide.spec.ts`. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

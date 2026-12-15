@@ -30,6 +30,20 @@ import { cid, comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
 import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
 import type { StageState } from './use-stage-link.js'
+import type { EntityListProps } from '../components/EntityList.js'
+
+const listing: { props: unknown } = vi.hoisted(() => ({ props: undefined }))
+
+vi.mock('../components/EntityList.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/EntityList.js')>()
+  return {
+    ...actual,
+    EntityList: (props: EntityListProps) => {
+      listing.props = props
+      return actual.EntityList(props)
+    },
+  }
+})
 
 const SECOND_ENTITY = 'e_5f0c1d2e-aaaa-4bbb-8ccc-0123456789ab'
 
@@ -1680,6 +1694,83 @@ describe('ProductTool', () => {
         expect(alertText()).toBe('The entity is not created. The ID is in use.')
         addToPart(port)
         expect(current()).toEqual([null, 'true', null])
+      })
+    })
+
+    describe('the copy of Duplicate, in each order of the outcome and the part', () => {
+      const deferred = () => {
+        let resolve: (outcome: SubmitResult) => void = () => undefined
+        const promise = new Promise<SubmitResult>((done) => (resolve = done))
+        return { promise, resolve }
+      }
+      const withCopy = (model: Model): Model => ({
+        ...model,
+        entities: [model.entities[0], { id: NEW_ENTITY, enabled: true, components: [] }, ...model.entities.slice(1)],
+      })
+      const rig = () => {
+        const port = fakeStagePort({ product: productModel, store: workbenchModel })
+        const wait = deferred()
+        const submit = vi.fn(() => wait.promise)
+        return { port, wait, input: { submit } satisfies InputPort, submit }
+      }
+      const duplicate = (id: string) => {
+        act(() => {
+          ;(listing.props as EntityListProps).actions?.duplicate(id)
+        })
+      }
+      const resolveOk = async (wait: ReturnType<typeof deferred>) => {
+        await act(async () => {
+          wait.resolve({ ok: true, seq: 1 })
+          await Promise.resolve()
+        })
+      }
+      const addCopy = (port: ReturnType<typeof fakeStagePort>) => {
+        act(() => {
+          port.set({ product: withCopy(productModel), store: workbenchModel })
+        })
+      }
+      const rowOf = (id: string) => container.querySelector(`[data-entity-row="${id}"]`)
+
+      it('the outcome first: selects the copy when the part holds it, and focuses its row', async () => {
+        const { port, wait, input, submit } = rig()
+        render(port, input)
+        select(0)
+        duplicate(SAMPLE_ENTITY)
+        expect(submit).toHaveBeenCalledTimes(1)
+        await resolveOk(wait)
+        expect(current()).toEqual(['true', null])
+        addCopy(port)
+        expect(current()).toEqual([null, 'true', null])
+        expect(document.activeElement).toBe(rowOf(NEW_ENTITY))
+        expect(document.activeElement).not.toBe(typeTrigger())
+      })
+
+      it('the part first: keeps the selection until the outcome, then selects the copy and focuses its row', async () => {
+        const { port, wait, input } = rig()
+        render(port, input)
+        select(1)
+        duplicate(SAMPLE_ENTITY)
+        addCopy(port)
+        expect(current()).toEqual([null, null, 'true'])
+        expect(document.activeElement).not.toBe(rowOf(NEW_ENTITY))
+        await resolveOk(wait)
+        expect(current()).toEqual([null, 'true', null])
+        expect(document.activeElement).toBe(rowOf(NEW_ENTITY))
+      })
+
+      it('a refusal does not change the selection or the focus', async () => {
+        const { port, wait, input } = rig()
+        render(port, input)
+        select(1)
+        duplicate(SAMPLE_ENTITY)
+        await act(async () => {
+          wait.resolve({ ok: false, reason: 'invalid', problems: [{ message: 'The ID is in use.' }] })
+          await Promise.resolve()
+        })
+        expect(alertText()).toBe('The entity is not duplicated. The ID is in use.')
+        addCopy(port)
+        expect(current()).toEqual([null, null, 'true'])
+        expect(document.activeElement).not.toBe(rowOf(NEW_ENTITY))
       })
     })
 
