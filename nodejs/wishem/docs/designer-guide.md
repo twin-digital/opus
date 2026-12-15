@@ -299,6 +299,26 @@ While the product runs, the tab `Problems` also shows the faults of the run:
 
 Save a correct file, and the row goes away. A view that threw draws again with no action. After a view file that threw when it loaded, the page loads again by itself.
 
+### A row goes to its thing
+
+A row of the tab `Problems` goes to its thing. Click the row, or press Enter or Space when the row has the focus. The row is selected, and the page shows the place of the thing. The focus stays on the row. A line below the table says where the thing shows:
+
+- `Shown in the product panel: <label>`: an entity, a component, or a field. The entity list selects the entity, and the inspector shows it. A component or a field also shows a mark and scrolls into view.
+- `Shown in the assets: <label>`: an asset. The asset list shows the asset with a mark.
+- `Shown in the component type: <label>`: a component type, a script, or a view. The panel of the component type opens. A row with a script file or a view file and a line shows the tab `Code` with that file, and marks the line.
+
+A row of a view file or of a script file with no thing goes to the tab `Code` of the component type of the file. The component type comes from the thing, or from `componentType` of the sidecar of the file.
+
+Some rows have no place, for example a row of `state.json` with no thing. The line below the table then says `This problem has no place on the page.`. When the thing, or its file, is not in your product now, the line says `<label> is not on the page now.`. The page shows no error in both cases.
+
+A row with a file has the button `Copy location`. It copies `<file>:<line>`, or `<file>` when the row has no line, and the line shows `Copied <text>.`. When the browser refuses, the line shows `The location cannot be copied.`. The text never holds the folder of your computer.
+
+A mark stays until the next go-to, a change of the selected entity, a close of the panel of the component type, or a change of the select `Model`. The color of the mark follows the severity of the row.
+
+A thing with a problem also shows a badge. An item of the entity list shows `Error` or `Warning` for the highest severity of its rows. The tab `Code` of a component type panel shows the same badge for the rows that go to a file of that type. A row of the severity `Message` gives no badge. The badge goes when its rows go.
+
+To use the keyboard, press Tab to move the focus to one row of the table. Up and Down move the focus one row, and Home and End move it to the first and the last row. Enter or Space selects the row. Press Tab to go to `Copy location`, and press Tab again to leave the panel.
+
 ## The component type panel
 
 The component type panel shows one component type of your product. To open it, select an entity in the product panel. Then press the name of a component type in the inspector. The panel shows in the place of the product panel. Press `Back to the product panel` to close it. The product panel keeps its selection.

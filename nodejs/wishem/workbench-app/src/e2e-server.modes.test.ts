@@ -111,6 +111,19 @@ describe('e2e-server workbench views folders', () => {
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
   })
 
+  it('has a mode for the selection of a problem with its folders, its fixtures, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withProblemSelection')?.name).toBe('problem-selection')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-problem-selection-${name}-'))`)
+      expect(ignored).toContain(`.e2e-problem-selection-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'problem-selection', 'additions.json'")
+    expect(source).toContain("'fixtures', 'problem-selection', 'problems.json'")
+    expect(source).toContain("'/__problem-selection-clear'")
+    expect(playwrightConfig).toContain("server('problem-selection'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-selection'),")
+  })
+
   it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
     expect(modes.find((mode) => mode.flag === 'withToolTabs')?.name).toBe('tool-tabs')
     for (const name of ['model', 'product', 'scripts', 'views']) {

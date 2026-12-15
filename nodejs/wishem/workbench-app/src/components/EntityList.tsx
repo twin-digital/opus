@@ -3,6 +3,7 @@ import type { Id } from '@thrashplay/wishem-core'
 import { Badge, Button, Menu, ZeroState, type MenuItem } from '@thrashplay/wishem-ui'
 import type { ChangeOutcome } from './FieldRow.js'
 import { ListFilter } from './ListFilter.js'
+import type { MarkSeverity } from './problem-place.js'
 import { matchesFilter } from './list-filter.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
@@ -14,6 +15,10 @@ export interface EntityListItem {
    * With `false`, the item shows the badge `Disabled`.
    */
   enabled: boolean
+  /**
+   * The highest severity of the problems of the entity. The item shows the badge `Error` or `Warning` before `Script error`.
+   */
+  problem?: MarkSeverity
   /**
    * With `true`, the item shows the badge `Script error`.
    */
@@ -226,6 +231,11 @@ export const EntityList = ({
                               {item.name}
                             </span>
                             {!item.enabled && <Badge>Disabled</Badge>}
+                            {item.problem !== undefined && (
+                              <Badge variant={item.problem === 'error' ? 'danger' : 'warning'}>
+                                {item.problem === 'error' ? 'Error' : 'Warning'}
+                              </Badge>
+                            )}
                             {item.scriptError === true && <Badge variant='danger'>Script error</Badge>}
                             {item.scriptWaits === true && <Badge variant='warning'>Script waits</Badge>}
                           </span>

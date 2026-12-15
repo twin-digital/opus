@@ -1,13 +1,23 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { PRODUCT_ASSET_FILES_ID, PROBLEMS_ID, readAssetFilesPart, type Id, type Model } from '@thrashplay/wishem-core'
+import {
+  PRODUCT_ASSET_FILES_ID,
+  PROBLEMS_ID,
+  readAssetFilesPart,
+  type CodePart,
+  type Id,
+  type Model,
+  type ProductProblem,
+} from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
 import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
+import { problemPlace, type PlaceResult } from './components/problem-place.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
+import type { Reveal } from './components/reveal.js'
 import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
@@ -79,7 +89,7 @@ interface OpenType {
    * The component of the inspector that opened the type. Only the origin `component` has one.
    */
   component?: Id
-  origin: 'component' | 'new'
+  origin: 'component' | 'new' | 'problem'
 }
 
 interface BelowProps {
@@ -91,13 +101,26 @@ interface BelowProps {
   open: OpenType | undefined
   onOpen: (open: OpenType | undefined) => void
   onEditImage: (asset: Id, stage?: Id) => void
+  problems: readonly ProductProblem[]
+  reveal: Reveal | undefined
 }
 
 /**
  * The product panel when the port reads a part `product`, and the zero state when it does not. An open component
  * type panel shows after the product panel, which stays mounted and hidden.
  */
-const Below = ({ port, input, stage, selection, onSelection, open, onOpen, onEditImage }: BelowProps) =>
+const Below = ({
+  port,
+  input,
+  stage,
+  selection,
+  onSelection,
+  open,
+  onOpen,
+  onEditImage,
+  problems,
+  reveal,
+}: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
   : <>
@@ -109,6 +132,8 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen, onEdi
           onSelection={onSelection}
           onOpenType={onOpen}
           onEditImage={onEditImage}
+          problems={problems}
+          {...(reveal && { reveal })}
         />
       </div>
       {open && (
@@ -119,6 +144,8 @@ const Below = ({ port, input, stage, selection, onSelection, open, onOpen, onEdi
           target={open.target}
           type={open.type}
           selection={selection}
+          problems={problems}
+          {...(reveal && { reveal })}
           onBack={() => {
             onOpen(undefined)
           }}
@@ -190,6 +217,8 @@ const Content = ({
   open,
   onOpen,
   onEditImage,
+  problems,
+  reveal,
   layout,
   onLayout,
 }: ContentProps) => {
@@ -214,6 +243,8 @@ const Content = ({
         open={open}
         onOpen={onOpen}
         onEditImage={onEditImage}
+        problems={problems}
+        reveal={reveal}
       />
     ),
     ...Object.fromEntries(
@@ -320,10 +351,12 @@ const Content = ({
 interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
-  stage: StageState
   selection: readonly string[]
-  productViews: ProductViews | undefined
-  viewFailures: ViewFailures | undefined
+  /**
+   * The joined list of the problems of the page.
+   */
+  problems: readonly ProductProblem[]
+  onGoTo: (problem: ProductProblem) => PlaceResult
   /**
    * Pixels. No value: the maximum height `--dock-max-height`.
    */
@@ -405,10 +438,9 @@ const useQuestionTitle = (active: boolean) => {
 const BottomDock = ({
   port,
   input,
-  stage,
   selection,
-  productViews,
-  viewFailures,
+  problems,
+  onGoTo,
   height,
   folded,
   onHeight,
@@ -421,14 +453,6 @@ const BottomDock = ({
   const questionWaits = useQuestionWaiting(port)
   useQuestionTitle(questionWaits)
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
-  const viewRows = useViewProblems(port, productViews, viewFailures)
-  const runRows = useRunProblems(port, stage)
-  const failure = failedRunMessage((usePart(port, 'constructs') as ConstructList | undefined)?.constructs.play)
-  const joined = useProblems(
-    port,
-    useMemo(() => [viewRows, runRows], [viewRows, runRows]),
-  )
-  const problems = useMemo(() => withRunFailure(joined, failure), [joined, failure])
   const [tab, setTab] = useState('wishes')
   const tabs: DockTab[] = [
     ...(hasAgent ?
@@ -447,7 +471,7 @@ const BottomDock = ({
           id: 'problems',
           label: 'Problems',
           after: <ProblemCounts {...countProblems(problems)} />,
-          panel: <ProblemsPanel problems={problems} />,
+          panel: <ProblemsPanel problems={problems} onGoTo={onGoTo} />,
         },
       ]
     : []),
@@ -602,6 +626,17 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
 
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()
+  const [reveal, setReveal] = useState<Reveal>()
+  const viewRows = useViewProblems(port, productViews, viewFailures)
+  const runRows = useRunProblems(port, stage)
+  const failure = failedRunMessage(constructs?.constructs.play)
+  const joined = useProblems(
+    port ?? NO_PORT,
+    useMemo(() => [viewRows, runRows], [viewRows, runRows]),
+  )
+  const problems = useMemo(() => withRunFailure(joined, failure), [joined, failure])
+  const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
+  const revealCount = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
@@ -633,8 +668,30 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const onOpen = (next: OpenType | undefined) => {
     if (next === undefined) {
       closed.current = open && { component: open.component, origin: open.origin }
+      setReveal(undefined)
     }
     setOpen(next)
+  }
+  const goTo = (problem: ProductProblem): PlaceResult => {
+    const result = problemPlace(problem, { product, code: productCode })
+    if (!result.found) {
+      return result
+    }
+    const { place } = result
+    revealCount.current += 1
+    const n = revealCount.current
+    setReveal({
+      n,
+      place,
+      severity: problem.severity,
+      message: problem.message,
+    })
+    if (place.kind === 'type' || place.kind === 'code') {
+      setOpen({ target: 'product', type: place.componentType, origin: 'problem' })
+    } else {
+      setOpen(undefined)
+    }
+    return result
   }
   return (
     <PaidPortContext value={port}>
@@ -665,6 +722,8 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             onSelection={setSelection}
             open={open}
             onOpen={onOpen}
+            problems={problems}
+            reveal={reveal}
             layout={layout}
             onLayout={setLayout}
           />
@@ -676,10 +735,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
           <BottomDock
             port={port}
             input={input}
-            stage={stage}
             selection={selection}
-            productViews={productViews}
-            viewFailures={viewFailures}
+            problems={problems}
+            onGoTo={goTo}
             height={layout.dockHeight}
             folded={layout.dockFolded}
             onHeight={(dockHeight) => {

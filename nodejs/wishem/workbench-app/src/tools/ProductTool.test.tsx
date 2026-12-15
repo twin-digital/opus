@@ -1,4 +1,4 @@
-import type { Model } from '@thrashplay/wishem-core'
+import type { Model, ProductProblem } from '@thrashplay/wishem-core'
 import {
   ASSET_FILES_ID,
   assetFilesInputs,
@@ -25,6 +25,7 @@ import {
   ProductTool,
   type ProductToolProps,
 } from './ProductTool.js'
+import type { Reveal } from '../components/reveal.js'
 import { cid, comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
 import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
@@ -803,7 +804,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product, store, and the parts of the asset files', () => {
+  it('reads no part other than product, product-code, store, and the parts of the asset files', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -815,7 +816,7 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    const allowed = ['product', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    const allowed = ['product', 'product-code', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
     expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
   })
@@ -2042,6 +2043,203 @@ describe('ProductTool', () => {
           expect(current()).toEqual([null, null, null])
           expect(container.querySelector('nav')?.contains(document.activeElement)).toBe(true)
         })
+      })
+    })
+  })
+
+  describe('a go-to of the page', () => {
+    const IMAGE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+    const assetId = (index: number) => `a_${String(index).padStart(8, '0')}-0000-4000-8000-000000000000`
+    const withAssets: Model = {
+      ...productModel,
+      definitions: [...productModel.definitions, { id: IMAGE, label: 'Image', fields: [] }],
+      assets: Array.from({ length: 10 }, (_, index) => ({
+        id: assetId(index),
+        enabled: true,
+        components: [comp(assetId(index), IMAGE)],
+      })),
+    }
+    const COLOR_COMPONENT = cid(SAMPLE_ENTITY, COLOR_TYPE)
+    const COUNTER_COMPONENT = cid(SAMPLE_ENTITY, COUNTER_TYPE)
+    const scrolled: Element[] = []
+
+    beforeEach(() => {
+      scrolled.length = 0
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    const mount = (model: Model = productModel) => {
+      const hub: Hub = createHub({
+        subsystems: [createStore({ model: { definitions: [], entities: [] } }), createStore({ id: 'product', model })],
+      })
+      hub.start()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const show = (extra: Partial<ProductToolProps>) => {
+        act(() => {
+          root.render(
+            <ProductTool
+              port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+              input={undefined}
+              stage={STAGE_OFF}
+              {...extra}
+            />,
+          )
+        })
+      }
+      return show
+    }
+    const field = (component: string, id: string): Reveal['place'] => ({
+      kind: 'entity',
+      entity: SAMPLE_ENTITY,
+      component,
+      field: id,
+    })
+    const reveal = (n: number, place: Reveal['place'], severity: Reveal['severity'] = 'error'): Reveal => ({
+      n,
+      place,
+      severity,
+      message: 'm',
+    })
+    const marked = () => Array.from(container.querySelectorAll('[data-problem-mark]'))
+    const names = (nodes: Element[]) =>
+      nodes.map((node) => node.getAttribute('data-field') ?? node.getAttribute('data-asset'))
+    const chooseModel = (name: string) => {
+      pressElement(textbox('Model'))
+      const options = Array.from(document.querySelectorAll('[role="option"]'))
+      pressElement(options.find((option) => option.textContent === name) as Element)
+    }
+    const COLOR_KEY = `${COLOR_COMPONENT}:${COLOR_FIELD}`
+    const COUNT_KEY = `${COUNTER_COMPONENT}:${COUNT_FIELD}`
+
+    it('sets the select Model to Game, selects the entity, and marks and scrolls to the field row', () => {
+      const show = mount()
+      show({})
+      chooseModel('Workbench (tools)')
+      expect(textbox('Model').textContent).toBe('Workbench (tools)')
+      show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) })
+      expect(textbox('Model').textContent).toBe('Game')
+      expect(container.querySelector('nav [aria-current="true"]')?.textContent).toContain('Color, Counter')
+      expect(names(marked())).toEqual([COUNT_KEY])
+      expect(marked()[0]?.className).toContain('outline-danger-text')
+      expect(names(scrolled)).toEqual([COUNT_KEY])
+    })
+
+    it('moves the mark at a second reveal of another field', () => {
+      const show = mount()
+      show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) })
+      show({ reveal: reveal(2, field(COLOR_COMPONENT, COLOR_FIELD), 'warning') })
+      expect(names(marked())).toEqual([COLOR_KEY])
+      expect(marked()[0]?.className).toContain('outline-warning-text')
+      expect(names(scrolled)).toEqual([COUNT_KEY, COLOR_KEY])
+    })
+
+    it('marks the component of a reveal with no field', () => {
+      const show = mount()
+      show({ reveal: reveal(1, { kind: 'entity', entity: SAMPLE_ENTITY, component: COUNTER_COMPONENT }) })
+      expect(marked().map((node) => node.getAttribute('data-component'))).toEqual([COUNTER_COMPONENT])
+    })
+
+    it('removes the mark when another entity is selected', () => {
+      const show = mount()
+      show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) })
+      expect(marked()).toHaveLength(1)
+      select(1)
+      expect(container.querySelector('nav [aria-current="true"]')?.textContent).toContain('Counter')
+      expect(marked()).toEqual([])
+      select(0)
+      expect(marked()).toEqual([])
+    })
+
+    it('removes the mark when the select Model changes', () => {
+      const show = mount()
+      show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) })
+      chooseModel('Workbench (tools)')
+      expect(marked()).toEqual([])
+      chooseModel('Game')
+      expect(marked()).toEqual([])
+    })
+
+    it('removes the mark when the reveal leaves', () => {
+      const show = mount()
+      show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) })
+      show({})
+      expect(marked()).toEqual([])
+    })
+
+    it('shows all assets for a reveal of an asset beyond the limit, and marks it', () => {
+      const show = mount(withAssets)
+      show({})
+      expect(container.querySelectorAll('[role="option"]')).toHaveLength(8)
+      show({ reveal: reveal(1, { kind: 'asset', asset: assetId(0) }, 'warning') })
+      expect(container.querySelectorAll('[role="option"]')).toHaveLength(10)
+      expect(names(marked())).toEqual([assetId(0)])
+      expect(names(scrolled)).toContain(assetId(0))
+      expect(container.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('data-asset')).toBe(
+        assetId(0),
+      )
+    })
+
+    it('marks nothing for a reveal of a type', () => {
+      const show = mount()
+      show({ reveal: reveal(1, { kind: 'type', componentType: COUNTER_TYPE }) })
+      expect(marked()).toEqual([])
+    })
+
+    describe('the marks of the list', () => {
+      const row = (extra: Partial<ProductProblem>): ProductProblem => ({
+        severity: 'error',
+        message: 'm',
+        source: 'model',
+        thing: { kind: 'entity', entity: SAMPLE_ENTITY, label: 'Entity' },
+        ...extra,
+      })
+      const badges = (index: number) =>
+        Array.from(items()[index]?.querySelectorAll('span') ?? [])
+          .filter((span) => span.children.length === 0)
+          .map((span) => span.textContent)
+
+      it('shows the badge of the highest severity before Script error, and holds its text in the name', () => {
+        const show = mount()
+        show({
+          problems: [row({ severity: 'warning' }), row({ severity: 'error' })],
+          stage: connected(
+            fakeStagePort({ update: updatePart(colorFault({ entity: SAMPLE_ENTITY, component: COLOR_COMPONENT })) }),
+          ),
+        })
+        expect(badges(0).slice(1, 3)).toEqual(['Error', 'Script error'])
+        expect(items()[0]?.textContent).toContain('Error')
+        expect(badges(1)).not.toContain('Error')
+      })
+
+      it('shows the badge Warning for a warning only', () => {
+        const show = mount()
+        show({ problems: [row({ severity: 'warning' })] })
+        expect(badges(0)).toContain('Warning')
+        expect(items()[0]?.textContent).toContain('Warning')
+      })
+
+      it('shows no badge for a message, and no badge when the rows leave', () => {
+        const show = mount()
+        show({ problems: [row({ severity: 'message' })] })
+        expect(badges(0)).not.toContain('Error')
+        expect(badges(0)).not.toContain('Warning')
+        show({ problems: [row({})] })
+        expect(badges(0)).toContain('Error')
+        show({ problems: [] })
+        expect(badges(0)).not.toContain('Error')
+      })
+
+      it('shows no badge in the model Workbench', () => {
+        const show = mount()
+        show({ problems: [row({})] })
+        chooseModel('Workbench (tools)')
+        expect(container.textContent).not.toContain('ERROR')
+        expect(items()).toHaveLength(0)
       })
     })
   })

@@ -2,6 +2,7 @@ import type { Model, ProductProblem } from '@thrashplay/wishem-core'
 import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { Dock } from '../../../components/Dock.js'
 import { countProblems } from '../../../components/problem-order.js'
+import { problemKey, type PlaceResult } from '../../../components/problem-place.js'
 import { ProblemCounts } from '../../../components/ProblemCounts.js'
 import { ProblemsPanel } from '../../../components/ProblemsPanel.js'
 import { runProblemRows, withRunFailure } from '../../../tools/run-problems.js'
@@ -132,6 +133,42 @@ const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
   column: 1,
 }))
 
+const withPlace: ProductProblem = {
+  severity: 'error',
+  source: 'run',
+  message: 'Count failed in tick: boom',
+  file: 'Count.ts',
+  line: 3,
+  thing: { kind: 'script', script: 'Count', label: 'Entity e_1a2b3c4d · Counter' },
+}
+const withNoPlace: ProductProblem = {
+  severity: 'error',
+  source: 'model',
+  message: 'The text is not valid JSON.',
+  file: 'state.json',
+  line: 3,
+  column: 12,
+}
+const goneThing: ProductProblem = {
+  severity: 'error',
+  source: 'model',
+  message: 'The value of the field is not a number.',
+  thing: { kind: 'entity', entity: 'e_1a2b3c4d', label: 'Entity e_1a2b3c4d' },
+}
+
+const placeOf = (problem: ProductProblem): PlaceResult => {
+  if (problem === withPlace) {
+    return {
+      found: true,
+      place: { kind: 'code', componentType: 'ct_6af38bd9', file: 'scripts/Count.ts', line: 3 },
+      label: 'Entity e_1a2b3c4d · Counter',
+    }
+  }
+  return problem === goneThing ?
+      { found: false, text: 'Entity e_1a2b3c4d is not on the page now.' }
+    : { found: false, text: 'This problem has no place on the page.' }
+}
+
 const dockOf = (problems: readonly ProductProblem[], folded = false) => (
   <Dock
     selected='problems'
@@ -151,7 +188,7 @@ const dockOf = (problems: readonly ProductProblem[], folded = false) => (
 )
 
 /**
- * The problems panel in seven states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
+ * The problems panel in ten states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
  */
 export const ProblemsSpecimens = () => (
   <div className='grid items-start gap-4'>
@@ -188,6 +225,21 @@ export const ProblemsSpecimens = () => (
     <Specimen label='Problems, more than the limit'>
       <div className='bg-surface p-4'>
         <ProblemsPanel problems={many} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, selected row with a place'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={[withPlace, withNoPlace]} onGoTo={placeOf} initialSelected={problemKey(withPlace)} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, selected row with no place'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={[withPlace, withNoPlace]} onGoTo={placeOf} initialSelected={problemKey(withNoPlace)} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, thing not on the page'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={[goneThing, withNoPlace]} onGoTo={placeOf} initialSelected={problemKey(goneThing)} />
       </div>
     </Specimen>
     <Specimen label='Dock, problems tab'>{dockOf(eachSeverity)}</Specimen>

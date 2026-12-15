@@ -34,6 +34,7 @@ export const E2E_SERVERS = [
   'project-build',
   'project-export',
   'problems',
+  'problem-selection',
   'stage-restart',
   'import-types',
   'asset-select',
