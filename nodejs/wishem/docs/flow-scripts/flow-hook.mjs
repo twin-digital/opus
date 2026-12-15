@@ -26,6 +26,7 @@
 // and returns `additionalContext`: the answer of the dispatch check, the IDs of the rules, and, for the lead agent, the due lines and the mail line.
 // Gate G4: it refuses a call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.
 // `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
+// It refuses the role `break-test` while `breakTest.enabled` of `control/limits.json` is not `true` (a missing key is off).
 // Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
 // else the first `#<number>` of the description that is not after `PR`. A brief with no `Issue:` line gets a warning in `additionalContext`.
@@ -448,6 +449,11 @@ const decide = async (input) => {
     const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt), roleSource(who))
     if (wrong !== null) return refuse('usage', wrong)
   }
+  if (role === 'break-test' && !(await import('./limits.mjs')).breakTestOn())
+    return refuse(
+      'correct',
+      'the role break-test is off. Start no break-test until the owner sets `breakTest.enabled` of control/limits.json to true.',
+    )
   pending = GATE_ROLES[role] ?? null
   if (pending !== null && (await import('./limits.mjs')).gateOn(pending)) {
     const gates = await import('./gates.mjs')

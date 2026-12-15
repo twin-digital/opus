@@ -21,7 +21,7 @@ The owner decided on 2026-12-01 that break-tests live in the milestone `[WSH] Br
 
 ## The order and the start
 
-No break-test starts at this time (owner decision of 2026-12-07). These rules apply when the owner permits break-tests.
+No break-test starts at this time (owner decision of 2026-12-07). The switch `breakTest.enabled` of `control/limits.json` (default `false`) controls this: the dispatch hook refuses the role `break-test` while the switch is not `true`. These rules apply when the owner sets the switch to `true`.
 
 - The lead agent chooses the order of the break-tests:
   1. The packages that the next work changes.
