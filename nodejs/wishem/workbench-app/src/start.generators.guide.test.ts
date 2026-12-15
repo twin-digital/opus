@@ -442,7 +442,7 @@ describe('the test guide: the example of the topic generators', () => {
           [F_SETTINGS]: '{"image_size":{"width":64,"height":64},"no_background":true}',
           [F_GEN_SERVICE]: address,
           [F_TIME]: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) as unknown,
-          [F_PRICE]: 0,
+          [F_PRICE]: 0.08,
         })
       }
 

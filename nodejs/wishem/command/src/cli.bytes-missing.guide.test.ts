@@ -60,7 +60,7 @@ describe('the test guide: the command starts with a missing asset file or a miss
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       `wishem: ${assetFile} does not exist, so it is written again from the hidden store`,
-      'wishem: 3 component types, 1 entity',
+      'wishem: 4 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])
@@ -85,7 +85,7 @@ describe('the test guide: the command starts with a missing asset file or a miss
     expect(mapless.run.output().split('\n').slice(0, 5)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 3 component types, 1 entity',
+      'wishem: 4 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${mapless.address}`,
     ])

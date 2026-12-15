@@ -170,7 +170,7 @@ describe('the test guide: a component field in the command', () => {
     expect(run.output().trimEnd().split('\n')).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 4 component types, 2 entities',
+      'wishem: 5 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
@@ -227,7 +227,7 @@ describe('the test guide: a component field in the command', () => {
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       `wishem: warning in state.json:${place}: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
-      'wishem: 4 component types, 2 entities',
+      'wishem: 5 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])
