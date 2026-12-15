@@ -1352,7 +1352,13 @@ test('it refuses the role break-test while breakTest.enabled is not true, and pe
   writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ breakTest: { enabled: 'yes' } }))
   assert.equal(hook(dir, BT).decision, 'deny')
   writeFileSync(join(dir, 'control/limits.json'), 'not json')
-  assert.equal(hook(dir, BT).decision, 'deny')
+  const unreadable = hook(dir, {
+    ...BT,
+    prompt:
+      'Role: break-test\nIssue: #1\nCheck: --implementers 0 --total 1 --row "#1 break-test 1"\nBreak-test the package.',
+  })
+  assert.equal(unreadable.decision, 'deny')
+  assert.match(unreadable.reason, /the role break-test is off/)
   writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ breakTest: { enabled: true } }))
   assert.equal(hook(dir, BT).decision, 'allow')
   assert.equal(hook(state(), { model: 'sonnet', prompt: 'Role: diagnosis\nFind it.' }).decision, 'allow')
