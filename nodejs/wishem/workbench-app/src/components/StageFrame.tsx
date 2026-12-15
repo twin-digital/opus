@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ZeroState } from '@thrashplay/wishem-ui'
 import { stageScale } from './stage-scale.js'
+import { PICTURE_ATTRIBUTE, scopeViewStyles } from './stage-scope.js'
 
 export interface StageFrameProps {
   /**
@@ -181,6 +182,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
       mutation?.takeRecords()
     }
     update()
+    const unscope = inner === null ? undefined : scopeViewStyles(inner)
     const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(later)
     // The parent shows a change of the free room that does not change the size of the frame.
     for (const element of [node, node.parentElement, inner]) {
@@ -202,6 +204,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
       node.removeEventListener('focusin', record)
       resize?.disconnect()
       mutation?.disconnect()
+      unscope?.()
       node.removeEventListener('load', later, true)
       if (request !== undefined) {
         cancelAnimationFrame(request)
@@ -230,6 +233,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
             {/* `translate` makes the picture the containing block of `fixed` elements. 178 px is the room of the lowest frame. */}
             <div
               ref={picture}
+              {...{ [PICTURE_ATTRIBUTE]: '' }}
               className='relative isolate flow-root min-h-[178px] origin-top-left font-body text-[initial] [translate:0]'
             >
               {children}
