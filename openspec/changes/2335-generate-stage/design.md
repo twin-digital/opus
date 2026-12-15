@@ -107,9 +107,10 @@ A component depends on the component before it in its list (the feed), a pipelin
 
 The view (`stages/views/Generate.tsx`) has the fields `Prompt`, `Width`, `Height`, `Number of pictures`, and `Transparent background`, the price line, and the refine part: the pictures of `runs` with a check box `Refine from <label>`, the field `Instructions`, and the button `Refine`, which sends the event `run` with `refine` and `instructions`. A missing key shows the callout `Generate needs the key pixellab. Add it in Settings.` in the panel.
 
-The panel of `2333` gets two general parts, for each stage type:
+The panel of `2333` gets three general parts, for each stage type:
 
 - For each reference setting, the control `ReferenceList`: each reference with its thumbnail, its name, its kind, and `Remove`, and the menu `Add a reference` with `An image asset...` and `A picture of this asset...`.
+- Below the view, one field row for each setting that the view sidecar does not map in `props`, for example `service`. A reference setting gets no field row.
 - Each picture of the list of the pictures shows what made it, from its notes: `prompt`, `references`, `from`, and `price`.
 
 So a stage type of a wish with a reference setting gets the same control, and its results show their origin.
@@ -310,7 +311,7 @@ The look follows the image tab of `2333-image-asset-view`. This change adds part
 │ Prompt  [ a small red ship, side view, like hero      ] │
 │ Width [ 64 ] Height [ 64 ]  Number of pictures [ 4 ]    │
 │ [x] Transparent background                              │
-│ About $0.32 for 4 pictures                 [Generate]   │
+│ About $0.32 for 4 pictures                              │
 │ REFINE                                                  │
 │ ┌──┐[x] ┌──┐[ ] ┌──┐[ ]   Instructions [ longer wings ] │
 │ About $0.08 for 1 picture                    [Refine]   │
@@ -333,7 +334,7 @@ The look follows the image tab of `2333-image-asset-view`. This change adds part
 | `ReferencePicker` | the image assets; the pictures of this pipeline; no other asset; an asset that would make a loop (disabled, with the reason)                                                                   |
 | `PictureOrigin`   | prompt only; prompt, references, from, and price; no note                                                                                                                                      |
 | `CostLine`        | `$0.00`; a value; not shown with no pipeline that costs money                                                                                                                                  |
-| View `Generate`   | empty prompt (`Generate` disabled with `Write a prompt.`); ready with a price; price not known; no key; working; refine with a selection; refine with no selection (disabled)                  |
+| View `Generate`   | empty prompt (the price line shows `Write a prompt.`); ready with a price; price not known; no key; working; refine with a selection; refine with no selection (disabled)                      |
 
 - Narrow viewport: at 320 pixels each reference is two lines, and the fields of the size wrap.
 - Keyboard and focus: `Add a reference` is a menu button. The picker is a dialog that holds the focus; Enter on a picture adds it and gives the focus to the name field of the new reference; Escape closes it. After `Remove`, the focus goes to the next reference or to `Add a reference`. The price line is a `status` region.

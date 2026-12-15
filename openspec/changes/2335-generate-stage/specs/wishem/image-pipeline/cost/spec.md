@@ -2,7 +2,7 @@
 
 ### Requirement: The view of Generate shows the price before the run
 
-The view SHALL show the estimate of `generatePrice` for the settings as `About $<price> for <count> pictures`, with two decimal places and at least `$0.01`, next to the button of the run, and the estimate of a refine next to `Refine`. For settings with no row in the price table, it SHALL show `The price is not known.`
+The view SHALL show the estimate of `generatePrice` for the settings as `About $<price> for <count> pictures`, with two decimal places and at least `$0.01`, in its price line, below the fields, and the estimate of a refine next to `Refine`. For an empty prompt in a run that is not a refine, the view SHALL show `Write a prompt.` in the price line. For settings with no row in the price table, it SHALL show `The price is not known.`
 
 #### Scenario: Four pictures of 64 by 64
 
@@ -13,6 +13,11 @@ The view SHALL show the estimate of `generatePrice` for the settings as `About $
 
 - **WHEN** the table has no row for the size of the settings
 - **THEN** the view shows `The price is not known.`, and the run button is enabled
+
+#### Scenario: An empty prompt
+
+- **WHEN** the prompt is empty
+- **THEN** the price line shows `Write a prompt.`, and the run button of the panel stays enabled
 
 ### Requirement: A run records its price
 

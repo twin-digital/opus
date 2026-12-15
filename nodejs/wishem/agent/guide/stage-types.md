@@ -138,7 +138,7 @@ A run that cannot handle an input picture gives its hash in `failed` and the rea
 
 ## The view of a stage type
 
-A stage type with no view shows one row for each setting. A view is a React view of the workbench. See the topic `view-api`. With no `props` in its sidecar, it gets a prop for each field of the stage type, and the prop `wishem`. `wishem.setField` changes a setting. `wishem.send('run', values)` starts a run. For a stage that costs money, call it only from a click.
+A stage type with no view shows one row for each setting. Below a view, the panel shows one row for each setting that the `props` of the view do not map. A reference setting has no row. A view is a React view of the workbench. See the topic `view-api`. With no `props` in its sidecar, it gets a prop for each field of the stage type, and the prop `wishem`. `wishem.setField` changes a setting. `wishem.send('run', values)` starts a run. For a stage that costs money, call it only from a click.
 
 ```json
 [

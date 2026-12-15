@@ -42,6 +42,7 @@ describe('ImageTabPanel', () => {
         bytesUrl={(hash) => `/bytes/${hash}`}
         renderView={renderView}
         renderSetting={renderSetting}
+        viewFields={() => []}
         {...props}
       />,
     )

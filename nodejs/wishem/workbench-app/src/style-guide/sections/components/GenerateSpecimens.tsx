@@ -3,6 +3,7 @@ import { IDLE_TASK, stubViewTools } from '@thrashplay/wishem-renderer-react'
 import { ThemeScope } from '@thrashplay/wishem-ui'
 import type { ComponentType } from 'react'
 import { CostLine } from '../../../components/CostLine.js'
+import { FieldRow } from '../../../components/FieldRow.js'
 import { PictureOrigin } from '../../../components/PictureOrigin.js'
 import { ReferenceList, type ReferenceListProps } from '../../../components/ReferenceList.js'
 import { ReferencePicker, type ReferencePickerProps } from '../../../components/ReferencePicker.js'
@@ -61,7 +62,20 @@ const LOOP = actions.setReferences(
   () => 'c_new',
 )
 
-const GenerateView = collectAppViews().get(GENERATE_TYPE)?.view as ComponentType<Record<string, unknown>> | undefined
+const generateEntry = collectAppViews().get(GENERATE_TYPE)
+const GenerateView = generateEntry?.view as ComponentType<Record<string, unknown>> | undefined
+const viewFields = () => Object.values(generateEntry?.props ?? {})
+
+/**
+ * The row of the setting that the view does not map.
+ */
+const serviceRow = (field: string) => (
+  <FieldRow
+    field={{ id: field, label: 'service', type: 'string' }}
+    value='https://api.pixellab.ai/v2'
+    onChange={() => Promise.resolve({ saved: true })}
+  />
+)
 
 const picture = (number: number) => ({ image: hashOf(number), notes: { run: 1, number } })
 const pictures = [picture(1), picture(2)]
@@ -100,7 +114,8 @@ const NoKey = () => {
       disabled={false}
       bytesUrl={specimenBytesUrl}
       renderView={() => <View output={pictures} runs={pictures} />}
-      renderSetting={() => null}
+      renderSetting={(_component, field) => serviceRow(field)}
+      viewFields={viewFields}
       secretNames={[]}
     />
   )

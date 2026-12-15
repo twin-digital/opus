@@ -67,7 +67,10 @@ describe('StagePanel', () => {
     <p data-setting=''>{`${component} ${field}`}</p>
   ))
 
+  const viewFields = vi.fn((_component: string): readonly string[] => [])
+
   beforeEach(() => {
+    viewFields.mockReset().mockReturnValue([])
     run.mockReset()
     renderView.mockReset()
     renderSetting.mockClear()
@@ -85,6 +88,7 @@ describe('StagePanel', () => {
         bytesUrl={(hash) => `bytes/${hash}`}
         renderView={renderView}
         renderSetting={renderSetting}
+        viewFields={viewFields}
         {...props}
       />,
     )
@@ -362,6 +366,40 @@ describe('StagePanel', () => {
       ])
     })
 
+    it('shows below the view one row for each setting that the view does not map', () => {
+      renderView.mockReturnValue(<p data-view=''>The view of Flip</p>)
+      viewFields.mockReturnValue(['fld_axis'])
+      const pipeline = viewOfState(stateFor())
+      const settings = [
+        { field: 'fld_factor', name: 'factor', type: 'number' as const, value: 2 },
+        { field: 'fld_axis', name: 'axis', type: 'string' as const, value: 'x' },
+      ]
+      draw(stateFor(), { stage: { ...pipeline.stages[0], settings } })
+      expect(viewFields).toHaveBeenCalledWith(STAGE)
+      const rows = Array.from(screen.container.querySelectorAll('[data-setting]'))
+      expect(rows.map((row) => row.textContent)).toEqual(['c_a fld_factor'])
+      const view = screen.container.querySelector('[data-view]') as Node
+      expect(view.compareDocumentPosition(rows[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it.each([
+      ['no view', undefined],
+      ['a view that does not map it', <p data-view=''>The view of Overlay</p>],
+    ])('shows no row for a reference setting with %s, and the control References', (_, view) => {
+      const state = referenceState()
+      const pipeline = shipPipeline(state)
+      const overlay = {
+        ...generateStage(state),
+        references: [{ setting: 'overlay', items: [] }],
+        settings: [{ field: 'fld_overlay', name: 'overlay', type: 'image-list' as const, value: [] }],
+      }
+      renderView.mockReturnValue(view)
+      draw(state, { pipeline, stage: overlay, secretNames: ['pixellab'] })
+      expect(screen.container.querySelector('[data-setting]')).toBeNull()
+      expect(screen.container.querySelector('[role="group"][aria-label^="References"]')).not.toBeNull()
+      expect(text().includes('This stage has no settings.')).toBe(view === undefined)
+    })
+
     it('shows the zero state with no view and no setting', () => {
       draw(stateFor())
       expect(text()).toContain('This stage has no settings.')
@@ -439,6 +477,7 @@ describe('StagePanel of a stage Generate', () => {
         bytesUrl={(hash) => `bytes/${hash}`}
         renderView={() => <p data-view=''>view</p>}
         renderSetting={() => null}
+        viewFields={() => []}
         {...props}
       />,
     )
@@ -505,6 +544,7 @@ describe('StagePanel of a stage Generate', () => {
         bytesUrl={(hash) => `bytes/${hash}`}
         renderView={() => undefined}
         renderSetting={() => null}
+        viewFields={() => []}
         secretNames={[]}
       />,
     )
@@ -533,6 +573,7 @@ describe('StagePanel of a stage Generate', () => {
         bytesUrl={(hash) => `bytes/${hash}`}
         renderView={() => undefined}
         renderSetting={() => null}
+        viewFields={() => []}
         secretNames={['pixellab']}
       />,
     )

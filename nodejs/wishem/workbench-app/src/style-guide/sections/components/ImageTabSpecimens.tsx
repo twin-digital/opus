@@ -31,6 +31,7 @@ const Panel = ({ width, ...props }: Partial<ImageTabPanelProps> & { width: 'w-[7
       bytesUrl={specimenBytesUrl}
       renderView={() => undefined}
       renderSetting={() => null}
+      viewFields={() => []}
       {...props}
     />
   </div>

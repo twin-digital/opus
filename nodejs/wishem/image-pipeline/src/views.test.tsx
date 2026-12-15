@@ -406,6 +406,20 @@ describe('the view of Generate', () => {
     expect(statuses()).toContain('The price is not known.')
   })
 
+  it.each([
+    ['no value', undefined],
+    ['an empty text', ''],
+    ['only spaces', '  '],
+  ])('shows Write a prompt. in place of the price with %s as the prompt', (_, prompt) => {
+    draw({ prompt, count: 4, runs: two })
+    expect(statuses()).toEqual(['Write a prompt.', 'About $0.32 for 4 pictures'])
+  })
+
+  it('shows Write a prompt. with an empty prompt, also for a size with no price', () => {
+    draw({ prompt: '', width: 96, height: 96 })
+    expect(statuses()[0]).toBe('Write a prompt.')
+  })
+
   it('shows the price of a refine next to Refine, for each picture of the count', () => {
     draw({ count: 4, runs: two })
     expect(button('Refine').parentElement?.textContent).toContain('About $0.32 for 4 pictures')

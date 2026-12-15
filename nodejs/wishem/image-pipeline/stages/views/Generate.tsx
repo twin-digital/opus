@@ -184,7 +184,7 @@ const GenerateView = ({
       </div>
       <div className='flex min-w-0 flex-wrap items-center gap-2'>
         <p role='status' className='text-small text-fg-muted'>
-          {priceText(generatePrice(settings, false), total)}
+          {(prompt ?? '').trim() === '' ? 'Write a prompt.' : priceText(generatePrice(settings, false), total)}
         </p>
         {output !== undefined && output.length > 0 && (
           <Button disabled={working} onClick={() => void start({ add: true })}>

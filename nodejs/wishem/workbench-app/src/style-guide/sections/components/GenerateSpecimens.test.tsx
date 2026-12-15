@@ -60,6 +60,8 @@ describe('GenerateSpecimens', () => {
   it('shows each state of the view Generate', () => {
     view.draw(<GenerateSpecimens />)
     expect(field('Generate view, empty prompt', 'Prompt').value).toBe('')
+    expect(text('Generate view, empty prompt')).toContain('Write a prompt.')
+    expect(specimen('Generate view, no key').querySelector('textarea')?.value).toBe('https://api.pixellab.ai/v2')
     expect(text('Generate view, ready with a price')).toContain('About $0.03 for 4 pictures')
     expect(text('Generate view, price not known')).toContain('The price is not known.')
     expect(text('Generate view, no key')).toContain('Generate needs the key pixellab. Add it in Settings.')

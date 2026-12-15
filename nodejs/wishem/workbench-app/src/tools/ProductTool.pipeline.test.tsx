@@ -203,7 +203,10 @@ describe('Generate image...', () => {
     await vi.waitFor(() => {
       expect(page.selectedRow()).toContain('Generate')
     }, WAIT)
-    expect(page.panel().querySelector('[data-stage-body]')?.textContent).toContain('Number of pictures')
+    const body = page.panel().querySelector('[data-stage-body]')?.textContent ?? ''
+    expect(body).toContain('Number of pictures')
+    expect(body).toContain('service')
+    expect(body).not.toContain('transparent')
     vi.unstubAllGlobals()
   })
 })

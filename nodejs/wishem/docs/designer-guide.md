@@ -404,7 +404,7 @@ The panel shows these parts:
 - The field `Name`, the type of the stage, and `costs money` for a stage that costs money.
 - The run controls. `Stop` ends a run that works. The run button shows for a stage that costs money, after a run that failed or stopped, and for a stage with a problem. The button of a stage that costs money has the name of its action, and the price when the stage type gives one, for example `Generate · about $0.02`.
 - The button `Keep the output`, for a stage that costs money, is out of date, and has an output. It keeps the pictures of the stage and runs nothing. The stage is then not out of date.
-- The view of the stage type. A stage type with no view shows one row for each setting. The stage type `File` shows the picture of its file and the button `Choose a file...`, which takes a PNG, JPEG, or WebP file.
+- The view of the stage type. A stage type with no view shows one row for each setting. Below a view, the panel shows one row for each setting that the view does not map in the `props` of its sidecar. A reference setting has no row. The stage type `File` shows the picture of its file and the button `Choose a file...`, which takes a PNG, JPEG, or WebP file.
 - The pictures of all runs, the newest first. The check box `In the output` puts a picture in the output of the stage.
 
 A view of a stage type can start a run that costs money only from a click.

@@ -37,6 +37,7 @@ describe('stageTypesOf', () => {
         builtIn: false,
         stage: {},
         props: { name: 'fld_1' },
+        secrets: ['pixellab'],
         cost: true,
         code: codeHash(FILES, 'Paint'),
         offered: true,
