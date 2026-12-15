@@ -371,6 +371,10 @@ describe('image-pipeline', () => {
       }
     }
     for (const part of [
+      'percent of all pixels of the picture',
+      'width in pixels of the frame',
+      'in percent of the opaque pixels of the first picture',
+      'Each check but `Alpha check` counts a pixel with an alpha above 0 as opaque.',
       '`dropped`',
       '`result`',
       '`problem`',

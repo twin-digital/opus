@@ -46,6 +46,17 @@ A picture check works on each input picture alone. A picture that passes is an o
 | `Margin check`  | `margin`, `min`, `max` | 1, 25, and 90                   |
 | `Body check`    | `share`                | 80                              |
 
+The settings of the picture checks:
+
+- `width` and `height` (`Size check`): the size in pixels. A picture of a different size fails.
+- `opaque` (`Alpha check`): with `true`, each pixel must have the alpha 255. With `false`, each pixel must have the alpha 0 or 255, and the 4 corner pixels must have the alpha 0. With no value, each pixel must have the alpha 0 or 255.
+- `colours` (`Palette check`): the maximum number of different RGB colours of the opaque pixels.
+- `margin` (`Margin check`): the width in pixels of the frame at the 4 edges of the picture. Each pixel in the frame must have the alpha 0.
+- `min` and `max` (`Margin check`): the range of the opaque pixels, in percent of all pixels of the picture.
+- `share` (`Body check`): the minimum size of the largest body, in percent of the opaque pixels. A body is a group of opaque pixels that touch at an edge or at a corner. A picture with no opaque pixel fails.
+
+Each check but `Alpha check` counts a pixel with an alpha above 0 as opaque.
+
 A set check reads named pictures from the reference setting `set`. Write `set` with `setReferences`, and give each item a `name`. A set check does not change the pictures of its pipeline: its output is its input. It writes `result` as `pass` or `fail: <reason>`, and a fail also writes the reason in `problem`. A set with the wrong number of items fails the run. A stage that follows a pipeline in `set` runs again when that pipeline gets a new result. A set check can be in any pipeline, for example in the pipeline of a sheet asset.
 
 | Type                | Settings                                       | Defaults           | Items of `set` |
@@ -53,6 +64,15 @@ A set check reads named pictures from the reference setting `set`. Write `set` w
 | `Set palette check` | `colours`                                      | 24                 | any number     |
 | `Pair check`        | `differ`                                       | 8                  | 2              |
 | `Series check`      | `keep2Min`, `keep2Max`, `keep3Min`, `keep3Max` | 65, 85, 30, and 50 | 3              |
+
+The settings of the set checks:
+
+- `colours` (`Set palette check`): the maximum number of different RGB colours of the opaque pixels of all pictures of `set` together.
+- `differ` (`Pair check`): the minimum share of the pixels that are different in the two pictures, in percent of all pixels. A pixel is different when its red, green, blue, or alpha value is different. The two pictures must also have the same opaque colours.
+- `keep2Min` and `keep2Max` (`Series check`): the range of the opaque pixels of the second picture, in percent of the opaque pixels of the first picture.
+- `keep3Min` and `keep3Max` (`Series check`): the range of the opaque pixels of the third picture, in percent of the opaque pixels of the first picture.
+
+`Series check` reads the pictures in the order of `set`. The second picture must have no opaque pixel that the first picture does not have at the same position with the same colour. The third picture has the same rule against the second picture. The pictures of `Pair check` and of `Series check` must have the same size.
 
 ## The stage Generate
 
