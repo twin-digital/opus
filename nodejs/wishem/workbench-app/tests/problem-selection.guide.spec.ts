@@ -108,6 +108,7 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   const color = fieldRow(page, COLOR_COMPONENT, COLOR_FIELD)
   await expect(color).toHaveAttribute('data-problem-mark', '')
   await expect(color).toBeInViewport()
+  await expect(color).toHaveClass(/outline-warning-text/)
   await expect(count).not.toHaveAttribute('data-problem-mark')
   await expect(page.locator('[data-problem-mark]')).toHaveCount(1)
 
@@ -130,6 +131,13 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   await expect(viewMark).toHaveCount(1)
   await expect(viewMark).toHaveAttribute('data-line', '2')
   await expect(viewMark).toBeInViewport()
+
+  // A close of the panel of the type clears the mark of the line.
+  await back(page).click()
+  await openType(page, counterItem, 'Counter')
+  await typePanel(page, 'Counter').getByRole('tab', { name: /Code/ }).click()
+  await expect(codeOf(page, 'scripts/Count.ts')).toBeVisible()
+  await expect(typePanel(page, 'Counter').locator('mark')).toHaveCount(0)
 
   // Step 6: a type that no entity uses.
   await rowOf(page, UNUSED).click()
