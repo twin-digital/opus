@@ -126,6 +126,30 @@ const nameRefusal = (context: ToolContext, name: string): string | undefined =>
   : undefined
 
 /**
+ * The helper files that the copy writes, by their names. A file with the same content is not one. The text is the
+ * refusal for a file with a different content.
+ */
+const newHelpers = async (
+  context: ToolContext,
+  role: 'scripts' | 'views',
+  helpers: Readonly<Record<string, string>>,
+): Promise<{ files: Record<string, string> } | { refusal: string }> => {
+  const part = (context.port.read()[context.codeParts.workbench] ?? {}) as CodePart
+  const files: Record<string, string> = {}
+  for (const [file, text] of Object.entries(helpers)) {
+    const path = `${role}/${file}`
+    if (Object.hasOwn(part, path) && part[path] === text) {
+      continue
+    }
+    if (await hasFile(context, role, file)) {
+      return { refusal: `The file ${path} of the workbench has a different content, so the stage type was not made.` }
+    }
+    files[file] = text
+  }
+  return { files }
+}
+
+/**
  * The error of a write after the first input, with what the call added.
  */
 const partial = (failed: ToolResult & { ok: false }, applied: readonly string[]): ToolResult => ({
@@ -159,6 +183,15 @@ export const deriveStageTypeWith =
       if (await hasFile(context, role, file)) {
         return refuse(`label: The workbench has a script or a view with the name ${name}.`)
       }
+    }
+
+    const scriptHelpers = await newHelpers(context, 'scripts', original.script.helpers)
+    if ('refusal' in scriptHelpers) {
+      return refuse(scriptHelpers.refusal)
+    }
+    const viewHelpers = await newHelpers(context, 'views', original.view?.helpers ?? {})
+    if ('refusal' in viewHelpers) {
+      return refuse(viewHelpers.refusal)
     }
 
     const componentType = newId('ct')
@@ -202,6 +235,7 @@ export const deriveStageTypeWith =
         },
       },
       { text: `A copy of the stage type ${from}.`, by: 'agent' },
+      scriptHelpers.files,
     )
     if (!script.ok) {
       return partial(script, applied)
@@ -211,12 +245,6 @@ export const deriveStageTypeWith =
     const accepted = [added.value, script.value]
     const { view } = original
     if (view !== undefined) {
-      const helpers: Record<string, string> = {}
-      for (const [file, text] of Object.entries(view.helpers)) {
-        if (!(await hasFile(context, 'views', file))) {
-          helpers[file] = text
-        }
-      }
       const written = await writeViewCopy(
         context,
         'deriveStageType',
@@ -226,7 +254,7 @@ export const deriveStageTypeWith =
           code: view.code,
           sidecar: { componentType, props: remap(parseViewSidecar(`${from}.view.json`, view.sidecar).props) },
         },
-        helpers,
+        viewHelpers.files,
       )
       if (!written.ok) {
         return partial(written, applied)

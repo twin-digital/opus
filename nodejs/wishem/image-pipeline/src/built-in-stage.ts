@@ -6,12 +6,21 @@ import { parseScriptSidecar, type ScriptSidecar } from '@thrashplay/wishem-scrip
 
 export interface BuiltInStage {
   readonly definition: ComponentTypeDefinition
-  readonly script: { readonly code: string; readonly sidecar: ScriptSidecar }
+  readonly script: {
+    readonly code: string
+    readonly sidecar: ScriptSidecar
+    /**
+     * The files of the stages folder that the script code imports by a relative path, also through another helper,
+     * by their names. A script of a stage type is not one.
+     */
+    readonly helpers: Readonly<Record<string, string>>
+  }
   readonly view?: {
     readonly code: string
     readonly sidecar: unknown
     /**
-     * The files of the view folder that the view code imports by a relative path, by their names. No view is one.
+     * The files of the view folder that the view code imports by a relative path, also through another helper, by their
+     * names. A view is not one.
      */
     readonly helpers: Readonly<Record<string, string>>
   }
@@ -32,22 +41,44 @@ const importedFiles = (code: string): ReadonlySet<string> =>
     }),
   )
 
+/**
+ * The files of `candidates` that `code` imports by a relative path, also through another of these files, by their names.
+ */
+const helpersOf = async (
+  folder: string,
+  code: string,
+  candidates: readonly string[],
+): Promise<Record<string, string>> => {
+  const found = new Map<string, string>()
+  const pending = [code]
+  for (let text = pending.shift(); text !== undefined; text = pending.shift()) {
+    const imported = importedFiles(text)
+    for (const file of candidates.filter((entry) => imported.has(entry) && !found.has(entry))) {
+      const content = await readFile(join(folder, file), 'utf8')
+      found.set(file, content)
+      pending.push(content)
+    }
+  }
+  return Object.fromEntries(found)
+}
+
 const viewOf = async (folder: string, name: string): Promise<BuiltInStage['view']> => {
   const files = (await readdir(folder)).filter((file) => isCodeFileName('views', file)).sort()
   if (!files.includes(`${name}${SIDECAR_SUFFIX}`)) {
     return undefined
   }
-  const read = (file: string) => readFile(join(folder, file), 'utf8')
   const views = files
     .filter((file) => file.endsWith(SIDECAR_SUFFIX))
     .map((file) => file.slice(0, -SIDECAR_SUFFIX.length))
-  const code = await read(`${name}.tsx`)
-  const imported = importedFiles(code)
-  const helpers = files.filter((file) => imported.has(file) && !views.some((view) => file === `${view}.tsx`))
+  const code = await readFile(join(folder, `${name}.tsx`), 'utf8')
   return {
     code,
-    sidecar: JSON.parse(await read(`${name}${SIDECAR_SUFFIX}`)) as unknown,
-    helpers: Object.fromEntries(await Promise.all(helpers.map(async (file) => [file, await read(file)] as const))),
+    sidecar: JSON.parse(await readFile(join(folder, `${name}${SIDECAR_SUFFIX}`), 'utf8')) as unknown,
+    helpers: await helpersOf(
+      folder,
+      code,
+      files.filter((file) => !views.some((view) => file === `${view}.tsx`)),
+    ),
   }
 }
 
@@ -71,9 +102,22 @@ export const readStageFrom = async (
     return undefined
   }
   const view = await viewOf(join(folder, 'views'), label)
+  const files = (await readdir(folder)).filter((file) => isCodeFileName('scripts', file)).sort()
+  const stages = files
+    .filter((file) => file.endsWith('.script.json'))
+    .map((file) => file.slice(0, -'.script.json'.length))
+  const code = await read(`${label}.ts`)
   return {
     definition,
-    script: { code: await read(`${label}.ts`), sidecar },
+    script: {
+      code,
+      sidecar,
+      helpers: await helpersOf(
+        folder,
+        code,
+        files.filter((file) => !stages.some((stage) => file === `${stage}.ts`)),
+      ),
+    },
     ...(view === undefined ? {} : { view }),
   }
 }

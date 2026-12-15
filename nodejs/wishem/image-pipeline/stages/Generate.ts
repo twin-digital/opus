@@ -1,4 +1,4 @@
-import { errorText, stage, type PictureNotes, type StagePicture } from '@thrashplay/wishem-scripts'
+import { stage, type PictureNotes, type StagePicture } from '@thrashplay/wishem-scripts'
 import { pictureOf, requestOf, send, sizeOf, type Service } from './generate-requests.ts'
 
 interface Settings {
@@ -15,6 +15,21 @@ const SERVICE = 'https://api.pixellab.ai/v2'
 const TIME_LIMIT = 900
 // The limit of the runner starts before this handler starts.
 const TIME_LIMIT_MARGIN = 10
+
+/**
+ * `<code>: <message>` when the error has a string `code`; else the message, or `String(error)`. It never throws.
+ */
+const errorText = (error: unknown): string => {
+  try {
+    if (error instanceof Error) {
+      const { code, message } = error as { code?: unknown; message?: unknown }
+      return typeof code === 'string' ? `${code}: ${String(message)}` : String(message)
+    }
+    return String(error)
+  } catch {
+    return 'The error has no text.'
+  }
+}
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 

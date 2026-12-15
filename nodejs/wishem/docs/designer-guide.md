@@ -337,6 +337,8 @@ You add PNG, JPEG, and WebP files to your product with an import. Use one of the
 
 To make an image with no file, open the menu `Add image` and select `New image asset...`. A dialog opens with the field `Name` and the fields `Width` and `Height` in pixels. Each field is optional. Give the two size fields together, each from 1 to 1024. With no size, the picture has 32 by 32 pixels. Press `Create`. The workbench makes the asset with a pipeline that has no stage, so its picture is magenta, and opens its image tab. Press `Cancel` or Escape to close the dialog with no asset.
 
+To make an image from a prompt, open the menu `Add image` and select `Generate image...`. The workbench makes the asset with a pipeline that has one `Generate` stage, opens its image tab, and selects the row `Generate`. No dialog opens. Set the values in the panel (see "Generate pictures").
+
 An import needs a component type for images. A new project has the type `Image`. Wishem reads the media type of a file from its bytes, not from its name or from the type that your browser gives. A file with a `.png` name that holds JPEG bytes is a JPEG file. The component of the new asset gets the first type of your product with a `bytes` field that accepts the media type of the file. In a product without such a type, each file shows this result:
 
 ```
@@ -370,7 +372,7 @@ Limits:
 
 ### The pipeline of an image
 
-Each image of your product has a **pipeline**, which the workbench makes and keeps. An image that you import, an image that the agent adds, and an image asset that a hand edit of `state.json` adds each get a pipeline. A pipeline has a list of **stages** in order, and each stage gives pictures to the stage after it. The stage type `File` gives the picture of a file. The last part of a pipeline is the **pipeline component**. It takes a picture from the last stage, and puts the **active picture** into your product. A build holds only the active picture.
+Each image of your product has a **pipeline**, which the workbench makes and keeps. An image that you import, an image that the agent adds, and an image asset that a hand edit of `state.json` adds each get a pipeline. A pipeline has a list of **stages** in order, and each stage gives pictures to the stage after it. The stage type `File` gives the picture of a file. The stage type `Asset` gives the picture of a different image asset. The stage type `Generate` asks the image service for pictures (see "Generate pictures"). The last part of a pipeline is the **pipeline component**. It takes a picture from the last stage, and puts the **active picture** into your product. A build holds only the active picture.
 
 The size of an image is a setting of its pipeline. The workbench writes it into the fields `width` and `height` of the image component, The workbench does not read these two fields. When you change them by hand, the next run of the pipeline component writes the size of the pipeline into them again. A new project has the two fields in the type `Image`. With a size, the pipeline crops a larger picture and pads a smaller picture with transparent pixels, each about its centre. It does not scale a picture. With no size, the picture keeps its size. With no picture from a stage, the pipeline gives a blank picture, which is magenta when you give no other color. A product whose image type has no field `width` and `height` has no pipelines.
 
@@ -417,6 +419,25 @@ The panel of the row `Result` shows these parts:
 - The field `Blank color`, in the form `#rrggbb`. It is the color of the picture when no stage gives a picture.
 - `Input`: each picture of the last stage. The text `Result` marks the picture that the pipeline takes. Press `Use` to take a different picture.
 - The pictures of the result.
+
+### Generate pictures
+
+A `Generate` stage asks the image service PixelLab for pictures. It costs money, so it never runs by itself. It needs the key `pixellab`. With no key, the panel shows `Generate needs the key pixellab. Add it in Settings.`, and the run button is disabled (see "Secrets").
+
+The view of the stage has these fields: `Prompt`, `Width` and `Height` (each from 32 to 400 and a multiple of 4; with no value, 64), `Number of pictures` (from 1 to 8), and `Transparent background`. Below the view, the panel has the row `service`, the address of the service. With no value, the stage uses the PixelLab service. The line below the fields shows the price, for example `About $0.08 for 1 picture`. For an empty prompt it shows `Write a prompt.`. For a size with no known price it shows `The price is not known.`. The price is an estimate. The head of the image tab shows `Cost`, the sum of the real prices of the stage runs. The assets section shows `Cost of all images`.
+
+Press `Generate` to start a run. The stage shows `Picture <k> of <count>` with the seconds, and `Stop` ends the run. Each picture has a label such as `Generate 1.2` and shows what made it: the prompt, the references, the pictures of a refine, and the price. `Generate more` adds a new batch to the output and keeps the earlier pictures. A run that fails or stops after some pictures keeps them and shows a problem, for example `2 of 4 pictures were made: The task was stopped.`.
+
+A **reference** is a picture that guides the new pictures. The control `References` has the menu `Add a reference`, with `An image asset...` and `A picture of this asset...`. A stage has at most 4 references. Each reference has a name, which you can change.
+
+- A reference to an image asset follows the picture of that asset. When the picture of that asset changes, the stage is out of date and shows the new picture of the reference. A reference cannot make a loop of assets.
+- A reference to a picture of this asset stays fixed.
+
+To refine, select one or more pictures with `Refine from <label>`, write `Instructions`, and press `Refine`. The new pictures show `from <label>` and are results of the stage.
+
+The stage type `Asset` has one setting, a reference to an image asset. Its output is the picture of that asset, so the pipeline of one image can use the result of another image. Add it with `Add step`, and set the reference with `Add a reference`.
+
+The agent can set the references of a stage with the tool `setReferences`. Before it runs a `Generate` stage, it asks you, with the price (see "The pipeline of an image").
 
 ### Your own stage types
 

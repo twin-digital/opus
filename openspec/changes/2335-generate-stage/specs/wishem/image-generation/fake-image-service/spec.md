@@ -27,7 +27,7 @@ The service SHALL have these modes, each by an option of `startFakeImageService`
 
 ### Requirement: A valid request gives the known PNG
 
-For `POST /v2/create-image-pixen`, `POST /v2/generate-image-v2`, and `POST /v2/edit-images-v2` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0.08},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of a known PNG. In the mode `plain`, `image` SHALL be `{"type":"base64","base64":"<data>","format":"png"}`. In the mode `job`, the answer SHALL be the status 202 with `background_job_id`, and the completed job SHALL hold `usage` and `image`.
+For `POST /v2/create-image-pixen`, `POST /v2/generate-image-v2`, and `POST /v2/edit-images-v2` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0.08},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of a known PNG. In the mode `plain`, `image` SHALL be `{"type":"base64","base64":"<data>","format":"png"}`. In the mode `job`, the answer SHALL be the status 202 with `background_job_id`, and the completed job SHALL hold `usage` and `last_response` with `images`: a list with one picture `{"type":"base64","width":32,"height":32,"base64":"<data>"}` with plain base64 and no `format`, as the real service gives it.
 
 #### Scenario: The known PNG
 

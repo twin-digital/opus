@@ -413,6 +413,33 @@ describe('a background job', () => {
     expect(progress).toEqual(Array.from({ length: 4 }, () => 'Picture 1 of 1, 0 s'))
   })
 
+  it('takes the pictures of last_response.images of a job of a subscription, which has no price in dollars', async () => {
+    const service = await startService({ job: 0 })
+    const base64 = (png: Uint8Array) => Buffer.from(png).toString('base64')
+    const completed = {
+      status: 'completed',
+      usage: { type: 'generations', generations: 10 },
+      last_response: {
+        images: [FAKE_PNGS[1], FAKE_PNGS[2]].map((picture) => ({
+          type: 'base64',
+          width: 32,
+          height: 32,
+          base64: base64(picture),
+        })),
+        billing_usage: { usd: 0, type: 'generations', generations: 10 },
+      },
+    }
+    fastWaits(() => {
+      service.failNext(200, completed)
+    })
+
+    const { output, result } = await run(service, { count: 2 })
+
+    expect(output.map(({ image }) => image)).toEqual([hashOf(FAKE_PNGS[1]), hashOf(FAKE_PNGS[2])])
+    expect(notesOf(output).map((notes) => notes.price)).toEqual([undefined, undefined])
+    expect(result.spent).toBeUndefined()
+  })
+
   it('takes a failed job as a failed request', async () => {
     const service = await startService({ job: 0 })
     fastWaits(() => {

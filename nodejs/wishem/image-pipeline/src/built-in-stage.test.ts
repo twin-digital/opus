@@ -26,6 +26,7 @@ describe('readBuiltInStage', () => {
       script: {
         code: await text('File.ts'),
         sidecar: { componentType: FILE_TYPE, props: { ...FILE_FIELDS }, stage: {} },
+        helpers: {},
       },
       view: {
         code: await text('views/File.tsx'),
@@ -38,6 +39,12 @@ describe('readBuiltInStage', () => {
   it('gives the helper generate-price.ts of the view of Generate', async () => {
     expect((await readBuiltInStage('Generate'))?.view?.helpers).toEqual({
       'generate-price.ts': await text('views/generate-price.ts'),
+    })
+  })
+
+  it('gives the helper generate-requests.ts of the script of Generate', async () => {
+    expect((await readBuiltInStage('Generate'))?.script.helpers).toEqual({
+      'generate-requests.ts': await text('generate-requests.ts'),
     })
   })
 
@@ -85,7 +92,34 @@ describe('readStageFrom', () => {
       script: {
         code: 'export default {}\n',
         sidecar: { componentType: 'ct_note', props: { name: 'fld_1' }, secrets: ['key'], stage: {} },
+        helpers: {},
       },
+    })
+  })
+
+  it('gives the helper files that the script imports, also through a helper, and not the other files', async () => {
+    const folder = await folderWith({
+      ...script,
+      'Note.ts': [
+        "import { A } from './steps.js'",
+        "import type { T } from './types.ts'",
+        "import { B } from '@thrashplay/wishem-scripts'",
+        "import { O } from './Other.ts'",
+        'export default {}',
+        '',
+      ].join('\n'),
+      'steps.ts': "import { D } from './deep.ts'\nexport const A = D\n",
+      'deep.ts': 'export const D = 1\n',
+      'types.ts': 'export type T = 1\n',
+      'unused.ts': 'export const U = 1\n',
+      'Other.ts': 'export const O = 1\n',
+      'Other.script.json': JSON.stringify({ componentType: 'ct_other', props: {}, stage: {} }),
+    })
+
+    expect((await readStageFrom(folder, [definition], 'Note'))?.script.helpers).toEqual({
+      'steps.ts': "import { D } from './deep.ts'\nexport const A = D\n",
+      'deep.ts': 'export const D = 1\n',
+      'types.ts': 'export type T = 1\n',
     })
   })
 

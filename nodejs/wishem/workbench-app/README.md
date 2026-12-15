@@ -675,6 +675,8 @@ The browser test of the selection of an asset is in the Playwright project `asse
 
 The browser test of the pixel view is in the Playwright project `pixel-view` (`tests/pixel-view.guide.spec.ts`). The spec starts `scripts/e2e-server.ts --asset-list` on the port `pixel-view`, in its own process group, and stops it.
 
+The browser test of the stage type `Generate` is in the Playwright project `generate` (`tests/generate.guide.spec.ts`). The spec starts the fake image service on a free port and `scripts/start.ts` on a new project, with a secret store file that holds a test value of `pixellab`, in its own process group, and stops them. Run it with `WISHEM_E2E_SERVERS=none` and `--project=generate`.
+
 The browser test of the filters of the entity list and the asset list is in the Playwright project `list-filter` (`tests/list-filter.guide.spec.ts`). The spec starts `scripts/start.ts` on copies of the fixture `tests/fixtures/list-filter/model` and of the workbench model, in its own process group, and stops it. Run it with `WISHEM_E2E_SERVERS=none` and `--project=list-filter`.
 
 ## The wish box

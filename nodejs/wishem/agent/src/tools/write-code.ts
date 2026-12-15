@@ -373,14 +373,15 @@ const write = async (
 }
 
 /**
- * `writeScript` for a copy of a script of Wishem.
+ * `writeScript` for a copy of a script of Wishem and its helper files.
  */
 export const writeScriptCopy = (
   context: ToolContext,
   tool: string,
   args: WriteScriptArgs,
   wish: StoredWish,
-): Promise<ToolResult> => write(context, tool, args, SCRIPT, { code: args.code }, { wish })
+  helpers: Readonly<Record<string, string>> = {},
+): Promise<ToolResult> => write(context, tool, args, SCRIPT, { code: args.code }, { wish, helpers })
 
 /**
  * `writeView` for a copy of a view of Wishem and its helper files.

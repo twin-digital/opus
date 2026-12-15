@@ -333,4 +333,39 @@ describe('a stage type of a wish', () => {
       expect(filesOf(STAGES)).toEqual(before)
     },
   )
+
+  it(
+    'derived from Generate: the script and the view pass the check, with the helper files of both',
+    { timeout: TEST_MS },
+    async () => {
+      const before = filesOf(STAGES)
+      const started = await open(
+        [{ tool: 'deriveStageType', arguments: { from: 'Generate', label: 'My generate' } }],
+        () => ({}),
+      )
+      const { project, lines, outcomes } = started
+
+      await wishFor(started, 'Make my own generate stage')
+      expect(outcomes, lines.join('\n')).toEqual([{ tool: 'deriveStageType' }])
+
+      const scripts = join(project.root, 'workbench', 'scripts')
+      await vi.waitFor(
+        () => {
+          expect(read(join(scripts, 'MyGenerate.ts'))).toBe(read(join(STAGES, 'Generate.ts')))
+          expect(read(join(scripts, 'generate-requests.ts'))).toBe(read(join(STAGES, 'generate-requests.ts')))
+          expect((json(join(scripts, 'MyGenerate.script.json')) as Sidecar).stage).toEqual({
+            action: 'Generate',
+            references: ['references'],
+            from: 'Generate',
+          })
+          expect(read(join(project.workbenchViews, 'MyGenerate.tsx'))).toBe(read(join(STAGES, 'views', 'Generate.tsx')))
+          expect(read(join(project.workbenchViews, 'generate-price.ts'))).toBe(
+            read(join(STAGES, 'views', 'generate-price.ts')),
+          )
+        },
+        { timeout: FILE_MS, interval: 100 },
+      )
+      expect(filesOf(STAGES)).toEqual(before)
+    },
+  )
 })

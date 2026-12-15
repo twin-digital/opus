@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { checkBody } from './check-body.js'
-import { FAKE_PNG_BASE64, FAKE_PNGS_BASE64 } from './fake-png.js'
+import { FAKE_PNG_BASE64, FAKE_PNG_SIZE, FAKE_PNGS_BASE64 } from './fake-png.js'
 
 export const FAKE_IMAGE_PATH = '/v2/create-image-pixen'
 export const FAKE_GENERATE_PATH = '/v2/generate-image-v2'
@@ -106,16 +106,27 @@ interface Held {
   readonly send: () => void
 }
 
+const USAGE = { type: 'usd', usd: 0.08 }
+
 const imageBody = (base64: string, plain: boolean) => ({
-  usage: { type: 'usd', usd: 0.08 },
+  usage: USAGE,
   image:
     plain ? { type: 'base64', base64, format: 'png' } : { type: 'base64', base64: `data:image/png;base64,${base64}` },
 })
 
 interface Job {
   processing: number
-  readonly picture: ReturnType<typeof imageBody>
+  readonly base64: string
 }
+
+/**
+ * A completed job as the real service gives it: `usage` at the top, and the pictures in `last_response.images`.
+ */
+const jobBody = (base64: string) => ({
+  status: 'completed',
+  usage: USAGE,
+  last_response: { images: [{ type: 'base64', width: FAKE_PNG_SIZE.width, height: FAKE_PNG_SIZE.height, base64 }] },
+})
 
 const readBody = (req: IncomingMessage): Promise<{ text: string; tooLarge: boolean }> =>
   new Promise((resolve) => {
@@ -192,16 +203,16 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
       job.processing--
       return { status: 200, body: { status: 'processing' } }
     }
-    return { status: 200, body: { status: 'completed', ...job.picture } }
+    return { status: 200, body: jobBody(job.base64) }
   }
 
   const giveImage = (): Reply => {
-    const picture = imageBody(nextImage(), plain)
+    const base64 = nextImage()
     if (jobReads === undefined) {
-      return { status: 200, body: picture }
+      return { status: 200, body: imageBody(base64, plain) }
     }
     const id = `fake-job-${jobs.size + 1}`
-    jobs.set(id, { processing: jobReads, picture })
+    jobs.set(id, { processing: jobReads, base64 })
     return { status: 202, body: { background_job_id: id } }
   }
 

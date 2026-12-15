@@ -26,7 +26,7 @@ The package `@thrashplay/wishem-image-pipeline` SHALL hold the stage type `Gener
 
 ### Requirement: A run asks the service for the pictures
 
-A run SHALL send requests to the service of `service` with the key of the secret `pixellab`, until it has `count` pictures. With no reference and no refine, it SHALL use `create-image-pixen`. With one reference or more, it SHALL use `generate-image-v2` and SHALL give each reference with its picture, its size, and its name. It SHALL take each picture of an answer, as a `data:` URL or as plain base64, from `image` or from `images`.
+A run SHALL send requests to the service of `service` with the key of the secret `pixellab`, until it has `count` pictures. With no reference and no refine, it SHALL use `create-image-pixen`. With one reference or more, it SHALL use `generate-image-v2` and SHALL give each reference with its picture, its size, and its name. It SHALL take each picture of an answer, as a `data:` URL or as plain base64, from `image`, from `images`, or, for a completed job, from `last_response.images`.
 
 #### Scenario: Four pictures with no reference
 

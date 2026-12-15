@@ -38,6 +38,14 @@ export interface Answer {
 
 const JOB_WAIT_MS = 5000
 
+/**
+ * The part of the signal that the wait uses. A project that does not declare `AbortSignal` types it without these.
+ */
+interface Listening {
+  addEventListener(type: 'abort', listener: () => void): void
+  removeEventListener(type: 'abort', listener: () => void): void
+}
+
 const SIZE_PROBLEM =
   'The size is not valid: each side is from 32 to 400 and a multiple of 4, and the area is at most 65,536 pixels.'
 
@@ -113,6 +121,7 @@ interface Body {
   readonly usage?: { readonly type?: unknown; readonly usd?: unknown }
   readonly image?: { readonly base64?: unknown }
   readonly images?: readonly { readonly base64?: unknown }[]
+  readonly last_response?: { readonly images?: readonly { readonly base64?: unknown }[] }
 }
 
 const bodyOf = async (response: Awaited<ReturnType<TaskFetch>>): Promise<Body> => {
@@ -131,10 +140,9 @@ const bodyOf = async (response: Awaited<ReturnType<TaskFetch>>): Promise<Body> =
 const decode = (base64: string): Uint8Array =>
   Uint8Array.from(atob(base64.slice(base64.indexOf(',') + 1)), (char) => char.charCodeAt(0))
 
-const answerOf = ({ image, images, usage }: Body): Answer => {
-  const pictures = [...(image === undefined ? [] : [image]), ...(images ?? [])].flatMap(({ base64 }) =>
-    typeof base64 === 'string' ? [decode(base64)] : [],
-  )
+const answerOf = ({ image, images, last_response: job, usage }: Body): Answer => {
+  const all = [...(image === undefined ? [] : [image]), ...(images ?? []), ...(job?.images ?? [])]
+  const pictures = all.flatMap(({ base64 }) => (typeof base64 === 'string' ? [decode(base64)] : []))
   if (pictures.length === 0) {
     throw new Error('The answer of the service holds no picture.')
   }
@@ -146,13 +154,14 @@ const answerOf = ({ image, images, usage }: Body): Answer => {
  */
 const wait = (signal: TaskSignal): Promise<void> =>
   new Promise((resolve) => {
+    const listening = signal as unknown as Listening
     const done = () => {
       clearTimeout(timer)
-      signal.removeEventListener('abort', done)
+      listening.removeEventListener('abort', done)
       resolve()
     }
     const timer = setTimeout(done, JOB_WAIT_MS)
-    signal.addEventListener('abort', done)
+    listening.addEventListener('abort', done)
   })
 
 /**

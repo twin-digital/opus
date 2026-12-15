@@ -49,14 +49,14 @@ A run takes the values `refine` (labels of pictures of this stage, with commas) 
 | With references         | `generate-image-v2`  | The same, and `reference_images`: the picture, its size, and its name as `usage_description` |
 | Refine                  | `edit-images-v2`     | The selected pictures, `instructions` as the description, and the references                 |
 
-- The stage sends one request for each picture that is still missing, and takes each picture of an answer (`image` or `images`). It stops when it has `count` pictures.
+- The stage sends one request for each picture that is still missing, and takes each picture of an answer (`image`, `images`, or `last_response.images` of a completed job). It stops when it has `count` pictures.
 - An answer with `background_job_id` is a background job: the stage reads `background-jobs/<id>` each 5 seconds until the status is `completed` or `failed`.
 - A picture of an answer is a `data:` URL or plain base64. The stage accepts the two forms.
 - A refused request gives the error `The service answered <status>: <detail>`. `detail` of the answer is the text, or its JSON text when it is not a string. With no `detail`, the error is `The service answered <status>.`
 - The stage calls `progress` before each request and at each read of a job: `Picture 2 of 4, 37 s`.
 - The time limit of the task is 900 seconds.
 
-The request form of `generate-image-v2` and of `edit-images-v2` is **Unverified** until Task 6 records one real answer of each endpoint in the topic `pixellab`, with the date. The owner permitted one real paid call of each endpoint, at the smallest size, on 2026-12-13. A difference changes only `stages/generate-requests.ts`.
+Task 6 recorded one real answer of each endpoint in the topic `pixellab` on 2026-12-15. The two requests are valid. The completed job holds its pictures in `last_response.images`, as plain base64 with no `format`. The topic gives the rest.
 
 ### D3. A run keeps what it has
 

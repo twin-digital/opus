@@ -277,7 +277,10 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
     expect(response.status).toBe(202)
     const { background_job_id: id } = (await response.json()) as { background_job_id: string }
     expect(await (await readJob(url, id)).json()).toEqual({ status: 'processing' })
-    expect(await (await readJob(url, id)).json()).toMatchObject({ status: 'completed', image: plainImage })
+    expect(await (await readJob(url, id)).json()).toMatchObject({
+      status: 'completed',
+      last_response: { images: [{ type: 'base64', width: 32, height: 32, base64: plainImage.base64 }] },
+    })
     await stop(process_)
   })
 

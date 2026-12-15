@@ -592,6 +592,8 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
 
   const DATA_IMAGE = { type: 'base64', base64: `data:image/png;base64,${PNG_BASE64}` }
   const USAGE = { type: 'usd', usd: 0.08 }
+  // The picture of a completed job, as the real service gives it: plain base64 in `last_response.images`.
+  const JOB_IMAGE = { type: 'base64', width: 32, height: 32, base64: PNG_BASE64 }
 
   describe('the endpoints of the generate stage', () => {
     const reference = {
@@ -664,7 +666,7 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(reads).toEqual([
         { status: 'processing' },
         { status: 'processing' },
-        { status: 'completed', usage: USAGE, image: DATA_IMAGE },
+        { status: 'completed', usage: USAGE, last_response: { images: [JOB_IMAGE] } },
       ])
       expect(running.requests().map((entry) => [entry.method, entry.path, entry.status])).toEqual([
         ['POST', path, 202],
@@ -676,7 +678,10 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       const running = await start(KEY, 'same', { job: 0 })
       const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
       for (let index = 0; index < 2; index++) {
-        expect(await (await readJob(running, id)).json()).toMatchObject({ status: 'completed', image: DATA_IMAGE })
+        expect(await (await readJob(running, id)).json()).toMatchObject({
+          status: 'completed',
+          last_response: { images: [JOB_IMAGE] },
+        })
       }
     })
 
@@ -686,8 +691,10 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       const second = await jobIdOf(await postTo(running, GENERATE_PATH))
       expect(second).not.toBe(first)
       const picture = async (id: string) => {
-        const json = (await (await readJob(running, id)).json()) as { image?: { base64: string } }
-        return json.image?.base64.split('base64,')[1]
+        const json = (await (await readJob(running, id)).json()) as {
+          last_response?: { images: { base64: string }[] }
+        }
+        return json.last_response?.images[0]?.base64
       }
       expect(await picture(second)).toBeUndefined()
       expect(await picture(first)).toBeUndefined()
@@ -695,13 +702,16 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(await picture(second)).toBe(Buffer.from(FAKE_PNGS[1] ?? []).toString('base64'))
     })
 
-    it('gives the completed picture as plain base64 with the mode plain', async () => {
-      const running = await start(KEY, 'same', { job: 0, plain: true })
-      const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
-      expect(await (await readJob(running, id)).json()).toMatchObject({
-        image: { type: 'base64', base64: PNG_BASE64, format: 'png' },
-      })
-    })
+    it.each([false, true])(
+      'gives the completed picture as plain base64 with no format, with plain %s',
+      async (plain) => {
+        const running = await start(KEY, 'same', { job: 0, plain })
+        const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+        const json = (await (await readJob(running, id)).json()) as { image?: unknown; last_response: unknown }
+        expect(json.last_response).toEqual({ images: [JOB_IMAGE] })
+        expect(json.image).toBeUndefined()
+      },
+    )
 
     it('needs the key for a read, knows no other job, and permits only GET', async () => {
       const running = await start(KEY, 'same', { job: 0 })

@@ -28,6 +28,7 @@ import {
   replySchema,
   runStageSchema,
   selectOutputSchema,
+  setReferencesSchema,
   setResultSchema,
   setStageSchema,
   stageArgsSchema,
@@ -223,6 +224,7 @@ describe('image-pipeline', () => {
     selectOutput: selectOutputSchema,
     setResult: setResultSchema,
     keepOutput: stageArgsSchema,
+    setReferences: setReferencesSchema,
   }
 
   const calls = () =>
@@ -288,6 +290,55 @@ describe('image-pipeline', () => {
       const result = SCHEMAS[call.tool as keyof typeof SCHEMAS].strict().safeParse(call.arguments)
       expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
     }
+  })
+
+  it('The stage Generate: gives its settings, the values of a run, and the price in readPipeline', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('## The stage Generate')
+    for (const setting of ['prompt', 'width', 'height', 'count', 'references', 'transparent', 'service']) {
+      expect(body, setting).toContain(`\`${setting}\``)
+    }
+    for (const part of [
+      '`refine`',
+      '`instructions`',
+      '`add`',
+      '`price`',
+      '`spent`',
+      '`cost`',
+      '`pixellab`',
+      'The stage type `Asset`',
+    ]) {
+      expect(body, part).toContain(part)
+    }
+    expect(body).toMatch(/`readPipeline`[^.]*`cost`/)
+  })
+
+  it('The tool setReferences: gives the two kinds of reference and the kept item', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`setReferences`')
+    expect(body).toMatch(/follows[^.]*asset/)
+    expect(body).toMatch(/`picture`[^.]*fixed/)
+    expect(body).toMatch(/`keep`/)
+    const kinds = calls()
+      .filter(({ tool }) => tool === 'setReferences')
+      .flatMap(({ arguments: args }) => (args as { references: object[] }).references)
+    expect(kinds.some((item) => 'asset' in item)).toBe(true)
+    expect(kinds.some((item) => 'picture' in item)).toBe(true)
+  })
+
+  it('The example of a refine: calls runStage with refine and instructions', () => {
+    const refine = calls().find(
+      ({ tool, arguments: args }) =>
+        tool === 'runStage' && typeof (args as { values?: { refine?: unknown } }).values?.refine === 'string',
+    )
+    expect(refine).toBeDefined()
+    expect((refine?.arguments as { values: Record<string, unknown> }).values).toHaveProperty('instructions')
+  })
+
+  it('says that runStage asks the designer before a paid run, with the price, and that each run asks', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`runStage` asks the designer before a run that costs money. The question gives the price.')
+    expect(body).toContain('Each run asks.')
   })
 
   it('has a pointer from the topic assets', () => {
