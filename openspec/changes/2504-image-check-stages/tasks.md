@@ -15,7 +15,7 @@ Interfaces: produces `checks`, `Checks`, `Verdict`, `Rgba`, `NamedPicture` (stag
 
 Read: design.md "Context", D3, "Interfaces", "Examples", "Rules of the tests"; spec `wishem/image-pipeline/check-stages` requirement "The picture check stage types"; spec `wishem/image-pipeline/built-in-stages` requirement "The types of Wishem are in the package"
 
-Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/SizeCheck.ts` (new, and one script and sidecar for each of the five types), `nodejs/wishem/image-pipeline/src/check-stages.test.ts` (new), `nodejs/wishem/image-pipeline/src/built-in-stage.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
+Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Size check.ts` (new, and one script `<label>.ts` and sidecar `<label>.script.json` for each of the five types, named by the label of the type), `nodejs/wishem/workbench-app/src/tools/use-pipeline.test.ts`, `nodejs/wishem/image-pipeline/src/check-stages.test.ts` (new), `nodejs/wishem/image-pipeline/src/built-in-stage.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `checks` (Task 1)
 
 - [x] 2.1 Write the tests of each scenario of "The picture check stage types" and the changed scenarios of "The types of Wishem are in the package"; show the failing run
@@ -26,7 +26,7 @@ Interfaces: consumes `checks` (Task 1)
 
 Read: design.md "Context", D4, "Interfaces", "The test guide", "Rules of the tests"; spec `wishem/image-pipeline/check-stages` requirement "The set check stage types"; spec `wishem/image-pipeline/built-in-stages` requirement "The types of Wishem are in the package"
 
-Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/SetPaletteCheck.ts` (new, and one script and sidecar for each of the three types), `nodejs/wishem/image-pipeline/src/check-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
+Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Set palette check.ts` (new, and one script `<label>.ts` and sidecar `<label>.script.json` for each of the three types, named by the label of the type), `nodejs/wishem/image-pipeline/src/check-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new files), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `checks` (Task 1)
 
 - [ ] 3.1 Write the tests of each scenario of "The set check stage types", with a hub in the test process and references that follow two pipelines (test guide steps 2 to 4); show the failing run
