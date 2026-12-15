@@ -8,3 +8,5 @@ T5-M1 | M | list-filter.ts and ProductTool.test.tsx changed outside file list | 
 T6-I1 | I | spec scenario A clear says Coin, code gives Coin, Name | fixed | text-only fix of the spec scenario in product-panel spec
 T6-M1 | M | blur-after-Escape test fires no blur | deferred | follow-up logged in minor-log
 T6-M2 | M | rename state stays when its entity is removed or filtered | deferred | follow-up logged in minor-log
+T7-M1 | M | no assertion for no horizontal scroll at 390 px | deferred | follow-up logged in minor-log
+T7-M2 | M | baselines of the five specimens not committed | deferred | follow-up: the lead takes them in the UI run
