@@ -61,9 +61,20 @@ export const untilDead = async (pids: readonly number[], limitMs: number): Promi
 /**
  * Starts a bridge to a fixture child under the permission model.
  */
-export const startFixtureBridge = (modulePath = ECHO): { bridge: Bridge<Call, Answer>; execArgv: string[] } => {
+export const startFixtureBridge = (
+  modulePath = ECHO,
+  killAfterMs?: number,
+): { bridge: Bridge<Call, Answer>; execArgv: string[] } => {
   const { execArgv, env } = scriptProcessOptions(FIXTURES, { link: false })
-  return { bridge: startBridge<Call, Answer>({ modulePath, execArgv, env }), execArgv }
+  return {
+    bridge: startBridge<Call, Answer>({
+      modulePath,
+      execArgv,
+      env,
+      ...(killAfterMs === undefined ? {} : { killAfterMs }),
+    }),
+    execArgv,
+  }
 }
 
 /**
@@ -94,8 +105,8 @@ export const createSession = () => {
     /**
      * Starts a bridge to a fixture child, waits for its `ready` message, and tracks the child PID.
      */
-    start: async (modulePath = ECHO) => {
-      const { bridge, execArgv } = startFixtureBridge(modulePath)
+    start: async (modulePath = ECHO, killAfterMs?: number) => {
+      const { bridge, execArgv } = startFixtureBridge(modulePath, killAfterMs)
       closers.push(() => bridge.close())
       const ready = await waitFor(bridge, 'ready')
       const pid = ready.pid ?? 0
