@@ -261,7 +261,9 @@ test('steps 7 to 9: a type with no script, a stored wish of the agent, and one w
   await openPanel(page, /^Sprite/, 'Sprite')
   await expect(scriptRow(page, 'Sprite')).toHaveText('No script')
   await tab(page, 'Sprite', 'Code').click()
-  await expect(panel(page, 'Sprite')).toContainText('This type has no script. Make a wish in the tab Wish to make one.')
+  // The type has a view and no script: the tab shows the view file, with the select File.
+  await expect(panel(page, 'Sprite').getByRole('combobox', { name: 'File' })).toHaveText('views/Sprite.tsx')
+  await expect(codeRegion(page, 'Sprite', 'views/Sprite.tsx')).toContainText('const Sprite')
   await tab(page, 'Sprite', 'Wish').click()
   await storedBox(page, 'Sprite').fill('Hold still.')
   await storedBox(page, 'Sprite').press('Enter')

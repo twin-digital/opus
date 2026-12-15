@@ -126,6 +126,11 @@ const filterItems: EntityListItem[] = [
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
 const scriptWaitItems: EntityListItem[] = [{ ...listItems[0], scriptWaits: true }, listItems[1]]
+const problemItems: EntityListItem[] = [
+  { ...listItems[0], problem: 'error' },
+  { ...listItems[1], problem: 'warning' },
+  { id: 'e_8d3b2c10-0000', name: 'Door', shortId: 'e_8d3b2c10', enabled: true, problem: 'error', scriptError: true },
+]
 const colorWaits = {
   [COLOR_COMPONENT]:
     'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.',
@@ -288,6 +293,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script fault'>
       <div className='w-[288px]'>
         <EntityList items={scriptFaultItems} onSelect={select} onCreate={keep} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, problem marks'>
+      <div className='w-[288px]'>
+        <EntityList items={problemItems} onSelect={select} onCreate={keep} />
       </div>
     </Specimen>
     <Specimen label='Entity list, script waits'>
@@ -711,6 +721,14 @@ export const ProductPanelSpecimens = () => (
         onAddComponent={keep}
         onRemoveEntity={select}
         onRemoveComponent={select}
+      />
+    </Specimen>
+    <Specimen label='Inspector, marked field'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        types={specimenTypes}
+        mark={{ component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'error', n: 0 }}
       />
     </Specimen>
     <Specimen label='Inspector, type button'>

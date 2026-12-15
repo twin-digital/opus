@@ -757,6 +757,58 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## A row goes to its thing
+
+A row of the tab `Problems` goes to its thing. A click, or Enter or Space on a row that has the focus, selects the row and shows its place on the page. A line below the table says where. The entity list and the tab `Code` of a component type show a badge for the problems of their thing.
+
+Start the e2e server on a free port. The server mounts a copy of the sample product, adds the component type `Unused` (no entity has it) and the entity `Color` with the ID `e_1a2b3c4d`, and sets nine rows of problems. It removes its folders when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --problem-selection --port 4799
+```
+
+Result: the terminal shows `wishem: product: 5 component types, 2 entities` and `wishem: workbench at http://127.0.0.1:4799/`.
+
+Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4799 is an example. Use a free port. Result: the tab shows `5 ERRORS` and `4 WARNINGS`, and the table has nine rows.
+
+1. Read the entity list. Result: the item `Counter, Color` shows the badge `ERROR` and no badge `WARNING`, and its accessible name holds `Error`. The item `Color` shows `ERROR` too. Select `Counter, Color`, press the name `Counter` in the inspector, and read the tabs. Result: the tab `Code` shows the badge `ERROR` after its label. Press `Back to the product panel`.
+
+2. Click the row `The entity has a fault.` Result: the entity list has `Counter, Color` as the current item, the select `Model` shows `Game`, and the inspector shows the two components. The line below the table says `Shown in the product panel: Entity e_99969ed3`. No field has a mark.
+
+3. Click the row `The field Count is odd.` Result: the row of the field `count` of `Counter` is in view and has a mark. Click the row `The field Color is odd.` Result: only the row of the field `color` of `Color` has the mark. The mark of `count` is gone.
+
+4. Click the row `The handler of Count failed.` (the file `Count.ts`, the line 3). Result: the panel of the component type `Counter` shows the tab `Code` with `scripts/Count.ts`. Line 3, `export default {`, is marked and in view. The line below the table says `Shown in the component type: Entity e_99969ed3 · Counter`.
+
+5. Click the row `The view of Count has a fault.` (the file `Count.tsx`, the line 2, no thing). Result: the select `File` shows `views/Count.tsx`, and line 2 is marked.
+
+6. Click the row `The type Unused has no use.` Result: the panel of the component type `Unused` opens and shows `No entity`.
+
+7. Click the row `The state has a fault with no thing.` (the file `state.json`, the line 3). Result: the line below the table says `This problem has no place on the page.`, and the panel of `Unused` stays. Press `Copy location`. Result: the line says `This problem has no place on the page. Copied state.json:3.`, and the clipboard holds `state.json:3`. No text of the panel holds a folder of the computer.
+
+8. Press `Back to the product panel`. Remove the entity `e_1a2b3c4d` through the link of the server (the line `wishem: link at ws://…/link` of the terminal): send the input `product/remove-entity` with the payload `{ "entity": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }`. Result: the item `Color` leaves the entity list. Click the row `The removed entity has a fault.` Result: the line below the table says `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
+
+9. Use the keyboard only. Press Tab until a row has the focus. Result: the row that you clicked last (`The removed entity has a fault.`) has the focus and is selected. Press Home, then press Down until the row `The field Count is odd.` has the focus, and press Enter. Result: the same result as step 3 for the field `count`, the row stays selected, and the focus stays on the row. Press Tab. Result: the focus is on `Copy location`. Press Tab again. Result: the focus leaves the panel.
+
+10. Set the rows to none. The path `/__problem-selection-clear` of the server does it:
+
+    ```bash
+    curl -s http://127.0.0.1:4799/__problem-selection-clear
+    ```
+
+    Result: the answer is `{}`, the table is empty, and the line below the table leaves. The badges of the entity list and of the tab `Code` leave.
+
+Stop the server with Ctrl+C.
+
+### The go-to as a program
+
+11. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-selection
+    ```
+
+    Result: `1 passed`. The test does steps 1 to 10, with the keys of step 9 and a read of the clipboard in step 7.
+
 ## Duplicate an entity, the menu, and the keys
 
 Each row of the entity list has a menu with `Duplicate`, `Remove`, and `Add component`. The keys of the list act when the focus is on a row.

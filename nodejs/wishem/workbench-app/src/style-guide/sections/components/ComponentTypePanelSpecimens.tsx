@@ -35,6 +35,22 @@ export const color: ScriptInfo = {
   stored: { text: WISH, by: 'designer' },
 }
 
+const SIDECAR = `{
+  "componentType": "ct_specimen"
+}
+`
+
+const VIEW = `export const ClearColor = () => null
+`
+
+const ONE_FILE = [{ path: 'scripts/Color.ts', text: CODE }]
+const FILES = [
+  ...ONE_FILE,
+  { path: 'scripts/Color.script.json', text: SIDECAR },
+  { path: 'views/ClearColor.tsx', text: VIEW },
+  { path: 'views/ClearColor.view.json', text: SIDECAR },
+]
+
 const done = (): Promise<EditOutcome> => Promise.resolve({ ok: true })
 
 /**
@@ -89,6 +105,9 @@ const base: ComponentTypePanelProps = {
   secrets: [],
   storedSecrets: { status: 'ready', names: [] },
   onSaveKey: () => Promise.resolve({ ok: true }),
+  files: ONE_FILE,
+  file: undefined,
+  onFile: noop,
   tab: 'wish',
   onTab: noop,
   box: { key: 0, draft: WISH },
@@ -106,9 +125,19 @@ const STATUSES: readonly ScriptStatus[] = ['none', 'from-wish', 'hand-written', 
  */
 export const Panel = ({ noEdit = false, ...props }: Partial<ComponentTypePanelProps> & { noEdit?: boolean }) => {
   const [tab, setTab] = useState<'wish' | 'code'>(props.tab ?? 'wish')
+  const [file, setFile] = useState(props.file)
   const { edit: _edit, ...rest } = { ...base, ...props }
   const edit = props.edit ?? base.edit
-  return <ComponentTypePanel {...rest} {...(!noEdit && edit !== undefined && { edit })} tab={tab} onTab={setTab} />
+  return (
+    <ComponentTypePanel
+      {...rest}
+      {...(!noEdit && edit !== undefined && { edit })}
+      file={file}
+      onFile={setFile}
+      tab={tab}
+      onTab={setTab}
+    />
+  )
 }
 
 const player = {
@@ -144,6 +173,8 @@ const PlayerPanel = ({
   return drive === undefined ? panel : <Drive drive={drive}>{panel}</Drive>
 }
 
+const MARKS = ['error', 'warning', 'message'] as const
+
 const sprite: ScriptInfo = { status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] }
 
 /**
@@ -173,9 +204,39 @@ export const ComponentTypePanelSpecimens = () => (
         <Panel tab='code' />
       </div>
     </Specimen>
+    <Specimen label='Code, marked line'>
+      <div className='grid gap-4' data-testid='ctp-code-marked'>
+        {MARKS.map((severity) => (
+          <Panel
+            key={severity}
+            tab='code'
+            codeMark={severity === 'error' ? 'error' : undefined}
+            markedLine={{
+              line: 7,
+              scroll: false,
+              severity,
+              message: `The ${severity} of the script Color in the handler.`,
+            }}
+          />
+        ))}
+      </div>
+    </Specimen>
+    <Specimen label='Code, line not in the file'>
+      <div data-testid='ctp-code-gone'>
+        <Panel
+          tab='code'
+          markedLine={{ line: 40, scroll: false, severity: 'error', message: 'The script Color failed.' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Code, files of a type'>
+      <div data-testid='ctp-code-files'>
+        <Panel tab='code' files={FILES} codeMark='warning' />
+      </div>
+    </Specimen>
     <Specimen label='Component type panel, no script'>
       <div data-testid='ctp-none'>
-        <Panel label='Sprite' fields={[]} info={sprite} entityCount={0} box={{ key: 0, draft: '' }} />
+        <Panel label='Sprite' fields={[]} files={[]} info={sprite} entityCount={0} box={{ key: 0, draft: '' }} />
       </div>
     </Specimen>
     <Specimen label='Component type panel, error'>

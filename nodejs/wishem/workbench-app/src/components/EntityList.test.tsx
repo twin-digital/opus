@@ -415,6 +415,30 @@ describe('EntityList', () => {
     })
   })
 
+  describe('the mark of a problem', () => {
+    it('shows the badge Error or Warning before Script error, and puts the text in the name', () => {
+      draw({
+        items: [
+          { ...items[0], problem: 'error', scriptError: true },
+          { ...items[1], problem: 'warning' },
+        ],
+      })
+      expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual([
+        'Color, Counter',
+        'Error',
+        'Script error',
+        'e_99969ed3',
+      ])
+      expect(buttons()[0]?.textContent).toContain('Error')
+      expect(buttons()[1]?.textContent).toContain('Warning')
+    })
+
+    it('shows no badge for an item with no problem', () => {
+      draw()
+      expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual(['Color, Counter', 'e_99969ed3'])
+    })
+  })
+
   describe('the menu and the keys', () => {
     const three: EntityListItem[] = [
       ...items,

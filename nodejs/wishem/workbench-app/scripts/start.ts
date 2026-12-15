@@ -87,7 +87,7 @@ import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import type { ByteIndexPart } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { packageServeFolders } from './serve-folders.ts'
@@ -324,6 +324,10 @@ export interface Workbench {
    * The hub of the workbench construct.
    */
   hub: Hub
+  /**
+   * The problem list of the construct: a source sets the rows of its key, and the part `problems` shows them.
+   */
+  problems?: ProblemList
   /**
    * Resolves with the stop line when an install made a link out of the project. Never resolves otherwise.
    */
@@ -1717,6 +1721,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     linkUrl: construct.linkUrl,
     tools,
     hub: construct.hub,
+    ...(construct.problems === undefined ? {} : { problems: construct.problems }),
     fatal,
     close: async () => {
       viewProblems?.close()
