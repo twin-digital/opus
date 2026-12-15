@@ -33,4 +33,4 @@ Plan of #1641.
 
 ## Apply progress
 
-- Task 1: code written (uncommitted-then-committed on branch 1641-apply), task review done (.superpowers/T1-review.txt). STOP: T1-I1 (Important) needs 5 UI run result lines; the dispatch hook gate G2 refused the fixer without a ruling report. Next: a ruling or a fixer that runs `test:ui -- --project=style-guide --grep "forms|tables"` 5 times; then screenshot baselines of `forms` and `tables` from the CI run (ci-baselines.mjs); then Task 2.
+- Task 1: done. T1-I1 fixed (5 UI runs, all 16 passed). Baselines of the groups forms and tables wait for the CI run of PR 2527 (ci-baselines.mjs; the lead takes them later).
