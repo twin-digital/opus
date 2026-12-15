@@ -284,6 +284,14 @@ export const addAssetSchema = z.object({
 
 export type AddAssetArgs = z.infer<typeof addAssetSchema>
 
+export const setAssetNameSchema = z.object({
+  target: targetSchema,
+  asset: idSchema('the asset'),
+  name: z.string().describe('The name of the asset. An empty name clears the name.'),
+})
+
+export type SetAssetNameArgs = z.infer<typeof setAssetNameSchema>
+
 export const removeAssetSchema = z.object({
   target: targetSchema,
   asset: idSchema('the asset'),

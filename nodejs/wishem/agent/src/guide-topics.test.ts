@@ -954,6 +954,27 @@ describe('image-list in the guide', () => {
     expect(body).toMatch(/`candidate`[^.]*use/)
   })
 
+  it('The name of an asset', () => {
+    const body = text('assets')
+    const at = body.indexOf('## The name of an asset')
+    expect(at).toBeGreaterThan(-1)
+    const section = body.slice(at + 1).split(/\n## /)[0] ?? ''
+    expect(section).toContain('`setAssetName`')
+    expect(section).toContain('`name`')
+    expect(section).toContain('`Name`')
+    expect(body).not.toContain('An asset has no name in the model.')
+  })
+
+  it('The replace of a picture', () => {
+    const body = text('assets')
+    const at = body.indexOf('## Replace the picture of an asset')
+    expect(at).toBeGreaterThan(-1)
+    const section = body.slice(at + 1).split(/\n## /)[0] ?? ''
+    expect(section).toContain('`putImage`')
+    expect(section).toContain('`setField`')
+    expect(section).toMatch(/keeps its ID and its uses/)
+  })
+
   it('The topic assets names clear', () => {
     const body = text('assets')
     const at = body.indexOf('## Remove an asset')

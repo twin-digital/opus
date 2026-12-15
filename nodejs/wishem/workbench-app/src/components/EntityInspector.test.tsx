@@ -1281,13 +1281,56 @@ describe('EntityInspector', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
 
+    it('shows Remove asset on the heading line, with the label and the short ID, and no Remove entity', () => {
+      draw({ entity: assetEntity, asset, onRemoveAsset: () => undefined })
+      const button = container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+      expect(button?.textContent).toBe('Remove asset')
+      expect(button?.getAttribute('aria-label')).toBe(`Remove asset hero ${short(assetEntity.id)}`)
+      expect(button?.classList.contains('text-fg-muted')).toBe(true)
+      expect(button?.disabled).toBe(false)
+      expect(container.querySelector('h2')?.parentElement?.contains(button ?? null)).toBe(true)
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+    })
+
+    it('calls onRemoveAsset when Remove asset is pressed', () => {
+      const onRemoveAsset = vi.fn()
+      draw({ entity: assetEntity, asset, onRemoveAsset })
+      pressElement(container.querySelector('[data-remove-asset]') as HTMLElement)
+      expect(onRemoveAsset).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables Remove asset with no onRemoveAsset', () => {
+      draw({ entity: assetEntity, asset })
+      expect(container.querySelector<HTMLButtonElement>('[data-remove-asset]')?.disabled).toBe(true)
+    })
+
+    it('shows the loading state and the alert of Remove asset, and the check below the heading line', () => {
+      draw({
+        entity: assetEntity,
+        asset,
+        onRemoveAsset: () => undefined,
+        removing: 'asset',
+        removeError: { target: 'asset', text: 'The asset is not removed. No.' },
+        entityCheck: <p data-check=''>check</p>,
+      })
+      expect(container.querySelector('[data-remove-asset]')?.getAttribute('aria-busy')).toBe('true')
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The asset is not removed. No.')
+      expect(container.querySelector('[data-check]')).not.toBeNull()
+    })
+
+    it('shows no Remove asset for an entity', () => {
+      draw({ onRemoveEntity: () => undefined })
+      expect(container.querySelector('[data-remove-asset]')).toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
+    })
+
     const pixelView = () => container.querySelector('[data-pixel-view]')
     const pixelSize = () => pixelView()?.querySelector('[data-pixel-label]')?.textContent
 
     it('shows the pixel view directly after the header and before the check box Asset enabled', () => {
       draw({ entity: assetEntity, asset })
       const view = pixelView()
-      const header = container.querySelector('dl')?.parentElement
+      const header = container.querySelector('dl')?.parentElement?.parentElement
       expect(view).not.toBeNull()
       expect(header?.nextElementSibling).toBe(view)
       expect((view as Element).compareDocumentPosition(box('Asset enabled') as Node)).toBe(

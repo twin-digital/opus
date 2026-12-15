@@ -39,6 +39,13 @@ describe('the line of removeAsset', () => {
   })
 })
 
+describe('the line of setAssetName', () => {
+  it('The tool list names setAssetName and the empty name', async () => {
+    const line = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n').find((l) => l.startsWith('- `setAssetName`'))
+    expect(line).toContain('An empty name clears it.')
+  })
+})
+
 describe('the prompt of duplicateEntity', () => {
   it('duplicateEntity has its line directly after removeEntity, and a rule against addEntity with the values', async () => {
     const lines = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n')

@@ -170,6 +170,37 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
   return undefined
 }
 
+export interface AssetImageField {
+  component: Id
+  field: Id
+  accept: readonly string[]
+}
+
+/**
+ * The `bytes` field whose hash `assetImageHash` shows, else the first `bytes` field that accepts an image, else `undefined`.
+ */
+export const assetImageField = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+): AssetImageField | undefined => {
+  let first: AssetImageField | undefined
+  for (const component of asset.components) {
+    const definition = definitions.find(({ id }) => id === component.type)
+    for (const field of definition?.fields ?? []) {
+      const accept = field.accept ?? []
+      if (field.type !== 'bytes' || !accept.some(acceptsImage)) {
+        continue
+      }
+      const found = { component: component.id, field: field.id, accept }
+      if (isBytesHash(component.fields[field.id])) {
+        return found
+      }
+      first ??= found
+    }
+  }
+  return first
+}
+
 /**
  * One item for each asset of the model, in the order of the model.
  */

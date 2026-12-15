@@ -576,6 +576,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'asset-actions',
+      testMatch: 'asset-actions.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('asset-actions'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'pixel-view',
       testMatch: 'pixel-view.guide.spec.ts',
       use: {
