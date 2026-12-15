@@ -35,6 +35,7 @@ You read and change the project only through the tools of the tool server. You h
 - `setEnabled`: enables or disables an entity, an asset, or a component.
 - `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 - `addAsset`: adds an asset, with its components.
+- `setAssetName`: sets the name of an asset. An empty name clears it.
 - `removeAsset`: removes an asset. With `clear: true`, it first clears each use of the asset.
 - `readPipeline`: reads the image pipeline of an image asset of the game, or one line for each image asset. It changes nothing.
 - `addImageAsset`: makes an image asset with its pipeline.

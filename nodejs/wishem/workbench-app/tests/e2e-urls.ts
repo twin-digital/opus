@@ -43,6 +43,7 @@ export const E2E_SERVERS = [
   'image-tab',
   'generate',
   'image-history',
+  'asset-actions',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

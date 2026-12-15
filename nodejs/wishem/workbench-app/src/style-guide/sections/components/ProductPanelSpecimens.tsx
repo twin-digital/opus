@@ -56,6 +56,25 @@ const componentGroups: ComponentOptionGroup[] = [
 const validReference = { text: SPRITE_TEXT }
 const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 
+const AssetInspector = (props: Partial<Parameters<typeof EntityInspector>[0]>) => (
+  <div className='bg-surface p-3'>
+    <EntityInspector
+      entity={{ id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f', name: 'hero', enabled: true, components: [] }}
+      asset={{
+        hash: RING_HASH,
+        bytesUrl: specimenBytesUrl,
+        entry: { mediaType: 'image/png', size: 70, width: 2, height: 2 },
+        uses: 2,
+      }}
+      options={[]}
+      types={[]}
+      onRemoveAsset={() => undefined}
+      onSetEntityEnabled={keep}
+      {...props}
+    />
+  </div>
+)
+
 const SWITCH_ENTITY = 'e_5f0c1d2e-8b7a-4c63-9d14-2a6e0b3f7c91'
 const SWITCH_COMPONENT = 'c_4f7a1c92-6e3b-4d58-9a21-0b8c5d7e3f16'
 
@@ -969,6 +988,15 @@ export const ProductPanelSpecimens = () => (
           onClear={keep}
         />
       </div>
+    </Specimen>
+    <Specimen label='Inspector, asset, Remove asset'>
+      <AssetInspector />
+    </Specimen>
+    <Specimen label='Inspector, asset, Remove asset, loading'>
+      <AssetInspector removing='asset' />
+    </Specimen>
+    <Specimen label='Inspector, asset, Remove asset, disabled'>
+      <AssetInspector onRemoveAsset={undefined} />
     </Specimen>
     <Specimen label='Product panel, workbench'>
       <div className='w-[720px] max-w-full'>

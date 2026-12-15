@@ -20,7 +20,7 @@ const props = (patch: Partial<RemoveCheckProps> = {}): RemoveCheckProps => ({
   kind: 'entity',
   name: 'Counter, Color',
   shortId: 'e_99969ED3',
-  impact: { values: 2, blocking: [], broken: [] },
+  impact: { values: 2, blocking: [], broken: [], cleared: [] },
   store: 'product',
   onCancel: vi.fn(),
   onRemove: vi.fn(),
@@ -44,14 +44,19 @@ describe('RemoveCheck', () => {
   })
 
   it('asks the question of a component with one value', () => {
-    draw({ kind: 'component', name: 'Counter', shortId: 'c_3B9F1D2E', impact: { values: 1, blocking: [], broken: [] } })
+    draw({
+      kind: 'component',
+      name: 'Counter',
+      shortId: 'c_3B9F1D2E',
+      impact: { values: 1, blocking: [], broken: [], cleared: [] },
+    })
     expect(text()).toContain('Remove the component Counter · c_3B9F1D2E?')
     expect(text()).toContain('It loses 1 value.')
     expect(text()).not.toContain('1 values')
   })
 
   it('shows no line of values when the removal drops none', () => {
-    draw({ impact: { values: 0, blocking: [], broken: [] } })
+    draw({ impact: { values: 0, blocking: [], broken: [], cleared: [] } })
     expect(text()).not.toContain('It loses')
   })
 
@@ -86,6 +91,7 @@ describe('RemoveCheck', () => {
           holder({ store: 'store', fieldLabel: 'target', ownerText: 'Generator · e_0F1E2D3C' }),
           holder({ store: 'product', fieldLabel: 'link', ownerText: 'Other · e_11111111' }),
         ],
+        cleared: [],
       },
     })
     expect(text()).toContain('These fields name a component that the removal removes. They show as not valid after it:')
@@ -101,13 +107,14 @@ describe('RemoveCheck', () => {
         values: 0,
         blocking: [],
         broken: [holder({ store: 'product', fieldLabel: 'x', ownerText: 'A · e_1' })],
+        cleared: [],
       },
     })
     expect(text()).toContain('x of A · e_1 (Product)')
   })
 
   it('shows a blocking field as a quiet button named by its text, and no Remove', () => {
-    const value = draw({ impact: { values: 2, blocking: [holder()], broken: [] } })
+    const value = draw({ impact: { values: 2, blocking: [holder()], broken: [], cleared: [] } })
     expect(text()).toContain('These fields name the entity. Clear each one first:')
     const select = buttonOf(view.container, 'to of Link · e_00000000')
     expect(select?.textContent).toBe('to of Link · e_00000000')
@@ -124,6 +131,7 @@ describe('RemoveCheck', () => {
         values: 0,
         blocking: [holder({ ownerKind: 'asset', ownerText: 'ring · a_5f0e1d2c' })],
         broken: [],
+        cleared: [],
       },
     })
     expect(text()).toContain('to of ring · a_5f0e1d2c')
@@ -148,5 +156,60 @@ describe('RemoveCheck', () => {
   it('shows no alert without a refusal', () => {
     draw()
     expect(view.container.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  describe('of an asset', () => {
+    const asset = (patch: Partial<RemoveCheckProps> = {}): Partial<RemoveCheckProps> => ({
+      kind: 'asset',
+      name: 'hero',
+      shortId: 'a_5f0e1d2c',
+      impact: { values: 1, blocking: [], broken: [], cleared: [] },
+      ...patch,
+    })
+
+    it('asks the question and shows Remove with no use', () => {
+      draw(asset())
+      expect(text()).toContain('Remove the asset hero · a_5f0e1d2c?')
+      expect(text()).not.toContain('It clears')
+      expect(text()).not.toContain('It loses')
+      expect(buttonOf(view.container, 'Remove')).toBeDefined()
+    })
+
+    it('says one use in the singular', () => {
+      draw(asset({ impact: { values: 1, blocking: [], broken: [], cleared: [holder()] } }))
+      expect(text()).toContain('It clears 1 use.')
+      expect(text()).not.toContain('1 uses')
+    })
+
+    it('lists the uses, a button for an entity and text for an asset', () => {
+      const value = draw(
+        asset({
+          impact: {
+            values: 1,
+            blocking: [],
+            broken: [],
+            cleared: [
+              holder({ fieldLabel: 'sprite', ownerText: 'Player · e_1a2b3c4d' }),
+              holder({ ownerKind: 'asset', fieldLabel: 'sprite', ownerText: 'ring · a_9f8e7d6c' }),
+            ],
+          },
+        }),
+      )
+      expect(text()).toContain('It clears 2 uses.')
+      expect(text()).toContain('These fields use the asset. The removal clears them:')
+      expect(text()).not.toContain('It loses')
+      const select = buttonOf(view.container, 'sprite of Player · e_1a2b3c4d')
+      pressElement(select as HTMLElement)
+      expect(value.onSelectHolder).toHaveBeenCalledTimes(1)
+      expect(text()).toContain('sprite of ring · a_9f8e7d6c')
+      expect(buttonOf(view.container, 'sprite of ring · a_9f8e7d6c')).toBeUndefined()
+      expect(buttonOf(view.container, 'Remove')).toBeDefined()
+    })
+
+    it('lists a broken field', () => {
+      draw(asset({ impact: { values: 1, blocking: [], broken: [holder({ fieldLabel: 'part' })], cleared: [] } }))
+      expect(text()).toContain('These fields name a component that the removal removes.')
+      expect(text()).toContain('part of Link · e_00000000')
+    })
   })
 })

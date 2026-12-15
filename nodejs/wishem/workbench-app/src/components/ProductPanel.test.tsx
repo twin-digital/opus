@@ -2303,6 +2303,518 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the removal of an asset', () => {
+    const SPRITE = 'fld_sprite'
+    const PIC = 'fld_pic'
+    const USER = 'ct_user'
+    const IMAGE = 'ct_image'
+    const HERO = 'a_5f0e1d2c-0001'
+    const GOLD = 'a_6a0e1d2c-0002'
+    const PLAYER = 'e_1a2b3c4d-0001'
+    const ENEMY = 'e_5e6f7a8b-0002'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const withHero: Model = {
+      definitions: [
+        { id: USER, label: 'User', fields: [{ id: SPRITE, label: 'sprite', type: 'asset' }] },
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [
+        { id: PLAYER, enabled: true, components: [comp(PLAYER, USER, { [SPRITE]: HERO })] },
+        { id: ENEMY, enabled: true, components: [comp(ENEMY, USER, { [SPRITE]: HERO })] },
+      ],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: GOLD, enabled: true, components: [comp(GOLD, IMAGE)] },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawA = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withHero,
+        scope: [{ store: 'product', model: withHero }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const rmAsset = () => container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+    const cancel = () => container.querySelector<HTMLButtonElement>('[data-remove-check-cancel]')
+    const checkRemove = () =>
+      cancel()?.parentElement?.querySelector<HTMLButtonElement>('button:not([data-remove-check-cancel])')
+    const checkText = () => cancel()?.parentElement?.parentElement?.textContent
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`)
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const key = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+
+    it('shows Remove asset for an asset and Remove entity for an entity only', () => {
+      drawA({ onChange: ok })
+      expect(rmAsset()).not.toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+      draw({ onChange: ok, selected: SAMPLE_ENTITY })
+      expect(rmAsset()).toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
+    })
+
+    it('opens the check for an asset with no use, sends nothing, and puts the focus on Cancel', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange, selectedAsset: GOLD })
+      pressElement(rmAsset() as Element)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(checkText()).toContain(`${GOLD.slice(0, 10)}?`)
+      expect(checkText()).toContain('Remove the asset')
+      expect(checkText()).not.toContain('It clears')
+      expect(document.activeElement).toBe(cancel())
+    })
+
+    it('shows the uses, and sends one remove-asset with clear after Remove', async () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      expect(checkText()).toContain('It clears 2 uses.')
+      expect(checkText()).toContain(`sprite of User · ${PLAYER.slice(0, 10)}`)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'remove-asset',
+        payload: { asset: HERO, clear: true },
+      })
+      expect(cancel()).toBeNull()
+    })
+
+    it('closes the check and selects the entity of a use', () => {
+      const onSelect = vi.fn()
+      drawA({ onChange: ok, onSelect })
+      pressElement(rmAsset() as Element)
+      const holder = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+        (button) => button.textContent === `sprite of User · ${PLAYER.slice(0, 10)}`,
+      )
+      pressElement(holder as Element)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(PLAYER)
+      expect(cancel()).toBeNull()
+    })
+
+    it('puts the focus on Remove asset after Cancel and after Escape, and sends nothing', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(cancel() as Element)
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(rmAsset())
+      pressElement(rmAsset() as Element)
+      key(cancel(), 'Escape')
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(rmAsset())
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('selects the asset and opens the check on Delete on an option, with no input', () => {
+      const onSelectAsset = vi.fn()
+      const onChange = vi.fn(ok)
+      drawA({ onChange, onSelectAsset, selectedAsset: GOLD })
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(onSelectAsset).toHaveBeenCalledWith(HERO)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('shows the check of the asset of the option after Delete, and returns the focus to the option on Escape', () => {
+      const onChange = vi.fn(ok)
+      drawA({ onChange })
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(checkText()).toContain('It clears 2 uses.')
+      expect(document.activeElement).toBe(cancel())
+      key(cancel(), 'Escape')
+      expect(cancel()).toBeNull()
+      expect(document.activeElement).toBe(optionOf(HERO))
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('does nothing on Delete with no onChange', () => {
+      drawA()
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'Delete')
+      expect(cancel()).toBeNull()
+    })
+
+    it('shows the loading state of Remove and drops a second press', async () => {
+      let done: (outcome: { saved: true }) => void = () => undefined
+      const onChange = vi.fn(
+        () =>
+          new Promise<{ saved: true }>((resolve) => {
+            done = resolve
+          }),
+      )
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(checkRemove() as Element)
+      expect(checkRemove()?.getAttribute('aria-busy')).toBe('true')
+      pressElement(checkRemove() as Element)
+      expect(onChange).toHaveBeenCalledTimes(1)
+      done({ saved: true })
+      await flush()
+      expect(cancel()).toBeNull()
+    })
+
+    it('keeps the check open with the alert of a refusal', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No such asset.' }))
+      drawA({ onChange })
+      pressElement(rmAsset() as Element)
+      pressElement(checkRemove() as Element)
+      await flush()
+      expect(cancel()).not.toBeNull()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The asset is not removed. No such asset.')
+      expect(checkRemove()?.getAttribute('aria-busy')).toBeNull()
+    })
+
+    it('disables Remove asset with no onChange', () => {
+      drawA()
+      expect(rmAsset()?.disabled).toBe(true)
+    })
+
+    it('closes the check when a different asset is selected', () => {
+      drawA({ onChange: ok })
+      pressElement(rmAsset() as Element)
+      drawA({ onChange: ok, selectedAsset: GOLD })
+      expect(cancel()).toBeNull()
+    })
+  })
+
+  describe('Replace image', () => {
+    const IMAGE = 'ct_image'
+    const PIC = 'fld_pic'
+    const HERO = 'a_5f0e1d2c-0001'
+    const BARE = 'a_6a0e1d2c-0002'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const modelOf = (accept: string[]): Model => ({
+      definitions: [{ id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept }] }],
+      entities: [],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: BARE, enabled: true, components: [] },
+      ],
+    })
+    const drawR = (props: Partial<ProductPanelProps> = {}, accept = ['image/*']) => {
+      const assets = modelOf(accept)
+      draw({
+        model: assets,
+        scope: [{ store: 'product', model: assets }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const replace = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => button.textContent === 'Replace image',
+      )
+    const picker = () => container.querySelector<HTMLInputElement>('input[data-replace-picker]')
+    const choose = async (file: File) => {
+      Object.defineProperty(picker(), 'files', { value: [file], configurable: true })
+      await act(async () => {
+        picker()?.dispatchEvent(new Event('change', { bubbles: true }))
+        await Promise.resolve()
+      })
+    }
+    const gold = new File([new Uint8Array([1])], 'gold.png')
+
+    it('is enabled with onReplaceImage, and the picker accepts the types of the field', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }) })
+      expect(replace()?.disabled).toBe(false)
+      expect(picker()?.accept).toBe('image/png,image/jpeg,image/webp')
+    })
+
+    it('limits the accept of the picker to the types that the field accepts', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }) }, ['image/png'])
+      expect(picker()?.accept).toBe('image/png')
+    })
+
+    it('is disabled with no onReplaceImage', () => {
+      drawR()
+      expect(replace()?.disabled).toBe(true)
+    })
+
+    it('is disabled for an asset with no image field', () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: true }), selectedAsset: BARE })
+      expect(replace()?.disabled).toBe(true)
+    })
+
+    it('gives the asset and the file to onReplaceImage and shows the loading state', async () => {
+      let done: (outcome: { saved: true }) => void = () => undefined
+      const onReplaceImage = vi.fn(
+        () =>
+          new Promise<{ saved: true }>((resolve) => {
+            done = resolve
+          }),
+      )
+      drawR({ onReplaceImage })
+      await choose(gold)
+      expect(onReplaceImage).toHaveBeenCalledExactlyOnceWith(HERO, gold)
+      expect(replace()?.getAttribute('aria-busy')).toBe('true')
+      await act(async () => {
+        done({ saved: true })
+        await Promise.resolve()
+      })
+      expect(replace()?.getAttribute('aria-busy')).toBeNull()
+    })
+
+    it('shows the alert of a refusal, and the next press clears it', async () => {
+      drawR({ onReplaceImage: () => Promise.resolve({ saved: false, reason: 'The file is empty.' }) })
+      await choose(gold)
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The image is not replaced. The file is empty.',
+      )
+      pressElement(replace() as Element)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+  })
+
+  describe('the rename of an asset', () => {
+    const SPRITE = 'fld_sprite'
+    const PIC = 'fld_pic'
+    const USER = 'ct_user'
+    const IMAGE = 'ct_image'
+    const NAME_TYPE = 'ct_name'
+    const NAME_FIELD = 'fld_name'
+    const HERO = 'a_5f0e1d2c-0001'
+    const PLAYER = 'e_1a2b3c4d-0001'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const base: Model = {
+      definitions: [
+        { id: USER, label: 'User', fields: [{ id: SPRITE, label: 'sprite', type: 'asset' }] },
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [{ id: PLAYER, enabled: true, components: [comp(PLAYER, USER, { [SPRITE]: HERO })] }],
+      assets: [{ id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] }],
+    }
+    const named: Model = {
+      ...base,
+      definitions: [
+        ...base.definitions,
+        { id: NAME_TYPE, label: 'Name', fields: [{ id: NAME_FIELD, label: 'Name', type: 'string' }] },
+      ],
+      assets: [
+        {
+          id: HERO,
+          enabled: true,
+          components: [comp(HERO, IMAGE, { [PIC]: HASH }), comp('c_name', NAME_TYPE, { [NAME_FIELD]: 'Hero' })],
+        },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawA = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: base,
+        scope: [{ store: 'product', model: base }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        ...props,
+      })
+    }
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`)
+    const nameInput = () => container.querySelector<HTMLInputElement>('[data-asset-name-form] input')
+    const key = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+    const type = (text: string) => {
+      act(() => {
+        const input = nameInput()
+        if (input) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const flush = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const open = () => {
+      act(() => {
+        optionOf(HERO)?.focus()
+      })
+      key(optionOf(HERO), 'F2')
+    }
+
+    it('sends one set-asset-name with the name and three IDs of makeId on Enter', async () => {
+      const onChange = vi.fn(ok)
+      const makeId = vi.fn((prefix: string) => `${prefix}_new`)
+      drawA({ onChange, makeId })
+      open()
+      expect(nameInput()?.value).toBe('Image')
+      type('Hero')
+      key(nameInput(), 'Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'set-asset-name',
+        payload: { asset: HERO, name: 'Hero', ids: { componentType: 'ct_new', field: 'fld_new', component: 'c_new' } },
+      })
+      expect(makeId.mock.calls.map(([prefix]) => prefix).sort()).toEqual(['c', 'ct', 'fld'])
+    })
+
+    it('opens the form with the name of the asset, and sends nothing for an unchanged text', () => {
+      const onChange = vi.fn(ok)
+      drawA({ model: named, scope: [{ store: 'product', model: named }], onChange })
+      open()
+      expect(nameInput()?.value).toBe('Hero')
+      key(nameInput(), 'Enter')
+      expect(onChange).not.toHaveBeenCalled()
+      expect(nameInput()).toBeNull()
+    })
+
+    it('does nothing on F2 with no onChange', () => {
+      drawA()
+      open()
+      expect(nameInput()).toBeNull()
+    })
+
+    it('shows the new name in the row, the heading, and the select and options of an asset field', () => {
+      draw({ model: base, scope: [{ store: 'product', model: base }], selectedAsset: HERO })
+      expect(container.querySelector('[data-asset-label]')?.textContent).toBe('Image')
+      draw({ model: named, scope: [{ store: 'product', model: named }], selectedAsset: HERO })
+      expect(container.querySelector('[data-asset-label]')?.textContent).toBe('Hero')
+      expect(container.querySelector('h2')?.textContent).toBe('Hero')
+      draw({ model: named, scope: [{ store: 'product', model: named }], selected: PLAYER })
+      const select = container.querySelector('select')
+      expect(select?.selectedOptions[0]?.textContent).toBe('Hero · a_5f0e1d2c')
+      expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toEqual(['Hero · a_5f0e1d2c'])
+    })
+  })
+
+  describe('the row menu of an asset', () => {
+    const IMAGE = 'ct_image'
+    const PIC = 'fld_pic'
+    const HERO = 'a_5f0e1d2c-0001'
+    const BARE = 'a_6a0e1d2c-0002'
+    const MOON = 'a_7b0e1d2c-0003'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const assetModel: Model = {
+      definitions: [
+        { id: IMAGE, label: 'Image', fields: [{ id: PIC, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      ],
+      entities: [],
+      assets: [
+        { id: HERO, enabled: true, components: [comp(HERO, IMAGE, { [PIC]: HASH })] },
+        { id: BARE, enabled: true, components: [] },
+        { id: MOON, enabled: true, components: [comp(MOON, IMAGE, { [PIC]: HASH })] },
+      ],
+    }
+    const ok = () => Promise.resolve({ saved: true as const })
+    const drawM = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: assetModel,
+        scope: [{ store: 'product', model: assetModel }],
+        selectedAsset: HERO,
+        onSelectAsset: () => undefined,
+        onChange: ok,
+        ...props,
+      })
+    }
+    const optionOf = (id: string) => container.querySelector<HTMLElement>(`[data-asset-option="${id}"]`) as HTMLElement
+    const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const itemOf = (label: string) => menuItems().find((item) => item.textContent.startsWith(label)) as HTMLElement
+    const settle = async () => {
+      await act(async () => {
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      })
+    }
+    const rightClick = (element: Element) => {
+      act(() => {
+        element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }))
+      })
+    }
+    const chooseItem = (label: string) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          itemOf(label).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    const nameInput = () => container.querySelector<HTMLInputElement>('[data-asset-name-form] input')
+
+    it('opens the name form of the asset and puts the focus in its input for Rename', async () => {
+      drawM()
+      act(() => {
+        optionOf(MOON).focus()
+      })
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Rename')
+      await settle()
+      expect(nameInput()).not.toBeNull()
+      expect(document.activeElement).toBe(nameInput())
+    })
+
+    it('enables Replace image for an asset with an image field when onReplaceImage is set', async () => {
+      drawM({ onReplaceImage: ok })
+      rightClick(optionOf(MOON))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(false)
+    })
+
+    it('disables Replace image for an asset with no image field', async () => {
+      drawM({ onReplaceImage: ok })
+      rightClick(optionOf(BARE))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('disables Replace image when the panel shows Workbench (tools)', async () => {
+      drawM({ source: 'workbench' })
+      expect(container.textContent).toContain('Workbench (tools)')
+      rightClick(optionOf(HERO))
+      await settle()
+      expect(itemOf('Replace image').hasAttribute('data-disabled')).toBe(true)
+    })
+
+    it('selects the asset and opens the picker of its header for Replace image', async () => {
+      const onSelectAsset = vi.fn()
+      drawM({ onReplaceImage: ok, onSelectAsset, selectedAsset: HERO })
+      const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Replace image')
+      await settle()
+      expect(onSelectAsset).toHaveBeenCalledWith(MOON)
+      // The parent holds the selection: draw it as the parent does.
+      drawM({ onReplaceImage: ok, onSelectAsset, selectedAsset: MOON })
+      await settle()
+      expect(click).toHaveBeenCalledTimes(1)
+      expect((click.mock.contexts[0] as HTMLInputElement).hasAttribute('data-replace-picker')).toBe(true)
+      click.mockRestore()
+    })
+
+    it('opens the picker at once when the asset is already selected', async () => {
+      drawM({ onReplaceImage: ok, selectedAsset: MOON })
+      const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+      rightClick(optionOf(MOON))
+      await settle()
+      chooseItem('Replace image')
+      await settle()
+      expect(click).toHaveBeenCalledTimes(1)
+      click.mockRestore()
+    })
+  })
+
   describe('the entity filter', () => {
     const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
     const type = (text: string) => {

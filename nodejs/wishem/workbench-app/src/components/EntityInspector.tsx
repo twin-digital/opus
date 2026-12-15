@@ -72,15 +72,19 @@ export interface EntityInspectorProps {
    */
   onRemoveEntity?: () => void
   /**
+   * Called by the button `Remove asset` of an asset. With no value, the button is disabled.
+   */
+  onRemoveAsset?: () => void
+  /**
    * Called by the button `Remove` of a group, with the ID of the component. With no value, each button is disabled.
    */
   onRemoveComponent?: (component: Id) => void
   /**
-   * The remove button whose input waits: `entity` or the ID of a component. It shows its loading state.
+   * The remove button whose input waits: `entity`, `asset`, or the ID of a component. It shows its loading state.
    */
   removing?: Id
   /**
-   * The alert line below a remove button: `entity` or the ID of a component, and the text.
+   * The alert line below a remove button: `entity`, `asset`, or the ID of a component, and the text.
    */
   removeError?: { target: Id; text: string }
   /**
@@ -324,6 +328,7 @@ export const EntityInspector = ({
   onSetEntityEnabled,
   onSetComponentEnabled,
   onRemoveEntity,
+  onRemoveAsset,
   onRemoveComponent,
   removing,
   removeError,
@@ -361,20 +366,34 @@ export const EntityInspector = ({
         <div className='flex flex-wrap items-center justify-between gap-x-2'>
           <h2 className='min-w-0 text-ui font-semibold break-words text-fg'>{entity.name}</h2>
           <span className='-me-3'>
-            <Button
-              variant='quiet'
-              data-remove-entity=''
-              accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
-              disabled={!onRemoveEntity}
-              loading={removing === 'entity'}
-              onClick={onRemoveEntity}
-            >
-              Remove entity
-            </Button>
+            {asset ?
+              <Button
+                variant='quiet'
+                data-remove-asset=''
+                accessibleName={`Remove asset ${entity.name} ${shortId(entity.id)}`}
+                disabled={!onRemoveAsset}
+                loading={removing === 'asset'}
+                onClick={onRemoveAsset}
+              >
+                Remove asset
+              </Button>
+            : <Button
+                variant='quiet'
+                data-remove-entity=''
+                accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
+                disabled={!onRemoveEntity}
+                loading={removing === 'entity'}
+                onClick={onRemoveEntity}
+              >
+                Remove entity
+              </Button>
+            }
           </span>
         </div>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
-        {removeError?.target === 'entity' && <RemoveAlert text={removeError.text} />}
+        {(removeError?.target === 'entity' || removeError?.target === 'asset') && (
+          <RemoveAlert text={removeError.text} />
+        )}
       </div>
       {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
