@@ -29,7 +29,7 @@ export interface ReferenceArg {
  * The component that an item follows, or no value for the item of a fixed picture.
  */
 export const followsOf = ({ notes }: ImageItem): Id | undefined =>
-  typeof notes.follows === 'string' ? (notes.follows as Id) : undefined
+  typeof notes.follows === 'string' ? notes.follows : undefined
 
 /**
  * The reference settings of a stage component: each with its name, its field, and its items.

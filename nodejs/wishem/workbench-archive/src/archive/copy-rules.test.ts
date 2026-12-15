@@ -103,6 +103,26 @@ describe('copyPackage', () => {
     expect(existsSync(join(to, 'guide'))).toBe(false)
   })
 
+  it('loads generatePrice from the stages folder of a copy in a node_modules folder', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-copy-price-')))
+    folders.push(root)
+    const source = join(import.meta.dirname, '..', '..', '..', 'image-pipeline')
+    const to = join(root, 'node_modules', '@thrashplay', 'wishem-image-pipeline')
+    await copyPackage(entry(source, '@thrashplay/wishem-image-pipeline'), to)
+    await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
+    const node = pathToFileURL(join(to, 'dist', 'node.js')).href
+    const run = spawnSync(
+      'node',
+      [
+        '-e',
+        `import(${JSON.stringify(node)}).then(async (m) => process.stdout.write(String((await m.loadGeneratePrice())({}, false))))`,
+      ],
+      { encoding: 'utf8', timeout: 10_000 },
+    )
+
+    expect([run.status, run.stderr, run.stdout]).toEqual([0, '', '0.00718'])
+  })
+
   it('copies stages/ of the image pipeline, and stagesFolder of the copy names that folder', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-copy-stages-')))
     folders.push(root)
@@ -110,6 +130,8 @@ describe('copyPackage', () => {
     const to = join(root, 'to')
     await copyPackage(entry(source, '@thrashplay/wishem-image-pipeline'), to)
     expect((await readdir(join(to, 'stages'))).sort()).toEqual([
+      'Asset.script.json',
+      'Asset.ts',
       'File.script.json',
       'File.ts',
       'Generate.script.json',
@@ -122,7 +144,12 @@ describe('copyPackage', () => {
       'views',
     ])
     // The page of the archive collects the views of the stage types from here.
-    expect((await readdir(join(to, 'stages', 'views'))).sort()).toEqual(['File.tsx', 'File.view.json'])
+    expect((await readdir(join(to, 'stages', 'views'))).sort()).toEqual([
+      'Asset.tsx',
+      'Asset.view.json',
+      'File.tsx',
+      'File.view.json',
+    ])
     // An installed archive holds the dependencies of the package.
     await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
     const node = pathToFileURL(join(to, 'dist', 'node.js')).href

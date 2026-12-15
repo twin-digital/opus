@@ -62,6 +62,7 @@ describe('the start script of the base workbench', () => {
         'AppBar',
         'Pipeline',
         'Generate',
+        'Asset',
         'File',
       ])
       expect(store.entities).toHaveLength(1)

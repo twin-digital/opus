@@ -18,6 +18,7 @@ describe('the base workbench model', () => {
       'AppBar',
       'Pipeline',
       'Generate',
+      'Asset',
       'File',
     ])
     const type = result.model.definitions.find((definition) => definition.label === 'AppBar')!

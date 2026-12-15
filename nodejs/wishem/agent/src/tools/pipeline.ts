@@ -22,6 +22,7 @@ import {
   type Plan,
   type RunView,
   type StageType,
+  type StageView,
 } from '@thrashplay/wishem-image-pipeline'
 import { imageOf } from '@thrashplay/wishem-image-pipeline/actions'
 import { loadGeneratePrice } from '@thrashplay/wishem-image-pipeline/node'

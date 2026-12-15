@@ -1108,12 +1108,12 @@ describe('a reference that follows a component gets its picture', () => {
 
   it('runs a stage that costs no money again, with a new settings part of its source hash', async () => {
     const test = await referencing(OVERLAY_TYPE, 'overlay', [follow('hero', heroIds.result, 'h1')])
-    const before = String(test.value(first, 'made')).split('/')
+    const before = (test.value(first, 'made') as string).split('/')
 
     const seq = await test.submit(setHero('h2'))
 
     expect(test.runs(seq).map(({ component }) => component)).toContain(first)
-    const after = String(test.value(first, 'made')).split('/')
+    const after = (test.value(first, 'made') as string).split('/')
     expect(after[0]).not.toBe(before[0])
     expect(after[1]).toBe(before[1])
   })

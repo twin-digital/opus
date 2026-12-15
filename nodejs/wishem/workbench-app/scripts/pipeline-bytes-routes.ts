@@ -81,7 +81,7 @@ export const createPipelineBytesRoutes =
       refuse(400, NOT_HASH)
       return true
     }
-    const data = await product()?.read(hash as string)
+    const data = await product()?.read(hash)
     if (data === undefined) {
       refuse(404, NO_BYTES)
       return true

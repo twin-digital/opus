@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
-import { FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
 import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -402,6 +402,7 @@ describe('e2e-server --tasks-fixture', () => {
     expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
       `${PIPELINE_TYPE}.json`,
       `${GENERATE_TYPE}.json`,
+      `${ASSET_TYPE}.json`,
       `${FILE_TYPE}.json`,
       'generator.json',
       'trim.json',
