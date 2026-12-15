@@ -2,6 +2,7 @@ import type { ByteEntry } from '@thrashplay/wishem-core'
 import type { InputProblem, JoinedState, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { PlayTestLauncher, PlayTestValue } from '@thrashplay/wishem-construct-manager/node'
 import type { StageType } from '@thrashplay/wishem-image-pipeline'
+import type { PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
 
@@ -63,6 +64,10 @@ export interface ByteWriter {
    * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
    */
   fileOf(asset: string, component: string, field: string): string | undefined
+  /**
+   * The byte index entry of a hash. Adds the entry from the hidden store when the index has none.
+   */
+  ensure?(hash: string): Promise<ByteEntry | undefined>
 }
 
 /**
@@ -400,6 +405,10 @@ export interface ToolContext {
    * The stage types of the workbench now. Not set: the workbench has none.
    */
   readonly stageTypes?: () => readonly StageType[]
+  /**
+   * The earlier states of the image assets. Not set: the workbench keeps none.
+   */
+  readonly history?: PipelineHistory | undefined
   /**
    * Gets the row of each tool call, also a call that throws.
    */

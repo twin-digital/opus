@@ -184,3 +184,53 @@ Each tool takes the ID of the asset in `asset`. `stage` is the name or the compo
 ```json
 [{ "tool": "keepOutput", "arguments": { "asset": "<asset ID>", "stage": "File" } }]
 ```
+
+## The earlier states and the pictures
+
+The workbench keeps the earlier states of each image asset. A state holds the active picture, the size, the stages, and their settings. Each change of the pipeline that settles adds a state. The history keeps at most 50 states for each asset. The earlier states are local to the computer: a clone of the project has none.
+
+`listPipelineStates` gives the states of an asset, newest first. Each state has `key`, `at`, `current`, `active`, and `changes` (what differs from the state before it). A state has `missing` when its bytes are gone. It changes nothing.
+
+```json
+[{ "tool": "listPipelineStates", "arguments": { "asset": "<asset ID>" } }]
+```
+
+`restorePipelineState` gives the pipeline the stages, the settings, the size, and the picture of a state. Give the `key` as `state`. It starts no run. It refuses the state now and a state with `missing`. The undo of the wish brings the pipeline back. When a wish asks for an earlier picture, call `listPipelineStates`, find the state, and restore it.
+
+```json
+[{ "tool": "restorePipelineState", "arguments": { "asset": "<asset ID>", "state": "<key>" } }]
+```
+
+A picture of the runs of a stage has the note `picked` when it was selected as the output, or when it was the active picture. `selectOutput` sets `picked`. A picked picture is not removed with the other pictures.
+
+`removePictures` removes pictures from the runs of one stage, by label or by hash. It refuses a picture of the output and a picture that a reference holds. It refuses a picked picture and a picture of an earlier state, unless `force` is `true`. The error names the argument, for example `pictures.0`. The undo of the wish brings the pictures back.
+
+```json
+[
+  {
+    "tool": "removePictures",
+    "arguments": { "asset": "<asset ID>", "stage": "Generate", "pictures": ["Generate 2.1"] }
+  }
+]
+```
+
+`collectGarbage` finds the pictures that nothing needs, in one asset or in each image asset. The garbage collect keeps a picture when it is in the input or the output of a stage or of the pipeline component, when it is picked, when a reference holds it, when a state of the history holds it, or when a kept picture names it in the note `from`. With no `confirm`, the tool gives the `count` and the labels and changes nothing. Call `collectGarbage` with `confirm` only when the wish asks for the removal. The bytes stay in the hidden store, so the undo of the wish brings the pictures back.
+
+```json
+[{ "tool": "collectGarbage", "arguments": { "asset": "<asset ID>" } }]
+```
+
+```json
+[{ "tool": "collectGarbage", "arguments": { "asset": "<asset ID>", "confirm": true } }]
+```
+
+`promotePicture` makes a new image asset of one picture of the runs of a stage. `name` is the name of the new asset.
+
+```json
+[
+  {
+    "tool": "promotePicture",
+    "arguments": { "asset": "<asset ID>", "stage": "Generate", "picture": "Generate 1.2", "name": "spare" }
+  }
+]
+```

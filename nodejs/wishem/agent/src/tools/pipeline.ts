@@ -68,11 +68,11 @@ const PREFIXES = { asset: 'a', entity: 'e', component: 'c', componentType: 'ct',
 
 const generatePrice = await loadGeneratePrice()
 
-const newPipelineId: NewId = (kind) => newId(PREFIXES[kind])
+export const newPipelineId: NewId = (kind) => newId(PREFIXES[kind])
 
-const CLOSED: ToolResult = { ok: false, text: SESSION_CLOSED }
+export const CLOSED: ToolResult = { ok: false, text: SESSION_CLOSED }
 
-const stateOf = (context: ToolContext): PipelineState | undefined => {
+export const stateOf = (context: ToolContext): PipelineState | undefined => {
   const joined = context.port.read()
   const product = joined[context.stores.product] as Model | undefined
   return product === undefined ? undefined : (
@@ -255,6 +255,24 @@ const hostOf = (context: ToolContext): PipelineHost => ({
     return { ...result, problems: [{ message: result.reason === 'not-running' ? NOT_RUNNING : SESSION_CLOSED }] }
   },
   copyBytes: (hash) => copyBytes(context, hash),
+  ensure: async (hash) => {
+    const entry = await context.bytes.workbench?.ensure?.(hash)
+    if (entry === undefined) {
+      throw new Error(`The workbench byte storage has no bytes for ${hash}.`)
+    }
+  },
+  copyToProduct: async (hash) => {
+    const { workbench, product } = context.bytes
+    const data = await workbench?.read(hash)
+    if (data === undefined || product === undefined) {
+      throw new Error(`No byte storage holds the picture ${hash}.`)
+    }
+    const mediaType = entriesOf(context, 'workbench')[hash]?.mediaType
+    const result = await product.put(data, mediaType === undefined ? {} : { mediaType })
+    if (!result.ok) {
+      throw new Error(result.problems[0]?.message ?? `The byte storage refused the picture: ${result.reason}`)
+    }
+  },
 })
 
 /**
@@ -275,14 +293,14 @@ const ARGUMENTS: readonly (readonly [RegExp, string])[] = [
 /**
  * The argument of a problem of no rule, or a function that gives it for the problem.
  */
-type Fallback = string | ((problem: string) => string)
+export type Fallback = string | ((problem: string) => string)
 
 /**
  * The argument of a problem that a tool knows better than the rules of `ARGUMENTS`, or no value.
  */
 type Own = (problem: string) => string | undefined
 
-const namedProblem = (problem: string, fallback: Fallback, own?: Own): ToolResult => {
+export const namedProblem = (problem: string, fallback: Fallback, own?: Own): ToolResult => {
   if (problem === NOT_RUNNING || problem === SESSION_CLOSED) {
     return { ok: false, text: problem }
   }
@@ -326,12 +344,12 @@ const REFERENCE_FIELDS: readonly (readonly [RegExp, string])[] = [
   [/^The reference to |^An asset cannot refer | is not an image asset\.| has no pipeline\./, 'asset'],
 ]
 
-type Applied = { ok: true; seq: number; made: Readonly<Record<string, Id>> } | { ok: false; result: ToolResult }
+export type Applied = { ok: true; seq: number; made: Readonly<Record<string, Id>> } | { ok: false; result: ToolResult }
 
 /**
  * Runs the plan of an action with the source of the wish. `fallback` is the argument of a problem of no rule.
  */
-const apply = async (
+export const apply = async (
   context: ToolContext,
   tool: string,
   fallback: Fallback,

@@ -4,6 +4,7 @@ import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { StageType } from '@thrashplay/wishem-image-pipeline'
+import type { PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { PACKAGES_ID } from '@thrashplay/wishem-core'
 import { checkAccess } from './access.js'
 import { createCodeChecker } from './check/checker.js'
@@ -74,6 +75,10 @@ export interface ToolServerOptions {
    * The stage types of the workbench now, for the pipeline tools. Default: none.
    */
   stageTypes?: () => readonly StageType[]
+  /**
+   * The earlier states of the image assets, for the history tools. Default: none.
+   */
+  history?: PipelineHistory
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -153,6 +158,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         ...(playTests === undefined ? {} : { playTest: playTests }),
         ...(options.game === undefined ? {} : { game: options.game }),
         ...(options.stageTypes === undefined ? {} : { stageTypes: options.stageTypes }),
+        ...(options.history === undefined ? {} : { history: options.history }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,

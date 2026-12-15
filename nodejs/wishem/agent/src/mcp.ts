@@ -80,6 +80,11 @@ import {
   setStageSchema,
   runStageSchema,
   selectOutputSchema,
+  listPipelineStatesSchema,
+  restorePipelineStateSchema,
+  removePicturesSchema,
+  collectGarbageSchema,
+  promotePictureSchema,
   setReferencesSchema,
   setResultSchema,
   stopStageSchema,
@@ -88,6 +93,13 @@ import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
+import {
+  collectGarbage,
+  listPipelineStates,
+  promotePicture,
+  removePictures,
+  restorePipelineState,
+} from './tools/pipeline-history.js'
 import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
 import { removeScript, removeView } from './tools/remove-code.js'
@@ -430,6 +442,44 @@ const TOOLS = [
     schema: setReferencesSchema,
     run: setReferences,
     idempotent: true,
+  }),
+  defineTool({
+    name: 'listPipelineStates',
+    description:
+      'Lists the earlier states of the pipeline of an image asset, newest first. Each state has a key, the time, current, the active picture, missing (the bytes are gone), and changes (what differs from the state before). It changes nothing.',
+    schema: listPipelineStatesSchema,
+    run: listPipelineStates,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'restorePipelineState',
+    description:
+      'Gives the pipeline of an image asset back its stages, settings, size, and picture of an earlier state. Give the key from listPipelineStates. It starts no run. Refuses the state now and a state with missing bytes. The undo of the wish brings the pipeline back.',
+    schema: restorePipelineStateSchema,
+    run: restorePipelineState,
+  }),
+  defineTool({
+    name: 'removePictures',
+    description:
+      'Removes pictures from the runs of a stage, by label or by hash. Refuses a picture of the output and a picture that a reference holds. Refuses a picked picture and a picture of an earlier state, unless force is true. The undo of the wish brings them back.',
+    schema: removePicturesSchema,
+    run: removePictures,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'collectGarbage',
+    description:
+      'Finds the pictures that nothing needs, of one image asset or of each one. With no confirm, it gives the count and the labels and changes nothing. With confirm true, it removes them. Use confirm only when the wish asks for the removal. The undo of the wish brings them back.',
+    schema: collectGarbageSchema,
+    run: collectGarbage,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'promotePicture',
+    description:
+      'Makes a new image asset of a picture of the runs of a stage, by label or by hash. The new asset gets a pipeline with the stage File.',
+    schema: promotePictureSchema,
+    run: promotePicture,
   }),
   defineTool({
     name: 'addPackage',

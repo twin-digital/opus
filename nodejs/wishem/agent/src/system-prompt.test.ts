@@ -23,6 +23,15 @@ describe('SYSTEM_PROMPT_FILE', () => {
   })
 })
 
+describe('the earlier pictures of an image asset', () => {
+  it('names listPipelineStates for a wish that asks for an earlier picture', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('`listPipelineStates`')
+    expect(prompt).toMatch(/earlier picture[^.]*`listPipelineStates`/)
+    expect(prompt).toMatch(/`collectGarbage`[^.]*`confirm`/)
+  })
+})
+
 describe('the line of removeAsset', () => {
   it('The system prompt names clear', async () => {
     const line = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n').find((l) => l.startsWith('- `removeAsset`'))
