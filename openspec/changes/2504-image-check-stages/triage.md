@@ -6,4 +6,4 @@ T2-M1 | M | tasks.md names SizeCheck.ts, file is Size check.ts | fixed | tasks.m
 T2-M2 | M | no test for the scenario An automatic run | deferred | follow-up: logged by the reviewer
 T2-I2 | I | read-sources.test.ts holds old stage name list | fixed | derived from the stages folder, commit b83c6dba; re-review confirmed
 T2-I3 | I | recorded-library.child.test.ts holds old stage name list | fixed | derived from the stages folder, commit b83c6dba; re-review confirmed
-T3-I1 | I | e2e-server.modes.test.ts hard-codes 6 definition files | escalated | same class as T2-I1; a fixer needs a ruling report (gate G2); sublead has no ruling agent
+T3-I1 | I | e2e-server.modes.test.ts hard-codes 6 definition files | fixed | derived from builtInDefinitions, ruling 2504-t3-rulings; re-review confirmed
