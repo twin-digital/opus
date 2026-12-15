@@ -169,7 +169,7 @@ const wait = (signal: TaskSignal): Promise<void> =>
  */
 export const send = async (
   { fetch, signal }: Service,
-  { base, key, target }: { base: string; key: string; target?: string },
+  { base, key, target }: { base: string; key: string; target?: string | undefined },
   { endpoint, body }: Request,
   progress: () => void,
 ): Promise<Answer> => {
