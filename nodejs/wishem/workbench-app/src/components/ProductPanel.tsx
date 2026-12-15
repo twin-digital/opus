@@ -16,22 +16,34 @@ import type {
   Model,
   ReferencePayload,
   ReferenceScope,
+  RemoveAssetPayload,
   RemoveComponentPayload,
   RemoveEntityPayload,
   SetAssetEnabledPayload,
+  SetAssetNamePayload,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
+import { acceptsMediaType } from '@thrashplay/wishem-core'
+import { IMPORT_TYPES } from '../tools/import-type.js'
 import { duplicateEntity } from '@thrashplay/wishem-core'
 import { newId, type IdPrefix } from '../tools/new-id.js'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
-import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
+import {
+  assetImageField,
+  assetImageHash,
+  assetItems,
+  assetLabel,
+  assetUses,
+  pathsOf,
+  type AssetFilesByStore,
+} from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView, componentListView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
-import { entityName, shortId } from './entity-name.js'
+import { entityName, nameOf, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import { liveRow } from './live-values.js'
@@ -42,7 +54,7 @@ import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import type { MarkSeverity } from './problem-place.js'
 import type { Reveal } from './reveal.js'
 import { RemoveCheck } from './RemoveCheck.js'
-import { componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
+import { assetRemoval, componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
 import { FAILED } from './use-structure-action.js'
 import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
@@ -59,6 +71,8 @@ export type ProductChange =
   | { operation: 'remove-entity'; payload: RemoveEntityPayload }
   | { operation: 'remove-component'; payload: RemoveComponentPayload }
   | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
+  | { operation: 'set-asset-name'; payload: SetAssetNamePayload }
+  | { operation: 'remove-asset'; payload: RemoveAssetPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
@@ -153,6 +167,10 @@ export interface ProductPanelProps {
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
   /**
+   * Replaces the image of the asset. With no value, `Replace image` is disabled.
+   */
+  onReplaceImage?: (asset: Id, file: File) => Promise<ChangeOutcome>
+  /**
    * The fault of a script: its entity and component, and the text for the callout.
    */
   fault?: { entity: Id; component: Id; text: string }
@@ -238,6 +256,7 @@ export const ProductPanel = ({
   assetEntry,
   onChange,
   onClear,
+  onReplaceImage,
   fault,
   waiting = [],
   onOpenType,
@@ -257,9 +276,9 @@ export const ProductPanel = ({
   const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
-  const [check, setCheck] = useState<{ entity: Id; target: Id; origin: Origin }>()
-  const [removing, setRemoving] = useState<{ entity: Id; target: Id }>()
-  const [removeError, setRemoveError] = useState<{ entity: Id; target: Id; text: string }>()
+  const [check, setCheck] = useState<{ owner: Id; target: Id; origin: Origin; from?: 'row' }>()
+  const [removing, setRemoving] = useState<{ owner: Id; target: Id }>()
+  const [removeError, setRemoveError] = useState<{ owner: Id; target: Id; text: string }>()
   const [refocus, setRefocus] = useState<{ entity: Id; component: Id; index: number }>()
   const [duplicateError, setDuplicateError] = useState<string>()
   const [listFocus, setListFocus] = useState<{ removed: Id; next?: Id }>()
@@ -322,6 +341,17 @@ export const ProductPanel = ({
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
   const hash = asset && assetImageHash(asset, model.definitions)
+  const imageField = asset && assetImageField(asset, model.definitions)
+  const picker = useRef<(() => void) | undefined>(undefined)
+  const [pickFor, setPickFor] = useState<Id | undefined>(undefined)
+
+  // The menu item Replace image selects the asset first. The picker opens when the header of the asset is drawn.
+  useLayoutEffect(() => {
+    if (pickFor !== undefined && pickFor === asset?.id) {
+      setPickFor(undefined)
+      picker.current?.()
+    }
+  }, [pickFor, asset?.id])
   const editImage =
     source === 'product' && onEditImage ?
       (id: Id) => {
@@ -333,15 +363,16 @@ export const ProductPanel = ({
     : undefined
 
   const store = scope[0]?.store ?? 'product'
-  if (check && check.entity !== entity?.id) {
+  const ownerId = owner?.id
+  if (check && check.owner !== ownerId) {
     setCheck(undefined)
   }
-  if (removeError && removeError.entity !== entity?.id) {
+  if (removeError && removeError.owner !== ownerId) {
     setRemoveError(undefined)
   }
-  const open = check && check.entity === entity?.id ? check.target : undefined
-  const failed = removeError && removeError.entity === entity?.id ? removeError : undefined
-  const busyTarget = removing && removing.entity === entity?.id ? removing.target : undefined
+  const open = check && check.owner === ownerId ? check.target : undefined
+  const failed = removeError && removeError.owner === ownerId ? removeError : undefined
+  const busyTarget = removing && removing.owner === ownerId ? removing.target : undefined
 
   useLayoutEffect(() => {
     mounted.current = true
@@ -394,8 +425,8 @@ export const ProductPanel = ({
   }, [addFocus, entity?.id])
 
   const buttonOf = (target: Id): HTMLElement | undefined =>
-    target === 'entity' ?
-      (root.current?.querySelector<HTMLElement>('[data-remove-entity]') ?? undefined)
+    target === 'entity' ? (root.current?.querySelector<HTMLElement>('[data-remove-entity]') ?? undefined)
+    : target === 'asset' ? (root.current?.querySelector<HTMLElement>('[data-remove-asset]') ?? undefined)
     : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-remove-component]') ?? []).find(
         (button) => button.getAttribute('data-remove-component') === target,
       )
@@ -412,12 +443,12 @@ export const ProductPanel = ({
       : at > 0 ? items.at(at - 1)
       : undefined)?.id
     setRemoveError(undefined)
-    setRemoving({ entity: owner, target })
+    setRemoving({ owner, target })
     let outcome: ChangeOutcome
     try {
       outcome = await onChange(
-        target === 'entity' ?
-          { operation: 'remove-entity', payload: { entity: owner } }
+        target === 'entity' ? { operation: 'remove-entity', payload: { entity: owner } }
+        : target === 'asset' ? { operation: 'remove-asset', payload: { asset: owner, clear: true } }
         : { operation: 'remove-component', payload: { component: target } },
       )
     } catch (thrown) {
@@ -431,7 +462,7 @@ export const ProductPanel = ({
     setRemoving(undefined)
     if (outcome.saved) {
       setCheck(undefined)
-      if (target !== 'entity') {
+      if (target !== 'entity' && target !== 'asset') {
         setRefocus({ entity: owner, component: target, index })
       } else if (origin === 'list') {
         if (next !== undefined) {
@@ -440,8 +471,11 @@ export const ProductPanel = ({
         setListFocus({ removed: owner, next })
       }
     } else {
-      const failure = target === 'entity' ? 'The entity is not removed.' : 'The component is not removed.'
-      setRemoveError({ entity: owner, target, text: `${failure} ${outcome.reason}`.trim() })
+      const failure =
+        target === 'entity' ? 'The entity is not removed.'
+        : target === 'asset' ? 'The asset is not removed.'
+        : 'The component is not removed.'
+      setRemoveError({ owner, target, text: `${failure} ${outcome.reason}`.trim() })
     }
   }
 
@@ -453,21 +487,37 @@ export const ProductPanel = ({
     setDuplicateError(undefined)
     const impact = target === 'entity' ? entityRemoval(holders, store, owner) : componentRemoval(holders, store, target)
     if (hasImpact(impact)) {
-      setCheck({ entity: owner, target, origin })
+      setCheck({ owner, target, origin })
     } else {
       void remove(target, owner, origin)
     }
   }
 
+  // The check of an asset opens for each asset, also with no use.
+  const pressAsset = (from?: 'row', id: Id | undefined = asset?.id) => {
+    if (!onChange || id === undefined || busy.current) {
+      return
+    }
+    setRemoveError(undefined)
+    setCheck({ owner: id, target: 'asset', origin: 'inspector', ...(from === undefined ? {} : { from }) })
+  }
+
   const close = (target: Id) => {
     const from = check?.origin
+    const fromRow = check?.from === 'row' && ownerId !== undefined
     setCheck(undefined)
     setRemoveError(undefined)
     if (target === 'entity' && from === 'list') {
-      root.current?.querySelector<HTMLElement>(`[data-entity-row="${check?.entity}"]`)?.focus()
-    } else {
-      buttonOf(target)?.focus()
+      root.current?.querySelector<HTMLElement>(`[data-entity-row="${check?.owner}"]`)?.focus()
+      return
     }
+    const option =
+      fromRow ?
+        Array.from(root.current?.querySelectorAll<HTMLElement>('[data-asset-option]') ?? []).find(
+          (node) => node.dataset.assetOption === ownerId,
+        )
+      : undefined
+    ;(option ?? buttonOf(target))?.focus()
   }
 
   const duplicate = async (id: Id) => {
@@ -516,20 +566,27 @@ export const ProductPanel = ({
   }
 
   const checkOf = (target: Id): ReactNode => {
-    if (!entity || open !== target) {
+    if (open !== target || owner === undefined) {
+      return undefined
+    }
+    if (target === 'asset' ? !asset : !entity) {
       return undefined
     }
     const component = inspected?.components.find(({ id }) => id === target)
-    if (target !== 'entity' && !component) {
+    if (target !== 'entity' && target !== 'asset' && !component) {
       return undefined
     }
+    const kind = target === 'entity' || target === 'asset' ? target : 'component'
     return (
       <RemoveCheck
-        kind={target === 'entity' ? 'entity' : 'component'}
-        name={target === 'entity' ? (inspected?.name ?? '') : (component?.definition.label ?? '')}
-        shortId={shortId(target === 'entity' ? entity.id : target)}
+        kind={kind}
+        name={kind === 'component' ? (component?.definition.label ?? '') : (inspected?.name ?? '')}
+        shortId={shortId(kind === 'component' ? target : owner.id)}
         impact={
-          target === 'entity' ? entityRemoval(holders, store, entity.id) : componentRemoval(holders, store, target)
+          target === 'entity' ? entityRemoval(holders, store, owner.id)
+          : target === 'asset' ?
+            assetRemoval(holders, store, owner.id)
+          : componentRemoval(holders, store, target)
         }
         store={store}
         removing={busyTarget === target}
@@ -537,7 +594,7 @@ export const ProductPanel = ({
         onCancel={() => {
           close(target)
         }}
-        onRemove={() => void remove(target, entity.id, check?.origin ?? 'inspector')}
+        onRemove={() => void remove(target, owner.id, check?.origin ?? 'inspector')}
         onSelectHolder={(holder: RemovalHolder) => {
           setCheck(undefined)
           onSelect(holder.owner)
@@ -545,7 +602,7 @@ export const ProductPanel = ({
       />
     )
   }
-  const componentCheckTarget = open !== undefined && open !== 'entity' ? open : undefined
+  const componentCheckTarget = open !== undefined && open !== 'entity' && open !== 'asset' ? open : undefined
   const componentCheck = componentCheckTarget !== undefined ? checkOf(componentCheckTarget) : undefined
 
   return (
@@ -628,7 +685,47 @@ export const ProductPanel = ({
               : undefined
             }
             onSelect={onSelectAsset}
+            onRemove={
+              onChange &&
+              ((id) => {
+                onSelectAsset?.(id)
+                pressAsset('row', id)
+              })
+            }
+            names={Object.fromEntries(
+              model.assets.flatMap((candidate): [Id, string][] => {
+                const name = nameOf(candidate, model.definitions)
+                return name === undefined ? [] : [[candidate.id, name]]
+              }),
+            )}
+            onReplace={
+              onReplaceImage &&
+              ((id) => {
+                onSelectAsset?.(id)
+                setPickFor(id)
+              })
+            }
+            canReplace={(id) => {
+              const candidate = model.assets.find((one) => one.id === id)
+              return candidate !== undefined && assetImageField(candidate, model.definitions) !== undefined
+            }}
+            onRename={
+              onChange &&
+              ((id, name) =>
+                onChange({
+                  operation: 'set-asset-name',
+                  payload: {
+                    asset: id,
+                    name,
+                    ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                  },
+                }))
+            }
             onOpen={editImage}
+            canOpen={(id) => {
+              const found = model.assets.find((candidate) => candidate.id === id)
+              return found !== undefined && isImageAsset(found, model.definitions)
+            }}
           />
         </section>
       </div>
@@ -655,6 +752,9 @@ export const ProductPanel = ({
             bytesUrl,
             entry: assetEntry,
             uses: assetUses(model).get(asset.id) ?? 0,
+            onReplace: onReplaceImage && imageField && ((file) => onReplaceImage(asset.id, file)),
+            pickerRef: picker,
+            accept: imageField && IMPORT_TYPES.filter((type) => acceptsMediaType(imageField.accept, type)),
           }
         }
         onEditImage={
@@ -689,6 +789,13 @@ export const ProductPanel = ({
             press('entity')
           })
         }
+        onRemoveAsset={
+          onChange &&
+          asset &&
+          (() => {
+            pressAsset()
+          })
+        }
         onRemoveComponent={
           onChange &&
           entity &&
@@ -698,7 +805,7 @@ export const ProductPanel = ({
         }
         removing={busyTarget !== undefined && busyTarget !== open ? busyTarget : undefined}
         removeError={failed && failed.target !== open ? { target: failed.target, text: failed.text } : undefined}
-        entityCheck={checkOf('entity')}
+        entityCheck={checkOf('entity') ?? checkOf('asset')}
         componentCheck={
           componentCheckTarget !== undefined && componentCheck !== undefined ?
             { component: componentCheckTarget, node: componentCheck }

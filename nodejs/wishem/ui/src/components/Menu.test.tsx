@@ -380,6 +380,28 @@ describe('Menu', () => {
     await settle()
     expect(document.activeElement).toBe(itemOf('Remove'))
   })
+  it('adds no element beside the target while it is open, in a list that permits only its items', async () => {
+    draw(
+      <ThemeScope theme='dark'>
+        <ul role='listbox' aria-label='Files'>
+          <Menu label='Actions of hero.png' items={items} onSelect={vi.fn()}>
+            {(menuTarget) => (
+              <li {...menuTarget} role='option' aria-selected={false} data-testid='target' tabIndex={0}>
+                hero.png
+              </li>
+            )}
+          </Menu>
+        </ul>
+      </ThemeScope>,
+    )
+    rightClick(target())
+    await settle()
+    expect(menu()).not.toBeNull()
+    const list = view.container.querySelector('[role="listbox"]') as HTMLElement
+    expect(Array.from(list.children)).toEqual([target()])
+    expect(view.container.querySelector('[data-theme]')?.contains(menu())).toBe(true)
+  })
+
   describe('type-ahead', () => {
     const openMenu = async () => {
       drawMenu()

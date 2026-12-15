@@ -2453,6 +2453,8 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: the page scrolls with the menus open`, only(), async ({ page }) => {
+      // The two open row menus of the asset list.
+      await expect(scope(page).getByRole('menu', { name: 'Asset actions' })).toHaveCount(2, { timeout: MENU_MS })
       await page.evaluate(() => {
         window.scrollTo(0, 200)
       })

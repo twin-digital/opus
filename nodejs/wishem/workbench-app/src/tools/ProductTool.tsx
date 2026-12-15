@@ -34,8 +34,9 @@ import {
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { DropOverlay } from '../components/DropOverlay.js'
+import { replaceImage } from './replace-image.js'
 import { NewImageDialog } from '../components/NewImageDialog.js'
-import { assetImageHash } from '../components/assets.js'
+import { assetImageField, assetImageHash } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
@@ -117,11 +118,12 @@ export interface ProductToolProps {
   reveal?: Reveal
 }
 
-const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
+const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
 
 const subjectOf = (operation: string): string =>
   STRUCTURE.has(operation) ? 'the panel'
   : operation.endsWith('-enabled') ? 'the flag'
+  : operation === 'set-asset-name' ? 'the name'
   : 'the value'
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
@@ -579,6 +581,23 @@ export const ProductTool = ({
             const outcome = await sendInput(input, { type: `${store}/${change.operation}`, payload: change.payload })
             return toChange(outcome, subjectOf(change.operation))
           })
+        }
+        onReplaceImage={
+          input && source === 'product' ?
+            async (id, file) => {
+              const target = product.assets.find((candidate) => candidate.id === id)
+              const field = target && assetImageField(target, product.definitions)
+              if (!field) {
+                return { saved: false, reason: 'The asset has no image field.' }
+              }
+              return replaceImage(file, field, async (change) =>
+                toChange(
+                  await sendInput(input, { type: `product/${change.operation}`, payload: change.payload }),
+                  'the image',
+                ),
+              )
+            }
+          : undefined
         }
         onClear={
           input &&
