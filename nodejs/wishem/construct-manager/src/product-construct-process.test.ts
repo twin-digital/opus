@@ -321,11 +321,11 @@ describe('the product construct process', () => {
     await setup()
     let resume: NodeJS.Timeout | undefined
     // After `starting`, the start takes less than 1 second.
-    const startMs = 4000
+    const startMs = 3000
     // The process does not run for longer than startMs.
     const hold = (pid: number) => {
       process.kill(pid, 'SIGSTOP')
-      resume = setTimeout(() => process.kill(pid, 'SIGCONT'), startMs + 1000)
+      resume = setTimeout(() => process.kill(pid, 'SIGCONT'), startMs + 500)
     }
     try {
       await expect(launch({ startMs }, { onProcess: hold })).resolves.toMatchObject({ id: 'play' })
