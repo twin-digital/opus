@@ -337,22 +337,35 @@ const rulings = (dir, name, text) => {
   mkdirSync(join(dir, 'reports/9'), { recursive: true })
   writeFileSync(join(dir, 'reports/9', name), text)
 }
-const skips = (dir) => readFileSync(join(dir, 'control/ruling-skips.csv'), 'utf8')
 
-test('G2: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change', () => {
+test('G2: a fixer dispatch that names a Critical or Important finding needs the id of a ruling report', () => {
   const dir = state()
   const refused = hook(dir, FIXER)
   assert.equal(refused.decision, 'deny')
   assert.match(
     refused.reason,
-    /^flow-hook: dispatch refused: gate G2: the brief names T3-I1, and #9 has no rulings file \(.*reports\/9\/9-<step>-rulings\.txt\)\. Ask for a ruling .*`No-ruling: <reason>`/,
+    /^flow-hook: dispatch refused: gate G2: the brief names T3-I1, and gives no ruling report\. .*`Ruling-report: <file name>`/,
   )
-  rulings(dir, '9-final-rulings.txt', '')
-  rulings(dir, 'rulings.txt', 'Ruling R1: fix it\n')
-  rulings(dir, '10-final-rulings.txt', 'Ruling R1: fix it\n')
-  assert.equal(hook(dir, FIXER).decision, 'deny')
   rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\nReason: x\nDo: y\n')
-  assert.equal(hook(dir, FIXER).decision, 'allow')
+  // A rulings file with no id in the brief does not count.
+  assert.equal(hook(dir, FIXER).decision, 'deny')
+  const named = (id) => hook(dir, { ...FIXER, prompt: `Fix T3-I1.\nRuling-report: ${id}\n` })
+  assert.equal(named('9-t3-rulings.txt').decision, 'allow')
+  assert.equal(
+    hook(dir, { ...FIXER, prompt: 'Fix I1.\nRuling-report: 9-t3-rulings.txt' }, { agent_id: 'a1' }).decision,
+    'allow',
+  )
+  // An id with no file, a file with no `Ruling ` line, a file of another change, and a path do not count.
+  rulings(dir, '9-final-rulings.txt', '')
+  rulings(dir, '10-t3-rulings.txt', 'Ruling R1: fix it\n')
+  for (const id of ['9-t4-rulings.txt', '9-final-rulings.txt', '10-t3-rulings.txt', '../9/9-t3-rulings.txt', '']) {
+    const result = named(id)
+    assert.equal(result.decision, 'deny', id)
+    assert.match(result.reason, /gate G2: the brief names T3-I1, and gives (no|the) ruling report/)
+  }
+  // The line No-ruling does not permit a dispatch.
+  const old = hook(dir, { ...FIXER, prompt: 'Fix T3-I1.\nNo-ruling: the review gives the correction\n' })
+  assert.equal(old.decision, 'deny')
   assert.ok(!existsSync(join(dir, 'control/ruling-skips.csv')))
 })
 test('G2: each form of a Critical or Important finding counts, and a Minor finding does not', () => {
@@ -384,37 +397,16 @@ test('G2: each form of a Critical or Important finding counts, and a Minor findi
   // A brief with no such finding needs no change in the description.
   assert.equal(hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' }).decision, 'allow')
 })
-test('G2: the line No-ruling permits the dispatch and writes one row to ruling-skips.csv', () => {
-  const dir = state()
-  const prompt = 'Fix T3-I1 and T3-C2.\nNo-ruling: the review gives the correction, "exact" text\n'
-  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
-  assert.equal(hook(dir, { ...FIXER, prompt: 'Fix I1.\nNo-ruling: a text fix' }, { agent_id: 'a1' }).decision, 'allow')
-  const lines = skips(dir).trimEnd().split('\n')
-  assert.equal(lines[0], 'time,change,by,findings,reason')
-  assert.match(
-    lines[1],
-    /^\d{4}-\d\d-\d\dT[\d:]+Z,9,lead,T3-I1 T3-C2,"the review gives the correction, ""exact"" text"$/,
-  )
-  assert.match(lines[2], /Z,9,subagent,I1,a text fix$/)
-  assert.equal(lines.length, 3)
-  const empty = hook(dir, { ...FIXER, prompt: 'Fix T3-I1.\nNo-ruling:  \n' })
-  assert.equal(empty.decision, 'deny')
-  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
-  // With a rulings file, the line writes no row.
-  rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\n')
-  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
-  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
-})
 test('G2 reads each brief file of the state folder that the prompt names', () => {
   const dir = state()
   mkdirSync(join(dir, 'briefs'))
   const file = join(dir, 'briefs/fixer-9.md')
   const call = { ...FIXER, prompt: `Read and follow the brief ${file}.` }
   writeFileSync(file, 'Fix the final review: I1 and the Minor findings.\n')
-  assert.match(hook(dir, call).reason, /gate G2: the brief names I1, and #9 has no rulings file/)
-  writeFileSync(file, 'Fix the final review: I1.\nNo-ruling: the review gives the exact text\n')
+  assert.match(hook(dir, call).reason, /gate G2: the brief names I1, and gives no ruling report/)
+  rulings(dir, '9-final-rulings.txt', 'Ruling R1: fix it\n')
+  writeFileSync(file, 'Fix the final review: I1.\nRuling-report: 9-final-rulings.txt\n')
   assert.equal(hook(dir, call).decision, 'allow')
-  assert.match(skips(dir), /,9,lead,I1,the review gives the exact text\n$/)
   rmSync(file)
   const gone = hook(dir, call)
   assert.equal(gone.decision, 'deny')
@@ -964,7 +956,7 @@ const ROWS = [
     },
   ],
   ['G2 with no change in the description', 'usage', (dir) => hook(dir, { ...FIXER, description: 'T3 fixer' })],
-  ['G2 with no rulings file', 'gate', (dir) => hook(dir, FIXER)],
+  ['G2 with no ruling report', 'gate', (dir) => hook(dir, FIXER)],
   ['G4', 'gate', (dir) => write(dir, 'Write', { file_path: join(dir, 'control/limits.json'), content: '{}' })],
   ['the catch block', 'crash', (dir) => write(dir, 'Agent', { subagent_type: 'fixer', prompt: 7 })],
 ]
