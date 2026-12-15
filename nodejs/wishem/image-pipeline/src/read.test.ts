@@ -478,6 +478,12 @@ describe('each stage type has the standard fields', () => {
 })
 
 describe('the view of a stage', () => {
+  it('has no key state for a stage type with no state fields', () => {
+    const view = read(shipOf([file(), listing(['c_file'])]))
+
+    expect(view.stages[0]).not.toHaveProperty('state')
+  })
+
   it('gives the values of the stage and of its type', () => {
     const state = shipOf([
       { ...generate({ problem: 'One picture is not there.', spent: 0.25 }), enabled: false },

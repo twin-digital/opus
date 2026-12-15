@@ -385,6 +385,9 @@ describe('the set check stage types', () => {
           'fail: The two pictures differ in 0 percent of the pixels, less than 8.',
         )
         expect(test.value(check, 'problem')).toBe('The two pictures differ in 0 percent of the pixels, less than 8.')
+        expect(test.view()?.stages[1]).toMatchObject({
+          state: { result: 'fail: The two pictures differ in 0 percent of the pixels, less than 8.' },
+        })
         expect(test.value(check, 'output')).toEqual([expect.objectContaining({ image: same })])
         expect(test.bytes()).toBe(same)
         const first = runs.length
@@ -400,6 +403,7 @@ describe('the set check stage types', () => {
 
         expect(runs.length).toBe(first + 1)
         expect(test.value(check, 'result')).toBe('pass')
+        expect(test.view()?.stages[1]).toMatchObject({ state: { result: 'pass' } })
         expect(test.value(check, 'problem')).toBeUndefined()
         expect(test.bytes()).toBe(same)
         expect(test.view()?.stages[1]).toMatchObject({ outOfDate: false })

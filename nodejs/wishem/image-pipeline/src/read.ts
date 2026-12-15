@@ -74,6 +74,10 @@ export interface StageView extends RunView {
   readonly enabled: boolean
   readonly settings: readonly { field: Id; name: string; type: FieldType; value: FieldValue | undefined }[]
   /**
+   * The state fields of the stage type (`stage.state` of the sidecar) that have a value.
+   */
+  readonly state?: Readonly<Record<string, FieldValue>>
+  /**
    * The items of each reference setting.
    */
   readonly references: readonly { setting: string; items: readonly StagePicture[] }[]
@@ -206,6 +210,15 @@ const settingsOf = ({ component, type, definition }: Stage): StageView['settings
   })
 }
 
+const stateOf = ({ component, type }: Stage): Readonly<Record<string, FieldValue>> =>
+  Object.fromEntries(
+    (type.stage.state ?? []).flatMap((name) => {
+      const id = type.props[name]
+      const value = id === undefined ? undefined : component.fields[id]
+      return value === undefined ? [] : [[name, value] as const]
+    }),
+  )
+
 const isOutOfDate = ({ component, type, values }: Stage): boolean => values.made !== componentMark(component, type)
 
 const isCodeChanged = ({ component, type, values }: Stage): boolean => {
@@ -236,6 +249,7 @@ const runViewOf = (state: PipelineState, stage: Stage, before: Stage | undefined
 
 const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): StageView => {
   const { component, type, values } = stage
+  const fields = stateOf(stage)
   return {
     ...runViewOf(state, stage, before),
     type: component.type,
@@ -246,6 +260,7 @@ const viewOf = (state: PipelineState, stage: Stage, before: Stage | undefined): 
     ...(type.stage.cost === undefined ? {} : { price: type.stage.cost }),
     enabled: component.enabled,
     settings: settingsOf(stage),
+    ...(Object.keys(fields).length === 0 ? {} : { state: fields }),
     references: referenceSettingsOf(component, type).map(({ setting, items }) => ({
       setting,
       items: picturesOf(items, ''),

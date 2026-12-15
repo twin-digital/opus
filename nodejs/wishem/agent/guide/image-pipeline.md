@@ -158,7 +158,7 @@ When a picture changes outside its pipeline, for example after an edit of the as
 
 Each tool takes the ID of the asset in `asset`. `stage` is the name or the component ID of a stage. The values in `<...>` below are placeholders.
 
-`readPipeline` reads a pipeline, with the settings and the pictures of each stage and of the result. With no `asset`, it gives one line for each image asset. It changes nothing. With `wait`, it gives the pipeline when it is settled, or after `timeout` seconds (60 when not given, at most 900). Call it with `wait` after a change.
+`readPipeline` reads a pipeline, with the settings, the state fields (`state`, for example `result` of a check), and the pictures of each stage and of the result. With no `asset`, it gives one line for each image asset. It changes nothing. With `wait`, it gives the pipeline when it is settled, or after `timeout` seconds (60 when not given, at most 900). Call it with `wait` after a change.
 
 ```json
 [{ "tool": "readPipeline", "arguments": { "asset": "<asset ID>", "wait": true } }]
