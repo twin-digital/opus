@@ -330,14 +330,14 @@ Each step is an automated test. The results are the results after the change.
 
 - Action 1: The item of the entity `Counter, Color` shows `Error`; the tab `Code` of `Counter` shows `Error` after its label.
 - Action 2: Click the row of the entity: the entity list has `Counter, Color` current, and the inspector shows it. The line: `Shown in the product panel: Entity …`.
-- Action 3: Click the row of the field `Count` of `Counter`: the field row is in the viewport and has `data-problem-mark`. The mark of step 2 left.
+- Action 3: Click the row of the field `Count` of `Counter`: the field row is in the viewport and has `data-problem-mark`. The mark of action 2 left.
 - Action 4: Click the row of `Count.ts` line 3: the component type panel `Counter` shows the tab `Code`, `scripts/Count.ts`, and a `mark` with the text of line 3 in the viewport.
 - Action 5: Click the row of the view file with line 2: the select `File` shows the view file, and line 2 is marked.
 - Action 6: Click the row of the type `Unused`: its panel opens and shows `No entity`.
 - Action 7: Click the row of `state.json` line 3: the line `This problem has no place on the page.`; press `Copy location`: the clipboard holds `state.json:3`.
 - Action 8: Remove the entity `e_1a2b3c4d` through the link (`product/remove-entity`), then click its row: the line is `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
 - Action 9: With the keyboard only: Tab to the table, Down to the row of the field, Enter: step 3 again; Tab moves the focus to `Copy location`, Tab again leaves the panel.
-- Action 10: The fixture rows are set to `[]`: the marks of step 1 leave, and the selection line leaves.
+- Action 10: The fixture rows are set to `[]`: the marks of action 1 leave, and the selection line leaves.
 
 ### Step 4: the style guide
 
