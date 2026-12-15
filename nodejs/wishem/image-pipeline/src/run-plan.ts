@@ -10,6 +10,15 @@ export type Plan =
        */
       readonly copy: readonly string[]
       /**
+       * The hashes that the workbench byte storage must hold in its index, from its hidden store, before the first
+       * input.
+       */
+      readonly ensure?: readonly string[]
+      /**
+       * The hashes of the workbench byte storage that the product byte storage needs.
+       */
+      readonly copyToProduct?: readonly string[]
+      /**
        * The inputs, in order.
        */
       readonly inputs: readonly Input[]

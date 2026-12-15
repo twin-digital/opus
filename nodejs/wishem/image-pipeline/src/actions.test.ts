@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest'
 import {
   actions,
   builtInDefinitions,
+  garbagePlan,
   componentMark,
   FILE_TYPE,
   PIPELINE_TYPE,
@@ -109,7 +110,7 @@ const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}),
   stageType(PIPELINE_TYPE, { state: ['pushed'] }),
   stageType(FLIP_TYPE, { each: true }),
-  stageType(GENERATE_TYPE, {}, true),
+  stageType(GENERATE_TYPE, { references: ['references'] }, true),
 ]
 
 const typeOf = (componentType: Id) => stageTypes.find((type) => type.componentType === componentType) as StageType
@@ -1209,5 +1210,226 @@ describe('a stage type that is not complete', () => {
     const unloaded = { ...state(), stageTypes: stageTypes.filter((type) => type.componentType !== FILE_TYPE) }
 
     expect(actions.adopt(unloaded, ROCK, ids())).toEqual(refusal(`"${FILE_TYPE}" is not a stage type.`))
+  })
+})
+
+describe('removePictures removes pictures of a stage', () => {
+  const four = [1, 2, 3, 4].map((number) => item(hash(String(number)), 1, number))
+  const kept = new Set<string>()
+  const held = (extra: Partial<Parameters<typeof world>[0]> = {}, items = four, output = [four[1]]) =>
+    world({
+      stages: [generate({ runs: items, output, made: 'fnv1a64-old' }), result({ stages: [GENERATE], input: output })],
+      ...extra,
+    })
+
+  it('removes the pictures from runs in one write-fields input', () => {
+    const { state, apply } = held()
+    const plan = actions.removePictures(
+      state(),
+      { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.1', hash('3')] },
+      kept,
+    )
+
+    expect(inputsOf(plan).map(({ type }) => type)).toEqual(['store/write-fields'])
+    apply(plan)
+    expect(values(state(), GENERATE).runs).toEqual([four[1], four[3]])
+  })
+
+  it('refuses a picture of the output of its stage', () => {
+    const { state } = held()
+
+    expect(
+      actions.removePictures(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.2'] }, kept),
+    ).toEqual(refusal('The picture Generate 1.2 is in the output.'))
+  })
+
+  it('refuses a picture that a reference of a stage holds', () => {
+    const { state } = held({
+      stages: [
+        generate({ runs: four, output: [four[1]], references: [{ image: hash('1'), notes: { name: 'Style' } }] }),
+        result({ stages: [GENERATE] }),
+      ],
+    })
+
+    expect(
+      actions.removePictures(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.1'] }, kept),
+    ).toEqual(refusal(`The picture Generate 1.1 is a reference of ${SHIP}.`))
+  })
+
+  it('refuses a picture that does not exist', () => {
+    const { state } = held()
+
+    expect(
+      actions.removePictures(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.9'] }, kept),
+    ).toEqual(refusal('The stage Generate has no picture "Generate 1.9".'))
+  })
+
+  it('changes nothing in a store before the plan is applied', () => {
+    const { state } = held()
+    const before = state()
+
+    actions.removePictures(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.1'] }, kept)
+
+    expect(state().workbench).toBe(before.workbench)
+  })
+})
+
+describe('a removal of a kept picture needs force', () => {
+  const picked = (held: { image: string; notes: Record<string, string | number | boolean> }) => ({
+    ...held,
+    notes: { ...held.notes, picked: true },
+  })
+  const runs = [item(hash('1'), 1, 1), picked(item(hash('2'), 1, 2)), item(hash('3'), 1, 3)]
+  const stages = () => [generate({ runs, output: [runs[2]] }), result({ stages: [GENERATE], input: [runs[2]] })]
+
+  it('refuses a picked picture with no force', () => {
+    const { state } = world({ stages: stages() })
+
+    expect(
+      actions.removePictures(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.2'] }, new Set()),
+    ).toEqual(refusal('The picture Generate 1.2 is picked. Give force to remove it.'))
+  })
+
+  it('refuses a picture of a state of the history with no force', () => {
+    const { state } = world({ stages: stages() })
+
+    expect(
+      actions.removePictures(
+        state(),
+        { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.1'] },
+        new Set([hash('1')]),
+      ),
+    ).toEqual(refusal('The picture Generate 1.1 is in an earlier state. Give force to remove it.'))
+  })
+
+  it('removes both with force', () => {
+    const { state, apply } = world({ stages: stages() })
+
+    apply(
+      actions.removePictures(
+        state(),
+        { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.1', 'Generate 1.2'], force: true },
+        new Set([hash('1')]),
+      ),
+    )
+
+    expect(values(state(), GENERATE).runs).toEqual([runs[2]])
+  })
+
+  it('still refuses a picture of the output with force', () => {
+    const { state } = world({ stages: stages() })
+
+    expect(
+      actions.removePictures(
+        state(),
+        { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.3'], force: true },
+        new Set(),
+      ),
+    ).toEqual(refusal('The picture Generate 1.3 is in the output.'))
+  })
+})
+
+describe('collectGarbage removes the plan after a confirmation', () => {
+  const none = () => new Set<string>()
+  const six = [1, 2, 3, 4, 5, 6].map((number) => item(hash(String(number)), 1, number))
+  const stages = () => [
+    generate({ runs: six, output: [six[0]], made: 'fnv1a64-old' }),
+    made(result({ stages: [GENERATE], input: [six[0]] })),
+  ]
+
+  it('gives one write-fields input for a pipeline, and removes the garbage', () => {
+    const { state, apply } = world({ stages: stages() })
+    const plan = garbagePlan(state(), none)
+
+    const collected = actions.collectGarbage(state(), plan)
+
+    expect(inputsOf(collected).map(({ type }) => type)).toEqual(['store/write-fields'])
+    apply(collected)
+    expect(values(state(), GENERATE).runs).toEqual([six[0]])
+    expect(plan.pictures).toHaveLength(5)
+  })
+
+  it('gives no input for an empty plan', () => {
+    const { state } = world()
+
+    expect(inputsOf(actions.collectGarbage(state(), garbagePlan(state(), none)))).toEqual([])
+  })
+
+  it('removes a pipeline entity whose asset is gone', () => {
+    const { state, apply } = world({ product: [sound] })
+    const plan = garbagePlan(state(), none)
+
+    expect(plan.entities).toEqual([PIPELINE])
+    apply(actions.collectGarbage(state(), plan))
+
+    expect(componentIds(state())).toEqual([])
+  })
+
+  it('refuses while a stage of a pipeline of the plan works', () => {
+    const { state } = world({ stages: stages(), tasks: { [GENERATE]: { status: 'working' } } })
+
+    expect(actions.collectGarbage(state(), garbagePlan(state(), none))).toEqual(
+      refusal('A stage works. Try again after the run.'),
+    )
+  })
+
+  it('refuses a picture that the pipeline does not have', () => {
+    const { state } = world({ stages: stages() })
+
+    expect(
+      actions.collectGarbage(state(), {
+        pictures: [{ asset: SHIP, stage: GENERATE, label: 'Generate 9.9', image: hash('9') }],
+        entities: [],
+      }),
+    ).toEqual(refusal('The stage Generate has no picture "Generate 9.9".'))
+  })
+})
+
+describe('promotePicture makes a picture its own asset', () => {
+  const assetName = ({ product }: PipelineState, id: Id) =>
+    nameOf(product.assets.find((candidate) => candidate.id === id) as Model['assets'][number], product.definitions)
+  const runs = [item(hash('1'), 1, 1), item(hash('3'), 1, 3)]
+  const stages = () => [generate({ runs, output: [runs[0]] }), result({ stages: [GENERATE], input: [runs[0]] })]
+
+  it('copies the bytes into the product and adds an asset and a pipeline with one file stage', () => {
+    const { state, apply } = world({ stages: stages() })
+
+    const plan = actions.promotePicture(state(), { asset: SHIP, stage: 'Generate', picture: 'Generate 1.3' }, ids())
+
+    expect(plan).toMatchObject({ ok: true, copy: [], copyToProduct: [hash('3')], made: {} })
+    apply(plan)
+    const asset = (plan as Extract<Plan, { ok: true }>).made.asset
+    expect(assetName(state(), asset)).toBe('Generate 1.3')
+    expect(view(state(), asset).stages).toMatchObject([{ typeLabel: 'File' }])
+    expect(view(state(), asset).stages[0].settings).toMatchObject([{ name: 'file', value: hash('3') }])
+  })
+
+  it('keeps the picture in its stage', () => {
+    const { state, apply } = world({ stages: stages() })
+
+    apply(actions.promotePicture(state(), { asset: SHIP, stage: 'Generate', picture: hash('3') }, ids()))
+
+    expect(values(state(), GENERATE).runs).toEqual(runs)
+  })
+
+  it('takes the name of the argument', () => {
+    const { state, apply } = world({ stages: stages() })
+    const plan = actions.promotePicture(
+      state(),
+      { asset: SHIP, stage: 'Generate', picture: 'Generate 1.3', name: 'Boss' },
+      ids(),
+    )
+
+    apply(plan)
+
+    expect(assetName(state(), (plan as Extract<Plan, { ok: true }>).made.asset)).toBe('Boss')
+  })
+
+  it('refuses a picture that the stage does not have', () => {
+    const { state } = world({ stages: stages() })
+
+    expect(actions.promotePicture(state(), { asset: SHIP, stage: 'Generate', picture: 'Generate 2.2' }, ids())).toEqual(
+      refusal('The stage Generate has no picture "Generate 2.2".'),
+    )
   })
 })
