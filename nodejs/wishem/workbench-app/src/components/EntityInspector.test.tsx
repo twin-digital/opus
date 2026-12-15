@@ -1384,4 +1384,72 @@ describe('EntityInspector', () => {
       expect(section()?.className).not.toContain('border-')
     })
   })
+
+  describe('the places of a go-to', () => {
+    const scrolled: Element[] = []
+    beforeEach(() => {
+      scrolled.length = 0
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        expect(options).toEqual({ block: 'nearest' })
+        scrolled.push(this)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+    const marked = () => Array.from(container.querySelectorAll('[data-problem-mark]'))
+
+    it('has data-component on each component and data-field on each field row', () => {
+      draw()
+      expect(
+        Array.from(container.querySelectorAll('[data-component]')).map((node) => node.getAttribute('data-component')),
+      ).toEqual([COLOR_COMPONENT, COUNTER_COMPONENT])
+      expect(
+        Array.from(container.querySelectorAll('[data-field]')).map((node) => node.getAttribute('data-field')),
+      ).toEqual([
+        `${COLOR_COMPONENT}:${COLOR_FIELD}`,
+        `${COUNTER_COMPONENT}:${COUNT_FIELD}`,
+        `${COUNTER_COMPONENT}:fld_step`,
+      ])
+      expect(marked()).toEqual([])
+    })
+
+    it('marks the field row of a mark and scrolls to it', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'error', n: 1 } })
+      expect(marked().map((node) => node.getAttribute('data-field'))).toEqual([`${COUNTER_COMPONENT}:${COUNT_FIELD}`])
+      expect(marked()[0]?.className).toContain('outline-2')
+      expect(marked()[0]?.className).toContain('outline-offset-2')
+      expect(marked()[0]?.className).toContain('outline-danger-text')
+      expect(scrolled).toEqual(marked())
+    })
+
+    it('moves the mark to the field of the next mark', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'error', n: 1 } })
+      draw({ mark: { component: COLOR_COMPONENT, field: COLOR_FIELD, severity: 'warning', n: 2 } })
+      expect(marked().map((node) => node.getAttribute('data-field'))).toEqual([`${COLOR_COMPONENT}:${COLOR_FIELD}`])
+      expect(marked()[0]?.className).toContain('outline-warning-text')
+      expect(scrolled.map((node) => node.getAttribute('data-field'))).toEqual([
+        `${COUNTER_COMPONENT}:${COUNT_FIELD}`,
+        `${COLOR_COMPONENT}:${COLOR_FIELD}`,
+      ])
+    })
+
+    it('marks the field of a mark with n 0 and does not scroll', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'warning', n: 0 } })
+      expect(marked()).toHaveLength(1)
+      expect(scrolled).toEqual([])
+    })
+
+    it('marks the component when the mark has no field, in the role of the severity', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, severity: 'message', n: 1 } })
+      expect(marked().map((node) => node.getAttribute('data-component'))).toEqual([COUNTER_COMPONENT])
+      expect(marked()[0]?.className).toContain('outline-info-text')
+    })
+
+    it('marks nothing for a mark of a component that the entity does not hold', () => {
+      draw({ mark: { component: 'c_gone', severity: 'error', n: 1 } })
+      expect(marked()).toEqual([])
+      expect(scrolled).toEqual([])
+    })
+  })
 })

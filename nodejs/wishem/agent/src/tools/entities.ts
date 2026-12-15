@@ -1,3 +1,4 @@
+import { duplicateEntity as copyEntity } from '@thrashplay/wishem-core'
 import type { FieldValue, NewComponent } from '@thrashplay/wishem-core'
 import { submit } from './change.js'
 import { newId } from './new-id.js'
@@ -5,6 +6,7 @@ import type {
   AddComponentArgs,
   AddEntityArgs,
   ClearFieldArgs,
+  DuplicateEntityArgs,
   RemoveComponentArgs,
   RemoveEntityArgs,
   SetEnabledArgs,
@@ -41,6 +43,23 @@ export const addEntity: Tool<AddEntityArgs> = (context, args) => {
 
 export const removeEntity: Tool<RemoveEntityArgs> = (context, args) =>
   submit(context, 'removeEntity', args.target, (inputs) => inputs.removeEntity(args.entity))
+
+export const duplicateEntity: Tool<DuplicateEntityArgs> = (context, args) => {
+  const resolved = resolveTarget(context, args.target)
+  if (!resolved.ok) {
+    return Promise.resolve(resolved)
+  }
+  const { model } = resolved
+  const index = model.entities.findIndex((candidate) => candidate.id === args.entity)
+  if (index < 0) {
+    return Promise.resolve({ ok: false, text: `The ${args.target} has no entity ${args.entity}.` })
+  }
+  const copy = copyEntity(model.entities[index], model.definitions, newId)
+  return submit(context, 'duplicateEntity', args.target, (inputs) => inputs.addEntity(copy, index + 1), {
+    entity: copy.id,
+    components: copy.components.map((component) => component.id),
+  })
+}
 
 export const addComponent: Tool<AddComponentArgs> = (context, args) => {
   const { entity, asset } = args

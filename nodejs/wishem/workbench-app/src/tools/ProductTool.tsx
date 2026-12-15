@@ -1,11 +1,14 @@
+import type { Reveal } from '../components/reveal.js'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
   PRODUCT_ASSET_FILES_ID,
   readAssetFilesPart,
   storeInputs,
+  type CodePart,
   type Id,
   type Model,
+  type ProductProblem,
 } from '@thrashplay/wishem-core'
 import {
   actions,
@@ -38,6 +41,7 @@ import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
 import { outcomeText } from '../outcome-text.js'
 import type { IdPrefix } from './new-id.js'
+import { problemMarks } from '../components/problem-place.js'
 import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
 import { pagePipelineHost } from './pipeline-host.js'
@@ -103,6 +107,14 @@ export interface ProductToolProps {
    * Makes the ID of a new entity or component, for the tests and the style guide. Default: `newId`.
    */
   makeId?: (prefix: IdPrefix) => string
+  /**
+   * The joined list of the problems of the page.
+   */
+  problems?: readonly ProductProblem[]
+  /**
+   * The last go-to of the page from a row of the Problems panel.
+   */
+  reveal?: Reveal
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component'])
@@ -229,9 +241,12 @@ export const ProductTool = ({
   onOpenType,
   onEditImage,
   makeId,
+  problems,
+  reveal,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
+  const productCode = usePart(port, 'product-code') as CodePart | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
   const productPaths = usePart(port, PRODUCT_ASSET_FILES_ID)
   const files = useMemo(
@@ -243,7 +258,10 @@ export const ProductTool = ({
   const [selected, setSelected] = useState<PanelSelection>()
   const lastKind = useRef<PanelSelection['kind']>('entity')
   const [source, setSource] = useState<PanelModel>('product')
-  const [created, setCreated] = useState<Id>()
+  const [created, setCreated] = useState<{ id: Id; focus: 'type' | 'row' }>()
+  // The mark of the last go-to to an entity or an asset, and the last `n` that the tool read.
+  const [mark, setMark] = useState<Reveal>()
+  const [seen, setSeen] = useState<number>()
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -259,7 +277,7 @@ export const ProductTool = ({
     : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
-  const focusNew = useRef(false)
+  const focusNew = useRef<{ id: Id; focus: 'type' | 'row' } | undefined>(undefined)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const imported = useImport(
     input,
@@ -329,6 +347,7 @@ export const ProductTool = ({
   if (selected !== undefined && !exists) {
     lastKind.current = selected.kind
     setSelected(undefined)
+    setMark(undefined)
   }
   const entityId = exists && selected.kind === 'entity' ? selected.id : undefined
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
@@ -351,11 +370,32 @@ export const ProductTool = ({
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
 
-  // The new entity is selected when the model holds it, whether the outcome or the part arrives first.
-  if (created !== undefined && model?.entities.some((entity) => entity.id === created)) {
-    setSelected({ kind: 'entity', id: created })
+  // A new go-to to an entity or an asset sets the select Model to `Product` and selects its target.
+  if (reveal === undefined) {
+    if (mark !== undefined) {
+      setMark(undefined)
+    }
+    if (seen !== undefined) {
+      setSeen(undefined)
+    }
+  } else if (reveal.n !== seen) {
+    setSeen(reveal.n)
+    const { place } = reveal
+    if (place.kind === 'entity' || place.kind === 'asset') {
+      setSource('product')
+      setCreated(undefined)
+      setSelected(place.kind === 'entity' ? { kind: 'entity', id: place.entity } : { kind: 'asset', id: place.asset })
+      setMark(reveal)
+    } else {
+      setMark(undefined)
+    }
+  }
+
+  // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
+  if (created !== undefined && model?.entities.some((entity) => entity.id === created.id)) {
+    setSelected({ kind: 'entity', id: created.id })
     setCreated(undefined)
-    focusNew.current = true
+    focusNew.current = created
   }
 
   const selectionKey = entityId === undefined ? '' : `${source}:${entityId}`
@@ -386,13 +426,24 @@ export const ProductTool = ({
     }
   }, [selected])
 
-  // After the creation, the focus goes to the select `Component type` of the new entity.
+  // After a creation, the focus goes to the select `Component type` of the new entity. After a copy, it goes to the row of the copy.
   useLayoutEffect(() => {
-    if (focusNew.current && selected !== undefined) {
-      focusNew.current = false
-      wrapper.current?.querySelector<HTMLElement>('[data-add-component] [role="combobox"]')?.focus()
+    const target = focusNew.current
+    if (target && selected !== undefined) {
+      focusNew.current = undefined
+      wrapper.current
+        ?.querySelector<HTMLElement>(
+          target.focus === 'type' ? '[data-add-component] [role="combobox"]' : `[data-entity-row="${target.id}"]`,
+        )
+        ?.focus()
     }
   }, [selected])
+
+  const marks = useMemo(
+    () =>
+      source === 'product' && problems ? problemMarks(problems, { product, code: productCode }).entities : undefined,
+    [source, problems, product, productCode],
+  )
 
   if (!product || !model) {
     return null
@@ -452,7 +503,10 @@ export const ProductTool = ({
           : [...(workbench ? [{ store: 'store', model: workbench }] : []), { store: 'product', model: product }]
         }
         source={source}
+        reveal={mark}
+        marks={marks}
         onSource={(next) => {
+          setMark(undefined)
           setSource(next)
           setSelected(undefined)
           setCreated(undefined)
@@ -477,14 +531,25 @@ export const ProductTool = ({
           })
         }
         onSelect={(id) => {
+          if (selected?.kind !== 'entity' || selected.id !== id) {
+            setMark(undefined)
+          }
           setSelected({ kind: 'entity', id })
         }}
         onSelectAsset={(id) => {
+          if (selected?.kind !== 'asset' || selected.id !== id) {
+            setMark(undefined)
+          }
           setSelected({ kind: 'asset', id })
         }}
         onEditImage={onEditImage}
         makeId={makeId}
-        onCreated={setCreated}
+        onCreated={(id) => {
+          setCreated({ id, focus: 'type' })
+        }}
+        onDuplicated={(id) => {
+          setCreated({ id, focus: 'row' })
+        }}
         onOpenType={
           onOpenType &&
           ((component, type) => {

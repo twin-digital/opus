@@ -2,7 +2,7 @@ import { storeInputs, type FieldValue, type Id } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
 import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
-import { snapshotOf } from './snapshot.js'
+import { recordable, snapshotOf } from './snapshot.js'
 import { BYTES_FIELD, createTestHub, fieldOf, fileAndResult, item, picture, shipIds, uid } from './test/hub.js'
 
 const { first, result, target, entity, asset } = shipIds
@@ -95,5 +95,24 @@ describe('what a state holds', () => {
 
   it('gives the same key for the same content', () => {
     expect(snapshot(started())?.key).toBe(snapshot(started())?.key)
+  })
+})
+
+describe('when the history can record a state', () => {
+  it('is true when the pushed picture is not set or is the active picture', async () => {
+    const test = started()
+    expect(recordable(test.state(), asset)).toBe(true)
+
+    await test.submit(set(result, PIPELINE_TYPE, 'pushed', picture('h1')))
+
+    expect(recordable(test.state(), asset)).toBe(true)
+  })
+
+  it('is false when the pushed picture is not the active picture', async () => {
+    const test = started()
+
+    await test.submit(set(result, PIPELINE_TYPE, 'pushed', picture('h2')))
+
+    expect(recordable(test.state(), asset)).toBe(false)
   })
 })

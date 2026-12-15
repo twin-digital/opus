@@ -108,6 +108,20 @@ const newProjectIn = async (folder: string) => {
 /**
  * The calls that make the stage type Flip of the fixture of the change 2334-stage-types in the project.
  */
+/**
+ * The most states that the history file holds for one asset.
+ */
+const recordedStates = async (model: string): Promise<number> => {
+  try {
+    const file = JSON.parse(await readFile(join(model, '.wishem', 'pipeline-history.json'), 'utf8')) as {
+      assets: Record<string, unknown[]>
+    }
+    return Math.max(0, ...Object.values(file.assets).map(({ length }) => length))
+  } catch {
+    return 0
+  }
+}
+
 const flipCalls = async (folder: string) => {
   const file = join(folder, 'flip-calls.json')
   const calls = [
@@ -280,6 +294,8 @@ test('steps 3 to 9: the earlier states of an image', async ({ page }) => {
       await rename(temporary, join(project.productModel, 'assets', 'hero.png'))
       await expect.poll(() => headImage(page, 'hero').getAttribute('src'), { timeout: WAIT }).not.toBe(originalSource)
       await expect(earlierRows(area)).toHaveCount(1, { timeout: WAIT })
+      // The history records the new state after the push. A next change before that skips the state.
+      await expect.poll(() => recordedStates(project.workbenchModel), { timeout: WAIT }).toBe(2)
       // The one row shows the picture of hero.png.
       await expect(earlierRows(area).last().locator('img')).toHaveAttribute('src', originalSource ?? '')
     })

@@ -129,20 +129,8 @@ describe('copyPackage', () => {
     const source = join(import.meta.dirname, '..', '..', '..', 'image-pipeline')
     const to = join(root, 'to')
     await copyPackage(entry(source, '@thrashplay/wishem-image-pipeline'), to)
-    expect((await readdir(join(to, 'stages'))).sort()).toEqual([
-      'Asset.script.json',
-      'Asset.ts',
-      'File.script.json',
-      'File.ts',
-      'Generate.script.json',
-      'Generate.ts',
-      'Pipeline.script.json',
-      'Pipeline.ts',
-      'generate-price.ts',
-      'generate-requests.ts',
-      'result-picture.ts',
-      'views',
-    ])
+    // The copy holds each file of stages/ of the package.
+    expect((await readdir(join(to, 'stages'))).sort()).toEqual((await readdir(join(source, 'stages'))).sort())
     // The page of the archive collects the views of the stage types from here.
     expect((await readdir(join(to, 'stages', 'views'))).sort()).toEqual([
       'Asset.tsx',

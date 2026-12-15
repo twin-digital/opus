@@ -87,13 +87,14 @@ import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import type { ByteIndexPart } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { packageServeFolders } from './serve-folders.ts'
 import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
+import { VIEW_SCOPE, scopeCssText } from '../src/components/stage-scope.ts'
 import { importPlugin } from './import-bytes.ts'
 import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
 import { pipelineBytesPlugin } from './pipeline-bytes-routes.ts'
@@ -325,6 +326,10 @@ export interface Workbench {
    */
   hub: Hub
   /**
+   * The problem list of the construct: a source sets the rows of its key, and the part `problems` shows them.
+   */
+  problems?: ProblemList
+  /**
    * Resolves with the stop line when an install made a link out of the project. Never resolves otherwise.
    */
   fatal: Promise<string>
@@ -477,6 +482,27 @@ const projectStylesPlugin = (folder: string | undefined): Plugin => {
         return undefined
       }
       return `${readFileSync(theme, 'utf8')}\n@source ${JSON.stringify(realOf(folder))};\n`
+    },
+  }
+}
+
+/**
+ * Puts each CSS file of the product views folder in the view scope, so that its rules apply only to the picture.
+ */
+export const viewScopePlugin = (folder: string | undefined): Plugin => {
+  const folders = folder === undefined ? [] : [...new Set([realOf(folder), resolve(folder)])]
+  return {
+    name: 'wishem-view-scope',
+    transform(code, id) {
+      const [file = '', query = ''] = id.split('?')
+      if (!file.endsWith('.css') || /(?:^|&)(?:raw|url)(?:&|=|$)/.test(query)) {
+        return undefined
+      }
+      const real = realOf(file)
+      if (!folders.some((root) => file.startsWith(root + sep) || real.startsWith(root + sep))) {
+        return undefined
+      }
+      return { code: scopeCssText(code, VIEW_SCOPE), map: null }
     },
   }
 }
@@ -1558,6 +1584,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           ...(options.plugins ?? []),
           viewPackagesPlugin(viewPackages, packageRoot, projectViews),
           projectStylesPlugin(projectViews),
+          viewScopePlugin(productViews),
           viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
           viewsListPlugin({
             path: '/@wishem/product-views.json',
@@ -1698,6 +1725,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     linkUrl: construct.linkUrl,
     tools,
     hub: construct.hub,
+    ...(construct.problems === undefined ? {} : { problems: construct.problems }),
     fatal,
     close: async () => {
       viewProblems?.close()

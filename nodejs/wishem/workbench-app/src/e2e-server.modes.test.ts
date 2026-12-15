@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
-import { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { builtInDefinitions } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
 import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,6 +109,19 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'fixtures', 'type-panel', 'entity.json'")
     expect(source.match(/'\/__wish-requests'/g)).toHaveLength(1)
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
+  })
+
+  it('has a mode for the selection of a problem with its folders, its fixtures, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withProblemSelection')?.name).toBe('problem-selection')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-problem-selection-${name}-'))`)
+      expect(ignored).toContain(`.e2e-problem-selection-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'problem-selection', 'additions.json'")
+    expect(source).toContain("'fixtures', 'problem-selection', 'problems.json'")
+    expect(source).toContain("'/__problem-selection-clear'")
+    expect(playwrightConfig).toContain("server('problem-selection'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-selection'),")
   })
 
   it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
@@ -399,14 +412,9 @@ describe('e2e-server --tasks-fixture', () => {
   it('copies the fixture of the milestone and the product of tasks-status', { timeout: 50_000 }, async () => {
     const lines = await startAndStop(['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder])
     // The start adds the stage types of Wishem to the model.
-    expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
-      `${PIPELINE_TYPE}.json`,
-      `${GENERATE_TYPE}.json`,
-      `${ASSET_TYPE}.json`,
-      `${FILE_TYPE}.json`,
-      'generator.json',
-      'trim.json',
-    ])
+    expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual(
+      [...builtInDefinitions.map(({ id }) => `${id}.json`), 'generator.json', 'trim.json'].sort(),
+    )
     expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Trim.ts'))).toBe(true)
     expect(existsSync(resolve(folder, 'workbench', 'views', 'Trim.tsx'))).toBe(true)
     expect(json(folder, 'product', 'model', 'state.json')).toEqual(

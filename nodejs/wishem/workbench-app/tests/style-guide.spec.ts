@@ -206,6 +206,33 @@ test('the narrow remove check is 390 pixels wide and needs no horizontal scroll'
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the structure item Duplicate shows a highlight that Remove does not', async ({ page }) => {
+  const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
+  const limit = { timeout: SPECIMEN_MS }
+  const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+  // The page scrolls to the top at each focus until the first input of a person. A key ends this.
+  await page.keyboard.press('Shift')
+  await duplicate.scrollIntoViewIfNeeded(limit)
+  // Two frames let the page settle after the scroll, so the pointer lands on the item.
+  await page.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+  await duplicate.hover(limit)
+  const background = (item: Locator) =>
+    item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+  const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
+  // Base UI sets the highlight after the pointer move.
+  await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
+  await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
+})
+
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
   const line = column.getByText('A chain of tasks makes a cycle')
@@ -417,6 +444,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect(style.color).toBe('rgb(242, 242, 246)')
       expect(await heading.locator('span').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(242, 169, 59)')
       expect(await heading.evaluate((e) => (e as HTMLElement).innerText)).toBe('wishem.')
+    })
+
+    test(`${id}: the product panel specimens of the marks show the badges of the items and the outline of the field`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const items = specimen(page, id, 'Entity list, problem marks').locator('nav li button')
+      await expect(items).toHaveCount(3)
+      await expect(items.nth(0)).toContainText('Error')
+      await expect(items.nth(1)).toContainText('Warning')
+      await expect(items.nth(2)).toContainText(/Error.*Script error|ErrorScript error/)
+      const field = specimen(page, id, 'Inspector, marked field').locator('[data-problem-mark]')
+      await expect(field).toHaveCount(1)
+      await expect(field).toHaveAttribute('data-field', /:/)
+      expect(await field.evaluate((e) => getComputedStyle(e).outlineWidth)).toBe('2px')
     })
 
     test(`${id}: the specimens of the flags show the badge, the groups, and the states of the check box`, async ({
@@ -1811,6 +1853,9 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, no line and no thing',
     'Problems, views',
     'Problems, more than the limit',
+    'Problems, selected row with a place',
+    'Problems, selected row with no place',
+    'Problems, thing not on the page',
     'Dock, problems tab',
     'Dock, folded with problems',
     'Dock, narrow',
@@ -1820,7 +1865,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1884,6 +1929,19 @@ test.describe('problems specimens', only('components-problems'), () => {
       await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('3:18')
       await expect(rows.nth(3).getByRole('cell').nth(0)).toHaveText('Warning')
       await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
+    })
+
+    test(`${theme}: a selected row shows its line and Copy location`, async ({ page }) => {
+      const place = specimen(page, 'Problems, selected row with a place')
+      await expect(place.getByRole('row', { selected: true })).toHaveCount(1)
+      await expect(place.getByRole('status')).toHaveText('Shown in the component type: Entity e_1a2b3c4d · Counter')
+      await expect(place.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const none = specimen(page, 'Problems, selected row with no place')
+      await expect(none.getByRole('status')).toHaveText('This problem has no place on the page.')
+      await expect(none.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const gone = specimen(page, 'Problems, thing not on the page')
+      await expect(gone.getByRole('status')).toHaveText('Entity e_1a2b3c4d is not on the page now.')
+      await expect(gone.getByRole('button', { name: 'Copy location' })).toHaveCount(0)
     })
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
@@ -2639,14 +2697,29 @@ test.describe('tables specimens', only('components-tables'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the four specimens show, and the empty one has no table`, async ({ page }) => {
-      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow']) {
+    test(`${theme}: the five specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow', 'Table, selectable']) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
       await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
       await expect(specimen(page, 'Table').getByRole('row')).toHaveCount(4)
       await expect(specimen(page, 'Table, empty').getByRole('table')).toHaveCount(0)
       await expect(specimen(page, 'Table, empty').getByText('No problems.')).toBeVisible()
+    })
+
+    test(`${theme}: Down moves the focus between the rows of the selectable table`, async ({ page }) => {
+      const grid = specimen(page, 'Table, selectable').getByRole('grid', { name: 'Sample table, selectable' })
+      const rows = grid.locator('tbody tr')
+      await expect(grid).toHaveAttribute('aria-readonly', 'true')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'false')
+      await specimen(page, 'Table, narrow').getByRole('region', { name: 'Sample table, narrow' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(rows.nth(0)).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(rows.nth(1)).toBeFocused()
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
     })
 
     test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
@@ -2686,6 +2759,9 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'Component type panel, wish',
     'Component type panel, wish of the agent',
     'Component type panel, code',
+    'Code, marked line',
+    'Code, line not in the file',
+    'Code, files of a type',
     'Component type panel, no script',
     'Component type panel, error',
     'Component type panel, working',
@@ -2701,7 +2777,7 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
     const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
 
-    test(`${theme}: the twelve specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2748,6 +2824,63 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(code).toContainText("const COLORS = ['#1d4ed8'")
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(code).toBeFocused()
+    })
+
+    test(`${theme}: the marked lines show in the role of the severity, with the line below the code`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, marked line')
+      const marks = box.locator('mark')
+      await expect(marks).toHaveCount(3)
+      await expect(box.locator('[data-line-note]')).toHaveText([
+        'Line 7: The error of the script Color in the handler.',
+        'Line 7: The warning of the script Color in the handler.',
+        'Line 7: The message of the script Color in the handler.',
+      ])
+      const styles = await marks.evaluateAll((all) =>
+        all.map((e) => {
+          const { borderInlineStartWidth, borderInlineStartColor, backgroundColor } = getComputedStyle(e)
+          const region = getComputedStyle(e.closest('pre')!)
+          return { borderInlineStartWidth, borderInlineStartColor, backgroundColor, ground: region.backgroundColor }
+        }),
+      )
+      expect(styles.map((style) => style.borderInlineStartWidth)).toEqual(['2px', '2px', '2px'])
+      expect(new Set(styles.map((style) => style.borderInlineStartColor)).size).toBe(3)
+      for (const style of styles) {
+        expect(style.backgroundColor).not.toBe(style.ground)
+      }
+      await expect(box.getByRole('tab', { name: 'Code Error' })).toBeVisible()
+      const numbers = box.locator('[data-line="7"] > [aria-hidden="true"]')
+      await expect(numbers).toHaveText(['7', '7', '7'])
+      expect(await numbers.first().evaluate((e) => getComputedStyle(e).userSelect)).toBe('none')
+    })
+
+    test(`${theme}: a line after the end gives no mark`, async ({ page }) => {
+      const box = specimen(page, 'Code, line not in the file')
+      await expect(box.locator('mark')).toHaveCount(0)
+      await expect(box.locator('[data-line-note]')).toHaveText('Line 40 is not in the file now.')
+    })
+
+    test(`${theme}: the select File shows the files of a type, and Tab goes from it to the code region`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, files of a type')
+      const select = box.getByRole('combobox', { name: 'File' })
+      await expect(select).toHaveText('scripts/Color.ts')
+      await expect(box.getByRole('tab', { name: 'Code Warning' })).toBeVisible()
+      await select.click()
+      await expect(page.getByRole('option')).toHaveText([
+        'scripts/Color.ts',
+        'scripts/Color.script.json',
+        'views/ClearColor.tsx',
+        'views/ClearColor.view.json',
+      ])
+      await page.getByRole('option', { name: 'views/ClearColor.tsx' }).click()
+      const code = box.getByLabel('Code of views/ClearColor.tsx')
+      await expect(code).toContainText('export const ClearColor')
+      await select.focus()
       await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })

@@ -61,6 +61,7 @@ const servers = [
   server('project-views'),
   server('view-problems'),
   server('problems'),
+  server('problem-selection'),
   server('tool-tabs'),
 ]
 
@@ -238,7 +239,13 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
-      testMatch: ['stage-fit.guide.spec.ts', 'layout.guide.spec.ts', 'position.guide.spec.ts'],
+      // Files run in name order: `scope-stage-styles` must sort after `layout` and `position`, before `stage-fit`.
+      testMatch: [
+        'scope-stage-styles.guide.spec.ts',
+        'stage-fit.guide.spec.ts',
+        'layout.guide.spec.ts',
+        'position.guide.spec.ts',
+      ],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
@@ -298,6 +305,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'problem-selection',
+      testMatch: 'problem-selection.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('problem-selection'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -534,6 +550,15 @@ const config = defineConfig({
     {
       name: 'structure',
       testMatch: 'structure.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'duplicate',
+      testMatch: 'duplicate.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),

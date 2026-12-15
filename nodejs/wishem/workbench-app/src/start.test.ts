@@ -810,6 +810,34 @@ describe('the start script of the workbench', () => {
     expect(servers.open()).toEqual([])
   })
 
+  it('gives the problem list of the construct, and a set shows in the part problems', { timeout: 30000 }, async () => {
+    vite.createServer.mockResolvedValue({
+      listen: () => Promise.resolve(),
+      httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+      close: () => Promise.resolve(),
+    })
+    const workbench = await startWorkbench({
+      model,
+      views,
+      viewTypes: false,
+      port: 0,
+      hubPort: 0,
+      log: () => undefined,
+    })
+    try {
+      expect(workbench.problems).toBeDefined()
+      const row = { severity: 'error' as const, message: 'A fault.', source: 'run' as const, file: 'Count.ts', line: 3 }
+
+      await workbench.problems?.set('fixture', [row])
+
+      expect((workbench.hub.read().problems as Record<string, unknown[]>).fixture).toEqual([row])
+      await workbench.problems?.set('fixture', [])
+      expect((workbench.hub.read().problems as Record<string, unknown[]>).fixture).toBeUndefined()
+    } finally {
+      await workbench.close()
+    }
+  })
+
   it.each([
     ['--port', ['--port', '65536']],
     ['--port', ['--port', '1.5']],

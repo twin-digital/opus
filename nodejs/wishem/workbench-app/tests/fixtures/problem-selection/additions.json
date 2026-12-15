@@ -1,0 +1,23 @@
+{
+  "definitions": [
+    {
+      "id": "ct_7d3e9a41-5b2c-4f68-9a0d-3c1e8b7f2a56",
+      "label": "Unused",
+      "fields": [{ "id": "fld_4b8c2e90-1d3f-4a57-8e6b-9c0a7d5f3e12", "label": "note", "type": "number" }]
+    }
+  ],
+  "entities": [
+    {
+      "id": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_5e7f9a1b-3c2d-4e86-9b04-6d8a0c2e4f71",
+          "type": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+          "enabled": true,
+          "fields": { "fld_694d6cb2-97e8-444e-961e-aa76744837fb": "#be123c" }
+        }
+      ]
+    }
+  ]
+}

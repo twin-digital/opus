@@ -26,6 +26,11 @@ const BAR = 'ct_44444444-4444-4444-8444-444444444444'
 const FILE_CLASH = 'File: the name is the name of a script that comes with Wishem'
 const TYPE_CLASH = 'Mine: the component type has a script that comes with Wishem'
 const STAGES = fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url))
+// The names of the stage scripts of Wishem: one sidecar `<name>.script.json` each, in the order of the load.
+const stageNames = readdirSync(STAGES)
+  .filter((name) => name.endsWith('.script.json'))
+  .map((name) => name.slice(0, -'.script.json'.length))
+  .sort()
 const SCRIPTS_PACKAGE = fileURLToPath(new URL('..', import.meta.url))
 
 describe('a load with a built-in scripts folder', () => {
@@ -150,14 +155,12 @@ describe('a load with a built-in scripts folder', () => {
     })
     try {
       const set = await loadScriptSet(folder, { builtInScripts: installed })
-      expect(set.scripts.map(({ name }) => name)).toEqual(['Asset', 'File', 'Generate', 'Pipeline'])
+      expect(set.scripts.map(({ name }) => name)).toEqual(stageNames)
       expect(set.problems).toBeUndefined()
       // The load strips the types under node_modules. The hashes are those of the files.
       const files = readdirSync(installed, { withFileTypes: true }).filter((entry) => entry.isFile())
       const texts = Object.fromEntries(files.map(({ name }) => [name, readFileSync(join(installed, name), 'utf8')]))
-      expect(set.scripts.map(({ code }) => code)).toEqual(
-        ['Asset', 'File', 'Generate', 'Pipeline'].map((name) => codeHash(texts, name)),
-      )
+      expect(set.scripts.map(({ code }) => code)).toEqual(stageNames.map((name) => codeHash(texts, name)))
       expect(set.digests).toEqual((await readScriptDigests(folder, { builtInScripts: installed })).digests)
     } finally {
       sources.deregister()

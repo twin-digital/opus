@@ -1,6 +1,7 @@
 import { newPropMap, type Component, type FieldValue, type Id } from '@thrashplay/wishem-core'
 import { codeMark } from '@thrashplay/wishem-scripts'
-import { componentsOf, listOf, pipelineOf, readPipeline, type PipelineState } from './read.js'
+import { PIPELINE_FIELDS } from './ids.js'
+import { componentsOf, listOf, pipelineOf, readPipeline, RESTORE_OPEN, type PipelineState } from './read.js'
 
 export interface StageSnapshot {
   readonly component: Id
@@ -92,4 +93,18 @@ export const snapshotOf = (state: PipelineState, asset: Id): Omit<PipelineSnapsh
     stages,
   }
   return { key: codeMark(canonical(content)), ...content }
+}
+
+/**
+ * True when the history can record the state of the asset: the pipeline is settled, no restore is open, and the
+ * pushed picture is not set or is the active picture.
+ */
+export const recordable = (state: PipelineState, asset: Id): boolean => {
+  const view = readPipeline(state, asset)
+  const pushed = pipelineOf(state.product, state.workbench, asset)?.component.fields[PIPELINE_FIELDS.pushed]
+  return (
+    view?.settled === true &&
+    !view.problems.includes(RESTORE_OPEN) &&
+    (typeof pushed !== 'string' || view.active === pushed)
+  )
 }

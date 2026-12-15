@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ComponentTypeDefinition, FieldValue, Id, ProblemSeverity } from '@thrashplay/wishem-core'
 import { Button, Callout, Checkbox, Field, Select, ZeroState, type SelectOption } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
@@ -15,6 +15,7 @@ import {
   type ReferenceState,
 } from './FieldRow.js'
 import { PixelView } from './PixelView.js'
+import { markClass, scrollToMark } from './reveal-mark.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
@@ -140,6 +141,10 @@ export interface EntityInspectorProps {
    * Keeps a live value in the saved model. With no value, the button `Keep live value` is disabled.
    */
   onKeepLive?: (component: Id, field: Id, value: FieldValue | undefined) => Promise<ChangeOutcome>
+  /**
+   * The target of a go-to: a component, or a field of it. At each new `n`, it scrolls into view. With `n` 0, it does not scroll (the style guide). It shows an outline in the role of the severity.
+   */
+  mark?: { component: Id; field?: Id; severity: ProblemSeverity; n: number }
 }
 
 /**
@@ -334,8 +339,15 @@ export const EntityInspector = ({
   live,
   run,
   onKeepLive,
+  mark,
 }: EntityInspectorProps) => {
   const scope = useId()
+  const root = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (mark !== undefined && mark.n > 0) {
+      scrollToMark(root.current?.querySelector('[data-problem-mark]'))
+    }
+  }, [mark?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!entity) {
     return (
       <div className='h-32'>
@@ -344,7 +356,7 @@ export const EntityInspector = ({
     )
   }
   return (
-    <section aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
+    <section ref={root} aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
       <div className='grid gap-0.5 px-4 py-3'>
         <div className='flex flex-wrap items-center justify-between gap-x-2'>
           <h2 className='min-w-0 text-ui font-semibold break-words text-fg'>{entity.name}</h2>
@@ -379,7 +391,12 @@ export const EntityInspector = ({
         initial={initialFlag}
       />
       {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
-        <fieldset key={id} className='relative min-w-0 pb-2'>
+        <fieldset
+          key={id}
+          data-component={id}
+          {...(mark?.component === id && mark.field === undefined && { 'data-problem-mark': '' })}
+          className={`relative min-w-0 pb-2${mark?.component === id && mark.field === undefined ? ` ${markClass(mark.severity)}` : ''}`}
+        >
           <legend className={`px-4 pe-28 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
             {onOpenType ?
               <span className='-mx-3 inline-block'>
@@ -442,24 +459,31 @@ export const EntityInspector = ({
           {definition.fields.map((field) => {
             const liveValues = live?.[id]
             const row = liveRow(values, liveValues, field.id)
+            const marked = mark?.component === id && mark.field === field.id
             return (
-              <FieldRow
+              <div
                 key={field.id}
-                field={field}
-                value={row.value}
-                saved={row.saved}
-                live={liveValues !== undefined}
-                onKeepLive={onKeepLive && (() => onKeepLive(id, field.id, row.value))}
-                options={options}
-                groups={targetFields?.[field.id]?.groups}
-                reference={targetFields?.[field.id]?.reference}
-                assets={targetFields?.[field.id]?.assets}
-                items={targetFields?.[field.id]?.items}
-                bytesUrl={bytesUrl}
-                onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
-                onListChange={onChange && ((change) => onChange(id, field.id, change))}
-                onClear={onClear && (() => onClear(id, field.id))}
-              />
+                data-field={`${id}:${field.id}`}
+                {...(marked && { 'data-problem-mark': '' })}
+                className={marked ? markClass(mark.severity) : undefined}
+              >
+                <FieldRow
+                  field={field}
+                  value={row.value}
+                  saved={row.saved}
+                  live={liveValues !== undefined}
+                  onKeepLive={onKeepLive && (() => onKeepLive(id, field.id, row.value))}
+                  options={options}
+                  groups={targetFields?.[field.id]?.groups}
+                  reference={targetFields?.[field.id]?.reference}
+                  assets={targetFields?.[field.id]?.assets}
+                  items={targetFields?.[field.id]?.items}
+                  bytesUrl={bytesUrl}
+                  onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
+                  onListChange={onChange && ((change) => onChange(id, field.id, change))}
+                  onClear={onClear && (() => onClear(id, field.id))}
+                />
+              </div>
             )
           })}
         </fieldset>

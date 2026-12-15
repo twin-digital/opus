@@ -1,5 +1,19 @@
 export { builtInDefinitions, imageType } from './definitions.js'
-export { ASSET_TYPE, FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE, RECONCILER_SOURCE } from './ids.js'
+export {
+  ALPHA_CHECK_TYPE,
+  ASSET_TYPE,
+  BODY_CHECK_TYPE,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  MARGIN_CHECK_TYPE,
+  PAIR_CHECK_TYPE,
+  PALETTE_CHECK_TYPE,
+  PIPELINE_TYPE,
+  RECONCILER_SOURCE,
+  SERIES_CHECK_TYPE,
+  SET_PALETTE_CHECK_TYPE,
+  SIZE_CHECK_TYPE,
+} from './ids.js'
 export { stageTypesOf } from './stage-types.js'
 export type { StageType } from './stage-types.js'
 export { componentMark } from './mark.js'
@@ -13,7 +27,7 @@ export { runPlan } from './run-plan.js'
 export type { Input, InputOutcome, PipelineHost, Plan } from './run-plan.js'
 export { attachPipelines } from './reconciler.js'
 export type { AttachPipelinesOptions, HubReader, InputPort } from './reconciler.js'
-export { snapshotOf } from './snapshot.js'
+export { recordable, snapshotOf } from './snapshot.js'
 export type { PipelineSnapshot, StageSnapshot } from './snapshot.js'
 export { garbagePlan } from './garbage.js'
 export type { GarbagePlan } from './garbage.js'
