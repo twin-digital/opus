@@ -331,7 +331,7 @@ const SHOT_VIEWS: [string, string][] = [
   ],
 ]
 
-for (const [name, source] of SHOT_VIEWS) {
+for (const [index, [name, source]] of SHOT_VIEWS.entries()) {
   test(`the workbench around the picture does not change with ${name}: screenshot`, async ({ page }) => {
     const tick = run(page).getByText(/^Tick \d+$/)
     const seconds = run(page).getByText(/^[\d.]+ s$/)
@@ -345,7 +345,7 @@ for (const [name, source] of SHOT_VIEWS) {
       await page.evaluate(async () => document.fonts.ready)
       // The pointer would show a hover state.
       await page.mouse.move(0, 0)
-      await expect(page).toHaveScreenshot('stage-styles-workbench.png', {
+      await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
         // The free room of the stage: the frame height follows the picture.
         mask: [stage(page).locator('xpath=..'), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
         ...WITHIN,
