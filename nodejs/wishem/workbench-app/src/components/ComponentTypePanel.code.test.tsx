@@ -52,6 +52,8 @@ const editOf = (extra: Partial<CodeEditProps> = {}): CodeEditProps => ({
   onSave: noop,
   onKeep: noop,
   onLoad: noop,
+  onLeave: noop,
+  onStay: noop,
   ...extra,
 })
 
@@ -238,5 +240,55 @@ describe('ComponentTypePanel tab Code with an editor', () => {
     draw(editOf(), { markedLine: { line: 2, severity: 'error', message: 'Bad.', scroll: false } })
     const marked = view.container.querySelector('.cm-marked-line')
     expect(marked?.textContent).toContain('tick()')
+  })
+
+  describe('the leave check', () => {
+    const check = () => view.container.querySelector('[data-leave-check]')
+    const backButton = () => view.container.querySelector('[data-back]')
+
+    it('shows no check with no leaveCheck', () => {
+      draw(editOf())
+      expect(check()).toBeNull()
+    })
+
+    it('shows the check below Back with each path, and the focus on Cancel', () => {
+      draw(editOf())
+      draw(editOf({ leaveCheck: ['scripts/Count.ts', 'scripts/Other.ts'] }))
+      expect(check()?.textContent).toContain('Leave with text that is not saved?')
+      expect(check()?.textContent).toContain('scripts/Count.ts')
+      expect(check()?.textContent).toContain('scripts/Other.ts')
+      expect(
+        backButton()
+          ?.closest('div')
+          ?.compareDocumentPosition(check() as Node),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(document.activeElement).toBe(button('Cancel'))
+    })
+
+    it('shows the check in the tab Wish too', () => {
+      draw(editOf({ leaveCheck: ['scripts/Count.ts'] }), { tab: 'wish' })
+      expect(check()).not.toBeNull()
+    })
+
+    it('calls onLeave and onStay', () => {
+      const onLeave = vi.fn()
+      const onStay = vi.fn()
+      draw(editOf({ leaveCheck: ['scripts/Count.ts'], onLeave, onStay }))
+      act(() => {
+        button('Cancel')?.click()
+      })
+      expect(onStay).toHaveBeenCalledTimes(1)
+      act(() => {
+        button('Leave')?.click()
+      })
+      expect(onLeave).toHaveBeenCalledTimes(1)
+    })
+
+    it('moves the focus to Back when the check ends', () => {
+      draw(editOf({ leaveCheck: ['scripts/Count.ts'] }))
+      draw(editOf())
+      expect(check()).toBeNull()
+      expect(document.activeElement).toBe(backButton())
+    })
   })
 })

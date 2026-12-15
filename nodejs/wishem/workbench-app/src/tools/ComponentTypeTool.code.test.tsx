@@ -70,7 +70,8 @@ describe('ComponentTypeTool tab Code with an editor', () => {
         target='product'
         type={COLOR_TYPE}
         selection={[]}
-        onBack={() => undefined}
+        closeGuard={{}}
+        onClose={() => undefined}
         {...props}
       />,
     )
@@ -369,5 +370,117 @@ describe('ComponentTypeTool tab Code with an editor', () => {
     }
     draw({ reveal })
     expect(view.container.querySelector('.cm-marked-line')?.textContent).toContain('return 1')
+  })
+
+  describe('the check before a close', () => {
+    const back = 'Back to the product panel'
+    const guard = (): ComponentTypeToolProps['closeGuard'] => ({})
+    const check = () => view.container.querySelector('[data-leave-check]')
+
+    it('closes at once with no dirty draft', async () => {
+      const onClose = vi.fn()
+      draw({ onClose })
+      await press(back)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(check()).toBeNull()
+    })
+
+    it('shows the check with the path and moves the focus to Cancel', async () => {
+      const onClose = vi.fn()
+      draw({ onClose })
+      type('x')
+      await press(back)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(check()?.textContent).toContain('Leave with text that is not saved?')
+      expect(check()?.textContent).toContain('scripts/Count.ts')
+      expect(document.activeElement).toBe(button('Cancel'))
+    })
+
+    it('keeps the panel and the text at Cancel, and the focus goes back to the Back button', async () => {
+      const onClose = vi.fn()
+      draw({ onClose })
+      type('x')
+      await press(back)
+      await press('Cancel')
+      expect(onClose).not.toHaveBeenCalled()
+      expect(check()).toBeNull()
+      expect(doc()).toBe(`x${SCRIPT}`)
+      expect(document.activeElement).toBe(button(back))
+    })
+
+    it('closes at Leave', async () => {
+      const onClose = vi.fn()
+      draw({ onClose })
+      type('x')
+      await press(back)
+      await press('Leave')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('registers requestClose in closeGuard, which runs next at once for a clean draft', () => {
+      const closeGuard = guard()
+      draw({ closeGuard })
+      const next = vi.fn()
+      act(() => {
+        closeGuard.current?.(next)
+      })
+      expect(next).toHaveBeenCalledTimes(1)
+    })
+
+    it('holds next of closeGuard for a dirty draft until Leave, and drops it at Cancel', async () => {
+      const closeGuard = guard()
+      draw({ closeGuard })
+      type('x')
+      const next = vi.fn()
+      act(() => {
+        closeGuard.current?.(next)
+      })
+      expect(next).not.toHaveBeenCalled()
+      expect(check()).not.toBeNull()
+      await press('Cancel')
+      expect(next).not.toHaveBeenCalled()
+      act(() => {
+        closeGuard.current?.(next)
+      })
+      await press('Leave')
+      expect(next).toHaveBeenCalledTimes(1)
+    })
+
+    it('clears closeGuard when the panel unmounts', () => {
+      const closeGuard = guard()
+      draw({ closeGuard })
+      expect(closeGuard.current).toBeTypeOf('function')
+      act(() => {
+        view.draw(<div />)
+      })
+      expect(closeGuard.current).toBeUndefined()
+    })
+
+    it('adds a beforeunload listener for a dirty draft that calls preventDefault, and removes it for a clean one', () => {
+      draw()
+      const event = () => {
+        const made = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(made)
+        return made.defaultPrevented
+      }
+      expect(event()).toBe(false)
+      type('x')
+      expect(event()).toBe(true)
+      act(() => {
+        editor().dispatch({ changes: { from: 0, to: 1, insert: '' } })
+      })
+      expect(event()).toBe(false)
+    })
+
+    it('removes the beforeunload listener when the panel unmounts', () => {
+      draw()
+      type('x')
+      act(() => {
+        view.draw(<div />)
+      })
+      const made = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(made)
+      expect(made.defaultPrevented).toBe(false)
+    })
   })
 })

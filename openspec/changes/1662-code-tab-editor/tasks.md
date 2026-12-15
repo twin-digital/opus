@@ -56,9 +56,9 @@ Read: design.md D8, "Interfaces", "UI"; spec `wishem/workbench/code-editor` "The
 Files: `workbench-app/src/tools/ComponentTypeTool.tsx` and its test (`onClose`, `closeGuard`, `requestClose`, `beforeunload`), `workbench-app/src/components/ComponentTypePanel.tsx` and its test (the leave check), `workbench-app/src/Page.tsx` and `Page.test.tsx` (each close of the panel through `closeGuard`), `workbench-app/src/style-guide/sections/components/CodeEditorSpecimens.tsx` ("Code editor, leave check"), `workbench-app/tests/__screenshots__/`, `.changeset/1662-05-workbench-app-leave-check.md`
 Interfaces: consumes the drafts of Task 4
 
-- [ ] 5.1 Write the tests first and show the failing run: `Back to the product panel` with no dirty draft closes at once; with a dirty draft it shows the check with the path, and the focus is on `Cancel`; `Cancel` keeps the panel and the text, and the focus goes back to `Back to the product panel`; `Leave` closes, and the focus rules of `Page` after a close still hold; a close from `Page` (the go-to of #1640) goes through the check; a dirty draft adds a `beforeunload` listener that calls `preventDefault`, and a clean one removes it.
+- [x] 5.1 Write the tests first and show the failing run: `Back to the product panel` with no dirty draft closes at once; with a dirty draft it shows the check with the path, and the focus is on `Cancel`; `Cancel` keeps the panel and the text, and the focus goes back to `Back to the product panel`; `Leave` closes, and the focus rules of `Page` after a close still hold; a close from `Page` (the go-to of #1640) goes through the check; a dirty draft adds a `beforeunload` listener that calls `preventDefault`, and a clean one removes it.
 - [ ] 5.2 Write the code. Add the specimen in light and dark. Run `test:ui --project=style-guide --grep "type-panel"` with `heavy.mjs`. Take the baselines from CI and look at each image.
-- [ ] 5.3 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+- [x] 5.3 Add the changeset (patch of `@thrashplay/wishem-workbench-app`). Run typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 6: The editor in the browser and the guides
 

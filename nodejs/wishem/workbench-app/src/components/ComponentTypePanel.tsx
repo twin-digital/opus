@@ -89,6 +89,12 @@ export interface CodeEditProps {
   onSave: () => void
   onKeep: () => void
   onLoad: () => void
+  /**
+   * The paths that the check before a close names. With a value, the panel shows the check.
+   */
+  leaveCheck?: readonly string[]
+  onLeave: () => void
+  onStay: () => void
 }
 
 export interface ComponentTypePanelProps extends TypeEditProps {
@@ -469,16 +475,54 @@ const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) =>
   )
 }
 
-const BackButton = ({ onBack }: { onBack: () => void }) => (
-  <div>
-    <Button variant='quiet' onClick={onBack}>
-      <span aria-hidden='true' className='mr-1'>
-        ‹
-      </span>
-      Back to the product panel
-    </Button>
-  </div>
-)
+const BackButton = ({ onBack, codeEdit }: { onBack: () => void; codeEdit: CodeEditProps | undefined }) => {
+  const root = useRef<HTMLDivElement>(null)
+  const checking = codeEdit?.leaveCheck !== undefined
+  const wasChecking = useRef(false)
+
+  // The check takes the focus when it shows. At its end, the focus goes back to `Back`.
+  useLayoutEffect(() => {
+    if (checking && !wasChecking.current) {
+      root.current?.querySelector<HTMLElement>('[data-leave-stay]')?.focus()
+    } else if (!checking && wasChecking.current) {
+      root.current?.querySelector<HTMLElement>('[data-back]')?.focus()
+    }
+    wasChecking.current = checking
+  }, [checking])
+
+  return (
+    <div ref={root} className='grid gap-2'>
+      <div>
+        <Button variant='quiet' data-back='' onClick={onBack}>
+          <span aria-hidden='true' className='mr-1'>
+            ‹
+          </span>
+          Back to the product panel
+        </Button>
+      </div>
+      {codeEdit?.leaveCheck !== undefined && (
+        <div data-leave-check=''>
+          <Callout variant='warning' title='Leave with text that is not saved?'>
+            <div className='mt-1 grid gap-2'>
+              <p className='text-small break-words'>
+                {codeEdit.leaveCheck.join(', ')} {codeEdit.leaveCheck.length === 1 ? 'has' : 'have'} text that is not
+                saved.
+              </p>
+              <div className='flex flex-wrap justify-end gap-2'>
+                <Button variant='danger' onClick={codeEdit.onLeave}>
+                  Leave
+                </Button>
+                <Button data-leave-stay='' onClick={codeEdit.onStay}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </Callout>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
  * The panel of a component type: its fields, script, views, and entities, and the tabs for its stored wish and its
@@ -549,7 +593,7 @@ export const ComponentTypePanel = ({
   if (gone) {
     return (
       <section aria-label={`Component type ${label}`} className={sectionClass}>
-        <BackButton onBack={onBack} />
+        <BackButton onBack={onBack} codeEdit={codeEdit} />
         <ZeroState label='Component type' message={`This component type is not in the ${target}.`} />
       </section>
     )
@@ -557,7 +601,7 @@ export const ComponentTypePanel = ({
 
   return (
     <section aria-label={`Component type ${label}`} className={sectionClass}>
-      <BackButton onBack={onBack} />
+      <BackButton onBack={onBack} codeEdit={codeEdit} />
       <TypeHeader
         label={label}
         codePath={info.codePath}

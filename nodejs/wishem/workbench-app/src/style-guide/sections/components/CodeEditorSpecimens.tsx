@@ -37,6 +37,8 @@ const editOf = (extra: Partial<CodeEditProps> = {}): CodeEditProps => ({
   onSave: noop,
   onKeep: noop,
   onLoad: noop,
+  onLeave: noop,
+  onStay: noop,
   ...extra,
 })
 
@@ -115,6 +117,18 @@ export const CodeEditorSpecimens = () => (
           draft: draftOf({ state: createEditorState(PATH, EDITED) }),
           dirty: [PATH],
           outside: PATH,
+        })}
+      />
+    </Specimen>
+    <Specimen label='Code editor, leave check'>
+      <Panel
+        tab='code'
+        files={FILES}
+        file={PATH}
+        codeEdit={editOf({
+          draft: draftOf({ state: createEditorState(PATH, EDITED) }),
+          dirty: [PATH],
+          leaveCheck: [PATH],
         })}
       />
     </Specimen>

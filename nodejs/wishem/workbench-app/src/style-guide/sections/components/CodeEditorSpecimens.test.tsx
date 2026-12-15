@@ -42,5 +42,11 @@ describe('the specimens of the code editor', () => {
     expect(Array.from(outside.querySelectorAll('button')).map((button) => button.textContent)).toEqual(
       expect.arrayContaining(['Keep my text', 'Load the file', 'Save']),
     )
+    const leave = specimen('Code editor, leave check')
+    expect(leave.textContent).toContain('Leave with text that is not saved?')
+    expect(leave.textContent).toContain('scripts/Count.ts')
+    expect(Array.from(leave.querySelectorAll('button')).map((button) => button.textContent)).toEqual(
+      expect.arrayContaining(['Leave', 'Cancel']),
+    )
   })
 })

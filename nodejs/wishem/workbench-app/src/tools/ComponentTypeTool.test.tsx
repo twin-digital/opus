@@ -82,7 +82,8 @@ describe('ComponentTypeTool', () => {
         target='product'
         type={COLOR_TYPE}
         selection={SELECTION}
-        onBack={() => undefined}
+        closeGuard={{}}
+        onClose={() => undefined}
         {...props}
       />,
     )
@@ -295,15 +296,15 @@ describe('ComponentTypeTool', () => {
     expect(text()).toContain('This component type is not in the product.')
   })
 
-  it('calls onBack from the back button', () => {
-    const onBack = vi.fn()
+  it('calls onClose from the back button', () => {
+    const onClose = vi.fn()
     set(parts())
-    draw({ onBack })
+    draw({ onClose })
     const back = button('Back to the product panel')
     if (back) {
       pressElement(back)
     }
-    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -336,7 +337,8 @@ describe('ComponentTypeTool tab Code', () => {
         target='product'
         type={COLOR_TYPE}
         selection={SELECTION}
-        onBack={() => undefined}
+        closeGuard={{}}
+        onClose={() => undefined}
         {...props}
       />,
     )
@@ -492,7 +494,8 @@ describe('ComponentTypeTool secrets', () => {
         target='product'
         type={COLOR_TYPE}
         selection={SELECTION}
-        onBack={() => undefined}
+        closeGuard={{}}
+        onClose={() => undefined}
       />,
     )
   }

@@ -57,7 +57,15 @@ export interface ComponentTypeToolProps {
    * The last go-to of the page from a row of the Problems panel.
    */
   reveal?: Reveal
-  onBack: () => void
+  /**
+   * Closes the panel.
+   */
+  onClose: () => void
+  /**
+   * The panel registers `requestClose` here. A close from outside runs `current(next)`: `next` runs at once with no text
+   * that is not saved, else after `Leave` of the check.
+   */
+  closeGuard: { current?: (next: () => void) => void }
 }
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
@@ -86,7 +94,8 @@ export const ComponentTypeTool = ({
   selection,
   problems,
   reveal,
-  onBack,
+  onClose,
+  closeGuard,
 }: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
@@ -133,6 +142,8 @@ export const ComponentTypeTool = ({
   }
   const [outside, setOutside] = useState<string>()
   const [saving, setSaving] = useState(false)
+  const [leaving, setLeaving] = useState<readonly string[]>()
+  const pendingClose = useRef<() => void>(undefined)
   const savingPath = useRef<string>(undefined)
 
   const info = scriptStatus({ part: code, componentType: type, fault })
@@ -234,11 +245,48 @@ export const ComponentTypeTool = ({
     }
     setDraft(path, keep ? { ...draft, base: text } : { base: text, state: createEditorState(path, text) })
   }
+  const dirtyPaths = Array.from(drafts.current)
+    .filter(([, draft]) => isDirty(draft))
+    .map(([path]) => path)
+  const requestClose = (next: () => void) => {
+    if (dirtyPaths.length === 0) {
+      next()
+      return
+    }
+    pendingClose.current = next
+    setLeaving(dirtyPaths)
+  }
+  const requestRef = useRef(requestClose)
+  requestRef.current = requestClose
+  const hasDirty = dirtyPaths.length > 0
+
+  // Page closes the panel through this ref.
+  useEffect(() => {
+    closeGuard.current = (next) => {
+      requestRef.current(next)
+    }
+    return () => {
+      closeGuard.current = undefined
+    }
+  }, [closeGuard])
+
+  // A reload or a close of the page asks while a file has text that is not saved.
+  useEffect(() => {
+    if (!hasDirty) {
+      return
+    }
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => {
+      window.removeEventListener('beforeunload', ask)
+    }
+  }, [hasDirty])
+
   const codeEdit: CodeEditProps = {
     ...(shownDraft !== undefined && { draft: shownDraft }),
-    dirty: Array.from(drafts.current)
-      .filter(([, draft]) => isDirty(draft))
-      .map(([path]) => path),
+    dirty: dirtyPaths,
     saving,
     ...(shownDraft?.note !== undefined && { status: shownDraft.note }),
     ...(outside !== undefined && { outside }),
@@ -259,6 +307,17 @@ export const ComponentTypeTool = ({
       if (outside !== undefined) {
         takeText(outside, false)
       }
+    },
+    ...(leaving !== undefined && { leaveCheck: leaving }),
+    onLeave: () => {
+      const next = pendingClose.current
+      pendingClose.current = undefined
+      setLeaving(undefined)
+      next?.()
+    },
+    onStay: () => {
+      pendingClose.current = undefined
+      setLeaving(undefined)
     },
   }
 
@@ -345,7 +404,7 @@ export const ComponentTypeTool = ({
         remove: async () => {
           const outcome = await sendEdit(inputs.removeComponentType({ componentType: type }))
           if (outcome.ok) {
-            onBack()
+            onClose()
           }
           return outcome
         },
@@ -405,7 +464,9 @@ export const ComponentTypeTool = ({
           void send(text)
         }}
         onStop={stop}
-        onBack={onBack}
+        onBack={() => {
+          requestClose(onClose)
+        }}
       />
     </div>
   )
