@@ -222,7 +222,7 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(response.status).toBe(200)
       expect(response.headers.get('content-type')).toContain('application/json')
       const json = (await response.json()) as { usage: unknown; image: { type: string; base64: string } }
-      expect(json.usage).toEqual({ type: 'usd', usd: 0 })
+      expect(json.usage).toEqual({ type: 'usd', usd: 0.08 })
       expect(json.image.type).toBe('base64')
       const prefix = 'data:image/png;base64,'
       expect(json.image.base64.startsWith(prefix)).toBe(true)
@@ -591,7 +591,7 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
     ((await response.json()) as { background_job_id: string }).background_job_id
 
   const DATA_IMAGE = { type: 'base64', base64: `data:image/png;base64,${PNG_BASE64}` }
-  const USAGE = { type: 'usd', usd: 0 }
+  const USAGE = { type: 'usd', usd: 0.08 }
 
   describe('the endpoints of the generate stage', () => {
     const reference = {

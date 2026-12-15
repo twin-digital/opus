@@ -53,7 +53,7 @@ For each request the service reads the body (at most 1 MiB is kept), logs it, an
 6. The job of a job path does not exist: 404 `{"detail":"Not Found"}`.
 7. The mode `fail-at` names this request: 500 `{}`.
 8. A `failNext` item is waiting: its status and body.
-9. Else the answer of the job or of the image request. With no mode, an image request gets 200 `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`.
+9. Else the answer of the job or of the image request. With no mode, an image request gets 200 `{"usage":{"type":"usd","usd":0.08},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`.
 
 A valid body is a JSON object with `description` (a string with at least one character) and `image_size` (`width` and `height`: integers from 16 to 768, multiples of 4, an area of at most 512 by 512, and `width` equal to `height` when a side is below 32). The optional keys are `no_background` (boolean; `true` needs an area of at most 65536) and `seed` (integer or `null`). Each other key gives 422.
 
@@ -80,7 +80,7 @@ The bin prints `fake-image-service: listening at <URL>`, appends one JSON line (
 $ WISHEM_FAKE_IMAGE_KEY=fake-key-5f2c node nodejs/wishem/fake-image-service/bin/wishem-fake-image-service.js --log /tmp/fake.log
 fake-image-service: listening at http://127.0.0.1:39215
 $ curl -s -X POST http://127.0.0.1:39215/v2/create-image-pixen -H 'Authorization: Bearer fake-key-5f2c' -H 'content-type: application/json' -d '{"description":"a green slime","image_size":{"width":64,"height":64},"no_background":true}'
-{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAg..."}}
+{"usage":{"type":"usd","usd":0.08},"image":{"type":"base64","base64":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAg..."}}
 $ curl -s -X POST http://127.0.0.1:39215/v2/create-image-pixen -H 'content-type: application/json' -d '{"description":"a green slime","image_size":{"width":64,"height":64}}'
 {"detail":"Invalid API token"}
 ```

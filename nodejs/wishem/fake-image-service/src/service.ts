@@ -107,7 +107,7 @@ interface Held {
 }
 
 const imageBody = (base64: string, plain: boolean) => ({
-  usage: { type: 'usd', usd: 0 },
+  usage: { type: 'usd', usd: 0.08 },
   image:
     plain ? { type: 'base64', base64, format: 'png' } : { type: 'base64', base64: `data:image/png;base64,${base64}` },
 })

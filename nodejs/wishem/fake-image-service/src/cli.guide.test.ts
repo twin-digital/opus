@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNGS } from './fake-png.js'
 import { createHash } from 'node:crypto'
@@ -20,6 +21,7 @@ const TEST_TIMEOUT = 40_000
 const START_MS = 6000
 const REQUEST_MS = 3000
 const EXIT_MS = 3000
+const HELD_MS = 6000
 
 interface Run {
   readonly child: ChildProcess
@@ -294,16 +296,20 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
     const logFile = path.join(root, 'hold.log')
     const process_ = run(['--hold', '--log', logFile], { WISHEM_FAKE_IMAGE_KEY: KEY })
     const url = await listening(process_)
-    // An answer takes some milliseconds, so none in 1 s shows that the request waits.
-    await expect(
-      fetch(`${url}/v2/create-image-pixen`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
-        body: JSON.stringify(valid),
-        signal: AbortSignal.timeout(1000),
-      }),
-    ).rejects.toThrow('timeout')
+    const outcome = fetch(`${url}/v2/create-image-pixen`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+      body: JSON.stringify(valid),
+      signal: AbortSignal.timeout(HELD_MS),
+    }).then(
+      () => 'answered',
+      (error: unknown) => (error as Error).message,
+    )
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: an answer takes some milliseconds, and none shows that the request waits
+    expect(await Promise.race([outcome, delay(1000, 'waits')])).toBe('waits')
     await stop(process_)
+    // The service ends the request, not the time limit of the client.
+    expect(await within(outcome, REQUEST_MS, 'the end of the request')).toBe('fetch failed')
     const lines = (await readFile(logFile, 'utf8')).split('\n').filter(Boolean)
     expect(lines.map((line) => (JSON.parse(line) as { status: unknown }).status)).toEqual(['aborted'])
   })
