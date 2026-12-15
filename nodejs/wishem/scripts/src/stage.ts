@@ -306,9 +306,10 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
       const passed = [...new Set(made)].filter((image) => !dropped.has(image))
       for (const image of passed) {
         const item = runs.get(image) as ImageItem
-        const { dropped: reason, ...notes } = item.notes
+        const { dropped: _reason, ...notes } = item.notes
+        const wasDropped = 'dropped' in item.notes
         // A held item that a run dropped gets the notes of make.
-        runs.set(image, { ...item, notes: reason === undefined ? notes : { ...notes, ...given.get(image) } })
+        runs.set(image, { ...item, notes: wasDropped ? { ...notes, ...given.get(image) } : notes })
       }
       const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
       const kept = new Set(old.map((item) => item.image))
