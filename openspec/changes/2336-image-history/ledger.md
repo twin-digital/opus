@@ -11,5 +11,6 @@ Plan check against main: fits (readPipeline of 2332 exists; no `ensure` in host-
 | T5   | done (review, fix, re-review)            | see git log (T5 commit, T5-I1 fix) |
 | T6   | done (review, fix, re-review 0 findings) | 65e843c2e, 1d5c8e010               |
 | T7   | done (review 0 findings)                 | bc70db3a0                          |
+| Gate fix | done (the stage helpers of image-tab and generate ignore the item Earlier states; step 9 of image-tab covers it) | this commit |
 
 Next: tasks done; the lead agent runs the break-test, the gate, and the final review. Open: workbench-app not fully run (start.test needs product-build dist); T3-M2.
