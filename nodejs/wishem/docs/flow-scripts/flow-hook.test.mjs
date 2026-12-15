@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -232,7 +233,7 @@ test('on a crash it permits the call and writes one line to hook-errors.log', ()
   const cases = [
     'not JSON',
     JSON.stringify({ tool_name: 'Agent' }),
-    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'implementer', prompt: 7 } }),
+    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'task-review', prompt: 7 } }),
   ]
   for (const input of cases) {
     const result = run(dir, 'flow-hook.mjs', [], input)
@@ -333,9 +334,25 @@ test('G1: the switch gates.G1 turns it off, and the file hook-off turns off each
 })
 
 const FIXER = { subagent_type: 'fixer', description: '#9 T3 fixer', prompt: 'Fix T3-I1 and T3-M2.' }
-const rulings = (dir, name, text) => {
+const MTIME = Date.now() - 60_000
+const workEvent = (dir, fields, ms) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  const t = new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z')
+  appendFileSync(
+    join(dir, 'work', `events-${t.slice(0, 10)}.jsonl`),
+    `${JSON.stringify({ t, by: 'test', ...fields })}\n`,
+  )
+}
+/** Writes a rulings file with mtime MTIME. `ruling` gives the ruling agent events: the offsets (ms) of its dispatch and return, or `null`. */
+const rulings = (dir, name, text, ruling = { dispatch: -10_000, back: 10_000 }, issue = 9) => {
   mkdirSync(join(dir, 'reports/9'), { recursive: true })
-  writeFileSync(join(dir, 'reports/9', name), text)
+  const file = join(dir, 'reports/9', name)
+  writeFileSync(file, text)
+  utimesSync(file, MTIME / 1000, MTIME / 1000)
+  if (ruling === null) return
+  const agent = `ruling-${name}`
+  workEvent(dir, { ev: 'dispatched', agent, issue, role: 'ruling' }, MTIME + ruling.dispatch)
+  workEvent(dir, { ev: 'returned', agent }, MTIME + ruling.back)
 }
 
 test('G2: a fixer dispatch that names a Critical or Important finding needs the id of a ruling report', () => {
@@ -367,6 +384,49 @@ test('G2: a fixer dispatch that names a Critical or Important finding needs the 
   const old = hook(dir, { ...FIXER, prompt: 'Fix T3-I1.\nNo-ruling: the review gives the correction\n' })
   assert.equal(old.decision, 'deny')
   assert.ok(!existsSync(join(dir, 'control/ruling-skips.csv')))
+})
+test('G2 needs a ruling agent of the change that wrote the file before it returned (work events)', () => {
+  const REASON = /gate G2: 9-t3-rulings\.txt was not written by a ruling agent of #9 before it returned \(work events\)/
+  const brief = { ...FIXER, prompt: 'Fix T3-I1.\nRuling-report: 9-t3-rulings.txt\n' }
+  const text = 'Ruling R1: fix it\n'
+  // A file with no ruling dispatch.
+  const none = state()
+  rulings(none, '9-t3-rulings.txt', text, null)
+  workEvent(none, { ev: 'dispatched', agent: 'x', issue: 9, role: 'fixer' }, MTIME - 5000)
+  assert.match(hook(none, brief).reason, REASON)
+  // A file that a copy wrote after the return.
+  const copy = state()
+  rulings(copy, '9-t3-rulings.txt', text, { dispatch: -60_000, back: -10_000 })
+  assert.match(hook(copy, brief).reason, REASON)
+  // A ruling dispatch of another change.
+  const other = state()
+  rulings(other, '9-t3-rulings.txt', text, { dispatch: -10_000, back: 10_000 }, 10)
+  assert.match(hook(other, brief).reason, REASON)
+  // A dispatch after the file.
+  const late = state()
+  rulings(late, '9-t3-rulings.txt', text, { dispatch: 5000, back: 10_000 })
+  assert.match(hook(late, brief).reason, REASON)
+  // No file of work events.
+  const blind = state()
+  rulings(blind, '9-t3-rulings.txt', text, null)
+  assert.match(hook(blind, brief).reason, /gate G2 cannot decide: no file of work events can be read/)
+  // A file between the dispatch and the return.
+  const good = state()
+  rulings(good, '9-t3-rulings.txt', text)
+  assert.equal(hook(good, brief).decision, 'allow')
+})
+test('G2 gates the roles implementer and plan-fix, and not a brief with no finding', () => {
+  const dir = state()
+  const implementer = { subagent_type: 'implementer', description: '#9 T3 implementer', prompt: 'Fix T3-I1.' }
+  assert.match(hook(dir, implementer).reason, /gate G2: the brief names T3-I1, and gives no ruling report/)
+  assert.equal(hook(dir, { ...implementer, prompt: 'Build the task T3.' }).decision, 'allow')
+  const planFix = { model: 'opus', description: '#9 plan-fix', prompt: 'Role: plan-fix\nFix I-2 of the plan review.' }
+  const refused = hook(dir, planFix)
+  assert.equal(refused.decision, 'deny')
+  assert.match(refused.reason, /gate G2: the brief names I-2, and gives no ruling report/)
+  rulings(dir, '9-plan-rulings.txt', 'Ruling R1: fix it\n')
+  const named = hook(dir, { ...planFix, prompt: `${planFix.prompt}\nRuling-report: 9-plan-rulings.txt\n` })
+  assert.equal(named.decision, 'allow')
 })
 test('G2: each form of a Critical or Important finding counts, and a Minor finding does not', () => {
   const dir = state()
