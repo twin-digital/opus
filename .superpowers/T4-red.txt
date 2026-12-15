@@ -1,0 +1,354 @@
+
+ RUN  v4.1.11 /workspace/opus/.claude/worktrees/1640-apply/nodejs/wishem/workbench-app
+
+ ❯ src/components/AssetList.test.tsx (69 tests | 2 failed) 538ms
+       × shows all assets, then scrolls to the asset and marks it 15ms
+       × moves the mark at the next reveal, and keeps all assets 10ms
+ ❯ src/components/EntityInspector.test.tsx (99 tests | 4 failed) 1506ms
+       × has data-component on each component and data-field on each field row 16ms
+       × marks the field row of a mark and scrolls to it 9ms
+       × moves the mark to the field of the next mark 14ms
+       × marks the component when the mark has no field, in the role of the severity 8ms
+ ❯ src/components/EntityList.test.tsx (37 tests | 1 failed) 211ms
+       × shows the badge Error or Warning before Script error, and puts the text in the name 8ms
+ ❯ src/tools/ProductTool.test.tsx (114 tests | 8 failed) 4521ms
+       × sets the select Model to Game, selects the entity, and marks and scrolls to the field row 46ms
+       × moves the mark at a second reveal of another field 18ms
+       × marks the component of a reveal with no field 7ms
+       × removes the mark when another entity is selected 8ms
+       × shows all assets for a reveal of an asset beyond the limit, and marks it 14ms
+         × shows the badge of the highest severity before Script error, and holds its text in the name 8ms
+         × shows the badge Warning for a warning only 7ms
+         × shows no badge for a message, and no badge when the rows leave 8ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 15 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/AssetList.test.tsx > AssetList > a revealed asset > shows all assets, then scrolls to the asset and marks it
+AssertionError: expected [ …(8) ] to have a length of 10 but got 8
+
+- Expected
++ Received
+
+- 10
++ 8
+
+ ❯ src/components/AssetList.test.tsx:683:25
+    681|     it('shows all assets, then scrolls to the asset and marks it', () …
+    682|       draw({ items: many, revealed: { asset: 'a_0', n: 1, severity: 'e…
+    683|       expect(options()).toHaveLength(10)
+       |                         ^
+    684|       expect(marked()).toEqual(['a_0'])
+    685|       expect(scrolled.map((node) => node.getAttribute('data-asset'))).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/15]⎯
+
+ FAIL  src/components/AssetList.test.tsx > AssetList > a revealed asset > moves the mark at the next reveal, and keeps all assets
+AssertionError: expected [] to deeply equal [ 'a_9' ]
+
+- Expected
++ Received
+
+- [
+-   "a_9",
+- ]
++ []
+
+ ❯ src/components/AssetList.test.tsx:692:24
+    690|       draw({ items: many, revealed: { asset: 'a_0', n: 1, severity: 'e…
+    691|       draw({ items: many, revealed: { asset: 'a_9', n: 2, severity: 'w…
+    692|       expect(marked()).toEqual(['a_9'])
+       |                        ^
+    693|       expect(options()).toHaveLength(10)
+    694|       expect(container.querySelector('[data-asset="a_9"]')?.className)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/15]⎯
+
+ FAIL  src/components/EntityInspector.test.tsx > EntityInspector > the places of a go-to > has data-component on each component and data-field on each field row
+AssertionError: expected [] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+- [
+-   "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
+-   "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+- ]
++ []
+
+ ❯ src/components/EntityInspector.test.tsx:1406:9
+    1404|       expect(
+    1405|         Array.from(container.querySelectorAll('[data-component]')).map…
+    1406|       ).toEqual([COLOR_COMPONENT, COUNTER_COMPONENT])
+       |         ^
+    1407|       expect(
+    1408|         Array.from(container.querySelectorAll('[data-field]')).map((no…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/15]⎯
+
+ FAIL  src/components/EntityInspector.test.tsx > EntityInspector > the places of a go-to > marks the field row of a mark and scrolls to it
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73:fld_ef085a2e-22ef-4409-bac4-9cd5648d0705",
+- ]
++ []
+
+ ❯ src/components/EntityInspector.test.tsx:1419:71
+    1417|     it('marks the field row of a mark and scrolls to it', () => {
+    1418|       draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD,…
+    1419|       expect(marked().map((node) => node.getAttribute('data-field'))).…
+       |                                                                       ^
+    1420|       expect(marked()[0]?.className).toContain('outline-2')
+    1421|       expect(marked()[0]?.className).toContain('outline-offset-2')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/15]⎯
+
+ FAIL  src/components/EntityInspector.test.tsx > EntityInspector > the places of a go-to > moves the mark to the field of the next mark
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94:fld_694d6cb2-97e8-444e-961e-aa76744837fb",
+- ]
++ []
+
+ ❯ src/components/EntityInspector.test.tsx:1429:71
+    1427|       draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD,…
+    1428|       draw({ mark: { component: COLOR_COMPONENT, field: COLOR_FIELD, s…
+    1429|       expect(marked().map((node) => node.getAttribute('data-field'))).…
+       |                                                                       ^
+    1430|       expect(marked()[0]?.className).toContain('outline-warning-text')
+    1431|       expect(scrolled.map((node) => node.getAttribute('data-field'))).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/15]⎯
+
+ FAIL  src/components/EntityInspector.test.tsx > EntityInspector > the places of a go-to > marks the component when the mark has no field, in the role of the severity
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+- ]
++ []
+
+ ❯ src/components/EntityInspector.test.tsx:1439:75
+    1437|     it('marks the component when the mark has no field, in the role of…
+    1438|       draw({ mark: { component: COUNTER_COMPONENT, severity: 'message'…
+    1439|       expect(marked().map((node) => node.getAttribute('data-component'…
+       |                                                                           ^
+    1440|       expect(marked()[0]?.className).toContain('outline-info-text')
+    1441|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/15]⎯
+
+ FAIL  src/components/EntityList.test.tsx > EntityList > the mark of a problem > shows the badge Error or Warning before Script error, and puts the text in the name
+AssertionError: expected [ 'Color, Counter', …(2) ] to deeply equal [ 'Color, Counter', 'Error', …(2) ]
+
+- Expected
++ Received
+
+  [
+    "Color, Counter",
+-   "Error",
+    "Script error",
+    "e_99969ed3",
+  ]
+
+ ❯ src/components/EntityList.test.tsx:421:68
+    419|     it('shows the badge Error or Warning before Script error, and puts…
+    420|       draw({ items: [{ ...items[0], problem: 'error', scriptError: tru…
+    421|       expect(leaves(buttons()[0]).map((span) => span.textContent)).toE…
+       |                                                                    ^
+    422|         'Color, Counter',
+    423|         'Error',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > sets the select Model to Game, selects the entity, and marks and scrolls to the field row
+AssertionError: expected 'Workbench (tools)' to be 'Game' // Object.is equality
+
+Expected: "Game"
+Received: "Workbench (tools)"
+
+ ❯ src/tools/ProductTool.test.tsx:2037:44
+    2035|       expect(textbox('Model').textContent).toBe('Workbench (tools)')
+    2036|       show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) …
+    2037|       expect(textbox('Model').textContent).toBe('Game')
+       |                                            ^
+    2038|       expect(container.querySelector('nav [aria-current="true"]')?.tex…
+    2039|       expect(names(marked())).toEqual([COUNT_KEY])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > moves the mark at a second reveal of another field
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "c_00000000-0000-4000-8000-000000000001:fld_694d6cb2-97e8-444e-961e-aa76744837fb",
+- ]
++ []
+
+ ❯ src/tools/ProductTool.test.tsx:2048:31
+    2046|       show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) …
+    2047|       show({ reveal: reveal(2, field(COLOR_COMPONENT, COLOR_FIELD), 'w…
+    2048|       expect(names(marked())).toEqual([COLOR_KEY])
+       |                               ^
+    2049|       expect(marked()[0]?.className).toContain('outline-warning-text')
+    2050|       expect(names(scrolled)).toEqual([COUNT_KEY, COLOR_KEY])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > marks the component of a reveal with no field
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "c_00000000-0000-4000-8000-000000000002",
+- ]
++ []
+
+ ❯ src/tools/ProductTool.test.tsx:2056:75
+    2054|       const show = mount()
+    2055|       show({ reveal: reveal(1, { kind: 'entity', entity: SAMPLE_ENTITY…
+    2056|       expect(marked().map((node) => node.getAttribute('data-component'…
+       |                                                                           ^
+    2057|     })
+    2058|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > removes the mark when another entity is selected
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/tools/ProductTool.test.tsx:2062:24
+    2060|       const show = mount()
+    2061|       show({ reveal: reveal(1, field(COUNTER_COMPONENT, COUNT_FIELD)) …
+    2062|       expect(marked()).toHaveLength(1)
+       |                        ^
+    2063|       select(1)
+    2064|       expect(container.querySelector('nav [aria-current="true"]')?.tex…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > shows all assets for a reveal of an asset beyond the limit, and marks it
+AssertionError: expected <li role="option" …(4)>…(2)</li>
+…(7) to have a length of 10 but got 8
+
+- Expected
++ Received
+
+- 10
++ 8
+
+ ❯ src/tools/ProductTool.test.tsx:2091:61
+    2089|       expect(container.querySelectorAll('[role="option"]')).toHaveLeng…
+    2090|       show({ reveal: reveal(1, { kind: 'asset', asset: assetId(0) }, '…
+    2091|       expect(container.querySelectorAll('[role="option"]')).toHaveLeng…
+       |                                                             ^
+    2092|       expect(names(marked())).toEqual([assetId(0)])
+    2093|       expect(names(scrolled)).toContain(assetId(0))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > the marks of the list > shows the badge of the highest severity before Script error, and holds its text in the name
+AssertionError: expected [ 'Script error', 'e_99969ed3' ] to deeply equal [ 'Error', 'Script error' ]
+
+- Expected
++ Received
+
+  [
+-   "Error",
+    "Script error",
++   "e_99969ed3",
+  ]
+
+ ❯ src/tools/ProductTool.test.tsx:2126:39
+    2124|           ),
+    2125|         })
+    2126|         expect(badges(0).slice(1, 3)).toEqual(['Error', 'Script error'…
+       |                                       ^
+    2127|         expect(items()[0]?.textContent).toContain('Error')
+    2128|         expect(badges(1)).not.toContain('Error')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > the marks of the list > shows the badge Warning for a warning only
+AssertionError: expected [ 'Color, Counter', 'e_99969ed3' ] to include 'Warning'
+ ❯ src/tools/ProductTool.test.tsx:2134:27
+    2132|         const show = mount()
+    2133|         show({ problems: [row({ severity: 'warning' })] })
+    2134|         expect(badges(0)).toContain('Warning')
+       |                           ^
+    2135|         expect(items()[0]?.textContent).toContain('Warning')
+    2136|       })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/15]⎯
+
+ FAIL  src/tools/ProductTool.test.tsx > ProductTool > a go-to of the page > the marks of the list > shows no badge for a message, and no badge when the rows leave
+AssertionError: expected [ 'Color, Counter', 'e_99969ed3' ] to include 'Error'
+ ❯ src/tools/ProductTool.test.tsx:2144:27
+    2142|         expect(badges(0)).not.toContain('Warning')
+    2143|         show({ problems: [row({})] })
+    2144|         expect(badges(0)).toContain('Error')
+       |                           ^
+    2145|         show({ problems: [] })
+    2146|         expect(badges(0)).not.toContain('Error')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/15]⎯
+
+
+ Test Files  4 failed (4)
+      Tests  15 failed | 304 passed (319)
+   Start at  16:43:26
+   Duration  6.46s (transform 1.13s, setup 121ms, import 2.70s, tests 6.78s, environment 2.33s)
+
+
+T4-I3 red run (Page.test.tsx, before the fix):
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/Page.test.tsx > Page > a row of the Problems panel goes to its place > ends the reveal at a close of the type panel, and a new go-to gets a new n
+AssertionError: expected { n: 1, …(3) } to be undefined
+- Expected:
+undefined
++ Received:
+{
+  "message": "bad count",
+  "n": 1,
+  "place": {
+    "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+    "kind": "entity",
+  },
+  "severity": "error",
+}
+ ❯ src/Page.test.tsx:1136:28
+    1134|       press(typeButton())
+    1135|       press(back())
+    1136|       expect(lastReveal()).toBeUndefined()
+       |                            ^
+    1137|       goTo('bad count')
+    1138|       expect(lastReveal()?.n).toBeGreaterThan(n1)
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 114 passed (115)
+   Start at  16:54:28
+   Duration  13.35s (transform 6.33s, setup 21ms, import 7.33s, tests 4.73s, environment 771ms)
+undefined
+/workspace/opus/.claude/worktrees/1640-apply/nodejs/wishem/workbench-app:
+[ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL] Command failed with exit code 1: vitest run src/Page.test.tsx '--maxWorkers=3'

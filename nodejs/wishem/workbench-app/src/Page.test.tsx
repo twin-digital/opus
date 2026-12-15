@@ -1126,6 +1126,18 @@ describe('Page', () => {
       expect(document.activeElement).toBe(target)
     })
 
+    it('ends the reveal at a close of the type panel, and a new go-to gets a new n', async () => {
+      await setup()
+      goTo('bad count')
+      const n1 = lastReveal()?.n ?? 0
+      selectFirst()
+      press(typeButton())
+      press(back())
+      expect(lastReveal()).toBeUndefined()
+      goTo('bad count')
+      expect(lastReveal()?.n).toBeGreaterThan(n1)
+    })
+
     it('opens the type panel for a type place, and a close puts the focus on the entity list', async () => {
       await setup()
       goTo('bad type')

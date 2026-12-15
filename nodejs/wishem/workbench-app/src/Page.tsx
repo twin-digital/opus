@@ -630,6 +630,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     useMemo(() => [viewRows], [viewRows]),
   )
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
+  const revealCount = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
@@ -661,6 +662,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const onOpen = (next: OpenType | undefined) => {
     if (next === undefined) {
       closed.current = open && { component: open.component, origin: open.origin }
+      setReveal(undefined)
     }
     setOpen(next)
   }
@@ -670,12 +672,14 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       return result
     }
     const { place } = result
-    setReveal((current) => ({
-      n: (current?.n ?? 0) + 1,
+    revealCount.current += 1
+    const n = revealCount.current
+    setReveal({
+      n,
       place,
       severity: problem.severity,
       message: problem.message,
-    }))
+    })
     if (place.kind === 'type' || place.kind === 'code') {
       setOpen({ target: 'product', type: place.componentType, origin: 'problem' })
     } else {
