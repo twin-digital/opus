@@ -302,6 +302,7 @@ To start or to continue a session:
 
 1. Read the lead card, [`flow/lead-card.md`](flow/lead-card.md), which the resume hook gives. Read a section of this file at the event that the index of the card names. When a start has no card, read this file in full.
 2. Run `node nodejs/wishem/docs/flow-scripts/state.mjs`. It prints the time of the next retrospective (or `RETROSPECTIVE DUE`), the items of the project that are in work or blocked, the open pull requests with their checks, each worktree of this work with the last lines of its ledger, the issues that wait for the owner, the break-test issues, the processes that stayed alive, and one line with the path of the lead sheet. `--sheet` prints the lead sheet.
+   - `state.mjs` also prints two alarms. `MAIL UNREAD <reader> <id> <minutes> min` names a mail that waits more than 30 minutes: the reader of the box applies it (the lead for `lead`, the concierge for `concierge`), and the concierge wakes the lead when the box is `lead`. `LEAD IDLE <minutes> min ...` names a lead with no write in its transcript for 20 minutes, no running agent in the work snapshot, and an open pull request (not a draft) with finished checks: the concierge wakes the lead at its next check, and the lead then acts on the pull request.
 3. For each change in work, read its ledger in full.
 4. Read the comments that the owner added to an issue of the type `Question` or `Review` since the last session, and apply each answer.
 5. Continue with each task that is not blocked, to the limit of subagents.
