@@ -1,6 +1,6 @@
 // The gates of the flow: the list that `control.mjs gates` prints, and the files that the gates G1 to G4 read.
 // G1 and G2 are in flow-hook.mjs and review-gate.mjs, G3 is in land.mjs, and G4 is in flow-hook.mjs.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { readControl } from './milestone-control.mjs'
 import { heavySlotCount, limitsFile, loadLimits } from './limits.mjs'
@@ -34,6 +34,55 @@ export const rulingsFiles = (change, step) => {
     if (named === '' || (step !== undefined && named !== step)) return false
     return /^Ruling /m.test(readFileSync(join(folder, name), 'utf8'))
   })
+}
+
+const DAY = 86_400_000
+
+/**
+ * Returns the reason that a rulings file was not written by a ruling agent of the change, or `null`. The work events
+ * (`work/events-<UTC date>.jsonl`) need a `dispatched` event of a `ruling` agent of the change at or before the mtime of the
+ * file, and a `returned` event of that agent at or after it (1 s of slack before, 2 s after: `t` has 1 s precision).
+ */
+export const rulingFileFault = (change, name) => {
+  const file = join(reportFolder(change), name)
+  const number = /^\d+/.exec(String(change))?.[0] ?? String(change)
+  const m = statSync(file).mtimeMs
+  const events = []
+  let read = false
+  for (const ms of [m - DAY, m, m + DAY]) {
+    let text
+    try {
+      text = readFileSync(join(STATE_DIR, 'work', `events-${new Date(ms).toISOString().slice(0, 10)}.jsonl`), 'utf8')
+    } catch {
+      continue
+    }
+    read = true
+    for (const line of text.split('\n')) {
+      try {
+        const event = JSON.parse(line)
+        if (event !== null && typeof event === 'object') events.push(event)
+      } catch {}
+    }
+  }
+  if (!read) return `gate G2 cannot decide: no file of work events can be read for ${name}`
+  const agents = new Set(
+    events
+      .filter(
+        (event) =>
+          event.ev === 'dispatched' &&
+          typeof event.agent === 'string' &&
+          event.role === 'ruling' &&
+          String(event.issue) === number &&
+          Date.parse(event.t) <= m + 1000,
+      )
+      .map((event) => event.agent),
+  )
+  const returned = events.some(
+    (event) => event.ev === 'returned' && agents.has(event.agent) && m <= Date.parse(event.t) + 2000,
+  )
+  return returned ? null : (
+      `gate G2: ${name} was not written by a ruling agent of #${number} before it returned (work events)`
+    )
 }
 
 /** Returns the number of rows of `control/ruling-skips.csv`: the total, and the rows with `lead` and `subagent` in the column `by`. */
@@ -94,7 +143,7 @@ export const gateLines = () => {
     `hook (flow-hook.mjs): the role, the model, and the rules of a dispatch, and G1, G2, and G4; switch control/hook-off: ${file('hook-off')}`,
     `hook-check (flow-hook.mjs): the hook runs dispatch-check.mjs with the line Check of the brief at each dispatch of the lead agent; ${gate('hookCheck')}`,
     `G1 (review-gate.mjs, flow-hook.mjs): a final-review dispatch needs a gate record "pass" for the head commit; ${gate('G1')}`,
-    `G2 (flow-hook.mjs): a fixer dispatch with a Critical or Important finding needs a rulings file or a line No-ruling; skips ${skips.total} (lead ${skips.lead}, subagent ${skips.subagent}); ${gate('G2')}`,
+    `G2 (flow-hook.mjs): a dispatch of a fixer, an implementer, or a plan-fix agent with a Critical or Important finding needs the line Ruling-report with the id of a rulings file of a ruling agent; old skips ${skips.total} (lead ${skips.lead}, subagent ${skips.subagent}); ${gate('G2')}`,
     `G3 (land.mjs): an --issue of the milestone ${STABILITY_MILESTONE} needs a rulings file for the close; ${gate('G3')}`,
     `G4 (flow-hook.mjs): refuses an Edit, a Write, a MultiEdit, or a NotebookEdit in the control folder; ${gate('G4')}`,
   ]

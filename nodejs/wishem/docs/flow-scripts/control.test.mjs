@@ -197,7 +197,7 @@ test('gates prints each gate with its values and its switch', () => {
   assert.match(line(first.out, 'hook'), /; switch control\/hook-off: off$/)
   for (const id of ['G1', 'G2', 'G3', 'G4'])
     assert.match(line(first.out, id), new RegExp(`; switch gates\\.${id}: on$`))
-  assert.match(line(first.out, 'G2'), /; skips 0 \(lead 0, subagent 0\); /)
+  assert.match(line(first.out, 'G2'), /; old skips 0 \(lead 0, subagent 0\); /)
   control(dir, 'limit', 'caps.total', '7', '--by', 'owner')
   control(dir, 'limit', 'heavySlots', '3', '--by', 'owner')
   control(dir, 'limit', 'stops.dockerMemPct', '85', '--by', 'owner')
@@ -214,7 +214,7 @@ test('gates prints each gate with its values and its switch', () => {
   assert.match(line(next, 'heavy-slot'), /: 2 slots \(heavySlots of limits\.json: 3; file heavy-slots: 2\);/)
   assert.match(line(next, 'hold'), /; switch control\/hold: ON$/)
   assert.match(line(next, 'G3'), /; switch gates\.G3: OFF$/)
-  assert.match(line(next, 'G2'), /; skips 2 \(lead 1, subagent 1\); /)
+  assert.match(line(next, 'G2'), /; old skips 2 \(lead 1, subagent 1\); /)
   writeFileSync(join(dir, 'control/limits.json'), '{')
   const broken = control(dir, 'gates').out
   assert.match(broken, /^FAULT limits\.json: the file is not a JSON object/)

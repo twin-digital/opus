@@ -10,6 +10,7 @@ export const DEFAULT_LIMITS = {
   heavySlots: 2,
   stops: { anonPct: 87, memoryPsi: 10, minFreeGb: 10, maxLogAgeMinutes: 3, dockerMemPct: 75 },
   gates: { G1: true, G2: true, G3: true, G4: true, hookCheck: true },
+  breakTest: { enabled: false },
 }
 export const MAX_HEAVY_SLOTS = 10
 /** The lock file names of the heavy slots: slot 1 has no number, slot N has `-N`. */
@@ -50,6 +51,7 @@ export const loadLimits = (file = limitsFile()) => {
     else faults.push(`heavySlots is not a whole number from 1 to ${MAX_HEAVY_SLOTS}`)
   }
   take('gates', (value) => typeof value === 'boolean', 'true or false')
+  take('breakTest', (value) => typeof value === 'boolean', 'true or false')
   return { limits, faults, exists: true }
 }
 
@@ -59,6 +61,15 @@ export const gateOn = (id, file = limitsFile()) => {
     return loadLimits(file).limits.gates[id] !== false
   } catch {
     return true
+  }
+}
+
+/** Returns `true` only when `limits.json` sets `breakTest.enabled` to `true`. A missing key or a file that is not readable gives `false`. */
+export const breakTestOn = (file = limitsFile()) => {
+  try {
+    return loadLimits(file).limits.breakTest.enabled === true
+  } catch {
+    return false
   }
 }
 

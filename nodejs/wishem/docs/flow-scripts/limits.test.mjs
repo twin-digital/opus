@@ -143,3 +143,12 @@ test('slotLockNames gives one lock name for each slot, and keeps the names of sl
   assert.equal(slotLockNames(6).length, 6)
   assert.equal(slotLockNames(6)[5], 'wishem-heavy-6.lock')
 })
+
+test('breakTest.enabled is off by default and a boolean of the file replaces it', () => {
+  assert.equal(DEFAULT_LIMITS.breakTest.enabled, false)
+  assert.equal(loadLimits(file({ gates: { G1: false } })).limits.breakTest.enabled, false)
+  assert.equal(loadLimits(file({ breakTest: { enabled: true } })).limits.breakTest.enabled, true)
+  const bad = loadLimits(file({ breakTest: { enabled: 'yes' } }))
+  assert.deepEqual(bad.faults, ['breakTest.enabled is not true or false'])
+  assert.equal(bad.limits.breakTest.enabled, false)
+})
