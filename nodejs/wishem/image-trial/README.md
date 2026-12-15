@@ -2,8 +2,9 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init` and `start`. The functions `initRun`, `readRun`, and `startRun` do
-the same work for code.
+The bin `wishem-image-trial` has the commands `init`, `start`, and `gateway`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand` do the same
+work for code.
 
 ## The run folder
 
@@ -117,3 +118,37 @@ is the file of that asset. A request with no slot counts for the run only.
 The line of a read of a job that gives `usage.usd` has the change of the cost of the job in `cost` (`usage.usd` minus the
 price), so the sum of `cost` is the cost of the run. At the start, the gateway reads the record to get the cost of the run
 and of each slot. A line that is not correct ends the start with `<file>:<line> is not correct.`
+
+## The model command
+
+The bin `wishem-image-trial-model` stands in place of `claude` in the workbench of a run. The model host runs it with the
+arguments of a `claude -p` call. The operator starts the workbench with `WISHEM_MODEL_COMMAND` and
+`WISHEM_IMAGE_TRIAL_RUN` (see the table of the variables above). A missing `WISHEM_IMAGE_TRIAL_RUN`, or a folder that is
+not a run, ends the command with exit code 1.
+
+For each call the command reads `run.json`, `state.json`, and `model.jsonl` of the run. It refuses the call with exit code
+3 and one line on stderr, and appends a line with the reason, in this order:
+
+1. `The run has not started.` (no `startedAt`).
+2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
+3. `The safety stop of the model calls is <modelCalls>.` (the count of model calls of the run is `modelCalls`).
+
+Else it appends a line with the status `started`, runs `claude` with the same arguments, the same working folder, and the
+same standard input, writes the output of `claude` unchanged, and ends with its exit code. A non-zero exit code counts as
+a call. `claude` is the program of `WISHEM_IMAGE_TRIAL_CLAUDE` (only for tests) or `claude` of the path. A missing program
+gives a line on stderr and exit code 1. The model command never repeats a call. No dollar limit applies to a model call.
+
+### The record
+
+`private/model.jsonl` has one line for each event: `at`, `phase`, `model` (the value of `--model`), `images` (the count of
+`*.png` files of the working folder), `status`, `tokens`, `refused`, and `answer`. A call has a line `started` before
+`claude` runs, and a line `done` or `failed` after it. The tokens are `input` (`input_tokens` plus the two cache counts of
+`usage`) and `output` (`output_tokens`) of the JSON output of `claude`.
+
+The count of model calls is the count of the lines `started` of the phase `run`. A line of a refusal, a line `done` or
+`failed`, and a line of another phase do not count. A call that is killed before it ends leaves its line `started`, so
+it counts. The model host writes the lines of the phase `host` (for example `criteria-refused`).
+
+The answer is `private/model/<n>.json` with `model`, `images`, and `result` of the output of `claude`; `<n>` is the number
+of the call. The model command reads the arguments only to find `--model`. No line and no answer file holds an argument,
+a system text, the text of an ask, or the criteria.

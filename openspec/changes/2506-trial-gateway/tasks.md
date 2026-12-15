@@ -50,9 +50,9 @@ Read: design.md D4, D7, D8, D9, "Interfaces", "Sequence", "Failure Modes", "Rule
 Files: `nodejs/wishem/image-trial/src/model-command.ts` (new), `nodejs/wishem/image-trial/src/model-command.test.ts` (new), `nodejs/wishem/image-trial/bin/wishem-image-trial-model.js` (new), `nodejs/wishem/image-trial/package.json`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `readRun`, `startRun` (Task 3); produces `runModelCommand`, `readModelRecord`, `ModelLine`, the bin `wishem-image-trial-model`
 
-- [ ] 5.1 Write the tests of each scenario of the requirement of the model command and of the model lines of "The records of the calls" (also a line of the phase `host` that does not count, the tokens with the cache counts, no system text in a line or an answer file, a non-zero exit of the fake that counts, and a fake Claude command that the test kills before it ends leaves one `started` line, and the next call sees a count of 1), with a fake Claude command that the test writes; write test guide step 4 (the model record with 3 calls of the run, `modelCalls` 3); show the failing run
-- [ ] 5.2 Implement `runModelCommand`, `readModelRecord`, and the bin (D9); verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
-- [ ] 5.3 Write the README section "The model command" with the environment of the workbench of a run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, `WISHEM_IMAGE_TRIAL_RUN`)
+- [x] 5.1 Write the tests of each scenario of the requirement of the model command and of the model lines of "The records of the calls" (also a line of the phase `host` that does not count, the tokens with the cache counts, no system text in a line or an answer file, a non-zero exit of the fake that counts, and a fake Claude command that the test kills before it ends leaves one `started` line, and the next call sees a count of 1), with a fake Claude command that the test writes; write test guide step 4 (the model record with 3 calls of the run, `modelCalls` 3); show the failing run
+- [x] 5.2 Implement `runModelCommand`, `readModelRecord`, and the bin (D9); verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
+- [x] 5.3 Write the README section "The model command" with the environment of the workbench of a run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, `WISHEM_IMAGE_TRIAL_RUN`)
 
 ## Task 6: The architecture document
 

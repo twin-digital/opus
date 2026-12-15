@@ -23,7 +23,8 @@
     }
   },
   "bin": {
-    "wishem-image-trial": "./bin/wishem-image-trial.js"
+    "wishem-image-trial": "./bin/wishem-image-trial.js",
+    "wishem-image-trial-model": "./bin/wishem-image-trial-model.js"
   },
   "files": [
     "bin",
