@@ -8,3 +8,6 @@ T4-M1 | M | slot limit checked before run limit, spec order differs | deferred |
 T4-M2 | M | gateway stop in a forward loses the price of that request | deferred | follow-up logged by the reviewer (minor-log)
 T4-M3 | M | step 3 test runs Generate with runTask, not with a hub | deferred | follow-up logged by the reviewer (minor-log)
 T4-M4 | M | laneGapMin 6 to 4 in render.mjs changes the router of each diagram | deferred | follow-up logged by the reviewer, Task 6 can narrow it
+T5-M1 | M | parallel calls both read the count before appending started | deferred | follow-up logged by the reviewer (minor-log)
+T5-M2 | M | SIGTERM to the model command does not stop the claude child | deferred | follow-up logged by the reviewer (minor-log)
+T5-M3 | M | invalid state.json gives a raw SyntaxError, not a RunError | deferred | follow-up logged by the reviewer (minor-log)
