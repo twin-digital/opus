@@ -7,9 +7,9 @@ Read: design.md "Context", D1, D2, "Interfaces", "Rules of the tests"; spec `wis
 Files: `nodejs/wishem/image-pipeline/stages/image-checks.ts` (new), `nodejs/wishem/image-pipeline/src/image-checks.test.ts` (new), `nodejs/wishem/image-pipeline/src/node.ts`, `nodejs/wishem/image-pipeline/README.md`
 Interfaces: produces `checks`, `Checks`, `Verdict`, `Rgba`, `NamedPicture` (stages/image-checks.ts) and `loadChecks()` (`./node`)
 
-- [ ] 1.1 Write `image-checks.test.ts` with each scenario of the three requirements and each default, with synthetic pictures; show the failing run
-- [ ] 1.2 Implement the eight checks and `coloursOf` (D2); verify the tests pass
-- [ ] 1.3 Add `loadChecks()` to `src/node.ts` and a test that it gives the same verdicts; add `loadChecks` to the exports table of the README
+- [x] 1.1 Write `image-checks.test.ts` with each scenario of the three requirements and each default, with synthetic pictures; show the failing run
+- [x] 1.2 Implement the eight checks and `coloursOf` (D2); verify the tests pass
+- [x] 1.3 Add `loadChecks()` to `src/node.ts` and a test that it gives the same verdicts; add `loadChecks` to the exports table of the README
 
 ## Task 2: The picture check stage types
 

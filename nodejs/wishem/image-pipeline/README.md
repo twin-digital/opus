@@ -15,6 +15,7 @@ An item of the list is a stage when its component is a component of the workbenc
 | `stagesFolder` (`./node`)                                   | The folder of the scripts of `Asset`, `File`, `Generate`, and `Pipeline`: the value of `builtInScripts`. |
 | `readStageFiles()` (`./node`)                               | The text of each code file of that folder, for `stageTypesOf`.                                           |
 | `loadGeneratePrice()` (`./node`)                            | `generatePrice` of the stages folder, for a Node.js process.                                             |
+| `loadChecks()` (`./node`)                                   | The eight check functions of the stages folder, for a Node.js process.                                   |
 | `readBuiltInStage(label)` (`./node`)                        | The definition, script, and view of a stage type of Wishem, for a copy.                                  |
 | `imageType(product)`                                        | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`.              |
 | `componentMark(c, type)`                                    | The source hash of a stage component of the stage type.                                                  |

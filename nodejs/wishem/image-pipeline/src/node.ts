@@ -7,6 +7,7 @@ import { registerVersionHook } from '@thrashplay/wishem-scripts/version-hook'
 import { readStageFrom, type BuiltInStage } from './built-in-stage.js'
 import { builtInDefinitions } from './definitions.js'
 import { PIPELINE_TYPE } from './ids.js'
+import type { Checks } from '../stages/image-checks.js'
 
 export type { BuiltInStage } from './built-in-stage.js'
 
@@ -53,6 +54,18 @@ export const loadGeneratePrice = async (): Promise<GeneratePrice> => {
   const url = `${new URL('../stages/views/generate-price.ts', import.meta.url).href}?load=0`
   const loaded = (await import(/* @vite-ignore */ url)) as { generatePrice: GeneratePrice }
   return loaded.generatePrice
+}
+
+export type { Checks, NamedPicture, Rgba, Verdict } from '../stages/image-checks.js'
+
+/**
+ * `checks` of the stages folder: the file that the stage scripts of the image checks import.
+ */
+export const loadChecks = async (): Promise<Checks> => {
+  registerVersionHook()
+  const url = `${new URL('../stages/image-checks.ts', import.meta.url).href}?load=0`
+  const loaded = (await import(/* @vite-ignore */ url)) as { checks: Checks }
+  return loaded.checks
 }
 
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'
