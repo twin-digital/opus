@@ -94,6 +94,7 @@ import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
 import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
+import { pipelineBytesPlugin } from './pipeline-bytes-routes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
@@ -1550,6 +1551,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           importPlugin(() => (product === undefined ? undefined : construct.bytes.product), {
             workbench: () => construct.bytes.store,
             log,
+          }),
+          pipelineBytesPlugin({
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            product: () => (product === undefined ? undefined : construct.bytes.product),
+            workbench: () => construct.bytes.store,
           }),
           ...(project === undefined ?
             []

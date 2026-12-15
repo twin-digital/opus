@@ -1,4 +1,4 @@
-import type { PackageRequest, WishRequest } from '@thrashplay/wishem-agent/wishes'
+import type { PackageRequest, RunRequest, WishRequest } from '@thrashplay/wishem-agent/wishes'
 import { Badge, Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface PackageApprovalProps {
@@ -67,8 +67,12 @@ const PackageTerms = ({ request }: { request: PackageRequest }) => (
 const titleOf = (request: WishRequest): string =>
   request.kind === 'run' ? `Run ${request.stage} of ${request.file}?` : `Add ${request.name} to the ${request.side}?`
 
-const runText = (price: number | null): string =>
-  price === null ? 'This stage costs money.' : `This stage costs money. The price is about $${String(price)}.`
+const priceText = (price: RunRequest['price']): string => {
+  if (price === null) {
+    return ''
+  }
+  return price === 'unknown' ? ' The price is not known.' : ` The price is about $${String(price)}.`
+}
 
 /**
  * The question of a wish to the designer. A package request shows the title, the version, the range that goes into
@@ -90,7 +94,7 @@ export const PackageApproval = ({
       <Callout variant='warning' title={titleOf(request)}>
         <div className='mt-1 grid gap-2'>
           {request.kind === 'run' ?
-            <p className='text-small break-words text-fg'>{runText(request.price)}</p>
+            <p className='text-small break-words text-fg'>{`This stage costs money.${priceText(request.price)}`}</p>
           : <PackageTerms request={request} />}
           <div className='flex flex-wrap gap-2'>
             <Button
