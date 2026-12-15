@@ -235,7 +235,7 @@ Task 4 adds the section "Give an entity a name" to `nodejs/wishem/docs/milestone
 3. Start the workbench again. Select `Counter`, press F2, type `Gold coin`, and press Enter. Result: the list shows `Gold coin`, and the other added entity now shows `Counter` (it is the first entity with no name and the text `Counter`). `state.json` holds a `Name` component with `Gold coin` in the entity. `definitions/` holds a type with the label `Name`.
 4. Double-click `Counter`, type `Silver coin`, and press Escape. Result: the list still shows `Counter`. `state.json` did not change.
 5. Select the entity of `Color` (`Counter, Color`). Add a `reference` field to a type, and open its select. Result: the options show `Counter, Color · <short ID>`, `Gold coin · <short ID>`, and `Counter · <short ID>`.
-6. Press F2 on `Gold coin`, clear the text, and press Enter. Result: the list shows `Counter` again for it, and the other unnamed entity shows `Counter 2`. The `Name` component stays with no value.
+6. Press F2 on `Gold coin`, clear the text, and press Enter. Result: the list shows `Counter, Name` for it (the `Name` component stays, with no value, and keeps its type label), and the other unnamed entity shows `Counter`.
 7. Wish (needs the agent): type `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`.
 8. The same with the agent tool: `query` gives `name: "Bronze coin"` for that entity.
 

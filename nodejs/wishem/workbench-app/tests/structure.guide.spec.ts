@@ -300,3 +300,79 @@ test('steps 1 to 8: create an entity, add and remove a component and an entity, 
     }
   }
 })
+
+test('steps 3, 4, and 6 of the name: rename with F2, a double click and Escape, and a clear', async ({ page }) => {
+  const { link, port, submit } = await workbenchLink()
+  const applied: RecordedInput[] = []
+  port.subscribe((event) => {
+    if (event.type === 'applied') {
+      applied.push(event.input)
+    }
+  })
+  const original = await readFile(originalPath, 'utf8')
+  const nameBox = page.getByRole('textbox', { name: /^Name of / })
+  const namesOf = async () =>
+    (await readState()).entities.flatMap((entity) =>
+      entity.components.flatMap((component) => Object.values(component.fields)),
+    )
+  try {
+    // Make an entity with one `Counter` component.
+    await page.goto('/')
+    await expect(items(page)).toHaveCount(1, WAIT)
+    await createEntity(page).click()
+    await expect(items(page)).toHaveCount(2, WAIT)
+    await selectType(page, 'Counter')
+    await addComponent(page).click()
+    await expect(items(page).nth(1)).toHaveText(/^Counter/, WAIT)
+    const row = items(page).nth(1)
+
+    // Step 3: F2, a name, and Enter.
+    await row.focus()
+    await expect(row).toBeFocused(WAIT)
+    await page.keyboard.press('F2')
+    await expect(nameBox).toBeFocused(WAIT)
+    await expect(nameBox).toHaveValue('', WAIT)
+    await page.keyboard.type('Gold coin')
+    await page.keyboard.press('Enter')
+    await expect(nameBox).toHaveCount(0, WAIT)
+    await expect(items(page).nth(1)).toHaveText(/^Gold coin/, WAIT)
+    await expect(items(page).nth(1)).toBeFocused(WAIT)
+    await expect.poll(namesOf, WAIT).toContain('Gold coin')
+    const namedState = await readText()
+    await expect
+      .poll(async () => (await definitionFiles()).length, WAIT)
+      .toBe((await readdir(join(originalPath, '..', 'definitions'))).length + 1)
+
+    // Step 4: a double click, a text, and Escape.
+    await items(page).nth(1).dblclick()
+    await expect(nameBox).toBeFocused(WAIT)
+    await expect(nameBox).toHaveValue('Gold coin', WAIT)
+    await page.keyboard.type('Silver coin')
+    await page.keyboard.press('Escape')
+    await expect(nameBox).toHaveCount(0, WAIT)
+    await expect(items(page).nth(1)).toHaveText(/^Gold coin/, WAIT)
+    await expect(items(page).nth(1)).toBeFocused(WAIT)
+    expect(await readText()).toBe(namedState)
+
+    // Step 6: clear the text. The `Name` component stays and keeps its type label.
+    await page.keyboard.press('F2')
+    await expect(nameBox).toBeFocused(WAIT)
+    await page.keyboard.press('Control+A')
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Enter')
+    await expect(nameBox).toHaveCount(0, WAIT)
+    await expect(items(page).nth(1)).toHaveText(/^Counter, Name/, WAIT)
+    await expect(items(page).nth(1)).toBeFocused(WAIT)
+    await expect.poll(namesOf, WAIT).not.toContain('Gold coin')
+  } finally {
+    try {
+      const first = applied.find((input) => input.type === 'product/add-entity')
+      if (first !== undefined) {
+        await submit(hubInputs.rewind(first.seq - 1))
+      }
+    } finally {
+      link.close()
+      await writeFile(statePath, original)
+    }
+  }
+})

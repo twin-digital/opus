@@ -22,6 +22,7 @@ import type {
   SetAssetEnabledPayload,
   SetAssetNamePayload,
   SetComponentEnabledPayload,
+  SetEntityNamePayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
@@ -72,6 +73,7 @@ export type ProductChange =
   | { operation: 'remove-component'; payload: RemoveComponentPayload }
   | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
   | { operation: 'set-asset-name'; payload: SetAssetNamePayload }
+  | { operation: 'set-entity-name'; payload: SetEntityNamePayload }
   | { operation: 'remove-asset'; payload: RemoveAssetPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
@@ -291,6 +293,7 @@ export const ProductPanel = ({
   const items = model.entities.map((entity) => ({
     id: entity.id,
     name: entityText(entity.id),
+    storedName: nameOf(entity, model.definitions),
     shortId: shortId(entity.id),
     terms: entityTerms(entity, entityText(entity.id), model.definitions),
     enabled: entity.enabled,
@@ -659,6 +662,18 @@ export const ProductPanel = ({
           onSelect={onSelect}
           actions={actions}
           duplicateError={duplicateError}
+          onRename={
+            onChange &&
+            ((id, name) =>
+              onChange({
+                operation: 'set-entity-name',
+                payload: {
+                  entity: id,
+                  name,
+                  ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                },
+              }))
+          }
           onCreate={
             onChange &&
             (async () => {
