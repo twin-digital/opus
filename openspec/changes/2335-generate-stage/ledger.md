@@ -13,3 +13,10 @@ Task 1: NOT complete. STOP at T1-I4 (the correction changes a delta spec; the le
 - Ruling: T1-I4 accepted (delta spec text) and T1-I3 fixed in fix round 2 (reports/2335/2335-1-rulings.txt) — see the rulings file — cost if wrong: revert one commit.
 
 Task 1: fix round 2 applied for T1-I3 and T1-I4. A re-review of T1-I3 is necessary.
+Task 2: started (base bd3ff9c12), implemented 0e7efffe9.
+- Ruling: the fake service gives the fixed usd 0.08 in each answer (the value of the cost scenarios) — with 0, test guide step 5 cannot pass — cost if wrong: one constant.
+- Ruling: the bin --hold needs no release control — guide steps 4 to 10 are the browser test, which uses release() and hold() — cost if wrong: one bin option.
+Task 1: complete (commits 3ee86993c..bd3ff9c12, T1-I3 re-reviewed; reports/2335/rereview-t1-2.txt).
+Task 2: fix b399af7b6 (T2-I1, T2-I2), re-reviewed (.superpowers/T2-rereview.txt).
+Task 2: NOT complete. STOP at T2-I3: the correction changes a delta spec; the lead decides. Boxes 2.1 and 2.2 are ticked.
+- Next: rule on T2-I3 (a `## MODIFIED Requirements` section in the delta spec of the fake service, text only, no re-review), then Tasks 3 to 7.
