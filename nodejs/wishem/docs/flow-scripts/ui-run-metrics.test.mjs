@@ -965,13 +965,15 @@ const ciRun = (id, time, extra = {}) => ({
   run_started_at: time,
   ...extra,
 })
-const job = (id, name, conclusion = 'success', test = conclusion) => ({
+const job = (id, name, conclusion = 'success', test = conclusion, { before = 'success', after = 'success' } = {}) => ({
   id,
   name,
   conclusion,
   steps: [
     { name: 'Set up job', conclusion: 'success' },
+    { name: 'Pull the Playwright image', conclusion: before },
     { name: 'Test', conclusion: test },
+    { name: 'Upload the UI output', conclusion: after },
   ],
 })
 const passedJobs = () => [job(1, 'check'), job(2, 'ui-part (workbench-a)'), job(3, 'report', 'skipped')]
@@ -1112,12 +1114,12 @@ test('collector: a part that fails or is cancelled before or after its Test step
         ciRun(5, '2026-12-12T05:00:00Z', failed),
       ],
       {
-        1: [job(11, 'ui-part (other)', 'failure', 'skipped'), job(14, 'report')],
-        2: [job(21, 'ui-part (other)', 'cancelled', 'skipped'), job(24, 'report')],
-        3: [job(31, 'ui-part (other)', 'failure', 'success'), job(34, 'report')],
+        1: [job(11, 'ui-part (other)', 'failure', 'skipped', { before: 'failure' }), job(14, 'report')],
+        2: [job(21, 'ui-part (other)', 'cancelled', 'skipped', { before: 'cancelled' }), job(24, 'report')],
+        3: [job(31, 'ui-part (other)', 'failure', 'success', { after: 'failure' }), job(34, 'report')],
         4: [{ id: 41, name: 'ui-part (other)', conclusion: 'failure' }, job(44, 'report')],
         5: [
-          job(51, 'ui-part (other)', 'failure', 'skipped'),
+          job(51, 'ui-part (other)', 'failure', 'skipped', { before: 'failure' }),
           job(52, 'ui-part (workbench-a)', 'failure'),
           job(54, 'report'),
         ],
