@@ -81,7 +81,7 @@ describe('orderProblems', () => {
 })
 
 describe('countProblems', () => {
-  it('counts the errors and the warnings, and not the messages', () => {
+  it('counts the errors, the warnings, and the messages', () => {
     expect(
       countProblems([
         row({ message: 'a' }),
@@ -89,10 +89,10 @@ describe('countProblems', () => {
         row({ message: 'c', severity: 'warning' }),
         row({ message: 'd', severity: 'message' }),
       ]),
-    ).toEqual({ errors: 2, warnings: 1 })
+    ).toEqual({ errors: 2, warnings: 1, messages: 1 })
   })
 
   it('gives zero for an empty list', () => {
-    expect(countProblems([])).toEqual({ errors: 0, warnings: 0 })
+    expect(countProblems([])).toEqual({ errors: 0, warnings: 0, messages: 0 })
   })
 })
