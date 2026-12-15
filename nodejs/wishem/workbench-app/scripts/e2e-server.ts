@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --view-problems | --run-problems] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -52,6 +52,10 @@
 // `.e2e-image-list-product-<id>/`.
 // With `--stage-fit`, the server is `--wish-box` with its own folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes.
+// With `--tool-tabs`, the server is `--wish-box` with its own folders `.e2e-tool-tabs-{model,product,scripts,views}-<id>/`
+// and the scripts of `tests/fixtures/tool-tabs/scripts.json`. The workbench model is the base model with the fixture
+// `tests/fixtures/tool-tabs/model` (one entity for each tool), and the workbench views are the fixture `views` in
+// `.e2e-tool-tabs-wb-views/`. It has the same two routes.
 // With `--type-edit`, the server is `--wish-box` with its own folders `.e2e-type-edit-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes.
 // With `--input-map`, the server is `--wish-box` with its own folders `.e2e-input-map-{model,product,scripts,views}-<id>/`
@@ -101,6 +105,14 @@
 // the folder has no `product/model/state.json`, and overwrites no file. It does not remove the folder of
 // `--names-root`. No product scripts and no product views run. `playwright.config.ts` starts no server of this mode:
 // its spec starts its own.
+// With `--project-build`, the workbench runs the project `my-game` in `<root>/my-game`, with `<root>` the folder of
+// `--build-root`, or a new folder `.e2e-project-build-<id>/`. The server copies the fixture `tests/fixtures/project-build/my-game`
+// when the folder has no `product/model/state.json`, and the model of the base workbench to `workbench/model` when it
+// has no `state.json`. It overwrites no file and does not remove the folder of `--build-root`. The product has its
+// scripts and its views, the workbench runs no script, and the page has the part `build`. With `--hold-build <file>`,
+// each build waits until the file exists before it starts. An export uses a fake Electron release and a cache of its own,
+// in a new folder `.e2e-project-build-electron-<id>/`. `playwright.config.ts` starts no server of this mode: each spec
+// starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -115,9 +127,9 @@
 // With `--run-problems`, the workbench mounts the product of the fixture `tests/fixtures/run-problems/` (the types `Bomb`,
 // `Job`, and `Wait`) from the new folders `.e2e-run-problems-{model,product,scripts,views}-<id>/`. The route
 // `/__run-problems-folders` answers the four folders.
-// Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
+// Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `view-problems`, `run-problems`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -156,6 +168,7 @@ const { values } = parseArgs({
     'image-list': { type: 'boolean' },
     'stage-fit': { type: 'boolean' },
     'type-edit': { type: 'boolean' },
+    'tool-tabs': { type: 'boolean' },
     'input-map': { type: 'boolean' },
     'run-keys': { type: 'boolean' },
     'stage-keys': { type: 'boolean' },
@@ -174,6 +187,9 @@ const { values } = parseArgs({
     names: { type: 'boolean' },
     problems: { type: 'boolean' },
     'names-root': { type: 'string' },
+    'project-build': { type: 'boolean' },
+    'build-root': { type: 'string' },
+    'hold-build': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -190,6 +206,7 @@ const withAssetList = values['asset-list'] === true
 const withImageList = values['image-list'] === true
 const withStageFit = values['stage-fit'] === true
 const withTypeEdit = values['type-edit'] === true
+const withToolTabs = values['tool-tabs'] === true
 const withInputMap = values['input-map'] === true
 const withRunKeys = values['run-keys'] === true
 const withStageKeys = values['stage-keys'] === true
@@ -208,6 +225,7 @@ const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
 const withNames = values.names === true
 const withProblems = values.problems === true
+const withProjectBuild = values['project-build'] === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
@@ -229,7 +247,7 @@ const withPackageProject = withPackages || withAgentPackages
 /**
  * The modes that run the adapter of the wish box on the sample product and its code.
  */
-const withProductAdapter = withWishBox || withTypePanel || withStageFit || withTypeEdit
+const withProductAdapter = withWishBox || withTypePanel || withStageFit || withTypeEdit || withToolTabs
 /**
  * The modes that run the adapter of the wish box with its routes.
  */
@@ -321,6 +339,31 @@ const namesFolders = {
   model: resolve(namesRoot, 'workbench', 'model'),
   product: resolve(namesRoot, 'product', 'model'),
 }
+// The folder of the project `my-game` of `--project-build`.
+const projectBuildRoot =
+  !withProjectBuild ? '' : (
+    resolve(
+      values['build-root'] !== undefined ?
+        resolve(values['build-root'])
+      : owned(await mkdtemp(resolve(root, '.e2e-project-build-'))),
+      'my-game',
+    )
+  )
+const projectBuildFolders = {
+  model: resolve(projectBuildRoot, 'workbench', 'model'),
+  product: resolve(projectBuildRoot, 'product', 'model'),
+  productScripts: resolve(projectBuildRoot, 'product', 'scripts'),
+  productViews: resolve(projectBuildRoot, 'product', 'views', 'react'),
+}
+// The export of `--project-build` uses a fake release and its own cache, so that no test downloads Electron.
+if (withProjectBuild) {
+  const folder = owned(await mkdtemp(resolve(root, '.e2e-project-build-electron-')))
+  const { writeFakeRelease } = await import('@thrashplay/wishem-windows-export/testing')
+  const file = resolve(folder, 'release.json')
+  await writeFile(file, JSON.stringify(await writeFakeRelease(folder)))
+  process.env.WISHEM_TEST_ELECTRON_RELEASE = file
+  process.env.WISHEM_ELECTRON_CACHE = resolve(folder, 'cache')
+}
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
   product: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-product-'))) : '',
@@ -373,6 +416,12 @@ const typeEditFolders = {
   scripts: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-scripts-'))) : '',
   views: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-views-'))) : '',
 }
+const toolTabsFolders = {
+  model: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-model-'))) : '',
+  product: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-product-'))) : '',
+  scripts: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-scripts-'))) : '',
+  views: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-views-'))) : '',
+}
 const runKeysFolders = {
   model: withRunKeys ? owned(await mkdtemp(resolve(root, '.e2e-run-keys-model-'))) : '',
   product: withRunKeys ? owned(await mkdtemp(resolve(root, '.e2e-run-keys-product-'))) : '',
@@ -421,6 +470,7 @@ const adapterFolders =
   withTaskWish ? taskWishFolders
   : withStageFit ? stageFitFolders
   : withTypeEdit ? typeEditFolders
+  : withToolTabs ? toolTabsFolders
   : withInputMap ? inputMapFolders
   : withRunKeys ? runKeysFolders
   : withStageKeys ? stageKeysFolders
@@ -431,6 +481,7 @@ const copy = resolve(
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withTasks ? tasksFolders.model
   : withNames ? namesFolders.model
+  : withProjectBuild ? projectBuildFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withViewProblems ? viewProblemsFolders.model
@@ -512,6 +563,7 @@ const scriptsCopy = resolve(
 const modeName =
   withTasks ? 'tasks'
   : withNames ? 'names'
+  : withProjectBuild ? 'project-build'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
@@ -523,6 +575,7 @@ const modeName =
   : withImageList ? 'image-list'
   : withStageFit ? 'stage-fit'
   : withTypeEdit ? 'type-edit'
+  : withToolTabs ? 'tool-tabs'
   : withInputMap ? 'input-map'
   : withRunKeys ? 'run-keys'
   : withStageKeys ? 'stage-keys'
@@ -577,6 +630,16 @@ if (withTaskWish) {
   if (!existsSync(resolve(namesFolders.product, 'state.json'))) {
     await cp(resolve(root, 'tests', 'fixtures', 'names'), namesRoot, { recursive: true, force: false })
   }
+} else if (withProjectBuild) {
+  if (!existsSync(resolve(projectBuildFolders.product, 'state.json'))) {
+    await cp(resolve(root, 'tests', 'fixtures', 'project-build', 'my-game'), projectBuildRoot, {
+      recursive: true,
+      force: false,
+    })
+  }
+  if (!existsSync(resolve(projectBuildFolders.model, 'state.json'))) {
+    await cp(modelFolder, projectBuildFolders.model, { recursive: true, force: false })
+  }
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
@@ -593,6 +656,10 @@ if (withProjectViews) {
   const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
   await cp(resolve(fixture, 'model'), projectModelCopy, { recursive: true })
   await cp(resolve(fixture, 'views'), projectViewsCopy, { recursive: true })
+}
+if (withToolTabs) {
+  await cp(resolve(root, 'tests', 'fixtures', 'tool-tabs', 'model'), copy, { recursive: true })
+  await cp(resolve(root, 'tests', 'fixtures', 'tool-tabs', 'views'), workbenchViewsCopy, { recursive: true })
 }
 if (withAssetList) {
   await cp(resolve(root, 'tests', 'fixtures', 'asset-list', 'model'), copy, { recursive: true })
@@ -682,6 +749,7 @@ if (withStageSend) {
 // Node.js needs the `.ts` extension. TypeScript reads the types through `.js`.
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
+type StartOptions = import('./start.js').WorkbenchOptions
 
 // Counts the requests for bytes, and answers the count.
 const bytesRequests = { count: 0 }
@@ -889,7 +957,8 @@ const adapterScripts = (): string => {
     return readFileSync(file, 'utf8').replaceAll('<SERVICE>', values.service ?? '')
   }
   const wishFolder = withTypePanel ? 'type-panel' : 'wish-box'
-  const folder = withInputMapFixture ? 'input-map' : wishFolder
+  const mapFolder = withInputMapFixture ? 'input-map' : wishFolder
+  const folder = withToolTabs ? 'tool-tabs' : mapFolder
   return readFileSync(resolve(root, 'tests', 'fixtures', folder, 'scripts.json'), 'utf8')
 }
 const wishBoxScripts = withWishAdapter ? (JSON.parse(adapterScripts()) as WishBoxScripts) : {}
@@ -994,6 +1063,19 @@ if (withPackageProject) {
   ensurePackageFolders(projectFolders.project)
 }
 
+/**
+ * The build of `--project-build` that waits until the file `release` exists.
+ */
+const holdBuild =
+  (release: string): NonNullable<StartOptions['build']> =>
+  async (options) => {
+    while (!existsSync(release)) {
+      await new Promise((done) => setTimeout(done, 50))
+    }
+    const { buildProductInChild } = await import('@thrashplay/wishem-product-build')
+    return buildProductInChild(options)
+  }
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -1016,6 +1098,16 @@ const workbench = await startWorkbench({
     }
   : {}),
   ...(withNames ? { product: namesFolders.product } : {}),
+  ...(withProjectBuild ?
+    {
+      noScripts: true,
+      product: projectBuildFolders.product,
+      productScripts: projectBuildFolders.productScripts,
+      productViews: projectBuildFolders.productViews,
+      project: { root: projectBuildRoot },
+      ...(values['hold-build'] === undefined ? {} : { build: holdBuild(resolve(values['hold-build'])) }),
+    }
+  : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   sessions: sessionsFolder,
   port: PAGE_PORT,

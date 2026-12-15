@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const state = resolve(mkdtempSync(join('.superpowers', 'drain-status-test-')))
+const state = resolve(testFolder('drain-status-test-'))
 mkdirSync(join(state, 'control'), { recursive: true })
 process.env.WISHEM_STATE_DIR = state
 process.env.WISHEM_PROJECTS_DIR = join(state, 'projects')

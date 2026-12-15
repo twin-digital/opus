@@ -1,9 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { IMAGE_REQUIRES } from '@thrashplay/wishem-image-pipeline/definitions'
+import { meetsRequirement, type ReferenceScope as Scope } from '@thrashplay/wishem-core'
 import type {
+  Asset,
+  AssetFilesPart,
+  FieldDefinition,
   AddComponentPayload,
   AddEntityPayload,
   ByteEntry,
   ClearFieldPayload,
+  Component,
   Entity,
   FieldValue,
   Id,
@@ -22,10 +28,12 @@ import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
 import { assetImageHash, assetItems, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
-import { componentFieldView } from './component-field.js'
+import { componentFieldView, componentListView } from './component-field.js'
+import { entityTerms } from './list-filter.js'
 import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
+import { liveRow } from './live-values.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { NewTypeForm, type NewType } from './NewTypeForm.js'
@@ -50,6 +58,35 @@ export type ProductChange =
   | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
+
+/**
+ * The options and the state of a field of a component, for a field that has them. `shown` is the value that the row of a
+ * `component-list` field shows.
+ */
+export const targetFieldOf = (
+  { model, scope, files }: { model: Model; scope: Scope; files?: AssetFilesByStore },
+  field: FieldDefinition,
+  value: FieldValue | undefined,
+  shown: FieldValue | undefined = value,
+): TargetField | undefined => {
+  const modelFiles: AssetFilesPart | undefined = files?.[scope[0]?.store ?? '']
+  return (
+    field.type === 'component' ? componentFieldView(scope, field, value, files)
+    : field.type === 'component-list' ? { items: componentListView(scope, field, shown, files) }
+    : field.type === 'asset' ? assetFieldView(model, field, value, modelFiles)
+    : field.type === 'asset-list' || field.type === 'image-list' ? assetListView(model, field, modelFiles)
+    : undefined
+  )
+}
+
+/**
+ * True for an asset with a component that holds a picture, as the pipeline of an image takes it.
+ */
+const isImageAsset = (asset: Asset, definitions: Model['definitions']): boolean =>
+  asset.components.some((component) => {
+    const definition = definitions.find(({ id }) => id === component.type)
+    return definition !== undefined && meetsRequirement(definition, IMAGE_REQUIRES).ok
+  })
 
 /**
  * The model that the panel shows: the product, or the workbench.
@@ -83,6 +120,10 @@ export interface ProductPanelProps {
    */
   imports: ImportControlsProps
   /**
+   * What all images of the project cost, in US dollars.
+   */
+  cost?: number
+  /**
    * The value of the select Model.
    */
   source: PanelModel
@@ -97,6 +138,11 @@ export interface ProductPanelProps {
    */
   selectedAsset?: Id
   onSelectAsset?: (id: Id) => void
+  /**
+   * With a value and the source `product`, an image asset has the button `Edit image`, and a double click on it calls
+   * this.
+   */
+  onEditImage?: (asset: Id) => void
   /**
    * The byte entry of the picture of the selected asset.
    */
@@ -164,12 +210,14 @@ export const ProductPanel = ({
   files,
   bytesUrl,
   imports,
+  cost,
   source,
   onSource,
   selected,
   onSelect,
   selectedAsset,
   onSelectAsset,
+  onEditImage,
   assetEntry,
   onChange,
   onClear,
@@ -186,6 +234,7 @@ export const ProductPanel = ({
 }: ProductPanelProps) => {
   const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
+  const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const busy = useRef(false)
   const [check, setCheck] = useState<{ entity: Id; target: Id }>()
@@ -199,11 +248,16 @@ export const ProductPanel = ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
+    terms: entityTerms(entity, model.definitions),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
+
+  const liveValues = runMode ? live : undefined
+  // The value that the row shows: the live value in the run mode.
+  const shownValue = ({ id, fields }: Component, field: Id) => liveRow(fields, liveValues?.[id], field).value
 
   const inspectedComponents = (owner: Entity): InspectedComponent[] =>
     owner.components.flatMap((component): InspectedComponent[] => {
@@ -216,15 +270,15 @@ export const ProductPanel = ({
               enabled: component.enabled,
               values: component.fields,
               targetFields: Object.fromEntries(
-                definition.fields.flatMap((field): [Id, TargetField][] =>
-                  field.type === 'component' ?
-                    [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
-                  : field.type === 'asset' ?
-                    [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
-                  : field.type === 'asset-list' || field.type === 'image-list' ?
-                    [[field.id, assetListView(model, field, modelFiles)]]
-                  : [],
-                ),
+                definition.fields.flatMap((field): [Id, TargetField][] => {
+                  const target = targetFieldOf(
+                    { model, scope, files },
+                    field,
+                    component.fields[field.id],
+                    shownValue(component, field.id),
+                  )
+                  return target ? [[field.id, target]] : []
+                }),
               ),
             },
           ]
@@ -244,6 +298,15 @@ export const ProductPanel = ({
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
   const hash = asset && assetImageHash(asset, model.definitions)
+  const editImage =
+    source === 'product' && onEditImage ?
+      (id: Id) => {
+        const found = model.assets.find((candidate) => candidate.id === id)
+        if (found && isImageAsset(found, model.definitions)) {
+          onEditImage(id)
+        }
+      }
+    : undefined
 
   const store = scope[0]?.store ?? 'product'
   if (check && check.entity !== entity?.id) {
@@ -381,7 +444,24 @@ export const ProductPanel = ({
   const componentCheck = componentCheckTarget !== undefined ? checkOf(componentCheckTarget) : undefined
 
   return (
-    <div ref={root} className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
+    <div
+      ref={root}
+      className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'
+      onKeyDown={(event) => {
+        const input = filterRef.current
+        if (
+          event.key.toLowerCase() === 'f' &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          input
+        ) {
+          event.preventDefault()
+          input.focus()
+          input.select()
+        }
+      }}
+    >
       {source === 'workbench' && (
         <div className='border-b border-line px-4 py-3 md:col-span-2'>
           <WorkbenchModelCallout />
@@ -408,6 +488,8 @@ export const ProductPanel = ({
           </Field>
         </div>
         <EntityList
+          key={source}
+          filterRef={filterRef}
           items={items}
           selected={entity?.id}
           onSelect={onSelect}
@@ -430,8 +512,10 @@ export const ProductPanel = ({
             items={assetItems(model, modelFiles)}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
+            cost={cost}
             selected={asset?.id}
             onSelect={onSelectAsset}
+            onOpen={editImage}
           />
         </section>
       </div>
@@ -445,6 +529,13 @@ export const ProductPanel = ({
             entry: assetEntry,
             uses: assetUses(model).get(asset.id) ?? 0,
           }
+        }
+        onEditImage={
+          editImage && asset && isImageAsset(asset, model.definitions) ?
+            () => {
+              editImage(asset.id)
+            }
+          : undefined
         }
         fault={fault && { component: fault.component, text: fault.text }}
         waits={Object.fromEntries(

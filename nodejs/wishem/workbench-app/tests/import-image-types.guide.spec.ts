@@ -112,7 +112,7 @@ const assetMap = async (model: string) => {
   return text === '' ? [] : (JSON.parse(text) as { files: { path: string; asset: string }[] }).files
 }
 
-const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
+const lines = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only) li')
 
 /**
  * The natural size and the first pixel of each `img` that `selector` finds.
@@ -144,7 +144,7 @@ test('step 1: a JPEG and a WebP file in a new project', async ({ page }) => {
     const model = args[args.indexOf('--product') + 1] ?? ''
     await startServer(args, started)
     await page.goto('/', { timeout: WAIT })
-    await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Add image' })).toBeEnabled()
 
     await dropFiles(page, [
       { name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') },
@@ -198,7 +198,7 @@ test('step 2: a product that accepts only PNG refuses a JPEG file', async ({ pag
     await writeFile(file, text.replace('"image/*"', '"image/png"'))
     await startServer(args, started)
     await page.goto('/', { timeout: WAIT })
-    await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Add image' })).toBeEnabled()
 
     const assets = await names(join(model, 'assets'))
     const blobs = await names(join(model, '.wishem', 'blobs'))
@@ -235,7 +235,7 @@ test('step 3.2: the stage draws an imported JPEG image', async ({ page }) => {
       })
       await startServer(['--product', product, '--product-scripts', scripts, '--product-views', views], started)
       await page.goto('/', { timeout: WAIT })
-      await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+      await expect(page.getByRole('button', { name: 'Add image' })).toBeEnabled()
 
       await dropFiles(page, [{ name: 'gold.jpg', type: 'image/jpeg', bytes: await fixture('gold.jpg') }])
       await expect(lines(page).last()).toHaveText('gold.jpgImported')

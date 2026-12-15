@@ -22,7 +22,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { agentInputs, newWishId, readGuideTopic, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
+import { agentInputs, newWishId, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent'
 import { createScriptedAdapter } from '@thrashplay/wishem-agent/adapters/scripted'
 import { storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import {
@@ -35,7 +35,7 @@ import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { parseSessionLine, type SessionLine } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { TasksPart } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { topicCalls } from '../scripts/topic-calls.js'
+import type { ToolCall } from '../scripts/call-tools.js'
 import { resolveArguments, type Results } from './test/call-references.js'
 import { startGuide, untilNoProcess, type Guide, type GuideFolders } from './test/code-guide.js'
 
@@ -54,6 +54,7 @@ const SHORT_TEST_MS = 60_000
 
 const KEY = 'fake-key-5f2c'
 const FIXTURE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators')
+const FAKE_SERVICE = 'http://127.0.0.1:5383/v2/create-image-pixen'
 const PAGE = 'page-0123456789abcdef-input'
 const CT_IMAGE = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const F_IMAGE_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -265,13 +266,23 @@ describe('the session log of the workbench start', () => {
     writeFileSync(temporary, FAKE_PNGS[2])
     renameSync(temporary, join(folders.model, 'assets', 'ring.png'))
     await until(() => scans.length > scansBefore, 'the scan of the swap', SWAP_MS)
-    await untilLines(1, 'the line of the hand swap')
+    await untilLines(2, 'the lines of the hand swap')
     expect(actions()).toEqual([
       {
         kind: 'asset-change',
         seq: expect.any(Number) as unknown,
         asset: A_RING,
         input: 'product/set-field',
+        by: 'storage',
+        at: expect.any(String) as unknown,
+      },
+      {
+        kind: 'picture',
+        seq: expect.any(Number) as unknown,
+        store: 'product',
+        asset: A_RING,
+        hash: hashOf(FAKE_PNGS[2]),
+        by: 'storage',
         at: expect.any(String) as unknown,
       },
     ])
@@ -286,7 +297,9 @@ describe('the session log of the workbench start', () => {
       }),
     )
     const address = `${fake.url}${FAKE_IMAGE_PATH}`
-    const calls = topicCalls(await readGuideTopic('generators'), address)
+    const calls = JSON.parse(
+      readFileSync(join(FIXTURE, 'calls.json'), 'utf8').replaceAll(FAKE_SERVICE, address),
+    ) as ToolCall[]
     const results: Results = new Map()
     const send = (tool: string, args: Record<string, unknown>) =>
       within(tools.callTool({ name: tool, arguments: args }), CALL_MS, `the call of ${tool}`)
@@ -301,7 +314,34 @@ describe('the session log of the workbench start', () => {
       )
     await started.until(() => reloaded('Generator') && reloaded('Latest'), 'the reload lines', RELOAD_MS)
     // The calls of the agent give no line.
-    expect(actions()).toHaveLength(1)
+    expect(actions()).toHaveLength(2)
+
+    // One image of the agent: a call of `putImage` and then an asset in the product with its hash.
+    const kept = await send('putImage', {
+      target: 'product',
+      pixels: { palette: { '.': 'transparent', a: '#5b6068' }, rows: ['.a', 'a.'], scale: 1 },
+    })
+    expect(kept.isError ?? false, JSON.stringify(kept.content)).toBe(false)
+    const keptHash = (kept.structuredContent as { hash: string }).hash
+    const placed = await send('addAsset', {
+      target: 'product',
+      components: [{ type: CT_IMAGE, fields: { [F_IMAGE_BYTES]: keptHash } }],
+    })
+    expect(placed.isError ?? false, JSON.stringify(placed.content)).toBe(false)
+    await untilLines(4, 'the lines of the image of the agent')
+    expect(actions().slice(2)).toEqual([
+      { kind: 'image-call', wish: session.wish, tool: 'putImage', hash: keptHash, at: expect.any(String) as unknown },
+      {
+        kind: 'picture',
+        seq: expect.any(Number) as unknown,
+        store: 'product',
+        asset: expect.any(String) as unknown,
+        hash: keptHash,
+        by: 'agent',
+        wish: session.wish,
+        at: expect.any(String) as unknown,
+      },
+    ])
 
     const idsOf = (call: number) => results.get(call) as { componentType: string; fields: string[] }
     const [F_LATEST_IMAGES = ''] = idsOf(4).fields
@@ -377,18 +417,32 @@ describe('the session log of the workbench start', () => {
     await started.until(() => entryOf(L)?.status !== 'working', 'the end of Latest', TASK_UNTIL_MS)
     const undone = await page.input.submit(agentInputs.undo({ wish }))
     expect(undone, JSON.stringify(undone)).toMatchObject({ ok: true })
-    await untilLines(8, 'the lines of the actions')
+    await untilLines(19, 'the lines of the actions')
 
+    const any = expect.any(Number) as unknown
     const seqOf = (kind: string) => (actions().find((line) => line.kind === kind) as { seq?: number } | undefined)?.seq
-    expect(actions().map(({ at, ...line }) => (typeof at === 'string' ? line : undefined))).toEqual([
-      { kind: 'asset-change', seq: expect.any(Number) as unknown, asset: A_RING, input: 'product/set-field' },
+    const hash = (n: number) => hashOf(FAKE_PNGS[n])
+    const fromTask = { kind: 'picture', store: 'product', by: 'task', from: expect.any(String) as unknown }
+    expect(actions().map(({ at, ...line }) => (typeof at === 'string' ? line : undefined))).toMatchObject([
+      { kind: 'asset-change', seq: any, asset: A_RING, input: 'product/set-field', by: 'storage' },
+      { kind: 'picture', store: 'product', asset: A_RING, hash: hash(2), by: 'storage' },
+      { kind: 'image-call', wish: session.wish, tool: 'putImage', hash: keptHash },
+      { kind: 'picture', store: 'product', hash: keptHash, by: 'agent', wish: session.wish },
       { kind: 'wish', seq: seqOf('wish'), wish },
-      { kind: 'generation', seq: expect.any(Number) as unknown, generator: G, images: 2 },
-      { kind: 'regeneration', seq: expect.any(Number) as unknown, generator: G, images: 1 },
-      { kind: 'import', seq: expect.any(Number) as unknown, asset: A_IMPORTED },
-      { kind: 'asset-change', seq: expect.any(Number) as unknown, asset: A_RING, input: 'product/set-asset-name' },
-      { kind: 'select', seq: expect.any(Number) as unknown, asset: first },
-      { kind: 'undo', seq: expect.any(Number) as unknown },
+      { kind: 'generation', seq: any, generator: G, images: 2 },
+      { kind: 'picture', store: 'workbench', by: 'task' },
+      { kind: 'picture', store: 'workbench', by: 'task' },
+      { kind: 'asset-change', input: 'tasks/result', by: 'task' },
+      fromTask,
+      { kind: 'regeneration', seq: any, generator: G, images: 1 },
+      { kind: 'picture', store: 'workbench', by: 'task' },
+      { kind: 'asset-change', input: 'tasks/result', by: 'task' },
+      fromTask,
+      { kind: 'import', seq: any, asset: A_IMPORTED },
+      { kind: 'picture', store: 'product', asset: A_IMPORTED, hash: hash(2), by: 'page' },
+      { kind: 'asset-change', seq: any, asset: A_RING, input: 'product/set-asset-name', by: 'page' },
+      { kind: 'select', seq: any, asset: first },
+      { kind: 'undo', seq: any },
     ])
     expect(actions().every((line) => typeof (line as { at?: unknown }).at === 'string')).toBe(true)
 

@@ -1,26 +1,59 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
-import { inputMapProblems, KEY_NAMES } from '@thrashplay/wishem-renderer-react/input-map'
-import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
+import {
+  DEFAULT_DEAD_ZONE,
+  GAMEPAD_BUTTONS,
+  inputMapProblems,
+  KEY_NAMES,
+} from '@thrashplay/wishem-renderer-react/input-map'
+import { STANDARD_FIELDS } from '@thrashplay/wishem-image-pipeline/stage-types'
+import { EVENT_VALUE_LIMITS, RESERVED_NOTES, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
-import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
+import { connect, startFixture } from './test-support.js'
+import { newWishId } from './wish-id.js'
+import {
+  addAssetSchema,
+  addEntitySchema,
+  addImageAssetSchema,
+  addStageSchema,
+  addStageTypeSchema,
+  collectGarbageSchema,
+  deriveStageTypeSchema,
+  listPipelineStatesSchema,
+  moveStageSchema,
+  promotePictureSchema,
+  putImageSchema,
+  readPipelineSchema,
+  removePicturesSchema,
+  replySchema,
+  restorePipelineStateSchema,
+  runStageSchema,
+  selectOutputSchema,
+  setReferencesSchema,
+  setResultSchema,
+  setStageSchema,
+  stageArgsSchema,
+  stopStageSchema,
+  writeScriptSchema,
+  writeViewSchema,
+} from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = [
   'assets',
-  'generators',
-  'image-filters',
+  'image-pipeline',
   'model-contract',
   'packages',
   'pixellab',
   'renderers',
   'script-api',
   'sidecars',
+  'stage-types',
   'tasks',
   'view-api',
   'workbench-and-product',
@@ -178,6 +211,288 @@ describe('script-api: a write through a reference', () => {
   it('has a ts example of a handler that reads ref and returns through', () => {
     const blocks = blocksOf(text('script-api')).filter((block) => block.language === 'ts')
     expect(blocks.some((block) => block.text.includes("ref('target')") && block.text.includes('through:'))).toBe(true)
+  })
+})
+
+describe('image-pipeline', () => {
+  const SCHEMAS = {
+    readPipeline: readPipelineSchema,
+    addImageAsset: addImageAssetSchema,
+    addStage: addStageSchema,
+    removeStage: stageArgsSchema,
+    moveStage: moveStageSchema,
+    setStage: setStageSchema,
+    runStage: runStageSchema,
+    stopStage: stopStageSchema,
+    selectOutput: selectOutputSchema,
+    setResult: setResultSchema,
+    keepOutput: stageArgsSchema,
+    setReferences: setReferencesSchema,
+    listPipelineStates: listPipelineStatesSchema,
+    restorePipelineState: restorePipelineStateSchema,
+    removePictures: removePicturesSchema,
+    collectGarbage: collectGarbageSchema,
+    promotePicture: promotePictureSchema,
+  }
+
+  const calls = () =>
+    blocksOf(text('image-pipeline'))
+      .filter((block) => block.language === 'json')
+      .flatMap((block) => JSON.parse(block.text) as { tool: string; arguments: unknown }[])
+
+  it('The list of topics: has a description of one line', async () => {
+    const topic = (await listGuideTopics()).find(({ name }) => name === 'image-pipeline')
+    expect(topic?.summary).toBeDefined()
+    expect(topic?.summary).not.toContain('\n')
+  })
+
+  it('The terms: gives each term of the pipeline', () => {
+    const body = text('image-pipeline')
+    const terms = [
+      'pipeline',
+      'pipeline component',
+      'stage',
+      'stage type',
+      'active picture',
+      'label',
+      'source hash',
+      'out of date',
+      'costs money',
+    ]
+    for (const term of terms) {
+      expect(body, term).toContain(`**${term}**`)
+    }
+    expect(body).toContain('Do not change the picture of an image asset with `setField` on the asset.')
+  })
+
+  it('says what the reconciler does with a picture that changes outside its pipeline', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('changes outside its pipeline')
+    expect(body).toContain('exactly one `File` stage')
+    expect(body).toContain('writes the result of the pipeline again')
+  })
+
+  it('No automatic and no manual stage: holds no term of the two kinds, and no result stage', () => {
+    for (const term of [/result stage/i, /automatic/i, /manual/i]) {
+      expect(text('image-pipeline')).not.toMatch(term)
+    }
+  })
+
+  it('says that runStage asks the designer before a run that costs money', () => {
+    expect(text('image-pipeline')).toContain('`runStage` asks the designer before a run that costs money.')
+  })
+
+  it('The tool keepOutput: says that it starts no run, and when to call it', () => {
+    expect(text('image-pipeline')).toContain(
+      '`keepOutput` starts no run. Call it only when the wish asks to keep the output of a stage.',
+    )
+  })
+
+  it('says that no tool changes a type of Wishem', () => {
+    expect(text('image-pipeline')).toContain('No tool changes a type of Wishem.')
+  })
+
+  it('The example calls: has one call of each tool of the pipeline, and each passes its schema', () => {
+    expect([...new Set(calls().map(({ tool }) => tool))].sort()).toEqual(Object.keys(SCHEMAS).sort())
+    for (const call of calls()) {
+      const result = SCHEMAS[call.tool as keyof typeof SCHEMAS].strict().safeParse(call.arguments)
+      expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
+    }
+  })
+
+  it('The stage Generate: gives its settings, the values of a run, and the price in readPipeline', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('## The stage Generate')
+    for (const setting of ['prompt', 'width', 'height', 'count', 'references', 'transparent', 'service']) {
+      expect(body, setting).toContain(`\`${setting}\``)
+    }
+    for (const part of [
+      '`refine`',
+      '`instructions`',
+      '`add`',
+      '`price`',
+      '`spent`',
+      '`cost`',
+      '`pixellab`',
+      'The stage type `Asset`',
+    ]) {
+      expect(body, part).toContain(part)
+    }
+    expect(body).toMatch(/`readPipeline`[^.]*`cost`/)
+  })
+
+  it('The tool setReferences: gives the two kinds of reference and the kept item', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`setReferences`')
+    expect(body).toMatch(/follows[^.]*asset/)
+    expect(body).toMatch(/`picture`[^.]*fixed/)
+    expect(body).toMatch(/`keep`/)
+    const kinds = calls()
+      .filter(({ tool }) => tool === 'setReferences')
+      .flatMap(({ arguments: args }) => (args as { references: object[] }).references)
+    expect(kinds.some((item) => 'asset' in item)).toBe(true)
+    expect(kinds.some((item) => 'picture' in item)).toBe(true)
+  })
+
+  it('The example of a refine: calls runStage with refine and instructions', () => {
+    const refine = calls().find(
+      ({ tool, arguments: args }) =>
+        tool === 'runStage' && typeof (args as { values?: { refine?: unknown } }).values?.refine === 'string',
+    )
+    expect(refine).toBeDefined()
+    expect((refine?.arguments as { values: Record<string, unknown> }).values).toHaveProperty('instructions')
+  })
+
+  it('says that runStage asks the designer before a paid run, with the price, and that each run asks', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('`runStage` asks the designer before a run that costs money. The question gives the price.')
+    expect(body).toContain('Each run asks.')
+  })
+
+  it('The earlier states: gives the five tools, picked, the garbage rules, and the local history', () => {
+    const body = text('image-pipeline')
+    expect(body).toContain('## The earlier states and the pictures')
+    for (const tool of [
+      'listPipelineStates',
+      'restorePipelineState',
+      'removePictures',
+      'collectGarbage',
+      'promotePicture',
+    ]) {
+      expect(body, tool).toContain(`\`${tool}\``)
+      expect(
+        calls().some((call) => call.tool === tool),
+        tool,
+      ).toBe(true)
+    }
+    expect(body).toContain('`picked`')
+    expect(body).toMatch(/collect[^.]*keeps/i)
+    expect(body).toMatch(/earlier states are local to the computer/)
+    expect(body).toContain('Call `collectGarbage` with `confirm` only when the wish asks for the removal.')
+  })
+
+  it('has a pointer from the topic assets', () => {
+    expect(text('assets')).toContain('the topic `image-pipeline`')
+    expect(text('assets')).toContain('the pipeline component')
+  })
+})
+
+describe('stage-types', () => {
+  const SCHEMAS = {
+    addStageType: addStageTypeSchema,
+    writeScript: writeScriptSchema,
+    writeView: writeViewSchema,
+    deriveStageType: deriveStageTypeSchema,
+  }
+
+  const calls = () =>
+    blocksOf(text('stage-types'))
+      .filter((block) => block.language === 'json')
+      .flatMap((block) => JSON.parse(block.text) as { tool: string; arguments: Record<string, unknown> }[])
+
+  it('The list of topics: has a description of one line', async () => {
+    const topic = (await listGuideTopics()).find(({ name }) => name === 'stage-types')
+    expect(topic?.summary).toBeDefined()
+    expect(topic?.summary).not.toContain('\n')
+  })
+
+  it('has a call of each tool that makes a stage type, and each call passes its schema', () => {
+    expect([...new Set(calls().map(({ tool }) => tool))].sort()).toEqual(Object.keys(SCHEMAS).sort())
+    for (const call of calls()) {
+      expect(TOOL_NAMES).toContain(call.tool)
+      const result = SCHEMAS[call.tool as keyof typeof SCHEMAS].strict().safeParse(call.arguments)
+      expect(result.success, `${call.tool}: ${JSON.stringify(result.error?.issues)}`).toBe(true)
+    }
+    const write = calls().find(({ tool }) => tool === 'writeScript')?.arguments
+    expect(write).toMatchObject({ target: 'workbench', name: 'Flip', sidecar: { stage: { each: true } } })
+  })
+
+  /**
+   * The text of the topic from the line `start` to the line that starts with `end`.
+   */
+  const part = (start: string, end: string): string => {
+    const body = text('stage-types')
+    const from = body.indexOf(`\n${start}\n`)
+    const to = body.indexOf(`\n${end}`, from + start.length + 2)
+    expect(from, start).toBeGreaterThan(-1)
+    expect(to, end).toBeGreaterThan(from)
+    return body.slice(from, to)
+  }
+
+  it('gives stage(), its request, and its context', () => {
+    const body = text('stage-types')
+    expect(body).toContain('`stage()`')
+    for (const word of ['input', 'settings', 'values', 'runs', 'run', 'add']) {
+      expect(body, word).toContain(`- \`${word}\`:`)
+    }
+    const context = part('The context:', '`make` gives')
+    for (const word of ['bytes', 'png', 'fetch', 'secrets', 'signal', 'progress', 'ref', 'self']) {
+      expect(context, word).toContain(`\`${word}\``)
+    }
+  })
+
+  it('gives each standard field and each reserved note', () => {
+    const body = text('stage-types')
+    for (const { name, type } of STANDARD_FIELDS) {
+      expect(body, name).toMatch(new RegExp(`^\\| \`${name}\` +\\| \`${type}\` +\\|`, 'm'))
+    }
+    const notes = part('## The reserved notes', '## ')
+    for (const note of RESERVED_NOTES) {
+      expect(notes, note).toContain(`\`${note}\``)
+    }
+  })
+
+  it('says when a stage runs, and that no stage has an automatic or a manual kind', () => {
+    const body = text('stage-types')
+    expect(body).toContain('source hash')
+    expect(body).toContain('A stage has no automatic kind and no manual kind.')
+  })
+
+  it('says what makes a stage cost money, and that only a person starts its run', () => {
+    const body = text('stage-types')
+    expect(body).toContain('A stage costs money when its script has a secret.')
+    expect(body).toContain('`sidecar.secrets`')
+    expect(body).toContain('`cost`')
+    expect(body).toContain('only an action of a person starts its run')
+  })
+
+  it('gives how to declare the name of a secret for stage()', () => {
+    const paid = part('## A stage that costs money', '## ')
+    expect(paid).toContain('the third type parameter of `stage()`')
+    const example = blocksOf(paid).find((block) => block.language === 'ts')?.text ?? ''
+    expect(example).toContain("stage<Settings, Record<string, never>, 'upscaler'>(")
+    expect(example).toContain('secrets.upscaler')
+  })
+
+  it('says which refusals of addStageType are for a setting and which for the label of the type', () => {
+    expect(text('stage-types')).toContain(
+      '`addStageType` refuses a setting with the label of a standard field. It also refuses the `label` of the type when a component type of the workbench has that label, and the `label` `Result`.',
+    )
+  })
+
+  it('names stage as a value that a script imports, also in the topics script-api and tasks', () => {
+    expect(text('script-api')).toContain('the values `task` and `stage` of `@thrashplay/wishem-scripts`')
+    expect(text('tasks')).toContain(
+      '`task` and `stage` are the values that a script imports from `@thrashplay/wishem-scripts`.',
+    )
+  })
+
+  it('gives each, the reason of a dropped picture, and the pictures that failed', () => {
+    const body = text('stage-types')
+    expect(body).toContain('`each`')
+    expect(body).toContain('the note `dropped`')
+    expect(body).toContain('`failed`')
+  })
+
+  it('gives the view and the derived stage type', () => {
+    const body = text('stage-types')
+    expect(body).toContain('`writeView`')
+    expect(body).toContain('`stage.from`')
+    expect(body).toContain('`Pipeline` is not a stage type')
+  })
+
+  it('has a pointer from the topic image-pipeline', () => {
+    expect(text('image-pipeline')).toContain('the topic `stage-types`')
   })
 })
 
@@ -368,6 +683,35 @@ describe('workbench-and-product', () => {
     expect(body).toContain('A view of the installed workbench cannot be written.')
   })
 
+  it('has the section `The files of the project` with the two tools and the rule', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('## The files of the project')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`listProjectFiles`')
+    expect(section).toContain('`readProjectFile`')
+    expect(section).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content.',
+    )
+  })
+
+  it('says that the project file tools write nothing and which files they refuse', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('write nothing')
+    expect(section).toContain('a path outside the project folder')
+    expect(section).toContain('a file that can hold a secret')
+    expect(section).toContain('a file that git ignores')
+  })
+
+  it('says which tool reads which file, and to read the model with `query`', () => {
+    const body = text('workbench-and-product')
+    const section = body.split('## The files of the project')[1]?.split(/\n## /)[0] ?? ''
+    expect(section).toContain('`readScript`')
+    expect(section).toContain('`readView`')
+    expect(section).toContain('`query`')
+    expect(section).toContain('not the tool for code of the model')
+  })
+
   it('says to call reply after the last change and again after a later change', () => {
     const body = text('workbench-and-product')
     expect(body).toMatch(/Call `reply` after your last change/)
@@ -424,6 +768,19 @@ describe('workbench-and-product', () => {
     expect(body).toContain('The last turns:')
     expect(body).toContain('`product:e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607`')
     expect(body).toMatch(/Use the target of a selected item for a change of that entity/)
+  })
+})
+
+describe('the tools that remove code', () => {
+  it.each(['script-api', 'view-api', 'workbench-and-product'])('%s names removeScript and removeView', (topic) => {
+    expect(text(topic)).toContain('`removeScript`')
+    expect(text(topic)).toContain('`removeView`')
+  })
+
+  it('workbench-and-product says that one undo brings a removed script or view back', () => {
+    expect(text('workbench-and-product')).toContain(
+      '`removeScript` and `removeView` remove a script or a view of the target. One undo of the wish brings it back. A view of the installed workbench cannot be removed.',
+    )
   })
 })
 
@@ -499,7 +856,7 @@ describe('asset-list in the guide', () => {
   it('model-contract says that asset-list has requires', () => {
     expect(text('model-contract')).toMatch(/An `asset` field and an `asset-list` field can have `requires`\./)
     expect(text('model-contract')).toMatch(
-      /Only an `asset` field, an `asset-list` field, and a `component` field have `requires`\./,
+      /Only an `asset` field, an `asset-list` field, a `component` field, and a `component-list` field have `requires`\./,
     )
   })
 
@@ -536,6 +893,15 @@ describe('image-list in the guide', () => {
     expect(row).toContain('`image`')
     expect(row).toContain('`candidate`')
     expect(row).toContain('`notes`')
+  })
+
+  it('the table of view-api gives a list of strings in the row component-list', () => {
+    expect(text('view-api')).toMatch(/^\| `component-list` +\| `readonly string\[\] \\\| undefined`/m)
+  })
+
+  it('script-api says that a component-list prop is a list of IDs, and that ref and through do not take it', () => {
+    expect(text('script-api')).toContain('A `component-list` field gives a list of component IDs.')
+    expect(text('script-api')).toContain('`ref` and `through` do not take a `component-list` prop.')
   })
 
   it('the table of view-api gives the list type of the items in the row image-list', () => {
@@ -1087,6 +1453,56 @@ describe('sidecars: the input map', () => {
   })
 })
 
+describe('sidecars: the gamepad sources', () => {
+  const section = () => sectionOf(text('sidecars'), 'The input map')
+  const example = () =>
+    JSON.parse(blocksOf(section()).find((block) => block.text.includes('"gamepad"'))?.text ?? 'null') as {
+      actions: Record<string, { gamepad?: object }>
+    } | null
+
+  it('has an example with gamepad sources for a direction and a button that passes the rules', () => {
+    const actions = Object.values(example()?.actions ?? {})
+    expect(actions.some((action) => 'direction' in action && action.gamepad !== undefined)).toBe(true)
+    expect(actions.some((action) => 'button' in action && action.gamepad !== undefined)).toBe(true)
+    expect(inputMapProblems(example())).toEqual([])
+  })
+
+  it('gives each button name, the default dead zone, and the value gamepad', () => {
+    for (const name of GAMEPAD_BUTTONS) {
+      expect(section(), name).toContain('`' + name + '`')
+    }
+    expect(section()).toContain('`' + String(DEFAULT_DEAD_ZONE) + '`')
+    expect(section()).toContain('`gamepad`')
+  })
+
+  it('gives the labels, the sticks, the dead zone, the steps, the order, and the rules', () => {
+    for (const word of [
+      'Xbox',
+      'PlayStation',
+      '`LeftX`',
+      '`RightY`',
+      '`deadZone`',
+      '`stick`',
+      '`buttons`',
+      '1/8',
+      'keys, then gamepad buttons, then the stick',
+      'The whole vector of a direction comes from one source.',
+      'The button "A" is not a valid button name.',
+      'The action name `gamepad` is the name of the gamepad value.',
+      'A browser gives a gamepad to the page only after the player presses a button of it.',
+      'No `Controller ready`: open the console. A gamepad with no standard mapping is not read.',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('gives the send step with a gamepad', () => {
+    expect(section()).toContain(
+      '{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 0.5, "moveY": 0, "sword": false, "gamepad": true } } }',
+    )
+  })
+})
+
 describe('view-api: the keys of the player', () => {
   it('puts the keys into an input map of the topic sidecars', () => {
     const section = sectionOf(text('view-api'), 'A player input')
@@ -1109,53 +1525,54 @@ describe('view-api: the keys of the player', () => {
   })
 })
 
-const NO_IMAGE = 'No image to select: the list has no image that is not dropped.'
+describe('view-api: the tab of a workbench tool', () => {
+  it('gives the tab of a tool, its Name field, the other entities, the scroll, and the hidden panel', () => {
+    const section = sectionOf(text('view-api'), 'The tab of a workbench tool')
+    for (const sentence of [
+      'The page shows each top-level entity of the workbench that draws a view in its own tab.',
+      'A tool is one top-level entity.',
+      'Give the entity of a tool a `Name` field with the name of the tool.',
+      'Put the other entities of the tool under that entity through `reference` fields and `reference-list` fields of its view.',
+      'The panel of a tool can be as tall as it needs, because its tab scrolls.',
+      'While its tab is not selected, a panel is hidden, and a view that measures itself gets 0 pixels.',
+      'The entity of the app bar has no tab.',
+    ]) {
+      expect(section, sentence).toContain(sentence)
+    }
+  })
+})
 
-describe('image-filters', () => {
-  it('has the title and the sections in their order', () => {
-    expect(text('image-filters').startsWith('# Image filters\n')).toBe(true)
-    expect([...text('image-filters').matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
-      'A step',
-      'The items',
-      'The push chain',
-      'eachImage',
-      'The background',
-      'PNG files',
-      'A repair step',
-      'A measure step',
-      'A select step',
+describe('eachImage in the topic tasks', () => {
+  it('has the section eachImage with its parts', () => {
+    const body = text('tasks')
+    expect([...body.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toContain('eachImage')
+    expect([...sectionOf(body, 'eachImage').matchAll(/^### (.+)$/gm)].map((match) => match[1])).toEqual([
+      'The errors',
+      'The cache',
+      'The rule for fn',
+      'The line of a run',
     ])
   })
 
-  it('names the parts of a chain', () => {
-    for (const name of ['eachImage', 'dropped', 'candidate', 'changed', 'target', 'fast-png', 'addPackage']) {
-      expect(text('image-filters'), name).toContain(name)
-    }
-    expect(text('image-filters')).toContain('topic `tasks`')
-    expect(text('image-filters')).toContain('See the topic `generators`.')
+  it('names the section in the context list of the topic tasks', () => {
+    expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
+      '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See "eachImage".',
+    )
   })
 
-  it('gives a step and its items', () => {
-    const step = sectionOf(text('image-filters'), 'A step')
-    for (const word of ['workbench', 'task on `changed`', '`image-list`', '`component`', 'requirement']) {
-      expect(step, word).toContain(word)
-    }
-    for (const form of ['**repair**', '**measure**', '**select**']) {
-      expect(step, form).toContain(form)
-    }
-    const items = sectionOf(text('image-filters'), 'The items')
-    expect(items).toContain('{ image, candidate?, notes }')
-    expect(items).toContain('`dropped`')
-    expect(items).toContain('keeps `candidate`')
+  it('gives the parts of the cache key and the rule that fn depends only on the image and the option fields', () => {
+    const section = sectionOf(text('tasks'), 'eachImage')
+    const part = (title: string) => section.split(/^### /m).find((text) => text.startsWith(`${title}\n`)) ?? ''
+    expect(part('The cache')).toContain('- The hash of the input image.')
+    expect(part('The rule for fn')).toContain('The result of `fn` must depend only on the image and the option fields.')
   })
 
-  it('gives the push chain, its runs, and a cycle', () => {
-    const chain = sectionOf(text('image-filters'), 'The push chain')
-    for (const word of ['generator', '`target`', '`bytes`', '`changed`', 'option field', 'equal', 'warning']) {
-      expect(chain, word).toContain(word)
+  it('has no pointer to a removed topic', () => {
+    for (const name of ['generators', 'image-filters']) {
+      for (const topic of TOPICS) {
+        expect(text(topic), `${topic}: ${name}`).not.toContain(`topic \`${name}\``)
+      }
     }
-    expect(chain).toContain('A list cannot go into a field of one image.')
-    expect(chain).toContain('The write through the reference "target" enters a cycle: <cycle>.')
   })
 
   it.each([
@@ -1175,94 +1592,10 @@ describe('image-filters', () => {
     '`fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.',
     'A task can read the clock and use `Math.random`, because the record holds its result.',
   ])('gives in the section eachImage: %s', (words) => {
-    expect(sectionOf(text('image-filters'), 'eachImage')).toContain(words)
-  })
-
-  it('gives the package of the PNG files', () => {
-    const png = sectionOf(text('image-filters'), 'PNG files')
-    for (const word of ['addPackage', 'fast-png', '^8.0.0', 'workbench', 'decode', 'encode', 'channels', 'depth']) {
-      expect(png, word).toContain(word)
-    }
-    expect(png).toContain('no `Buffer`')
-    expect(png).toContain('no image API')
-  })
-
-  it('has three examples, each with one task on changed', () => {
-    const blocks = blocksOf(text('image-filters')).filter((block) => block.language === 'ts')
-    expect(blocks).toHaveLength(3)
-    for (const block of blocks) {
-      expect(block.text.startsWith('// fixture package\n'), String(block.line)).toBe(true)
-      expect(block.text).toMatch(/^import \{ task \} from '@thrashplay\/wishem-scripts'$/m)
-      expect(block.text).toMatch(/^import type \{ ImageListItem, Script \} from '@thrashplay\/wishem-scripts'$/m)
-      expect(block.text).toContain('Script<Props, never, Refs>')
-      expect(block.text.match(/\btask\(/g)).toHaveLength(1)
-      expect(block.text).toMatch(/\bchanged: task\(/)
-    }
-    const [snap, fill, best] = blocks.map((block) => block.text)
-    expect(snap).toContain("import { decode, encode } from 'fast-png'")
-    expect(fill).toContain("import { decode } from 'fast-png'")
-    expect(snap).toContain('eachImage(')
-    expect(fill).toContain('eachImage(')
-    expect(best).toContain(NO_IMAGE)
-  })
-
-  it('gives the rule of an empty list', () => {
-    const select = sectionOf(text('image-filters'), 'A select step')
-    expect(select).toContain(NO_IMAGE)
-    expect(select).toContain('The target keeps its last image.')
-    expect(select).toContain('`failed`')
+    expect(sectionOf(text('tasks'), 'eachImage')).toContain(words)
   })
 
   it.each([
-    ['a step', 'A step', 'A step is a component type of the workbench with a task on `changed`.'],
-    ['the images field', 'A step', '- `images` (`image-list`): the input of the step.'],
-    ['the option fields', 'A step', '- The option fields: the settings of the step, for example a number or a string.'],
-    [
-      'the target field',
-      'A step',
-      '- `target` (`component`): the component that gets the output of the step. It has a requirement',
-    ],
-    ['repair', 'A step', '- A **repair** step changes images.'],
-    ['measure', 'A step', '- A **measure** step gives notes to each image, and can drop an image.'],
-    ['select', 'A step', '- A **select** step takes one image of the list.'],
-    [
-      'the requirement of a select step',
-      'The push chain',
-      'The requirement of its `target` is `bytes` of the type `bytes` that accepts `image/*`.',
-    ],
-    [
-      'the list of the generator',
-      'The push chain',
-      'To add images, the generator keeps its list in its own field `images`, adds the new items to it, and writes that list.',
-    ],
-    [
-      'the target of Best',
-      'A select step',
-      '- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.',
-    ],
-    ['the item form', 'The items', 'An item of an `image-list` value is `{ image, candidate?, notes }`:'],
-    ['the reserved note', 'The items', 'The note `dropped` is reserved.'],
-    ['candidate', 'The items', 'A step keeps `candidate` of each item.'],
-    ['the generator pushes', 'The push chain', 'pushes its images into `images` of the first step.'],
-    [
-      'each step pushes',
-      'The push chain',
-      'Each repair step and measure step pushes its list through `target` into `images` of the next step.',
-    ],
-    ['a select step pushes', 'The push chain', 'A select step pushes one image into a `bytes` field.'],
-    [
-      'a write sends changed',
-      'The push chain',
-      'A write through a reference in a task result sends `changed` to its target',
-    ],
-    [
-      'an option change',
-      'The push chain',
-      'The step runs again on its images, and each step after it that gets a new list also runs.',
-    ],
-    ['no call of the generator', 'The push chain', 'The generator is not called.'],
-    ['an equal list', 'The push chain', 'An equal list gives no write.'],
-    ['the warning of a cycle', 'The push chain', 'A cycle of targets gives a warning of the validation.'],
     ['the result image', 'eachImage', '- `image`: the bytes of a new image, a `Uint8Array`.'],
     ['the result notes', 'eachImage', '- `notes`: notes to add.'],
     ['the result drop', 'eachImage', '- `drop`: the reason to drop the item.'],
@@ -1295,34 +1628,66 @@ describe('image-filters', () => {
     ['a replay', 'eachImage', 'A replay uses the recorded task results and not the cache.'],
     ['what fn depends on', 'eachImage', 'The result of `fn` must depend only on the image and the option fields.'],
     ['fn cannot', 'eachImage', '`fn` cannot, because a hit gives the stored result again.'],
-    ['the check of the pixels', 'PNG files', 'Check `channels === 4 && depth === 8` before you read pixels.'],
-    [
-      'not RGBA',
-      'A repair step',
-      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
-    ],
-    [
-      'not RGBA',
-      'A measure step',
-      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
-    ],
-    ['a dropped item stays', 'The items', 'A dropped item stays in the list'],
-    ['select skips dropped', 'A select step', 'A select step looks only at the items with no note `dropped`.'],
-    ['no push', 'A select step', 'The step pushes nothing'],
-    ['the empty list', 'A select step', 'it throws `No image to select: the list has no image that is not dropped.`'],
-    [
-      'the status in a view',
-      'A select step',
-      'Show the status of the task in a view of the step: give `wishem.task` to `TaskStatus`.',
-    ],
-    ['the pointer to tasks', 'A select step', 'See the topic `tasks`, "The status in a view".'],
   ])('%s: the section %s holds %s', (_clause, section, sentence) => {
-    expect(sectionOf(text('image-filters'), section)).toContain(sentence)
+    expect(sectionOf(text('tasks'), section)).toContain(sentence)
+  })
+})
+
+describe('the requirement name of a label with a space', () => {
+  it('is in the topic model-contract', () => {
+    const body = text('model-contract')
+    expect(body).toContain('Tile size')
+    expect(body).toContain('tileSize')
   })
 
-  it('has a pointer in the context list of the topic tasks', () => {
-    expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
-      '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
+  it('is in the section of a write through a reference of script-api', () => {
+    const body = text('script-api')
+    const at = body.indexOf('## A write through a reference')
+    const section = body.slice(at).split(/\n## /, 2)[0] ?? ''
+    expect(section).toContain("ref('room')?.tileSize")
+    expect(section).toContain('needs no script and no sidecar')
+  })
+})
+
+describe('a workbench image of putImage and the held fault of a tool result', () => {
+  it('has in the section `The tool putImage` of assets that a workbench image goes into the product', () => {
+    const section = sectionOf(text('assets'), 'The tool putImage')
+    expect(section).toContain(
+      'With the target `workbench`, `putImage` also keeps the bytes in the byte storage of the product.',
     )
+    expect(section).toContain('Thus a script of the workbench can write the hash into a product asset.')
+  })
+
+  it('gives in script-api the key fault of a tool result, the reload, Resume, and the reply', () => {
+    const section = sectionOf(text('script-api'), 'A fault')
+    for (const sentence of [
+      'A tool result whose key `fault` is not `null` means that a script is stopped.',
+      'A reload of the script does not clear the fault.',
+      'Only the designer clears the fault, with the button Resume.',
+      'Name the fault and the button Resume in your reply.',
+    ]) {
+      expect(section).toContain(sentence)
+    }
+  })
+
+  it('has the sentences of putImage and reply in the descriptions of the tools', async () => {
+    const fixture = await startFixture()
+    try {
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const { tools } = await connection.client.listTools()
+        const description = (name: string) => tools.find((tool) => tool.name === name)?.description ?? ''
+        expect(description('putImage')).toContain(
+          'With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
+        )
+        expect(description('reply')).toContain(
+          'When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
+        )
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await fixture.stop()
+    }
   })
 })

@@ -286,6 +286,22 @@ describe('renderViewTypes', () => {
       })
     })
 
+    describe('a component-list field', () => {
+      const STAGES = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
+
+      it('gives a list of strings in Props and in Values, and no import of ReactNode', () => {
+        const text = renderViewTypes('Stages.view.json', APP_BAR, COMMAND, {
+          id: APP_BAR,
+          label: 'Pipeline',
+          fields: [{ id: STAGES, label: 'stages', type: 'component-list' }],
+        })
+        const [values, props] = text.split('export interface Props')
+        expect(values).toContain('  readonly stages: readonly string[]\n')
+        expect(props).toContain('  readonly stages: readonly string[] | undefined\n')
+        expect(text).not.toContain('ReactNode')
+      })
+    })
+
     describe('an image-list field', () => {
       const IMAGES = 'fld_9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a'
       const ITEM =

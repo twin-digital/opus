@@ -13,7 +13,7 @@ import type { CodeStorage } from './code-storage.js'
 import type { Rig } from './test/code.js'
 import { makeRig, WAIT_MS } from './test/code.js'
 
-const QUIET = 1000
+const QUIET = 500
 const TEST_MS = 60_000
 // Rounds of reads that the reader finishes while a commit waits at `placed`.
 const READ_ROUNDS = 20

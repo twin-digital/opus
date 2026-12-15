@@ -56,7 +56,7 @@ Each line after the first SHALL be one JSON object with the kind of the action, 
 
 ### Requirement: The kinds of action
 
-The workbench SHALL give these kinds: `wish` (an `agent/wish` input), `undo` (an `agent/undo` input), `generation` and `regeneration`, `import`, `asset-change`, `select`, and `error`. An input of the agent in a wish, an input of type `hub/*`, and an input that is the effect of an action SHALL give no action.
+The workbench SHALL give these kinds: `wish` (an `agent/wish` input), `undo` (an `agent/undo` input), `generation` and `regeneration`, `import`, `asset-change`, `select`, `picture`, `image-call`, and `error`. An input of type `agent/*` and an input of type `hub/*` SHALL give no action. An input of the agent in a wish SHALL give only `picture` actions. An input that is the effect of an action SHALL give no action of the kind of that action.
 
 #### Scenario: An undo
 
@@ -65,7 +65,7 @@ The workbench SHALL give these kinds: `wish` (an `agent/wish` input), `undo` (an
 
 #### Scenario: The changes of a wish
 
-- **WHEN** the agent adds an asset and sets fields in a wish
+- **WHEN** the agent adds an asset with no image and sets fields in a wish
 - **THEN** the log has the `wish` line and no line for the changes of the agent
 
 #### Scenario: A rewind
@@ -75,7 +75,7 @@ The workbench SHALL give these kinds: `wish` (an `agent/wish` input), `undo` (an
 
 ### Requirement: A generation has the count of its images
 
-A `tasks/result` input with no error that adds one or more workbench assets with a component of the type `Generation` SHALL give one action with the count of those assets in `images` and the component of the task in `generator`. The kind SHALL be `regeneration` when the same session log already has a generation of that component, and `generation` otherwise.
+An input that is not from the agent, that has no error, and that adds one or more workbench assets with a component of the type `Generation` SHALL give one action with the count of those assets in `images`, and in `generator` the component of the input, or the input type when the input names no component. The kind SHALL be `regeneration` when the same session log already has a generation of that generator, and `generation` otherwise.
 
 #### Scenario: The first generation
 
@@ -92,9 +92,14 @@ A `tasks/result` input with no error that adds one or more workbench assets with
 - **WHEN** the task of a generator ends with an error
 - **THEN** the log gets no `generation` line and no `regeneration` line
 
+#### Scenario: A script makes a generation
+
+- **WHEN** a script adds 2 candidates and sets `picked` to one of them in the same input
+- **THEN** the log gets one `generation` line with `images` 2 and no `select` line
+
 ### Requirement: An import and a change of an asset
 
-A `product/add-asset` input from the page SHALL give one `import` action with the asset ID. An input from the page or from the storage of the product folder that adds, removes, or changes a product asset, and that is not an import, SHALL give one `asset-change` action for each changed asset, with the asset ID and the input type.
+A `product/add-asset` input from the page SHALL give one `import` action with the asset ID. Another input that is not from the agent and that adds, removes, or changes a product asset SHALL give one `asset-change` action for each changed asset, with the asset ID, the input type, and the source `by`. The source `by` SHALL be `task` for `tasks/*`, `script` for `update/*` or `time/*`, `page` for the page, `storage` for the storage of the product folder, and `unknown` for each other input.
 
 #### Scenario: An imported PNG file
 
@@ -104,12 +109,17 @@ A `product/add-asset` input from the page SHALL give one `import` action with th
 #### Scenario: A rename
 
 - **WHEN** the designer renames a product asset in the page
-- **THEN** the log gets one `asset-change` line with the asset ID and the input type
+- **THEN** the log gets one `asset-change` line with the asset ID, the input type, and `by` `page`
 
 #### Scenario: A change of a task
 
 - **WHEN** the select step of a generator pushes an image into a product asset
-- **THEN** the log gets no `asset-change` line
+- **THEN** the log gets one `asset-change` line with `by` `task` and one `picture` line
+
+#### Scenario: A change of a script
+
+- **WHEN** a script sets a field of a product asset
+- **THEN** the log gets one `asset-change` line with `by` `script`
 
 ### Requirement: The select of a candidate
 
@@ -179,12 +189,12 @@ When a write of the session log fails, the workbench SHALL print one line `wishe
 
 ### Requirement: A command prints the summary of a session
 
-`wishem actions [<folder>] [--session <id>] [--json]` SHALL print the summary of the newest session log of the project, or of the session `<id>`: the session ID and file, the count of each kind (also 0), the images of the generations and of the regenerations, the time from the first action to the last action, and each error with its time. `--json` SHALL print the same summary as one JSON object.
+`wishem actions [<folder>] [--session <id>] [--json]` SHALL print the summary of the newest session log of the project, or of the session `<id>`: the session ID and file, the count of each kind (also 0), the images of the generations and of the regenerations, the pictures for each source, the image calls of each wish, the time from the first action to the last action, and each error with its time. `--json` SHALL print the same summary as one JSON object.
 
 #### Scenario: A known session
 
-- **WHEN** a session log has 3 wishes, a generation with 2 images, 2 regenerations with 1 image each, 1 import, 2 asset changes, 1 select, 1 undo, and 2 errors, from 09:14:40 to 09:27:11
-- **THEN** the command prints the counts 3, 1, 2, 1, 2, 1, 1, 2, the images 2 and 2, the time `12m 31s`, and the two errors, and ends with exit code 0
+- **WHEN** a session log has 3 wishes, a generation with 2 images, 2 regenerations with 1 image each, 1 import, 2 asset changes, 1 select, 1 picture of the agent, 1 image call, 1 undo, and 2 errors, from 09:14:40 to 09:27:11
+- **THEN** the command prints the counts 3, 1, 2, 1, 2, 1, 1, 1, 1, 2, the images 2 and 2, the picture count with `agent 1`, one line for each wish with its number of image calls, the time `12m 31s`, and the two errors, and ends with exit code 0
 
 #### Scenario: A session with no action
 
@@ -214,3 +224,46 @@ The command SHALL end with exit code 1 and one line on stderr when the folder is
 
 - **WHEN** the designer gives `wishem actions --all`
 - **THEN** the command prints the usage and ends with exit code 2
+
+### Requirement: A picture has its source
+
+An input that is not of type `hub/*` or `agent/*`, and that sets a `bytes` field of a workbench asset or a product asset to a new hash, SHALL give one `picture` action for each field, with the sequence number, the model, the asset ID, the hash, and the source `by`. The source `by` is `agent`, `script`, `task`, `page`, `storage`, or `unknown`. An action of the agent SHALL have the wish ID in `wish`. A product picture with the hash of a workbench asset SHALL have the ID of that asset in `from`.
+
+#### Scenario: A picture of the agent
+
+- **WHEN** the agent keeps an image with `putImage` and adds a product asset with its hash
+- **THEN** the log gets one `picture` line with `by` `agent`, the wish ID, and the hash
+
+#### Scenario: A picture of a script
+
+- **WHEN** a script sets the bytes of a product asset to a new hash
+- **THEN** the log gets one `picture` line with `by` `script`
+
+#### Scenario: A picture of a select step
+
+- **WHEN** a task writes the hash of a candidate into the bytes of a product asset
+- **THEN** the log gets one `picture` line with `by` `task` and the ID of the candidate in `from`
+
+#### Scenario: A candidate of a generation
+
+- **WHEN** a task adds a workbench asset with image bytes
+- **THEN** the log gets one `picture` line with the model `workbench` and `by` `task`
+
+#### Scenario: The hash stays
+
+- **WHEN** an input renames a product asset and keeps its bytes
+- **THEN** the log gets no `picture` line
+
+### Requirement: The image calls of the agent are in the log
+
+When a tool of a wish keeps an image in a byte storage, the workbench SHALL add one `image-call` action with the wish ID, the tool name, and the hash. A call that the byte storage refuses SHALL give no line.
+
+#### Scenario: A call of putImage
+
+- **WHEN** the agent calls `putImage` with a valid grid of pixels
+- **THEN** the log gets one `image-call` line with the wish ID, `putImage`, and the hash of the image
+
+#### Scenario: A refused call
+
+- **WHEN** a `putImage` call has no pixels and no SVG
+- **THEN** the log gets no `image-call` line

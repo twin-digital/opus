@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -38,9 +38,8 @@ const REQUEST_MS = 5_000
 const MESSAGE_MS = 10_000
 const CLOSE_MS = 15_000
 const CALL_MS = 20_000
-const REMOVE_MS = 20_000
-const REMOVE_STABLE_MS = 1_500
-const REMOVE_POLL_MS = 200
+// The file shares one Vite cache, so only its first start runs a cold dependency optimizer.
+const CACHE_DIR = process.env.WISHEM_VITE_CACHE_DIR as string
 const SAVE_WAIT_MS = 6_000
 const SAVE_ATTEMPTS = 3
 
@@ -51,27 +50,6 @@ let counter = 0
  * The rule that Tailwind writes for a class with an arbitrary letter spacing.
  */
 const ruleOf = (name: string) => `letter-spacing: ${/\[([\d.]+em)\]/.exec(name)?.[1] ?? ''}`
-
-/**
- * Removes a folder until it stays gone; the dependency optimizer of the server can write after the close.
- */
-const removeFolder = async (folder: string) => {
-  const deadline = Date.now() + REMOVE_MS
-  let goneSince = Number.POSITIVE_INFINITY
-  while (Date.now() < deadline) {
-    rmSync(folder, { recursive: true, force: true })
-    if (existsSync(folder)) {
-      goneSince = Number.POSITIVE_INFINITY
-    } else if (goneSince === Number.POSITIVE_INFINITY) {
-      goneSince = Date.now()
-    } else if (Date.now() - goneSince >= REMOVE_STABLE_MS) {
-      return
-    }
-    // eslint-disable-next-line wishem/no-fixed-wait -- the folder must stay gone, which has no event
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, REMOVE_POLL_MS))
-  }
-  rmSync(folder, { recursive: true, force: true })
-}
 
 /**
  * A promise that rejects when the wait is longer than `ms`.
@@ -188,15 +166,15 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
         } finally {
           try {
             for (const extra of extraFolders.splice(0)) {
-              await removeFolder(extra)
+              rmSync(extra, { recursive: true, force: true })
             }
           } finally {
-            await removeFolder(folder)
+            rmSync(folder, { recursive: true, force: true })
           }
         }
       }
     },
-    START_MS + CLOSE_MS + EXIT_MS + REMOVE_MS * 2,
+    START_MS + CLOSE_MS + EXIT_MS,
   )
 
   const start = async (extra: WorkbenchOptions = {}) => {
@@ -206,7 +184,7 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
       port: 0,
       hubPort: 0,
       viewTypes: false,
-      cacheDir: join(folder, 'cache'),
+      cacheDir: CACHE_DIR,
       secretsFile: join(folder, 'secrets.json'),
       log: (line) => lines.push(line),
       ...extra,
@@ -230,7 +208,7 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
         START_SCRIPT,
         START_OPTIONS: JSON.stringify({
           model,
-          cacheDir: join(folder, 'cache'),
+          cacheDir: CACHE_DIR,
           secretsFile: join(folder, 'secrets.json'),
           ...extra,
         }),

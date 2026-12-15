@@ -37,11 +37,15 @@ const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', imp
  */
 const WAIT_MS = 15_000
 /**
- * The start limit of the tests that reach it: at least 3 times the expected start of less than 3 seconds.
+ * The start limit of the tests with a restart that fails: at least 3 times the expected start of less than 3 seconds.
  */
 const START_MS = 10_000
 /**
- * The limit of a restart that reaches `START_MS`: at least 3 times the expected time of 11 seconds.
+ * The start limit of the tests that reach it: at least 3 times the expected start of less than 1.3 seconds.
+ */
+const SHORT_START_MS = 4000
+/**
+ * The limit of a restart that reaches `START_MS`: at least 3 times the expected time of 11 seconds with `START_MS`.
  */
 const SLOW_RESTART_MS = 40_000
 const TEST_MS = 120_000
@@ -955,13 +959,13 @@ export default {
 
   it('thaws the old process when it does not freeze in the start limit', { timeout: TEST_MS }, async () => {
     await makeProject()
-    const opened = await open({ startMs: START_MS, holdFreeze: () => new Promise<never>(() => undefined) })
+    const opened = await open({ startMs: SHORT_START_MS, holdFreeze: () => new Promise<never>(() => undefined) })
     const old = opened.construct
     await prepare(old)
 
     const result = await restart(old, SLOW_RESTART_MS)
 
-    expect(result).toEqual({ ok: false, message: 'The construct did not start in 10 seconds.' })
+    expect(result).toEqual({ ok: false, message: 'The construct did not start in 4 seconds.' })
     expect(processesOf(root)).toEqual([old.pid])
     expect((await within(fetch(`http://127.0.0.1:${String(portOf(old))}/`), 'the request')).status).toBe(404)
     await submit(old, timeInputs.setRunning(true))
@@ -975,7 +979,7 @@ export default {
     let port = 0
     let oldPid = 0
     const opened = await open({
-      startMs: START_MS,
+      startMs: SHORT_START_MS,
       answerMs: 60_000,
       holdRestart: async (point) => {
         if (point === 'serve') {
@@ -996,16 +1000,17 @@ export default {
       message: expect.stringContaining('EADDRINUSE') as string,
       ended: true,
     })
-    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
+    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 4 seconds.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
-  it('gives ended when the thaw start limit kills the old process before its close', { timeout: TEST_MS }, async () => {
+  it('gives ended when the thaw limit kills the old process before its close', { timeout: TEST_MS }, async () => {
     await makeProject()
     let port = 0
     let oldPid = 0
     const opened = await open({
       startMs: START_MS,
+      thawMs: 1000,
       answerMs: 60_000,
       holdRestart: async (point, earlier) => {
         if (point === 'serve') {
@@ -1033,7 +1038,7 @@ export default {
       message: expect.stringContaining('EADDRINUSE') as string,
       ended: true,
     })
-    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
+    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 1 second.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
 

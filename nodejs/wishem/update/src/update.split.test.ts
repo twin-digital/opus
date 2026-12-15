@@ -20,6 +20,7 @@ const model: Model = {
 const scripts: LoadedScript[] = [
   {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: { 'time/advance': (props) => ({ count: (props.count as number) + 1 }) },

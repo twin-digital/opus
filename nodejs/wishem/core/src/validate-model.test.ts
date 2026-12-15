@@ -18,6 +18,7 @@ const FLD7 = 'fld_55555555-6666-4777-8888-000000000007'
 const FLD8 = 'fld_55555555-6666-4777-8888-000000000008'
 const FLD9 = 'fld_55555555-6666-4777-8888-000000000009'
 const FLD10 = 'fld_55555555-6666-4777-8888-000000000010'
+const FLD11 = 'fld_55555555-6666-4777-8888-000000000011'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
@@ -119,7 +120,7 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('title')
       expect(problems[0]?.message).toContain('has the type "date"')
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component"',
+        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component", "component-list"',
       )
     })
 
@@ -135,9 +136,10 @@ describe('validateModel', () => {
         { id: FLD8, label: 'h', type: 'asset-list' },
         { id: FLD9, label: 'i', type: 'image-list' },
         { id: FLD10, label: 'j', type: 'component' },
+        { id: FLD11, label: 'k', type: 'component-list' },
       ]
       const result = validateModel(model([appBar({ fields })], []))
-      expect(FIELD_TYPES).toHaveLength(10)
+      expect(FIELD_TYPES).toHaveLength(11)
       expect(result.ok && result.model.definitions[0]?.fields.map((field) => field.type)).toEqual(
         FIELD_TYPES as unknown as string[],
       )
@@ -1512,7 +1514,7 @@ describe('validateModel: bytes and asset fields', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
       expect(problems[0]?.message).toBe(
-        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
+        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", "component", or "component-list" has it',
       )
     })
 
@@ -1571,7 +1573,7 @@ describe('validateModel: component fields', () => {
       const bad = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string', requires: [] }] }
       const problems = errors({ definitions: [bad], entities: [] })
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
+        'Field "title" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", "component", or "component-list" has it',
       )
     })
 
@@ -1649,7 +1651,7 @@ describe('validateModel: component fields', () => {
       const problems = errors(defs([{ name: 'a', type: 'date' }]))
       expect(problems[0]?.path).toEqual([...base, 0, 'type'])
       expect(problems[0]?.message).toBe(
-        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component"`,
+        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component", "component-list"`,
       )
       expect(validateModel(defs([{ name: 'a', type: 'component' }])).ok).toBe(true)
     })
@@ -1802,6 +1804,20 @@ describe('validateModel: component fields', () => {
     it('gives no warning for a target that meets the requirement', () => {
       const data = {
         definitions: [spriteType(), generator({ requires: REQ })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [spriteAsset()],
+      }
+      expect(warnings(data)).toEqual([])
+    })
+
+    it('gives no warning for a target with a field whose prop name is the item', () => {
+      const tile = {
+        id: SPRITE,
+        label: 'Room',
+        fields: [{ id: IMAGE, label: 'Tile size', type: 'number' }],
+      }
+      const data = {
+        definitions: [tile, generator({ requires: [{ name: 'tileSize', type: 'number' }] })],
         entities: [{ id: ENT, components: [holder(CASSET)] }],
         assets: [spriteAsset()],
       }
@@ -2335,7 +2351,7 @@ describe('validateModel: image-list fields', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
       expect(problems[0]?.message).toBe(
-        'Field "images" of Component type "Step" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
+        'Field "images" of Component type "Step" has `requires`, but only a field of the type "asset", "asset-list", "component", or "component-list" has it',
       )
     })
 
@@ -2658,5 +2674,171 @@ describe('validateModel: a cycle of component references', () => {
     it('gives no cycle warning for a chain of 20000', () => {
       expect(time(ring(20000, false)).warnings).toEqual([])
     }, 120000)
+  })
+})
+
+describe('validateModel: component-list fields', () => {
+  const PIPELINE = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const STAGE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
+  const STAGES = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+  const OUTPUT = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
+  const CP = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CB = 'c_6e7f8a9b-acbd-4ecf-8031-5c6d7e8f9a01'
+  const NONE = 'c_00000000-0000-4000-8000-000000000000'
+  const REQ = [{ name: 'output', type: 'image-list' }]
+  const thing = `Entity ${ENT} has the field "stages" of "Pipeline", which`
+  const path = ['entities', 0, 'components', 0, 'fields', STAGES]
+
+  const pipeline = (extra: Record<string, unknown> = {}) => ({
+    id: PIPELINE,
+    label: 'Pipeline',
+    fields: [{ id: STAGES, label: 'stages', type: 'component-list', ...extra }],
+  })
+  const stageType = (type = 'image-list') => ({
+    id: STAGE,
+    label: 'Stage',
+    fields: [{ id: OUTPUT, label: 'output', type }],
+  })
+  const data = (value: unknown, definitions: unknown[] = [pipeline(), stageType()]) => ({
+    definitions,
+    entities: [
+      {
+        id: ENT,
+        components: [
+          { id: CP, type: PIPELINE, fields: { [STAGES]: value } },
+          { id: CA, type: STAGE, fields: {} },
+          { id: CB, type: STAGE, fields: {} },
+        ],
+      },
+    ],
+  })
+  const problemsOf = (model: unknown) => {
+    const result = validateModel(model)
+    if (result.ok) {
+      throw new Error('expected an incorrect model')
+    }
+    return result.problems
+  }
+  const correct = (model: unknown, targets?: Model[]) => {
+    const result = validateModel(model, { targets })
+    if (!result.ok) {
+      throw new Error(`expected a correct model: ${JSON.stringify(result.problems)}`)
+    }
+    return result
+  }
+
+  it('keeps the requires of the field', () => {
+    const result = correct(data([], [pipeline({ requires: REQ }), stageType()]))
+    expect(result.model.definitions[0]?.fields[0]?.requires).toEqual(REQ)
+  })
+
+  it('names the type component-list for a requires that is not a list', () => {
+    const problems = problemsOf(data([], [pipeline({ requires: STAGE }), stageType()]))
+    expect(problems.map((problem) => problem.message)).toEqual([
+      'Field "stages" of Component type "Pipeline" has the type "component-list" and `requires` that is not a list',
+    ])
+  })
+
+  it('keeps a list of two components in its order', () => {
+    const result = correct(data([CB, CA]))
+    expect(result.model.entities[0]?.components[0]?.fields[STAGES]).toEqual([CB, CA])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('keeps an empty list, as a copy', () => {
+    const value: string[] = []
+    const result = correct(data(value))
+    value.push(CA)
+    expect(result.model.entities[0]?.components[0]?.fields[STAGES]).toEqual([])
+  })
+
+  it('accepts a list in a component of an asset that names components of an entity and of an asset', () => {
+    const result = correct({
+      ...data(undefined),
+      entities: [{ id: ENT, components: [{ id: CA, type: STAGE, fields: {} }] }],
+      assets: [
+        {
+          id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+          components: [
+            { id: CB, type: STAGE, fields: {} },
+            { id: CP, type: PIPELINE, fields: { [STAGES]: [CA, CB] } },
+          ],
+        },
+      ],
+    })
+    expect(result.warnings).toEqual([])
+  })
+
+  it('names the field and the ID for one ID two times', () => {
+    expect(problemsOf(data([CA, CA]))).toEqual([
+      {
+        severity: 'error',
+        message: `${thing} has an item at the index 1 that repeats the ID "${CA}" of an earlier item`,
+        path: [...path, 1],
+      },
+    ])
+  })
+
+  it('names the field and the type for a value that is not a list', () => {
+    expect(problemsOf(data(CA))).toEqual([
+      {
+        severity: 'error',
+        message: `Entity ${ENT} has the value "${CA}" for the field "stages" of "Pipeline", but the type of the field is "component-list"`,
+        path,
+      },
+    ])
+  })
+
+  it.each([
+    ['an entity ID', ENT],
+    ['a number', 7],
+  ])('refuses an item that is %s', (_name, item) => {
+    expect(problemsOf(data([CA, item])).map((problem) => problem.path)).toEqual([[...path, 1]])
+  })
+
+  it('gives one warning for an item with no target, with the place of the item', () => {
+    const result = correct(data([CA, NONE]))
+    expect(result.warnings).toEqual([
+      {
+        severity: 'warning',
+        message: `${thing} has an item at the index 1 that refers to the component "${NONE}", and no component has that ID`,
+        path: [...path, 1],
+      },
+    ])
+    expect(result.model.entities[0]?.components[0]?.fields[STAGES]).toEqual([CA, NONE])
+  })
+
+  it('gives one warning for an item that does not meet the requirement', () => {
+    const result = correct(data([CA], [pipeline({ requires: REQ }), stageType('string')]))
+    expect(result.warnings).toEqual([
+      {
+        severity: 'warning',
+        message: `${thing} has an item at the index 0 that refers to the component "${CA}" of the type "Stage", which has no field "output" of the type "image-list"`,
+        path: [...path, 0],
+      },
+    ])
+  })
+
+  it('finds the target of an item in the targets', () => {
+    const product = correct({
+      definitions: [stageType()],
+      entities: [],
+      assets: [{ id: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f', components: [{ id: NONE, type: STAGE, fields: {} }] }],
+    }).model
+    expect(correct(data([NONE]), [product]).warnings).toEqual([])
+  })
+
+  it('gives no cycle warning for a list that names its own component', () => {
+    expect(correct(data([CP])).warnings).toEqual([])
+  })
+
+  it('gives no cycle warning for two lists that name each other', () => {
+    const model = data([])
+    model.entities[0].components = [
+      { id: CA, type: PIPELINE, fields: { [STAGES]: [CB] } },
+      { id: CB, type: PIPELINE, fields: { [STAGES]: [CA] } },
+    ]
+    expect(correct(model).warnings).toEqual([])
   })
 })

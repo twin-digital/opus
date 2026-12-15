@@ -61,7 +61,13 @@ describe('ProductPanel', () => {
           scope={[{ store: 'product', model }]}
           source='product'
           bytesUrl={(hash) => `/bytes/${hash}`}
-          imports={{ results: [], skipped: 0, onClear: () => undefined }}
+          imports={{
+            results: [],
+            skipped: 0,
+            onClear: () => undefined,
+            onGenerate: () => undefined,
+            renderNewImage: () => null,
+          }}
           onSource={() => undefined}
           onSelect={() => undefined}
           {...props}
@@ -233,7 +239,13 @@ describe('ProductPanel', () => {
             scope={[{ store: 'product', model: deckModel }]}
             source='product'
             bytesUrl={(hash) => `/bytes/${hash}`}
-            imports={{ results: [], skipped: 0, onClear: () => undefined }}
+            imports={{
+              results: [],
+              skipped: 0,
+              onClear: () => undefined,
+              onGenerate: () => undefined,
+              renderNewImage: () => null,
+            }}
             onSource={() => undefined}
             selected={DECK}
             onSelect={() => undefined}
@@ -865,6 +877,61 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('a component-list field', () => {
+    const PIPELINE_TYPE = 'ct_pipeline'
+    const FILE_TYPE = 'ct_file'
+    const FLIP_TYPE = 'ct_flip'
+    const PIPE_ENTITY = 'e_5f0c1d2e-eeee-ffff'
+    const FILE_STAGE = cid(PIPE_ENTITY, FILE_TYPE)
+    const FLIP_STAGE = cid(PIPE_ENTITY, FLIP_TYPE)
+    const MISSING = 'c_00000000-0000-4000-8000-000000000000'
+    const withStages: Model = {
+      assets: [],
+      definitions: [
+        { id: FILE_TYPE, label: 'File', fields: [] },
+        { id: FLIP_TYPE, label: 'Flip', fields: [] },
+        {
+          id: PIPELINE_TYPE,
+          label: 'Pipeline',
+          fields: [{ id: 'fld_stages', label: 'stages', type: 'component-list' }],
+        },
+      ],
+      entities: [
+        {
+          id: PIPE_ENTITY,
+          enabled: true,
+          components: [
+            comp(PIPE_ENTITY, FILE_TYPE),
+            comp(PIPE_ENTITY, FLIP_TYPE),
+            comp(PIPE_ENTITY, PIPELINE_TYPE, { fld_stages: [FILE_STAGE, FLIP_STAGE, MISSING] }),
+          ],
+        },
+      ],
+    }
+    const drawStages = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withStages,
+        scope: [{ store: 'product', model: withStages }],
+        selected: PIPE_ENTITY,
+        ...props,
+      })
+    }
+    const lines = () => Array.from(container.querySelectorAll('ol li')).map((line) => line.textContent)
+    const textOf = (type: string, label: string) =>
+      `${label} · ${cid(PIPE_ENTITY, type).slice(0, 10)} in File, Flip, Pipeline · e_5f0c1d2e`
+
+    it('shows the text of each of three components, and `Not found` for an ID with no component', () => {
+      drawStages()
+      expect(lines()).toEqual([textOf(FILE_TYPE, 'File'), textOf(FLIP_TYPE, 'Flip'), 'Not found'])
+    })
+
+    it('shows the texts of the items of the live value in the run mode', () => {
+      drawStages({ run: 'running', live: { [cid(PIPE_ENTITY, PIPELINE_TYPE)]: { fld_stages: [FLIP_STAGE] } } })
+      expect(lines()).toEqual([textOf(FLIP_TYPE, 'Flip')])
+      expect(container.textContent).toContain('Saved value: 3 items')
+    })
+  })
+
   describe('names and asset files', () => {
     const ROOM = 'ct_room'
     const LINKS = 'ct_links'
@@ -1136,6 +1203,71 @@ describe('ProductPanel', () => {
       })
       expect(container.querySelector('input[aria-label="Asset enabled"]')).not.toBeNull()
       expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+  })
+
+  describe('Ctrl+F', () => {
+    const key = (target: Element, init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+      act(() => {
+        target.dispatchEvent(event)
+      })
+      return event
+    }
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const field = () => container.querySelector<HTMLInputElement>('fieldset input[type="checkbox"]')
+
+    it('puts the focus in the filter box from the inspector, selects its text, and prevents the default', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      const input = box()
+      expect(input).not.toBeNull()
+      act(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        set?.call(input, 'coin')
+        input?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      const target = field()
+      expect(target).not.toBeNull()
+      target?.focus()
+      const event = key(target as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(box())
+      expect(box()?.selectionStart).toBe(0)
+      expect(box()?.selectionEnd).toBe(4)
+    })
+
+    it('does the same for Cmd+F and for a capital F', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', metaKey: true },
+        { key: 'F', ctrlKey: true },
+      ]) {
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(true)
+        expect(document.activeElement).toBe(box())
+      }
+    })
+
+    it('does nothing with no entity, with no filter box', () => {
+      draw({ model: { ...model, entities: [] }, scope: [{ store: 'product', model: { ...model, entities: [] } }] })
+      expect(box()).toBeNull()
+      const event = key(container.querySelector('section') as Element, { key: 'f', ctrlKey: true })
+      expect(event.defaultPrevented).toBe(false)
+    })
+
+    it('does nothing with Shift or Alt, or with no Ctrl or Cmd, or with another key', () => {
+      draw({ selected: SAMPLE_ENTITY })
+      for (const init of [
+        { key: 'f', ctrlKey: true, shiftKey: true },
+        { key: 'f', ctrlKey: true, altKey: true },
+        { key: 'f' },
+        { key: 'g', ctrlKey: true },
+      ]) {
+        const event = key(field() as Element, init)
+        expect(event.defaultPrevented).toBe(false)
+        expect(document.activeElement).not.toBe(box())
+      }
     })
   })
 
@@ -1884,6 +2016,44 @@ describe('ProductPanel', () => {
         await flush()
         expect(document.activeElement).not.toBe(rm(CH))
       })
+    })
+  })
+
+  describe('the entity filter', () => {
+    const box = () => container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+    const type = (text: string) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box(), text)
+        box()?.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    it('matches the full ID of an entity, not only its short ID', () => {
+      draw()
+      type('bbbb-cccc')
+      expect(items().map((item) => item.textContent)).toEqual(['Switche_5f0c1d2e'])
+    })
+
+    it('matches the label of a component type', () => {
+      draw()
+      type('counter')
+      expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3'])
+    })
+
+    it('keeps a hidden selected entity in the inspector', () => {
+      draw({ selected: SWITCH_ENTITY })
+      type('color')
+      expect(items()).toHaveLength(1)
+      expect(container.querySelector('h2')?.textContent).toBe('Switch')
+    })
+
+    it('clears the text when the source changes', () => {
+      draw()
+      type('color')
+      draw({ source: 'workbench' })
+      expect(box()?.value).toBe('')
+      expect(items()).toHaveLength(2)
     })
   })
 })

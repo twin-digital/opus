@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDefinition, Model, ReferenceScope } from '@thrashplay/wishem-core'
-import { componentFieldView } from './component-field.js'
+import { componentFieldView, componentListView } from './component-field.js'
 
 const SPRITE = 'ct_sprite'
 const CAPTION = 'ct_caption'
@@ -110,6 +110,31 @@ describe('componentFieldView', () => {
     })
   })
 
+  it('gives the option text and no problem for a field whose prop name is the item', () => {
+    const room = { id: 'ct_room', label: 'Room', fields: [{ id: 'fld_tile', label: 'Tile size', type: 'number' }] }
+    const roomComponent = 'c_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
+    const model = {
+      definitions: [room],
+      assets: [],
+      entities: [
+        {
+          id: ENTITY,
+          enabled: true,
+          components: [{ id: roomComponent, type: 'ct_room', enabled: true, fields: {} }],
+        },
+      ],
+    } as unknown as Model
+    const field: FieldDefinition = {
+      id: 'fld_target',
+      label: 'target',
+      type: 'component',
+      requires: [{ name: 'tileSize', type: 'number' }],
+    }
+    expect(componentFieldView([{ store: 'product', model }], field, roomComponent).reference).toEqual({
+      text: 'Room · c_3c4d5e6f in Room · e_99969ed3',
+    })
+  })
+
   it('gives the short ID and the reason for a value with no target', () => {
     expect(componentFieldView(workbenchScope, target, MISSING).reference).toEqual({
       text: 'c_00000000',
@@ -162,5 +187,47 @@ describe('componentFieldView with names and asset files', () => {
     } as unknown as Model
     const view = componentFieldView([{ store: 'product', model: named }], anyTarget, undefined)
     expect(optionTexts(view)).toEqual(['Caption · c_1a2b3c4d in First room · e_99969ed3'])
+  })
+})
+
+describe('componentListView', () => {
+  const list: FieldDefinition = {
+    id: 'fld_stages',
+    label: 'stages',
+    type: 'component-list',
+    requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+  }
+
+  it('gives an item with a target that meets the requirement the text of the select', () => {
+    expect(componentListView(productScope, list, [SPRITE_COMPONENT])).toEqual([
+      { id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c' },
+    ])
+  })
+
+  it('gives an item with a target that does not meet the requirement the same text', () => {
+    expect(componentListView(productScope, list, [CAPTION_COMPONENT])).toEqual([
+      { id: CAPTION_COMPONENT, text: 'Caption · c_1a2b3c4d in Counter, Caption · e_99969ed3' },
+    ])
+  })
+
+  it('gives an item with no target no text', () => {
+    expect(componentListView(productScope, list, [MISSING])).toStrictEqual([{ id: MISSING }])
+  })
+
+  it('keeps the order of the value', () => {
+    const view = componentListView(productScope, list, [MISSING, CAPTION_COMPONENT, SPRITE_COMPONENT])
+    expect(view.map((item) => item.id)).toEqual([MISSING, CAPTION_COMPONENT, SPRITE_COMPONENT])
+  })
+
+  it('gives no item for no value and for an empty list', () => {
+    expect(componentListView(productScope, list, undefined)).toEqual([])
+    expect(componentListView(productScope, list, [])).toEqual([])
+  })
+
+  it('names the file of an asset', () => {
+    const files = { product: { [ASSET]: ['assets/hero.png'] } }
+    expect(componentListView(productScope, list, [SPRITE_COMPONENT], files)[0]?.text).toBe(
+      'Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c',
+    )
   })
 })

@@ -49,7 +49,7 @@ const deadline = (ms: number) => {
 }
 const itemOf = (page: Page, assetId: string) =>
   page.locator('[data-assets] li').filter({ hasText: assetId.slice(0, 10) })
-const lines = (page: Page) => page.locator('[data-assets] [role="status"] li')
+const lines = (page: Page) => page.locator('[data-assets] [role="status"]:not(.sr-only) li')
 const hashOfAsset = (port: Port, assetId: string) =>
   (port.read().product as Model).assets.find((asset) => asset.id === assetId)?.components[0]?.fields[IMAGE_BYTES_FIELD]
 
@@ -59,7 +59,7 @@ const hashOfAsset = (port: Port, assetId: string) =>
 const openPage = async (context: BrowserContext) => {
   const page = await context.newPage()
   await page.goto('/', { timeout: WAIT_MS })
-  await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled(WAIT)
+  await expect(page.getByRole('button', { name: 'Add image' })).toBeEnabled(WAIT)
   await showAllAssets(page)
   return { page, count: await assetCount(page) }
 }
@@ -249,7 +249,7 @@ test.describe('the import of a file, with two pages', () => {
     }
   })
 
-  test('the same bytes dropped on two pages at the same time give two assets and one file', async ({ context }) => {
+  test('the same bytes dropped on two pages at the same time give two assets and two files', async ({ context }) => {
     test.setTimeout(252_000)
     const { link, port } = await openImportWorkbench()
     const seq = await importSeq()
@@ -265,7 +265,8 @@ test.describe('the import of a file, with two pages', () => {
       await expect.poll(() => assetCount(one.page), WAIT).toBe(before + 2)
       await expect.poll(() => assetCount(two.page), WAIT).toBe(before + 2)
       expect(assetIds(port).filter((id) => !startIds.includes(id))).toHaveLength(2)
-      await expect.poll(() => assetFiles(`twin-${STAMP}`), WAIT).toEqual([`twin-${STAMP}.png`])
+      const files = [`twin-${STAMP}.png`, `twin-${STAMP}-2.png`]
+      await expect.poll(() => assetFiles(`twin-${STAMP}`).sort(), WAIT).toEqual(files.sort())
     } finally {
       try {
         await rewindTo(port, seq, startIds)
@@ -291,7 +292,10 @@ test.describe('the import of a file, with two pages', () => {
       const imported = until(port, 'a new asset', () => assetIds(port).length === startIds.length + 1)
       await dropFiles(page, [{ name: `Bench ${STAMP}.png`, type: 'image/png', bytes: ownPng('bench') }])
       await imported
-      await expect(page.locator('[data-assets] [role="status"] li')).toHaveText([`Bench ${STAMP}.pngImported`], WAIT)
+      await expect(page.locator('[data-assets] [role="status"]:not(.sr-only) li')).toHaveText(
+        [`Bench ${STAMP}.pngImported`],
+        WAIT,
+      )
       await expect(target.locator('option:checked')).toHaveText(shown ?? '', WAIT)
       await expect(page.getByText('An import adds an asset to the product.')).toBeVisible(WAIT)
     } finally {

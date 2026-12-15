@@ -236,3 +236,12 @@ While `wishem workbench` runs, each sidecar in `product/views/react` of the proj
 
 - **WHEN** the designer runs `wishem workbench --port 0 --hub-port 0` in a new project, and writes `product/views/react/Picture.view.json` with the kind `react` and the component type `Image` of the project, with no `props`
 - **THEN** the sidecar gets a prop map with one name for each field of `Image`, the terminal has a line that starts with `wishem: product: changed Picture.view.json`, no `.view.gen.ts` file is in the project, and no file in the folder of the installed workbench changed
+
+### Requirement: wishem workbench gives the project root to the workbench
+
+`wishem workbench` SHALL give the root of the project to the workbench as the option `project`, so that the app bar shows the project name and has the build control.
+
+#### Scenario: The name in the app bar
+
+- **WHEN** a person runs `wishem workbench` in the project folder `my-game` and opens the page
+- **THEN** the app bar shows `my-game`

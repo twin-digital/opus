@@ -46,6 +46,10 @@ const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
 const LOCKS = slotLockNames().map((name) => join(process.env.WISHEM_LOCK_DIR || '/tmp', name))
 const HEAVY = /vitest|tsc|eslint|turbo|tsdown|playwright|godot|docker/
 const intervalMs = Number(process.argv[2] ?? 60000)
+if (!(Number.isFinite(intervalMs) && intervalMs > 0)) {
+  console.error('Usage: node resource-log.mjs [interval-ms]  (interval-ms: a positive number, default 60000)')
+  process.exit(2)
+}
 const MB = 1024 * 1024
 // Add a column only at the end: readers use the names or the positions of the columns.
 const HEADER =

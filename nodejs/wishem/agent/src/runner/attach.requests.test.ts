@@ -7,7 +7,7 @@ import type { ToolServer } from '../tool-server.js'
 import { waitFor, within } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
-import type { AgentPart, PackageRequest } from '../wishes/wish-list.js'
+import type { AgentPart, WishRequest } from '../wishes/wish-list.js'
 import { APPROVAL_LIMIT_MS, attachAgent } from './attach.js'
 import type { AgentRunner } from './attach.js'
 
@@ -35,7 +35,7 @@ interface Held {
    * Sends a wish, and gives its ID and the `seq` of its request when the request waits.
    */
   wishWithRequest: () => Promise<{ wish: string; seq: number }>
-  requests: (wish: string) => readonly PackageRequest[]
+  requests: (wish: string) => readonly WishRequest[]
   /**
    * Each `agent/approve` that the runner tries to send, also when the hub refuses it.
    */
@@ -128,6 +128,7 @@ const start = (
       url: 'http://127.0.0.1:1/mcp',
       token: 'token',
       answer: () => undefined,
+      calls: () => ({ rows: [], dropped: 0 }),
       storeWish: () => Promise.resolve({ ok: false, text: 'No store.' }),
       close: closeSession,
     }),
@@ -211,10 +212,10 @@ describe('the limit of a package request', () => {
     'starts the time limit of the wish again with the time that is left after an answer',
     async () => {
       const gate = deferred()
-      const h = start({ timeoutMs: 6_000, approvalLimitMs: 5_000 }, undefined, gate.promise)
+      const h = start({ timeoutMs: 3_000, approvalLimitMs: 2_500 }, undefined, gate.promise)
       const sent = await h.page.submit(agentInputs.wish({ wish: newWishId(), text: 'add noise' }))
       expect(sent.ok).toBe(true)
-      await quiet(4_000)
+      await quiet(1_500)
       gate.resolve()
       const wish = (h.part().wishes.at(-1) as { wish: string }).wish
       const request = await within(
@@ -229,8 +230,8 @@ describe('the limit of a package request', () => {
         code: 'time',
         message: TIME_PROBLEM,
       })
-      // The wish used 4000 ms of 6000 ms: about 2000 ms are left. A timer that starts again with 6000 ms ends later.
-      expect(elapsed).toBeLessThan(4_500)
+      // The wish used 1500 ms of 3000 ms: about 1500 ms are left. A timer that starts again with 3000 ms ends later.
+      expect(elapsed).toBeLessThan(2_250)
     },
     TEST_TIMEOUT,
   )

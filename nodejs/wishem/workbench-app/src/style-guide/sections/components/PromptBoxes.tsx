@@ -28,6 +28,11 @@ export const PromptBoxes = () => (
         <PromptBox label='Wish while working' defaultValue={TEXT} working onSend={noop} onStop={noop} />
       </div>
     </Specimen>
+    <Specimen label='Prompt box, waiting for an answer'>
+      <div className='p-3' data-testid='prompt-waiting'>
+        <PromptBox label='Wish while waiting' defaultValue={TEXT} working waiting onSend={noop} onStop={noop} />
+      </div>
+    </Specimen>
     <Specimen label='Prompt box, disabled'>
       <div className='p-3' data-testid='prompt-disabled'>
         <PromptBox

@@ -1,28 +1,37 @@
-// Purpose: data of the Metrics tab about the periodic UI runs of main (runs, failure rate, fix cost, red windows, rework, main tile).
+// Purpose: data of the Metrics tab about the periodic UI runs of main, local and CI (runs, failure rate, fix cost, red windows, rework, main tile).
 // Usage: node ui-run-metrics.mjs [--days <n>]
 // The series functions are pure: they take `now` and never read the clock. `createCollector` reads the sources.
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { promisify, stripVTControlCharacters } from 'node:util'
 import { isMain } from './main-guard.mjs'
 import { STATE_DIR } from './state-dir.mjs'
-import { parseRows, testsOfPart } from './ui-sweep.mjs'
+import { parseRows, testsOfLog, testsOfPart } from './ui-sweep.mjs'
 
 const DAY_MS = 86_400_000
 
-/** Returns the runs of the last `days` days, oldest first. `now` is in ms (`Date.now()`). `rows` come from `parseRows` of `ui-sweep.mjs`. */
+/**
+ * Returns the runs of the last `days` days, oldest first. `now` is in ms (`Date.now()`). `rows` come from `parseRows`
+ * of `ui-sweep.mjs` or from the CI runs. A row with no `source` is local.
+ */
 export const runSeries = (rows, now, days = 14) => {
   const from = now - days * DAY_MS
   return rows
     .filter((row) => Date.parse(row.time) >= from)
-    .map((row) => ({
-      time: row.time,
-      sha: row.sha,
-      result: row.result,
-      bug: row.bug ?? '',
-      specs: new Set((row.failing_specs ?? '').split(';').filter((spec) => spec !== '')).size,
-    }))
+    .map((row) => {
+      const failing = [...new Set((row.failing_specs ?? '').split(';').filter((spec) => spec !== ''))]
+      return {
+        time: row.time,
+        sha: row.sha,
+        result: row.result,
+        bug: row.bug ?? '',
+        specs: failing.length,
+        source: row.source ?? 'local',
+        failing,
+        parts: row.parts ?? [],
+      }
+    })
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
 }
 
@@ -273,7 +282,8 @@ export const mainTile = (rows, bugs) => {
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
   const newest = decided.at(-1)
   if (!newest) return { state: 'unknown', since: null, bug: null, sha: null }
-  if (newest.result === 'pass') return { state: 'green', since: newest.time, bug: null, sha: newest.sha }
+  const source = newest.source === undefined ? {} : { source: newest.source }
+  if (newest.result === 'pass') return { state: 'green', since: newest.time, bug: null, sha: newest.sha, ...source }
   let start = decided.length - 1
   while (start > 0 && decided[start - 1].result === 'fail') start -= 1
   const bug = newest.bug ?? ''
@@ -283,6 +293,7 @@ export const mainTile = (rows, bugs) => {
     since: decided[start].time,
     bug: bug === '' ? null : bug,
     sha: newest.sha,
+    ...source,
   }
 }
 
@@ -293,10 +304,126 @@ const REPO = 'twin-digital/opus'
 const run = promisify(execFile)
 const firstLine = (error) => String(error?.message ?? error).split('\n')[0]
 
+const PAGE_SIZE = 100
+const MAX_PAGES = 10
+const CI_BATCH = 8
+const CI_EVENTS = new Set(['schedule', 'workflow_dispatch'])
+const FAILED_STEP = new Set(['failure', 'cancelled'])
+const LOG_TIME = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z /
+const BUG_LINE = /UI-SWEEP bug #(\d+)/
+const partName = (job) => /\((.+)\)$/.exec(job.name)?.[1] ?? job.name
+
+/** Returns the runs of `ui-sweep.yaml` on `main` that are complete and were created at or after the day of `from`. */
+const listCiRuns = async (gh, from) => {
+  const since = new Date(from).toISOString().slice(0, 10)
+  const base = `repos/${REPO}/actions/workflows/ui-sweep.yaml/runs?branch=main&created=%3E%3D${since}&per_page=${PAGE_SIZE}`
+  const runs = []
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const list = (await gh(`${base}&page=${page}`)).workflow_runs
+    if (!Array.isArray(list)) throw new Error('no workflow_runs array')
+    runs.push(...list)
+    if (list.length < PAGE_SIZE) break
+  }
+  return runs.filter((entry) => entry.status === 'completed' && CI_EVENTS.has(entry.event))
+}
+
+/**
+ * Returns the row of one completed CI run, or null for a run that skipped a passed commit. A run is `fail` when the
+ * `Test` step of a UI part failed or was cancelled and the `report` job ran, `pass` on success, else `error`. A log that
+ * is not read adds a line to `errors`.
+ */
+const ciRow = async (source, entry, errors) => {
+  const { jobs } = await source.gh(`repos/${REPO}/actions/runs/${entry.id}/jobs?per_page=${PAGE_SIZE}`)
+  const ui = jobs.filter((job) => job.name.startsWith('ui-part') && job.conclusion !== 'skipped')
+  const passed = entry.conclusion === 'success'
+  if (passed && ui.length === 0) return null
+  const report = jobs.find((job) => job.name === 'report' && job.conclusion !== 'skipped')
+  const failed = ui.filter((job) => job.steps?.some((step) => step.name === 'Test' && FAILED_STEP.has(step.conclusion)))
+  const result =
+    passed ? 'pass'
+    : report && failed.length > 0 ? 'fail'
+    : 'error'
+  const logOf = async (job) => {
+    const text = await source.ghText(`repos/${REPO}/actions/jobs/${job.id}/logs`)
+    return stripVTControlCharacters(text)
+      .split(/\r?\n/)
+      .map((line) => line.replace(LOG_TIME, ''))
+      .join('\n')
+  }
+  const parts = result === 'fail' ? failed.map(partName) : []
+  const specs = []
+  for (const job of result === 'fail' ? failed : []) {
+    try {
+      specs.push(...testsOfLog(partName(job), await logOf(job)).map((test) => test.file))
+    } catch (error) {
+      errors.push(`CI run ${entry.id} has no specs of ${partName(job)}: ${firstLine(error)}`)
+      specs.push(partName(job))
+    }
+  }
+  let bug = ''
+  if (!passed && report) {
+    try {
+      bug = BUG_LINE.exec(await logOf(report))?.[1] ?? 'not-filed'
+    } catch (error) {
+      errors.push(`CI run ${entry.id} has no bug: ${firstLine(error)}`)
+    }
+  }
+  return {
+    time: entry.run_started_at ?? entry.created_at,
+    sha: entry.head_sha,
+    result,
+    bug,
+    failing_specs: [...new Set(specs)].join(';'),
+    source: 'ci',
+    parts,
+  }
+}
+
+/** Returns the CI rows since `from`. `cache` keeps each run that was read with no error. */
+const ciRows = async (source, from, cache, errors) => {
+  let runs
+  try {
+    runs = await listCiRuns(source.gh, from)
+  } catch (error) {
+    errors.push(`CI runs are missing: ${firstLine(error)}`)
+    return []
+  }
+  const read = async (entry) => {
+    const key = `${entry.id}/${entry.run_attempt}`
+    if (cache.has(key)) return { row: cache.get(key), lines: [] }
+    const lines = []
+    try {
+      const row = await ciRow(source, entry, lines)
+      if (lines.length === 0) cache.set(key, row)
+      return { row, lines }
+    } catch (error) {
+      return { row: null, lines: [`CI run ${entry.id} is missing: ${firstLine(error)}`] }
+    }
+  }
+  const rows = []
+  for (let at = 0; at < runs.length; at += CI_BATCH) {
+    for (const { row, lines } of await Promise.all(runs.slice(at, at + CI_BATCH).map(read))) {
+      errors.push(...lines)
+      if (row) rows.push(row)
+    }
+  }
+  return rows
+}
+
 /** Returns the default io: it reads the state folder, runs `token-log.mjs`, and runs `gh api`. */
 const defaultIo = () => {
   const jsonFiles = (dir, prefix) =>
     existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith(prefix) && name.endsWith('.json')) : []
+  const ghApi = async (path) => {
+    if (process.env.WISHEM_NO_GITHUB) throw new Error('WISHEM_NO_GITHUB is set')
+    const { stdout } = await run('gh', ['api', path], {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      timeout: GH_LIMIT_MS,
+      killSignal: 'SIGKILL',
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    return stdout
+  }
   return {
     readSweep: async () => {
       const file = join(STATE_DIR, 'ui-sweep.csv')
@@ -334,16 +461,8 @@ const defaultIo = () => {
       })
       return JSON.parse(stdout)
     },
-    gh: async (path) => {
-      if (process.env.WISHEM_NO_GITHUB) throw new Error('WISHEM_NO_GITHUB is set')
-      const { stdout } = await run('gh', ['api', path], {
-        env: { ...process.env, GH_ORG: 'twin-digital' },
-        timeout: GH_LIMIT_MS,
-        killSignal: 'SIGKILL',
-        maxBuffer: 16 * 1024 * 1024,
-      })
-      return JSON.parse(stdout)
-    },
+    gh: async (path) => JSON.parse(await ghApi(path)),
+    ghText: ghApi,
   }
 }
 
@@ -351,6 +470,7 @@ const defaultIo = () => {
 export const createCollector = (io = {}) => {
   const source = { ...defaultIo(), ...io }
   const cache = new Map()
+  const ciCache = new Map()
 
   const readBug = async (number, now, errors) => {
     const cached = cache.get(number)
@@ -378,7 +498,11 @@ export const createCollector = (io = {}) => {
     } catch (error) {
       errors.push(`sweep: ${firstLine(error)}`)
     }
-    const rows = parseRows(sweep).filter((row) => isObject(row) && Number.isFinite(Date.parse(row.time)))
+    const local = parseRows(sweep).map((row) => ({ ...row, source: 'local' }))
+    const ci = await ciRows(source, now - days * DAY_MS, ciCache, errors)
+    const rows = [...local, ...ci]
+      .filter((row) => isObject(row) && Number.isFinite(Date.parse(row.time)))
+      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
     const runs = runSeries(rows, now, days)
     const inRange = rows.filter((row) => Date.parse(row.time) >= now - days * DAY_MS)
     const numbers = new Set(bugNumbers(inRange))
@@ -437,7 +561,10 @@ export const createCollector = (io = {}) => {
         bugs.filter((bug) => inRangeNumbers.has(bug.bug)),
         changeUnits,
         now,
-      ),
+      ).map((fix) => ({
+        ...fix,
+        source: inRange.find((row) => row.result === 'fail' && row.bug === String(fix.bug))?.source,
+      })),
       windows,
       rework,
       reworkDaily: reworkDaily(rework),

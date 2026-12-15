@@ -632,10 +632,10 @@ describe('buildProduct with product packages', () => {
         const { scripts } = await project('held', [STEP_NOISE])
 
         await expect(
-          buildProduct(options('held', scripts, { loadCheckMs: 2000, loadCheckPreload: HOLD_EARLY })),
+          buildProduct(options('held', scripts, { loadCheckMs: 1500, loadCheckPreload: HOLD_EARLY })),
         ).rejects.toMatchObject({
           reason: 'product-scripts',
-          lines: ['wishem: the load check of construct.mjs did not end in 2 seconds'],
+          lines: ['wishem: the load check of construct.mjs did not end in 1.5 seconds'],
         })
 
         await expectNothingWritten('held')

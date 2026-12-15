@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { createByteIndex, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
+import { createByteIndex, createCode, createStore, isCodeFileName, storeInputs } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, ModelSubsystem, Port } from '@thrashplay/wishem-hub'
@@ -13,7 +13,7 @@ import type { AgentAdapter } from './adapters/types.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
 import { attachAgent } from './runner/attach.js'
-import type { AgentRunner } from './runner/attach.js'
+import type { AgentOptions, AgentRunner } from './runner/attach.js'
 import { startToolServer } from './tool-server.js'
 import type { PlayTestOptions, ToolContext } from './tools/types.js'
 import type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
@@ -29,6 +29,33 @@ export const MODEL: Model = {
   assets: [],
   definitions: [{ id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }],
   entities: [],
+}
+
+/**
+ * A component type of the workbench with no view. `addTryType` adds it.
+ */
+export const TRY_TYPE = 'ct_7d1e4b52-3a9c-4f06-b8d2-5c0a9e6f1b47'
+
+/**
+ * The arguments of `writeView` for the view `TryCompare` of the workbench.
+ */
+export const TRY_VIEW = {
+  target: 'workbench',
+  name: 'TryCompare',
+  code: 'const TryCompare = () => <p>try</p>\n\nexport default TryCompare\n',
+  sidecar: { componentType: TRY_TYPE },
+} as const
+
+/**
+ * Adds `TRY_TYPE` to the workbench through a port that is not of a wish.
+ */
+export const addTryType = async (port: Pick<Port, 'submit'>): Promise<void> => {
+  const added = await port.submit(
+    storeInputs('store').addComponentType({ componentType: { id: TRY_TYPE, label: 'Try', fields: [] } }),
+  )
+  if (!added.ok) {
+    throw new Error(`The type was not added: ${JSON.stringify(added.problems)}`)
+  }
 }
 
 const WISHEM = new URL('../../', import.meta.url)
@@ -153,6 +180,28 @@ export interface Fixture {
   guideFolder: string
   stop(): Promise<void>
 }
+
+/**
+ * The fault that `holdingUpdate` holds for the input `seq`.
+ */
+export const heldAt = (seq: number) => ({
+  script: 'Generator',
+  event: 'changed',
+  entity: 'e_1',
+  component: 'c_1',
+  message: 'The byte index "product-bytes" has no bytes with that hash',
+  seq,
+})
+
+/**
+ * A part `update` that holds the fault of the first `product/set-field` input. The held fault has a `reference` too.
+ */
+export const holdingUpdate = (): ModelSubsystem<{ fault: unknown }> => ({
+  id: 'update',
+  inputs: ['product/set-field'],
+  initial: { fault: null },
+  apply: (part, input) => (part.fault === null ? { fault: { ...heldAt(input.seq), reference: 'target' } } : part),
+})
 
 /**
  * A hub with a store, code parts, a tool server on port 0, and a guide folder of `mkdtemp`.
@@ -417,6 +466,14 @@ export interface AgentFixtureOptions {
    * The options of the tool `playTest`. Default: none.
    */
   playTest?: PlayTestOptions
+  /**
+   * The option `onTimes` of the agent subsystem. Default: none.
+   */
+  onTimes?: AgentOptions['onTimes']
+  /**
+   * The packages that a view of the workbench imports. Default: none.
+   */
+  viewPackages?: Readonly<Record<string, string>>
 }
 
 /**
@@ -425,7 +482,11 @@ export interface AgentFixtureOptions {
  */
 export const startAgentFixture = async (options: AgentFixtureOptions): Promise<AgentFixture> => {
   const folders = {
-    workbench: { scripts: wishemPath('workbench/scripts'), views: wishemPath('workbench-app/src/views') },
+    workbench: {
+      scripts: wishemPath('workbench/scripts'),
+      views: wishemPath('workbench-app/src/views'),
+      ...(options.viewPackages === undefined ? {} : { viewPackages: options.viewPackages }),
+    },
     product: {
       scripts: wishemPath('sample-product/scripts'),
       views: wishemPath('sample-product/views/react'),
@@ -483,6 +544,7 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
       }
     },
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+    ...(options.onTimes === undefined ? {} : { onTimes: options.onTimes }),
   })
   const part = () => hub.read()[AGENT_ID] as AgentPart
   const entry = (wish: string) => part().wishes.find((item) => item.wish === wish)

@@ -20,7 +20,7 @@ const model: Model = {
 }
 
 const setOf = (digest: string): ScriptSet => {
-  const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }
+  const script: LoadedScript = { name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers: {} }
   return { scripts: [script], digests: { Thing: digest }, digest }
 }
 

@@ -23,6 +23,7 @@ import { createWishList } from '@thrashplay/wishem-agent'
 import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
+import { importHeaders, pngHeader } from './test/import-http.js'
 import { watchServers } from './test/watch-servers.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
@@ -511,9 +512,12 @@ describe('the start script of the workbench', () => {
     })
     await workbench.close()
 
-    const config = vite.createServer.mock.calls[0]?.[0] as { configLoader?: string; server: { fs?: unknown } }
+    const config = vite.createServer.mock.calls[0]?.[0] as {
+      configLoader?: string
+      server: { fs?: { allow?: string[] } }
+    }
     expect(config.configLoader).toBe('runner')
-    expect(config.server.fs).toBeUndefined()
+    expect(config.server.fs?.allow?.length).toBeGreaterThan(0)
   })
 
   it('names the port and fails when the hub port is in use', { timeout: 30000 }, async () => {
@@ -586,6 +590,40 @@ describe('the start script of the workbench', () => {
     beforeEach(() => {
       product = join(folder, 'product')
       cpSync(sampleProduct, product, { recursive: true })
+    })
+
+    it('copies the bytes of the product into the workbench storage for the page', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const workbench = await startWorkbench({
+        model,
+        product,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: () => undefined,
+      })
+      try {
+        const post = (path: string, headers: Record<string, string>, body?: Uint8Array<ArrayBuffer>) =>
+          fetch(new URL(path, workbench.pageUrl), {
+            method: 'POST',
+            headers: { ...headers, Origin: new URL(workbench.pageUrl).origin },
+            signal: AbortSignal.timeout(5000),
+            ...(body === undefined ? {} : { body }),
+          })
+        const imported = await post('import?name=ring.png', importHeaders(), new Uint8Array(pngHeader(2, 2)))
+        const { hash } = (await imported.json()) as { hash: string }
+        const held = () => (workbench.hub.read().bytes as Record<string, unknown>)[hash]
+        expect(held()).toBeUndefined()
+
+        const copied = await post(`@wishem/pipeline-bytes?hash=${hash}`, {})
+
+        expect([copied.status, await copied.json()]).toEqual([200, { hash }])
+        expect(held()).toMatchObject({ mediaType: 'image/png' })
+      } finally {
+        await workbench.close()
+      }
     })
 
     it('closes the page server and the construct on close', { timeout: 30000 }, async () => {

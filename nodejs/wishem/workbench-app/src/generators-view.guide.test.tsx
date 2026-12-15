@@ -16,22 +16,11 @@ interface Props {
   wishem: unknown
 }
 
-const viewBlock = (topic: string): string => {
-  const section = topic.split(/^## /m).find((part) => part.startsWith('The view\n')) ?? ''
-  const block = /^```tsx[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/m.exec(section)?.[1]
-  if (block === undefined) {
-    throw new Error('the section "The view" has no tsx block')
-  }
-  return block
-}
-
-// The agent module cannot load in jsdom (Vite rewrites its `new URL(..., import.meta.url)`), so the test reads the file.
-const readTopic = (name: string): Promise<string> =>
-  readFile(resolve(import.meta.dirname, '..', '..', 'agent', 'guide', `${name}.md`), 'utf8')
+const viewFile = resolve(import.meta.dirname, '..', 'tests', 'fixtures', 'generators', 'view.tsx.txt')
 
 const ok = () => Promise.resolve({ ok: true, seq: 1 })
 
-describe('the view of the topic generators', () => {
+describe('the view of the fixture view.tsx.txt', () => {
   let folder = ''
   let Generator: ComponentType<Props>
   const view = useRender()
@@ -51,7 +40,7 @@ describe('the view of the topic generators', () => {
   beforeAll(async () => {
     folder = await mkdtemp(join(PACKAGE_FOLDER, '.guide-view-'))
     const file = join(folder, 'Generator.tsx')
-    await writeFile(file, viewBlock(await readTopic('generators')))
+    await writeFile(file, await readFile(viewFile, 'utf8'))
     Generator = ((await import(/* @vite-ignore */ file)) as { default: ComponentType<Props> }).default
   }, 20_000)
 

@@ -3,7 +3,22 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { guide } from './tools/guide.js'
 import { addAsset, removeAsset } from './tools/assets.js'
+import {
+  addImageAsset,
+  addStage,
+  keepOutput,
+  moveStage,
+  readPipeline,
+  removeStage,
+  runStage,
+  selectOutput,
+  setReferences,
+  setResult,
+  setStage,
+  stopStage,
+} from './tools/pipeline.js'
 import { addComponentType, addField, removeComponentType, removeField } from './tools/definitions.js'
+import { addStageType, deriveStageType } from './tools/stage-types.js'
 import {
   addComponent,
   addEntity,
@@ -33,7 +48,9 @@ import {
   runPlayTestsSchema,
   putImageSchema,
   querySchema,
+  listProjectFilesSchema,
   readGameSchema,
+  readProjectFileSchema,
   replySchema,
   readScriptSchema,
   readViewSchema,
@@ -48,20 +65,50 @@ import {
   writeViewSchema,
   editScriptSchema,
   editViewSchema,
+  removeScriptSchema,
+  removeViewSchema,
   readInputMapSchema,
   checkInputMapSchema,
   writeInputMapSchema,
+  readPipelineSchema,
+  addImageAssetSchema,
+  addStageSchema,
+  addStageTypeSchema,
+  deriveStageTypeSchema,
+  stageArgsSchema,
+  moveStageSchema,
+  setStageSchema,
+  runStageSchema,
+  selectOutputSchema,
+  listPipelineStatesSchema,
+  restorePipelineStateSchema,
+  removePicturesSchema,
+  collectGarbageSchema,
+  promotePictureSchema,
+  setReferencesSchema,
+  setResultSchema,
+  stopStageSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
 import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
+import {
+  collectGarbage,
+  listPipelineStates,
+  promotePicture,
+  removePictures,
+  restorePipelineState,
+} from './tools/pipeline-history.js'
 import { keepPlayTest, listPlayTests, readPlayTest, removePlayTest, runPlayTests } from './tools/kept-play-tests.js'
 import { playTest } from './tools/play-test.js'
+import { removeScript, removeView } from './tools/remove-code.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { listProjectFiles, readProjectFile } from './tools/project-files.js'
 import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
+import { timedChecker } from './check/timed.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
 import { editScript, editView, writeScript, writeView } from './tools/write-code.js'
 
@@ -155,6 +202,22 @@ const TOOLS = [
     run: editView,
   }),
   defineTool({
+    name: 'removeScript',
+    description:
+      'Removes the code file and the sidecar of a script of the workbench or of the product, as one input of the wish. Refused when a file of the scripts folder imports it. Use it for a script that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeScriptSchema,
+    run: removeScript,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'removeView',
+    description:
+      'Removes the code file and the sidecar of a view of the workbench or of the product, as one input of the wish. Refused when a file of the views folder imports it. Use it for a view that you wrote only for a try. The undo of the wish brings the files back.',
+    schema: removeViewSchema,
+    run: removeView,
+    destructive: true,
+  }),
+  defineTool({
     name: 'readInputMap',
     description:
       'Reads an input map of the product: the text of views/<name>.input.json and its parsed value. An input map says which keys of the player give which values of a custom event.',
@@ -181,14 +244,28 @@ const TOOLS = [
   defineTool({
     name: 'addComponentType',
     description:
-      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. Gives the ID of the type and the ID of each field.',
+      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component or component-list can have requires. A value of a component-list field is a list of component IDs. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the type and the ID of each field.',
     schema: addComponentTypeSchema,
     run: addComponentType,
   }),
   defineTool({
+    name: 'addStageType',
+    description:
+      'Adds a stage type to the workbench: a component type with the standard fields of a stage of an image pipeline, then the settings. Gives the ID of the type, the field IDs by label, and sidecar: give it to writeScript as the argument sidecar, with the script of the stage type, made with stage(). A stage type costs money when its sidecar of writeScript also has secrets.',
+    schema: addStageTypeSchema,
+    run: addStageType,
+  }),
+  defineTool({
+    name: 'deriveStageType',
+    description:
+      'Makes a stage type of the project from a stage type that comes with Wishem: it copies the component type, the script, and the view under new IDs and the new label. Gives componentType, and the names of the new script and view. Change the copy with editScript and editView. A stage type that comes with Wishem cannot be changed. Pipeline is not a stage type.',
+    schema: deriveStageTypeSchema,
+    run: deriveStageType,
+  }),
+  defineTool({
     name: 'removeComponentType',
     description:
-      'Removes a component type that no component has. Gives a warning for each script and view that names it.',
+      'Removes a component type that no component has. Gives a warning for each script and view that names it. Refuses a stage type that a pipeline uses, and names the files of the assets.',
     schema: removeComponentTypeSchema,
     run: removeComponentType,
     destructive: true,
@@ -196,7 +273,7 @@ const TOOLS = [
   defineTool({
     name: 'addField',
     description:
-      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. Gives the ID of the field.',
+      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component or component-list can have requires: a list of the fields that each target component must have. A value of a component-list field is a list of component IDs. A name of requires matches the label of a field, or else the prop name of a label: tileSize matches Tile size. Gives the ID of the field.',
     schema: addFieldSchema,
     run: addField,
   }),
@@ -260,7 +337,7 @@ const TOOLS = [
   defineTool({
     name: 'putImage',
     description:
-      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField.',
+      'Keeps an image in the byte storage of the workbench or of the product, and gives its hash. Give exactly one of pixels (a palette and rows of characters; gives a PNG; use it for a sprite) and svg (SVG text; only a React view draws it). The tool changes no model. Use the hash in a field of the type bytes, for example with setField. With the target workbench, the bytes also go into the byte storage of the product, so a workbench script can write the hash into a product asset.',
     schema: putImageSchema,
     run: putImage,
     idempotent: true,
@@ -278,6 +355,131 @@ const TOOLS = [
     schema: removeAssetSchema,
     run: removeAsset,
     destructive: true,
+  }),
+  defineTool({
+    name: 'readPipeline',
+    description:
+      'Reads the image pipeline of an image asset of the product: the stages in their order, with their settings by name, their status, and their pictures with a label, a hash, a size, and notes, and the result. With no asset, gives one line for each image asset. With wait, waits until the pipeline is settled. Changes nothing.',
+    schema: readPipelineSchema,
+    run: readPipeline,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'addImageAsset',
+    description:
+      'Adds an image asset to the product, with its pipeline. source "file" takes the hash of a picture, for example from putImage. source "empty" makes an asset with no picture yet. width and height set the size of the result. Gives the ID of the asset and of the pipeline entity.',
+    schema: addImageAssetSchema,
+    run: addImageAsset,
+  }),
+  defineTool({
+    name: 'setResult',
+    description:
+      'Sets the result of the pipeline of an image asset: width and height in pixels, the blank color, and pick, the input picture that the result gives. The result crops or pads the picture to the size, and scales nothing. null clears a value.',
+    schema: setResultSchema,
+    run: setResult,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'addStage',
+    description:
+      'Adds a stage of a stage type to the pipeline of an image asset, at the end or at position. Gives the component ID of the stage.',
+    schema: addStageSchema,
+    run: addStage,
+  }),
+  defineTool({
+    name: 'removeStage',
+    description: 'Removes a stage of the pipeline of an image asset.',
+    schema: stageArgsSchema,
+    run: removeStage,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'moveStage',
+    description: 'Moves a stage of the pipeline of an image asset.',
+    schema: moveStageSchema,
+    run: moveStage,
+  }),
+  defineTool({
+    name: 'setStage',
+    description:
+      'Changes a stage of the pipeline of an image asset: its settings by name (null clears a setting), its name, or enabled.',
+    schema: setStageSchema,
+    run: setStage,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'runStage',
+    description:
+      'Runs a stage of the pipeline of an image asset, or with no stage its result. With wait (the default), gives the pipeline when it is settled or a task of it failed. Refused while the task works.',
+    schema: runStageSchema,
+    run: runStage,
+  }),
+  defineTool({
+    name: 'stopStage',
+    description: 'Stops the task of a stage of the pipeline of an image asset, or with no stage that of its result.',
+    schema: stopStageSchema,
+    run: stopStage,
+  }),
+  defineTool({
+    name: 'selectOutput',
+    description:
+      'Selects the output of a stage from the pictures of its runs, by label (for example "Paint 1.1") or by hash. Starts no run.',
+    schema: selectOutputSchema,
+    run: selectOutput,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'keepOutput',
+    description:
+      'Keeps the output of a stage that is out of date: the stage is current with no run, so it costs no money. Use it only when the wish asks to keep the output.',
+    schema: stageArgsSchema,
+    run: keepOutput,
+  }),
+  defineTool({
+    name: 'setReferences',
+    description:
+      'Sets the reference pictures of a stage of the pipeline of an image asset. Each reference has a name and one of: asset (follows the result of that image asset, or with stage that stage of its pipeline), picture (a label or a hash of a picture of this pipeline, which stays fixed), or keep (the name of a reference of the setting now, which stays as it is, with this name). The list replaces the references of the setting, so give keep for each reference that you do not add or remove. Starts no run of a stage that costs money. Refuses a loop of references.',
+    schema: setReferencesSchema,
+    run: setReferences,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'listPipelineStates',
+    description:
+      'Lists the earlier states of the pipeline of an image asset, newest first. Each state has a key, the time, current, the active picture, missing (the bytes are gone), and changes (what differs from the state before). It changes nothing.',
+    schema: listPipelineStatesSchema,
+    run: listPipelineStates,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'restorePipelineState',
+    description:
+      'Gives the pipeline of an image asset back its stages, settings, size, and picture of an earlier state. Give the key from listPipelineStates. It starts no run. Refuses the state now and a state with missing bytes. The undo of the wish brings the pipeline back.',
+    schema: restorePipelineStateSchema,
+    run: restorePipelineState,
+  }),
+  defineTool({
+    name: 'removePictures',
+    description:
+      'Removes pictures from the runs of a stage, by label or by hash. Refuses a picture of the output and a picture that a reference holds. Refuses a picked picture and a picture of an earlier state, unless force is true. The undo of the wish brings them back.',
+    schema: removePicturesSchema,
+    run: removePictures,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'collectGarbage',
+    description:
+      'Finds the pictures that nothing needs, of one image asset or of each one. With no confirm, it gives the count and the labels and changes nothing. With confirm true, it removes them. Use confirm only when the wish asks for the removal. The undo of the wish brings them back.',
+    schema: collectGarbageSchema,
+    run: collectGarbage,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'promotePicture',
+    description:
+      'Makes a new image asset of a picture of the runs of a stage, by label or by hash. The new asset gets a pipeline with the stage File.',
+    schema: promotePictureSchema,
+    run: promotePicture,
   }),
   defineTool({
     name: 'addPackage',
@@ -348,9 +550,25 @@ const TOOLS = [
     readOnly: true,
   }),
   defineTool({
+    name: 'listProjectFiles',
+    description:
+      'Lists the files and folders of the project folder, or of one folder of it, at each depth, with the size of each file. Leaves out the files that can hold a secret, the files that git ignores, and each link out of the project. Gives at most 1000 entries. Changes nothing.',
+    schema: listProjectFilesSchema,
+    run: listProjectFiles,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readProjectFile',
+    description:
+      'Reads the current text of one text file of the project folder, from the disk. Gives an error for a file that can hold a secret, that git ignores, that is a link out of the project, that is not UTF-8 text, or that has more than 262144 bytes. Changes nothing.',
+    schema: readProjectFileSchema,
+    run: readProjectFile,
+    readOnly: true,
+  }),
+  defineTool({
     name: 'reply',
     description:
-      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project.',
+      'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project. When the result holds `fault`, a script is stopped: correct the script if the wish caused it, call `reply` again, and name the fault and the button Resume in the text.',
     schema: replySchema,
     run: reply,
     readOnly: true,
@@ -384,7 +602,23 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
         : tool.destructive === true ? { destructiveHint: true }
         : { destructiveHint: false, ...(tool.idempotent === true ? { idempotentHint: true } : {}) },
     },
-    async (args) => toCallToolResult(await tool.run(context, args)),
+    async (args) => {
+      const start = performance.now()
+      let checkMs = 0
+      const timed: ToolContext = {
+        ...context,
+        checker: timedChecker(context.checker, (ms) => {
+          checkMs += ms
+        }),
+      }
+      let result: ToolResult | undefined
+      try {
+        result = await tool.run(timed, args)
+        return toCallToolResult(result)
+      } finally {
+        context.onCall?.({ tool: tool.name, start, ms: performance.now() - start, checkMs, ok: result?.ok === true })
+      }
+    },
   )
 }
 

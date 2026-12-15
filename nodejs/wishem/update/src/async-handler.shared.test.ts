@@ -23,6 +23,7 @@ const model: Model = {
 const open = (handler: () => unknown, record?: { start: Checkpoint; inputs: readonly RecordedInput[] }) => {
   const script: LoadedScript = {
     name: 'Count',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: { 'time/advance': handler as unknown as Handlers['time/advance'] },

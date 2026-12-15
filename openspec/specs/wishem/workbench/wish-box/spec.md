@@ -295,3 +295,21 @@ The package request SHALL NOT move focus when it shows. **Allow** SHALL come bef
 
 - **WHEN** a request shows, and the designer presses Tab to **Allow** and presses Enter
 - **THEN** the page sends `allow`, and focus is on the prompt box when the request leaves
+
+### Requirement: A waiting question shows that Wishem waits
+
+While a running wish has a package request that waits, the prompt box SHALL show `Wishem waits for your answer` with no spinner, and not `Wishem is working`. The tab `Wishes` of the dock SHALL show the badge `Question waits`, also when the dock is folded or shows a different tab. The title of the browser tab SHALL start with `Question waits - `. Each of the three signals SHALL end when no request waits.
+
+#### Scenario: A folded dock
+
+- **WHEN** a package request waits and the dock is folded
+- **THEN** the tab `Wishes` shows `Question waits`, and the title of the browser tab starts with `Question waits - `
+
+### Requirement: The wish box shows a run request
+
+A waiting run request SHALL show the warning card with the title `Run <stage> of <file>?`, the text `This stage costs money.`, the text `The price is about $<price>.` when the price is not `null`, and the buttons `Allow` and `Deny`. An answered run request SHALL show the line `<answer>: run <stage> of <file>.` with the answer texts of a package request.
+
+#### Scenario: A run request with a price
+
+- **WHEN** a run request of `Generate` of `assets/ship.png` with the price 0.02 waits
+- **THEN** the card has the title `Run Generate of assets/ship.png?` and the text `This stage costs money. The price is about $0.02.`

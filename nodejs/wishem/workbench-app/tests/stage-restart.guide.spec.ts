@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { within } from './bytes-support.js'
 import { e2eUrl } from './e2e-urls.js'
 import { countOf, parts } from './reload-support.js'
+import { selectTab } from './select-tab.js'
 import { endServer } from './server-cleanup.js'
 import { writeOnce } from './write-script.js'
 
@@ -24,7 +25,7 @@ const RESTART_MS = 20_000
 const STATE_MS = 3000
 const ACTION_MS = 2000
 const QUICK_MS = 1000
-const TEST_MS = 45_000
+const TEST_MS = 50_000
 
 const expect = baseExpect.configure({ timeout: STATE_MS })
 
@@ -178,6 +179,7 @@ test('the stage connects again after a restart of play that loads a new package'
   await expect.poll(() => countOf(stage), { timeout: DRAW_MS }).toBeGreaterThan(5)
   await watchStage(page)
 
+  await selectTab(page, 'Packages', ACTION_MS)
   const panel = page
     .locator('[data-slot="header"]')
     .filter({ has: page.getByRole('heading', { name: 'Packages', level: 2 }) })

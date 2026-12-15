@@ -2,7 +2,8 @@
 /**
  * Runs `scripts/link-rewind.ts` as a child process against an in-process construct with a scripted history.
  * Limits: the start of the construct 10 s (expected 1 s), each input and each listen 3 s (under 1 s), the close of the
- * construct 5 s (under 1 s), and the client run 30 s (5 s). The run with no answer has 40 s (12 s).
+ * construct 5 s (under 1 s), and the client run 30 s (5 s). The run with no answer has a client limit of 1 s,
+ * and the same 30 s for its run (2 s).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
@@ -13,6 +14,7 @@ import { storeInputs, type Model } from '@thrashplay/wishem-core'
 import { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Input, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { limitFrom } from '../scripts/link-rewind-limit.ts'
 
 const model = join(import.meta.dirname, '..', 'tests', 'fixtures', 'tasks-milestone', 'workbench', 'model')
 const client = join(import.meta.dirname, '..', 'scripts', 'link-rewind.ts')
@@ -23,7 +25,7 @@ const USAGE = 'Usage: node link-rewind.ts --component <id> [--url <link>]'
 
 const START_MS = 10_000
 const RUN_MS = 30_000
-const NO_ANSWER_MS = 40_000
+const SHORT_LIMIT_MS = 1000
 const INPUT_MS = 3000
 const LISTEN_MS = 3000
 const CLOSE_MS = 5000
@@ -82,8 +84,11 @@ describe('link-rewind', () => {
     }
   })
 
-  const run = (args: string[], ms = RUN_MS) => {
-    const child = spawn('node', [client, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const run = (args: string[], env: NodeJS.ProcessEnv = {}) => {
+    const child = spawn('node', [client, ...args], {
+      env: { ...process.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     children.push(child)
     let output = ''
     const onData = (chunk: Buffer) => {
@@ -96,7 +101,7 @@ describe('link-rewind', () => {
         resolve({ code, lines: output.split('\n').filter((line) => line !== '') })
       })
     })
-    return within(done, `the client: ${args.join(' ')}`, ms)
+    return within(done, `the client: ${args.join(' ')}`, RUN_MS)
   }
 
   const start = async () => {
@@ -170,13 +175,18 @@ describe('link-rewind', () => {
     expect(code).toBe(1)
   })
 
-  it('stops after 10 s with no answer', { timeout: TEST_MS }, async () => {
+  it('has a limit of 10 s by default', () => {
+    expect(limitFrom({})).toBe(10_000)
+  })
+
+  it('stops at its limit with no answer', { timeout: TEST_MS }, async () => {
     const sockets: Socket[] = []
     const server = createServer((socket) => sockets.push(socket))
     const url = await listen(server)
     try {
-      const result = await run(['--url', url, '--component', G], NO_ANSWER_MS)
-      expect(result).toEqual({ code: 1, lines: ['link-rewind: no answer in 10 s'] })
+      const env = { WISHEM_LINK_REWIND_LIMIT_MS: String(SHORT_LIMIT_MS) }
+      const result = await run(['--url', url, '--component', G], env)
+      expect(result).toEqual({ code: 1, lines: ['link-rewind: no answer in 1 s'] })
     } finally {
       sockets.forEach((socket) => socket.destroy())
       server.close()

@@ -1,5 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { CodePart } from '@thrashplay/wishem-core'
+import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
+import { isBuiltInName } from './built-in-types.js'
 import { lastCodeChange, parseSidecarObject } from './code-state.js'
 import { isCodeName } from './folders.js'
 import type { ReadScriptArgs, ReadViewArgs } from './schemas.js'
@@ -74,13 +78,27 @@ const read = (context: ToolContext, target: Target, name: string, kind: Kind): T
 }
 
 /**
+ * The code of a type of Wishem from the package, or no value when the package has no such files.
+ */
+const readBuiltIn = async (name: string, kind: Kind): Promise<ToolResult | undefined> => {
+  const textOf = (suffix: string) => readFile(join(stagesFolder, `${name}${suffix}`), 'utf8').catch(() => undefined)
+  const [code, sidecar] = await Promise.all([textOf(kind.codeSuffix), textOf(kind.sidecarSuffix)])
+  return code === undefined || sidecar === undefined ?
+      undefined
+    : { ok: true, value: { name, code, sidecar, changedBy: 'start', warnings: [] } }
+}
+
+const readCode = async (context: ToolContext, target: Target, name: string, kind: Kind): Promise<ToolResult> => {
+  const builtIn = target === 'workbench' && isBuiltInName(name) ? await readBuiltIn(name, kind) : undefined
+  return builtIn ?? read(context, target, name, kind)
+}
+
+/**
  * The text of `<name>.ts` and of `<name>.script.json`.
  */
-export const readScript: Tool<ReadScriptArgs> = (context, args) =>
-  Promise.resolve(read(context, args.target, args.name, SCRIPT))
+export const readScript: Tool<ReadScriptArgs> = (context, args) => readCode(context, args.target, args.name, SCRIPT)
 
 /**
  * The text of `<name>.tsx` and of `<name>.view.json`.
  */
-export const readView: Tool<ReadViewArgs> = (context, args) =>
-  Promise.resolve(read(context, args.target, args.name, VIEW))
+export const readView: Tool<ReadViewArgs> = (context, args) => readCode(context, args.target, args.name, VIEW)

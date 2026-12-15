@@ -99,6 +99,7 @@ describe('the writes of the asset files with real files', () => {
       byteFiles: new Map(),
       map: [mapEntry(A1)],
       edits: [],
+      held: [mapEntry(A1)],
       restores: [],
       problems: [],
       warnings: [],
@@ -192,7 +193,9 @@ describe('the writes of the asset files with real files', () => {
       },
     })
     await submit(inputs.addAsset(asset(A2, RING_HASH)))
-    expect(fs.readFileSync(file('asset-files.json'), 'utf8')).toBe(mapText(mapEntry(A1), mapEntry(A2)))
+    expect(fs.readFileSync(file('asset-files.json'), 'utf8')).toBe(
+      mapText(mapEntry(A1), mapEntry(A2, 'assets/image-6a1b2c3d.png')),
+    )
     const [name] = fs.readdirSync(replaced())
     expect(fs.readFileSync(path.join(replaced(), name, 'model', 'asset-files.json'), 'utf8')).toBe(PERSON_MAP)
     expect(leftovers()).toEqual([])
@@ -242,7 +245,8 @@ describe('the writes of the asset files with real files', () => {
     await setImage(RING2_HASH)
     await until(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
     await submit(inputs.addAsset(asset(A2, RING2_HASH)))
-    expect(read(PATH1)).toEqual(PERSON)
+    // The extension follows the gif of the person.
+    expect(read('assets/image-5f0e1d2c.gif')).toEqual(PERSON)
     expect(fs.readFileSync(file('state.json'), 'utf8')).toContain(A2)
     expect(JSON.stringify(hub.read().store)).toContain(PERSON_HASH)
     expect(lines.filter((line) => line.includes('edited by hand at the same time, so the edit stays'))).toHaveLength(1)

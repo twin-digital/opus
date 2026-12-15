@@ -159,3 +159,8 @@ test('slotKind: a child of a sublead takes no slot, whatever the role and the mo
   assert.equal(slotKind({ role: 'implementer', parent: 'a1b2c3', forTokenUse: true }), 'none')
   assert.equal(slotKind({ role: 'implementer', parent: null }), 'implementation')
 })
+
+test('a general-purpose agent can take the role of a new agent, and no other custom agent role', () => {
+  assert.equal(roleFault({ agent: 'general-purpose', brief: 'Role: finisher\n' }), null)
+  assert.notEqual(roleFault({ agent: 'general-purpose', brief: 'Role: fixer\n' }), null)
+})

@@ -28,6 +28,10 @@ const MAX_SIDE = 16_384
 const MAX_PIXELS = 67_108_864
 
 export interface ImportOptions {
+  /**
+   * The workbench byte storage. A request with `store=workbench` also keeps the bytes there.
+   */
+  workbench: () => Pick<StoredBytes, 'put'>
   log: (line: string) => void
   limits?: Partial<ImportLimits>
 }
@@ -112,6 +116,7 @@ const readBody = (request: IncomingMessage, limits: ImportLimits): Promise<Body>
 /**
  * Makes the handler of `POST /import`. The handler gives `false`, and does nothing, for a different path.
  * It checks the request in the order of the design, keeps the body with `put`, and answers with JSON.
+ * With `store=workbench`, it keeps the body in the storage of `source` and then in the workbench byte storage.
  */
 export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | undefined, options: ImportOptions) => {
   const limits: ImportLimits = { ...DEFAULT_IMPORT_LIMITS, ...options.limits }
@@ -201,7 +206,12 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       }
       const stem = stemOf(name)
       try {
-        const result = await bytes.put(body.data, stem === undefined ? {} : { name: stem })
+        const putOptions = stem === undefined ? {} : { name: stem }
+        let result = await bytes.put(body.data, putOptions)
+        if (result.ok && url.searchParams.get('store') === 'workbench') {
+          const kept = await options.workbench().put(body.data, putOptions)
+          result = kept.ok ? result : kept
+        }
         if (result.ok) {
           answer(response, 200, { hash: result.hash, entry: result.entry })
         } else {

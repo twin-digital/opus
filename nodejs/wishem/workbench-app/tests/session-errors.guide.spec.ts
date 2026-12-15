@@ -1,5 +1,6 @@
 import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 /**
  * Step 3 of "The test guide" of the change 2004 (session actions), with the server `--session-errors`: the form of the
@@ -37,6 +38,7 @@ const panel = (page: Page) =>
 test('step 3: the error of the field Name gives one error line in the session log', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/')
+  await selectTab(page, 'Packages', STATE_MS)
   await expect(panel(page)).toBeVisible()
 
   await panel(page).getByLabel('Name', { exact: true }).fill('-bad')

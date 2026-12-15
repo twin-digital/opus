@@ -330,3 +330,67 @@ await test('two projects open at the same time', { timeout: TEST_MS, skip: skipP
     assert.equal(closed.code, 0, closed.err)
   }
 })
+
+await test(
+  'controls lists the fields of the panel, and fill sets a text field, a text area, a combobox, a number, and a select',
+  { timeout: TEST_MS, skip: skipPart(3) },
+  async () => {
+    const trial = await makeTrial()
+    const env = { ...envOf(trial), WISHEM_DRIVER_PROJECT: trial.copy }
+    const opened = await runDriver(['open', trial.copy], { env })
+    assert.equal(opened.code, 0, opened.err)
+    const session = readSessionData(trial.copy)
+    assert.ok(session)
+    const pids = [session.sessionPid, session.pageHostPid, session.workbenchPid]
+    const call = async (args: string[]) => {
+      const result = await runDriver(args, { env })
+      assert.equal(result.timedOut, false, `${args[0] ?? ''} ends in the limit`)
+      return result
+    }
+
+    // The fields of the packages are in their own tab.
+    const packages = await call(['click', 'Packages'])
+    assert.equal(packages.code, 0, packages.err)
+
+    const listed = await call(['controls'])
+    assert.equal(listed.code, 0, listed.err)
+    for (const line of ['Name [text] = ', 'Side [combobox] = Product', 'Wish [textarea] = ']) {
+      assert.ok(listed.out.split('\n').includes(line), `${line} is in: ${listed.out}`)
+    }
+
+    const named = await call(['fill', 'Name', 'left-pad'])
+    assert.equal(named.code, 0, named.err)
+    assert.equal(named.out, 'fill: Name = left-pad\n')
+    const wished = await call(['fill', 'Wish', 'a b'])
+    assert.equal(wished.out, 'fill: Wish = a b\n')
+    const side = await call(['fill', 'Side', 'Workbench'])
+    assert.equal(side.code, 0, side.err)
+    assert.equal(side.out, 'fill: Side = Workbench\n')
+    const nothing = await call(['fill', 'Side', 'Nowhere'])
+    assert.equal(nothing.code, 1)
+    assert.equal(nothing.err, 'fill: the control "Side" does not accept "Nowhere"; it has "Workbench"\n')
+    const missing = await call(['fill', 'No such field', 'x'])
+    assert.equal(missing.code, 1)
+    assert.equal(missing.err, 'fill: no control has the name "No such field"\n')
+
+    const game = await call(['click', 'Game'])
+    assert.equal(game.code, 0, game.err)
+    const selected = await call(['click', 'Player e_de941f3e'])
+    assert.equal(selected.code, 0, selected.err)
+    const moved = await call(['fill', 'x', '321'])
+    assert.equal(moved.code, 0, moved.err)
+    assert.equal(moved.out, 'fill: x = 321\n')
+    const image = await call(['fill', 'image', 'player-ship \u00b7 a_c23f2adb'])
+    assert.equal(image.code, 0, image.err)
+    assert.equal(image.out, 'fill: image = player-ship \u00b7 a_c23f2adb\n')
+    const bytes = await call(['fill', 'image', 'no-such-image'])
+    assert.equal(bytes.code, 1)
+    assert.match(bytes.err, /^fill: the control "image" does not accept "no-such-image"; it has "player-ship/)
+    const state = await call(['state'])
+    assert.match(state.out, /^Player c_ab0147fe\.x = 321$/m)
+
+    const closed = await call(['close'])
+    assert.equal(closed.code, 0, closed.err)
+    assertNothingStays(trial, pids)
+  },
+)

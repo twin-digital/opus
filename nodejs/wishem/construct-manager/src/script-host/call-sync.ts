@@ -36,6 +36,7 @@ export interface WorkerInput {
   modulePath: string
   execArgv: readonly string[]
   env: NodeJS.ProcessEnv
+  killAfterMs?: number
 }
 
 export interface Bridge<Request, Reply> {
@@ -58,7 +59,7 @@ export interface Bridge<Request, Reply> {
    */
   post: (message: Request) => void
   /**
-   * Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. The bridge
+   * Sends a `close` message to the child, then `SIGKILL` after `killAfterMs`, then ends the worker thread. The bridge
    * handles each message that the worker posted before the promise resolves. Gives the same promise on each call.
    */
   close: () => Promise<void>
@@ -68,6 +69,10 @@ export interface BridgeOptions {
   modulePath: string
   execArgv: readonly string[]
   env: NodeJS.ProcessEnv
+  /**
+   * The time between the `close` message and `SIGKILL` in milliseconds. Default 5000.
+   */
+  killAfterMs?: number
 }
 
 /**
@@ -82,6 +87,7 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     modulePath: options.modulePath,
     execArgv: options.execArgv,
     env: options.env,
+    ...(options.killAfterMs === undefined ? {} : { killAfterMs: options.killAfterMs }),
   }
   const worker = new Worker(WORKER_FILE, { workerData: input, transferList: [port2], execArgv: [] })
   let ended: { code: number | null; signal: string | null } | undefined

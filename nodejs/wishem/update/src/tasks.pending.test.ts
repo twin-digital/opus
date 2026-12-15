@@ -76,6 +76,7 @@ const workbench = (): Model => ({
 const scriptsOf = (): LoadedScript[] => [
   {
     name: 'Stage',
+    code: '',
     componentType: STAGE,
     props: { image: IMAGE, round: ROUND, seen: SEEN, next: NEXT, next2: NEXT2 },
     handlers: {
@@ -88,6 +89,7 @@ const scriptsOf = (): LoadedScript[] => [
   },
   {
     name: 'Leaf',
+    code: '',
     componentType: LEAF,
     props: { image: LEAF_IMAGE },
     handlers: {

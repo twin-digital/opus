@@ -329,7 +329,12 @@ export const dueEventOf = (item, event) =>
   event.id === item.meta.id &&
   (event.since ? event.since === item.meta.since : Date.parse(event.at) >= dueCreated(item))
 
-/** Returns each due item with `last` (the last `done` time), `next`, and `due`. An item with no `done` line is due. Only the events of this item count (`dueEventOf`). */
+/**
+ * Returns each due item with `done` (the last `done` time), `next`, `due`, `started` (the last `start` time), and `blocks`.
+ * An item with no `done` line is due. Only the events of this item count (`dueEventOf`).
+ * `blocks` is true for an item with `every` that is due, is late by more than its interval (counted from its last `done`, else from its creation), and has no `start` after its last `done`.
+ * An item whose body starts with `For the concierge only` never blocks.
+ */
 export const dueStatus = (at = Date.now()) => {
   const events = dueEvents()
   return readDue()
@@ -344,6 +349,10 @@ export const dueStatus = (at = Date.now()) => {
         : done + duration(item.meta.every)
       const on = item.meta.on === 'true'
       const due = on && at >= next && !('at' in item.meta && done >= next)
+      const started = last('start')
+      const interval = 'every' in item.meta ? duration(item.meta.every) : NaN
+      const late = at - (done === 0 ? dueCreated(item) : next)
+      const blocks = due && late > interval && started <= done && !/^For the concierge only/.test(item.body)
       return {
         id: item.meta.id,
         file: item.file,
@@ -351,6 +360,8 @@ export const dueStatus = (at = Date.now()) => {
         done,
         next,
         shown: last('shown'),
+        started,
+        blocks,
         due,
         body: item.body,
         meta: item.meta,

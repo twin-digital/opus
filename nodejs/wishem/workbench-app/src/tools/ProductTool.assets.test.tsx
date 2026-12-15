@@ -1,6 +1,8 @@
 import type { ByteEntry, Model } from '@thrashplay/wishem-core'
 import { byteIndexInputs, createByteIndex, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
+import { builtInDefinitions, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   IMAGE_BYTES_FIELD,
   IMAGE_TYPE,
@@ -14,7 +16,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProductTool } from './ProductTool.js'
 import type { PagePort } from './page-port.js'
 import { pressElement } from '../test/press.js'
+import { useRender } from '../test/render.js'
 import { comp } from '../test/components.js'
+import { stubShowModal } from '../test/dialog.js'
+import { pressAndSettle, typeInto } from '../test/drive.js'
+import { imagePage, stubStorage } from '../test/image-drive.js'
+import { Page } from '../Page.js'
+import { collectAppViews } from '../views.js'
 import { STAGE_OFF } from '../test/stage.js'
 
 const H1 = `sha256-${'1'.repeat(64)}`
@@ -51,6 +59,9 @@ const productModel: Model = {
   ],
 }
 const EMPTY: Model = { definitions: [], entities: [], assets: [] }
+const WAIT = { timeout: 2000 }
+const WIDTH_FIELD = 'fld_11111111-1111-4111-8111-111111111111'
+const HEIGHT_FIELD = 'fld_22222222-2222-4222-8222-222222222222'
 
 const urlOf = (hash: string) => `/bytes-of-test-1/${hash}`
 const otherUrlOf = (hash: string) => `/bytes-of-test-2/${hash}`
@@ -411,5 +422,161 @@ describe('ProductTool, the selection of an asset', () => {
     draw(output, undefined)
     pressElement(options()[0])
     expect(checkbox('Asset enabled')?.disabled).toBe(true)
+  })
+})
+
+describe('ProductTool and Page, New image asset', () => {
+  const screen = useRender()
+  const page = imagePage(() => screen.container)
+  const onEditImage = vi.fn()
+
+  beforeEach(() => {
+    stubShowModal()
+    stubStorage()
+    sessionStorage.clear()
+    onEditImage.mockReset()
+  })
+
+  const sized: Model['definitions'] = [
+    {
+      id: IMAGE_TYPE,
+      label: 'Image',
+      fields: [
+        { id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+        { id: WIDTH_FIELD, label: 'width', type: 'number' },
+        { id: HEIGHT_FIELD, label: 'height', type: 'number' },
+      ],
+    },
+  ]
+  const setup = (definitions: Model['definitions'] = sized) => {
+    const hub: Hub = createHub({
+      subsystems: [
+        createStore({ model: { definitions: [...builtInDefinitions], entities: [], assets: [] } }),
+        createStore({ id: 'product', model: { definitions, entities: [], assets: [] } }),
+      ],
+    })
+    hub.start()
+    const output = hub.attach({ id: 'screen', kind: 'output' })
+    const input = hub.attach({ id: 'screen-input', kind: 'input' })
+    return { hub, input, port: portOf(output, urlOf) }
+  }
+  const drawTool = (port: PagePort, input: InputPort) => {
+    screen.draw(<ProductTool port={port} input={input} stage={STAGE_OFF} onEditImage={onEditImage} />)
+  }
+  const items = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  const addImage = () => page.button('Add image▾') as HTMLButtonElement
+  const dialog = () => screen.container.querySelector('dialog')
+  const openDialog = async () => {
+    await pressAndSettle(addImage())
+    await vi.waitFor(() => {
+      expect(items().length).toBeGreaterThan(0)
+    }, WAIT)
+    await pressAndSettle(items().find((item) => item.textContent === 'New image asset...') as HTMLElement)
+    await vi.waitFor(() => {
+      expect(dialog()).not.toBeNull()
+      expect(items()).toEqual([])
+    }, WAIT)
+  }
+  const field = (label: string) =>
+    Array.from(dialog()?.querySelectorAll('label') ?? []).find((candidate) => candidate.textContent === label)
+      ?.control as HTMLInputElement
+  const create = async () => {
+    await act(async () => {
+      page.button('Create')?.click()
+      for (let n = 0; n < 10; n++) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      }
+    })
+  }
+  const product = (hub: Hub) => hub.attach({ id: 'reader', kind: 'output' }).read().product as Model
+  const workbench = (hub: Hub) => hub.attach({ id: 'reader-2', kind: 'output' }).read().store as Model
+
+  it('adds a blank image asset with the size, and opens its image tab', async () => {
+    const { hub, input, port } = setup()
+    drawTool(port, input)
+    await openDialog()
+    typeInto(field('Width'), '16')
+    typeInto(field('Height'), '16')
+    await create()
+    const [asset] = product(hub).assets
+    expect(onEditImage).toHaveBeenCalledExactlyOnceWith(asset.id)
+    const [pipeline] = workbench(hub).entities[0].components
+    expect(pipeline.type).toBe(PIPELINE_TYPE)
+    expect(Object.values(pipeline.fields).filter((value) => value === 16)).toHaveLength(2)
+    expect(dialog()).toBeNull()
+  })
+
+  it('opens the image tab only when the model holds the new asset', async () => {
+    const { input, port } = setup()
+    const sent: Parameters<InputPort['submit']>[0][] = []
+    drawTool(port, {
+      submit: (message) => {
+        sent.push(message)
+        return Promise.resolve({ ok: true, seq: sent.length })
+      },
+    })
+    await openDialog()
+    await create()
+    expect(sent.map(({ type }) => type)).toEqual(['store/add-entity', 'product/add-asset'])
+    expect(onEditImage).not.toHaveBeenCalled()
+    await act(async () => {
+      await input.submit(sent[1])
+    })
+    const added = (sent[1].payload as { asset: { id: string } }).asset.id
+    expect(onEditImage).toHaveBeenCalledExactlyOnceWith(added)
+  })
+
+  it('shows the problem of a product with no image type, and records no input', async () => {
+    const { hub, input, port } = setup([])
+    drawTool(port, input)
+    await openDialog()
+    await create()
+    expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'The product has no image type: a component type with the fields bytes, width, and height.',
+    )
+    expect(hub.record()).toEqual([])
+    expect(onEditImage).not.toHaveBeenCalled()
+  })
+
+  const drawPage = (port: PagePort, input: InputPort) => {
+    screen.draw(
+      <Page
+        port={port}
+        input={input}
+        views={collectAppViews()}
+        builtInTypes={new Set(collectAppViews().keys())}
+        productViews={{ views: new Map(), problems: [], loadFailed: new Set() }}
+      />,
+    )
+  }
+
+  it('makes the asset block with its image tab open, selected, and with the focus', async () => {
+    const { input, port } = setup()
+    drawPage(port, input)
+    await openDialog()
+    typeInto(field('Name'), 'block')
+    await create()
+    await vi.waitFor(() => {
+      expect(page.selectedTab()).toBe('block')
+      expect(document.activeElement).toBe(page.tab('block'))
+    }, WAIT)
+  })
+
+  it('gives the focus back to Add image after Cancel', async () => {
+    const { input, port } = setup()
+    drawPage(port, input)
+    await openDialog()
+    act(() => {
+      field('Name').focus()
+    })
+    await pressAndSettle(page.button('Cancel') as Element)
+    expect(dialog()).toBeNull()
+    expect(document.activeElement).toBe(addImage())
+  })
+
+  it('disables Add image with no input port', () => {
+    const { port } = setup()
+    screen.draw(<ProductTool port={port} input={undefined} stage={STAGE_OFF} />)
+    expect(addImage().disabled).toBe(true)
   })
 })

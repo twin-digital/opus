@@ -20,8 +20,9 @@ built from the real components. It is the product's design-system reference; the
 ## Tests
 
 - **Visual:** Playwright `toHaveScreenshot` captures each section in each theme. Only CI
-  compares screenshots. Baselines are committed and come from the CI run of the pull request;
-  visual changes show up in PRs as image diffs.
+  compares screenshots. Baselines are committed. Take them from the images of the CI run of the pull
+  request (for Wishem, with `nodejs/wishem/docs/flow-scripts/ci-baselines.mjs`). Visual changes show
+  up in PRs as image diffs.
 - **Accessibility:** `@axe-core/playwright` runs against each section with no violations allowed.
 - **Determinism:** bundle fonts locally and run screenshot tests in a pinned browser image in CI.
   A local `test:ui` run compares no screenshot.
