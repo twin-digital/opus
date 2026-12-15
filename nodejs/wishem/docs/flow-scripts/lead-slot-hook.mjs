@@ -51,6 +51,30 @@ export const freeSlots = ({ agents, caps, soft, slotView }) => {
   return { free: Math.min(Math.max(0, limit - used), room), limit, used }
 }
 
+/** The issue of the milestone `[WSH] Token use`. Its agents count only in the milestone slot. */
+const MILESTONE_ISSUE = 1072
+
+/**
+ * The counts of the running agents, by the library of the state folder: `{ implementation, fable, total, milestone }`.
+ * The agents of #1072 count only in `milestone`. A sublead that ended counts while a child runs. A child counts in `total`.
+ */
+export const runningCounts = ({ agents, slotView }) => {
+  const live = withWaiting(agents) ?? []
+  const isMilestone = (agent) => agent.issues?.includes(MILESTONE_ISSUE)
+  const view = slotView(live.filter((agent) => !isMilestone(agent)))
+  const slot = slotView(live.filter(isMilestone))
+  const inTotal = [...view.work, ...(view.fable ?? []), ...(view.other ?? [])].reduce(
+    (n, agent) => n + 1 + (agent.children?.length ?? 0),
+    0,
+  )
+  return {
+    implementation: view.work.length,
+    fable: (view.fable ?? []).length,
+    total: inTotal,
+    milestone: slot.work.length + (slot.fable ?? []).length + (slot.other ?? []).length,
+  }
+}
+
 /** The lead-stops.csv line of one stop; result is blocked, passed, lines-missing, or passed-no-lines. Null when no slot is free. */
 export const stopLine = (result, slots, now = new Date()) =>
   !slots || slots.free === 0 ? null : `${now.toISOString()},${result},${slots.free},${slots.used},${slots.limit}\n`

@@ -39,12 +39,12 @@ The path of a change: an opus planner (outline first), one plan review, one fix 
 
 ## The brief head
 
-The first three lines of each brief are these lines. When a brief has no valid head, the hooks show this block with the Check line of the role: `--delegation --total <n> --row "<row>"` for a delegation role (DELEGATION_ROLES of role.mjs), else the form below.
+The first three lines of each brief are these lines. When a brief has no valid head, the hooks show this block with the Check line of the role: `--delegation --row "<row>"` for a delegation role (DELEGATION_ROLES of role.mjs), else the form below. The hook counts the running agents itself, so the line has no count of them.
 
 ```text
 Role: <role>
 Issue: #<n>
-Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"
+Check: --stability-running <n> --stability-ready <n> --row "<row>"
 ```
 
 ## The merge

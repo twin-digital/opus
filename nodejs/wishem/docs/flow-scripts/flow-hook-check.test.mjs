@@ -151,7 +151,7 @@ test('it refuses a dispatch of the lead agent whose brief has no Check line', ()
     lines[0],
     'flow-hook: dispatch refused: dispatch check: the brief has no line Check. Start the brief with these lines:',
   )
-  assert.deepEqual(lines.slice(1), ['Role: re-review', 'Issue: #1805', 'Check: --delegation --total <n> --row "<row>"'])
+  assert.deepEqual(lines.slice(1), ['Role: re-review', 'Issue: #1805', 'Check: --delegation --row "<row>"'])
 })
 test('the text for no Check line shows the delegation form for a review role, and <n> when the brief has no issue', () => {
   const dir = state()
@@ -162,7 +162,7 @@ test('the text for no Check line shows the delegation form for a review role, an
     prompt: 'Role: diagnosis\nFind it.\n',
   }
   const lines = hook(dir, call).reason.split('\n')
-  assert.deepEqual(lines.slice(1), ['Role: diagnosis', 'Issue: #<n>', 'Check: --delegation --total <n> --row "<row>"'])
+  assert.deepEqual(lines.slice(1), ['Role: diagnosis', 'Issue: #<n>', 'Check: --delegation --row "<row>"'])
 })
 
 test('the Check line can be in a brief file that the prompt names', () => {
@@ -195,7 +195,7 @@ test('it refuses a Check line with an option that the hook gives, and a line tha
   assert.equal(
     usage.reason,
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --total is missing.\n' +
-      'A valid line for the role re-review: Check: --delegation --total <n> --row "<row>"',
+      'A valid line for the role re-review: Check: --delegation --row "<row>"',
   )
 })
 test('a Check line with faults of both kinds names each fault and shows a valid line', () => {
@@ -210,7 +210,7 @@ test('a Check line with faults of both kinds names each fault and shows a valid 
   assert.equal(
     result.reason,
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.\n' +
-      'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
+      'A valid line for the role implementer: Check: --stability-running <n> --stability-ready <n> --row "<row>"',
   )
   oneRow(dir, 'usage', result)
 })
@@ -226,7 +226,7 @@ test('with no issue in the brief and the description, the fault shows the line I
   assert.equal(
     result.reason,
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: the brief has no line Issue: add the line "Issue: #<issue>" as the second line of the brief.\n' +
-      'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
+      'A valid line for the role implementer: Check: --stability-running <n> --stability-ready <n> --row "<row>"',
   )
 })
 test('the valid line of a delegation role is the delegation form', () => {
@@ -239,7 +239,7 @@ test('the valid line of a delegation role is the delegation form', () => {
   }
   const reason = hook(dir, call).reason
   assert.match(reason, /not valid: --total needs a number\.\n/)
-  assert.match(reason, /\nA valid line for the role diagnosis: Check: --delegation --total <n> --row "<row>"$/)
+  assert.match(reason, /\nA valid line for the role diagnosis: Check: --delegation --row "<row>"$/)
 })
 
 test('the hook gives the agent, the role, the model, the owner rule, and the issue to the check', () => {
