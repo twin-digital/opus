@@ -1372,6 +1372,33 @@ test('a library that fails gives back the counts of the line', () => {
   assert.equal(result.decision, 'deny')
   assert.match(result.reason, /DISPATCH no: implementers 2 \(cap 2\)$/)
 })
+test('a missing library says so, gives the count form, and logs the fault', () => {
+  const dir = capped({ implementers: 2 })
+  const env = labelled(dir, [])
+  const result = checked(dir, withCheck('--stability'), {}, env)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /no count of the running agents \(tools\/agents-lib\.mjs: /)
+  assert.match(result.reason, /give --implementers and --total in the line/)
+  assert.match(
+    result.reason,
+    /Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row/,
+  )
+  assert.match(readFileSync(errors(dir), 'utf8'), /agents-lib/)
+  const full = checked(dir, withCheck('--implementers 0 --total 0 --stability'), {}, env)
+  assert.equal(full.decision, 'allow', full.reason)
+  assert.doesNotMatch(full.context, /no count of the running agents/)
+})
+test('the line Check refuses --for-token-use unless the issue of the brief is #1072', () => {
+  const dir = capped({ implementers: 2 })
+  agentsLib(dir, [{ role: 'implementer' }, { role: 'implementer' }])
+  const line = '--for-token-use --milestone-slot 0'
+  const env = labelled(dir, [])
+  const other = checked(dir, withCheck(line), {}, env)
+  assert.equal(other.decision, 'deny')
+  assert.match(other.reason, /--for-token-use is only for the issue #1072/)
+  const milestone = checked(dir, withCheck(line, 1072), {}, env)
+  assert.doesNotMatch(milestone.reason ?? '', /--for-token-use is only/)
+})
 test('the holders of the logger end', () => holders.forEach((child) => child.kill('SIGKILL')))
 test('cleanup of the drain fixtures', () => rmSync(PROCS, { recursive: true, force: true }))
 

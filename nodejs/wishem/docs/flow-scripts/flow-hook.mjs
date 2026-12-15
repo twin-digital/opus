@@ -277,8 +277,17 @@ const dispatchCheck = async (call, role, models, input = {}) => {
       if (words[at + 1] !== undefined && !words[at + 1].startsWith('--')) at += 1
     } else kept.push(words[at])
   }
-  const counted = await runningAgents()
-  const added = counted === undefined ? await outgoingAdded(input) : { implementation: 0, fable: 0, total: 0 }
+  if (words.includes('--for-token-use') && issue !== 1072)
+    return {
+      kind: 'usage',
+      refused: `dispatch check: the line Check is not valid: --for-token-use is only for the issue #1072 (the brief has ${issue === undefined ? 'no issue' : `#${issue}`}).`,
+    }
+  const { counts: counted, reason: missing } = await runningAgents()
+  const missingText =
+    missing === undefined ? '' : (
+      ` (no count of the running agents (tools/agents-lib.mjs: ${missing}); give --implementers and --total in the line)`
+    )
+  const added = missing !== undefined ? await outgoingAdded(input) : { implementation: 0, fable: 0, total: 0 }
   for (const [name, value] of [
     ['--implementers', counted?.implementation],
     ['--total', counted?.total],
@@ -326,7 +335,7 @@ const dispatchCheck = async (call, role, models, input = {}) => {
   if (faults.length > 0)
     return {
       kind: 'usage',
-      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role)}`,
+      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role, { counts: missing !== undefined })}${missingText}`,
     }
   const { output, code, milestone } = dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
@@ -405,16 +414,13 @@ const recordLead = async (input) => {
   }
 }
 
-/**
- * The counts of the live agents of the outgoing lead for a dispatch of a different session during a drain that applies (D6).
- * Returns `{ implementation, fable, total, line }`. The counts are 0 and `line` is `undefined` in each other case.
- */
+/** Returns the "counted: ..." text of the hook answer. */
 const countedText = (counts) =>
   `counted: implementers ${counts.implementation}, total ${counts.total}, fable ${counts.fable}, milestone slot ${counts.milestone}; the counts of the line Check are ignored`
 
 /**
  * Returns the counts of the running agents from `tools/agents-lib.mjs` of the state folder (`runningCounts` of lead-slot-hook.mjs),
- * or `undefined` when the library gives no count. A fault is logged.
+ * or `{ reason }` when the library gives no count. Each fault is logged.
  */
 const runningAgents = async () => {
   try {
@@ -422,13 +428,17 @@ const runningAgents = async () => {
     const { scanAgents, slotView } = await import(pathToFileURL(join(STATE, 'tools', 'agents-lib.mjs')).href)
     const { agents, error } = scanAgents()
     if (error) throw new Error(error)
-    return runningCounts({ agents, slotView })
+    return { counts: runningCounts({ agents, slotView }) }
   } catch (error) {
-    if (error?.code !== 'ERR_MODULE_NOT_FOUND') logFault(error)
-    return undefined
+    logFault(error)
+    return { reason: oneLine(error) }
   }
 }
 
+/**
+ * The counts of the live agents of the outgoing lead for a dispatch of a different session during a drain that applies (D6).
+ * Returns `{ implementation, fable, total, line }`. The counts are 0 and `line` is `undefined` in each other case.
+ */
 const outgoingAdded = async (input) => {
   const none = { implementation: 0, fable: 0, total: 0 }
   try {
