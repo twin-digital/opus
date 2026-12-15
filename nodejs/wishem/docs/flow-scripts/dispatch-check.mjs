@@ -2,7 +2,8 @@
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
 //   [--stability | --stability-running <n> --stability-ready <n>] [--change-line] [--repo <path>] [--issue <issue> --row "<row>"]
 // The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
-// Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
+// Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1), then `[script <commit>, limits <path>]` on the same line.
+// Only on yes, --issue and --row
 // add the row, with the role and the model, to the lead sheet. A dispatch makes no board write (`board-sync.mjs` does).
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
 // the agents of the milestone slot (#1072); --milestone-slot counts only those agents.
@@ -37,7 +38,7 @@ import { join } from 'node:path'
 import { capacity, currentSession, liveClaims, openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
-import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
+import { DEFAULT_LIMITS, limitsFile, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, slotKind } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
@@ -82,6 +83,20 @@ export const fileStore = (dir) => ({
 // The time limit of the label read. It is less than the time limit of the dispatch hook (10 s).
 const LABELS_TIMEOUT_MS = 5000
 
+/** Returns the commit of this copy of the script: `commit.txt` of refresh-flow-main.mjs, else the checkout, else `unknown`. */
+const readScriptCommit = () => {
+  try {
+    return readFileSync(join(import.meta.dirname, 'commit.txt'), 'utf8').trim()
+  } catch {
+    const result = spawnSync('git', ['-C', import.meta.dirname, 'rev-parse', '--short=9', 'HEAD'], {
+      encoding: 'utf8',
+      timeout: GIT_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
+    })
+    return result.status === 0 ? result.stdout.trim() : 'unknown'
+  }
+}
+
 /** Returns `{ plans, commits }` of origin/main of the repository at `repo` for an issue: the change folders, and one line for each commit that names `#<issue>`. */
 const readIssueOnMain = (issue, repo) => {
   const git = (...args) => {
@@ -121,6 +136,8 @@ const defaults = () => ({
   clearHandOff: (fields) => clearHandOff(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
+  limitsPath: limitsFile,
+  scriptCommit: readScriptCommit,
   claims: () => openClaims(),
   shadowLog: false,
   facts: logFacts,
@@ -324,9 +341,20 @@ export const argvFaults = (argv) => {
   return FAULT_ORDER.filter((key) => found.has(key)).map((key) => found.get(key))
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, the limits, and the shadow log switch. */
+/**
+ * Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, the limits, and the shadow log switch.
+ * The first line of a `DISPATCH` answer ends with the commit of the script and the path of `limits.json`.
+ */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
+  const result = decide(argv, deps)
+  if (result.code === 2) return result
+  const [first, ...rest] = result.output.split('\n')
+  const stamp = `[script ${deps.scriptCommit()}, limits ${deps.limitsPath()}]`
+  return { ...result, output: [`${first} ${stamp}`, ...rest].join('\n') }
+}
+
+const decide = (argv, deps) => {
   const invalid = argvFaults(argv)
   if (invalid.length > 0) return { output: `not valid: ${invalid.join('; ')}\n${USAGE}`, code: 2 }
   const { limits, faults } = deps.limits()

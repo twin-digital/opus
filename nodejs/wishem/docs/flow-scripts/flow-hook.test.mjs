@@ -1230,8 +1230,9 @@ const checked = (dir, call, extra, env) => {
   const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
   return {
     decision: output.permissionDecision,
-    reason: output.permissionDecisionReason,
-    context: output.additionalContext,
+    // dispatch-check.test.mjs tests the stamp of the script.
+    reason: output.permissionDecisionReason?.replace(/ \[script [^\]]*\]/, ''),
+    context: output.additionalContext?.replace(/ \[script [^\]]*\]/, ''),
   }
 }
 const withCheck = (check, n = 500) => ({
