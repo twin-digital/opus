@@ -925,7 +925,7 @@ Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4
 
 2. Press `Warnings` and `Messages`. Result: the table has the two errors only, and the line `2 of 6 shown.` shows above it. The tab still shows `2 errors` and `3 warnings`.
 
-3. Press `Clear filters`. Result: the table has 6 rows, each button is pressed, the line `shown` leaves, and the focus is in the box `Filter problems`.
+3. Click the header `File`, type `coin` in `Filter problems`, select the entity `e_5f0c2b9a`, and press `Selected entity only`. Result: the sort of `File` is `ascending`, and the panel shows `No problem matches the filters.` Press `Clear filters`. Result: the table has 6 rows, each severity button is pressed, the box is empty, `Selected entity only` is not pressed, the header `File` still has the sort `ascending`, the line `shown` leaves, and the focus is in the box `Filter problems`. Click the header `Severity`. Result: its sort is `ascending`.
 
 4. Type `COIN` in `Filter problems`. Result: the table has three rows: `Count failed in tick: no coin left` (the message), `Two component types have the label Color` (the file `definitions/coin.json`), and `the value is not used` (the label of the thing, `Script CoinDrop · Counter`).
 
@@ -937,7 +937,7 @@ Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4
 
 8. Use the keyboard only. Press Tab until `Errors` has the focus, and press Space. Result: `Errors` is not pressed, and the errors leave the table. Press Tab until the box has the focus, and type `json`. Result: the table has the rows `Two component types have the label Color` and `The entity has no component.` Press Tab until the header button `Message` has the focus, and press Enter. Result: the header `Message` has the sort `ascending`, and the first message is `The entity has no component.`
 
-9. Select the tab `Wishes`, then the tab `Problems`. Result: the button `Errors` is not pressed, the box holds `json`, and the sort is by `Message`. Reload the page and select the tab `Problems`. Result: each button is pressed, the box is empty, the header `Severity` has the sort `ascending`, and the table has 6 rows.
+9. Press `Messages`, and press `Selected entity only` with the entity `e_5f0c2b9a` selected. Result: the table has the one row `The entity has no component.` Select the tab `Wishes`, then the tab `Problems`. Result: the buttons `Errors` and `Messages` are not pressed, `Selected entity only` is pressed, the box holds `json`, the sort is by `Message`, and the one row stays. Reload the page and select the tab `Problems`. Result: each button is pressed, `Selected entity only` is not pressed, the box is empty, the header `Severity` has the sort `ascending`, and the table has 6 rows.
 
 Stop the server with Ctrl+C.
 

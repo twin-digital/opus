@@ -83,14 +83,27 @@ test('steps 1 to 9: the filters and the sort of the tab Problems', async ({ page
   await expect(problemsTab(page)).toContainText('3 WARNINGS', { useInnerText: true })
   await expect(toggle(page, 'Warnings 3')).toHaveAttribute('aria-pressed', 'false')
 
-  // Step 3: Clear filters.
+  // Step 3: Clear filters, from a view in which each filter and the sort differ from the start view.
+  await sorter(page, 'File').click()
+  await expect(header(page, 'File')).toHaveAttribute('aria-sort', 'ascending')
+  await filter(page).fill('coin')
+  await expectRows(page, [2])
+  await entityItem(page, /e_5f0c2b9a/).click()
+  await toggle(page, 'Selected entity only').click()
+  await expect(toggle(page, 'Selected entity only')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel(page).getByText('No problem matches the filters.')).toBeVisible()
   await clear(page).click()
   await expect(rows(page)).toHaveCount(6)
   for (const name of ['Errors 2', 'Warnings 3', 'Messages 1']) {
     await expect(toggle(page, name)).toHaveAttribute('aria-pressed', 'true')
   }
+  await expect(filter(page)).toHaveValue('')
+  await expect(toggle(page, 'Selected entity only')).toHaveAttribute('aria-pressed', 'false')
+  await expect(header(page, 'File')).toHaveAttribute('aria-sort', 'ascending')
   await expect(shownLine(page)).toHaveCount(0)
   await expect(filter(page)).toBeFocused()
+  await sorter(page, 'Severity').click()
+  await expect(header(page, 'Severity')).toHaveAttribute('aria-sort', 'ascending')
 
   // Step 4: a text, in the message, the file, and the label of the thing.
   await filter(page).fill('COIN')
@@ -141,18 +154,25 @@ test('steps 1 to 9: the filters and the sort of the tab Problems', async ({ page
   await expect(rows(page).first()).toContainText(MESSAGE[5])
 
   // Step 9: the filters stay with the tabs, and a reload gives the start values.
+  await toggle(page, 'Messages 1').click()
+  await expectRows(page, [3, 5])
+  await toggle(page, 'Selected entity only').click()
+  await expectRows(page, [5])
   await page.getByRole('tab', { name: /^Wishes/ }).click()
   await problemsTab(page).click()
   await expect(toggle(page, 'Errors 2')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Messages 1')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Selected entity only')).toHaveAttribute('aria-pressed', 'true')
+  await expectRows(page, [5])
   await expect(filter(page)).toHaveValue('json')
   await expect(header(page, 'Message')).toHaveAttribute('aria-sort', 'ascending')
-  await expectRows(page, [3, 5])
   await page.reload()
   await problemsTab(page).click()
   await expect(rows(page)).toHaveCount(6)
   for (const name of ['Errors 2', 'Warnings 3', 'Messages 1']) {
     await expect(toggle(page, name)).toHaveAttribute('aria-pressed', 'true')
   }
+  await expect(toggle(page, 'Selected entity only')).toHaveAttribute('aria-pressed', 'false')
   await expect(filter(page)).toHaveValue('')
   await expect(header(page, 'Severity')).toHaveAttribute('aria-sort', 'ascending')
   expect(errors).toEqual([])
