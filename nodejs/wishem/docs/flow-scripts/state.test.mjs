@@ -351,6 +351,14 @@ test('prints MAIL UNREAD for each mail of the concierge and of the lead that wai
   assert.doesNotMatch(out, /fresh-lead/)
 })
 
+test('prints at most 3 MAIL UNREAD lines for each reader and then one line with the count of the rest', () => {
+  const mail = Array.from({ length: 5 }, (_, index) => ['lead', `m${index}`, '2026-12-10T09:00:00.000Z'])
+  const out = state({ now: MAIL_AT, mail })
+  assert.equal(out.match(/^MAIL UNREAD lead m\d /gm)?.length, 3)
+  assert.match(out, /^MAIL UNREAD lead 2 more$/m)
+  assert.doesNotMatch(state({ now: MAIL_AT, mail: mail.slice(0, 3) }), /more/)
+})
+
 test('prints no MAIL UNREAD line for an empty mailbox', () => {
   assert.doesNotMatch(state({ now: MAIL_AT }), /MAIL UNREAD/)
 })
@@ -376,6 +384,17 @@ test('prints no LEAD IDLE line when a tool call is recent, an agent runs, no pul
     agent: { lead: idle, snapshot: busy, pages: passed },
     'no pull request': { lead: idle, snapshot: quiet, pages: {} },
     dead: { lead: { ...idle, dead: true }, snapshot: quiet, pages: passed },
+    unread: {
+      lead: idle,
+      snapshot: { ...quiet, slots: { total: { milestones: { 9: [{ id: 'a', verdict: 'unread' }] } } } },
+      pages: passed,
+    },
+    draft: { lead: idle, snapshot: quiet, pages: { ...passed, 'pulls?': [[{ ...waitingPull, draft: true }]] } },
+    'checks run': {
+      lead: idle,
+      snapshot: quiet,
+      pages: { ...passed, 'commits/ok/check-runs': checks([check('one', null)]) },
+    },
   }
   for (const [name, options] of Object.entries(cases))
     assert.doesNotMatch(state({ now: AT, ...options }), /LEAD IDLE/, name)

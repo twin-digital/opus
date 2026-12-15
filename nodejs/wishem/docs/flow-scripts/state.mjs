@@ -62,9 +62,10 @@ const logAgeMinutes = () => {
 const stale = logAgeMinutes()
 if (stale !== null) console.log(`RESOURCE LOG STALE ${stale}`)
 
-// Prints `MAIL UNREAD <reader> <id> <minutes> min` for each mail that waits more than 30 minutes.
+// Prints `MAIL UNREAD <reader> <id> <minutes> min` for each mail that waits more than 30 minutes (3 lines at most for each reader).
 // The folder `mail/to-<reader>` holds only mail with no ack. The resume hook has no mail-lib.mjs, so this reads the files.
 const MAIL_ALARM_MINUTES = 30
+const MAIL_ALARM_LINES = 3
 const nowMs = () => Date.parse(process.env.WISHEM_NOW ?? '') || Date.now()
 for (const reader of ['concierge', 'lead']) {
   const box = join(STATE_DIR, 'mail', `to-${reader}`)
@@ -72,14 +73,20 @@ for (const reader of ['concierge', 'lead']) {
   try {
     names = readdirSync(box).filter((name) => name.endsWith('.md'))
   } catch {}
+  let shown = 0
+  let more = 0
   for (const name of names.sort()) {
     try {
       const sent = Date.parse(/^sent:\s*"?([^"\n]+?)"?\s*$/m.exec(readFileSync(join(box, name), 'utf8'))?.[1] ?? '')
       const minutes = Math.floor((nowMs() - sent) / 60_000)
-      if (Number.isFinite(minutes) && minutes > MAIL_ALARM_MINUTES)
-        console.log(`MAIL UNREAD ${reader} ${name.replace(/\.md$/, '')} ${minutes} min`)
+      if (Number.isFinite(minutes) && minutes > MAIL_ALARM_MINUTES) {
+        if (shown < MAIL_ALARM_LINES) console.log(`MAIL UNREAD ${reader} ${name.replace(/\.md$/, '')} ${minutes} min`)
+        else more++
+        shown++
+      }
     } catch {}
   }
+  if (more > 0) console.log(`MAIL UNREAD ${reader} ${more} more`)
 }
 
 // The `**Period end:**` line of the newest retrospective comment on Process notes is the one record of that time.
@@ -180,7 +187,7 @@ const leadIdleMinutes = () => {
     if (
       Object.values(total)
         .flat()
-        .some((agent) => agent.verdict === 'live')
+        .some((agent) => agent.verdict === 'live' || agent.verdict === 'unread')
     )
       return null
     const projects = process.env.WISHEM_PROJECTS_DIR ?? join(homedir(), '.claude', 'projects')
