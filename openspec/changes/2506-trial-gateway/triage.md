@@ -4,3 +4,7 @@ T3-M2 | M | run path that is a file gives a raw mkdir error | deferred | follow-
 T3-M3 | M | failed write to the copy leaves a non-empty run folder | deferred | follow-up logged by the reviewer (minor-log)
 T3-M4 | M | local FNV mark duplicates criteriaMarkOf of #2505 with no tie test | deferred | follow-up logged by the reviewer (minor-log)
 T3-M5 | M | host-nodejs is a devDependency only; Task 4 needs a runtime one | deferred | follow-up for Task 4 (render.mjs layer), logged by the reviewer
+T4-M1 | M | slot limit checked before run limit, spec order differs | deferred | follow-up: the guide step 3 forces the order, the lead rules the spec text
+T4-M2 | M | gateway stop in a forward loses the price of that request | deferred | follow-up logged by the reviewer (minor-log)
+T4-M3 | M | step 3 test runs Generate with runTask, not with a hub | deferred | follow-up logged by the reviewer (minor-log)
+T4-M4 | M | laneGapMin 6 to 4 in render.mjs changes the router of each diagram | deferred | follow-up logged by the reviewer, Task 6 can narrow it
