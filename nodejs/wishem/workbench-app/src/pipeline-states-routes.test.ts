@@ -137,6 +137,24 @@ describe('the route of the states', () => {
     expect(asked).toEqual(['hero'])
   })
 
+  it('lists the states after the open check of the history ends', async () => {
+    const order: string[] = []
+    history = {
+      ...fakeHistory(),
+      idle: () => {
+        order.push('idle')
+        return Promise.resolve()
+      },
+      listStates: () => {
+        order.push('list')
+        return Promise.resolve(STATES)
+      },
+    }
+    await states('hero')
+
+    expect(order).toEqual(['idle', 'list'])
+  })
+
   it('answers 200 with no Origin header, as a same-origin request from the page sends it', async () => {
     expect((await states('hero', { headers: { Origin: undefined } })).status).toBe(200)
   })

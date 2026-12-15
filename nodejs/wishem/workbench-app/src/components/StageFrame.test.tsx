@@ -20,6 +20,12 @@ describe('StageFrame', () => {
     }
   })
 
+  it('marks the picture element with data-stage-picture', () => {
+    const picture = render({ children: <i /> }).querySelector('[data-stage-picture]')
+    expect(picture?.firstElementChild?.tagName).toBe('I')
+    expect(picture?.classList.contains('isolate')).toBe(true)
+  })
+
   it('scrolls in both directions and takes the height of the picture up to the free room', () => {
     const section = render({ message: 'x' }).querySelector('section')
     for (const name of ['overflow-auto', 'flex-initial', 'min-h-[212px]']) {
@@ -126,6 +132,31 @@ describe('StageFrame', () => {
     spies.forEach((spy) => {
       spy.mockRestore()
     })
+  })
+
+  it('scopes the style elements of the picture in the layout effect', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const rules = [{ cssText: 'a { x: y; }' }]
+    const sheet = {
+      cssRules: rules,
+      deleteRule: (index: number) => rules.splice(index, 1),
+      insertRule: (text: string, index: number) => rules.splice(index, 0, { cssText: text }).length,
+    }
+    const spy = vi.spyOn(HTMLStyleElement.prototype, 'sheet', 'get').mockReturnValue(sheet as unknown as CSSStyleSheet)
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <StageFrame>
+          <style>{'a { x: y; }'}</style>
+        </StageFrame>,
+      )
+    })
+    expect(rules.map((rule) => rule.cssText)).toEqual(['@scope ([data-stage-picture] > *) { a { x: y; } }'])
+    act(() => {
+      root.unmount()
+    })
+    spy.mockRestore()
   })
 
   it('with a message, shows the zero state with the label Stage and the message', () => {

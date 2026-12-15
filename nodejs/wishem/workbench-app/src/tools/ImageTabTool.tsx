@@ -10,6 +10,7 @@ import {
   garbagePlan,
   readPipeline,
   runPlan,
+  recordable,
   snapshotOf,
   type PipelineState,
   type Plan,
@@ -152,12 +153,12 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
   )
   const state = usePipelineState()
   const pipeline = useMemo(() => state && readPipeline(state, asset), [state, asset])
-  // The states are read again when the current state or the settled flag changes.
+  // The states are read again when the current state or its recordable flag changes.
   const stateKey = useMemo(
     () =>
       state === undefined || pipeline === undefined ?
         undefined
-      : `${pipeline.settled ? 's' : 'u'}:${snapshotOf(state, asset)?.key ?? ''}`,
+      : `${recordable(state, asset) ? 's' : 'u'}:${snapshotOf(state, asset)?.key ?? ''}`,
     [state, pipeline, asset],
   )
   const states = usePipelineStates(asset, stateKey)

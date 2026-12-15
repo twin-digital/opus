@@ -345,6 +345,7 @@ test('the menu More selects a tool with the mouse and with the keyboard', async 
   const { menu } = await tabNames(page)
   expect(menu.length).toBeGreaterThan(1)
   const items = page.getByRole('menuitem')
+  await page.mouse.move(0, 0)
   await more(page).focus()
   await page.keyboard.press('Enter')
   await expect(items.nth(0)).toHaveAttribute('data-highlighted', '')
