@@ -238,9 +238,11 @@ const config = defineConfig({
     },
     {
       name: 'stage-fit',
+      // Playwright runs the files in the order of their names. The screenshots of `scope-stage-styles` need a server
+      // that no wish and no hand edit of `stage-fit` changed: the name sorts before `stage-fit`.
       testMatch: [
+        'scope-stage-styles.guide.spec.ts',
         'stage-fit.guide.spec.ts',
-        'stage-styles.guide.spec.ts',
         'layout.guide.spec.ts',
         'position.guide.spec.ts',
       ],
