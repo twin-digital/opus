@@ -16,7 +16,8 @@ An image trial needs an art judge in the app: a stage that scores a picture, or 
 - New stage type `Set judge`: it scores the named pictures of its reference setting `set` (or its input pictures when `set` is empty) as one set, with at most 5 notes that can name a picture. Its output is one contact sheet of the set.
 - A leak check of each bundle of notes: fixed rules (the count, the length, the words of Wishem features) and a separate call of a cheap model against the criteria. A refused bundle goes back to the judge for a new sample, at most 2 times. Then the bundle has the score and no notes.
 - Each judged picture holds the score, the notes, the spread, the tokens, the count of refused bundles, and the judge version in its notes.
-- A Node.js process gets the same judge from `loadJudge()` of `./node`.
+- A Node.js process gets the same judge from `loadJudge()` of `./node`. `./node` also exports the fixed system texts of the judge, so that the gateway of a trial run (#2506) can put the criteria in place of a marker.
+- The Settings panel warns on a `judge-criteria` value with a quote, a double quote, or a backtick (#2090).
 - The fake image service also answers the messages path of a model service, for the tests.
 - The guide topic `image-pipeline` names the judge stage types and their secrets.
 

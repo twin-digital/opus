@@ -22,7 +22,7 @@ The judge SHALL call the model service with `POST <service>/v1/messages`, the he
 
 ### Requirement: The criteria come from a secret
 
-The judge stage types SHALL declare the secrets `anthropic` and `judge-criteria`, so each run of them costs money and starts only from an action of a person. The judge SHALL put the value of `judge-criteria` in the system text of each judge call and of each leak check call, and in no other place. The repository SHALL hold no criteria other than fake criteria of the tests.
+The judge stage types SHALL declare the secrets `anthropic` and `judge-criteria`, so each run of them costs money and starts only from an action of a person. The judge SHALL put the value of `judge-criteria` in the system text of each judge call and of each leak check call, and in no other place. The system text SHALL be `judgeSystemText`, `setJudgeSystemText`, or `checkSystemText` of that value, with no other text. In a trial run the value is the marker `{{criteria}}`, and the gateway of the run puts in the criteria (`wishem/asset-trial/trial-gateway`). The repository SHALL hold no criteria other than fake criteria of the tests.
 
 #### Scenario: No criteria
 
@@ -50,12 +50,17 @@ A sample SHALL be one call that sees the criteria, the picture or pictures, and 
 
 ### Requirement: The stage type Judge
 
-Wishem SHALL give the stage type `Judge` with a fixed ID in `builtInDefinitions`, with the settings `samples`, `model`, `checkModel`, and `service`, `each: true`, and the label of its action `Judge`. A run SHALL give each input picture as an output picture (by its hash) with the notes `score`, `spread`, `notes` (the notes joined with `|`), `tokens`, `refused`, and `judge`. A note SHALL talk about the picture only. A picture SHALL have at most 3 notes. The judge SHALL see one picture in each call, and no other picture of the project.
+Wishem SHALL give the stage type `Judge` with a fixed ID in `builtInDefinitions`, with the settings `samples`, `model`, `checkModel`, and `service`, `each: true`, and the label of its action `Judge`. A run SHALL give each input picture as an output picture (by its hash) with the notes `score`, `spread`, `notes` (the notes joined with `|`), `tokens`, `refused`, and `judge`. A note SHALL talk about the picture only. A picture SHALL have at most 3 notes. The judge SHALL see one picture in each call, and no other picture of the project. `Judge` and `Set judge` SHALL have a time limit of 3600 seconds. A stop or the end of the time limit SHALL keep the pictures that are judged so far (`partial`).
 
 #### Scenario: Four pictures
 
 - **WHEN** the input of a `Judge` stage holds four pictures, and a person presses `Judge`
 - **THEN** the output holds the four pictures, each with its own score, and the fake model service got 12 judge calls with one image each
+
+#### Scenario: The time limit of a judge
+
+- **WHEN** the clock of the task passes 3600 seconds after the second of four pictures
+- **THEN** the output holds the two judged pictures with their notes, and the run ends as partial
 
 ### Requirement: The stage type Set judge
 
@@ -96,9 +101,18 @@ The note `judge` SHALL be `j1/<model>/<checkModel>/<samples>/<criteria mark>`. T
 
 ### Requirement: The judge in a Node.js process
 
-`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give `fetch`, the key, the criteria, the service, and the settings. The result SHALL be the same as the notes of the stages, and SHALL also give each raw bundle that the leak check refused.
+`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give `fetch`, the key, the criteria, the service, the settings, and a PNG encoder (`encode`). `image-pipeline/node` SHALL also export `CRITERIA_MARKER` and the three system texts. The result SHALL be the same as the notes of the stages, and SHALL also give each raw bundle that the leak check refused.
 
 #### Scenario: The same result
 
 - **WHEN** a test judges one picture with the fake model service through `loadJudge()` and through a `Judge` stage, with the same answers
 - **THEN** both give the same score, notes, and judge version
+
+### Requirement: The Settings panel warns on criteria with quotes
+
+When the person enters a value for the secret `judge-criteria` that holds a quote, a double quote, or a backtick, the Settings panel SHALL show the warning `A quote or a backtick in the criteria can show in the log of a task.` The panel SHALL keep the value.
+
+#### Scenario: A quote in the criteria
+
+- **WHEN** the person enters `judge-criteria` with the text `the hero's outline`
+- **THEN** the panel shows the warning and keeps the value

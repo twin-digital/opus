@@ -9,17 +9,17 @@ Interfaces: consumes `readPipelines`, `stageTypesOf` (`image-pipeline`), `readMo
 
 - [ ] 1.1 Write the tests of each scenario of the requirement and of each outcome of D2 (an `Asset` chain, a loop, an `image-call` hash, an `import` hash in the references of `Generate`); show the failing run
 - [ ] 1.2 Implement `madeInWishem` (D2); verify the tests pass
-- [ ] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
+- [ ] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, `art-judge`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
 
 ## Task 2: The final check
 
-Read: design.md D1, D3, "Interfaces", "Failure Modes", "Rules of the tests"; spec `wishem/asset-trial/image-trial-submit` requirement "The final check"
+Read: design.md D1, D2, D3, "Interfaces", "Failure Modes", "Rules of the tests"; spec `wishem/asset-trial/image-trial-submit` requirement "The final check"; spec `wishem/asset-trial/image-trial-submit` requirement "The scripts that can reach the criteria"
 
-Files: `nodejs/wishem/image-trial/src/final-check.ts` (new), `nodejs/wishem/image-trial/src/final-check.test.ts` (new)
-Interfaces: consumes `loadChecks`, `loadJudge` (`image-pipeline/node`), `madeInWishem` (Task 1), `RunFacts` (#2506); produces `finalCheck`, `SlotResult`, `SubmitResult` (also for #2509)
+Files: `nodejs/wishem/image-trial/src/final-check.ts` (new), `nodejs/wishem/image-trial/src/final-check.test.ts` (new), `nodejs/wishem/image-trial/src/scan-scripts.ts` (new), `nodejs/wishem/image-trial/src/scan-scripts.test.ts` (new)
+Interfaces: consumes `loadChecks`, `loadJudge` (`image-pipeline/node`), `writePng` (`art-judge`), `madeInWishem` (Task 1), `RunFacts` (#2506); produces `finalCheck`, `scanScripts`, `SlotResult`, `SubmitResult` (also for #2509)
 
-- [ ] 2.1 Write the tests of each scenario of the requirement, the gate set of D1, a run of 2 slots with skipped set checks, and the thresholds; show the failing run
-- [ ] 2.2 Implement `finalCheck`; verify the tests pass
+- [ ] 2.1 Write the tests of each scenario of the two requirements, the gate set of D1, a run of 2 slots with skipped set checks, and the thresholds; show the failing run
+- [ ] 2.2 Implement `finalCheck` and `scanScripts`; verify the tests pass
 
 ## Task 3: submit, status, and the record
 
@@ -30,7 +30,7 @@ Interfaces: consumes `finalCheck` (Task 2), `waitQuiet` (`change-check`), `readG
 
 - [ ] 3.1 Export `waitQuiet` and `Quiet` from `change-check` and name them in its README
 - [ ] 3.2 Write the tests of each scenario of the four requirements and of test guide steps 2 to 4 (a check that the output holds no threshold, no fake criteria, and no private path); show the failing run
-- [ ] 3.3 Implement `submit`, `runStatus`, the state, the lock, the output, and the record; verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
+- [ ] 3.3 Implement `submit`, `runStatus`, the state, the end `model-calls`, the lock (its wait takes the clock of the test, a hold point), the output, and the record; verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
 - [ ] 3.4 Write the README sections "submit" and "status"
 
 ## Task 4: The entity diagram of the run folder

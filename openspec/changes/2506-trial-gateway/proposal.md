@@ -12,17 +12,18 @@ Each run of an image trial has limits: the cost of the image service for the run
 ## What Changes
 
 - New private package `@thrashplay/wishem-image-trial` with the command `wishem-image-trial`.
-- `init <run>`: makes the run folder from a configuration file, a designer brief, and a criteria file that are outside the repository. It writes the run configuration, and a secret store of the run that holds gateway tokens and the criteria, and no real key.
-- `gateway <run>`: a local HTTP service. It forwards the requests of the stage `Generate` to the image service and the requests of the judge to the model service, with the real keys from the secret store of the user. Before a request goes on, it refuses the request when it would pass a limit. It records each call.
+- `init <run>`: makes the run folder from a configuration file, a designer brief, and a criteria file that are outside the repository. It writes the run configuration, a secret store of the run that holds gateway tokens and the criteria marker `{{criteria}}` (no criteria and no real key), and the criteria in a private file that only the gateway reads.
+- `start <run>`: starts the time of the run, just before the designer agent starts.
+- `gateway <run>`: a local HTTP service. It forwards the requests of the stage `Generate` to the image service and the requests of the judge to the model service, with the real keys from the secret store of the user. Before a request goes on, it refuses the request when it would pass a limit. It puts the criteria in place of the marker in a fixed system text of the judge, and refuses a marker in any other place. It records each call.
 - The stage type `Generate` sends the header `x-wishem-asset` with the ID of the asset of its pipeline, so that the gateway can count the cost of a slot.
-- The architecture document shows the gateway, the run folder, and the new package.
+- The architecture document shows the gateway, the image trial command, the run folder, and the new package.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `wishem/asset-trial/image-trial-run`: the run folder, the run configuration, and `init`.
-- `wishem/asset-trial/trial-gateway`: the gateway, the limits, and the record of the calls.
+- `wishem/asset-trial/image-trial-run`: the run folder, the run configuration, `init`, and `start`.
+- `wishem/asset-trial/trial-gateway`: the gateway, the limits, the criteria, and the record of the calls.
 
 ### Modified Capabilities
 

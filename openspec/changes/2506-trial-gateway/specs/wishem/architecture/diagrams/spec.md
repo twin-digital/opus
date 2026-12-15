@@ -4,12 +4,12 @@
 
 ### Requirement: The diagrams show the image trial gateway
 
-The container diagram SHALL show the container "Image trial gateway [Node.js]", the store "Image trial run folder [JSON files]", the external systems of the image service and the model service, and their relationships. The table SHALL have one row for each. The package dependency view SHALL show the package `image-trial`.
+The container diagram SHALL show the container "Image trial gateway [Node.js]", the container "Image trial command [Node.js]", the store "Image trial run folder [JSON files]", the external systems of the image service and the model service, and their relationships. The table SHALL have one row for each. The package dependency view SHALL show the package `image-trial`.
 
 #### Scenario: The container diagram
 
 - **WHEN** a person reads the container diagram and its table
-- **THEN** it shows a relationship from the task process to the gateway "Calls the image service and the model service [HTTP]", from the gateway to the image service and to the model service "Forwards a request with the real key [HTTPS]", from the gateway to the run folder "Appends the record of the calls [file system]", and from the gateway to the secret store "Reads the real keys [file system]", and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+- **THEN** it shows a relationship from the task process to the gateway "Calls the image service and the model service [HTTP]", from the gateway to the image service and to the model service "Forwards a request with the real key [HTTPS]", from the gateway to the run folder "Appends the record of the calls [file system]", from the gateway to the secret store "Reads the real keys [file system]", from the designer agent to the image trial command "Runs submit and status", from the image trial command to the gateway "Calls the model service through the gateway [HTTP]", to the designer driver "Reads the state of the driver (wishem-driver state)", and to the run folder "Reads and writes the run folder [file system]", and from the gateway to the product model folder "Reads the product model folder of the copy [file system]", and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
 
 ### Requirement: The entity diagram of the image trial run folder
 

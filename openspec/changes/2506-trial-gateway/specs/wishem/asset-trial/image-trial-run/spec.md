@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Defines the run folder of an image trial run: the command `init`, the run configuration, the private part of the folder, and the secret store of the run.
+Defines the run folder of an image trial run: the command `init`, the run configuration, the private part of the folder, the secret store of the run, and the command `start`.
 
 ## ADDED Requirements
 
 ### Requirement: init makes the run folder
 
-`wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>` SHALL make the empty folder `<run>` with the subfolder `private/` (mode 0700). Each path SHALL be absolute. The configuration file, the brief, and the criteria file SHALL be outside `<run>` and outside `<copy>`. `init` SHALL write `private/run.json`, `private/brief.md` (a copy of the brief), and `private/secrets.json`, and SHALL print `init: <run>` and nothing else. A folder that exists and is not empty SHALL give `init: <run> exists and is not empty` and exit code 1, and SHALL change no file.
+`wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>` SHALL make the empty folder `<run>` with the subfolder `private/` (mode 0700). Each path SHALL be absolute. The configuration file, the brief, and the criteria file SHALL be outside `<run>` and outside `<copy>`. `init` SHALL write `private/run.json`, `private/brief.md` (a copy of the brief), `private/secrets.json`, and `private/criteria.txt`, and SHALL print `init: <run>` and nothing else. A folder that exists and is not empty SHALL give `init: <run> exists and is not empty` and exit code 1, and SHALL change no file.
 
 #### Scenario: A new run
 
 - **WHEN** an operator runs `init` with a valid configuration, brief, and criteria file
-- **THEN** the run folder holds `private/run.json`, `private/brief.md`, and `private/secrets.json`, and `private/` has the mode 0700
+- **THEN** the run folder holds `private/run.json`, `private/brief.md`, `private/secrets.json`, and `private/criteria.txt`, and `private/` has the mode 0700
 
 #### Scenario: A brief inside the copy
 
@@ -36,17 +36,17 @@ The configuration file SHALL be JSON with `trial`, `run` (a number), `pin` (the 
 
 ### Requirement: The secret store of the run
 
-`private/secrets.json` (mode 0600) SHALL be a secret store of Wishem (`wishem/host-nodejs/secret-store`) with `pixellab` and `anthropic`, each a new random gateway token of 32 hexadecimal characters, and `judge-criteria`, the criteria text with each line break and each run of white space replaced by one space. Criteria of more than 4096 characters after this SHALL give `init: the criteria have <n> characters; a secret holds at most 4096` and exit code 1. The workbench of the run SHALL start with `WISHEM_SECRETS_FILE` set to this file. The store SHALL hold no real key.
+`private/secrets.json` (mode 0600) SHALL be a secret store of Wishem (`wishem/host-nodejs/secret-store`) with `pixellab` and `anthropic`, each a new random gateway token of 32 hexadecimal characters, and `judge-criteria`, the marker `{{criteria}}`. `init` SHALL write the criteria text, with each line break and each run of white space replaced by one space, to `private/criteria.txt` (mode 0600). The workbench of the run SHALL start with `WISHEM_SECRETS_FILE` set to this file. The store SHALL hold no real key and no criteria.
 
 #### Scenario: Line breaks
 
 - **WHEN** the criteria file holds three lines
-- **THEN** `judge-criteria` is one line with single spaces, and a read of the store by name gives it
+- **THEN** `private/criteria.txt` is one line with single spaces, and a read of `judge-criteria` of the store by name gives `{{criteria}}`
 
-#### Scenario: Long criteria
+#### Scenario: No criteria in the store
 
-- **WHEN** the criteria have 5000 characters
-- **THEN** `init` ends with exit code 1 and writes no folder
+- **WHEN** a test runs `init` with criteria that hold `fake-criteria-2b9e`
+- **THEN** no file of the run folder other than `private/criteria.txt` holds the text, and no file of the copy holds it
 
 ### Requirement: init points the copy at the gateway
 
@@ -56,3 +56,17 @@ The configuration file SHALL be JSON with `trial`, `run` (a number), `pin` (the 
 
 - **WHEN** the designer adds a `Generate` stage with no `service` to a pipeline of the copy
 - **THEN** its requests go to the gateway of the run
+
+### Requirement: start begins the time of the run
+
+`wishem-image-trial start <run>` SHALL write `startedAt` (the time now) to `private/state.json` and SHALL print `start: <run> at <time>`. The time limit of the run SHALL count from `startedAt`. A run that has `startedAt` SHALL give `start: the run started at <time>.` and exit code 1, and SHALL change no file.
+
+#### Scenario: Work before the first paid request
+
+- **WHEN** the operator runs `start`, and the first request of the run comes 30 minutes later
+- **THEN** the minutes of the run count from `startedAt`, not from the first request
+
+#### Scenario: A second start
+
+- **WHEN** the operator runs `start` two times
+- **THEN** the second one ends with exit code 1, and `startedAt` does not change

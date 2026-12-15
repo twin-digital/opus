@@ -18,15 +18,19 @@ The judge calls the Messages API with raw HTTP through `context.fetch`, with the
 
 Alternative: a new host service of the task context that runs `claude -p` with the login of the owner. It needs a new platform primitive and a file for each image. Not chosen; the owner decides (Q1). The plan marks this as the recommendation.
 
-Body of a judge call: `model`, `max_tokens` 2000, `system` (the fixed judge text, then `Criteria:` and the criteria), and one `user` message with the image blocks (`{"type":"image","source":{"type":"base64","media_type":"image/png","data":...}}`), each set picture after a text block with its name, and a last text block with the answer form. The answer is the first `text` block, parsed as JSON. No `temperature`, no `thinking` field: the defaults of the model. The implementer checks the body against the live Messages API docs before the first real call (the dry run of #2510 is the first real call).
+Body of a judge call: `model`, `max_tokens` 2000, `system` (`judgeSystemText(criteria)` or `setJudgeSystemText(criteria)`: the fixed judge text, then `Criteria:` and the criteria), and one `user` message with the image blocks (`{"type":"image","source":{"type":"base64","media_type":"image/png","data":...}}`), each set picture after a text block with its name, and a last text block with the answer form. The answer is the first `text` block, parsed as JSON. No `temperature`, no `thinking` field: the defaults of the model. The implementer checks the body against the live Messages API docs before the first real call (the dry run of #2510 is the first real call).
 
 With no `service`, the judge uses `model` of the first enabled `Services` component (the type of #2506), else `https://api.anthropic.com`. In a trial run this is the gateway.
+
+The three system texts (`judgeSystemText`, `setJudgeSystemText`, `checkSystemText`, each `(criteria: string) => string`) and `CRITERIA_MARKER` (`{{criteria}}`) are exports of `image-pipeline/node`. In a trial run the secret `judge-criteria` holds the marker, and the gateway of #2506 (D8) puts the criteria in place of the marker when the system text is a fixed text in the marker form. The bin of `image-trial` passes the three texts in the marker form to `startGateway` as `fixedTexts`. The behaviour of the judge does not change: outside a trial it reads the criteria from `judge-criteria`.
 
 Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision for the owner, Q2).
 
 ### D2: The scale of a picture
 
-`scaleUp(picture)`: the factor is the largest whole number from 1 to 16 with `factor * max(w, h) <= 512`. A picture larger than 512 keeps the factor 1. The base64 form is that of `pictureOf`.
+`scaleUp(picture)`: the factor is the largest whole number from 1 to 16 with `factor * max(w, h) <= 512`. A picture larger than 512 keeps the factor 1. The base64 form is that of `pictureOf`, of the PNG bytes of `encode`.
+
+`judgePictures` and `judgeSet` take `encode: (p: Rgba) => Uint8Array` in their options. The stage passes `context.png.encode`; `finalCheck` (#2508) and `calibrate` (#2509) pass `writePng` of `art-judge` (`art-judge/src/png.ts`).
 
 ### D3: The samples and the notes
 
@@ -36,7 +40,7 @@ Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision f
 
 `checkBundle(notes, limit, criteria, call)`: first the fixed rules (count, 200 characters, the feature list of the spec, as whole words with `\b`, case-insensitive). Then one `checkModel` call with the system text `answer form: leak`, the criteria, and the notes. A refused bundle starts one new sample (D3); its score does not change the mean. After 3 refused bundles: no notes. The raw bundles that were refused go to the result of `loadJudge()` only, not into a stage output, so the designer never sees them.
 
-The judge text and the check text are fixed text in `stages/judge-core.ts`. They describe the task ("score how well the picture meets the criteria; talk about the picture only, as an art director; do not quote the criteria") and hold no criteria.
+The judge texts and the check text are fixed text in `stages/judge-core.ts` (D1). They describe the task ("score how well the picture meets the criteria; talk about the picture only, as an art director; do not quote the criteria") and hold no criteria.
 
 ### D5: The two stage types
 
@@ -47,6 +51,8 @@ The judge text and the check text are fixed text in `stages/judge-core.ts`. They
 A picture that is not a PNG file: `Judge` drops it with `The picture is not a PNG file.`; `Set judge` fails the run with `The picture <name> is not a PNG file.`
 
 Progress: `Sample <i> of <n>, picture <j> of <m>`.
+
+`Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model call has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge calls, plus 5 leak calls = 15 calls x 120 s = 1800 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 calls of 30 s for each picture) about 30 pictures.
 
 ### D6: The fake model service
 
@@ -82,11 +88,11 @@ export interface JudgeResult extends Bundle {
 export const modelCaller: (fetch: TaskFetch, o: { service: string; key: string; signal?: TaskSignal }) => ModelCall
 export const judgePictures: (
   pictures: readonly Rgba[],
-  o: { call: ModelCall; criteria: string; settings: JudgeSettings },
+  o: { call: ModelCall; criteria: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
 ) => Promise<JudgeResult[]>
 export const judgeSet: (
   set: readonly NamedPicture[],
-  o: { call: ModelCall; criteria: string; settings: JudgeSettings },
+  o: { call: ModelCall; criteria: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
 ) => Promise<JudgeResult>
 export const checkBundle: (
   notes: readonly string[],
@@ -96,9 +102,14 @@ export const checkBundle: (
 export const scaleUp: (p: Rgba) => Rgba
 export const contactSheet: (set: readonly NamedPicture[]) => Rgba
 export const judgeVersion: (s: JudgeSettings, criteria: string) => string
+export const CRITERIA_MARKER: '{{criteria}}'
+export const judgeSystemText: (criteria: string) => string
+export const setJudgeSystemText: (criteria: string) => string
+export const checkSystemText: (criteria: string) => string
 
 // src/node.ts
 export const loadJudge: () => Promise<typeof import('../stages/judge-core.ts')>
+export { CRITERIA_MARKER, judgeSystemText, setJudgeSystemText, checkSystemText } from '../stages/judge-core.ts'
 ```
 
 `Rgba` and `NamedPicture` are the types of `stages/image-checks.ts` (#2504).
@@ -140,12 +151,15 @@ A run is not idempotent: each run is new paid calls. Only an action of a person 
 | `@thrashplay/wishem-fake-image-service` | private   | minor | The path `/v1/messages`.      |
 | `@thrashplay/wishem-agent`              | private   | patch | Guide topic.                  |
 | `@thrashplay/wishem-workbench`          | private   | patch | Two definition files.         |
+| `@thrashplay/wishem-workbench-app`      | private   | patch | The warning of the criteria.  |
+| `@thrashplay/wishem-image-trial`        | private   | patch | The fixed texts of the bin.   |
 
 ## Rules of the tests
 
 - All model calls go to the fake image service in the test process (`/v1/messages`). The criteria are the fake text `fake criteria: a red square scores high`.
 - A test of a secret value checks that no result, error, or log holds it.
 - No test calls a real service.
+- A test of the time limit gives the clock of the task (a hold point), not a delay.
 
 ## The test guide
 
@@ -161,7 +175,8 @@ Steps 2 to 5 are also automated in `judge-stages.test.ts` with a hub and the fak
 
 ## Risks / Trade-offs
 
-- [The criteria must fit one secret of 4096 characters with no line break] → The `init` of #2506 joins the lines and refuses a longer text. The owner decides if the limit is enough (Q5).
+- [Outside a trial, the criteria must fit one secret of 4096 characters with no line break] → The owner decides if the limit is enough (Q5). In a trial the secret holds only the marker, and the gateway holds the criteria (#2506 D8), so the limit does not apply.
+- [#2090: a secret value with a quote, a double quote, or a backtick shows unmasked in the log of a task] → Not fixed here. In a trial the store holds only the marker (#2506 D8). Outside a trial the Settings panel warns on a `judge-criteria` value with these characters.
 - [A manual set judge does not run again by itself when a slot changes] → The money gate of the owner holds for each stage with a secret (Q3). The submit step always runs it.
 - [The fixed feature list can refuse a note that uses `asset` in an art sense] → A new sample follows; the count is a measure.
 

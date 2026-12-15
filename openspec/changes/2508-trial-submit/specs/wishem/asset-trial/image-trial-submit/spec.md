@@ -29,7 +29,7 @@ The final check SHALL pass when each of these passes:
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
 
-The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through the gateway of the run, with the token and the criteria of the secret store of the run. The picture judge SHALL see one slot in each call.
+The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through the gateway of the run, with the token and the value of `judge-criteria` (the marker) of the secret store of the run. The gateway puts in the criteria. The picture judge SHALL see one slot in each call.
 
 #### Scenario: A fail of one gate
 
@@ -39,7 +39,7 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 #### Scenario: A gateway that refuses
 
 - **WHEN** the gateway gives 402 for a judge call (the safety stop)
-- **THEN** `submit` prints `submit: the judge could not run: <reason>`, ends with exit code 1, and records the submit as `no-result`
+- **THEN** `submit` prints `submit: the judge could not run: <reason>`, ends with exit code 1, records the submit as `no-result`, and ends the run with `model-calls`
 
 ### Requirement: The made-in-Wishem check
 
@@ -68,6 +68,20 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 - **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Palette check`
 - **THEN** the slot passes the check
 
+### Requirement: The scripts that can reach the criteria
+
+`submit` SHALL read each sidecar of the product scripts folder and of the workbench scripts folder of the copy. A sidecar other than the built-in `Judge` and `Set judge` that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite`, SHALL give the run the mark `criteria reachable` with the script paths in `result.json`. The mark SHALL NOT change the result of the submit, and SHALL NOT be in the output for the designer.
+
+#### Scenario: A wished stage with the model key
+
+- **WHEN** the workbench scripts folder of the copy holds a wished stage whose sidecar declares `anthropic`
+- **THEN** `result.json` has the mark `criteria reachable` with the path of the script
+
+#### Scenario: Only the built-in judge
+
+- **WHEN** the only sidecars that declare `anthropic` are the built-in `Judge` and `Set judge`
+- **THEN** `result.json` has no mark
+
 ### Requirement: The result for the designer
 
 `submit` SHALL print, for each slot in the order of the manifest, one line with `pass` or `fail`, each failed gate with its reason, the picture score, and the checked notes; then the set score and its checked notes; then `submit <n>: pass` or `submit <n>: fail`. It SHALL print no threshold, no criteria, no refused bundle, and no path of the private folder. On a pass it SHALL end the run. Exit code 0 SHALL mean that the check ran (pass or fail).
@@ -84,16 +98,21 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The end of a run
 
-A run SHALL end at a pass of submit, when the time `minutes` from the first request of the gateway ends, or when the image cost of the run plus the lowest price of a request is more than `runUsd`. `status <run>` SHALL print `open` or `ended: <why>`, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
+A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `startedAt` of `private/state.json` ends (`time`), when the image cost of the run plus the lowest price of a request is more than `runUsd` (`money`), or when the gateway gives the 402 of the safety stop to a judge call of a submit (`model-calls`). `status <run>` SHALL print `open` or `ended: <why>`, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
 
 #### Scenario: The time ends
 
 - **WHEN** the time of the run ends during work
 - **THEN** `status` prints `ended: time`, and `submit` refuses
 
+#### Scenario: The safety stop
+
+- **WHEN** the gateway gives the 402 of the safety stop to a judge call of submit 5
+- **THEN** `status` prints `ended: model-calls`, and the next `submit` prints `submit: the run ended: model-calls.`
+
 ### Requirement: The record of a submit
 
-Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with the raw refused bundles and the tokens, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
+Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with the raw refused bundles and the tokens, the mark `criteria reachable` with its script paths, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
 
 #### Scenario: Two submits
 

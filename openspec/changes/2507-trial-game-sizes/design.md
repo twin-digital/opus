@@ -70,6 +70,8 @@ Step 1 is automated; steps 2 and 3 are covered by `play-tests.test.ts`, `views.t
 ## Risks / Trade-offs
 
 - [A designer of an earlier trial reruns it on the new fixture] → The run reports name the pin commit; an earlier trial runs from its commit.
+- [The image service makes sides from 32 to 400, a multiple of 4, with an area of at most 65,536 (`stages/generate-requests.ts`)] → The image service cannot make `player-shot`, `enemy-shot`, `shield-block` 1-3 (a side below 32) or `background` (sides above 400, area above 65,536) at slot size. The Pipeline crops or pads. Wishem has no built-in scale stage; the designer reaches these slots with a wished stage that scales its input, which the made-in-Wishem check allows. The designer brief does not tell this; the reviewer records the designer's way as a finding of the trial.
+- [#1931: the example generator does not follow the size rules] → Not fixed here; see the size gap above.
 
 ## Migration Plan
 

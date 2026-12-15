@@ -15,7 +15,7 @@ Image trial 1 runs three times, with a stop for an owner review after each run. 
 - `run-config.example.json` in the package: the public numbers of trial 1 (gates, limits, judge settings) and no private text. The thresholds are `null` until the owner approves them.
 - `designer-settings.example.json` in the package: the permission settings of the designer agent, which refuse each read of the private folder of a run, of the trial kit folder, and of the secret stores.
 - `wishem-image-trial scan`: finds each line of the transcript of the designer agent that names a private path, for the owner review.
-- The agent steps of this issue: pin the release `image-trial-1`, make the calibration pictures and run the calibration, run the dry run (2 slots, $2), and prepare each of the three runs. The owner approves the calibration pictures, the thresholds, the start of each run, and reviews each run.
+- The procedure gives the agent steps (pin the release `image-trial-1`, make the calibration pictures and run the calibration, run the dry run with 2 slots and $2, and prepare and run each of the three runs) and the owner steps (approve the calibration pictures, the thresholds, and the start of each run, and review each run). A follow-up Task issue, blocked by this issue, does these steps after the merge of this change.
 
 ## Capabilities
 

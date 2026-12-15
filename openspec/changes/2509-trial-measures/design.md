@@ -29,12 +29,14 @@ Non-goals: the list of the gaps of Wishem (the designer log and the reviewer giv
 | Judge tokens                                | `gateway.jsonl`, service `model`, `tokens`                                                                |
 | Refused bundles                             | the note `refused` of the judged pictures, and `result.json` of each submit                               |
 | Pictures outside the pipeline               | `image-call` and `import` lines of the session logs                                                       |
+| Criteria refusals                           | `gateway.jsonl`, the lines with `refused` `criteria-refused`                                              |
+| Scripts that can reach the criteria         | the mark `criteria reachable` of `result.json` of each submit and of `evaluation.json`                    |
 
 The field `run` of a stage counts its runs (the stage contract adds 1 for each run). A missing file gives `not recorded (<path>)`.
 
 ### D2: The evaluation
 
-`evaluate` picks the passing submit, else the last one, else a submit 0 that freezes the current slot files (with the quiet state, as `submit`). It calls `finalCheck` with new judge calls through the gateway, with the operator token (`private/operator-token`, spec "The operator token of the gateway"), so that the time limit of the run does not stop it. The designer has no command that reads the operator token, and the secret store of the workbench does not hold it. `calibrate` uses the operator token too.
+`evaluate` picks the passing submit, else the last one, else a submit 0 that freezes the current slot files (with the quiet state, as `submit`). It calls `finalCheck` with new judge calls through the gateway, with the operator token (`private/operator-token`, spec "The operator token of the gateway"), so that the time limit of the run does not stop it. A call with the operator token does not count against the safety stop (`modelCalls`), so `evaluate` runs after a `model-calls` end. The criteria are the marker of the secret store of the run; the gateway puts in the criteria (#2506 D8). The encoder is `writePng` of `art-judge`. `evaluate` also runs `scanScripts` of #2508 on the copy and puts the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The designer has no command that reads the operator token, and the secret store of the workbench does not hold it. `calibrate` uses the operator token too.
 
 ### D3: The report
 
@@ -42,7 +44,7 @@ The field `run` of a stage counts its runs (the stage contract adds 1 for each r
 
 ### D4: The compare
 
-The compare reads `run.json` and `measures.json` of each run. Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge version of their submits are equal.
+The compare reads `run.json` and `measures.json` of each run. Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge version of their submits are equal. The compare uses `criteriaMark` of `run.json` (made by `init` from the criteria file): the `judge` note of a trial run carries the mark of the marker `{{criteria}}`, not of the criteria.
 
 ### D5: The calibration (the rule is a decision for the owner, Q10)
 
@@ -132,6 +134,9 @@ picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
 - The measures and the compare tests use a recorded run folder and a recorded copy that the test writes (fixtures in code), not a live run.
 - The evaluation and the calibration tests use the fake image service as the model service behind a gateway of the test, with fake criteria.
 - The driver test checks the line with a fake page host, as the tests of `wish` do.
+- Each time limit is at least 3 times the measured time. Each wait (listen line, quiet state, lock) has its own limit below the test timeout.
+- The test kills each process that it started in `afterEach`, on a pass and on a failure.
+- The process tests run 5 times (3 plain, 2 under load).
 
 ## The test guide
 
@@ -148,7 +153,7 @@ Steps 2 to 5 are automated in `measures.test.ts`, `evaluate.test.ts`, `compare.t
 ## Risks / Trade-offs
 
 - [The designer effort counts actions, not attention] → The report states the definition; the owner judges at the review.
-- [The operator token lets a model call pass after the time limit] → Only `evaluate` and `calibrate` read it from the private folder; the record shows the phase.
+- [The operator token lets a model call pass after the time limit and the safety stop] → Only `evaluate` and `calibrate` read it from the private folder; the record shows the phase.
 
 ## Migration Plan
 

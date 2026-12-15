@@ -17,7 +17,8 @@ Defines the measures of an image trial run, the evaluation and the report of a r
 - the Wishem effort: the runs of the stages that cost no money, the runs of the check stages, the runs of the judge stages, the judge tokens (the gateway record), and the in-app agent tokens;
 - the headline: the designer actions (wishes, clicks, and keys) for each slot that passes the evaluation;
 - the gate passes and fails, the picture scores and the set score of each submit, and the count of refused bundles;
-- the pictures made outside the pipeline (`image-call` and `import` lines of the session logs; the target is 0).
+- the pictures made outside the pipeline (`image-call` and `import` lines of the session logs; the target is 0);
+- the criteria refusals (the lines of the gateway record with `refused` `criteria-refused`; the target is 0), and the mark `criteria reachable` of each submit.
 
 A measure whose source is missing SHALL have the value `not recorded` and SHALL name the missing source. The measures SHALL hold no criteria and no text of a wish.
 
@@ -33,7 +34,7 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 ### Requirement: The evaluation of a run
 
-`wishem-image-trial evaluate <run>` SHALL run the final check of the submit (`finalCheck`) on the frozen set of the passing submit, or of the last submit when no submit passed, and SHALL write `private/evaluation.json` and `private/report.md`. The report SHALL give the run facts of `run.json` (no criteria, no brief text), the end of the run, the result of each slot at submit and at evaluation, each measure, and the outcome: `pass`, `fail`, `pass from luck` (a pass at submit and a fail at evaluation), or `no submit`. It SHALL write `private/sheet.png`, the slots on the background slot at their game size, and `private/sheet-2x.png` at twice that size.
+`wishem-image-trial evaluate <run>` SHALL run the final check of the submit (`finalCheck`) on the frozen set of the passing submit, or of the last submit when no submit passed, and SHALL write `private/evaluation.json` and `private/report.md`. It SHALL read each sidecar of the scripts folders of the copy as `submit` does, and SHALL give the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The report SHALL give the run facts of `run.json` (no criteria, no brief text), the end of the run, the result of each slot at submit and at evaluation, each measure, and the outcome: `pass`, `fail`, `pass from luck` (a pass at submit and a fail at evaluation), or `no submit`. It SHALL write `private/sheet.png`, the slots on the background slot at their game size, and `private/sheet-2x.png` at twice that size.
 
 #### Scenario: A pass from luck
 
@@ -44,6 +45,11 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 - **WHEN** the time of a run ended before the first submit
 - **THEN** `evaluate` checks the current pictures of the slots as a submit 0, and the outcome is `no submit`
+
+#### Scenario: A script that can reach the criteria
+
+- **WHEN** the copy holds a wished stage whose sidecar declares `judge-criteria`
+- **THEN** the report gives `criteria reachable` with the path of the script, and the owner decides if the run is valid
 
 ### Requirement: The compare of runs
 
