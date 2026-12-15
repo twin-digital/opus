@@ -28,3 +28,4 @@ Plan of #1640.
 ## Apply log
 
 - T1 done: implemented (7361bfa4f), reviewed, fixed (606aa920), re-reviewed. Baselines of `tables` wait for the CI run of the PR.
+- T2 done (commit of #1640 T2), reviewed once, 2 Minor deferred.
