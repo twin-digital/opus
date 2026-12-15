@@ -7,3 +7,5 @@ T2-M2 | M | no test for the scenario An automatic run | deferred | follow-up: lo
 T2-I2 | I | read-sources.test.ts holds old stage name list | fixed | derived from the stages folder, commit b83c6dba; re-review confirmed
 T2-I3 | I | recorded-library.child.test.ts holds old stage name list | fixed | derived from the stages folder, commit b83c6dba; re-review confirmed
 T3-I1 | I | e2e-server.modes.test.ts hard-codes 6 definition files | fixed | derived from builtInDefinitions, ruling 2504-t3-rulings; re-review confirmed
+T4-I1 | I | guide section gives no meaning or unit of the settings | escalated | a fixer needs a ruling report (gate G2); sublead has no ruling agent
+T4-M1 | M | guide test asserts only some defaults | deferred | follow-up: logged by the reviewer
