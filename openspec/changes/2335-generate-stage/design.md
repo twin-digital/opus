@@ -364,13 +364,13 @@ Each result is the result after this change. Each step uses the root of the work
 
 1. Run `pnpm --filter @thrashplay/wishem-update exec vitest run src/tasks.partial.test.ts`. Result: each test passes.
 2. Run `pnpm --filter @thrashplay/wishem-image-pipeline exec vitest run src/generate.test.ts src/references.test.ts src/cost.test.ts`. Result: each test passes.
-3. Start the fake image service in the mode `sequence` on a free port, and set the secret `pixellab` to a test value of 8 characters in a temporary secret store (`WISHEM_SECRETS_FILE`). Make a new project and start the workbench.
+3. Start the fake image service with the option `--sequence` on a free port, and set the secret `pixellab` to a test value of 8 characters in a temporary secret store (`WISHEM_SECRETS_FILE`). Make a new project and start the workbench.
 4. Open `Add image` and select `Generate image...`. Result: the image tab of a new asset opens, with the stages `Generate` and `Result`, and a magenta picture.
 5. In the panel of `Generate`, set `service` to the address of the fake service (the setting row below the view), type the prompt `a red ship`, set `Number of pictures` to 4, and press `Generate`. Result: the progress shows, then four pictures with the labels `Generate 1.1` to `Generate 1.4`, each in the output. The picture of the asset is the first. The head of the tab shows a cost.
 6. Clear three check boxes `In the output`. Select the row `Result`. Result: one input, and the picture of the asset is that picture.
 7. Import `hero.png`. In `Generate`, add the reference `An image asset...` > `hero` with the name `hero`. Press `Generate`. Result: the log of the fake service shows one request to `generate-image-v2` with one reference with `usage_description` `hero`.
 8. Replace the picture of the asset `hero` (drop a different file on its file stage). Result: the row `Generate` shows `Out of date`, and the reference shows the new picture.
 9. Select one picture in `Refine`, type `longer wings`, and press `Refine`. Result: the request goes to `edit-images-v2`, and the new picture shows `from Generate 2.1`.
-10. Start a run of 4 pictures with the fake service in the mode that waits, and press `Stop` after the second picture. Result: two new pictures, and the problem `2 of 4 pictures were made: The task was stopped.`
+10. Start a run of 4 pictures with the fake service in the mode `hold`, and press `Stop` after the second picture. Result: two new pictures, and the problem `2 of 4 pictures were made: The task was stopped.`
 
 Steps 4 to 10 are the browser test `tests/generate.guide.spec.ts`.
