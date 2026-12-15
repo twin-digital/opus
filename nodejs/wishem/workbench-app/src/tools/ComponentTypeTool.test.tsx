@@ -353,6 +353,9 @@ describe('ComponentTypeTool tab Code', () => {
     ])
   const region = () => view.container.querySelector('pre')
   const marks = () => Array.from(view.container.querySelectorAll('mark'))
+  const editorLabel = () => view.container.querySelector('.cm-content')?.getAttribute('aria-label')
+  const editorMarks = () =>
+    Array.from(view.container.querySelectorAll('.cm-marked-line')).map((line) => line.textContent)
   const note = () => view.container.querySelector('[data-line-note]')?.textContent
 
   it('shows the files of the type in the select File, the script first', () => {
@@ -383,8 +386,8 @@ describe('ComponentTypeTool tab Code', () => {
       ['Wish', 'false'],
       ['Code', 'true'],
     ])
-    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
-    expect(marks().map((mark) => mark.getAttribute('data-line'))).toEqual(['3'])
+    expect(editorLabel()).toBe('Code of scripts/Color.ts')
+    expect(editorMarks()).toEqual(['    throw new Error()'])
     expect(note()).toBe('Line 3: Color failed in tick: boom')
     expect(document.activeElement).not.toBe(view.container.querySelector('h2'))
     expect(view.container.contains(document.activeElement)).toBe(false)
@@ -405,15 +408,15 @@ describe('ComponentTypeTool tab Code', () => {
   it('shows the file and no mark for a reveal with no line', () => {
     const { line: _line, ...place } = PLACE
     draw({ reveal: revealOf({ place }) })
-    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
-    expect(marks()).toHaveLength(0)
+    expect(editorLabel()).toBe('Code of scripts/Color.ts')
+    expect(editorMarks()).toHaveLength(0)
     expect(note()).toBeUndefined()
   })
 
   it('keeps the mark for a new text of the file', () => {
     draw({ reveal: revealOf() })
     set(parts(codePart(TEXT, 'a\nb\nc\nd')))
-    expect(marks().map((mark) => mark.lastElementChild?.textContent)).toEqual(['c'])
+    expect(editorMarks()).toEqual(['c'])
     expect(note()).toBe('Line 3: Color failed in tick: boom')
   })
 

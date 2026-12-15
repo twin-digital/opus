@@ -1,6 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { EditorState } from '@codemirror/state'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { CodeProblem } from '@thrashplay/wishem-agent'
 import type { Id, FieldType, ProblemSeverity } from '@thrashplay/wishem-core'
 import { Button, Badge, Callout, Field, Select, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import type { CodeDraft } from '../tools/code-drafts.js'
+import { CodeEditor } from './CodeEditor.js'
 import { FieldEditor, type RunSend } from './FieldEditor.js'
 import { TypeHeader } from './TypeHeader.js'
 import { PromptBox } from './PromptBox.js'
@@ -60,6 +64,33 @@ export interface TypeEditProps {
   }
 }
 
+/**
+ * The edit of the tab `Code`. With no value, each file shows read-only.
+ */
+export interface CodeEditProps {
+  /**
+   * With a value, the shown file shows in the editor.
+   */
+  draft?: CodeDraft
+  /**
+   * The paths with text that is not saved.
+   */
+  dirty: readonly string[]
+  saving: boolean
+  /**
+   * The status line of the last save.
+   */
+  status?: string
+  /**
+   * The path of the message of a change outside the editor.
+   */
+  outside?: string
+  onChange: (state: EditorState) => void
+  onSave: () => void
+  onKeep: () => void
+  onLoad: () => void
+}
+
 export interface ComponentTypePanelProps extends TypeEditProps {
   label: string
   target: 'product' | 'workbench'
@@ -87,6 +118,7 @@ export interface ComponentTypePanelProps extends TypeEditProps {
    */
   file: string | undefined
   onFile: (path: string) => void
+  codeEdit?: CodeEditProps
   /**
    * The line to mark in the shown file, with the text `Line <n>: <message>` below the code.
    */
@@ -156,13 +188,29 @@ interface CodeFileProps {
   file: string | undefined
   onFile: (path: string) => void
   markedLine: ComponentTypePanelProps['markedLine']
+  codeEdit: CodeEditProps | undefined
 }
 
-const CodeFile = ({ files, file, onFile, markedLine }: CodeFileProps) => {
+const problemText = (problem: CodeProblem): string => {
+  const place =
+    problem.line === undefined ? ''
+    : problem.column === undefined ? `Line ${problem.line}: `
+    : `Line ${problem.line}, column ${problem.column}: `
+  return `${place}${problem.code === undefined ? '' : `${problem.code} `}${problem.message}`
+}
+
+const moreText = (count: number): string => `${count} more problem${count === 1 ? '' : 's'}`
+
+const NOT_SAVED = ' (not saved)'
+
+const CodeFile = ({ files, file, onFile, markedLine, codeEdit }: CodeFileProps) => {
   const shown = files.find((candidate) => candidate.path === file) ?? files[0]
   const lines = linesOf(shown.text)
   const marked = markedLine !== undefined && markedLine.line >= 1 && markedLine.line <= lines.length
   const markRef = useRef<HTMLElement>(null)
+  const draft = codeEdit?.draft
+  const dirty = codeEdit?.dirty ?? []
+  const editing = codeEdit !== undefined && draft !== undefined
 
   // The marked line scrolls into view when the mark, or the shown file, changes.
   useLayoutEffect(() => {
@@ -172,54 +220,121 @@ const CodeFile = ({ files, file, onFile, markedLine }: CodeFileProps) => {
     }
   }, [markedLine, shown.path, marked])
 
+  // Ctrl+S or Cmd+S never opens the save dialog of the browser; the editor handles its own key.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') {
+      return
+    }
+    const handled = event.defaultPrevented
+    event.preventDefault()
+    if (!handled && editing && !codeEdit.saving) {
+      codeEdit.onSave()
+    }
+  }
+
+  const pathLine = (
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-small break-words text-fg-muted'>
+      {shown.path}
+      {dirty.includes(shown.path) && <Badge variant='warning'>Not saved</Badge>}
+    </p>
+  )
+
   return (
-    <div className='grid gap-2'>
+    <div className='flex min-h-0 flex-1 flex-col gap-2' onKeyDown={onKeyDown}>
       {files.length >= 2 && (
         <Field label='File'>
           <Select
-            options={files.map(({ path }) => ({ value: path, label: path }))}
+            options={files.map(({ path }) => ({
+              value: path,
+              label: dirty.includes(path) ? `${path}${NOT_SAVED}` : path,
+            }))}
             value={shown.path}
             onChange={onFile}
           />
         </Field>
       )}
-      {files.length < 2 && <p className='font-mono text-small break-words text-fg-muted'>{shown.path}</p>}
-      <pre
-        tabIndex={0}
-        aria-label={`Code of ${shown.path}`}
-        className='max-h-80 overflow-auto rounded-md border border-line bg-ground py-3 font-mono text-small text-fg'
-      >
-        <span className='block w-max min-w-full'>
-          {lines.map((text, index) => {
-            const number = index + 1
-            const isMarked = marked && markedLine.line === number
-            const Line = isMarked ? 'mark' : 'span'
-            return (
-              <Line
-                key={number}
-                data-line={number}
-                {...(isMarked && { ref: markRef })}
-                className={
-                  isMarked ?
-                    `flex border-s-2 bg-surface text-fg ${LINE_BORDER[markedLine.severity]}`
-                  : 'flex border-s-2 border-transparent'
-                }
-              >
-                <span aria-hidden='true' className='w-12 shrink-0 pe-3 text-end text-fg-muted select-none'>
-                  {number}
-                </span>
-                <span className='pe-3 whitespace-pre'>{text}</span>
-              </Line>
-            )
-          })}
-        </span>
-      </pre>
+      {(files.length < 2 || editing) && pathLine}
+      {editing ?
+        <div className='min-h-[calc(15*1.225rem+1rem)] flex-1 overflow-hidden rounded-md border border-line'>
+          <CodeEditor
+            path={shown.path}
+            state={draft.state}
+            onChange={codeEdit.onChange}
+            onSave={codeEdit.onSave}
+            {...(draft.problems !== undefined && { problems: draft.problems })}
+            {...(marked && { markedLine: { line: markedLine.line, severity: markedLine.severity } })}
+          />
+        </div>
+      : <pre
+          tabIndex={0}
+          aria-label={`Code of ${shown.path}`}
+          className='max-h-80 overflow-auto rounded-md border border-line bg-ground py-3 font-mono text-small text-fg'
+        >
+          <span className='block w-max min-w-full'>
+            {lines.map((text, index) => {
+              const number = index + 1
+              const isMarked = marked && markedLine.line === number
+              const Line = isMarked ? 'mark' : 'span'
+              return (
+                <Line
+                  key={number}
+                  data-line={number}
+                  {...(isMarked && { ref: markRef })}
+                  className={
+                    isMarked ?
+                      `flex border-s-2 bg-surface text-fg ${LINE_BORDER[markedLine.severity]}`
+                    : 'flex border-s-2 border-transparent'
+                  }
+                >
+                  <span aria-hidden='true' className='w-12 shrink-0 pe-3 text-end text-fg-muted select-none'>
+                    {number}
+                  </span>
+                  <span className='pe-3 whitespace-pre'>{text}</span>
+                </Line>
+              )
+            })}
+          </span>
+        </pre>
+      }
       {markedLine !== undefined && (
         <p data-line-note='' className='text-small break-words text-fg'>
           {marked ?
             `Line ${markedLine.line}: ${markedLine.message}`
           : `Line ${markedLine.line} is not in the file now.`}
         </p>
+      )}
+      {editing && (
+        <>
+          <p className='text-small text-fg-muted'>Ctrl+S saves. Esc, then Tab, leaves the editor.</p>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+            <Button variant='maker' disabled={codeEdit.saving} onClick={codeEdit.onSave}>
+              Save
+            </Button>
+            <p role='status' data-code-status='' className='text-small break-words text-fg'>
+              {codeEdit.status}
+            </p>
+          </div>
+          {draft.problems !== undefined && (draft.problems.length > 0 || (draft.more ?? 0) > 0) && (
+            <div className='grid gap-1'>
+              <p className='text-small font-medium text-fg'>Problems of the last save</p>
+              <ul data-code-problems='' className='grid gap-1 text-small break-words text-fg'>
+                {draft.problems.map((problem, index) => (
+                  <li key={index}>{problemText(problem)}</li>
+                ))}
+                {(draft.more ?? 0) > 0 && <li>{moreText(draft.more ?? 0)}</li>}
+              </ul>
+            </div>
+          )}
+          {codeEdit.outside !== undefined && (
+            <Callout variant='warning'>
+              <p className='break-words'>{codeEdit.outside} changed outside the editor.</p>
+              <div className='mt-2 flex flex-wrap gap-2'>
+                <Button onClick={codeEdit.onKeep}>Keep my text</Button>
+                <Button onClick={codeEdit.onLoad}>Load the file</Button>
+              </div>
+            </Callout>
+          )}
+        </>
       )}
     </div>
   )
@@ -232,7 +347,7 @@ const entityText = (count: number): string =>
   : count === 1 ? '1 entity'
   : `${count} entities`
 
-const sectionClass = 'grid gap-3 bg-surface p-4'
+const sectionClass = 'flex flex-col gap-3 bg-surface p-4'
 
 interface RowProps {
   name: string
@@ -384,6 +499,7 @@ export const ComponentTypePanel = ({
   files,
   file,
   onFile,
+  codeEdit,
   markedLine,
   codeMark,
   tab,
@@ -529,7 +645,7 @@ export const ComponentTypePanel = ({
           </div>
         : files.length === 0 ?
           <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
-        : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} />}
+        : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} codeEdit={codeEdit} />}
       </Tabs>
     </section>
   )
