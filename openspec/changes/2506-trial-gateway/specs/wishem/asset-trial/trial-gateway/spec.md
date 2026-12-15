@@ -27,8 +27,8 @@ Before it forwards a request, the gateway SHALL refuse it with 402 and the body 
 - the run has no `startedAt` in `private/state.json`: `The run has not started.`;
 - the time from `startedAt` is more than `minutes`: `The time of the run ended.`;
 - for a request under `/v2/` that starts a job: the cost of the run plus the price of the request is more than `runUsd`: `The limit of the run is $<runUsd>: $<spent> is spent, and this request can cost $<price>.`;
-- the asset of `x-wishem-asset` is a slot, and the cost of that slot plus the price is more than `slotUsd`: `The limit of the slot <slot> is $<slotUsd>: ...` in the same form;
-- a request under `/v2/` that starts a job has no `x-wishem-asset`: `The request names no asset.`
+- the asset that holds the component of `x-wishem-target` is a slot, and the cost of that slot plus the price is more than `slotUsd`: `The limit of the slot <slot> is $<slotUsd>: ...` in the same form;
+- a request under `/v2/` that starts a job has no `x-wishem-target`: `The request names no target.`
 
 The price of a request SHALL be `generatePrice` of the stage `Generate` for the size, the references, and the endpoint of the body, for one request; with no price, the highest price of the table of that endpoint. The cost SHALL be the `usage.usd` of each answer, or the price when the answer gives none. A request to read a job (`GET /v2/background-jobs/<id>`) SHALL pass with no limit. The time starts at `startedAt`, which the command `start` writes. `runUsd` and `slotUsd` SHALL apply to the image calls only.
 
@@ -68,7 +68,7 @@ The bin `wishem-image-trial-model` SHALL read the run folder of `WISHEM_IMAGE_TR
 
 ### Requirement: The records of the calls
 
-The gateway SHALL append one JSON line to `private/gateway.jsonl` for each image request: the time, the path, the status, the asset, the slot, the price, the cost, and the reason of a refusal. A slot SHALL be the name of the manifest slot whose asset file is the file of the asset in the product model of the project. The model command SHALL append one JSON line to `private/model.jsonl` for each call: the time, the phase, the model of `--model`, the count of images of the working folder, the status, and the tokens of `usage` of the JSON output of `claude` (input: `input_tokens` plus `cache_creation_input_tokens` plus `cache_read_input_tokens`; output: `output_tokens`). For each answer it SHALL write `result` of the output to `private/model/<number>.json`, with the model and the count of images. No line and no answer file SHALL hold a system text, the text of an ask, an image, or the criteria.
+The gateway SHALL append one JSON line to `private/gateway.jsonl` for each image request: the time, the path, the status, the asset, the slot, the price, the cost, and the reason of a refusal. The asset SHALL be the asset of the product model of the project whose components hold the component of `x-wishem-target`. A slot SHALL be the name of the manifest slot whose asset file is the file of the asset in the product model of the project. The model command SHALL append one JSON line to `private/model.jsonl` for each call: the time, the phase, the model of `--model`, the count of images of the working folder, the status, and the tokens of `usage` of the JSON output of `claude` (input: `input_tokens` plus `cache_creation_input_tokens` plus `cache_read_input_tokens`; output: `output_tokens`). For each answer it SHALL write `result` of the output to `private/model/<number>.json`, with the model and the count of images. No line and no answer file SHALL hold a system text, the text of an ask, an image, or the criteria.
 
 #### Scenario: A judge call
 

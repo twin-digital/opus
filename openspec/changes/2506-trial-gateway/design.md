@@ -20,7 +20,7 @@ Alternative: limits in the stages `Generate` and `Judge`, from a setting or a fi
 
 ### D2: The slot of a request
 
-`Generate` sends `x-wishem-asset: <asset ID>`. The script finds the pipeline component (type `Pipeline`, `entitiesWith`) whose `stages` holds `self.component`, and takes its `target` asset. The gateway reads `product/model/state.json` and the asset files of the copy at each request that starts a job (the files are small), and maps the asset to the slot whose file `slotFile(name)` is the file of the asset. An asset of no slot counts only for the run.
+`Generate` sends `x-wishem-target: <component ID>`. The script finds the pipeline component (type `Pipeline`, `entitiesWith`) whose `stages` holds `self.component`, and sends its `target`. The gateway reads `product/model/state.json` and the asset files of the copy at each request that starts a job (the files are small). It finds the asset whose components hold the target component, and maps that asset to the slot whose file `slotFile(name)` is the file of the asset. A target of no asset, and an asset of no slot, count only for the run.
 
 ### D3: The price before the request and the cost after it
 
@@ -32,7 +32,7 @@ Alternative: limits in the stages `Generate` and `Judge`, from a setting or a fi
 
 ### D5: The image service of the copy
 
-A new `Generate` stage of the designer has no `service`. So `init` writes a `Services` component (the new type of Wishem, `wishem/image-pipeline/generate-stage` "The service bases of a project") with the URL of the gateway into the workbench model of the copy, and the gateway listens on `gatewayPort` of the configuration. `Generate` reads `image` of the first enabled `Services` component through `entitiesWith(SERVICES_TYPE)` when its setting is empty. `init` also writes the definition file of `Services` when the copy has none (the file that a start writes). A designer who changes the URL reaches the image service with a gateway token only, which the service refuses.
+A new `Generate` stage of the designer has no `service`. So `init` writes a `Services` component (the new type of Wishem, `wishem/image-pipeline/generate-stage` "The service bases of a project") with the URL of the gateway into the workbench model of the copy, and the gateway listens on `gatewayPort` of the configuration. `Generate` reads `image` of the first enabled `Services` component through `entitiesWith(SERVICES_TYPE)` when its setting is empty. The script `Services` (no handler) gives the prop map of `image` (D10). `init` also writes the definition file of `Services` when the copy has none (the file that a start writes). A designer who changes the URL reaches the image service with a gateway token only, which the service refuses.
 
 Alternative: the operator sets `service` on each stage. Rejected: the designer adds new stages.
 
@@ -78,6 +78,10 @@ The bin `wishem-image-trial-model` is the model command of a run. The operator s
 5. appends one line with `status` `done` or `failed` (the end line does not count), with the time, the phase, the model (`--model`), the count of `*.png` files of the working folder, the status, and the tokens of `usage` of the JSON output (input: `input_tokens` plus the two cache counts; output: `output_tokens`), and writes `result` of the output to `private/model/<n>.json`.
 
 A call counts as `phase` `run`. #2509 adds the phase `operator`. The model command reads the arguments only to find `--model`; it writes no argument to a file, so no record holds the system text or the criteria. A non-zero exit of `claude` counts as a call.
+
+### D10: The task context gives the props of each script
+
+A task reads the props of a component through the prop map of the script of its type, from the set of the task (spec `wishem/scripts/script-contract`, 'The lookups of the context read the model'). `Services` has a script with no handler, so a task reads `image`. Alternative: a lookup from a component of the product part to its asset. Rejected: the gateway already reads the product model.
 
 ## Interfaces
 
@@ -179,7 +183,7 @@ sequenceDiagram
   participant C as Claude command
   participant G as Gateway
   participant S as Image service
-  T->>G: POST /v2/create-image-pixen (token, x-wishem-asset)
+  T->>G: POST /v2/create-image-pixen (token, x-wishem-target)
   G->>G: token, time, price, run and slot limits
   alt a limit
     G-->>T: 402 {"detail": reason}
@@ -272,12 +276,14 @@ A forward is not idempotent (each request can cost money). The gateway and the m
 
 ## Package Impact
 
-| Package                             | Published | Bump               | Why                                            |
-| ----------------------------------- | --------- | ------------------ | ---------------------------------------------- |
-| `@thrashplay/wishem-image-trial`    | private   | minor (new, 0.1.0) | `init`, `start`, `gateway`, the model command. |
-| `@thrashplay/wishem-image-pipeline` | private   | minor              | The type `Services`, `x-wishem-asset`.         |
-| `@thrashplay/wishem-workbench`      | private   | patch              | The definition file of `Services`.             |
-| `@thrashplay/wishem-docs-check`     | private   | patch              | `image-trial` is a tool package.               |
+| Package                                | Published | Bump               | Why                                                |
+| -------------------------------------- | --------- | ------------------ | -------------------------------------------------- |
+| `@thrashplay/wishem-image-trial`       | private   | minor (new, 0.1.0) | `init`, `start`, `gateway`, the model command.     |
+| `@thrashplay/wishem-image-pipeline`    | private   | minor              | The type and script `Services`, `x-wishem-target`. |
+| `@thrashplay/wishem-update`            | private   | patch              | The option `propMapOf` of `runTask`.               |
+| `@thrashplay/wishem-construct-manager` | private   | patch              | The task process gives the prop maps of the set.   |
+| `@thrashplay/wishem-workbench`         | private   | patch              | The definition file of `Services`.                 |
+| `@thrashplay/wishem-docs-check`        | private   | patch              | `image-trial` is a tool package.                   |
 
 ## Rules of the tests
 
