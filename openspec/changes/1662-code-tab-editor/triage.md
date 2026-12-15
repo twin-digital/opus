@@ -12,7 +12,9 @@ T3-M2 | M | cursorBlinkRate 0 applies to every editor | fixed | design.md D5 and
 T3-M3 | M | problems are error severity only | deferred | follow-up: logged by the reviewer
 T3-I3 | I | no on-disk failing run of the owner test and marker-color test | fixed | T3-fix-red.txt shows both tests failing with the fix reverted (2 failed, 11 passed)
 
-T4-I1 | I | D9 editor does not take the free height (Tabs fill, Page flex) | escalated | dispatch hook gate G2 refuses the fixer with no ruling report; needs a ruling
+T4-I1 | I | D9 editor does not take the free height (Tabs fill, Page flex) | fixed | ruling 1662-t4-rulings.txt R1/R2; fixed by 133f130ec, red run T4-fix-red.txt, re-review T4-rereview.txt, both test:ui runs pass
 T4-M1 | M | tasks.md marks 4.2 done with no test:ui run or baseline | deferred | follow-up: logged by the reviewer; baselines come from CI
 T4-M2 | M | one outside path, a second outside change replaces the first message | deferred | follow-up: logged by the reviewer
 T4-M3 | M | draft of a file that leaves the code part is never dropped | deferred | follow-up: logged by the reviewer
+T4-M4 | M | triage line of T4-I1 still escalated | fixed | set to fixed with the commit
+T4-M5 | M | no browser measure of the editor height in Page | deferred | follow-up: logged by the reviewer; Task 6 measures it
