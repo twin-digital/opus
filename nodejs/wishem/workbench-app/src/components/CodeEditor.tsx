@@ -52,6 +52,7 @@ const theme = EditorView.theme({
     fontFamily: 'var(--font-mono)',
     fontSize: '0.875rem',
     height: '100%',
+    minHeight: 'calc(15 * 1.4 * 0.875rem + 1rem)',
   },
   '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '-2px' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', overflow: 'auto' },
@@ -140,7 +141,7 @@ export const createEditorState = (path: string, text: string): EditorState => {
     lintGutter(),
     lineMarks,
     theme,
-    EditorView.contentAttributes.of({ 'aria-label': `Code of ${path}` }),
+    EditorView.contentAttributes.of({ 'aria-label': `Code of ${path}`, tabindex: '0' }),
   ]
   return EditorState.create({ doc: text, extensions })
 }

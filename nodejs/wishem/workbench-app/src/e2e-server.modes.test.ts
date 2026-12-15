@@ -63,6 +63,16 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 
+  it('has a mode for the code editor with its own folders', () => {
+    expect(modes.find((mode) => mode.flag === 'withCodeEdit')?.name).toBe('code-edit')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-code-edit-${name}-'))`)
+      expect(ignored).toContain(`.e2e-code-edit-${name}-*/`)
+    }
+    expect(playwrightConfig).toContain("server('code-edit'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('code-edit'),")
+  })
+
   it('has a mode for the input map with its own folders, and a product with no input map', () => {
     expect(modes.find((mode) => mode.flag === 'withInputMap')?.name).toBe('input-map')
     for (const name of ['model', 'product', 'scripts', 'views']) {

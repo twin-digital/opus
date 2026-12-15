@@ -70,6 +70,11 @@
 .e2e-type-edit-scripts-*/
 .e2e-type-edit-views-*/
 .e2e-type-edit-wb-views/
+.e2e-code-edit-model-*/
+.e2e-code-edit-product-*/
+.e2e-code-edit-scripts-*/
+.e2e-code-edit-views-*/
+.e2e-code-edit-wb-views/
 .e2e-tool-tabs-model-*/
 .e2e-tool-tabs-product-*/
 .e2e-tool-tabs-scripts-*/
