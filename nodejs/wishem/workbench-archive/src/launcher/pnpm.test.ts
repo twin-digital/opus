@@ -535,7 +535,7 @@ describe('installPackages with the test pnpm', () => {
         'the limit',
         installPackages({
           root,
-          limitMs: 2000,
+          limitMs: 1000,
           log: (line) => {
             lines.push(line)
           },
@@ -544,10 +544,10 @@ describe('installPackages with the test pnpm', () => {
       )
       const pid = await within('the hold point', held, 5000)
       expect(result).toEqual({ ok: false, reason: 'limit', lines: ['test pnpm holds'] })
-      expect(Date.now() - started).toBeGreaterThanOrEqual(1900)
+      expect(Date.now() - started).toBeGreaterThanOrEqual(900)
       expect(lines).toEqual([
         `wishem: install the packages with pnpm ${PNPM_VERSION}`,
-        `wishem: warning: the install of the packages did not end in 2 seconds. ${WORKBENCH_STARTS}`,
+        `wishem: warning: the install of the packages did not end in 1 seconds. ${WORKBENCH_STARTS}`,
       ])
       await untilGone(pid)
     },
@@ -842,7 +842,7 @@ describe('viewPackage', { timeout: 60_000 }, () => {
 
   it('stops a pnpm that hangs at the limit, and its process group with it', async () => {
     const { held } = await viewHolds()
-    const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 5000 }), 20_000)
+    const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 1500 }), 20_000)
     expect(result).toMatchObject({ ok: false })
     expect(result.ok ? '' : result.reason).toContain('did not end')
     await untilGone(await within('the hold point', held, 15_000))

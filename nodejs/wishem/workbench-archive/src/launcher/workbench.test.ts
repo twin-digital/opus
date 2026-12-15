@@ -420,12 +420,12 @@ describe('the start of the workbench with pnpm', () => {
       'stops the install at the limit of WISHEM_TEST_INSTALL_LIMIT_MS and gives ready',
       async () => {
         const { held } = await holds()
-        vi.stubEnv('WISHEM_TEST_INSTALL_LIMIT_MS', '2000')
+        vi.stubEnv('WISHEM_TEST_INSTALL_LIMIT_MS', '1000')
         const root = await earlierProject()
         const { outcome, lines } = await within('the limit', prepare(root), WAIT_MS)
         const pid = await within('the hold point', held, WAIT_MS)
         expect(outcome).toBe('ready')
-        expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages did not end in 2 seconds. ${STARTS}`)
+        expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages did not end in 1 seconds. ${STARTS}`)
         await untilGone(pid, WAIT_MS)
       },
       TEST_MS,
