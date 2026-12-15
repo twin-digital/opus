@@ -4,4 +4,4 @@ Plan check against main: fits (readPipeline of 2332 exists; no `ensure` in host-
 
 | Task | State | Commit |
 |------|-------|--------|
-| T1 | started | |
+| T1 | done (review + text-only fix) | 0272c5f39 |
