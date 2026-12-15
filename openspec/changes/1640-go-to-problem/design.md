@@ -66,7 +66,7 @@ A go-to marks its target until the next go-to, a change of the selected entity, 
 
 ### D7: The go-to in the product panel
 
-`Page.goTo(problem)` runs `problemPlace`. For an entity place or an asset place, it closes the component type panel with no focus move, and sets `reveal` (`{ n, place, severity }`, `n` grows by one at each go-to). `ProductTool` reads `reveal` at each new `n`: it sets the select Model to `Product`, selects the entity, and gives the target to `ProductPanel`. `EntityInspector` gets `data-component=<ID>` on each component section and `data-field=<component ID>:<field ID>` on each field row. `AssetList` gets `revealed?: { asset; n }`: when the asset is not shown, the list shows all, then scrolls to the item (`data-asset=<ID>`) and marks it.
+`Page.goTo(problem)` runs `problemPlace`. For an entity place or an asset place, it closes the component type panel with no focus move, and sets `reveal` (`{ n, place, severity }`, `n` grows by one at each go-to). `ProductTool` reads `reveal` at each new `n`: it sets the select Model to `Game`, selects the entity, and gives the target to `ProductPanel`. `EntityInspector` gets `data-component=<ID>` on each component section and `data-field=<component ID>:<field ID>` on each field row. `AssetList` gets `revealed?: { asset; n }`: when the asset is not shown, the list shows all, then scrolls to the item (`data-asset=<ID>`) and marks it.
 
 ### D8: The go-to in the component type panel
 

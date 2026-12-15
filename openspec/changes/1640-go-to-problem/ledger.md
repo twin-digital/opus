@@ -33,3 +33,15 @@ Plan of #1640.
 - T4 done: T4-I1 baselines from CI run 49600524776, T4-I2 and T4-I3 fixed.
 - T5 done: T5-I1 fixed with evidence (ruling 1), re-reviewed 0.
 - T6 implemented (022ab6c16), reviewed once; T6-I1, T6-I2, and T6-I3 fixed (rulings 1 and 2), T6-M1 deferred.
+
+## Final fixes (rulings 1 to 4)
+
+UI of the dependents at d251f1db7 plus the final fix, all with exit code 0. Each command is `node nodejs/wishem/docs/flow-scripts/heavy.mjs node nodejs/wishem/docs/flow-scripts/ui-run.mjs run <package> <spec>`.
+
+- `@thrashplay/wishem-three-renderers tests/three-renderers.guide.ui.test.ts`: exit 0
+- `@thrashplay/wishem-three-renderers tests/three-renderers.lifecycle.guide.ui.test.ts`: exit 0
+- `@thrashplay/wishem-designer-driver tests/driver.ui.test.ts`: exit 0 (with `WISHEM_HEAVY_TIMEOUT_MS=480000`, 154 s)
+- `@thrashplay/wishem tests/project.guide.test.ts`: exit 0
+- `@thrashplay/wishem tests/install.guide.test.ts`: exit 0
+- Ruling 1: `ci-workflow.test.mjs` through heavy.mjs: exit 0 (17 pass).
+- Ruling 2: baseline `entity-list-menu-highlighted.png` from CI run 49612894453.
