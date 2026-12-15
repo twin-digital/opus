@@ -356,6 +356,33 @@ describe('the limits of a check', () => {
     await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.', next)
   }, 30_000)
 
+  it('has a time limit of 10 s by default', async () => {
+    let onStart: () => void = () => undefined
+    const started = new Promise<void>((resolve) => {
+      onStart = resolve
+    })
+    const probe = start({
+      onStarted: () => {
+        onStart()
+      },
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let isEnded = false
+      const caught = error(script(probe, UNION)).finally(() => {
+        isEnded = true
+      })
+      await started
+      await vi.advanceTimersByTimeAsync(9999)
+      expect(isEnded).toBe(false)
+      expect(probe.exits).toEqual([])
+      await vi.advanceTimersByTimeAsync(1)
+      expect((await caught).message).toMatch(/^The check did not end in 10 seconds/)
+    } finally {
+      vi.useRealTimers()
+    }
+  }, 30_000)
+
   it('ends types that need too much memory at the memory limit', async () => {
     const probe = start({ memoryMb: 128, timeoutMs: 20_000 })
     await expectLimit(
