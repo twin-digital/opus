@@ -16,7 +16,7 @@ Each run of an image trial has limits: the cost of the image service for the run
 - `start <run>`: starts the time of the run, just before the designer agent starts.
 - `gateway <run>`: a local HTTP service. It forwards the requests of the stage `Generate` to the image service with the real key from the secret store of the user. Before a request goes on, it refuses the request when it would pass a limit of the run (the start, the time, the dollar limits of the run and of the slot). It records each call.
 - `wishem-image-trial-model`: the model command of a run. The model host of the workbench of the run (#2505) runs it in place of `claude`. It refuses a call before the start, after the time, or at the safety stop of the model calls; else it runs `claude` with the same arguments. It records the tokens of each call. A model call has no dollar limit; its cost is the count of tokens.
-- The stage type `Generate` sends the header `x-wishem-asset` with the ID of the asset of its pipeline, so that the gateway can count the cost of a slot.
+- The stage type `Generate` sends the header `x-wishem-target` with the ID of the target component of its pipeline, so that the gateway can count the cost of a slot.
 - The architecture document shows the gateway, the model command, the image trial command, the run folder, and the new package.
 
 ## Capabilities
