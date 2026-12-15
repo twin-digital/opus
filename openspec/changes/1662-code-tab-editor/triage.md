@@ -18,3 +18,5 @@ T4-M2 | M | one outside path, a second outside change replaces the first message
 T4-M3 | M | draft of a file that leaves the code part is never dropped | deferred | follow-up: logged by the reviewer
 T4-M4 | M | triage line of T4-I1 still escalated | fixed | set to fixed with the commit
 T4-M5 | M | no browser measure of the editor height in Page | deferred | follow-up: logged by the reviewer; Task 6 measures it
+T5-M1 | M | one UI run of the style-guide axe tests, no five runs | deferred | follow-up: logged by the reviewer; the specimen joins the existing group test
+T5-M2 | M | goTo held by the check returns found and revealCount advances after Cancel | deferred | follow-up: logged by the reviewer
