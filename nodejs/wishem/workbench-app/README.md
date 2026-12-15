@@ -478,33 +478,7 @@ A string in the `arguments` of a call, or in an `input`, can refer to the result
 
 The test `src/call-tools.guide.test.ts` runs this script as a child process with the calls file `tests/fixtures/guide-calls.json`.
 
-#### Send the calls of a guide topic
-
-`--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
-
-- Each placeholder `<path of call n>` becomes the reference `$n.path`.
-- A placeholder `<the ts block of the section: <heading>>` becomes the first `ts` block between `## <heading>` and the next `## ` heading. A `tsx` placeholder takes a `tsx` block. Each ID in the block becomes a reference to the call that its comment names.
-- `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
-
-The topic `generators` has such a section. Its calls build an image generator and its select step in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
-
-```sh
-W=$(mktemp -d)
-mkdir "$W/wb" "$W/wbs" "$W/wbv" "$W/product"
-echo '{ "entities": [] }' > "$W/wb/state.json"
-echo '{ "entities": [] }' > "$W/product/state.json"
-pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
-  --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen \
-  --model "$W/wb" --scripts "$W/wbs" --views "$W/wbv" --product "$W/product" --port 0 --hub-port 0
-```
-
-The script prints one line that names the problem, starts no workbench, and ends with exit code 1 when:
-
-- `--topic` is given together with `--calls`, or with no `--service`;
-- `--service` is given with no `--topic`;
-- no topic has the name;
-- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`;
-- a placeholder names a section that the topic does not have, or a section with no block of that language: `wishem: the topic <name> has no <lang> block in the section "<heading>"`.
+The script has no option `--topic` and no option `--service`. Each of them stops the script with the line `wishem: Unknown option '<option>'` and exit code 1, and no workbench starts.
 
 ### Change the picture by hand
 
@@ -932,12 +906,12 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-as
 
 The fixture `tests/fixtures/image-filters/` is a project with a workbench that has the components `Source`, `Snap`, `Fill`, `Best`, and `Sprite`. The task `generate` of `Source` asks the fake image service for `count` images, adds them to its list `images`, and pushes the list to `Snap`. `Source` declares the secret `fake-image`, and its view has the button `Generate`.
 
-The fixture has the sidecars and the generated types of `Snap`, `Fill`, and `Best`, but not their code. Their code is the three `ts` examples of the topic `image-filters` of the agent guide. To use the fixture by hand, do these steps on a copy:
+The fixture has the sidecars and the generated types of `Snap`, `Fill`, and `Best`, but not their code. Their code is in the files `Snap.ts.txt`, `Fill.ts.txt`, and `Best.ts.txt` of the fixture. To use the fixture by hand, do these steps on a copy:
 
-1. Write the three examples, without their first line, to `workbench/scripts/Snap.ts`, `Fill.ts`, and `Best.ts`.
+1. Copy the three files to `workbench/scripts/Snap.ts`, `Fill.ts`, and `Best.ts`.
 2. Run `pnpm install --dir <copy>` to install `fast-png`.
 
-The automated test `src/start.image-filters.guide.test.ts` does steps 3 to 9 of the test guide of the change `975-each-image-cache`, with real processes and the fake image service. It writes the examples and a copy of `fast-png` into a copy of the fixture. It sends link inputs in place of the page actions, and it writes the key to the secret store file.
+The automated test `src/start.image-filters.guide.test.ts` does steps 3 to 9 of the test guide of the change `975-each-image-cache`, with real processes and the fake image service. It writes the three files and a copy of `fast-png` into a copy of the fixture. It sends link inputs in place of the page actions, and it writes the key to the secret store file.
 
 ```sh
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-filters.guide.test.ts
@@ -945,9 +919,9 @@ pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-f
 
 ## Test the generator example
 
-The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 10 calls of the guide topic `generators` build the example generator and its select step `Latest` in them (see "Send the calls of a guide topic"). One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, it pushes the image and clears the `prompt`. For a candidate that has other bytes, it pushes only the image and clears nothing.
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The 11 calls of the file `calls.json` build the example generator and its select step `Latest` in them. The file holds the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service. The file `view.tsx.txt` is the view of the generator. One `generate` of the generator makes a batch of images (`batch`) and pushes a list into `Latest` (`list`: `this batch` or `all`). `Latest` pushes the last image with no note `dropped` into one asset of the product, with the `prompt` of the image of its candidate. For an item with no candidate, it pushes the image and clears the `prompt`. For a candidate that has other bytes, it pushes only the image and clears nothing.
 
-The automated test `src/start.generators.guide.test.ts` does steps 2 to 13 of the test guide of the change `1615-select-pushes-shared-image-fields`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test sends the 10 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
+The automated test `src/start.generators.guide.test.ts` does steps 2 to 13 of the test guide of the change `1615-select-pushes-shared-image-fields`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. The test puts the address of its fake image service into the calls and sends the 11 calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks, of the dropped items, and of `link-rewind.ts`. It checks these items:
 
 - the generations with each list setting
 - out of date, and a batch size that is not valid

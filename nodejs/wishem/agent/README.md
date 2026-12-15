@@ -316,13 +316,11 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has thirteen topics:
+The guide has twelve topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
-| `generators`            | The pattern of a generator, and a complete image generator.               |
-| `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
 | `image-pipeline`        | The pipeline of an image asset, its terms, its tools, and its rules.      |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |

@@ -151,9 +151,9 @@ A narrow slot is a slot that is not a square of 16, 20, 24, or 28 pixels. Exampl
 
 1. Request a square image. Its side is the larger side of the slot, rounded up to a multiple of 4, and at least 16. Set `no_background` to `true`.
 2. Write the description of a thin subject in the middle, with empty space on each side.
-3. Add the step `Fit` of the topic `image-filters`, "A fit step". It trims the empty margin, puts the subject in the middle of the slot, and drops an image whose subject is larger than the slot.
+3. Add a stage type that trims the empty margin, puts the subject in the middle of the slot, and drops an image whose subject is larger than the slot.
 
-`Fit` removes only transparent pixels. It never crops or scales the subject.
+Such a stage type removes only transparent pixels. It never crops or scales the subject.
 
 ### A small square slot
 
@@ -164,7 +164,7 @@ A small square slot is a square of 16, 20, 24, or 28 pixels. Request exactly tha
 PixelLab outline is a key that the agent does not send. An outline step of the designer adds one pixel on each side, so it takes 2 columns of the width.
 
 - Do not run an outline step on a slot that is narrower than 8 pixels, unless the designer asks for it.
-- When the designer wants an outline and the slot is 8 pixels wide or more, draw the outline with the option `outline` of the step `Fit`. `Fit` colors only transparent pixels next to a visible pixel. It changes no visible pixel, so the inner colors stay. `Fit` counts the 2 columns of the outline, and drops an image that does not fit with its outline.
+- When the designer wants an outline and the slot is 8 pixels wide or more, draw the outline in the stage type that trims, with an option `outline`. The stage type colors only transparent pixels next to a visible pixel. It changes no visible pixel, so the inner colors stay. It counts the 2 columns of the outline, and drops an image that does not fit with its outline.
 
 ## Facts
 
@@ -192,7 +192,7 @@ PixelLab outline is a key that the agent does not send. An outline step of the d
 | A transparent request of `create-image-pixen` can come back with no transparent pixel                                                                                                   | https://api.pixellab.ai/v2/openapi.json       | not verified |
 | The limits of 429 and 529 (requests in each minute, jobs at the same time)                                                                                                              | https://api.pixellab.ai/v2/openapi.json       | not verified |
 | The plan of PixelLab for the API, and the price of the plans                                                                                                                            | https://www.pixellab.ai/pixellab-api          | not verified |
-| The method of "Small sprites" gives an acceptable image in a run of the service (only the step `Fit` is tested, with no service)                                                        | https://api.pixellab.ai/v2/openapi.json       | not verified |
+| The method of "Small sprites" gives an acceptable image in a run of the service (no test runs the service)                                                                              | https://api.pixellab.ai/v2/openapi.json       | not verified |
 | A request of 16 by 16 pixels gives a PNG of exactly 16 by 16 pixels                                                                                                                     | https://api.pixellab.ai/v2/openapi.json       | not verified |
 | The request of `generate-image-v2` has `reference_images` (at most 4 items with `image`, `size`, and `usage_description`), and no other key than those of the OpenAPI document          | https://api.pixellab.ai/v2/openapi.json       | 2026-12-15   |
 | The request of `edit-images-v2` has `method`, `edit_images`, `image_size`, `description`, `reference_image`, `seed`, and `no_background`, and has no `reference_images`                 | https://api.pixellab.ai/v2/openapi.json       | 2026-12-15   |

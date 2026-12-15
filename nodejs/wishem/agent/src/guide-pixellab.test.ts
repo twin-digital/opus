@@ -350,6 +350,11 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       expect(names.indexOf('pixellab')).toBe(names.indexOf('packages') + 1)
       expect(names.indexOf('renderers')).toBe(names.indexOf('pixellab') + 1)
       expect(topics.find((topic) => topic.name === 'pixellab')?.title).toBe('PixelLab')
+      for (const removed of ['generators', 'image-filters']) {
+        const result = await connection.client.callTool({ name: 'guide', arguments: { topic: removed } })
+        expect(result.isError, removed).toBe(true)
+        expect(JSON.stringify(result.content), removed).toContain(`No guide topic has the name \\"${removed}\\".`)
+      }
     } finally {
       await connection.close()
     }
@@ -364,7 +369,7 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       const missing = await connection.client.callTool({ name: 'guide', arguments: { topic: 'physics' } })
       expect(missing.isError).toBe(true)
       expect(JSON.stringify(missing.content)).toContain(
-        'No guide topic has the name \\"physics\\". The topics are: assets, generators, image-filters, image-pipeline, model-contract, packages, pixellab, renderers, script-api, sidecars, stage-types, tasks, view-api, workbench-and-product.',
+        'No guide topic has the name \\"physics\\". The topics are: assets, image-pipeline, model-contract, packages, pixellab, renderers, script-api, sidecars, stage-types, tasks, view-api, workbench-and-product.',
       )
     } finally {
       await connection.close()

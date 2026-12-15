@@ -1,0 +1,39 @@
+import { task } from '@thrashplay/wishem-scripts'
+import type { ImageListItem, Script } from '@thrashplay/wishem-scripts'
+import { decode } from 'fast-png'
+
+interface Props {
+  readonly images: readonly ImageListItem[] | undefined
+  readonly minFill: number | undefined
+  readonly target: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly images: readonly ImageListItem[] | undefined }
+}
+
+const measure = (bytes: Uint8Array, minimum: number) => {
+  const { width, height, data, channels, depth } = decode(bytes)
+  if (channels !== 4 || depth !== 8) {
+    return {}
+  }
+  let visible = 0
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    if (data[alpha] > 0) {
+      visible += 1
+    }
+  }
+  const fill = Math.round((100 * visible) / (width * height))
+  if (fill < minimum) {
+    return { drop: `fill ${String(fill)} % is below ${String(minimum)} %`, notes: { fill } }
+  }
+  return { notes: { fill } }
+}
+
+export default {
+  changed: task(async ({ images, minFill }, { eachImage }) => {
+    const minimum = Math.round(100 * (minFill ?? 0.6))
+    const measured = await eachImage(images, (image) => measure(image, minimum))
+    return { through: { target: { images: measured } } }
+  }),
+} satisfies Script<Props, never, Refs>

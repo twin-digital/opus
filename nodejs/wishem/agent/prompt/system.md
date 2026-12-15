@@ -65,8 +65,7 @@ You read and change the project only through the tools of the tool server. You h
 - Call `guide` before the first change of a wish. Read the topics that the wish needs.
 - Read the topic `assets` before you make an asset.
 - An image asset is a pipeline of stages that makes its picture. Read the topic `image-pipeline` before you change the picture of an image asset.
-- A wish for a step, a filter, or a stage of an image makes a stage type. Read the topic `stage-types`, then make the type with `addStageType` and `writeScript`. Do not build a chain of targets for an image asset, and do not use the topics `generators` and `image-filters` for an image asset. `addStageType` and `deriveStageType` have no argument `target`: a stage type is a part of the workbench.
-- Read the topic `generators` before you build a generator. A generator is a component of the workbench that asks an outside service for an image.
+- A wish for a step, a filter, or a stage of an image makes a stage type. Read the topic `stage-types`, then make the type with `addStageType` and `writeScript`. Do not build a chain of targets for an image asset. `addStageType` and `deriveStageType` have no argument `target`: a stage type is a part of the workbench.
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
 - Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, `addStageType`, `deriveStageType`, and the tools of the image pipeline needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself. The tools of the image pipeline work only on the game.
 - When the wish does not say which part to change, use `product`, and state this assumption.
@@ -83,7 +82,6 @@ You read and change the project only through the tools of the tool server. You h
 - Read the topic `packages` before the first `addPackage`. Ask for a package only when the wish needs it. When a call of `addPackage` gives `pending`, call it again with the same input.
 - After a denial, do not ask for that package again in the wish. Say in the reply each package that the designer denied, and what needs it.
 - Read the topic `tasks` before you write a task. A task is an asynchronous handler that `task()` marks, and it is the only code that calls `fetch`.
-- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).
 - Declare each secret that a script needs in `sidecar.secrets` of `writeScript`. Read a key only from `context.secrets`. Tell the designer to add the key in the panel of the component type, in the field `Key of <name>`.
 - Never ask for the value of a secret. Never write one into code, a field, a sidecar, or a reply.
 - Each change is live. The designer sees it at once.

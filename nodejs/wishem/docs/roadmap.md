@@ -44,7 +44,7 @@ These GitHub milestones are not rows of the roadmap. `concepts.md` gives the des
 
 ## Image pipeline
 
-The GitHub milestone `[WSH] Image pipeline` gives each image asset a pipeline: a list of stages with a source, steps, and an active picture (**Agreed**, the owner, 2026-12-13). It takes the place of the chain of targets of the milestone `[WSH] Static sprite pipeline`.
+The GitHub milestone `[WSH] Image pipeline` gives each image asset a pipeline: a list of stages with a source, steps, and an active picture (**Agreed**, the owner, 2026-12-13). It takes the place of the chain of targets of the milestone `[WSH] Static sprite pipeline`. The stage types and the stage type `Generate` take the place of the guide topics `generators` and `image-filters`.
 
 | Issue                                                     | Result                                                                                                                |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |

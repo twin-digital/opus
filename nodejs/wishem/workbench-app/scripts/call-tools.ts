@@ -1,13 +1,12 @@
-// Starts the workbench, opens one wish session, and sends the tool calls and the inputs of a file, or the tool calls of
-// a guide topic.
+// Starts the workbench, opens one wish session, and sends the tool calls and the inputs of a file.
 // Each question that a tool of the session asks gets the answer of --answer. The default is deny.
-// Usage: node call-tools.ts (--calls <file> | --topic <name> --service <url>) [--answer allow|deny]
+// Usage: node call-tools.ts --calls <file> [--answer allow|deny]
 //   [the options of start.ts]
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
+import { newWishId } from '@thrashplay/wishem-agent'
 import { AGENT_ID, agentInputs, type AgentPart } from '@thrashplay/wishem-agent/wishes'
 import { CONSTRUCTS_ID, type ConstructList, type PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
@@ -15,7 +14,6 @@ import { resolveArguments, UnresolvedReference, type Results } from '../src/test
 import { CALL_TOOLS_SOURCE } from './pipelines.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
 import { toolCallOf } from './tool-call.ts'
-import { topicCalls, TopicCallsError } from './topic-calls.ts'
 
 export interface ToolCall {
   tool: string
@@ -197,7 +195,7 @@ export const parseAnswer = (value: string | undefined): QuestionAnswer => {
 }
 
 /**
- * The source of the calls is not correct. The message names the file, the topic, or the option.
+ * The source of the calls is not correct. The message names the file or the option.
  */
 export class CallsFileError extends Error {}
 
@@ -344,21 +342,6 @@ const callsOfFile = (value: string | undefined): CallItem[] => {
   return parseCalls(text, file)
 }
 
-const callsOfTopic = async (topic: string, service: string | undefined): Promise<ToolCall[]> => {
-  if (service === undefined || service === '') {
-    throw new CallsFileError('--topic needs --service')
-  }
-  const text = await readGuideTopic(topic)
-  try {
-    return topicCalls(text, service)
-  } catch (error) {
-    if (!(error instanceof TopicCallsError)) {
-      throw error
-    }
-    throw new CallsFileError(`the topic ${topic} ${error.message}`)
-  }
-}
-
 const main = async () => {
   let calls: CallItem[]
   let options
@@ -368,20 +351,12 @@ const main = async () => {
       options: {
         ...OPTION_SPEC,
         calls: { type: 'string' },
-        topic: { type: 'string' },
-        service: { type: 'string' },
         answer: { type: 'string' },
       },
     })
     options = optionsFromValues(values)
     answer = parseAnswer(values.answer)
-    if (values.topic !== undefined && values.calls !== undefined) {
-      throw new CallsFileError('--topic and --calls cannot be used together')
-    }
-    if (values.topic === undefined && values.service !== undefined) {
-      throw new CallsFileError('--service needs --topic')
-    }
-    calls = values.topic === undefined ? callsOfFile(values.calls) : await callsOfTopic(values.topic, values.service)
+    calls = callsOfFile(values.calls)
   } catch (error) {
     console.log(`wishem: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)

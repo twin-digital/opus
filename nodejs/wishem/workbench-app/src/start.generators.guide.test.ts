@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Runs steps 2 to 13 of the test guide of the change 1615-select-pushes-shared-image-fields with real processes and the
- * in-process fake image service. The calls of the topic `generators` go to the tool server, the clicks, the dropped items, and the
+ * in-process fake image service. The calls of the fixture `calls.json` go to the tool server, the clicks, the dropped items, and the
  * rewinds are link inputs, a new hub replays the record, and the workbench stops and starts again.
  * Limits: the start 24 s (expected 8 s), 12 calls of 4 s (under 1 s), the reload 6 s (2 s), 12 field writes of 4 s (1 s),
  * 4 ends of `generate` of 8 s (2 s), 8 tasks of `Latest` of 8 s (2 s), 3 failed `generate` of 8 s (2 s), out of
@@ -16,14 +16,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
+import { newWishId } from '@thrashplay/wishem-agent'
 import { storeInputs, type FieldValue, type Model } from '@thrashplay/wishem-core'
 import { FAKE_IMAGE_PATH, FAKE_PNG_HASHES, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { hubInputs, type Hub, type HubRecord } from '@thrashplay/wishem-hub'
 import type { TasksPart } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { topicCalls } from '../scripts/topic-calls.js'
+import type { ToolCall } from '../scripts/call-tools.js'
 import { resolveArguments, type Results } from './test/call-references.js'
 import { processesOf, startGuide, type Guide, type GuideFolders } from './test/code-guide.js'
 import { alive, untilGone } from './test/process-gone.js'
@@ -64,7 +64,11 @@ const HOOK_MS = 60_000
 const PAGE = 'page-0123456789abcdef-input'
 const KEY = 'fake-key-5f2c'
 const FIXTURE = join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators')
+const FAKE_SERVICE = 'http://127.0.0.1:5383/v2/create-image-pixen'
 const REPLAY_PROGRAM = join(import.meta.dirname, 'test', 'replay-record.ts')
+
+const callsOf = (address: string): ToolCall[] =>
+  JSON.parse(readFileSync(join(FIXTURE, 'calls.json'), 'utf8').replaceAll(FAKE_SERVICE, address)) as ToolCall[]
 
 const [H1, H2, H3, H4, H5, H6, H7, H8] = FAKE_PNG_HASHES
 const RED = 'a small red fox'
@@ -138,7 +142,7 @@ const replayOf = async (record: HubRecord, file: string) => {
   return JSON.parse(stdout) as Record<string, unknown>
 }
 
-describe('the test guide: the example of the topic generators', () => {
+describe('the test guide: the example of the fixture generators', () => {
   let root = ''
   let storeFile = ''
   let service: FakeImageService | undefined
@@ -240,8 +244,8 @@ describe('the test guide: the example of the topic generators', () => {
       const workbenchHub = hostModule.hubs[0] as Hub
       const address = `${fake.url}${FAKE_IMAGE_PATH}`
 
-      // Step 2: the calls of the topic. The first `writeScript` is sent with no `wish` first, and is refused.
-      const calls = topicCalls(await readGuideTopic('generators'), address)
+      // Step 2: the calls of the fixture. The first `writeScript` is sent with no `wish` first, and is refused.
+      const calls = callsOf(address)
       expect(calls.map((call) => call.tool)).toEqual([
         'addComponentType',
         'addComponentType',
