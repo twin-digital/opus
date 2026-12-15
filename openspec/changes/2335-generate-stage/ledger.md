@@ -20,3 +20,7 @@ Task 1: complete (commits 3ee86993c..bd3ff9c12, T1-I3 re-reviewed; reports/2335/
 Task 2: fix b399af7b6 (T2-I1, T2-I2), re-reviewed (.superpowers/T2-rereview.txt).
 Task 2: NOT complete. STOP at T2-I3: the correction changes a delta spec; the lead decides. Boxes 2.1 and 2.2 are ticked.
 - Next: rule on T2-I3 (a `## MODIFIED Requirements` section in the delta spec of the fake service, text only, no re-review), then Tasks 3 to 7.
+
+## Sublead 2335c
+- Text rulings R1, R2-G1 to R2-G4 applied in cd01c5aa3 (T2-I3 fixed, no re-review). R2-G5 goes into the brief of Task 6.
+Task 2: complete (commits bd3ff9c12..cd01c5aa3).

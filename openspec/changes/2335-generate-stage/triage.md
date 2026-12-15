@@ -8,5 +8,5 @@ T1-M3 | M | no test that a plain stopped task keeps the process | deferred | fol
 T1-M4 | M | README and TSDoc of close are stale | deferred | follow-up logged
 T2-I1 | I | fake service gives usd 0, not 0.08 | fixed | commit b399af7b6, re-reviewed
 T2-I2 | I | the --hold test has no waiting request at SIGTERM | fixed | commit b399af7b6, re-reviewed
-T2-I3 | I | delta spec adds only, main spec becomes false | escalated | the fix changes a specification, the lead decides
+T2-I3 | I | delta spec adds only, main spec becomes false | fixed | ruling R1, commit cd01c5aa3, text only, no re-review
 T2-M1 | M | no test of the order of fail-at and failNext | deferred | follow-up logged
