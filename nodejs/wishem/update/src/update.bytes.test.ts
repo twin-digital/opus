@@ -43,6 +43,7 @@ const model = (picture: string | undefined): Model => ({
  */
 const reader = (event: 'start' | 'time/advance'): LoadedScript => ({
   name: 'Reader',
+  code: '',
   componentType: READER,
   props: { width: WIDTH },
   handlers: {
@@ -55,6 +56,7 @@ const reader = (event: 'start' | 'time/advance'): LoadedScript => ({
 
 const imageScript = (handlers: LoadedScript['handlers'] = {}): LoadedScript => ({
   name: 'Image',
+  code: '',
   componentType: IMAGE,
   props: { picture: PICTURE },
   handlers,

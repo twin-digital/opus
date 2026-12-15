@@ -229,7 +229,8 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
     const client = connectLink({
       url,
       createSocket: (address) => new WebSocket(address),
-      subsystems: [{ prefix: 'guide-page', kind: 'input' }],
+      // The ID form of the page: a person, so the send starts a task of a script with a secret.
+      subsystems: [{ prefix: 'page', suffix: '-input', kind: 'input' }],
       firstDelayMs: 50,
       maxDelayMs: 200,
       onLink: ([port]) => {

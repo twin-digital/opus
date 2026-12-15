@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FieldDefinition, Model, ReferenceScope } from '@thrashplay/wishem-core'
-import { componentFieldView } from './component-field.js'
+import { componentFieldView, componentListView } from './component-field.js'
 
 const SPRITE = 'ct_sprite'
 const CAPTION = 'ct_caption'
@@ -205,5 +205,47 @@ describe('componentFieldView with names and asset files', () => {
       'Coin · c_1a000000 in Coin · e_11111111',
       'Coin · c_2b000000 in Coin 2 · e_22222222',
     ])
+  })
+})
+
+describe('componentListView', () => {
+  const list: FieldDefinition = {
+    id: 'fld_stages',
+    label: 'stages',
+    type: 'component-list',
+    requires: [{ name: 'image', type: 'bytes', accept: 'image/*' }],
+  }
+
+  it('gives an item with a target that meets the requirement the text of the select', () => {
+    expect(componentListView(productScope, list, [SPRITE_COMPONENT])).toEqual([
+      { id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c' },
+    ])
+  })
+
+  it('gives an item with a target that does not meet the requirement the same text', () => {
+    expect(componentListView(productScope, list, [CAPTION_COMPONENT])).toEqual([
+      { id: CAPTION_COMPONENT, text: 'Caption · c_1a2b3c4d in Counter, Caption · e_99969ed3' },
+    ])
+  })
+
+  it('gives an item with no target no text', () => {
+    expect(componentListView(productScope, list, [MISSING])).toStrictEqual([{ id: MISSING }])
+  })
+
+  it('keeps the order of the value', () => {
+    const view = componentListView(productScope, list, [MISSING, CAPTION_COMPONENT, SPRITE_COMPONENT])
+    expect(view.map((item) => item.id)).toEqual([MISSING, CAPTION_COMPONENT, SPRITE_COMPONENT])
+  })
+
+  it('gives no item for no value and for an empty list', () => {
+    expect(componentListView(productScope, list, undefined)).toEqual([])
+    expect(componentListView(productScope, list, [])).toEqual([])
+  })
+
+  it('names the file of an asset', () => {
+    const files = { product: { [ASSET]: ['assets/hero.png'] } }
+    expect(componentListView(productScope, list, [SPRITE_COMPONENT], files)[0]?.text).toBe(
+      'Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c',
+    )
   })
 })

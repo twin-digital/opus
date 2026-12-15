@@ -36,7 +36,13 @@ const model: Model = {
 type Handlers = LoadedScript['handlers']
 
 const open = (handlers: Handlers, clock = false) => {
-  const script: LoadedScript = { name: 'Thing', componentType: THING, props: { color: COLOR, count: COUNT }, handlers }
+  const script: LoadedScript = {
+    name: 'Thing',
+    code: '',
+    componentType: THING,
+    props: { color: COLOR, count: COUNT },
+    handlers,
+  }
   const subsystems: ModelSubsystem[] = [
     ...(clock ? [createTime()] : []),
     ...createUpdate({ store: createStore({ model }), scripts: [script] }),

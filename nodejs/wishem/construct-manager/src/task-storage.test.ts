@@ -63,6 +63,7 @@ const openHub = () => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: TYPE,
       props: { prompt: PROMPT },
       handlers: { generate: asTask(() => Promise.resolve(undefined)) },

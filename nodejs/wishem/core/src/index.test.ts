@@ -83,7 +83,7 @@ describe('the package exports', () => {
     expect(api.modelProblemThing).toBe(problemThing.modelProblemThing)
   })
 
-  it('gives FIELD_TYPES with the ten field types', () => {
+  it('gives FIELD_TYPES with the eleven field types', () => {
     expect(api.FIELD_TYPES).toBe(FIELD_TYPES)
     expect(api.FIELD_TYPES).toEqual([
       'string',
@@ -96,6 +96,7 @@ describe('the package exports', () => {
       'asset-list',
       'image-list',
       'component',
+      'component-list',
     ])
   })
 

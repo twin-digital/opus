@@ -1,5 +1,167 @@
 # @thrashplay/wishem-agent
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: The tool `addImageAsset` takes `width` and `height`.
+- aacfb41: The agent guide describes the image tab, the menu `Add image`, the dialog `New image asset`, and the button `Keep the output`.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-image-pipeline@0.2.0
+  - @thrashplay/wishem-construct-manager@0.6.1
+  - @thrashplay/wishem-renderer-react@0.5.1
+  - @thrashplay/wishem-scripts@0.6.1
+
+## 0.6.0
+
+### Minor Changes
+
+- fd56b86: Add the rule of the last change step that no wish made (`lastStep`), the subsystem `changes` (`createChangeList`), and the runner of the undo of the last change (`attachChangeUndo`).
+- 85b12a8: The select step `Latest` of the topic `generators` clears stale fields.
+  
+  The select step writes `undefined` through `target` for each name of `PUSHED` that it does not write a value to, so the target holds no stale value of an earlier image. The topic `tasks` gives the clear of a field with `undefined` in a task result.
+- e3cccd2: The tool `query` gives `name` for each asset that has a name.
+- b997368: The tool `removeAsset` takes `clear`. With `clear: true`, it clears each use of the asset before the removal, in one change.
+- 5441ce1: The tools `editScript` and `editView` change parts of a script or a view with `{ old, new }` edits, with the check and the write of `writeScript` and `writeView`.
+- be5dc21: `putImage` for the workbench also keeps the bytes in the byte storage of the product, so a workbench script can write the hash into a product asset (#2234). The topic `assets` and the tool description of `putImage` say this.
+- be5dc21: An accepted result of a change tool, `writeScript`, `writeView`, and each other tool that sends one input gives `fault` while the part `update` holds a fault (#2234).
+- be5dc21: The result of `reply` gives `fault` while the part `update` holds a fault. The guide and the tool description of `reply` say what a held fault is (#2234).
+- 78a5249: The tools `removeScript` and `removeView` remove the code and the sidecar of a script or a view as one input of the wish.
+- 53538e1: The agent tools accept the field type `component-list`.
+- 53538e1: Add the agent tool `readPipeline`, which gives the pipeline of an image asset and can wait until the pipeline is settled.
+- 53538e1: Add the agent tool `addImageAsset`, which adds an image asset with its pipeline.
+- 53538e1: Add the agent tools `addStage`, `removeStage`, `moveStage`, and `setStage`.
+- 53538e1: Add the agent tools `runStage` and `stopStage`.
+- 53538e1: Add the agent tools `setResult`, `selectOutput`, and `keepOutput`, which select the pictures that a pipeline gives.
+- 53538e1: Add the guide topic `image-pipeline`, and give the terms of the image pipeline in the system prompt.
+- 53538e1: The agent tools refuse a change of a type that comes with Wishem.
+- 53538e1: The tool `runStage` asks the designer before each run of a stage that costs money. `agent/ask` takes the kind `run`.
+- 53538e1: The undo of a wish and of the last change does not count an input of the reconciler as a change of the designer.
+- 469887f: The tool server times each tool call and each code check. `WishSession.calls()` gives the rows and the count of dropped rows.
+- 469887f: The agent subsystem makes a time record of each wish (`wishTimes`, `WishTimes`), puts the totals in the end report and the wish entry (`times`), writes a terminal line with the totals, and gives the record to the new option `onTimes`.
+- 469887f: The Claude adapter reports a `turn` event for each assistant message and one `usage` event with the totals of the result line.
+- 07aaafb: The tool server option `onImageCall` reports the wish, the tool, and the hash of each image that `putImage` keeps.
+- e52213f: The agent has the tools `listProjectFiles` and `readProjectFile`. They read the text files of the project folder, read-only, and refuse a path outside the project, a file that can hold a secret, and a file that git ignores. The option `project` of `startToolServer`, the system prompt, and the guide topic `workbench-and-product` have the new tools and the rule to read a file that the wish names (#2235).
+- 15e3642: The guide topic `pixellab` has the section "Small sprites": the lower limit of the service, the limit that Wishem chose, a method for a narrow slot, a method for a small square slot, and the rule of the outline. The topic `image-filters` has the step `Fit`.
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- 3ffd5d5: The topics `model-contract` and `script-api` and the descriptions of `addField` and `addComponentType` give the requirement name of a label with a space, and say that the target of a reference needs no script.
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the gamepad sources, the field `pad`, and `PAD_FIELD` to the fixture `input-map`.
+- 3f55d84: Describe the gamepad sources of an input map in the guide topic `sidecars`.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- a0593da: `runPlayTests` has a total time limit of 240 seconds and gives `notRun`, the names that it did not run.
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- de04ca2: Add the browser test and the guide of the layout of the page: the fold of the dock, the handles, and `Larger stage`.
+- 9f7ff4d: Add the position of an entity to the guide topics `view-api` and `model-contract`.
+- c07c6b8: Depend on `product-build`, `ui`, and `workbench-app`, which give the part `build`, the component `MenuButton`, and the build control of the app bar.
+- 5eaa13a: Update the dependency on the workbench app, which adds the run keys.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e76bc22: Update the packages that depend on `@thrashplay/wishem-ui` and `@thrashplay/wishem-workbench-app`.
+- c0014e4: Update the dependencies for the `Menu` component of the ui package.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 6074a76: Update the dependency on the UI package, whose menu keeps its keys from the ancestors of the menu.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- b997368: The topic `assets` and the system prompt tell the agent how to remove a used asset with `clear: true`.
+- 5441ce1: The system prompt and the guide tell the agent to use `editScript` or `editView` for a small change of a file of the state, and a write for a new file or a large change.
+- 8fe2131: Guide for generators: keep the raw image, show the count, the time, and the price of a batch, select a candidate by its ID, and keep the settings of each slot (#2236).
+- cb8cf61: The agent guide and the README of the command say that each image value has its own asset file.
+- 78a5249: The tool `reply` counts no change of a target for a script or a view that the wish added and removed.
+- 78a5249: The system prompt tells the agent to remove the code that it wrote only for a try.
+- 78a5249: The system prompt and the guide name `removeScript` and `removeView`.
+- 92ee6c7: The guide topic `view-api` tells the agent how a workbench tool gets its tab.
+- 5b2f321: The guide topic `pixellab` gives the two forms of `image.base64` in a PixelLab response: a `data:` URL, and plain base64 with a `format` field.
+- a698a5b: Update the packages that depend on `@thrashplay/wishem-workbench-app` or `@thrashplay/wishem-ui`.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- 4290faf: The view guide tells the agent to keep a choice that must stay after a reload in a field of the component and to set it with `wishem.setField`.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- dae0d91: The agent guide gives a rule for the preview of an image in a workbench panel.
+- e3dfc6c: Fix the minor gaps of the keyboard input map: an AltGr key acts, the case refusal names the file, and the build skips dot files, links, and folders.
+- Updated dependencies [21665a1]
+- Updated dependencies [21665a1]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [3f55d84]
+- Updated dependencies [85b12a8]
+- Updated dependencies [10db05b]
+- Updated dependencies [10db05b]
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [5e9c780]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [2910ae0]
+- Updated dependencies [2910ae0]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [d77ca95]
+- Updated dependencies [3cf4751]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [92ee6c7]
+- Updated dependencies [92ee6c7]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [c8cc722]
+- Updated dependencies [c8cc722]
+- Updated dependencies [78e8c20]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [07aaafb]
+- Updated dependencies [303b53c]
+- Updated dependencies [a4f5322]
+- Updated dependencies [e3dfc6c]
+  - @thrashplay/wishem-construct-manager@0.6.0
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-renderer-react@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+  - @thrashplay/wishem-image-pipeline@0.1.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.5.0
 
 ### Minor Changes

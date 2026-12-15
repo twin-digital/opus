@@ -414,4 +414,242 @@ describe('EntityList', () => {
       expect(ref.current).toBe(box())
     })
   })
+
+  describe('the mark of a problem', () => {
+    it('shows the badge Error or Warning before Script error, and puts the text in the name', () => {
+      draw({
+        items: [
+          { ...items[0], problem: 'error', scriptError: true },
+          { ...items[1], problem: 'warning' },
+        ],
+      })
+      expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual([
+        'Color, Counter',
+        'Error',
+        'Script error',
+        'e_99969ed3',
+      ])
+      expect(buttons()[0]?.textContent).toContain('Error')
+      expect(buttons()[1]?.textContent).toContain('Warning')
+    })
+
+    it('shows no badge for an item with no problem', () => {
+      draw()
+      expect(leaves(buttons()[0]).map((span) => span.textContent)).toEqual(['Color, Counter', 'e_99969ed3'])
+    })
+  })
+
+  describe('the menu and the keys', () => {
+    const three: EntityListItem[] = [
+      ...items,
+      { id: 'e_7a7a7a7a-cccc', name: 'Door', shortId: 'e_7a7a7a7a', enabled: true },
+    ]
+    const makeActions = () => ({ duplicate: vi.fn(), remove: vi.fn(), addComponent: vi.fn() })
+    const row = (index: number) => container.querySelector<HTMLElement>(`[data-entity-row="${three[index].id}"]`)!
+    const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+    const menuItems = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+
+    const settle = async () => {
+      await act(async () => {
+        for (let frame = 0; frame < 6; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        }
+      })
+    }
+    const fire = (element: Element, event: Event) => {
+      let notPrevented = true
+      act(() => {
+        notPrevented = element.dispatchEvent(event)
+      })
+      return !notPrevented
+    }
+    const key = (element: Element, init: KeyboardEventInit) =>
+      fire(element, new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+    const rightClick = (element: Element) =>
+      fire(
+        element,
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 30 }),
+      )
+    const press = (element: Element) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    const focusRow = (index: number) => {
+      act(() => {
+        row(index).focus()
+      })
+    }
+    const drawThree = (props: Partial<EntityListProps> = {}) => {
+      const actions = makeActions()
+      const onSelect = vi.fn()
+      draw({ items: three, actions, onSelect, ...props })
+      return { actions, onSelect }
+    }
+
+    it.each([
+      ['a right click', (target: Element) => rightClick(target)],
+      ['Shift+F10', (target: Element) => key(target, { key: 'F10', shiftKey: true })],
+      ['the menu key', (target: Element) => key(target, { key: 'ContextMenu' })],
+    ])('%s selects the row and opens the menu with its name and three items', async (_name, open) => {
+      const { onSelect } = drawThree()
+      focusRow(1)
+      open(row(1))
+      await settle()
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(three[1].id)
+      const element = menu()
+      expect(
+        element?.getAttribute('aria-label') ??
+          document.getElementById(element?.getAttribute('aria-labelledby') ?? '')?.textContent,
+      ).toBe('Actions of Switch e_5f0c1d2e')
+      expect(menuItems().map((item) => item.textContent)).toEqual(['DuplicateCtrl+D', 'RemoveDelete', 'Add component'])
+    })
+
+    it('returns the focus to the row with Escape and calls no action', async () => {
+      const { actions } = drawThree()
+      focusRow(2)
+      key(row(2), { key: 'F10', shiftKey: true })
+      await settle()
+      key(document.activeElement as Element, { key: 'Escape' })
+      await settle()
+      expect(menu()).toBeNull()
+      expect(document.activeElement).toBe(row(2))
+      expect(actions.duplicate).not.toHaveBeenCalled()
+      expect(actions.remove).not.toHaveBeenCalled()
+      expect(actions.addComponent).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['Duplicate', 'duplicate'],
+      ['Remove', 'remove'],
+      ['Add component', 'addComponent'],
+    ] as const)('calls the action of the item %s with the ID of the row', async (label, name) => {
+      const { actions } = drawThree()
+      rightClick(row(1))
+      await settle()
+      press(menuItems().find((item) => item.textContent.startsWith(label))!)
+      await settle()
+      expect(actions[name]).toHaveBeenCalledExactlyOnceWith(three[1].id)
+      for (const other of Object.keys(actions).filter((each) => each !== name)) {
+        expect(actions[other as keyof typeof actions]).not.toHaveBeenCalled()
+      }
+    })
+
+    it('keeps the menu closed and does not prevent the menu of the web browser with no actions', async () => {
+      const { onSelect } = drawThree({ actions: undefined })
+      expect(rightClick(row(0))).toBe(false)
+      expect(key(row(0), { key: 'F10', shiftKey: true })).toBe(false)
+      await settle()
+      expect(menu()).toBeNull()
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for Delete and Ctrl+D with no actions', () => {
+      const { onSelect } = drawThree({ actions: undefined })
+      focusRow(0)
+      expect(key(row(0), { key: 'Delete' })).toBe(false)
+      expect(key(row(0), { key: 'd', ctrlKey: true })).toBe(false)
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['ArrowDown', 0, 1],
+      ['ArrowDown', 1, 2],
+      ['ArrowUp', 2, 1],
+      ['ArrowUp', 1, 0],
+      ['End', 0, 2],
+      ['Home', 2, 0],
+    ])('%s on row %i selects and focuses row %i', (name, from, to) => {
+      const { onSelect } = drawThree()
+      focusRow(from)
+      expect(key(row(from), { key: name })).toBe(true)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(three[to].id)
+      expect(document.activeElement).toBe(row(to))
+    })
+
+    it.each([
+      ['ArrowDown', 2],
+      ['ArrowUp', 0],
+    ])('%s on the edge row does not wrap and selects nothing', (name, from) => {
+      const { onSelect } = drawThree()
+      focusRow(from)
+      key(row(from), { key: name })
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(document.activeElement).toBe(row(from))
+    })
+
+    it('moves over the rows that the filter shows', () => {
+      const { onSelect } = drawThree()
+      const box = container.querySelector<HTMLInputElement>('input[type=search]')!
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      act(() => {
+        setter?.call(box, 'o')
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      // "Switch" holds no "o": the rows are Color, Counter and Door
+      expect(buttons()).toHaveLength(2)
+      focusRow(0)
+      key(row(0), { key: 'ArrowDown' })
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(three[2].id)
+    })
+
+    it('calls remove with the ID for Delete, and selects the row first', () => {
+      const { actions, onSelect } = drawThree()
+      focusRow(1)
+      key(row(1), { key: 'Delete' })
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(three[1].id)
+      expect(actions.remove).toHaveBeenCalledExactlyOnceWith(three[1].id)
+    })
+
+    it('calls duplicate with the ID for Ctrl+D, and prevents the default action', () => {
+      const { actions, onSelect } = drawThree()
+      focusRow(1)
+      expect(key(row(1), { key: 'd', ctrlKey: true })).toBe(true)
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(three[1].id)
+      expect(actions.duplicate).toHaveBeenCalledExactlyOnceWith(three[1].id)
+    })
+
+    it.each([
+      ['Alt+Ctrl+D', { key: 'd', ctrlKey: true, altKey: true }],
+      ['Meta+Ctrl+D', { key: 'd', ctrlKey: true, metaKey: true }],
+      ['D alone', { key: 'd' }],
+    ])('does not duplicate for %s', (_name, init) => {
+      const { actions } = drawThree()
+      focusRow(1)
+      expect(key(row(1), init)).toBe(false)
+      expect(actions.duplicate).not.toHaveBeenCalled()
+    })
+
+    it('keeps Enter and Space as the click of the button', () => {
+      const { onSelect, actions } = drawThree()
+      focusRow(1)
+      expect(key(row(1), { key: 'Enter' })).toBe(false)
+      expect(key(row(1), { key: ' ' })).toBe(false)
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(actions.remove).not.toHaveBeenCalled()
+    })
+
+    it('does not act on a key from the filter box', () => {
+      const { onSelect, actions } = drawThree()
+      const box = container.querySelector<HTMLInputElement>('input[type=search]')!
+      act(() => {
+        box.focus()
+      })
+      for (const init of [{ key: 'ArrowDown' }, { key: 'Delete' }, { key: 'End' }, { key: 'd', ctrlKey: true }]) {
+        expect(key(box, init)).toBe(false)
+      }
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(actions.remove).not.toHaveBeenCalled()
+      expect(actions.duplicate).not.toHaveBeenCalled()
+    })
+
+    it('holds the menu of the row menuOpen open', async () => {
+      drawThree({ menuOpen: three[1].id })
+      await settle()
+      expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1)
+      expect(menuItems()).toHaveLength(3)
+    })
+  })
 })

@@ -23,6 +23,7 @@ import { createWishList } from '@thrashplay/wishem-agent'
 import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
+import { importHeaders, pngHeader } from './test/import-http.js'
 import { watchServers } from './test/watch-servers.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
@@ -591,6 +592,40 @@ describe('the start script of the workbench', () => {
       cpSync(sampleProduct, product, { recursive: true })
     })
 
+    it('copies the bytes of the product into the workbench storage for the page', { timeout: 30000 }, async () => {
+      const actual = await vi.importActual<typeof import('vite')>('vite')
+      vite.createServer.mockImplementation(actual.createServer)
+      const workbench = await startWorkbench({
+        model,
+        product,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: () => undefined,
+      })
+      try {
+        const post = (path: string, headers: Record<string, string>, body?: Uint8Array<ArrayBuffer>) =>
+          fetch(new URL(path, workbench.pageUrl), {
+            method: 'POST',
+            headers: { ...headers, Origin: new URL(workbench.pageUrl).origin },
+            signal: AbortSignal.timeout(5000),
+            ...(body === undefined ? {} : { body }),
+          })
+        const imported = await post('import?name=ring.png', importHeaders(), new Uint8Array(pngHeader(2, 2)))
+        const { hash } = (await imported.json()) as { hash: string }
+        const held = () => (workbench.hub.read().bytes as Record<string, unknown>)[hash]
+        expect(held()).toBeUndefined()
+
+        const copied = await post(`@wishem/pipeline-bytes?hash=${hash}`, {})
+
+        expect([copied.status, await copied.json()]).toEqual([200, { hash }])
+        expect(held()).toMatchObject({ mediaType: 'image/png' })
+      } finally {
+        await workbench.close()
+      }
+    })
+
     it('closes the page server and the construct on close', { timeout: 30000 }, async () => {
       const servers = watchServers()
       const close = vi.fn(() => Promise.resolve())
@@ -773,6 +808,34 @@ describe('the start script of the workbench', () => {
     expect(close).toHaveBeenCalledTimes(1)
     expect(servers.listened()).toBeGreaterThan(0)
     expect(servers.open()).toEqual([])
+  })
+
+  it('gives the problem list of the construct, and a set shows in the part problems', { timeout: 30000 }, async () => {
+    vite.createServer.mockResolvedValue({
+      listen: () => Promise.resolve(),
+      httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+      close: () => Promise.resolve(),
+    })
+    const workbench = await startWorkbench({
+      model,
+      views,
+      viewTypes: false,
+      port: 0,
+      hubPort: 0,
+      log: () => undefined,
+    })
+    try {
+      expect(workbench.problems).toBeDefined()
+      const row = { severity: 'error' as const, message: 'A fault.', source: 'run' as const, file: 'Count.ts', line: 3 }
+
+      await workbench.problems?.set('fixture', [row])
+
+      expect((workbench.hub.read().problems as Record<string, unknown[]>).fixture).toEqual([row])
+      await workbench.problems?.set('fixture', [])
+      expect((workbench.hub.read().problems as Record<string, unknown[]>).fixture).toBeUndefined()
+    } finally {
+      await workbench.close()
+    }
   })
 
   it.each([

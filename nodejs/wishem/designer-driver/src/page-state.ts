@@ -29,6 +29,7 @@ export interface PageState {
   alerts: string[]
   inspector?: string | undefined
   run: RunState | undefined
+  tasks?: 'working' | 'idle'
   agent?: 'busy' | 'idle'
 }
 
@@ -132,8 +133,14 @@ const formatRun = (run: RunState): string[] => [
  * The lines of the `state` command, in the format of `page-driver.mjs`.
  */
 export const formatState = (state: PageState): string => {
-  const lines = formatPage(state)
-  return state.agent === undefined ? lines : `${lines}\nagent: ${state.agent}`
+  const lines = [formatPage(state)]
+  if (state.tasks !== undefined) {
+    lines.push(`tasks: ${state.tasks}`)
+  }
+  if (state.agent !== undefined) {
+    lines.push(`agent: ${state.agent}`)
+  }
+  return lines.join('\n')
 }
 
 const formatPage = (state: PageState): string => {

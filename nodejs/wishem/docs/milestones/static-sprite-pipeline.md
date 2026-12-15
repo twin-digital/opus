@@ -190,7 +190,7 @@ Type each wish and press Enter. Wait for `done` in the terminal before the next 
 
 ## The background of a sprite
 
-PixelLab gives a transparent background when the request sets `no_background` to `true`. The writer checked 4 results (32 by 32 pixels): each pixel is fully opaque (213 to 663 pixels) or fully transparent (361 to 811 pixels). No pixel is between them. The step that cleans the alpha changed 0 pixels. A step for the background is not necessary. The guide topic `image-filters` has the decision.
+PixelLab gives a transparent background when the request sets `no_background` to `true`. The writer checked 4 results (32 by 32 pixels): each pixel is fully opaque (213 to 663 pixels) or fully transparent (361 to 811 pixels). No pixel is between them. The step that cleans the alpha changed 0 pixels. A step for the background is not necessary. The guide topic `pixellab` has the decision.
 
 ## Faults of the test
 

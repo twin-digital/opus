@@ -4,6 +4,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeOnce } from './write-script.js'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 // Steps 2 to 5 and 8 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
 // The test writes its own `Note.tsx` with a class that only the project folder can give. The class is built from parts,
@@ -12,7 +13,7 @@ import { e2eUrl } from './e2e-urls.js'
 // expected 2 s); a check of a state that the last wait already shows NOW_MS (2 s); each wait for a new page load
 // RELOAD_MS (15 s, expected 3 s); each request FETCH_MS (5 s, expected 1 s); each axe check AXE_MS (15 s, expected 2 s).
 // The sum of the waits is 15 + 10 + 4 x 2 + 2 x 5 (step 2) + 10 (step 3) + 10 + 2 + 10 + 2 x 15 (step 4) + 10 (step 5) +
-// 2 x 15 (step 8) = 145 s. The timeout of the test is 240 s.
+// 2 x 15 (step 8) + 10 (the tab `Note`) = 155 s. The timeout of the test is 240 s.
 const LOAD_MS = 15_000
 const TEXT_MS = 10_000
 const NOW_MS = 2_000
@@ -138,6 +139,7 @@ test('steps 2 to 5 and 8: the page draws the views of the project and follows th
     await test.step('2: the view of the project, the badge, and the class', async () => {
       await page.goto('/')
       await expect(heading(page, 'Wishem')).toBeVisible()
+      await selectTab(page, 'Note', TEXT_MS)
       await now(page.getByText('Note: First note')).toBeVisible()
       const badge = page.getByText('Project', { exact: true })
       await now(badge).toBeVisible()

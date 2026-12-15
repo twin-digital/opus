@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-command",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "description": "The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.",
   "type": "module",
   "exports": {
@@ -35,7 +35,8 @@
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
-    "@thrashplay/wishem-product-build": "workspace:*"
+    "@thrashplay/wishem-product-build": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -47,6 +48,7 @@
     "@twin-digital/tsconfig": "workspace:*",
     "@twin-digital/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/yauzl": "^3.4.0",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
@@ -55,7 +57,8 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yauzl": "^3.4.0"
   },
   "engines": {
     "node": "26.x",

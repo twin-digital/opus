@@ -1,0 +1,137 @@
+name: UI sweep
+
+# The full UI suite of `main`. A failed run files the Bug issue `UI sweep fails on main at <sha>` (`ui-sweep.mjs`).
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions: {}
+
+env:
+  CI: 1
+  HUSKY: 0
+  TURBO_TELEMETRY_DISABLED: 1
+  TURBO_CONCURRENCY: 4
+  NPM_CONFIG_IGNORE_SCRIPTS: 'true'
+
+jobs:
+  # Skips a commit that already passed. A dispatch on another branch does nothing.
+  check:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup dependencies
+        uses: ./.github/actions/setup
+      - id: check
+        run: node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs ci-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  ui-part:
+    name: ui-part (${{ matrix.part }})
+    needs: check
+    if: ${{ needs.check.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    strategy:
+      # A failed part does not cancel the other parts.
+      fail-fast: false
+      matrix:
+        include:
+          # The style guide project of workbench-app. It uses no e2e server.
+          - part: style-guide
+            args: --filter=@thrashplay/wishem-workbench-app -- --project=style-guide
+          # The other tests of workbench-app, in two parts of about the same time. Each project is in one part.
+          - part: workbench-a
+            args: >-
+              --filter=@thrashplay/wishem-workbench-app --
+              --project=tasks --project=task-wish --project=names --project=import-types
+              --project=stage-restart --project=asset-select --project=run --project=live-values
+              --project=scripts --project=reload --project=reload-faults --project=script-waits
+              --project=code --project=order --project=structure --project=duplicate --project=workbench
+              --project=project-views --project=view-problems --project=project-views-files
+              --project=input-map-gamepad --project=list-filter --project=pixel-view
+              --project=tool-tabs --project=project-export --project=generate --project=image-history
+              --project=asset-actions
+          - part: workbench-b
+            args: >-
+              --filter=@thrashplay/wishem-workbench-app --
+              --project=workbench-scripts --project=stage-send --project=product --project=list
+              --project=refs --project=refs-write --project=refs-play --project=refs-fault
+              --project=bytes --project=import --project=agent-ring --project=write-tools
+              --project=wish-box --project=stage-fit --project=type-edit --project=input-map
+              --project=run-keys --project=run-problems --project=stage-keys --project=problems --project=problem-selection
+              --project=type-panel
+              --project=asset-list --project=image-list --project=packages --project=session-errors
+              --project=secrets --project=agent-packages --project=project-build
+          # Each other package.
+          - part: other
+            args: --filter=!@thrashplay/wishem-workbench-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup dependencies
+        uses: ./.github/actions/setup
+
+      # A pull during the tests can stall their file writes.
+      - name: Pull the Playwright image
+        run: node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs
+
+      # No turbo cache is restored, so each test runs. `shell: bash` sets `pipefail`.
+      - name: Test
+        shell: bash
+        run: pnpm exec turbo run test:ui --continue $PART_ARGS 2>&1 | tee "ui-part-$PART.log"
+        env:
+          PART: ${{ matrix.part }}
+          PART_ARGS: ${{ matrix.args }}
+
+      - name: Upload the log and the Playwright report
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-sweep-${{ matrix.part }}
+          path: |
+            ui-part-*.log
+            nodejs/*/*/playwright-report/
+            nodejs/*/*/test-results/
+          if-no-files-found: ignore
+
+  # A job time limit gives the result `cancelled`, so that result files the bug too.
+  report:
+    needs: [check, ui-part]
+    if: ${{ always() && !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup dependencies
+        uses: ./.github/actions/setup
+      - name: Download the logs of the failed parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: ui-sweep-*
+          path: ${{ runner.temp }}/ui-sweep
+      - name: File the bug
+        run: node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs ci-report --logs "$RUNNER_TEMP/ui-sweep"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WISHEM_REPO: ${{ github.workspace }}

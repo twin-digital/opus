@@ -8,6 +8,7 @@ interface SidecarArgument {
   readonly componentType: string
   readonly props?: Readonly<Record<string, string>>
   readonly secrets?: readonly string[]
+  readonly stage?: Readonly<Record<string, unknown>>
 }
 
 /**
@@ -58,6 +59,7 @@ export const argumentSidecar = (
     componentType: argument.componentType,
     ...(argument.props === undefined ? {} : { props: argument.props }),
     ...(argument.secrets === undefined || argument.secrets.length === 0 ? {} : { secrets: [...argument.secrets] }),
+    ...(argument.stage === undefined ? {} : { stage: argument.stage }),
   }
 }
 

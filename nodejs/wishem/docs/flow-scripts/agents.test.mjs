@@ -1,17 +1,17 @@
 // Usage: node --test agents.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { readAgents } from './agents.mjs'
 import { AGENT_ROLES, ROLE_MODELS } from './role.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'agents.mjs')
 const cli = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' })
 const folder = (files) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = resolve(mkdtempSync(join('.superpowers', 'agents-test-')))
+  const dir = resolve(testFolder('agents-test-'))
   mkdirSync(join(dir, 'shared'))
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   return dir
@@ -33,11 +33,21 @@ test('the folder of the repository has one valid agent for each role of AGENT_RO
   for (const name of ['ruling', ...AGENT_ROLES.filter((role) => role.endsWith('-review'))]) {
     assert.ok(!agents[name].tools.includes('Edit') && !agents[name].tools.includes('Write'), name)
   }
-  for (const name of ['gate-runner', 'implementer', 'fixer', 'sublead']) {
+  for (const name of ['gate-runner', 'implementer', 'fixer', 'sublead', 'finisher']) {
     assert.ok(agents[name].tools.includes('Edit') && agents[name].tools.includes('Write'), name)
   }
   assert.match(agents['task-review'].prompt, /Rules for each review:/)
   assert.doesNotMatch(agents.ruling.prompt, /Rules for each review:/)
+})
+test('the finisher runs the checks in the foreground, and again on an unfinished run', () => {
+  const { finisher } = readAgents().agents
+  assert.ok(finisher, 'no finisher agent')
+  assert.match(finisher.prompt, /foreground[^\n]*600000 ms/)
+  assert.match(finisher.prompt, /exit code 7[^\n]*again/)
+  assert.match(finisher.prompt, /check-change\.mjs run[^\n]*exit code 3[^\n]*again/)
+  assert.match(finisher.prompt, /Start no background shell and no monitor/)
+  assert.equal(finisher.prompt.match(/system can move the call to the background/g)?.length, 2)
+  assert.match(finisher.prompt, /80 tool calls/)
 })
 test('the command prints the JSON of the agents', () => {
   const result = cli()
@@ -92,8 +102,7 @@ test('it reports each fault of a file, and the command then prints no JSON', () 
 })
 
 test('the command line prints the JSON when it runs through a symlink', () => {
-  mkdirSync('.superpowers', { recursive: true })
-  const link = join(resolve(mkdtempSync(join('.superpowers', 'agents-link-'))), 'agents.mjs')
+  const link = join(resolve(testFolder('agents-link-')), 'agents.mjs')
   symlinkSync(script, link)
   const result = spawnSync(process.execPath, [link], { encoding: 'utf8' })
   assert.equal(result.status, 0)

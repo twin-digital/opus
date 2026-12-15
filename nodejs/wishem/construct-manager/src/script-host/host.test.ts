@@ -144,7 +144,9 @@ describe('startScriptHost', () => {
     const folder = await scripts('while (true) {}\nexport default {}\n')
     // The default limit of the start is 20 s.
     const begin = Date.now()
-    const error = await startScriptHost({ folder, startTimeoutMs: 1000 }).catch((caught: unknown) => caught)
+    const error = await startScriptHost({ folder, startTimeoutMs: 1000, closeKillMs: 500 }).catch(
+      (caught: unknown) => caught,
+    )
     const elapsed = Date.now() - begin
     expect(error).toBeInstanceOf(Error)
     expect(elapsed).toBeGreaterThanOrEqual(1000)

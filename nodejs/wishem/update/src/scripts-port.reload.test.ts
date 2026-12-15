@@ -31,7 +31,7 @@ const flush = async () => {
 }
 
 const setOf = (label: string, handlers: LoadedScript['handlers'] = {}): ScriptSet => ({
-  scripts: [{ name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }],
+  scripts: [{ name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers }],
   digests: { Thing: label },
   digest: label,
 })
@@ -95,8 +95,14 @@ describe('the reload of the scripts port', () => {
   })
 
   it('makes a set without a script a new version that lists the removed script', async () => {
-    const thing = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: {} }
-    const other = { name: 'Other', componentType: 'ct_99999999-9999-4999-8999-999999999999', props: {}, handlers: {} }
+    const thing = { name: 'Thing', code: '', componentType: THING, props: { count: COUNT }, handlers: {} }
+    const other = {
+      name: 'Other',
+      code: '',
+      componentType: 'ct_99999999-9999-4999-8999-999999999999',
+      props: {},
+      handlers: {},
+    }
     const { hub, library } = build({ scripts: [thing, other], digests: { Other: 'o', Thing: 't' }, digest: 'd1' })
     const port = attachScripts(hub, { library })
     const result = await port.reload({ scripts: [thing], digests: { Thing: 't' }, digest: 'd2' })

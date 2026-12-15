@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const stateDir = resolve(mkdtempSync(join('.superpowers', 'capacity-test-')))
+const stateDir = resolve(testFolder('capacity-test-'))
 process.env.WISHEM_STATE_DIR = stateDir
 const { DEFAULT_LIMITS } = await import('./limits.mjs')
 const { appendEvent } = await import('./work-events.mjs')
@@ -196,7 +196,7 @@ test('liveClaims keeps a claim of a session in the list current', () => {
 // The command: `node capacity.mjs` prints the resource verdicts.
 const { spawnSync } = await import('node:child_process')
 const runCli = ({ csv, containers, limits }) => {
-  const state = resolve(mkdtempSync(join('.superpowers', 'capacity-cli-')))
+  const state = resolve(testFolder('capacity-cli-'))
   const bin = join(state, 'bin')
   mkdirSync(join(state, 'control'), { recursive: true })
   mkdirSync(bin)
@@ -222,7 +222,7 @@ test('the command prints yes for each start with a high file cache and a low ano
   assert.equal(result.status, 0, result.stderr)
   const lines = result.stdout.trimEnd().split('\n')
   assert.ok(lines.length <= 8)
-  assert.match(lines[2], /^UI containers 1 of uiRuns 3: ok$/)
+  assert.match(lines[2], /^UI containers 1 of uiRuns 4: ok$/)
   for (const name of ['UI START yes', 'GATE START yes', 'AGENT START yes'])
     assert.ok(
       lines.some((line) => line.startsWith(name)),

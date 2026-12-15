@@ -1281,9 +1281,83 @@ describe('EntityInspector', () => {
       expect(container.textContent).not.toContain('Script waits')
     })
 
-    it('shows no header for an entity', () => {
+    it('shows Remove asset on the heading line, with the label and the short ID, and no Remove entity', () => {
+      draw({ entity: assetEntity, asset, onRemoveAsset: () => undefined })
+      const button = container.querySelector<HTMLButtonElement>('[data-remove-asset]')
+      expect(button?.textContent).toBe('Remove asset')
+      expect(button?.getAttribute('aria-label')).toBe(`Remove asset hero ${short(assetEntity.id)}`)
+      expect(button?.classList.contains('text-fg-muted')).toBe(true)
+      expect(button?.disabled).toBe(false)
+      expect(container.querySelector('h2')?.parentElement?.contains(button ?? null)).toBe(true)
+      expect(container.querySelector('[data-remove-entity]')).toBeNull()
+    })
+
+    it('calls onRemoveAsset when Remove asset is pressed', () => {
+      const onRemoveAsset = vi.fn()
+      draw({ entity: assetEntity, asset, onRemoveAsset })
+      pressElement(container.querySelector('[data-remove-asset]') as HTMLElement)
+      expect(onRemoveAsset).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables Remove asset with no onRemoveAsset', () => {
+      draw({ entity: assetEntity, asset })
+      expect(container.querySelector<HTMLButtonElement>('[data-remove-asset]')?.disabled).toBe(true)
+    })
+
+    it('shows the loading state and the alert of Remove asset, and the check below the heading line', () => {
+      draw({
+        entity: assetEntity,
+        asset,
+        onRemoveAsset: () => undefined,
+        removing: 'asset',
+        removeError: { target: 'asset', text: 'The asset is not removed. No.' },
+        entityCheck: <p data-check=''>check</p>,
+      })
+      expect(container.querySelector('[data-remove-asset]')?.getAttribute('aria-busy')).toBe('true')
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The asset is not removed. No.')
+      expect(container.querySelector('[data-check]')).not.toBeNull()
+    })
+
+    it('shows no Remove asset for an entity', () => {
+      draw({ onRemoveEntity: () => undefined })
+      expect(container.querySelector('[data-remove-asset]')).toBeNull()
+      expect(container.querySelector('[data-remove-entity]')).not.toBeNull()
+    })
+
+    const pixelView = () => container.querySelector('[data-pixel-view]')
+    const pixelSize = () => pixelView()?.querySelector('[data-pixel-label]')?.textContent
+
+    it('shows the pixel view directly after the header and before the check box Asset enabled', () => {
+      draw({ entity: assetEntity, asset })
+      const view = pixelView()
+      const header = container.querySelector('dl')?.parentElement?.parentElement
+      expect(view).not.toBeNull()
+      expect(header?.nextElementSibling).toBe(view)
+      expect((view as Element).compareDocumentPosition(box('Asset enabled') as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('changes the size text of the pixel view with a new hash and entry', () => {
+      draw({ entity: assetEntity, asset })
+      draw({
+        entity: assetEntity,
+        asset: { ...asset, hash: `sha256-${'2'.repeat(64)}`, entry: { ...asset.entry!, width: 3, height: 1 } },
+      })
+      expect(pixelSize()).toContain('3 × 1 px')
+    })
+
+    it('keeps the size text of the pixel view when the entry of the hash does not change', () => {
+      draw({ entity: assetEntity, asset })
+      draw({ entity: { ...assetEntity, name: 'other' }, asset: { ...asset, uses: 2 } })
+      expect(pixelSize()).toContain('2 × 2 px')
+    })
+
+    it('shows no header and no pixel view for an entity', () => {
       draw()
       expect(container.querySelector('dl')).toBeNull()
+      expect(pixelView()).toBeNull()
       expect(box('Entity enabled')).toBeDefined()
     })
   })
@@ -1351,6 +1425,74 @@ describe('EntityInspector', () => {
       expect(text('count')?.value).toBe('0')
       expect(text('count')?.hasAttribute('aria-describedby')).toBe(false)
       expect(section()?.className).not.toContain('border-')
+    })
+  })
+
+  describe('the places of a go-to', () => {
+    const scrolled: Element[] = []
+    beforeEach(() => {
+      scrolled.length = 0
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        expect(options).toEqual({ block: 'nearest' })
+        scrolled.push(this)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+    const marked = () => Array.from(container.querySelectorAll('[data-problem-mark]'))
+
+    it('has data-component on each component and data-field on each field row', () => {
+      draw()
+      expect(
+        Array.from(container.querySelectorAll('[data-component]')).map((node) => node.getAttribute('data-component')),
+      ).toEqual([COLOR_COMPONENT, COUNTER_COMPONENT])
+      expect(
+        Array.from(container.querySelectorAll('[data-field]')).map((node) => node.getAttribute('data-field')),
+      ).toEqual([
+        `${COLOR_COMPONENT}:${COLOR_FIELD}`,
+        `${COUNTER_COMPONENT}:${COUNT_FIELD}`,
+        `${COUNTER_COMPONENT}:fld_step`,
+      ])
+      expect(marked()).toEqual([])
+    })
+
+    it('marks the field row of a mark and scrolls to it', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'error', n: 1 } })
+      expect(marked().map((node) => node.getAttribute('data-field'))).toEqual([`${COUNTER_COMPONENT}:${COUNT_FIELD}`])
+      expect(marked()[0]?.className).toContain('outline-2')
+      expect(marked()[0]?.className).toContain('outline-offset-2')
+      expect(marked()[0]?.className).toContain('outline-danger-text')
+      expect(scrolled).toEqual(marked())
+    })
+
+    it('moves the mark to the field of the next mark', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'error', n: 1 } })
+      draw({ mark: { component: COLOR_COMPONENT, field: COLOR_FIELD, severity: 'warning', n: 2 } })
+      expect(marked().map((node) => node.getAttribute('data-field'))).toEqual([`${COLOR_COMPONENT}:${COLOR_FIELD}`])
+      expect(marked()[0]?.className).toContain('outline-warning-text')
+      expect(scrolled.map((node) => node.getAttribute('data-field'))).toEqual([
+        `${COUNTER_COMPONENT}:${COUNT_FIELD}`,
+        `${COLOR_COMPONENT}:${COLOR_FIELD}`,
+      ])
+    })
+
+    it('marks the field of a mark with n 0 and does not scroll', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, field: COUNT_FIELD, severity: 'warning', n: 0 } })
+      expect(marked()).toHaveLength(1)
+      expect(scrolled).toEqual([])
+    })
+
+    it('marks the component when the mark has no field, in the role of the severity', () => {
+      draw({ mark: { component: COUNTER_COMPONENT, severity: 'message', n: 1 } })
+      expect(marked().map((node) => node.getAttribute('data-component'))).toEqual([COUNTER_COMPONENT])
+      expect(marked()[0]?.className).toContain('outline-info-text')
+    })
+
+    it('marks nothing for a mark of a component that the entity does not hold', () => {
+      draw({ mark: { component: 'c_gone', severity: 'error', n: 1 } })
+      expect(marked()).toEqual([])
+      expect(scrolled).toEqual([])
     })
   })
 })

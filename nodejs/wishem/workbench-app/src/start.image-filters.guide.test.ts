@@ -2,7 +2,8 @@
 /**
  * Runs steps 3 to 9 of the test guide of the change 975-each-image-cache at the data level: real processes, through
  * the link. The clicks of the guide are link inputs. The key goes into the secret store file. The scripts `Snap`,
- * `Fill`, and `Best` are the `ts` blocks of the topic `image-filters`. The restart is a SIGINT to the process group.
+ * `Fill`, and `Best` are the files `<name>.ts.txt` of the fixture `image-filters`. The restart is a SIGINT to the
+ * process group.
  * Limits: the service start 5 s (expected under 1 s), the write of the key 3 s (under 1 s), 2 starts of 30 s (1 s),
  * 6 inputs of 3 s (under 1 s), 5 waits for the task lines of 15 s (1 s), 6 waits for the state of 3 s (under 1 s),
  * the client run 30 s (1 s), and 1 stop 15 s (1 s). The sum is 224 s; the test timeout is 260 s.
@@ -12,7 +13,6 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, sym
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { GUIDE_FOLDER } from '@thrashplay/wishem-agent'
 import { storeInputs, type Model } from '@thrashplay/wishem-core'
 import { FAKE_IMAGE_PATH, FAKE_PNG_HASHES, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
@@ -116,16 +116,13 @@ const endedLines = (text: string) => linesOf(text, /^wishem: the task \S+ of \S+
 const startedLines = (text: string) => linesOf(text, /^wishem: the task \S+ of \S+ started$/)
 
 /**
- * Writes the project: the fixture, the `ts` blocks of the topic, and a copy of the real `fast-png`.
+ * Writes the project: the fixture, the files `<name>.ts.txt` of the fixture, and a copy of the real `fast-png`.
  */
 const writeProject = (project: string) => {
-  cpSync(fixture, project, { recursive: true })
-  const guide = readFileSync(join(GUIDE_FOLDER, 'image-filters.md'), 'utf8')
-  const blocks = [...guide.matchAll(/^```ts\n\/\/ fixture package\n([\s\S]*?)^```$/gm)].map((match) => match[1])
-  expect(blocks).toHaveLength(4)
-  ;['Snap', 'Fill', 'Best'].forEach((name, index) => {
-    writeFileSync(join(project, 'workbench', 'scripts', `${name}.ts`), blocks[index])
-  })
+  cpSync(fixture, project, { recursive: true, filter: (source) => !source.endsWith('.ts.txt') })
+  for (const name of ['Snap', 'Fill', 'Best']) {
+    writeFileSync(join(project, 'workbench', 'scripts', `${name}.ts`), readFileSync(join(fixture, `${name}.ts.txt`)))
+  }
   // The package exports no `package.json`, so the folder comes from the entry `lib/index.js`.
   const real = dirname(dirname(createRequire(import.meta.url).resolve('fast-png')))
   const modules = (name: string) => join(project, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules')
@@ -217,7 +214,8 @@ describe('the test guide: a chain of image filters', () => {
       const client = connectLink({
         url: linkUrl,
         createSocket: (address) => new WebSocket(address),
-        subsystems: [{ prefix: 'guide-page', kind: 'input' }],
+        // The ID form of the page: a person, so the send starts a task of a script with a secret.
+        subsystems: [{ prefix: 'page', suffix: '-input', kind: 'input' }],
         onLink: ([port]) => {
           resolve(port)
         },

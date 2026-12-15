@@ -1,5 +1,90 @@
 # @thrashplay/wishem-docs-check
 
+## 0.1.6
+
+### Patch Changes
+
+- aacfb41: Take the new version of the workbench page, which has the image tab.
+
+## 0.1.5
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the gamepad sources, the field `pad`, and `PAD_FIELD` to the fixture `input-map`.
+- 3f55d84: Describe the gamepad sources of an input map in the guide topic `sidecars`.
+- 3f55d84: Test that the stage reads the gamepad of the input maps, and add the wish `add the gamepad to the runner` to the e2e mode `--input-map`.
+- 3f55d84: Test that the page of a build reads the gamepad of the input maps after Start, and add the steps of the gamepad to the test guide of the milestone Player input.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- fd56b86: Depend on `agent` and `workbench-app`, which give the subsystem `changes` and the button `Undo last change`.
+- a0593da: Depend on the agent package, which gives `runPlayTests` a total time limit and the result field `notRun`.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- bf7c221: Report the problems of the product view files from the workbench process: a refused file and a file that the page server cannot transform give rows in the key `views` of the part `problems`, the page server answers a failed file with `500` and no error overlay, and the list of the product views marks a failed pair.
+- bf7c221: Report the problems that only the page knows about the product views: a sidecar that is not correct, a component type that does not exist, a view file that cannot be loaded, and a view that throws give rows in the panel of the problems. The page loads each pair of the list alone, so one view file that fails does not stop the other views.
+- fabdfb4: Update the dependency on the workbench app, which gives the keys to the game with a click on the stage.
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- 269a6d7: Update the version of the dependency `@thrashplay/wishem-workbench-app`.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 1683e07: Update the dependency on the workbench app, which shows the live values of a field in the inspector (#1657).
+- de04ca2: Add the browser test and the guide of the layout of the page: the fold of the dock, the handles, and `Larger stage`.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- c07c6b8: Depend on `product-build`, `ui`, and `workbench-app`, which give the part `build`, the component `MenuButton`, and the build control of the app bar.
+- 5eaa13a: Update the dependency on the workbench app, which adds the run keys.
+- 53ae6cb: Depend on `workbench-app`, whose closed asset select shows the short ID.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- 26a3737: The test of the example of the topic `generators` covers a list setting that is not valid.
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- e76bc22: Update the packages that depend on `@thrashplay/wishem-ui` and `@thrashplay/wishem-workbench-app`.
+- c0014e4: Update the dependencies for the `Menu` component of the ui package.
+- ca1e8d0: Depend on `workbench-app`, which has filter boxes in the lists of the product panel.
+- c66e2a6: Depend on the UI test packages, which compare no screenshot with no `CI` variable and take baselines from the images of the pull request checks.
+- ce13d81: Depend on the workbench packages, which reuse the style-guide build and write the test archive once for each run.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 6074a76: Update the dependency on the UI package, whose menu keeps its keys from the ancestors of the menu.
+- 7fb54bb: Depend on the workbench app, which has new tests of the run keys.
+- 68565ac: Rebuild with the workbench app, whose tasks guide specs take their own free ports.
+- 4e85341: The dependency check of Wishem allows the package `trial-game` as a package that `@thrashplay/wishem` does not depend on.
+- b77cdd4: The package `art-judge` is a development dependency of `docs-check` and is not a dependency of the launcher.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- b997368: The agent tool `removeAsset` takes the argument `clear`, so each dependent of the agent package gets a new version. The workbench app also gets the guide test that sends `removeAsset` with `clear` through the tool server and rewinds it.
+- 6f5c3d3: Depend on the trial game and the art judge with the 3 times larger slot sizes.
+- 58547a9: Count the designer driver package among the tools that the launcher does not hold.
+- 58547a9: Update the dependency on the browser server, which has the option `container`.
+- 7c61090: Update the dependency `@thrashplay/wishem-trial-game`, which adds the script `trial-pin`.
+- cbd14b7: Depend on `art-judge` and `trial-game`, which record the pin of a trial run.
+- 5441ce1: The tool server serves `editScript` and `editView`.
+- 446ab31: Add the art slots `enemy-a-2`, `shield-block-2`, and `shield-block-3` to the trial game. A shield block takes three hits. The enemies of the top row change their picture at each step of the formation. `fresh-copy` takes `--art <folder>`. The fixtures of the art judge hold the 13 slots (#2228).
+- 7465c76: The package `change-check` is a development dependency of `docs-check` and is not a dependency of the launcher.
+- 0b37922: Add the command `wishem-change-trial`. It gives the change requests of a trial one at a time, waits for a quiet workbench, runs the play tests and the checks, keeps the count of tries, and puts the reference pieces in place after the third failed try. The command `wishem-driver state` also prints the line `agent: busy` or `agent: idle`.
+- be5dc21: Take the tool server of the agent that keeps a `putImage` image of the workbench in the byte storage of the product too, and gives the held `fault` in its results (#2234).
+- cb8cf61: This package uses the storage subsystem that gives each image value its own asset file.
+- a5fabea: Keep the `fixed` and `absolute` elements of a workbench view in the area of the workbench views, so that a floating element cannot cover a control of the page (#2282).
+- 72d8156: Depend on `workbench-app`, which has a pixel view in the inspector of an asset.
+- 78a5249: The tool server serves `removeScript` and `removeView`.
+- 0074f2c: Depend on `windows-export` for development, as on each Wishem package.
+- 92ee6c7: Take the tabs of the workbench and the changes of its toolkit, renderer, and agent guide.
+- 5b2f321: Take the new version of `@thrashplay/wishem-agent`.
+- 53538e1: Use the new versions of the packages of Wishem.
+- a698a5b: Update the packages that depend on `@thrashplay/wishem-workbench-app` or `@thrashplay/wishem-ui`.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- c3a47d2: Bump for the views folder `workbench/views/react/` of a project in `@thrashplay/wishem`.
+- 469887f: Update the version of the dependencies `@thrashplay/wishem-agent` and `@thrashplay/wishem-workbench-app`.
+- 07aaafb: Update to the session action record with the pictures and the image calls.
+- e52213f: Take the change of `@thrashplay/wishem-agent` and `@thrashplay/wishem-workbench-app`: the agent reads the text files of the project folder (#2235).
+- 303b53c: Take in two or more asset files that changed while no construct ran, in one input, at the first open.
+- ca2cadd: Let the page server read each enclosing node_modules folder of the workbench package, so the font files of a pinned install are served with status 200.
+
 ## 0.1.4
 
 ### Patch Changes

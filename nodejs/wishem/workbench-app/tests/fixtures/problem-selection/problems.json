@@ -1,0 +1,90 @@
+[
+  {
+    "severity": "error",
+    "message": "The entity has a fault.",
+    "source": "model",
+    "file": "state.json",
+    "line": 2,
+    "thing": { "kind": "entity", "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884", "label": "Entity e_99969ed3" }
+  },
+  {
+    "severity": "warning",
+    "message": "The entity has a doubt.",
+    "source": "model",
+    "file": "state.json",
+    "line": 2,
+    "thing": { "kind": "entity", "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884", "label": "Entity e_99969ed3" }
+  },
+  {
+    "severity": "warning",
+    "message": "The field Count is odd.",
+    "source": "model",
+    "file": "state.json",
+    "line": 8,
+    "thing": {
+      "kind": "field",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "component": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "field": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705",
+      "label": "Entity e_99969ed3 · Counter · count"
+    }
+  },
+  {
+    "severity": "warning",
+    "message": "The field Color is odd.",
+    "source": "model",
+    "file": "state.json",
+    "line": 14,
+    "thing": {
+      "kind": "field",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "component": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94",
+      "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+      "field": "fld_694d6cb2-97e8-444e-961e-aa76744837fb",
+      "label": "Entity e_99969ed3 · Color · color"
+    }
+  },
+  {
+    "severity": "error",
+    "message": "The handler of Count failed.",
+    "source": "run",
+    "file": "Count.ts",
+    "line": 3,
+    "thing": {
+      "kind": "component",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "component": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "label": "Entity e_99969ed3 · Counter"
+    }
+  },
+  {
+    "severity": "error",
+    "message": "The view of Count has a fault.",
+    "source": "view",
+    "file": "Count.tsx",
+    "line": 2
+  },
+  {
+    "severity": "warning",
+    "message": "The type Unused has no use.",
+    "source": "model",
+    "thing": { "kind": "component-type", "componentType": "ct_7d3e9a41-5b2c-4f68-9a0d-3c1e8b7f2a56", "label": "Unused" }
+  },
+  {
+    "severity": "error",
+    "message": "The state has a fault with no thing.",
+    "source": "model",
+    "file": "state.json",
+    "line": 3
+  },
+  {
+    "severity": "error",
+    "message": "The removed entity has a fault.",
+    "source": "model",
+    "file": "state.json",
+    "line": 40,
+    "thing": { "kind": "entity", "entity": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "label": "Entity e_1a2b3c4d" }
+  }
+]

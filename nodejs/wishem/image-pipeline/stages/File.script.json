@@ -1,0 +1,16 @@
+{
+  "componentType": "ct_86f06e9d-5c41-48e8-88ae-4010db68521d",
+  "props": {
+    "name": "fld_922ddcee-6fbd-48cf-b942-99e432bb5759",
+    "input": "fld_f12f4343-5da0-4f0f-920d-52939a19c5ca",
+    "output": "fld_d6513591-2b0a-4f2c-940d-a4aba7331056",
+    "runs": "fld_86e79cb4-ff98-46d9-94ec-16e41ac168be",
+    "run": "fld_ef11903e-b8cd-46ee-ba71-2118ebd67b28",
+    "made": "fld_a083db70-0893-4084-96dc-ce02c814e668",
+    "taken": "fld_9dce3eff-1386-4bc4-8705-210a8c4f37d5",
+    "problem": "fld_78d9d83a-a2c3-426a-b5da-954ed9ed3feb",
+    "spent": "fld_096791e6-996d-494c-8807-7fe3988597fc",
+    "file": "fld_fcf8662c-f25e-4ba8-8e5f-607ed0d888ac"
+  },
+  "stage": {}
+}

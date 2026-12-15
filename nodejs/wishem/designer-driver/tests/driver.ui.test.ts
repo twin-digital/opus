@@ -348,6 +348,10 @@ await test(
       return result
     }
 
+    // The fields of the packages are in their own tab.
+    const packages = await call(['click', 'Packages'])
+    assert.equal(packages.code, 0, packages.err)
+
     const listed = await call(['controls'])
     assert.equal(listed.code, 0, listed.err)
     for (const line of ['Name [text] = ', 'Side [combobox] = Product', 'Wish [textarea] = ']) {
@@ -369,6 +373,8 @@ await test(
     assert.equal(missing.code, 1)
     assert.equal(missing.err, 'fill: no control has the name "No such field"\n')
 
+    const game = await call(['click', 'Game'])
+    assert.equal(game.code, 0, game.err)
     const selected = await call(['click', 'Player e_de941f3e'])
     assert.equal(selected.code, 0, selected.err)
     const moved = await call(['fill', 'x', '321'])

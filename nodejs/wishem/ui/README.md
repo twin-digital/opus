@@ -16,7 +16,7 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Menu`, `MenuButton`, `Panel`, `Quote`, `Select`, `Spinner`, `Splitter`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
 
 ## Callout
 
@@ -46,6 +46,18 @@ A key in the open menu does not reach a key handler of an ancestor of `<Menu>`, 
 
 Type-ahead, the arrow keys, Home, and End skip a disabled item.
 
+## MenuButton
+
+`MenuButton` is a button with a label that opens a menu of actions below it. It has the look of `Menu`. Each item is data: `id`, `label`, and the optional `disabled`, `shortcut`, and `href`.
+
+```tsx
+<MenuButton label='Project' items={items} onSelect={choose} variant='night' />
+```
+
+Enter, Space, or Down Arrow on the button opens the menu and highlights the first item that is not disabled. The arrow keys, Home, and End move the highlight and skip a disabled item. Escape closes the menu with no choice. After a close, the button has the focus.
+
+`onSelect` runs with the ID of a chosen item. An item with `href` is a link: the web browser opens it, and `onSelect` is not called. `open` holds the menu open with no interaction, for the style guide. The menu is drawn in the nearest `ThemeScope`.
+
 ## Panel
 
 With `onFold`, the header of `Panel` starts with a quiet button with the name `Fold <title>` or `Open <title>`, `aria-expanded`, and `aria-controls` of the body. `folded` hides the body and the footer. They stay mounted, so a text input keeps its value. With no `onFold`, `Panel` ignores `folded` and draws no button.
@@ -72,11 +84,17 @@ The arrow keys of the axis change the value by 16, and by 64 with Shift. Home gi
 
 `Table` shows a `table` in a region that has the name `label` and the focus order 0. The region scrolls across when the table is wider than its container, so that the arrow keys scroll it. `columns` give the header and an optional CSS `width` for each column. A column with no width takes the rest. `rows` give a `key` and the `cells` by column ID, in the order to show. With no row, `Table` shows `empty` and no table.
 
+`selection` (`{ selected?, onActivate }`) makes the rows selectable. The `table` then has the role `grid` and `aria-readonly`, and each row has `aria-selected` (`true` for the key `selected`). The rows take the focus in place of the region, which then has no focus order. One row has the focus order 0: the row with the focus, else the selected row, else the first row. Up, Down, Home, and End move the focus and do not select. Enter, Space, and a click call `onActivate` with the key of the row. A click that ends a text selection does not call it. Left and Right scroll the region by 40 pixels. The selected row has the surface `ground` and a start border of 2 pixels in `accent`. A row with the focus shows an outline in `accent`.
+
 ## Tabs
 
 `TabItem.after` shows content after the label, inside the tab. Its text is a part of the name of the tab.
 
+`TabItem.close` gives the tab a button with the name `label`, after the tab and outside the tab list, and the key `Delete`. Only the button of the selected tab is in the Tab order. After the item leaves, the tab at its place has the focus. That tab is also selected when the closed tab was selected.
+
 With `panels` (one node for each item ID), `Tabs` keeps each panel mounted. It hides each panel of a tab that is not selected, and each tab has `aria-controls` of its own panel. With no `panels`, `Tabs` shows `children` as the panel of the selected tab.
+
+With `fill` and `panels`, `Tabs` takes the height of its container, and each panel scrolls by itself. With `more`, the tabs that do not fit go into a menu button with the label of `more` at the end of the tab list. A tab with `keep`, and the selected tab, stay in the tab list. A choice in the menu selects the tab and moves the focus to it.
 
 ## TaskStatus
 

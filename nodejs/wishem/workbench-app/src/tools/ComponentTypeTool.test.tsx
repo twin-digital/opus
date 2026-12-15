@@ -1,5 +1,6 @@
 import { agentInputs, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent/wishes'
-import type { Model } from '@thrashplay/wishem-core'
+import type { Model, ProductProblem } from '@thrashplay/wishem-core'
+import type { Reveal } from '../components/reveal.js'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { wishCodeMark } from '@thrashplay/wishem-scripts'
@@ -303,6 +304,166 @@ describe('ComponentTypeTool', () => {
       pressElement(back)
     }
     expect(onBack).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ComponentTypeTool tab Code', () => {
+  const view = useRender()
+  const port = fakeStagePort()
+  const FIVE = 'export default {\n  tick() {\n    throw new Error()\n  },\n}\n'
+  const PLACE = { kind: 'code', componentType: COLOR_TYPE, file: 'scripts/Color.ts', line: 3 } as const
+  const revealOf = (extra: Partial<Reveal> = {}): Reveal => ({
+    n: 1,
+    place: PLACE,
+    severity: 'error',
+    message: 'Color failed in tick: boom',
+    ...extra,
+  })
+  const parts = (code: Record<string, string> = codePart(TEXT, FIVE)) => ({
+    product: model,
+    'product-code': code,
+    agent: agent(),
+  })
+  const draw = (props: Partial<ComponentTypeToolProps> = {}) => {
+    act(() => {
+      port.set(parts())
+    })
+    view.draw(
+      <ComponentTypeTool
+        port={Object.assign(port, { bytesUrl: (hash: string) => `/bytes/${hash}` })}
+        input={{ submit: vi.fn() }}
+        stage={STAGE_OFF}
+        target='product'
+        type={COLOR_TYPE}
+        selection={SELECTION}
+        onBack={() => undefined}
+        {...props}
+      />,
+    )
+  }
+  const set = (next: Record<string, unknown>) => {
+    act(() => {
+      port.set(next)
+    })
+  }
+  const tabs = () =>
+    Array.from(view.container.querySelectorAll('[role="tab"]')).map((tab) => [
+      tab.textContent,
+      tab.getAttribute('aria-selected'),
+    ])
+  const region = () => view.container.querySelector('pre')
+  const marks = () => Array.from(view.container.querySelectorAll('mark'))
+  const note = () => view.container.querySelector('[data-line-note]')?.textContent
+
+  it('shows the files of the type in the select File, the script first', () => {
+    draw()
+    const tab = view.container.querySelectorAll<HTMLElement>('[role="tab"]')[1]
+    pressElement(tab)
+    const trigger = view.container.querySelector<HTMLElement>('[role="combobox"]')
+    expect(trigger?.textContent).toBe('scripts/Color.ts')
+    pressElement(trigger as HTMLElement)
+    expect(Array.from(document.querySelectorAll('[role="option"]')).map((option) => option.textContent)).toEqual([
+      'scripts/Color.ts',
+      'scripts/Color.script.json',
+    ])
+  })
+
+  it('shows the file that the select names', () => {
+    draw()
+    pressElement(view.container.querySelectorAll<HTMLElement>('[role="tab"]')[1])
+    pressElement(view.container.querySelector<HTMLElement>('[role="combobox"]') as HTMLElement)
+    pressElement(document.querySelectorAll('[role="option"]')[1])
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.script.json')
+    expect(region()?.textContent).toContain('"componentType"')
+  })
+
+  it('selects the tab Code, the file, and the line for a reveal, and the heading keeps no focus', () => {
+    draw({ reveal: revealOf() })
+    expect(tabs()).toEqual([
+      ['Wish', 'false'],
+      ['Code', 'true'],
+    ])
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
+    expect(marks().map((mark) => mark.getAttribute('data-line'))).toEqual(['3'])
+    expect(note()).toBe('Line 3: Color failed in tick: boom')
+    expect(document.activeElement).not.toBe(view.container.querySelector('h2'))
+    expect(view.container.contains(document.activeElement)).toBe(false)
+  })
+
+  it('selects the file of the reveal when it is not the first file', () => {
+    draw({ reveal: revealOf({ place: { ...PLACE, file: 'scripts/Color.script.json', line: 1 } }) })
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.script.json')
+    expect(marks().map((mark) => mark.getAttribute('data-line'))).toEqual(['1'])
+  })
+
+  it('gives no mark for a line after the end', () => {
+    draw({ reveal: revealOf({ place: { ...PLACE, line: 40 } }) })
+    expect(marks()).toHaveLength(0)
+    expect(note()).toBe('Line 40 is not in the file now.')
+  })
+
+  it('shows the file and no mark for a reveal with no line', () => {
+    const { line: _line, ...place } = PLACE
+    draw({ reveal: revealOf({ place }) })
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
+    expect(marks()).toHaveLength(0)
+    expect(note()).toBeUndefined()
+  })
+
+  it('keeps the mark for a new text of the file', () => {
+    draw({ reveal: revealOf() })
+    set(parts(codePart(TEXT, 'a\nb\nc\nd')))
+    expect(marks().map((mark) => mark.lastElementChild?.textContent)).toEqual(['c'])
+    expect(note()).toBe('Line 3: Color failed in tick: boom')
+  })
+
+  it('moves the mark for a second reveal of another line and file, and takes back the tab', () => {
+    draw({ reveal: revealOf() })
+    pressElement(view.container.querySelectorAll<HTMLElement>('[role="tab"]')[0])
+    expect(tabs()[0]).toEqual(['Wish', 'true'])
+    draw({
+      reveal: revealOf({ n: 2, place: { ...PLACE, file: 'scripts/Color.script.json', line: 1 }, message: 'two' }),
+    })
+    expect(tabs()[1]).toEqual(['Code', 'true'])
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Color.script.json')
+    expect(marks().map((mark) => mark.getAttribute('data-line'))).toEqual(['1'])
+    expect(note()).toBe('Line 1: two')
+  })
+
+  it('leaves the tab to the person while the reveal stays the same', () => {
+    draw({ reveal: revealOf() })
+    pressElement(view.container.querySelectorAll<HTMLElement>('[role="tab"]')[0])
+    draw({ reveal: revealOf() })
+    expect(tabs()[0]).toEqual(['Wish', 'true'])
+  })
+
+  it('keeps the mark in its file and shows no mark in another file', () => {
+    draw({ reveal: revealOf() })
+    pressElement(view.container.querySelector<HTMLElement>('[role="combobox"]') as HTMLElement)
+    pressElement(document.querySelectorAll('[role="option"]')[1])
+    expect(marks()).toHaveLength(0)
+  })
+
+  it('ignores a reveal of another type, and the heading takes the focus', () => {
+    draw({ reveal: revealOf({ place: { ...PLACE, componentType: 'ct_other' } }) })
+    expect(tabs()[0]).toEqual(['Wish', 'true'])
+    expect(document.activeElement).toBe(view.container.querySelector('h2'))
+  })
+
+  it('shows the badge in the tab Code for the problems of the code of the type', () => {
+    const problem = (severity: ProductProblem['severity'], file: string): ProductProblem => ({
+      severity,
+      message: 'm',
+      source: 'run',
+      file,
+      line: 3,
+    })
+    draw({ problems: [problem('warning', 'Color.ts'), problem('error', 'Color.ts'), problem('error', 'Other.ts')] })
+    expect(tabs()[1][0]).toBe('CodeError')
+    draw({ problems: [problem('warning', 'Color.ts')] })
+    expect(tabs()[1][0]).toBe('CodeWarning')
+    draw({ problems: [] })
+    expect(tabs()[1][0]).toBe('Code')
   })
 })
 

@@ -34,6 +34,8 @@ const NO_PROCESS_MS = 10_000
 const TEST_MS = 240_000
 const HOOK_MS = 75_000
 
+// The ID of an input port of the page: a person, so its send starts a task of a script with a secret.
+const PAGE = 'page-0123456789abcdef-input'
 const KEY = 'fake-key-5f2c'
 const WISH = 'make a picture maker'
 const MISSING = 'The secret "pixellab" is not in the secret store.'
@@ -189,7 +191,7 @@ describe('the test guide of the wish of a picture maker', () => {
               requestInit: { headers: { Authorization: `Bearer ${session.token}` } },
             }),
           )
-          return { guide: started, link: await started.connect(started.pageLink), tools: client }
+          return { guide: started, link: await started.connect(started.pageLink, PAGE), tools: client }
         })(),
         START_MS,
         'the start of the workbench',

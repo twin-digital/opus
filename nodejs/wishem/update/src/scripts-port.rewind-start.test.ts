@@ -32,6 +32,7 @@ const flush = async () => {
 const startsWith = (label: string, value: number, log: string[]): ScriptSet => {
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: {

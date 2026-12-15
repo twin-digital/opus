@@ -192,6 +192,33 @@ export type Script<
   readonly [Name in Custom]?: Handler<P, CustomEvent<Name>, R> | Task<P, CustomEvent<Name>, R, S>
 }
 
+/**
+ * The key `stage` of a script sidecar: the script is the script of a stage type.
+ */
+export interface StageSidecar {
+  /**
+   * The prop names that hold state and that are not settings.
+   */
+  readonly state?: readonly string[]
+  /**
+   * The price of one run in US dollars. The secrets of the script decide if the stage costs money.
+   */
+  readonly cost?: number
+  readonly from?: string
+  /**
+   * The stage works on each picture alone.
+   */
+  readonly each?: boolean
+  /**
+   * The label of the run button of a stage that costs money. At most 24 characters.
+   */
+  readonly action?: string
+  /**
+   * The prop names of the `image-list` settings that hold reference pictures.
+   */
+  readonly references?: readonly string[]
+}
+
 export interface ScriptSidecar {
   readonly componentType: Id
   readonly props: PropMap
@@ -199,6 +226,10 @@ export interface ScriptSidecar {
    * The names of the declared secrets. No value: none.
    */
   readonly secrets?: readonly string[]
+  /**
+   * No value: the component type is not a stage type.
+   */
+  readonly stage?: StageSidecar
 }
 
 /**
@@ -239,9 +270,18 @@ export interface LoadedScript {
   readonly componentType: Id
   readonly props: PropMap
   /**
+   * The code hash of the script (`codeHash`), from the files of its load. Empty for a script that a bundle or a test
+   * gives.
+   */
+  readonly code: string
+  /**
    * The names of the declared secrets, in the order of the sidecar. No value: none.
    */
   readonly secrets?: readonly string[]
+  /**
+   * The key `stage` of the sidecar. No value: the script is not the script of a stage type.
+   */
+  readonly stage?: StageSidecar
   /**
    * Each own key of the default export whose value is a function.
    */
@@ -258,9 +298,14 @@ export interface ScriptSet {
    */
   readonly digests: Readonly<Record<string, string>>
   /**
-   * SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests.
+   * The digest of the files of the scripts folder alone, the kind of `codeDigests`: SHA-256 of the lines
+   * `<name>:<digest>`, in the order of the names. A built-in script is not in it. `""` for a set with no digests.
    */
   readonly digest: string
+  /**
+   * One text for each script of the scripts folder that a built-in script keeps out. No value: none.
+   */
+  readonly problems?: readonly string[]
 }
 
 export class ScriptError extends Error {

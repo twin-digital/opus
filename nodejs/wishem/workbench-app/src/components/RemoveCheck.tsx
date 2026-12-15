@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { RemovalHolder, RemovalImpact } from './removal.js'
 
 export interface RemoveCheckProps {
-  kind: 'entity' | 'component'
+  kind: 'entity' | 'component' | 'asset'
   /**
    * The name or the type label.
    */
@@ -32,8 +32,8 @@ const MODEL_NAMES: Readonly<Record<string, string>> = { product: 'Product', stor
 const lineOf = ({ fieldLabel, ownerText }: RemovalHolder): string => `${fieldLabel} of ${ownerText}`
 
 /**
- * The question before the removal of an entity or a component. It lists the fields that the removal breaks and the
- * fields that block it. With a blocking field it has `Cancel` only. The focus goes to `Cancel` when it opens, and
+ * The question before the removal of an entity, a component, or an asset. It lists the fields that the removal breaks,
+ * the fields that block it, and for an asset the uses that it clears. With a blocking field it has `Cancel` only. The focus goes to `Cancel` when it opens, and
  * Escape calls `onCancel`.
  */
 export const RemoveCheck = ({
@@ -53,6 +53,7 @@ export const RemoveCheck = ({
     box.current?.querySelector<HTMLButtonElement>('[data-remove-check-cancel]')?.focus()
   }, [])
   const blocked = impact.blocking.length > 0
+  const cleared = impact.cleared
   const named = (holder: RemovalHolder) =>
     holder.store === store ? lineOf(holder) : `${lineOf(holder)} (${MODEL_NAMES[holder.store] ?? holder.store})`
   return (
@@ -69,7 +70,34 @@ export const RemoveCheck = ({
         }}
       >
         <p className='text-small font-medium break-words'>{`Remove the ${kind} ${name} · ${shortId}?`}</p>
-        {impact.values > 0 && (
+        {kind === 'asset' && cleared.length > 0 && (
+          <>
+            <p className='text-small break-words'>
+              {cleared.length === 1 ? 'It clears 1 use.' : `It clears ${cleared.length} uses.`}
+            </p>
+            <p className='text-small break-words'>These fields use the asset. The removal clears them:</p>
+            <ul className='grid justify-items-start gap-1 text-small'>
+              {cleared.map((holder, index) => (
+                <li
+                  key={`${holder.store}/${holder.component}/${holder.field}/${holder.owner}/${String(index)}`}
+                  className='break-words'
+                >
+                  {holder.ownerKind === 'entity' ?
+                    <Button
+                      variant='quiet'
+                      onClick={() => {
+                        onSelectHolder(holder)
+                      }}
+                    >
+                      <span className='text-left break-words whitespace-normal'>{named(holder)}</span>
+                    </Button>
+                  : named(holder)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {kind !== 'asset' && impact.values > 0 && (
           <p className='text-small break-words'>
             {impact.values === 1 ? 'It loses 1 value.' : `It loses ${impact.values} values.`}
           </p>

@@ -43,6 +43,7 @@ const makeClock = () => {
 
 const script = (handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Counter',
+  code: '',
   componentType: COUNTER_TYPE,
   props: { count: COUNT_FIELD },
   handlers,
@@ -88,6 +89,7 @@ describe('a product construct with scripts and a byte index', () => {
 
   const reader: LoadedScript = {
     name: 'Reader',
+    code: '',
     componentType: READER,
     props: { width: WIDTH },
     handlers: {
@@ -98,7 +100,13 @@ describe('a product construct with scripts and a byte index', () => {
     },
   }
 
-  const imageScript: LoadedScript = { name: 'Image', componentType: IMAGE, props: { picture: PICTURE }, handlers: {} }
+  const imageScript: LoadedScript = {
+    name: 'Image',
+    code: '',
+    componentType: IMAGE,
+    props: { picture: PICTURE },
+    handlers: {},
+  }
 
   const widthOf = (construct: ProductConstruct) =>
     (construct.hub.read().store as Model).entities[0]?.components.find((component) => component.id === C_READER)

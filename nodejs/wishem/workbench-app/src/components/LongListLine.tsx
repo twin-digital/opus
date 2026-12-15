@@ -23,6 +23,10 @@ export interface LongListLineProps {
    * The label of the field, for the accessible name.
    */
   readonly label: string
+  /**
+   * The text of the button when the control shows each item. Default: `Show the last <LIST_LIMIT>`.
+   */
+  readonly openText?: string
   readonly onToggle: () => void
   /**
    * Called when the button unmounts while it has the focus.
@@ -31,7 +35,7 @@ export interface LongListLineProps {
 }
 
 /**
- * The line above a long list: the count text and the button that shows all items or the last `LIST_LIMIT` items.
+ * The line above a long list: the count text and the button that shows all items or only `LIST_LIMIT` items.
  * The list that the button controls has the ID `<id>-items` and the description `<id>-shown`.
  */
 export const LongListLine = ({
@@ -40,6 +44,7 @@ export const LongListLine = ({
   shown,
   open,
   label,
+  openText = `Show the last ${LIST_LIMIT}`,
   onToggle,
   onFocusLost,
 }: LongListLineProps): ReactElement => {
@@ -57,7 +62,7 @@ export const LongListLine = ({
     [],
   )
 
-  const text = open ? `Show the last ${LIST_LIMIT}` : `Show all ${count}`
+  const text = open ? openText : `Show all ${count}`
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'>
       <span id={`${id}-shown`} className='text-ui text-fg-muted'>

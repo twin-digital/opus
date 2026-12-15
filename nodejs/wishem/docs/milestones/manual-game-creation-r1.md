@@ -84,7 +84,45 @@ Stop the workbench with Ctrl+C.
    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit stage-fit.guide.spec.ts
    ```
 
-   Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
+   Result: `33 passed`. The 3 screenshot tests do not run. A run with the variable `CI` runs the 3 screenshot tests too and gives `36 passed`.
+
+   Run on the branch: `33 passed` (5 runs of the project: 3 plain, 2 under load).
+
+## The name and the build in the app bar
+
+This section needs a project that has a React view. Make one as in the designer guide, section "Make a view".
+
+1. Run `wishem new my-game` in a temporary folder. Add a React view. Run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
+
+   Result: the app bar shows `wishem. / my-game`.
+
+2. Press Tab until `Project` has the focus. Press Enter.
+
+   Result: the menu opens with `Build` highlighted. Press Down Arrow, then Up Arrow. Press Escape: the menu closes and `Project` has the focus.
+
+3. Press `Run`. Open `Project` and select `Build`.
+
+   Result: the bar shows `Building`, and `Build` is disabled. The stage still runs.
+
+4. Wait for the end of the build.
+
+   Result: the line under the bar shows `Built: build/my-game`. The folder `build/my-game` and the archive `build/my-game.tar.gz` exist. The stage still runs.
+
+5. Add `product/scripts/broken.ts` with the text `throw new Error('broken at load')`. Build again.
+
+   Result: an alert shows `The build failed.` and lines with `product/scripts/`. No line holds an absolute path.
+
+Stop the workbench with Ctrl+C.
+
+### The build as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=project-build
+   ```
+
+   The test `tests/project-build.guide.spec.ts` does steps 1 to 5. It also builds the same project with the command `wishem build`, and compares the two folders. The result of this run is not in this guide yet.
 
 ## An entity has a position
 
@@ -135,9 +173,140 @@ Stop the workbench with Ctrl+C.
 
 - An element that a view puts outside its own tree is not in the stage, for example with `createPortal` to `document.body`.
 - A modal `dialog`, a `popover`, and a full screen element show above the page.
-- The global CSS of a view, for example a `style` element, can change the workbench.
+- The styles that the stage does not scope (see "The styles of a view"): a `link` style sheet, the style rules of a sheet that `@import` loads, a `style` element that React puts in the `head` (`precedence` and `href`), a `style` element outside the picture (for example through `createPortal`), and a global at-rule in an `@media` or `@supports` block. An inline `style` attribute applies only to its element.
+- The global at-rules of a view keep their names for the whole page. A `@keyframes` rule with a name that the workbench uses, for example `spin`, changes that animation of the workbench.
 - An element left of or above the origin is clipped, and the stage does not scroll to it.
 - The units `vw` and `vh` give the size of the window, not of the stage.
+
+## The styles of a view
+
+The rules of a `style` element of a view, and of a CSS file in the folder of the product views, apply only to the picture. The rules of the workbench do not apply to the picture. Use the folders `$D` and the start command of "The stage is a closed area" (steps 1 and 2). Write each view in `$D/views/Count.tsx`. The workbench shows the new view when you save it. Press **Run** before each step.
+
+1. Write a view with a rule for each button:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'button { background: red; font-size: 40px }'}</style>
+       <button>View button</button>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
+
+   Run on the branch: the test `a rule for each button applies to the buttons of the view only` of `tests/stage-styles.guide.spec.ts` passed.
+
+2. Write a view with a rule for the body:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'body { overflow: hidden }'}</style>
+       Body rule
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the page keeps its scroll bar and scrolls. No control of the workbench changes its look.
+
+   Run on the branch: the test `a rule for the body keeps the scroll of the page` of `tests/stage-styles.guide.spec.ts` passed.
+
+3. Write a view with a rule for a class name of the workbench:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => (
+     <div>
+       <style>{'.text-fg { color: red }'}</style>
+       <span className='text-fg'>Red text</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the element of the view is red. The text of the workbench keeps its color.
+
+   Run on the branch: the test `a class name of a view does not change the workbench` of `tests/stage-styles.guide.spec.ts` passed.
+
+4. Write a view with an element of the class `bg-accent` and no rule of its own:
+
+   ```bash
+   cat > "$D/views/Count.tsx" <<'EOF'
+   const Count = () => <span className='bg-accent'>No background</span>
+   export default Count
+   EOF
+   ```
+
+   Result: the element has no background color.
+
+   Run on the branch: the test `a class name of the workbench in a view gives no background color` of `tests/stage-styles.guide.spec.ts` passed.
+
+5. Copy a font file, and write a view with a `@font-face` rule and a rule that uses it:
+
+   ```bash
+   cp nodejs/wishem/ui/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2 "$D/views/mono.woff2"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import mono from './mono.woff2'
+   const css = `@font-face { font-family: 'ViewMono'; src: url(${mono}) } .vm { font-family: 'ViewMono' }`
+   const Count = () => (
+     <div>
+       <style>{css}</style>
+       <span className='vm'>The font of the view</span>
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the text of the view shows in that font.
+
+   Run on the branch: the test `a font of a view stays global` of `tests/stage-styles.guide.spec.ts` passed.
+
+6. Copy an image, and write a view with a `background-image` rule and an `img` element:
+
+   ```bash
+   cp nodejs/wishem/workbench-app/tests/fixtures/bytes/product/assets/ring.png "$D/views/ring.png"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import ring from './ring.png'
+   const Count = () => (
+     <div>
+       <style>{`.pic { display: block; width: 64px; height: 64px; background-image: url(${ring}) }`}</style>
+       <span className='pic' />
+       <img src={ring} alt='Ring' />
+     </div>
+   )
+   export default Count
+   EOF
+   ```
+
+   Result: the picture shows both images.
+
+   Run on the branch: the test `the images of a view show` of `tests/stage-styles.guide.spec.ts` passed.
+
+7. Write a CSS file and a view that imports it:
+
+   ```bash
+   echo 'button { background: red }' > "$D/views/look.css"
+   cat > "$D/views/Count.tsx" <<'EOF'
+   import './look.css'
+   const Count = () => <button>View button</button>
+   export default Count
+   EOF
+   ```
+
+   Result: only the buttons of the views are red. The buttons of the run controls do not change.
+
+   Run on the branch: the test `a CSS file of a view applies to the buttons of the views only` of `tests/stage-styles.guide.spec.ts` passed.
+
+Stop the workbench with Ctrl+C. The step "The same steps as a program" (step 6 of "The stage is a closed area") runs these views as a program.
 
 ## The problems panel
 
@@ -355,6 +524,81 @@ Stop the workbench with Ctrl+C.
 
     Run on the branch: not run: UI run.
 
+## The problems of the run
+
+The tab `Problems` shows the faults of the scripts while the product runs: a script that throws, a script that waits for a field, and a task that fails. A row leaves when its cause leaves. No row holds a folder, `file://`, or a stack. The callout of the fault and the button **Resume** stay as they are.
+
+1. Make a copy of the fixture of the run problems and of the base model, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   cp -r nodejs/wishem/workbench-app/tests/fixtures/run-problems/. "$D/"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp "$D/scripts/Bomb.ts" "$D/Bomb.ts.orig"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/model" \
+     --product-scripts "$D/scripts" --product-views "$D/views" --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: a line is `wishem: workbench at http://127.0.0.1:4797/`. Open that address, press **Run**, and select the tab `Problems`. The panel has one row `Warning` with the message `The script Wait waits for the field fld_33333333-3333-4333-8333-333333333333 of the prop "missing". ...`, the file `Wait.script.json`, and the thing `Wait`. The tab shows `0 errors` and `1 warning`.
+
+   Run on the branch: the start line is as written. The test `run-problems` does the actions of the page, with the same result.
+
+2. Press **Throw**.
+
+   Result: a row `Error` with the message `The script Bomb failed at the event boom: boom`, the file `Bomb.ts`, the line `4`, and the thing `Entity <short ID> · Bomb`. The tab shows `1 error`.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+3. In a second terminal, set `D` to the folder of step 1. Save a `Bomb.ts` with no throw, and press **Resume**:
+
+   ```bash
+   printf "import type { Script } from '@thrashplay/wishem-scripts'\n\nexport default {\n  boom: () => undefined,\n} satisfies Script<Record<never, never>, 'boom'>\n" > "$D/scripts/Bomb.ts"
+   ```
+
+   Result: the row of `Bomb.ts` leaves, and the tab shows `0 errors`.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+4. Restore `Bomb.ts` with `cp "$D/Bomb.ts.orig" "$D/scripts/Bomb.ts"`. Press **Throw** again. Then press **Stop**.
+
+   Result: after **Throw**, the row of `Bomb.ts` is back with the line `4`. After **Stop**, the row of `Bomb.ts` and the row of `Wait` leave.
+
+   Run on the branch: done by the test `run-problems` (steps 1 to 4): passed.
+
+5. Press **Run**. Add the field `fld_33333333-3333-4333-8333-333333333333` to the definition of `Wait`:
+
+   ```bash
+   node -e 'const f=process.argv[1];const j=JSON.parse(require("fs").readFileSync(f,"utf8"));j.fields.push({id:"fld_33333333-3333-4333-8333-333333333333",label:"Missing",type:"string"});require("fs").writeFileSync(f,JSON.stringify(j,null,2))' "$D/model/definitions/wait.json"
+   ```
+
+   Result: the row of `Wait` leaves.
+
+   Run on the branch: done by the test `run-problems` (step 5): passed.
+
+6. Press **Fail task**. Then press **Stop**.
+
+   Result: after **Fail task**, a row `Error` with the message `The task of the script Job failed: The task failed on purpose.`, the file `Job.ts`, and the thing `Entity <short ID> · Job`. After **Stop**, the row leaves.
+
+   Run on the branch: done by the test `run-problems` (step 6): passed.
+
+7. In each step, read the text of the panel. Result: no text holds `$D`, `file://`, or `   at`. The terminal can name the full path.
+
+   Run on the branch: done by the test `run-problems` in each step: passed.
+
+Stop the workbench with Ctrl+C. Remove `$D`.
+
+### The run as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-problems
+   ```
+
+   Result: `3 passed`.
+
+   Run on the branch: `3 passed` in 5 runs of 5 (3 plain, 2 under load).
+
 ## Keys of the run controls
 
 Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
@@ -450,9 +694,32 @@ The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.
 2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of the new entity in the inspector. Press `Run`. Result: the stage draws a gold square.
 3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
 
+## Rename, replace, and remove an asset
+
+Each step uses the repository root and Node.js 26. The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/import/drop/`.
+
+1. Copy the sample product to `D=$(mktemp -d)`. Add the entity of `nodejs/wishem/workbench-app/tests/fixtures/type-panel/entity.json` two times to `entities` of `model/state.json` in the copy, with two new entity IDs and component IDs. Start the workbench on the copy (as in "Import a JPEG file and a WebP file", step 3).
+2. Drop `hero.png`. Select the new asset in the field `image` of the `Sprite` component of each of the two entities. Result: the row of the asset shows `hero` and `2 uses`.
+3. Focus the row `hero` and press F2. Type `Hero` and press Enter. Result: the row shows `Hero`, and the closed select `image` of each entity shows `Hero` and the short ID.
+4. Press `Run`. Select the asset `Hero`, press `Replace image`, and select `Gold Ring.png` (a second PNG). Result: the header shows the new picture, and the stage draws the new picture for each of the two entities.
+5. Press `Pause`. Focus the row `Hero` and press Delete. Result: the check shows `Remove the asset Hero · <short ID>?`, `It clears 2 uses.`, and two lines. Press `Remove`. Result: the row is gone, and the field `image` of each entity has no value.
+6. Press `Undo last change`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
+7. Open the row menu of `Hero` with a right click. Result: the items `Rename`, `Replace image`, and `Remove`. Choose `Rename`. Result: the name form opens. Press Escape.
+8. Wish path: run `node nodejs/wishem/workbench-app/scripts/call-tools.ts` with a `setAssetName` call on a copy of the sample product (the form of the test guide of #2049). Result: the line of `setAssetName` is `ok`, and `query` gives the name.
+
+### The same steps as a program
+
+9. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=asset-actions
+   ```
+
+   Result: `1 passed`. The test runs the steps 2 to 7. The step 8 is in `nodejs/wishem/agent/src/tools/assets.test.ts`.
+
 ## The layout of the page
 
-The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below is not run: UI run. A later run of the project `stage-fit` gives the real results.
+The page keeps the height of the dock, the fold of the dock, the width of the left column, the state of `Larger stage`, and the folds of `Packages` and `Settings` in the browser, under the key `wishem.workbench.layout`. Each result below names the test of the project `stage-fit` that does the same step. All of them passed in the run on the branch (`33 passed`).
 
 Start the e2e server on a free port, and open it in a window of 1440 by 900 pixels.
 
@@ -460,24 +727,24 @@ Start the e2e server on a free port, and open it in a window of 1440 by 900 pixe
 pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-fit --port 4798
 ```
 
-8. Type `abc` in the prompt box. Press `Fold dock`. Result: not run: UI run. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
-9. Click the tab `Wishes`. Result: not run: UI run. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
-10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: not run: UI run. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
-11. Focus `Dock height` with Tab, and press ArrowUp. Result: not run: UI run. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
-12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: not run: UI run. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
-13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: not run: UI run. Expected: the run area is 400 pixels wider, and the stage factor grows.
-14. Press End on `Panel width`, then Home. Result: not run: UI run. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
-15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: not run: UI run. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
-16. Select an entity. Press `Larger stage`. Fold the dock. Result: not run: UI run. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
-17. Press `Larger stage` again. Result: not run: UI run. Expected: the left column shows with the same entity selected.
-18. Set the window to 1024 by 700 pixels. Result: not run: UI run. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
-19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: not run: UI run. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
+8. Type `abc` in the prompt box. Press `Fold dock`. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is one line with `Wishes` and `Problems`, the button is `Open dock`, no panel of the dock shows, and the main area is higher.
+9. Click the tab `Wishes`. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is open, `Wishes` is selected, and the prompt box holds `abc`.
+10. Drag `Dock height` up by 100 pixels. Then drag it up by 2000 pixels. Then drag it down by 2000 pixels. Then double click it. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: the dock is 100 pixels higher, then 630 pixels high, then 256 pixels high with the full prompt box in view, then back to its first height.
+11. Focus `Dock height` with Tab, and press ArrowUp. Result: the test `step 2: the dock folds, keeps its height, and has handles for the keyboard` of `tests/layout.guide.spec.ts` passed. Expected: `aria-valuenow` grows by 16, and `aria-valuetext` is `<n> pixels`. Tab from the tab list reaches `Fold dock`.
+12. Set `Dock height` to 300 (drag), set `Panel width` to 500 (drag), fold `Packages`, fold `Settings`, press `Larger stage`, and fold the dock. Reload the page. Result: the test `step 2: the layout survives a reload` of `tests/layout.guide.spec.ts` passed. Expected: the dock is folded, `Larger stage` is pressed, the dock is 300 pixels high after `Open dock`, and after a second press of `Larger stage` the left column is 500 pixels wide and `Packages` and `Settings` are folded.
+13. Open the page in a window of 1920 by 1080 pixels with a product view of 1280 by 720 pixels. Drag `Panel width` to the left by 400 pixels. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the run area is 400 pixels wider, and the stage factor grows.
+14. Press End on `Panel width`, then Home. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column is the width of `main` less 360 pixels, then 320 pixels.
+15. From the last control of the left column, press Tab. Press ArrowRight. Press Tab. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the focus is on `Panel width`, `aria-valuenow` grows by 16, and the focus goes to `Larger stage`.
+16. Select an entity. Press `Larger stage`. Fold the dock. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column is hidden, `aria-pressed` is true, the run area is as wide as `main`, and the stage shows the view at the factor 1 and does not scroll.
+17. Press `Larger stage` again. Result: the test `step 3: the panel width and the larger stage` of `tests/layout.guide.spec.ts` passed. Expected: the left column shows with the same entity selected.
+18. Set the window to 1024 by 700 pixels. Result: the test `step 4: the entity list and the inspector have room at 1024 by 700 with the dock folded` of `tests/layout.guide.spec.ts` passed. Expected: one column, no `Panel width`, no `Larger stage`, and the product panel shows.
+19. At 1024 by 700 pixels with the dock folded and an entity selected, scroll the main area to the entity list. Result: the test `step 4: the entity list and the inspector have room at 1024 by 700 with the dock folded` of `tests/layout.guide.spec.ts` passed. Expected: the entity list and the inspector take at least 400 pixels of the viewport together.
 
 Stop the server with Ctrl+C.
 
 ### The page at the sizes of the review
 
-20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: not run: UI run. The 12 baselines are in `tests/__screenshots__`.
+20. At 1024 by 700, 1440 by 900, and 1920 by 1080 pixels, with the dock open and folded, in light and dark mode, compare the page with the baselines `layout-<width>x<height>-<open|folded>-<light|dark>.png`, and run the axe check. Result: the 12 tests `step 4: the page at <width> by <height> with the dock <open|folded> in <light|dark> mode` of `tests/layout.guide.spec.ts` passed. A local run compares no screenshot; the run of CI compares the 12 baselines in `tests/__screenshots__`.
 
 ### The layout as a program
 
@@ -487,7 +754,7 @@ Stop the server with Ctrl+C.
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
     ```
 
-    Result: not run: UI run.
+    Result: `33 passed` in 5 runs (3 plain, 2 under load).
 
 ## The stage takes the keys with no input map
 
@@ -596,6 +863,90 @@ An entity gets a name from a `Name` field. Steps 3 to 6 of this section need the
 2. Stop the workbench. Result: `state.json` has no `Name` component. The older model loaded with no problem.
 3. Wish (needs the agent): type `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`.
 4. The same with the agent tool: `query` gives `name: "Bronze coin"` for that entity.
+## A row goes to its thing
+
+A row of the tab `Problems` goes to its thing. A click, or Enter or Space on a row that has the focus, selects the row and shows its place on the page. A line below the table says where. The entity list and the tab `Code` of a component type show a badge for the problems of their thing.
+
+Start the e2e server on a free port. The server mounts a copy of the sample product, adds the component type `Unused` (no entity has it) and the entity `Color` with the ID `e_1a2b3c4d`, and sets nine rows of problems. It removes its folders when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --problem-selection --port 4799
+```
+
+Result: the terminal shows `wishem: product: 5 component types, 2 entities` and `wishem: workbench at http://127.0.0.1:4799/`.
+
+Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4799 is an example. Use a free port. Result: the tab shows `5 ERRORS` and `4 WARNINGS`, and the table has nine rows.
+
+1. Read the entity list. Result: the item `Counter, Color` shows the badge `ERROR` and no badge `WARNING`, and its accessible name holds `Error`. The item `Color` shows `ERROR` too. Select `Counter, Color`, press the name `Counter` in the inspector, and read the tabs. Result: the tab `Code` shows the badge `ERROR` after its label. Press `Back to the product panel`.
+
+2. Click the row `The entity has a fault.` Result: the entity list has `Counter, Color` as the current item, the select `Model` shows `Game`, and the inspector shows the two components. The line below the table says `Shown in the product panel: Entity e_99969ed3`. No field has a mark.
+
+3. Click the row `The field Count is odd.` Result: the row of the field `count` of `Counter` is in view and has a mark. Click the row `The field Color is odd.` Result: only the row of the field `color` of `Color` has the mark. The mark of `count` is gone.
+
+4. Click the row `The handler of Count failed.` (the file `Count.ts`, the line 3). Result: the panel of the component type `Counter` shows the tab `Code` with `scripts/Count.ts`. Line 3, `export default {`, is marked and in view. The line below the table says `Shown in the component type: Entity e_99969ed3 · Counter`.
+
+5. Click the row `The view of Count has a fault.` (the file `Count.tsx`, the line 2, no thing). Result: the select `File` shows `views/Count.tsx`, and line 2 is marked.
+
+6. Click the row `The type Unused has no use.` Result: the panel of the component type `Unused` opens and shows `No entity`.
+
+7. Click the row `The state has a fault with no thing.` (the file `state.json`, the line 3). Result: the line below the table says `This problem has no place on the page.`, and the panel of `Unused` stays. Press `Copy location`. Result: the line says `This problem has no place on the page. Copied state.json:3.`, and the clipboard holds `state.json:3`. No text of the panel holds a folder of the computer.
+
+8. Press `Back to the product panel`. Remove the entity `e_1a2b3c4d` through the link of the server (the line `wishem: link at ws://…/link` of the terminal): send the input `product/remove-entity` with the payload `{ "entity": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }`. Result: the item `Color` leaves the entity list. Click the row `The removed entity has a fault.` Result: the line below the table says `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
+
+9. Use the keyboard only. Press Tab until a row has the focus. Result: the row that you clicked last (`The removed entity has a fault.`) has the focus and is selected. Press Home, then press Down until the row `The field Count is odd.` has the focus, and press Enter. Result: the same result as step 3 for the field `count`, the row stays selected, and the focus stays on the row. Press Tab. Result: the focus is on `Copy location`. Press Tab again. Result: the focus leaves the panel.
+
+10. Set the rows to none. The path `/__problem-selection-clear` of the server does it:
+
+    ```bash
+    curl -s http://127.0.0.1:4799/__problem-selection-clear
+    ```
+
+    Result: the answer is `{}`, the table is empty, and the line below the table leaves. The badges of the entity list and of the tab `Code` leave.
+
+Stop the server with Ctrl+C.
+
+### The go-to as a program
+
+11. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-selection
+    ```
+
+    Result: `1 passed`. The test does steps 1 to 10, with the keys of step 9 and a read of the clipboard in step 7.
+
+## Duplicate an entity, the menu, and the keys
+
+Each row of the entity list has a menu with `Duplicate`, `Remove`, and `Add component`. The keys of the list act when the focus is on a row.
+
+Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --run --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The list shows one entity, `Counter, Color`.
+
+1. Right-click the row `Counter, Color`. Result: the menu `Actions of Counter, Color <short ID>` shows `Duplicate`, `Remove`, and `Add component`. Press Escape. Result: the menu closes, and the focus is on the row.
+2. Right-click the row again and choose `Duplicate`. Result: the list shows a second row `Counter, Color`, the copy is selected, the focus is on its row, and `state.json` holds the copy with a new entity ID, new component IDs, and the same values.
+3. Set the field `count` of the copy to 7 and press Enter. Result: `state.json` holds 7 for the copy and 0 for the original.
+4. Make a component type `Link` with a field `to` of the type `component`. Right-click the row of the original, choose `Add component`, and choose `Link`. Result: the focus is on the select `Component type`. Press `Add component`, and set `to` to the `Counter` component of the entity. Right-click the row of the original and choose `Duplicate`. Result: in `state.json`, the field `to` of the copy names the `Counter` component of the copy, and the field `to` of the original names its own `Counter` component.
+5. Click the row of the original. Press ArrowDown, ArrowUp, End, and Home. Result: the selection and the focus move to the next row, the previous row, the last row, and the first row. Press Ctrl+D. Result: a copy is selected, and the web browser adds no bookmark. Press Delete. Result: the check of the removal opens (the copy holds values), and the focus is on `Cancel`. Press Escape. Result: the check closes, and the focus is on the row. Press Delete and then choose `Remove` in the check. Result: the copy is removed, and the entity at the same place is selected, with the focus on its row. Press `Create entity`, click the new row `No components`, and press Delete. Result: the entity is removed at once with no check, and the previous row is selected.
+6. Click the row of the original. In the text box `color`, press Home and then Delete. Result: the text box loses its first character, the focus stays in it, and the list keeps each entity. Write the old value back and press Enter.
+7. Press `Run` and wait until the mark says `Running` and the stage shows a view for each entity that has a `Counter`. Click the row of the original and press Ctrl+D. Result: the stage shows one more view, and the mark still says `Running`. Press `Stop`.
+8. Note the number n of the entities. Click the row of the original, set `count` to 5, and press Enter. Result: `state.json` holds 5. Press Ctrl+D on the row of the original. Result: the list shows n+1 entities. Rewind the workbench one input. Result: the list shows n entities, `state.json` holds no entity with the ID of the copy, and the original keeps `count` 5. The state after the rewind (no copy, `count` 5) differs from the state before it (a copy) and from the state of a rewind of two inputs (`count` 0). Then click the first row and press Delete, and choose `Remove` in the check, until no entity is left. Result: after each removal the entity at the same place is selected with the focus on its row. After the last removal the list shows `No entities yet.`, and the focus is on `Create entity`.
+
+Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+9. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=duplicate
+   ```
+
+   Result: `1 passed`. The test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind" is in `tests/duplicate.guide.spec.ts`. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again.
 
 ## What the milestone did not build
 

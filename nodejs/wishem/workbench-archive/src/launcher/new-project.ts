@@ -34,13 +34,15 @@ const readme = (root: string, name: string) =>
 const IMAGE_TYPE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
 
 /**
- * The text of the sample type `Image`, byte for byte.
+ * The type `Image` of the sample product with the fields `width` and `height`, so that it is an image type.
  */
 const IMAGE_TYPE = `{
   "id": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
   "label": "Image",
   "fields": [
-    { "id": "fld_88820135-b958-4773-8066-73a2691fafa5", "label": "bytes", "type": "bytes", "accept": ["image/*"] }
+    { "id": "fld_88820135-b958-4773-8066-73a2691fafa5", "label": "bytes", "type": "bytes", "accept": ["image/*"] },
+    { "id": "fld_3d0f6c1e-9a7b-4e52-8c41-6b2f9d0a7e13", "label": "width", "type": "number" },
+    { "id": "fld_a4c82f57-1b3d-4c9e-95f0-7e6a1d2b8c44", "label": "height", "type": "number" }
   ]
 }
 `

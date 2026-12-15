@@ -7,6 +7,7 @@ import {
   addComponent,
   addEntity,
   clearField,
+  duplicateEntity,
   removeComponent,
   removeEntity,
   setEnabled,
@@ -82,6 +83,52 @@ describe('addEntity', () => {
     const f = await start()
     const result = values(await addEntity(toolContext(f.hub), { target: 'product' }))
     expect(result.components).toEqual([])
+  })
+})
+
+describe('duplicateEntity', () => {
+  const LINK = 'ct_1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+  const TO_FIELD = 'fld_2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60'
+  const LINK_COMPONENT = 'c_4f5a6b7c-8d9e-4f0a-8b2c-3d4e5f607182'
+
+  const startWithLink = async () => {
+    const product = await sampleProductModel()
+    product.definitions.push({ id: LINK, label: 'Link', fields: [{ id: TO_FIELD, label: 'to', type: 'component' }] })
+    product.entities[0]?.components.push({
+      id: LINK_COMPONENT,
+      type: LINK,
+      enabled: true,
+      fields: { [TO_FIELD]: COUNT_COMPONENT },
+    })
+    fixture = await startFixture({ product })
+    return fixture
+  }
+
+  it('duplicateEntity sends one add-entity input after the original, and the link names the copy', async () => {
+    const f = await startWithLink()
+    const result = values(await duplicateEntity(toolContext(f.hub), { target: 'product', entity: ENTITY }))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/add-entity'])
+    expect(result.entity).toMatch(ID_RULE('e'))
+    const ids = result.components as string[]
+    expect(ids).toHaveLength(3)
+    ids.forEach((id) => {
+      expect(id).toMatch(ID_RULE('c'))
+    })
+    const entities = productOf(f).entities
+    expect(entities.map((entity) => entity.id)).toEqual([ENTITY, result.entity])
+    const copy = entities[1]
+    expect(copy.components.map((component) => component.id)).toEqual(ids)
+    expect(copy.components[2]?.fields[TO_FIELD]).toBe(ids[0])
+    expect(entities[0]?.components[2]?.fields[TO_FIELD]).toBe(COUNT_COMPONENT)
+  })
+
+  it('duplicateEntity refuses the ID of an asset, and sends no input', async () => {
+    const product = await sampleProductModel()
+    product.assets = [{ id: ASSET, enabled: true, components: [] }]
+    fixture = await startFixture({ product })
+    const result = await duplicateEntity(toolContext(fixture.hub), { target: 'product', entity: ASSET })
+    expect(result).toEqual({ ok: false, text: `The product has no entity ${ASSET}.` })
+    expect(fixture.hub.record()).toEqual([])
   })
 })
 
@@ -263,6 +310,7 @@ describe('the target of the change tools', () => {
   it.each([
     ['addEntity', (c: ToolContext) => addEntity(c, { target: 'product' })],
     ['removeEntity', (c: ToolContext) => removeEntity(c, { target: 'product', entity: ENTITY })],
+    ['duplicateEntity', (c: ToolContext) => duplicateEntity(c, { target: 'product', entity: ENTITY })],
     ['addComponent', (c: ToolContext) => addComponent(c, { target: 'product', entity: ENTITY, type: COUNTER })],
     ['removeComponent', (c: ToolContext) => removeComponent(c, { target: 'product', component: COUNT_COMPONENT })],
     [

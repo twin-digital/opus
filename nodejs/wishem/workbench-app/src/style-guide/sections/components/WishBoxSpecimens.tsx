@@ -1,4 +1,4 @@
-import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
+import type { PackageRequest, RunRequest } from '@thrashplay/wishem-agent/wishes'
 import { Dock } from '../../../components/Dock.js'
 import { PackageApproval, type PackageApprovalProps } from '../../../components/PackageApproval.js'
 import { UndoCheck } from '../../../components/UndoCheck.js'
@@ -41,6 +41,15 @@ const request: PackageRequest = {
   size: 108215,
   dependencies: 0,
   installScript: false,
+  status: 'waiting',
+}
+
+const runRequest: RunRequest = {
+  seq: 9,
+  kind: 'run',
+  stage: 'Generate',
+  file: 'assets/ship.png',
+  price: 0.02,
   status: 'waiting',
 }
 
@@ -239,6 +248,21 @@ export const WishBoxSpecimens = () => (
             { ...request, seq: 4, name: 'last-package', version: '3.0.0', status: 'stopped' },
           ]}
         />
+      </div>
+    </Specimen>
+    <Specimen label='Run request'>
+      <div className='p-3'>
+        <PackageApproval {...approval({ request: runRequest })} />
+      </div>
+    </Specimen>
+    <Specimen label='Run request, no price'>
+      <div className='p-3'>
+        <PackageApproval {...approval({ request: { ...runRequest, price: null } })} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, answered run request'>
+      <div className='p-3'>
+        <WishTurn {...answered} requests={[{ ...runRequest, status: 'allowed' }]} />
       </div>
     </Specimen>
     <Specimen label='Undo check'>

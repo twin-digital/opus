@@ -11,7 +11,7 @@ import {
 } from '@thrashplay/wishem-core'
 import { assetText, pathsOf, type AssetFilesByStore } from './assets.js'
 import { shortId } from './entity-name.js'
-import type { ComponentOption, ComponentOptionGroup, ReferenceState } from './FieldRow.js'
+import type { ComponentListItem, ComponentOption, ComponentOptionGroup, ReferenceState } from './FieldRow.js'
 
 const GROUP_LABELS = ['Workbench', 'Product'] as const
 
@@ -81,4 +81,22 @@ export const componentFieldView = (
       problem: `The reference is not valid: ${label} has no field ${describeRequirementItem(check.unmet)}. Select a different component.`,
     },
   }
+}
+
+/**
+ * The items of the value of a `component-list` field, in order. An item with no target has no text.
+ */
+export const componentListView = (
+  scope: ReferenceScope,
+  field: FieldDefinition,
+  value: FieldValue | undefined,
+  files?: AssetFilesByStore,
+): ComponentListItem[] => {
+  const names = scope.map(({ model }) => entityNames(model))
+  return (Array.isArray(value) ? (value as readonly string[]) : []).map((id) => {
+    const check = checkComponentReference(scope, field, id)
+    return !check.ok && check.reason === 'no-target' ?
+        { id }
+      : { id, text: optionText(scope, check.target, names, files) }
+  })
 }

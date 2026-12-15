@@ -52,7 +52,7 @@ const runTest = (args: readonly string[]) => {
 }
 
 const subcommand = process.argv[2]
-if (subcommand === 'start' || subcommand === 'build') {
+if (subcommand === 'start' || subcommand === 'build' || subcommand === 'export') {
   // The command reads process.argv itself.
   await import('@thrashplay/wishem-command/cli')
 } else if (subcommand === 'test') {

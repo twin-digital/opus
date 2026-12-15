@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
+import type { StageType } from '@thrashplay/wishem-image-pipeline'
+import type { PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { PACKAGES_ID } from '@thrashplay/wishem-core'
 import { checkAccess } from './access.js'
 import { createCodeChecker } from './check/checker.js'
@@ -18,6 +20,7 @@ import type {
   ImageCall,
   PackageView,
   PlayTestOptions,
+  ProjectFolder,
   Target,
   TargetFolders,
 } from './tools/types.js'
@@ -57,6 +60,10 @@ export interface ToolServerOptions {
    */
   packages?: PackageView
   /**
+   * The project folder of an installed workbench. Default: none, and the project file tools give an error.
+   */
+  project?: ProjectFolder
+  /**
    * The launcher of the play-tests. Default: none, and `playTest` gives an error.
    */
   playTest?: PlayTestOptions
@@ -64,6 +71,14 @@ export interface ToolServerOptions {
    * The reader of `play`. Default: none, and `readGame` gives an error.
    */
   game?: GameReader
+  /**
+   * The stage types of the workbench now, for the pipeline tools. Default: none.
+   */
+  stageTypes?: () => readonly StageType[]
+  /**
+   * The earlier states of the image assets, for the history tools. Default: none.
+   */
+  history?: PipelineHistory
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -138,9 +153,12 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         codeParts,
         guideFolder,
         ...(options.packages === undefined ? {} : { packages: options.packages }),
+        ...(options.project === undefined ? {} : { project: options.project }),
         packagesPart: PACKAGES_ID,
         ...(playTests === undefined ? {} : { playTest: playTests }),
         ...(options.game === undefined ? {} : { game: options.game }),
+        ...(options.stageTypes === undefined ? {} : { stageTypes: options.stageTypes }),
+        ...(options.history === undefined ? {} : { history: options.history }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,

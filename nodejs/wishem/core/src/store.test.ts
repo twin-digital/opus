@@ -4625,3 +4625,52 @@ describe('remove-asset with clear', () => {
     })
   })
 })
+
+describe('the store and a component-list value', () => {
+  const PIPELINE = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const STAGES = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+  const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+  const CP = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  const model = (value: string[]): Model => ({
+    assets: [],
+    definitions: [
+      { id: PIPELINE, label: 'Pipeline', fields: [{ id: STAGES, label: 'stages', type: 'component-list' }] },
+    ],
+    entities: [
+      {
+        id: E,
+        enabled: true,
+        components: [
+          { id: CP, type: PIPELINE, enabled: true, fields: { [STAGES]: value } },
+          { id: CA, type: PIPELINE, enabled: true, fields: {} },
+        ],
+      },
+    ],
+  })
+  const stages = (part: Model) => part.entities[0]?.components[0]?.fields[STAGES]
+
+  it('accepts a correct list in set-field', () => {
+    const store = createStore({ model: model([]) })
+    const next = send(store, store.initial, 'store/set-field', { component: CP, field: STAGES, value: [CA, CP] })
+    expect(stages(next)).toEqual([CA, CP])
+  })
+
+  it('applies a removal of a named component, and keeps the value', () => {
+    const store = createStore({ model: model([CA]) })
+    const next = send(store, store.initial, 'store/remove-component', { component: CA })
+    expect(next.entities[0]?.components.map((component) => component.id)).toEqual([CP])
+    expect(stages(next)).toEqual([CA])
+  })
+
+  it.each([
+    ['one ID two times', [CA, CA]],
+    ['not a list', CA],
+  ])('refuses a set-field with a value that is %s', (_name, value) => {
+    const store = createStore({ model: model([]) })
+    const error = refusal(() => send(store, store.initial, 'store/set-field', { component: CP, field: STAGES, value }))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.message).toContain('"stages"')
+  })
+})

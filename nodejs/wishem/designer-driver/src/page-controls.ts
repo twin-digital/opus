@@ -1,8 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { CallResult } from './index.js'
 
 const LOCATOR_MS = 5000
 const MAX_KEYS = 500
+const APPLY_MS = 3000
+const APPLY_POLL_MS = 50
 
 const CANDIDATES = 'input, textarea, select, [role="slider"], [role="combobox"]'
 
@@ -143,13 +146,27 @@ export const sameValue = (kind: ControlKind, asked: string, after: string): bool
   return after === asked
 }
 
+/**
+ * Reads until `done` accepts the value or APPLY_MS ends. A view that holds the value in the model changes the
+ * control late.
+ */
+export const readUntil = async <T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> => {
+  const end = performance.now() + APPLY_MS
+  let value = await read()
+  while (!done(value) && performance.now() < end) {
+    await sleep(APPLY_POLL_MS)
+    value = await read()
+  }
+  return value
+}
+
 const sliderByKeys = async (control: Locator, target: number): Promise<void> => {
   await control.focus({ timeout: LOCATOR_MS })
   const now = async () => Number(await control.getAttribute('aria-valuenow', { timeout: LOCATOR_MS }))
   let value = await now()
   for (let step = 0; step < MAX_KEYS && Number.isFinite(value) && value !== target; step++) {
     await control.press(value < target ? 'ArrowRight' : 'ArrowLeft', { timeout: LOCATOR_MS })
-    const next = await now()
+    const next = await readUntil(now, (read) => read !== value)
     if (next === value) {
       return
     }
@@ -248,7 +265,7 @@ export const fillControl = async (page: Page, body: object): Promise<CallResult>
     return refused(await current())
   }
   await settle(page)
-  const after = await current()
+  const after = accepted ? await readUntil(current, (read) => sameValue(found.kind, expected, read)) : await current()
   if (!accepted || !sameValue(found.kind, expected, after)) {
     return refused(after)
   }

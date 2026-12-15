@@ -1,5 +1,14 @@
 # @thrashplay/wishem-browser-server
 
+## 0.3.0
+
+### Minor Changes
+
+- c66e2a6: Add the subpath `visual-runs` with `visualRunOptions(env)`, the options of a Playwright config for a run with no `CI` variable.
+- 58547a9: Add the option `container` to `runBrowserServer`. It sets the name that `docker run` and `docker rm -f` get.
+- 58547a9: Add the option `idleLimitSeconds` to `runBrowserServer`. A container with a limit stops and removes itself after that many seconds with no client connection.
+- 58547a9: Add the option `labels` to `runBrowserServer`. It sets the labels of the browser container.
+
 ## 0.2.0
 
 ### Minor Changes

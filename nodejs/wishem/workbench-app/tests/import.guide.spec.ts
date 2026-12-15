@@ -59,7 +59,7 @@ const hashOfAsset = (port: Port, assetId: string) =>
 const openPage = async (context: BrowserContext) => {
   const page = await context.newPage()
   await page.goto('/', { timeout: WAIT_MS })
-  await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled(WAIT)
+  await expect(page.getByRole('button', { name: 'Add image' })).toBeEnabled(WAIT)
   await showAllAssets(page)
   return { page, count: await assetCount(page) }
 }
@@ -249,7 +249,7 @@ test.describe('the import of a file, with two pages', () => {
     }
   })
 
-  test('the same bytes dropped on two pages at the same time give two assets and one file', async ({ context }) => {
+  test('the same bytes dropped on two pages at the same time give two assets and two files', async ({ context }) => {
     test.setTimeout(252_000)
     const { link, port } = await openImportWorkbench()
     const seq = await importSeq()
@@ -265,7 +265,8 @@ test.describe('the import of a file, with two pages', () => {
       await expect.poll(() => assetCount(one.page), WAIT).toBe(before + 2)
       await expect.poll(() => assetCount(two.page), WAIT).toBe(before + 2)
       expect(assetIds(port).filter((id) => !startIds.includes(id))).toHaveLength(2)
-      await expect.poll(() => assetFiles(`twin-${STAMP}`), WAIT).toEqual([`twin-${STAMP}.png`])
+      const files = [`twin-${STAMP}.png`, `twin-${STAMP}-2.png`]
+      await expect.poll(() => assetFiles(`twin-${STAMP}`).sort(), WAIT).toEqual(files.sort())
     } finally {
       try {
         await rewindTo(port, seq, startIds)

@@ -51,6 +51,7 @@ const model = (flags: { c2?: boolean } = {}): Model => ({
 
 const script = (handlers: Handlers, name = 'Color'): LoadedScript => ({
   name,
+  code: '',
   componentType: THING,
   props: { count: COUNT, color: COLOR },
   handlers,
@@ -523,7 +524,7 @@ describe('a component that gets a different type', () => {
           store: createStore({ model: model() }),
           scripts: [
             script(color),
-            { name: 'Other', componentType: OTHER, props: { count: COUNT, color: COLOR }, handlers: other },
+            { name: 'Other', code: '', componentType: OTHER, props: { count: COUNT, color: COLOR }, handlers: other },
           ],
         }),
       ],

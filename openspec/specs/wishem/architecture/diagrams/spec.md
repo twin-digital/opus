@@ -139,8 +139,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: An asset file holds the current bytes of a value
 
-- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
-- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
+- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and each such value has its own file, also when two values have the same hash
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "exactly one" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties each value to its own file, that two values with the same hash have two files with equal bytes, and that the start compares the hash of its bytes with the value in `state.json`
 
 #### Scenario: A field value names a component
 
@@ -569,6 +569,11 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
 - **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file or a byte file holds
 
+#### Scenario: The states of the pipelines
+
+- **WHEN** the pipeline history keeps the states in `.wishem/pipeline-history.json` of the workbench model folder
+- **THEN** the entity diagram shows `PipelineState` with the keys `asset` and `key`, and the relationship that a `PipelineState` record names zero or more `Bytes` records by their hashes, and the text of the document says that the file is local, that it holds at most 50 states of each asset, that only the workbench model folder has it, and that a state can name a hash whose file the store no longer has
+
 #### Scenario: A change adds an entity to the hidden byte store
 
 - **WHEN** a change adds a kind of record to the hidden byte store
@@ -858,3 +863,26 @@ The description of the component diagram of the workbench process (in `render.mj
 
 - **WHEN** a person reads the description of the component diagram of the workbench process, its alt text, and the row "Model folder"
 - **THEN** the description and the alt text name the write of `.wishem/wish-times/<wish>.json`, and the row names `.wishem/wish-times/`
+
+### Requirement: The diagrams show the Windows export
+
+The system context diagram SHALL show the external system "Electron releases" with a relationship from Wishem "Downloads the Electron release [HTTPS]". The container diagram SHALL show the container "Electron release cache [folder]" with relationships from the workbench process and the Wishem command process "Reads and writes the Electron release [file system]", and a relationship from each of the two processes to "Electron releases".
+
+#### Scenario: The system context diagram
+
+- **WHEN** a person reads the system context diagram and its table
+- **THEN** it shows "Electron releases" and its relationship, and a row that says that the workbench and the command download only the pinned release and check its SHA-256, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Electron release cache" and its relationships, and a row that names the cache folder of the user, and `render.mjs --check` passes
+
+### Requirement: The diagrams show the game window process
+
+The container diagram SHALL show the container "Game window process [Electron]" with a relationship from the end user "Starts the game and looks at it [Windows]", a relationship to the product process "Starts and stops [child process, IPC]", and a relationship to the construct process "Shows the product page [HTTP, WebSocket]". The row SHALL say that the process starts the product process with the Node.js of Electron, not with a utility process.
+
+#### Scenario: The game window in the container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Game window process" with its three relationships, the row of the end user names the game `.exe`, and `render.mjs --check` passes

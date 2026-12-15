@@ -29,7 +29,7 @@ describe('ScriptError', () => {
 
 describe('LoadedScript', () => {
   it('type-checks with no secrets and with secrets', () => {
-    const base = { name: 'Count', componentType: 'ct_1', props: {}, handlers: {} } satisfies LoadedScript
+    const base = { name: 'Count', code: '', componentType: 'ct_1', props: {}, handlers: {} } satisfies LoadedScript
     const declared = { ...base, secrets: ['fake-image'] } satisfies LoadedScript
     expectTypeOf(base).toExtend<LoadedScript>()
     expectTypeOf(declared.secrets).toEqualTypeOf<string[]>()

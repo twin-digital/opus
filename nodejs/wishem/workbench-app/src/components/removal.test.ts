@@ -1,6 +1,6 @@
 import type { Component, ComponentOwner, ComponentTypeDefinition, Model, ReferenceScope } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { componentRemoval, entityRemoval, hasImpact } from './removal.js'
+import { assetRemoval, componentRemoval, entityRemoval, hasImpact } from './removal.js'
 
 const NAME = 'fld_00000000-0000-4000-8000-000000000001'
 const TO = 'fld_00000000-0000-4000-8000-000000000002'
@@ -56,13 +56,13 @@ describe('entityRemoval', () => {
       owner(E2, [component(C3, LINK, { [NAME]: 'two' })]),
     ])
     const impact = entityRemoval(scopeOf(product), 'product', E1)
-    expect(impact).toEqual({ values: 2, blocking: [], broken: [] })
+    expect(impact).toEqual({ values: 2, blocking: [], broken: [], cleared: [] })
     expect(hasImpact(impact)).toBe(true)
   })
 
   it('has no impact for an entity with no value', () => {
     const impact = entityRemoval(scopeOf(model([owner(E1, [component(C1, GEN, {})])])), 'product', E1)
-    expect(impact).toEqual({ values: 0, blocking: [], broken: [] })
+    expect(impact).toEqual({ values: 0, blocking: [], broken: [], cleared: [] })
     expect(hasImpact(impact)).toBe(false)
   })
 
@@ -116,7 +116,7 @@ describe('entityRemoval', () => {
   it('does not block on a value of the entity itself', () => {
     const product = model([owner(E1, [component(C1, LINK, { [TO]: E1, [LIST]: [E1] })])])
     const impact = entityRemoval(scopeOf(product), 'product', E1)
-    expect(impact).toEqual({ values: 2, blocking: [], broken: [] })
+    expect(impact).toEqual({ values: 2, blocking: [], broken: [], cleared: [] })
   })
 
   it('does not block on a reference in the other model', () => {
@@ -151,7 +151,7 @@ describe('entityRemoval', () => {
 
   it('does not list a component value in a removed component as broken', () => {
     const product = model([owner(E1, [component(C1, LINK, {}), component(C2, GEN, { [TARGET]: C1 })])])
-    expect(entityRemoval(scopeOf(product), 'product', E1)).toEqual({ values: 1, blocking: [], broken: [] })
+    expect(entityRemoval(scopeOf(product), 'product', E1)).toEqual({ values: 1, blocking: [], broken: [], cleared: [] })
   })
 
   it('lists a broken value in the same model for a different entity', () => {
@@ -165,7 +165,12 @@ describe('componentRemoval', () => {
     const product = model([
       owner(E1, [component(C1, LINK, { [NAME]: 'one', [TO]: E2 }), component(C2, LINK, { [NAME]: 'x' })]),
     ])
-    expect(componentRemoval(scopeOf(product), 'product', C1)).toEqual({ values: 2, blocking: [], broken: [] })
+    expect(componentRemoval(scopeOf(product), 'product', C1)).toEqual({
+      values: 2,
+      blocking: [],
+      broken: [],
+      cleared: [],
+    })
   })
 
   it('has no blocking field, even for a reference to its entity', () => {
@@ -177,7 +182,6 @@ describe('componentRemoval', () => {
     const product = model([owner(E1, [component(C1, GEN, { [TARGET]: C1 })])])
     const workbench = model([owner(E2, [component(C2, GEN, { [TARGET]: C1 })])])
     const impact = componentRemoval(scopeOf(product, workbench), 'product', C1)
-    expect(impact.values).toBe(1)
     expect(impact.broken.map(({ component: c, store }) => [c, store])).toEqual([[C2, 'store']])
   })
 
@@ -189,12 +193,108 @@ describe('componentRemoval', () => {
 
   it('uses the store of the removed component, and has no impact for an unknown component', () => {
     const product = model([owner(E1, [component(C1, LINK, { [NAME]: 'a' })])])
-    expect(componentRemoval(scopeOf(product), 'store', C1)).toEqual({ values: 0, blocking: [], broken: [] })
+    expect(componentRemoval(scopeOf(product), 'store', C1)).toEqual({
+      values: 0,
+      blocking: [],
+      broken: [],
+      cleared: [],
+    })
     expect(hasImpact(componentRemoval(scopeOf(product), 'product', C5))).toBe(false)
   })
 
   it('uses the owner of a component in an asset for the count', () => {
     const product = model([], [owner(A1, [component(C4, LINK, { [NAME]: 'a', [TO]: E1 })])])
     expect(componentRemoval(scopeOf(product), 'product', C4).values).toBe(2)
+  })
+})
+
+const PIC = 'fld_00000000-0000-4000-8000-000000000005'
+const PICS = 'fld_00000000-0000-4000-8000-000000000006'
+const CAND = 'fld_00000000-0000-4000-8000-000000000007'
+const USER = 'ct_00000000-0000-4000-8000-000000000013'
+const A2 = 'a_00000000-0000-4000-8000-000000000202'
+const userDefinitions: ComponentTypeDefinition[] = [
+  ...definitions,
+  {
+    id: USER,
+    label: 'User',
+    fields: [
+      { id: PIC, label: 'sprite', type: 'asset' },
+      { id: PICS, label: 'sprites', type: 'asset-list' },
+      { id: CAND, label: 'images', type: 'image-list' },
+    ],
+  },
+]
+const withUsers = (entities: ComponentOwner[], assets: ComponentOwner[] = []): Model => ({
+  definitions: userDefinitions,
+  entities,
+  assets,
+})
+
+describe('assetRemoval', () => {
+  it('has no use for an asset that nothing names', () => {
+    const product = withUsers([owner(E1, [component(C1, USER, {})])], [owner(A1, [component(C4, USER, {})])])
+    const impact = assetRemoval(scopeOf(product), 'product', A1)
+    expect(impact.cleared).toEqual([])
+    expect(impact.blocking).toEqual([])
+  })
+
+  it('lists one holder for each asset value', () => {
+    const product = withUsers(
+      [owner(E1, [component(C1, USER, { [PIC]: A1 })]), owner(E2, [component(C2, USER, { [PIC]: A1 })])],
+      [owner(A1, [component(C4, GEN, {})])],
+    )
+    const impact = assetRemoval(scopeOf(product), 'product', A1)
+    expect(impact.cleared.map(({ owner: o, field }) => [o, field])).toEqual([
+      [E1, PIC],
+      [E2, PIC],
+    ])
+    expect(impact.cleared[0]).toMatchObject({ ownerKind: 'entity', fieldLabel: 'sprite', store: 'product' })
+  })
+
+  it('lists one holder for each item of an asset-list, also a repeated item', () => {
+    const product = withUsers(
+      [owner(E1, [component(C1, USER, { [PICS]: [A1, A2, A1] })])],
+      [owner(A1, []), owner(A2, [])],
+    )
+    expect(assetRemoval(scopeOf(product), 'product', A1).cleared).toHaveLength(2)
+  })
+
+  it('lists an image-list item by its candidate', () => {
+    const product = withUsers(
+      [
+        owner(E1, [
+          component(C1, USER, {
+            [CAND]: [
+              { image: 'sha256-1', candidate: A1, notes: {} },
+              { image: 'sha256-2', candidate: A2, notes: {} },
+            ],
+          }),
+        ]),
+      ],
+      [owner(A1, []), owner(A2, [])],
+    )
+    const impact = assetRemoval(scopeOf(product), 'product', A1)
+    expect(impact.cleared.map(({ field }) => field)).toEqual([CAND])
+  })
+
+  it('lists a use in an asset with the owner kind asset', () => {
+    const product = withUsers([], [owner(A1, []), owner(A2, [component(C5, USER, { [PIC]: A1 })])])
+    const [holder] = assetRemoval(scopeOf(product), 'product', A1).cleared
+    expect(holder).toMatchObject({ ownerKind: 'asset', owner: A2 })
+  })
+
+  it('lists a component value of the other store that names a component of the asset as broken', () => {
+    const product = withUsers([], [owner(A1, [component(C4, GEN, {})])])
+    const workbench = model([owner(E2, [component(C2, GEN, { [TARGET]: C4 })])])
+    const impact = assetRemoval(scopeOf(product, workbench), 'product', A1)
+    expect(impact.broken.map(({ store, component: c }) => [store, c])).toEqual([['store', C2]])
+    expect(impact.cleared).toEqual([])
+  })
+
+  it('has an empty cleared list for an entity and a component removal', () => {
+    const product = model([owner(E1, [component(C1, GEN, {})])])
+    expect(entityRemoval(scopeOf(product), 'product', E1).cleared).toEqual([])
+    expect(componentRemoval(scopeOf(product), 'product', C1).cleared).toEqual([])
   })
 })

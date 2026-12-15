@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +8,11 @@ import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// The stage types of Wishem: one sidecar `<label>.script.json` each in the stages folder of image-pipeline.
+const STAGES = fileURLToPath(new URL('../../image-pipeline/stages', import.meta.url))
+const stageLabels = readdirSync(STAGES)
+  .filter((name) => name.endsWith('.script.json'))
+  .map((name) => name.slice(0, -'.script.json'.length))
 
 const until = async (check: () => boolean, describe_: () => string, ms = 15000) => {
   await vi.waitFor(
@@ -58,9 +64,11 @@ describe('the start script of the base workbench', () => {
     const link = await openLink(await webSocketChannel(socket), [{ id: 'start-test', kind: 'output' }])
     try {
       const store = link.ports['start-test'].read().store as Model
-      expect(store.definitions.map((definition) => definition.label)).toEqual(['AppBar'])
+      const labels = store.definitions.map((definition) => definition.label)
+      expect(labels).toHaveLength(stageLabels.length + 1)
+      expect(new Set(labels)).toEqual(new Set(['AppBar', ...stageLabels]))
       expect(store.entities).toHaveLength(1)
-      const type = store.definitions[0]
+      const type = store.definitions.find((definition) => definition.label === 'AppBar')!
       expect(store.entities[0].components[0].fields).toEqual({ [type.fields[0].id]: 'Wishem' })
     } finally {
       link.close()

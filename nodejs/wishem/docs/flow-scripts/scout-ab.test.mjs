@@ -1,9 +1,10 @@
 // Usage: node --test scout-ab.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { CRITERIA, RUNS, decide, metricsOf, scoutAb } from './scout-ab.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const scores = (value) => Object.fromEntries(CRITERIA.map((name) => [name, value]))
 const row = (name, weighted, first, last) => ({ key: `2f611ad8 a1 ${name}`, weighted, first, last })
@@ -18,8 +19,7 @@ const ROWS = (issue) => [
 
 let ids = 0
 const make = (over = {}) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const root = mkdtempSync(join('.superpowers', 'scout-ab-test-'))
+  const root = testFolder('scout-ab-test-')
   const posted = []
   const deps = {
     root,

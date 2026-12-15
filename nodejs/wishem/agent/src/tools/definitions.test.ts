@@ -1,11 +1,17 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
-import type { Model } from '@thrashplay/wishem-core'
+import { createAssetFilesPart, createStore, PRODUCT_ASSET_FILES_ID } from '@thrashplay/wishem-core'
+import type { Component, Model } from '@thrashplay/wishem-core'
+import { createHub } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
+import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { FILE_FIELDS, PIPELINE_FIELDS } from '@thrashplay/wishem-image-pipeline/ids'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { addFieldSchema, setFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
-import type { ToolResult } from './types.js'
+import { setField } from './entities.js'
+import type { ToolContext, ToolResult } from './types.js'
 
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -44,6 +50,44 @@ const values = (result: ToolResult): Record<string, unknown> => {
 }
 
 const definitionsOf = (fixtureValue: Fixture) => (fixtureValue.hub.read().product as Model).definitions
+
+describe('No tool changes a type of Wishem', () => {
+  const REFUSAL =
+    'componentType: The stage type File comes with Wishem and cannot be changed. Make a derived stage type.'
+
+  const startWorkbench = async () => {
+    fixture = await startFixture({ model: { ...MODEL, definitions: [...MODEL.definitions, ...builtInDefinitions] } })
+    return fixture
+  }
+
+  it.each([
+    [
+      'removeComponentType',
+      (context: ToolContext) => removeComponentType(context, { target: 'workbench', componentType: FILE_TYPE }),
+    ],
+    [
+      'addField',
+      (context: ToolContext) =>
+        addField(context, { target: 'workbench', componentType: FILE_TYPE, label: 'x', type: 'string' }),
+    ],
+    [
+      'removeField',
+      (context: ToolContext) =>
+        removeField(context, { target: 'workbench', componentType: FILE_TYPE, field: FILE_FIELDS.file }),
+    ],
+  ])('%s refuses the type File, and sends no input', async (_tool, call) => {
+    const f = await startWorkbench()
+    expect(await call(toolContext(f.hub))).toEqual({ ok: false, text: REFUSAL })
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('says that the type Pipeline cannot be changed', async () => {
+    const f = await startWorkbench()
+    expect(
+      await removeComponentType(toolContext(f.hub), { target: 'workbench', componentType: PIPELINE_TYPE }),
+    ).toEqual({ ok: false, text: 'componentType: The type Pipeline comes with Wishem and cannot be changed.' })
+  })
+})
 
 describe('addComponentType', () => {
   it('gives IDs with their prefixes, and the fields keep their order', async () => {
@@ -417,5 +461,146 @@ describe('the schema of an image-list value', () => {
   it('refuses an item with no notes and a note that is not a plain value', () => {
     expect(setFieldSchema.safeParse(call([{ image: HASH }])).success).toBe(false)
     expect(setFieldSchema.safeParse(call([{ image: HASH, notes: { size: { width: 1 } } }])).success).toBe(false)
+  })
+})
+
+describe('a field of the type component-list', () => {
+  it('adds the field with its requirement, and sets a list of component IDs', async () => {
+    const f = await start()
+    const context = toolContext(f.hub)
+    const requires = [{ name: 'output', type: 'image-list' }] as const
+    const added = values(
+      await addField(
+        context,
+        addFieldSchema.parse({
+          target: 'product',
+          componentType: COLOR,
+          label: 'stages',
+          type: 'component-list',
+          requires,
+        }),
+      ),
+    )
+    const color = definitionsOf(f).find((definition) => definition.id === COLOR)
+    expect(color?.fields.at(-1)).toEqual({ id: added.field, label: 'stages', type: 'component-list', requires })
+
+    const list = [COLOR_COMPONENT]
+    values(
+      await setField(
+        context,
+        setFieldSchema.parse({ target: 'product', component: COLOR_COMPONENT, field: added.field, value: list }),
+      ),
+    )
+    const component = (f.hub.read().product as Model).entities
+      .flatMap((entity) => entity.components)
+      .find((candidate) => candidate.id === COLOR_COMPONENT)
+    expect(component?.fields[added.field as string]).toEqual(list)
+  })
+})
+
+describe('removeComponentType keeps a stage type that a pipeline uses', () => {
+  const id = (prefix: string, number: number) => `${prefix}_00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
+  const FLIP = id('ct', 1)
+  const UNLISTED = id('ct', 2)
+  const PICTURE = id('ct', 3)
+  const HERO = id('a', 1)
+  const VILLAIN = id('a', 2)
+
+  const stageComponent = (number: number, type = FLIP): Component => ({
+    id: id('c', number),
+    type,
+    enabled: true,
+    fields: {},
+  })
+
+  const pipeline = (number: number, target: string, stages: readonly string[]) => ({
+    id: id('e', number),
+    enabled: true,
+    components: [
+      {
+        id: id('c', 100 + number),
+        type: PIPELINE_TYPE,
+        enabled: true,
+        fields: { [PIPELINE_FIELDS.target]: target, [PIPELINE_FIELDS.stages]: [...stages] },
+      },
+    ],
+  })
+
+  const asset = (assetId: string, target: string) => ({
+    id: assetId,
+    enabled: true,
+    components: [{ id: target, type: PICTURE, enabled: true, fields: {} }],
+  })
+
+  const hubs: Hub[] = []
+
+  afterEach(() => {
+    for (const hub of hubs.splice(0)) {
+      hub.stop()
+    }
+  })
+
+  const setup = (): { hub: Hub; context: ToolContext } => {
+    const workbench: Model = {
+      assets: [],
+      definitions: [
+        ...builtInDefinitions,
+        { id: FLIP, label: 'Flip', fields: [] },
+        { id: UNLISTED, label: 'Scale', fields: [] },
+      ],
+      entities: [
+        { id: id('e', 9), enabled: true, components: [stageComponent(1), stageComponent(2), stageComponent(3)] },
+        { id: id('e', 8), enabled: true, components: [stageComponent(4, UNLISTED)] },
+        pipeline(1, id('c', 11), [id('c', 1), id('c', 2)]),
+        pipeline(2, id('c', 12), [id('c', 3)]),
+      ],
+    }
+    const product: Model = {
+      definitions: [
+        {
+          id: PICTURE,
+          label: 'Picture',
+          fields: [
+            { id: id('fld', 1), label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: id('fld', 2), label: 'width', type: 'number' },
+            { id: id('fld', 3), label: 'height', type: 'number' },
+          ],
+        },
+      ],
+      entities: [],
+      assets: [asset(HERO, id('c', 11)), asset(VILLAIN, id('c', 12))],
+    }
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: workbench }),
+        createStore({ id: 'product', model: product }),
+        createAssetFilesPart({
+          id: PRODUCT_ASSET_FILES_ID,
+          paths: { [HERO]: ['assets/hero.png'], [VILLAIN]: ['assets/villain.png'] },
+        }),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return { hub, context: toolContext(hub) }
+  }
+
+  it('refuses a used stage type, and names each file of the pipelines one time', async () => {
+    const { hub, context } = setup()
+
+    expect(await removeComponentType(context, { target: 'workbench', componentType: FLIP })).toEqual({
+      ok: false,
+      text: 'The stage type Flip is used by the pipelines of: assets/hero.png, assets/villain.png. Remove these stages first.',
+    })
+    expect(hub.record()).toEqual([])
+  })
+
+  it('leaves a type that no pipeline lists to the refusal of the store', async () => {
+    const { context } = setup()
+
+    const result = await removeComponentType(context, { target: 'workbench', componentType: UNLISTED })
+
+    expect(result).toMatchObject({ ok: false })
+    expect(result.ok ? '' : result.text).toContain('The store refused the change.')
   })
 })

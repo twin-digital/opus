@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ComponentTypeDefinition, FieldValue, Id, ProblemSeverity } from '@thrashplay/wishem-core'
 import { Button, Callout, Checkbox, Field, Select, ZeroState, type SelectOption } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { AssetHeader, type AssetHeaderProps } from './AssetHeader.js'
@@ -8,11 +8,14 @@ import { liveRow } from './live-values.js'
 import {
   FieldRow,
   type ChangeOutcome,
+  type ComponentListItem,
   type ComponentOptionGroup,
   type ListChange,
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
+import { PixelView } from './PixelView.js'
+import { markClass, scrollToMark } from './reveal-mark.js'
 import { useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface InspectedComponent {
@@ -24,13 +27,19 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, by field ID.
-   * An `asset-list` entry and an `image-list` entry have `assets` and no `groups`.
+   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, and
+   * the items of each `component-list` field, by field ID. An `asset-list` entry and an `image-list` entry have `assets`
+   * and no `groups`. A `component-list` entry has `items` only.
    */
   targetFields?: Readonly<
     Record<
       Id,
-      { groups?: readonly ComponentOptionGroup[]; reference?: ReferenceState; assets?: readonly AssetOption[] }
+      {
+        groups?: readonly ComponentOptionGroup[]
+        reference?: ReferenceState
+        assets?: readonly AssetOption[]
+        items?: readonly ComponentListItem[]
+      }
     >
   >
 }
@@ -63,15 +72,19 @@ export interface EntityInspectorProps {
    */
   onRemoveEntity?: () => void
   /**
+   * Called by the button `Remove asset` of an asset. With no value, the button is disabled.
+   */
+  onRemoveAsset?: () => void
+  /**
    * Called by the button `Remove` of a group, with the ID of the component. With no value, each button is disabled.
    */
   onRemoveComponent?: (component: Id) => void
   /**
-   * The remove button whose input waits: `entity` or the ID of a component. It shows its loading state.
+   * The remove button whose input waits: `entity`, `asset`, or the ID of a component. It shows its loading state.
    */
   removing?: Id
   /**
-   * The alert line below a remove button: `entity` or the ID of a component, and the text.
+   * The alert line below a remove button: `entity`, `asset`, or the ID of a component, and the text.
    */
   removeError?: { target: Id; text: string }
   /**
@@ -113,9 +126,13 @@ export interface EntityInspectorProps {
    */
   bytesUrl?: (hash: string) => string
   /**
-   * With a value, the inspector shows an asset: the header, and `Asset enabled`.
+   * With a value, the inspector shows an asset: the header, the pixel view, and `Asset enabled`.
    */
   asset?: AssetHeaderProps
+  /**
+   * With a value, the inspector shows the button `Edit image` below the header of the asset.
+   */
+  onEditImage?: () => void
   /**
    * The live values of each component, by component ID. With a value, the inspector is in the run mode.
    */
@@ -128,6 +145,10 @@ export interface EntityInspectorProps {
    * Keeps a live value in the saved model. With no value, the button `Keep live value` is disabled.
    */
   onKeepLive?: (component: Id, field: Id, value: FieldValue | undefined) => Promise<ChangeOutcome>
+  /**
+   * The target of a go-to: a component, or a field of it. At each new `n`, it scrolls into view. With `n` 0, it does not scroll (the style guide). It shows an outline in the role of the severity.
+   */
+  mark?: { component: Id; field?: Id; severity: ProblemSeverity; n: number }
 }
 
 /**
@@ -307,6 +328,7 @@ export const EntityInspector = ({
   onSetEntityEnabled,
   onSetComponentEnabled,
   onRemoveEntity,
+  onRemoveAsset,
   onRemoveComponent,
   removing,
   removeError,
@@ -318,11 +340,19 @@ export const EntityInspector = ({
   onOpenType,
   bytesUrl,
   asset,
+  onEditImage,
   live,
   run,
   onKeepLive,
+  mark,
 }: EntityInspectorProps) => {
   const scope = useId()
+  const root = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (mark !== undefined && mark.n > 0) {
+      scrollToMark(root.current?.querySelector('[data-problem-mark]'))
+    }
+  }, [mark?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!entity) {
     return (
       <div className='h-32'>
@@ -331,28 +361,48 @@ export const EntityInspector = ({
     )
   }
   return (
-    <section aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
+    <section ref={root} aria-label={entity.name} className={`min-w-0${run ? ' border-s-4 border-info' : ''}`}>
       <div className='grid gap-0.5 px-4 py-3'>
         <div className='flex flex-wrap items-center justify-between gap-x-2'>
           <h2 className='min-w-0 text-ui font-semibold break-words text-fg'>{entity.name}</h2>
           <span className='-me-3'>
-            <Button
-              variant='quiet'
-              data-remove-entity=''
-              accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
-              disabled={!onRemoveEntity}
-              loading={removing === 'entity'}
-              onClick={onRemoveEntity}
-            >
-              Remove entity
-            </Button>
+            {asset ?
+              <Button
+                variant='quiet'
+                data-remove-asset=''
+                accessibleName={`Remove asset ${entity.name} ${shortId(entity.id)}`}
+                disabled={!onRemoveAsset}
+                loading={removing === 'asset'}
+                onClick={onRemoveAsset}
+              >
+                Remove asset
+              </Button>
+            : <Button
+                variant='quiet'
+                data-remove-entity=''
+                accessibleName={`Remove entity ${entity.name} ${shortId(entity.id)}`}
+                disabled={!onRemoveEntity}
+                loading={removing === 'entity'}
+                onClick={onRemoveEntity}
+              >
+                Remove entity
+              </Button>
+            }
           </span>
         </div>
         <p className='font-mono text-label font-medium break-all text-fg-muted uppercase'>{entity.id}</p>
-        {removeError?.target === 'entity' && <RemoveAlert text={removeError.text} />}
+        {(removeError?.target === 'entity' || removeError?.target === 'asset') && (
+          <RemoveAlert text={removeError.text} />
+        )}
       </div>
       {entityCheck !== undefined && <div className='px-4 pb-2'>{entityCheck}</div>}
       {asset && <AssetHeader {...asset} />}
+      {asset && onEditImage && (
+        <div className='px-4 py-1'>
+          <Button onClick={onEditImage}>Edit image</Button>
+        </div>
+      )}
+      {asset && <PixelView hash={asset.hash} bytesUrl={asset.bytesUrl} entry={asset.entry} />}
       <EnabledBox
         name={asset ? 'Asset enabled' : 'Entity enabled'}
         checked={entity.enabled}
@@ -360,7 +410,12 @@ export const EntityInspector = ({
         initial={initialFlag}
       />
       {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
-        <fieldset key={id} className='relative min-w-0 pb-2'>
+        <fieldset
+          key={id}
+          data-component={id}
+          {...(mark?.component === id && mark.field === undefined && { 'data-problem-mark': '' })}
+          className={`relative min-w-0 pb-2${mark?.component === id && mark.field === undefined ? ` ${markClass(mark.severity)}` : ''}`}
+        >
           <legend className={`px-4 pe-28 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
             {onOpenType ?
               <span className='-mx-3 inline-block'>
@@ -423,23 +478,31 @@ export const EntityInspector = ({
           {definition.fields.map((field) => {
             const liveValues = live?.[id]
             const row = liveRow(values, liveValues, field.id)
+            const marked = mark?.component === id && mark.field === field.id
             return (
-              <FieldRow
+              <div
                 key={field.id}
-                field={field}
-                value={row.value}
-                saved={row.saved}
-                live={liveValues !== undefined}
-                onKeepLive={onKeepLive && (() => onKeepLive(id, field.id, row.value))}
-                options={options}
-                groups={targetFields?.[field.id]?.groups}
-                reference={targetFields?.[field.id]?.reference}
-                assets={targetFields?.[field.id]?.assets}
-                bytesUrl={bytesUrl}
-                onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
-                onListChange={onChange && ((change) => onChange(id, field.id, change))}
-                onClear={onClear && (() => onClear(id, field.id))}
-              />
+                data-field={`${id}:${field.id}`}
+                {...(marked && { 'data-problem-mark': '' })}
+                className={marked ? markClass(mark.severity) : undefined}
+              >
+                <FieldRow
+                  field={field}
+                  value={row.value}
+                  saved={row.saved}
+                  live={liveValues !== undefined}
+                  onKeepLive={onKeepLive && (() => onKeepLive(id, field.id, row.value))}
+                  options={options}
+                  groups={targetFields?.[field.id]?.groups}
+                  reference={targetFields?.[field.id]?.reference}
+                  assets={targetFields?.[field.id]?.assets}
+                  items={targetFields?.[field.id]?.items}
+                  bytesUrl={bytesUrl}
+                  onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
+                  onListChange={onChange && ((change) => onChange(id, field.id, change))}
+                  onClear={onClear && (() => onClear(id, field.id))}
+                />
+              </div>
             )
           })}
         </fieldset>
