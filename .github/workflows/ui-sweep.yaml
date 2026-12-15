@@ -72,7 +72,8 @@ jobs:
               --project=refs --project=refs-write --project=refs-play --project=refs-fault
               --project=bytes --project=import --project=agent-ring --project=write-tools
               --project=wish-box --project=stage-fit --project=type-edit --project=input-map
-              --project=run-keys --project=stage-keys --project=problems --project=type-panel
+              --project=run-keys --project=run-problems --project=stage-keys --project=problems
+              --project=type-panel
               --project=asset-list --project=image-list --project=packages --project=session-errors
               --project=secrets --project=agent-packages --project=project-build
           # Each other package.
