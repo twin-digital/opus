@@ -61,5 +61,5 @@ Read: design.md "C4 container level (the part that changes)", "Data Model"; spec
 Files: `nodejs/wishem/docs/architecture/render.mjs`, `nodejs/wishem/docs/architecture/README.md`, the SVG files of the container diagram, the package view, and `entities-trial-run-*.svg` (new)
 Interfaces: none
 
-- [ ] 6.1 Add the gateway, the model command, the image trial command, the run folder, the image service, the relationships of the requirement (also: the designer agent runs submit and status; the command runs the model command, reads the state of the driver, and reads and writes the run folder; the gateway reads the product model folder of the copy [file system]), the table rows, the package `image-trial` with its layer, and the entity diagram to `render.mjs` and the README
-- [ ] 6.2 Run `render.mjs`; look at each changed diagram in each theme (the `diagrams` skill); verify `render.mjs --check` passes
+- [x] 6.1 Add the gateway, the model command, the image trial command, the run folder, the image service, the relationships of the requirement (also: the designer agent runs submit and status; the command runs the model command, reads the state of the driver, and reads and writes the run folder; the gateway reads the product model folder of the copy [file system]), the table rows, the package `image-trial` with its layer, and the entity diagram to `render.mjs` and the README
+- [x] 6.2 Run `render.mjs`; look at each changed diagram in each theme (the `diagrams` skill); verify `render.mjs --check` passes
