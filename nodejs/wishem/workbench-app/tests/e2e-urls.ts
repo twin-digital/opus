@@ -29,6 +29,7 @@ export const E2E_SERVERS = [
   'secrets',
   'project-views',
   'view-problems',
+  'run-problems',
   'names',
   'project-build',
   'project-export',

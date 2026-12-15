@@ -29,10 +29,11 @@ import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ChangeUndoTool } from './tools/ChangeUndoTool.js'
 import { ScriptFault } from './tools/ScriptFault.js'
-import { NO_PORT } from './tools/script-fault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
 import { useProblems } from './tools/problem-sources.js'
+import { failedRunMessage, useRunProblems, withRunFailure } from './tools/run-problems.js'
+import { NO_PORT } from './tools/script-fault.js'
 import { useViewProblems } from './tools/view-problems.js'
 import type { ViewFailures } from './view-failures.js'
 import { WishTool } from './tools/WishTool.js'
@@ -157,7 +158,7 @@ const Below = ({
  */
 const HANDLE_WIDTH = 8
 
-interface ContentProps extends Omit<BelowProps, 'stage'> {
+interface ContentProps extends BelowProps {
   views: ViewTable
   tools: readonly ToolTab[]
   images: readonly ImageTab[]
@@ -204,6 +205,7 @@ const useMeasuredWidth = (ref: RefObject<HTMLElement | null>, active: boolean): 
 const Content = ({
   port,
   input,
+  stage,
   views,
   tools,
   images,
@@ -222,7 +224,6 @@ const Content = ({
 }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
-  const stage = useStageLink('play', constructs?.constructs.play)
   const wide = useWideLayout()
   const main = useRef<HTMLElement>(null)
   const mainWidth = useMeasuredWidth(main, hasRun && wide)
@@ -564,6 +565,8 @@ const useSelectedTab = (
  */
 export const Page = ({ port, input, views, builtInTypes, productViews, viewFailures }: PageProps) => {
   const [layout, setLayout] = usePageLayout()
+  const constructs = usePart(port ?? NO_PORT, 'constructs') as ConstructList | undefined
+  const stage = useStageLink('play', constructs?.constructs.play)
   const model = usePart(port ?? NO_PORT, 'store') as Model | undefined
   const product = usePart(port ?? NO_PORT, 'product') as Model | undefined
   const productPaths = usePart(port ?? NO_PORT, PRODUCT_ASSET_FILES_ID)
@@ -625,10 +628,13 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const [open, setOpen] = useState<OpenType>()
   const [reveal, setReveal] = useState<Reveal>()
   const viewRows = useViewProblems(port, productViews, viewFailures)
-  const problems = useProblems(
+  const runRows = useRunProblems(port, stage)
+  const failure = failedRunMessage(constructs?.constructs.play)
+  const joined = useProblems(
     port ?? NO_PORT,
-    useMemo(() => [viewRows], [viewRows]),
+    useMemo(() => [viewRows, runRows], [viewRows, runRows]),
   )
+  const problems = useMemo(() => withRunFailure(joined, failure), [joined, failure])
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
   const revealCount = useRef(0)
   const root = useRef<HTMLDivElement>(null)
@@ -704,6 +710,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
           <Content
             port={port}
             input={input}
+            stage={stage}
             views={checked}
             tools={tools}
             images={images}
