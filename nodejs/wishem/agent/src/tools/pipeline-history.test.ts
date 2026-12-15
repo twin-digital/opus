@@ -768,6 +768,47 @@ describe('restorePipelineState', () => {
   )
 
   it(
+    'The host of the tools ensures the bytes in both storages, and an error names the hash when no storage has them',
+    async () => {
+      const h = await start()
+      const { asset } = await withThreeStates(h)
+      const third = (await states(h, asset))[2]
+      const { workbench, product } = h.context.bytes
+      const calls: string[] = []
+      const spy = (name: string, storage: typeof workbench, found: boolean) =>
+        ({
+          ...storage,
+          ensure: async (hash: string) => {
+            calls.push(`${name}:${hash}`)
+            return found ? await storage?.ensure?.(hash) : undefined
+          },
+        }) as typeof workbench
+      const both = {
+        ...h.context,
+        bytes: { workbench: spy('workbench', workbench, true), product: spy('product', product, true) },
+      }
+      expect((await restorePipelineState(both, { asset, state: third.key })).ok).toBe(true)
+      await h.settled(asset)
+      expect(calls.some((call) => call.startsWith('workbench:'))).toBe(true)
+      expect(calls.some((call) => call.startsWith('product:'))).toBe(true)
+
+      calls.length = 0
+      const none = {
+        ...h.context,
+        bytes: { workbench: spy('workbench', workbench, false), product: spy('product', product, false) },
+      }
+      const second = (await states(h, asset))[1]
+      h.mark()
+      expect(errorOf(await restorePipelineState(none, { asset, state: second.key }))).toMatch(
+        /^state: No byte storage has bytes for sha256-[0-9a-f]{64}\.$/,
+      )
+      expect(calls.length).toBeGreaterThan(0)
+      expect(h.sent()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'gives an error when the tool context has no history',
     async () => {
       const h = await start()
