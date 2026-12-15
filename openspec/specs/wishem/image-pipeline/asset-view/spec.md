@@ -80,7 +80,7 @@ The menu button `Add step` SHALL list each stage type: the types of Wishem first
 #### Scenario: A stage type of the project
 
 - **WHEN** the workbench has the stage type `Flip`, and the designer opens `Add step`
-- **THEN** the menu lists `File` and `Flip`
+- **THEN** the menu lists the types of Wishem `File`, `Asset`, and `Generate`, and then `Flip`
 
 #### Scenario: A new step
 
@@ -209,7 +209,7 @@ The page SHALL send an `update/send` input of `ViewTools.send` or of `ViewTools.
 
 ### Requirement: The body of the panel
 
-The body SHALL be the view of the stage type, with the `ViewTools` of the stage component, when the workbench has a view for the type. Else it SHALL be one field row for each setting, as the inspector of an entity of the workbench shows it. With no view and no setting, it SHALL be the zero state `This stage has no settings.`
+The body SHALL be the view of the stage type, with the `ViewTools` of the stage component, when the workbench has a view for the type, and below the view one field row for each setting whose field the sidecar of the view does not map in `props`. Else it SHALL be one field row for each setting. A reference setting SHALL get no field row; the control `References` edits it. With no view and no row, it SHALL be the zero state `This stage has no settings.`
 
 #### Scenario: A stage type with a view
 
@@ -225,6 +225,16 @@ The body SHALL be the view of the stage type, with the `ViewTools` of the stage 
 
 - **WHEN** the stage type `Trim` has only the standard fields and no view
 - **THEN** the body shows `This stage has no settings.`
+
+#### Scenario: A view that does not map a setting
+
+- **WHEN** the designer selects a stage `Generate`, whose view does not map `service`
+- **THEN** the body shows the view and one row `service`
+
+#### Scenario: A reference setting with no view
+
+- **WHEN** the stage type `Overlay` has no view and the reference setting `overlay`
+- **THEN** the body shows no row `overlay`, and the panel shows the control `References` for `overlay`
 
 ### Requirement: A view that fails stays in the body
 

@@ -166,7 +166,7 @@ The construct SHALL refuse `tasks/result`, `tasks/progress`, and `tasks/interrup
 
 ### Requirement: An error, a stop, and the time limit end a task with no writes
 
-A task result with `error` SHALL apply no write and SHALL make the entry `failed` with the error. The input `tasks/stop` with `{ component }` SHALL end a working task as a result with the error `The task was stopped.` and no writes. A `tasks/stop` for a component that is not working SHALL be refused. A task that does not end in its time limit SHALL end with the error `The task did not end in <n> seconds.`
+A task result with `error` SHALL apply no write and SHALL make the entry `failed` with the error. The input `tasks/stop` with `{ component }` SHALL end a working task as a result with the error `The task was stopped.` and no writes. A `tasks/stop` for a component that is not working SHALL be refused. A task that does not end in its time limit SHALL end with the error `The task did not end in <n> seconds.` The option `partial` changes a stop.
 
 #### Scenario: The service gives an error
 
@@ -372,12 +372,17 @@ The rule SHALL use the path, not each component that the chain reached. When a t
 
 ### Requirement: A stop, an interrupt, and a rewind that ends the run drop the pending marks
 
-`tasks/stop` and `tasks/interrupt` SHALL make the `pending` list of the entry empty. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
+`tasks/interrupt`, and a `tasks/stop` of an input subsystem other than the task runner, SHALL make the `pending` list of the entry empty. The `tasks/stop` that the task runner sends at the end of the time limit of a task with `partial` SHALL keep `pending`: the first pending mark starts one time when the run ends with a result or with the error of the time limit. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
 
 #### Scenario: A stop with a pending mark
 
 - **WHEN** the task of `D` works with one pending mark, and a person sends `tasks/stop` for `D`
 - **THEN** the entry of `D` is `failed` with `The task was stopped.`, `pending` is empty, and the runner starts no task for `D`
+
+#### Scenario: The time limit of a partial task with a pending mark
+
+- **WHEN** the task of `D` with `{ timeLimit: 1, partial: true }` works with one pending mark, and it reaches its time limit
+- **THEN** `pending` keeps the mark, and when the run ends with a result or with `The task did not end in 1 seconds.`, the pending mark starts one time
 
 #### Scenario: A rewind to the input of the pending mark
 
@@ -883,3 +888,36 @@ The context of a task SHALL hold `sidecar`: the prop names of the sidecar of the
 
 - **WHEN** a task runs for a script whose sidecar has the props `file` and `output` and the key `stage` with `state` `["pushed"]`
 - **THEN** `sidecar.props` of the context holds `file` and `output`, `sidecar.stage.state` is `["pushed"]`, and `sidecar.code` is the code hash that the loader gave for the script
+
+### Requirement: A task with the option partial can give a result after a stop
+
+For a task with `{ partial: true }`, the input `tasks/stop` and the end of the time limit SHALL abort the signal, SHALL set `stopping` of the working entry to `true`, and SHALL give the handler 10 seconds to return. A result that the handler returns in that time SHALL apply as the result of a successful run.
+
+#### Scenario: A handler that returns after the stop
+
+- **WHEN** a task with `partial` works, an input subsystem sends `tasks/stop`, and the handler returns `{ count: 2 }` 1 second later
+- **THEN** the write of `count` applies, and the entry is `idle`
+
+#### Scenario: A handler that does not return
+
+- **WHEN** the handler does not return in 10 seconds after the stop
+- **THEN** the entry is `failed` with `The task was stopped.`, and no write applies
+
+#### Scenario: The time limit of a partial task
+
+- **WHEN** a task with `{ timeLimit: 1, partial: true }` reaches its time limit, and the handler returns a result 2 seconds later
+- **THEN** the result applies, and the entry is `idle`
+
+### Requirement: The end of the wait of a partial task
+
+An error of the handler in the 10 seconds, and no return in that time, SHALL end the task as a stop or a time limit of a task with no `partial`. A second `tasks/stop` for an entry with `stopping` SHALL be refused with `The task of the component <ID> is stopping.`
+
+#### Scenario: A second stop
+
+- **WHEN** an entry has `stopping`, and an input subsystem sends `tasks/stop` for its component
+- **THEN** the input is refused with `The task of the component <ID> is stopping.`
+
+#### Scenario: A rewind during the wait
+
+- **WHEN** a rewind ends the run while the entry has `stopping`
+- **THEN** the entry is `interrupted`, and no result applies
