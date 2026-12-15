@@ -103,6 +103,16 @@ describe('scoreAbsolute', () => {
     expect(score.total).toBe(75)
   })
 
+  it('encodes one PNG for each slot and one for the set, whatever the number of samples', async () => {
+    const seen = new Set<Uint8Array>()
+    const runner: ModelRunner = ({ images: sent }) => {
+      sent.forEach((bytes) => seen.add(bytes))
+      return Promise.resolve(answer(2))
+    }
+    await run(runner, { samples: 5 })
+    expect(seen.size).toBe(3)
+  })
+
   it('retries once on garbage and then counts the sample invalid', async () => {
     const calls: string[] = []
     const runner: ModelRunner = ({ prompt }) => {
