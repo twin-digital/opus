@@ -186,7 +186,8 @@ export const gate = (argv, overrides = {}) => {
     } else if (skip !== undefined) out.push(`SKIP ${name}: ${skip}`)
     else out.push(note === undefined ? `PASS ${name}` : `PASS ${name}: ${note}`)
   }
-  report('tasks', { problem: checkTasks(io, change) })
+  const hasChange = io.read(`openspec/changes/${change}/proposal.md`) !== undefined
+  report('tasks', hasChange ? { problem: checkTasks(io, change) } : { skip: 'no OpenSpec change' })
   report('changesets', { problem: checkChangesets(io) })
   if (!fast) report('receipt', checkReceipt(io, receipt))
   report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))

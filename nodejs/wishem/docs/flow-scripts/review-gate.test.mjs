@@ -43,6 +43,7 @@ const changeset = (...names) => `---\n${names.map((name) => `'${name}': patch`).
 
 const make = (over = {}) => {
   const files = {
+    'openspec/changes/9-x/proposal.md': '# x\n',
     'openspec/changes/9-x/tasks.md': '## Task 1: a\n- [x] 1.1 Do it\n- [x] 1.2 Check it\n',
     'openspec/changes/9-x/design.md': DESIGN,
     '.changeset/9-01-core.md': changeset('@t/core'),
@@ -93,9 +94,17 @@ test('fails for a task box that is not checked', () => {
   assert.equal(result.output.split('\n').at(-1), 'GATE fail: 1 check')
 })
 
-test('fails when tasks.md does not exist', () => {
+test('fails when the change exists and tasks.md does not exist', () => {
   const result = make({ files: { 'openspec/changes/9-x/tasks.md': undefined } })
   assert.match(line(result, 'tasks'), /^FAIL tasks: no openspec\/changes\/9-x\/tasks\.md/)
+})
+
+test('skips the tasks check when no OpenSpec change exists', () => {
+  const result = make({
+    files: { 'openspec/changes/9-x/proposal.md': undefined, 'openspec/changes/9-x/tasks.md': undefined },
+  })
+  assert.equal(line(result, 'tasks'), 'SKIP tasks: no OpenSpec change')
+  assert.doesNotMatch(result.output, /FAIL tasks/)
 })
 
 test('fails when no changeset names a touched package or a dependent', () => {
@@ -445,6 +454,8 @@ test('--fast takes --guide, and refuses --receipt and a second --fast', () => {
 test('the command line with --fast stops with exit code 1 before a receipt exists', () => {
   const repo = makeRepo()
   try {
+    mkdirSync(join(repo.dir, 'repo', 'openspec', 'changes', '9-x'), { recursive: true })
+    writeFileSync(join(repo.dir, 'repo', 'openspec', 'changes', '9-x', 'proposal.md'), '# x\n')
     const result = spawnSync(process.execPath, [join(import.meta.dirname, 'review-gate.mjs'), '9-x', '--fast'], {
       cwd: join(repo.dir, 'repo'),
       env: { ...repo.env, WISHEM_STATE_DIR: join(repo.dir, 'state') },
