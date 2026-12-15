@@ -14,9 +14,7 @@ import {
   projectCost,
   readPipelines,
   runPlan,
-  type GarbagePlan,
   type NewId,
-  type PipelineState,
   type Plan,
 } from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
@@ -140,7 +138,7 @@ const NOT_READ = 'The earlier states could not be read.'
 type Collect =
   | { phase: 'reading' }
   | { phase: 'stopped'; text: string }
-  | { phase: 'ready'; state: PipelineState; plan: GarbagePlan }
+  | { phase: 'ready'; kept: ReadonlyMap<Id, ReadonlySet<string>> }
 
 /**
  * The dialog of `Collect garbage of all images...`. It reads the earlier states of each image asset, and then asks.
@@ -165,11 +163,7 @@ const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose:
         const kept = new Map<Id, ReadonlySet<string>>(
           read.map(([asset, states]: readonly [Id, readonly ListedState[]]) => [asset, keptHashes(states)] as const),
         )
-        setCollect({
-          phase: 'ready',
-          state,
-          plan: garbagePlan(state, (asset) => kept.get(asset) ?? new Set()),
-        })
+        setCollect({ phase: 'ready', kept })
       },
       () => {
         setCollect({ phase: 'stopped', text: NOT_READ })
@@ -182,16 +176,21 @@ const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose:
     return outcome.ok ? undefined : outcome.problem
   }
 
-  if (collect.phase !== 'ready') {
+  const ready = collect.phase === 'ready' ? collect.kept : undefined
+  // The plan follows the current state, so a picture that a run adds while the dialog is open stays.
+  const plan = useMemo(
+    () => (state && ready ? garbagePlan(state, (asset) => ready.get(asset) ?? new Set()) : undefined),
+    [state, ready],
+  )
+  if (collect.phase !== 'ready' || !state || !plan) {
     return (
       <ConfirmDialog
         title='Collect garbage of all images'
-        message={collect.phase === 'reading' ? 'Reading states' : collect.text}
+        message={collect.phase === 'stopped' ? collect.text : 'Reading states'}
         onClose={onClose}
       />
     )
   }
-  const { plan } = collect
   const count = plan.pictures.length
   const empty = count === 0 && plan.entities.length === 0
   return (
@@ -203,7 +202,17 @@ const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose:
           'Remove the pipelines of the images that are gone?'
         : `Remove ${String(count)} ${count === 1 ? 'picture' : 'pictures'} that nothing uses?`
       }
-      confirm={empty ? undefined : { label: 'Remove', run: () => run(actions.collectGarbage(collect.state, plan)) }}
+      confirm={
+        empty ? undefined : (
+          {
+            label: 'Remove',
+            run: () =>
+              readPipelines(state).some(({ settled }) => !settled) ?
+                Promise.resolve(NOT_SETTLED)
+              : run(actions.collectGarbage(state, plan)),
+          }
+        )
+      }
       onClose={onClose}
     />
   )

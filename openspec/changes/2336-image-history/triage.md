@@ -27,3 +27,5 @@ T6-I6 | I | no failing run before page and specimen tests | fixed | break checks
 T6-M1 | M | picture menu trigger shows text, no icon | deferred | follow-up (logged in minor log)
 T6-M2 | M | all-images dialog text and singular count wording | deferred | follow-up (logged in minor log)
 T6-M3 | M | states read does not wait for the writer | deferred | follow-up (logged in minor log)
+FR-I1 | I | the garbage collect used the state of the open of the dialog | fixed | 3 tests in ProductTool.pipeline.test.tsx; all fail with the old code
+FR-M1 | M | history lists are empty until the first read | deferred | follow-up (logged in minor log)

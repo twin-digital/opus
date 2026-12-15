@@ -11,7 +11,6 @@ import {
   readPipeline,
   runPlan,
   snapshotOf,
-  type GarbagePlan,
   type PipelineState,
   type Plan,
 } from '@thrashplay/wishem-image-pipeline'
@@ -114,15 +113,19 @@ const toChange = async (sent: ReturnType<typeof sendInput>): Promise<ChangeOutco
  */
 const CollectDialog = ({
   state,
-  plan,
+  asset,
+  kept,
   run,
   onClose,
 }: {
   state: PipelineState
-  plan: GarbagePlan
+  asset: Id
+  kept: ReadonlySet<string>
   run: (plan: Plan) => Promise<string | undefined>
   onClose: () => void
 }) => {
+  // The plan follows the current state, so a picture that a run adds while the dialog is open stays.
+  const plan = useMemo(() => garbagePlan(state, () => kept, asset), [state, kept, asset])
   const count = plan.pictures.length
   return (
     <ConfirmDialog
@@ -158,7 +161,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
     [state, pipeline, asset],
   )
   const states = usePipelineStates(asset, stateKey)
-  const [collecting, setCollecting] = useState<{ state: PipelineState; plan: GarbagePlan }>()
+  const [collecting, setCollecting] = useState<{ kept: ReadonlySet<string> }>()
   const guarded = useMemo(() => guardViews(views), [views])
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
   const owner = product?.assets.find(({ id }) => id === asset)
@@ -252,14 +255,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
         onRetry: states.reload,
         onCollect: () => {
           if (states.read.status === 'ready') {
-            setCollecting({
-              state,
-              plan: garbagePlan(
-                state,
-                () => keptHashes(states.read.status === 'ready' ? states.read.states : []),
-                asset,
-              ),
-            })
+            setCollecting({ kept: keptHashes(states.read.states) })
           }
         },
       }
@@ -292,10 +288,11 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
           history={history}
         />
       </div>
-      {collecting && (
+      {collecting && state && (
         <CollectDialog
-          state={collecting.state}
-          plan={collecting.plan}
+          state={state}
+          asset={asset}
+          kept={collecting.kept}
           run={run}
           onClose={() => {
             setCollecting(undefined)

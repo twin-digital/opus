@@ -776,6 +776,106 @@ describe('the earlier states, the menu of a picture, and the garbage collect', (
     expect(sent()).toEqual(expected.ok ? expected.inputs : [])
   })
 
+  describe('a change of the pipeline while the dialog of the garbage collect is open', () => {
+    // A run adds the picked picture 6 to `runs` of Flip.
+    const withSixth = (store: ReturnType<typeof workbenchModel>) => {
+      withRuns(store)
+      const fields = store.entities[0].components[1].fields as Record<string, unknown>
+      const runsField = fieldOf(FLIP, 'runs')
+      fields[runsField] = [
+        ...(fields[runsField] as unknown[]),
+        { image: hashOf(6), notes: { run: 2, number: 6, picked: true } },
+      ]
+    }
+    const drawWith = (parts: ReturnType<typeof settledParts>) => {
+      const port = imagePort(parts)
+      screen.draw(
+        <Page
+          port={port}
+          input={{ submit }}
+          views={collectAppViews()}
+          builtInTypes={new Set(collectAppViews().keys())}
+          productViews={{ views: new Map(), problems: [], loadFailed: new Set() }}
+        />,
+      )
+      return port
+    }
+    const written = () => JSON.stringify(sent())
+
+    it('keeps the picture that a run adds, for the garbage collect of one asset', async () => {
+      const parts = settledParts(withRuns)
+      states[HERO] = [listed(stateOfParts(parts), HERO)]
+      const port = drawWith(parts)
+      await page.edit(HERO)
+      await vi.waitFor(() => {
+        expect(earlierItem().textContent).toBe('Earlier states(0)')
+      }, WAIT)
+      await page.click(earlierItem())
+      await page.click(buttonNamed('Collect garbage...'))
+      expect(dialog()?.textContent).toContain('Remove 3 pictures that nothing uses?')
+      const later = settledParts(withSixth)
+      act(() => {
+        port.set(imageParts({ product: later.product, store: later.store }))
+      })
+      await page.click(dialogButton('Remove'))
+      const expected = actions.collectGarbage(
+        stateOfParts(later),
+        garbagePlan(stateOfParts(later), () => keptHashes(states[HERO]), HERO),
+      )
+      expect(sent()).toEqual(expected.ok ? expected.inputs : [])
+      expect(written()).toContain(hashOf(6))
+    })
+
+    it('keeps the picture that a run adds, for the garbage collect of all images', async () => {
+      const parts = settledParts(withRuns)
+      states[HERO] = [listed(stateOfParts(parts), HERO)]
+      states[SHIP] = [listed(stateOfParts(parts), SHIP)]
+      const port = drawWith(parts)
+      await page.click(page.tab('Game'))
+      await chooseItem(page.button('Add image▾', page.panel), 'Collect garbage of all images...')
+      await vi.waitFor(() => {
+        expect(dialog()?.textContent).toContain('Remove 3 pictures that nothing uses?')
+      }, WAIT)
+      const later = settledParts(withSixth)
+      act(() => {
+        port.set(imageParts({ product: later.product, store: later.store }))
+      })
+      await page.click(dialogButton('Remove'))
+      const expected = actions.collectGarbage(
+        stateOfParts(later),
+        garbagePlan(stateOfParts(later), (asset) => keptHashes(states[asset] ?? [])),
+      )
+      expect(sent()).toEqual(expected.ok ? expected.inputs : [])
+      expect(written()).toContain(hashOf(6))
+    })
+
+    it('refuses with the problem when a stage works at the confirmation, and sends nothing', async () => {
+      const parts = settledParts(withRuns)
+      states[HERO] = [listed(stateOfParts(parts), HERO)]
+      states[SHIP] = [listed(stateOfParts(parts), SHIP)]
+      const port = drawWith(parts)
+      await page.click(page.tab('Game'))
+      await chooseItem(page.button('Add image▾', page.panel), 'Collect garbage of all images...')
+      await vi.waitFor(() => {
+        expect(dialog()?.textContent).toContain('Remove 3 pictures that nothing uses?')
+      }, WAIT)
+      // The mark `made` of Flip is gone: the stage works.
+      const later = settledParts((store) => {
+        withRuns(store)
+      })
+      const flip = later.store.entities[0].components[1].fields as Record<string, unknown>
+      flip[fieldOf(FLIP, 'made')] = ''
+      act(() => {
+        port.set(imageParts({ product: later.product, store: later.store }))
+      })
+      await page.click(dialogButton('Remove'))
+      await vi.waitFor(() => {
+        expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('A stage works.')
+      }, WAIT)
+      expect(sent()).toEqual([])
+    })
+  })
+
   it('makes a picture its own asset: the copy to the product and the inputs of the plan', async () => {
     const parts = settledParts(withRuns)
     const state = stateOfParts(parts)
