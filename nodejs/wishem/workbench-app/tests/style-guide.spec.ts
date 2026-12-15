@@ -1852,6 +1852,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, long message',
     'Problems, no line and no thing',
     'Problems, views',
+    'Problems, rows of the run',
     'Problems, more than the limit',
     'Problems, selected row with a place',
     'Problems, selected row with no place',
@@ -1934,6 +1935,18 @@ test.describe('problems specimens', only('components-problems'), () => {
       await expect(rows.nth(2).getByRole('cell').nth(3)).toHaveText('3:18')
       await expect(rows.nth(3).getByRole('cell').nth(0)).toHaveText('Warning')
       await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
+    })
+
+    test(`${theme}: the rows of the run show the line, the source, and the thing`, async ({ page }) => {
+      const table = specimen(page, 'Problems, rows of the run').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(5)
+      const text = await table.innerText()
+      expect(text).toContain('The script Bomb failed at the event boom: boom')
+      expect(text).toContain('The task of the script Job failed: The task failed on purpose.')
+      expect(text).toContain('The script Wait waits for the field fld_5e6f7a8b')
+      expect(text).toContain('The run stopped')
+      await expect(table.getByRole('cell', { name: '4', exact: true })).toHaveCount(1)
+      await expect(table.getByRole('cell', { name: 'Bomb.ts' })).toHaveCount(1)
     })
 
     test(`${theme}: a selected row shows its line and Copy location`, async ({ page }) => {
@@ -3096,7 +3109,7 @@ test.describe('package request specimens', only('components-wish-box'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the ten specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }

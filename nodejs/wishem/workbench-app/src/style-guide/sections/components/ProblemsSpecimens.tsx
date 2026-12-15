@@ -1,4 +1,5 @@
-import type { ProductProblem } from '@thrashplay/wishem-core'
+import type { Model, ProductProblem } from '@thrashplay/wishem-core'
+import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { useState } from 'react'
 import { Dock } from '../../../components/Dock.js'
 import { countProblems } from '../../../components/problem-order.js'
@@ -6,6 +7,7 @@ import { problemKey, type PlaceResult } from '../../../components/problem-place.
 import { START_VIEW, type ProblemScope, type ProblemView } from '../../../components/problem-view.js'
 import { ProblemCounts } from '../../../components/ProblemCounts.js'
 import { ProblemsPanel } from '../../../components/ProblemsPanel.js'
+import { runProblemRows, withRunFailure } from '../../../tools/run-problems.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
@@ -80,6 +82,49 @@ const views: ProductProblem[] = [
     thing: { kind: 'view', view: 'Count.tsx', componentType: 'ct_6af38bd9', label: 'View Count · Counter' },
   },
 ]
+
+const runProduct: Model = {
+  definitions: [
+    { id: 'ct_bomb', label: 'Bomb', fields: [] },
+    { id: 'ct_job', label: 'Job', fields: [] },
+    { id: 'ct_wait', label: 'Wait', fields: [] },
+  ],
+  entities: [
+    {
+      id: 'e_1a2b3c4d',
+      enabled: true,
+      components: [{ id: 'c_1a2b3c4d', type: 'ct_bomb', enabled: true, fields: {} }],
+    },
+    {
+      id: 'e_2b3c4d5e',
+      enabled: true,
+      components: [{ id: 'c_2b3c4d5e', type: 'ct_job', enabled: true, fields: {} }],
+    },
+  ],
+  assets: [],
+}
+
+const runUpdate = {
+  fault: {
+    script: 'Bomb',
+    event: 'boom',
+    entity: 'e_1a2b3c4d',
+    component: 'c_1a2b3c4d',
+    message: 'boom',
+    line: 4,
+    seq: 7,
+  },
+  waiting: [{ script: 'Wait', componentType: 'ct_wait', missing: [{ prop: 'target', field: 'fld_5e6f7a8b' }] }],
+} as unknown as UpdatePart
+
+const runTasks = {
+  c_2b3c4d5e: { status: 'failed', entity: 'e_2b3c4d5e', script: 'Job', error: 'The task failed on purpose.' },
+} as unknown as TasksPart
+
+const runRows = withRunFailure(
+  runProblemRows({ update: runUpdate, tasks: runTasks, product: runProduct }),
+  'The run stopped: the construct of the product ended with an error.',
+)
 
 const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
   severity: index % 10 === 0 ? 'warning' : 'error',
@@ -182,7 +227,7 @@ const dockOf = (problems: readonly ProductProblem[], folded = false) => (
 )
 
 /**
- * The problems panel in fourteen states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
+ * The problems panel in fifteen states, and the dock with the tab `Problems` selected: wide, narrow, and folded.
  */
 export const ProblemsSpecimens = () => (
   <div className='grid items-start gap-4'>
@@ -209,6 +254,11 @@ export const ProblemsSpecimens = () => (
     <Specimen label='Problems, views'>
       <div className='bg-surface p-4'>
         <ProblemsPanel problems={views} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, rows of the run'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={runRows} />
       </div>
     </Specimen>
     <Specimen label='Problems, more than the limit'>
