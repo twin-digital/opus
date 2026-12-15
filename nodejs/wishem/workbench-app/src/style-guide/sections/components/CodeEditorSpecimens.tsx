@@ -61,12 +61,12 @@ export const CodeEditorSpecimens = () => (
       <Panel tab='code' files={[]} info={{ status: 'none', views: [], secrets: [] }} />
     </Specimen>
     <Specimen label='Code editor, a file'>
-      <div className='h-56'>
+      <div>
         <CodeEditor path={PATH} state={createEditorState(PATH, TEXT)} onChange={noop} onSave={noop} />
       </div>
     </Specimen>
     <Specimen label='Code editor, problem line'>
-      <div className='h-56'>
+      <div>
         <CodeEditor
           path={PATH}
           state={createEditorState(PATH, TEXT)}

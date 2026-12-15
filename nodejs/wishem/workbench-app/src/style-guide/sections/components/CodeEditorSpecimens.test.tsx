@@ -23,6 +23,21 @@ describe('the specimens of the code editor', () => {
     expect(lines).toHaveLength(1)
   })
 
+  it.each(['Code editor, a file', 'Code editor, problem line'])('gives %s no fixed height above the editor', (name) => {
+    view.draw(<CodeEditorSpecimens />)
+    const section = specimen(name)
+    const fixed: string[] = []
+    for (
+      let node = section.querySelector('[data-path]')?.parentElement;
+      node && node !== section;
+      node = node.parentElement
+    ) {
+      fixed.push(...Array.from(node.classList).filter((name) => /^(h|max-h)-/.test(name)))
+    }
+    expect(section.querySelector('.cm-editor')).not.toBeNull()
+    expect(fixed).toEqual([])
+  })
+
   it('shows the panel states of the editor', () => {
     view.draw(<CodeEditorSpecimens />)
     expect(specimen('Code editor, no file').textContent).toContain(
