@@ -31,10 +31,31 @@ const linear = (v: number) => LINEAR_BY_LEVEL[v] ?? linearOf(v)
 
 export const rgbToHex = ([r, g, b]: Rgb): string => `#${hexOf(r)}${hexOf(g)}${hexOf(b)}`
 
+// Colours of an image repeat. The cache holds the results of whole-number channels from 0 to 255.
+const CACHE_LIMIT = 1 << 16
+const cache = new Map<number, Lab>()
+
 /**
  * Converts sRGB (0 to 255) to OKLab (Björn Ottosson). `L` runs from 0 to 1.
  */
-export const oklab = ([r, g, b]: Rgb): Lab => {
+export const oklab = (rgb: Rgb): Lab => {
+  if (!rgb.every((v) => Number.isInteger(v) && v >= 0 && v <= 255)) {
+    return compute(rgb)
+  }
+  const key = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+  const known = cache.get(key)
+  if (known !== undefined) {
+    return known
+  }
+  if (cache.size >= CACHE_LIMIT) {
+    cache.clear()
+  }
+  const lab = compute(rgb)
+  cache.set(key, lab)
+  return lab
+}
+
+const compute = ([r, g, b]: Rgb): Lab => {
   const lr = linear(r)
   const lg = linear(g)
   const lb = linear(b)
