@@ -9,6 +9,7 @@
 '@thrashplay/wishem-construct-manager': patch
 '@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-docs-check': patch
+'@thrashplay/wishem-image-pipeline': patch
 '@thrashplay/wishem-host-nodejs': patch
 '@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-product-build': patch
@@ -23,6 +24,7 @@
 '@thrashplay/wishem-update': patch
 '@thrashplay/wishem-workbench': patch
 '@thrashplay/wishem-workbench-app': patch
+'@thrashplay/wishem-windows-export': patch
 ---
 
 Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
