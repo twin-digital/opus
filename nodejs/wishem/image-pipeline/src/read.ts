@@ -214,8 +214,7 @@ const stateOf = ({ component, type }: Stage): Readonly<Record<string, FieldValue
   Object.fromEntries(
     (type.stage.state ?? []).flatMap((name) => {
       const id = type.props[name]
-      const value = id === undefined ? undefined : component.fields[id]
-      return value === undefined ? [] : [[name, value] as const]
+      return Object.hasOwn(component.fields, id) ? [[name, component.fields[id]] as const] : []
     }),
   )
 
