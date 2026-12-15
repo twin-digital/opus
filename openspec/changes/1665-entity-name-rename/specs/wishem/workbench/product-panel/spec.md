@@ -59,8 +59,8 @@ When the person clears the text of a named entity and commits, the panel SHALL s
 
 #### Scenario: A clear
 
-- **WHEN** the entity `Gold coin` has only a `Coin` component and a `Name` component, no other entity has the text `Coin`, and the person clears its text and presses Enter
-- **THEN** the list shows `Coin` for the entity
+- **WHEN** the entity `Gold coin` has only a `Coin` component and a `Name` component, and the person clears its text and presses Enter
+- **THEN** the list shows `Coin, Name` for the entity (the empty `Name` component keeps its type label)
 
 ### Requirement: A refused rename shows its reason
 
