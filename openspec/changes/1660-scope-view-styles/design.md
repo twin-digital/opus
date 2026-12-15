@@ -187,7 +187,7 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 - A `background-image` rule and an `img` element with an image of the sample product. Result after the change: the picture shows both images.
 - A CSS file `look.css` with `button { background: red }`. Result after the change: only the buttons of the views are red.
 
-3. **The same steps as a program.** First build the dependencies: `pnpm exec turbo run build --filter='@thrashplay/wishem-workbench-app^...'`. Then `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit -- <file>` passes for each of `stage-fit.guide.spec.ts`, `stage-styles.guide.spec.ts`, and `layout.guide.spec.ts`. The project as a whole runs in `check-change.mjs run --ui`.
+3. **The same steps as a program.** First build the dependencies: `pnpm exec turbo run build --filter='@thrashplay/wishem-workbench-app^...'`. Then `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit -- <file>` passes for each of `stage-fit.guide.spec.ts`, `stage-styles.guide.spec.ts`, and `layout.guide.spec.ts`. Then run the project as a whole: `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit` passes, with `position.guide.spec.ts`.
 
 ## Risks / Trade-offs
 
