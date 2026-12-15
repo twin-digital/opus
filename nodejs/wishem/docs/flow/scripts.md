@@ -158,25 +158,30 @@ node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs ci-report --logs <folder>
 
 ## ui-run-metrics.mjs
 
-`ui-run-metrics.mjs` reads the UI sweep rows, GitHub, the token log, the receipts, and the events. It prints the data of the Metrics tab as one JSON object. It writes nothing. The wiring of the page is #2114.
+`ui-run-metrics.mjs` reads the local UI sweep rows, the CI runs of `ui-sweep.yaml` on `main`, GitHub issues, the token log, the receipts, and the events. It prints the data of the Metrics tab as one JSON object. It writes nothing. The wiring of the page is #2114.
 
 ```bash
 node nodejs/wishem/docs/flow-scripts/ui-run-metrics.mjs [--days <n>]
 ```
 
-- **Sources.** `<state>/ui-sweep.csv` (the runs), `gh api repos/twin-digital/opus/issues/<n>` and `.../timeline?per_page=100` (REST, one bug at a time), `token-log.mjs --json --since <t> --by change` and `--by agent` (`<t>` is the earliest start of a red window; with no window, no call), `<state>/receipts/*.json` (the failed UI parts), and `<state>/work/events-*.jsonl` (the `dispatched` events). A `gh` call has a time limit of 30 seconds. A `token-log` call has a time limit of 120 seconds.
+- **Sources.** `<state>/ui-sweep.csv` (the local runs), the GitHub Actions API (the CI runs), `gh api repos/twin-digital/opus/issues/<n>` and `.../timeline?per_page=100` (REST, one bug at a time), `token-log.mjs --json --since <t> --by change` and `--by agent` (`<t>` is the earliest start of a red window; with no window, no call), `<state>/receipts/*.json` (the failed UI parts), and `<state>/work/events-*.jsonl` (the `dispatched` events). A `gh` call has a time limit of 30 seconds. A `token-log` call has a time limit of 120 seconds.
+- **The CI runs.** The script reads the complete runs of `ui-sweep.yaml` on `main` with the event `schedule` or `workflow_dispatch`, created in the last `days` days (at most 1000 runs). It reads the jobs of each run, 8 runs at one time. Only the latest attempt of a run counts.
+  - A successful run with no UI part that ran skipped a passed commit. It is not a run.
+  - `pass`: the run is successful. `fail`: a `ui-part` job failed or was cancelled, and the `report` job ran. `error`: each other end, for example a failed `check` job or a cancelled run.
+  - `time` is the start of the run, and `sha` is its commit. The failed parts are the names of the failed `ui-part` jobs. The failed specs come from the logs of those jobs. A job log with no test name gives the part name in place of a spec file.
+  - `bug` comes from the line `UI-SWEEP bug #<n>` in the log of the `report` job. It is `not-filed` when that log has no such line.
 - **Output.** `generatedAt` (ISO time), `days` (default 14), and these fields:
-  - `runs`: one entry for each sweep run of the last `days` days, oldest first: `time`, `sha`, `result`, `bug`, `specs` (the count of failing spec files).
+  - `runs`: one entry for each sweep run of the last `days` days, oldest first: `time`, `sha`, `result`, `bug`, `specs` (the count of failing spec files), `failing` (those spec files), `parts` (the failed parts of a CI run), and `source` (`ci` or `local`).
   - `daily`: one entry for each UTC day with a run: `day`, `runs`, `failed`, `errors`, `rate` (failed / (pass + failed), 3 decimals, or `null`).
-  - `fixes`: one entry for each bug of a `fail` row: `bug`, `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the latest merged pull request that closes the bug with a closing keyword, else, for a bug closed as completed, the latest merged pull request that names it and merged at or before the close; an open bug has no fix), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
+  - `fixes`: one entry for each bug of a `fail` row: `bug`, `source` (the source of the first `fail` run of the bug), `createdAt`, `state` (`open`, `closed`, or `unknown`), `closedAt`, `pr`, `mergedAt` (the latest merged pull request that closes the bug with a closing keyword, else, for a bug closed as completed, the latest merged pull request that names it and merged at or before the close; an open bug has no fix), `hours` (from `createdAt` to `mergedAt`), `openHours` (an open bug with no merge), and `units` (the token units of the change of the bug, including the work after the merge).
   - `windows`: the red window of each bug: `bug`, `start` (the first `fail` row), `end` (the merge, the close, or now), `open`, `specs`.
   - `rework`: the work of other changes in a window: `bug`, `change`, `start`, `uiParts`, `uiMinutes`, `agents` (gate-runner and fixer agents with `minutes` in the window), `minutes`, `units`.
   - `reworkDaily`: `day`, `minutes`, and `units` of `rework`, for each UTC day of the first part.
-  - `tile`: `state` (`green`, `red`, `fix-merged`, or `unknown`), `since`, `bug`, `sha`.
+  - `tile`: `state` (`green`, `red`, `fix-merged`, or `unknown`), `since`, `bug`, `sha`, `source` (the source of the newest run with a result).
   - `errors`: one line for each source that failed.
-- **The cache.** One process reads an open bug at most one time in 10 minutes. A closed bug is read one time. A failed read is not cached.
-- **The `errors` lines.** `github #<n>: <first line>`, `token-log: <first line>` (also `token-log: no rows array`), `receipt <file>: <first line>`, `receipt: not a JSON object`, `receipt part <worktree>: durationMs is not a number`, `receipts: <first line>`, `sweep: <first line>`, and `events: <first line>`. The other series are still made: a bug with no GitHub data has no fix, and the units are 0.
-- **Variables.** `WISHEM_STATE_DIR` sets the state folder. With `WISHEM_NO_GITHUB=1`, no `gh` process starts, and each bug gets an `errors` line. `WISHEM_TOKEN_LOG` replaces the path of `token-log.mjs` (the tests use a stub).
+- **The cache.** One process reads an open bug at most one time in 10 minutes. A closed bug is read one time. A complete CI run is read one time for each attempt. A failed read is not cached.
+- **The `errors` lines.** `CI runs are missing: <first line>` (the run list is not read; the local runs stay), `CI run <id> is missing: <first line>`, `CI run <id> has no specs of <part>: <first line>`, `CI run <id> has no bug: <first line>`, `github #<n>: <first line>`, `token-log: <first line>` (also `token-log: no rows array`), `receipt <file>: <first line>`, `receipt: not a JSON object`, `receipt part <worktree>: durationMs is not a number`, `receipts: <first line>`, `sweep: <first line>`, and `events: <first line>`. The other series are still made: a bug with no GitHub data has no fix, and the units are 0.
+- **Variables.** `WISHEM_STATE_DIR` sets the state folder. With `WISHEM_NO_GITHUB=1`, no `gh` process starts, the CI runs are missing, and each bug gets an `errors` line. `WISHEM_TOKEN_LOG` replaces the path of `token-log.mjs` (the tests use a stub).
 - **Exit codes.** 0 with the JSON, also when a source fails. 2 for a usage error: the usage line goes to stderr.
 - **The fixture.** `node nodejs/wishem/docs/flow-scripts/ui-run-metrics-fixture.mjs <dir>` writes a fixture state folder with a stub of `token-log.mjs`.
 - Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/ui-run-metrics.test.mjs`.

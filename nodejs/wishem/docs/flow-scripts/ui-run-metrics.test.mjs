@@ -36,7 +36,18 @@ const rowsOf = (items) =>
 
 test('a failed run with three spec files', () => {
   const runs = runSeries(rowsOf([['2026-12-12T03:00:00Z', 'fail', '2140', 'a.spec.ts;b.spec.ts;c.spec.ts']]), NOW)
-  assert.deepEqual(runs, [{ time: '2026-12-12T03:00:00Z', sha: SHA, result: 'fail', bug: '2140', specs: 3 }])
+  assert.deepEqual(runs, [
+    {
+      time: '2026-12-12T03:00:00Z',
+      sha: SHA,
+      result: 'fail',
+      bug: '2140',
+      specs: 3,
+      source: 'local',
+      failing: ['a.spec.ts', 'b.spec.ts', 'c.spec.ts'],
+      parts: [],
+    },
+  ])
 })
 
 test('the spec count has distinct non-empty files', () => {
@@ -652,8 +663,10 @@ test('mainTile is green when a pass row follows a fail row', () => {
 const FIXED_NOW = Date.parse('2026-12-12T09:00:00Z')
 const GH_ROW = [['2026-12-12T03:00:00Z', 'fail', '2140', 'a.spec.ts']]
 
-/** Makes an io with the sweep rows `rows` and counters of the calls. `over` replaces members. */
-const fakeIo = (rows, over = {}) => {
+const noCiRuns = async () => ({ workflow_runs: [] })
+
+/** Makes an io with the sweep rows `rows` and counters of the calls. `over` replaces members; `over.ci` answers the Actions paths. */
+const fakeIo = (rows, { ci = noCiRuns, gh, ...over } = {}) => {
   const calls = { gh: [], tokenLog: [] }
   const io = {
     readSweep: async () =>
@@ -668,10 +681,14 @@ const fakeIo = (rows, over = {}) => {
       return { rows: [] }
     },
     gh: async (path) => {
+      if (path.includes('/actions/')) return ci(path)
+      if (gh) return gh(path)
       calls.gh.push(path)
       if (path.endsWith('/timeline?per_page=100')) return []
-      return { number: 2140, state: 'open', created_at: '2026-12-12T03:00:00Z', closed_at: null }
+      const number = Number(/issues\/(\d+)/.exec(path)?.[1])
+      return { number, state: 'open', created_at: '2026-12-12T03:00:00Z', closed_at: null }
     },
+    ghText: async () => '',
     ...over,
   }
   return { io, calls }
@@ -936,6 +953,217 @@ test('collector: no sweep file gives empty lists, the unknown tile, and no error
   assert.deepEqual(out.errors, [])
 })
 
+// --- The CI runs of ui-sweep.yaml ---
+
+const ciRun = (id, time, extra = {}) => ({
+  id,
+  run_attempt: 1,
+  event: 'schedule',
+  status: 'completed',
+  conclusion: 'success',
+  head_sha: `${id}`.padStart(40, '0'),
+  run_started_at: time,
+  ...extra,
+})
+const job = (id, name, conclusion = 'success') => ({ id, name, conclusion })
+const passedJobs = () => [job(1, 'check'), job(2, 'ui-part (workbench-a)'), job(3, 'report', 'skipped')]
+const skippedJobs = () => [
+  job(1, 'check'),
+  job(2, 'ui-part (${{ matrix.part }})', 'skipped'),
+  job(3, 'report', 'skipped'),
+]
+const failedJobs = (id, part = 'failure') => [
+  job(id * 10 + 1, 'check'),
+  job(id * 10 + 2, 'ui-part (workbench-a)', part),
+  job(id * 10 + 3, 'ui-part (other)'),
+  job(id * 10 + 4, 'report'),
+]
+const stamped = (...lines) => lines.map((line) => `2026-12-12T01:02:03.1234567Z ${line}`).join('\n')
+const PART_LOG = stamped(
+  'pkg:test:ui:   1) [a] › tests/a.spec.ts:3:1 › a title',
+  'pkg:test:ui:   2) [a] › tests/b.spec.ts:9:1 › b title',
+)
+const REPORT_LOG = stamped('UI-SWEEP bug #2500')
+
+/** Fakes the Actions API. `jobs` gives the jobs of each run id; `calls` gets each path. */
+const ciApi = (runs, jobs, calls = []) => {
+  return async (path) => {
+    calls.push(path)
+    if (path.includes('/workflows/ui-sweep.yaml/runs?')) {
+      const page = Number(/[?&]page=(\d+)/.exec(path)?.[1] ?? 1)
+      return { workflow_runs: runs.slice((page - 1) * 100, page * 100) }
+    }
+    const found = /actions\/runs\/(\d+)\/jobs/.exec(path)
+    const list = jobs[found?.[1]]
+    if (!list) throw new Error('HTTP 502')
+    return { jobs: list }
+  }
+}
+const logsOf = (logs) => async (path) => {
+  const id = /actions\/jobs\/(\d+)\/logs$/.exec(path)?.[1]
+  if (logs[id] === undefined) throw new Error('HTTP 410')
+  return logs[id]
+}
+
+test('collector: a passed CI run has its time, commit, result, and source', async () => {
+  const calls = []
+  const { io } = fakeIo([], {
+    ci: ciApi([ciRun(7, '2026-12-12T02:17:00Z', { event: 'workflow_dispatch' })], { 7: passedJobs() }, calls),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(out.runs, [
+    {
+      time: '2026-12-12T02:17:00Z',
+      sha: '7'.padStart(40, '0'),
+      result: 'pass',
+      bug: '',
+      specs: 0,
+      source: 'ci',
+      failing: [],
+      parts: [],
+    },
+  ])
+  assert.match(calls[0], /branch=main/)
+  assert.match(calls[0], /created=%3E%3D2026-11-28/)
+  assert.deepEqual([out.tile.state, out.tile.source], ['green', 'ci'])
+})
+
+test('collector: a failed CI run has the failed parts, the specs of the logs, and the bug of the report job', async () => {
+  const { io } = fakeIo([], {
+    ci: ciApi([ciRun(7, '2026-12-12T02:17:00Z', { conclusion: 'failure' })], { 7: failedJobs(7) }),
+    ghText: logsOf({ 72: PART_LOG, 74: REPORT_LOG }),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  const [run] = out.runs
+  assert.deepEqual(
+    [run.result, run.bug, run.specs, run.failing, run.parts],
+    ['fail', '2500', 2, ['tests/a.spec.ts', 'tests/b.spec.ts'], ['workbench-a']],
+  )
+  assert.deepEqual([out.tile.state, out.tile.bug, out.tile.source], ['red', '2500', 'ci'])
+  assert.deepEqual(
+    out.fixes.map((fix) => [fix.bug, fix.source]),
+    [[2500, 'ci']],
+  )
+  assert.deepEqual(out.windows[0].specs, ['tests/a.spec.ts', 'tests/b.spec.ts'])
+})
+
+test('collector: a CI run that skips a passed commit, a push run, and a run in progress are not runs', async () => {
+  const { io } = fakeIo([], {
+    ci: ciApi(
+      [
+        ciRun(1, '2026-12-12T02:00:00Z'),
+        ciRun(2, '2026-12-12T03:00:00Z', { event: 'push' }),
+        ciRun(3, '2026-12-12T04:00:00Z', { status: 'in_progress', conclusion: null }),
+      ],
+      { 1: skippedJobs(), 2: passedJobs(), 3: passedJobs() },
+    ),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual([out.runs, out.errors, out.tile.state], [[], [], 'unknown'])
+})
+
+test('collector: a CI run with no UI result is an error, and a part past its time limit is a fail', async () => {
+  const { io } = fakeIo([], {
+    ci: ciApi(
+      [
+        ciRun(1, '2026-12-12T02:00:00Z', { conclusion: 'failure' }),
+        ciRun(2, '2026-12-12T03:00:00Z', { conclusion: 'cancelled' }),
+        ciRun(3, '2026-12-12T04:00:00Z', { conclusion: 'cancelled' }),
+      ],
+      {
+        1: [job(11, 'check', 'failure'), job(12, 'ui-part (${{ matrix.part }})', 'skipped'), job(14, 'report')],
+        2: [job(21, 'check'), job(22, 'ui-part (other)', 'cancelled'), job(24, 'report', 'skipped')],
+        3: failedJobs(3, 'cancelled'),
+      },
+    ),
+    ghText: logsOf({ 14: REPORT_LOG, 32: stamped('no test line'), 34: stamped('UI-SWEEP: the issue is not filed: x') }),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, [])
+  assert.deepEqual(
+    out.runs.map((run) => [run.result, run.bug, run.failing, run.parts]),
+    [
+      ['error', '2500', [], []],
+      ['error', '', [], []],
+      ['fail', 'not-filed', ['workbench-a'], ['workbench-a']],
+    ],
+  )
+})
+
+test('collector: local and CI runs are one series in time order, and each run has its source', async () => {
+  const { io } = fakeIo(
+    [
+      ['2026-12-12T01:00:00Z', 'pass'],
+      ['2026-12-12T05:00:00Z', 'fail', '2140', 'a.spec.ts'],
+    ],
+    {
+      ci: ciApi([ciRun(7, '2026-12-12T03:00:00Z', { conclusion: 'failure' })], { 7: failedJobs(7) }),
+      ghText: logsOf({ 72: PART_LOG, 74: REPORT_LOG }),
+    },
+  )
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(
+    out.runs.map((run) => [run.source, run.result]),
+    [
+      ['local', 'pass'],
+      ['ci', 'fail'],
+      ['local', 'fail'],
+    ],
+  )
+  assert.deepEqual([out.tile.since, out.tile.source], ['2026-12-12T03:00:00Z', 'local'])
+  assert.deepEqual(
+    out.fixes.map((fix) => [fix.bug, fix.source]),
+    [
+      [2500, 'ci'],
+      [2140, 'local'],
+    ],
+  )
+})
+
+test('collector: an API that does not answer keeps the local runs and says that the CI runs are missing', async () => {
+  const { io } = fakeIo([['2026-12-12T01:00:00Z', 'pass']], {
+    ci: async () => {
+      throw new Error('Command failed: gh api\nmore')
+    },
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['CI runs are missing: Command failed: gh api'])
+  assert.deepEqual(
+    out.runs.map((run) => run.source),
+    ['local'],
+  )
+  assert.equal(out.tile.state, 'green')
+})
+
+test('collector: jobs that do not answer leave that run out, and a log that does not answer leaves its specs out', async () => {
+  const { io } = fakeIo([], {
+    ci: ciApi([ciRun(1, '2026-12-12T02:00:00Z'), ciRun(7, '2026-12-12T03:00:00Z', { conclusion: 'failure' })], {
+      7: failedJobs(7),
+    }),
+    ghText: logsOf({ 74: REPORT_LOG }),
+  })
+  const out = await createCollector(io).collect(FIXED_NOW)
+  assert.deepEqual(out.errors, ['CI run 1 is missing: HTTP 502', 'CI run 7 has no specs of workbench-a: HTTP 410'])
+  assert.deepEqual(
+    out.runs.map((run) => [run.result, run.bug, run.failing]),
+    [['fail', '2500', ['workbench-a']]],
+  )
+})
+
+test('collector: the jobs of a completed run are read one time, and the list is read in pages', async () => {
+  const calls = []
+  const runs = Array.from({ length: 101 }, (_, n) => ciRun(n + 1, '2026-12-12T02:00:00Z'))
+  const jobs = Object.fromEntries(runs.map((run) => [run.id, passedJobs()]))
+  const { io } = fakeIo([], { ci: ciApi(runs, jobs, calls) })
+  const collector = createCollector(io)
+  assert.equal((await collector.collect(FIXED_NOW)).runs.length, 101)
+  assert.equal((await collector.collect(FIXED_NOW + 1000)).runs.length, 101)
+  assert.equal(calls.filter((path) => path.includes('/jobs')).length, 101)
+  assert.equal(calls.filter((path) => path.includes('/workflows/')).length, 4)
+})
+
 // The command line runs real processes (about 1 s each). Each limit is 30 s; the test limit is 90 s.
 const here = import.meta.dirname
 const runCli = (args, env) =>
@@ -995,7 +1223,12 @@ test(
       },
       { change: 2150, bug: 2200, parts: 1, ui: 6, minutes: 30, units: 5, agents: 2 },
     )
-    assert.deepEqual(data.errors, ['github #2200: WISHEM_NO_GITHUB is set', 'github #2201: WISHEM_NO_GITHUB is set'])
+    assert.deepEqual(data.errors, [
+      'CI runs are missing: WISHEM_NO_GITHUB is set',
+      'github #2200: WISHEM_NO_GITHUB is set',
+      'github #2201: WISHEM_NO_GITHUB is set',
+    ])
+    assert.deepEqual([...new Set(data.runs.map((run) => run.source))], ['local'])
     const bad = await runCli(['--days', 'x'], env)
     assert.equal(bad.code, 2)
     assert.match(bad.err, /^usage: node ui-run-metrics\.mjs \[--days <n>\]/)

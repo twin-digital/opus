@@ -225,15 +225,9 @@ const rangeSubjects = (io, green, sha) => {
   return result.status === 0 ? stdoutOf(result).split('\n').filter(Boolean) : []
 }
 
-/** Returns `{ file, title }[]` of the failed tests of a part log. Turbo prefixes `<package>:<task>: ` are stripped. */
-export const testsOfPart = (part) => {
-  let text = ''
-  try {
-    text = readFileSync(part.log, 'utf8')
-  } catch {
-    // no log: the part id stands for the spec
-  }
-  text = text
+/** Returns `{ file, title }[]` of the failed tests of a log text. Turbo prefixes `<package>:<task>: ` are stripped. */
+export const testsOfLog = (id, log) => {
+  const text = log
     .split('\n')
     .map((line) => line.replace(TURBO_PREFIX, ''))
     .join('\n')
@@ -245,8 +239,19 @@ export const testsOfPart = (part) => {
   const located = [...new Set(text.split('\n').flatMap((line) => TEST_AT.exec(line)?.[1] ?? []))]
   if (located.length > 0) return located.map((file) => ({ file, title: '' }))
   const notOk = [...new Set(text.split('\n').flatMap((line) => NOT_OK.exec(line)?.[1] ?? []))]
-  if (notOk.length > 0) return notOk.map((title) => ({ file: part.id, title }))
-  return [{ file: part.id, title: '' }]
+  if (notOk.length > 0) return notOk.map((title) => ({ file: id, title }))
+  return [{ file: id, title: '' }]
+}
+
+/** Returns `testsOfLog` of the log file of a part. With no log, the part id stands for the spec. */
+export const testsOfPart = (part) => {
+  let text = ''
+  try {
+    text = readFileSync(part.log, 'utf8')
+  } catch {
+    // no log: the part id stands for the spec
+  }
+  return testsOfLog(part.id, text)
 }
 
 const bugFor = (io, row, failing) => {
