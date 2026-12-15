@@ -7,8 +7,8 @@ import type { NewComponent, NewEntity } from './store.js'
 export type DuplicateIdPrefix = 'e' | 'c'
 
 /**
- * The copy of an entity, for an `add-entity` input. Each component gets a new ID in the same order. A `component` field
- * that names a component of the original names the copy of that component. Each other value stays. The original does not change.
+ * The copy of an entity, for an `add-entity` input. Each component gets a new ID in the same order. A `component` value and each item of a
+ * `component-list` value that is a component of the original name the copy of that component. Each other value stays. The original does not change.
  */
 export const duplicateEntity = (
   entity: Entity,
@@ -27,6 +27,8 @@ export const duplicateEntity = (
         if (mapped !== undefined) {
           fields[field.id] = mapped
         }
+      } else if (field.type === 'component-list' && Array.isArray(value)) {
+        fields[field.id] = value.map((item) => (typeof item === 'string' ? (ids.get(item) ?? item) : item))
       }
     }
     return { id: ids.get(component.id) ?? '', type: component.type, enabled: component.enabled, fields }

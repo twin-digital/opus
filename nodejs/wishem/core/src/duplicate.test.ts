@@ -12,6 +12,7 @@ const definitions: ComponentTypeDefinition[] = [
     fields: [
       { id: 'fld_to', label: 'to', type: 'component' },
       { id: 'fld_text', label: 'text', type: 'string' },
+      { id: 'fld_cl', label: 'cl', type: 'component-list' },
       { id: 'fld_ref', label: 'ref', type: 'reference' },
       { id: 'fld_refs', label: 'refs', type: 'reference-list' },
       { id: 'fld_asset', label: 'asset', type: 'asset' },
@@ -131,5 +132,24 @@ describe('duplicateEntity', () => {
     }
     const copy = duplicateEntity(entity, definitions, counter())
     expect(copy.components[1]?.fields).toEqual({ fld_text: 'c_counter', fld_to: 'c_1' })
+  })
+
+  it('a component-list inside the entity names the copies', () => {
+    const entity: Entity = {
+      id: 'e_orig',
+      enabled: true,
+      components: [
+        { id: 'c_n', type: 'ct_counter', enabled: true, fields: { fld_count: 1 } },
+        {
+          id: 'c_l',
+          type: 'ct_link',
+          enabled: true,
+          fields: { fld_cl: ['c_n', 'c_other', 'c_l'] },
+        },
+      ],
+    }
+    const copy = duplicateEntity(entity, definitions, counter())
+    expect(copy.components[1]?.fields.fld_cl).toEqual(['c_1', 'c_other', 'c_2'])
+    expect(entity.components[1]?.fields.fld_cl).toEqual(['c_n', 'c_other', 'c_l'])
   })
 })
