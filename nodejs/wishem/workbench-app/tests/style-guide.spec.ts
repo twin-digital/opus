@@ -2639,14 +2639,28 @@ test.describe('tables specimens', only('components-tables'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the four specimens show, and the empty one has no table`, async ({ page }) => {
-      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow']) {
+    test(`${theme}: the five specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow', 'Table, selectable']) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
       await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
       await expect(specimen(page, 'Table').getByRole('row')).toHaveCount(4)
       await expect(specimen(page, 'Table, empty').getByRole('table')).toHaveCount(0)
       await expect(specimen(page, 'Table, empty').getByText('No problems.')).toBeVisible()
+    })
+
+    test(`${theme}: Down moves the focus between the rows of the selectable table`, async ({ page }) => {
+      const grid = specimen(page, 'Table, selectable').getByRole('grid', { name: 'Sample table, selectable' })
+      const rows = grid.locator('tbody tr')
+      await expect(grid).toHaveAttribute('aria-readonly', 'true')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'false')
+      await rows.nth(0).focus()
+      await expect(rows.nth(0)).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(rows.nth(1)).toBeFocused()
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
     })
 
     test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {

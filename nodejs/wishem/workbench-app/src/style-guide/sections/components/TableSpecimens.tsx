@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Badge, Table, type TableColumn, type TableRow } from '@thrashplay/wishem-ui'
 import { Specimen } from '../../Specimen.js'
 
@@ -51,8 +52,21 @@ const longRows: TableRow[] = [
 
 const empty = <p className='text-ui text-fg-muted'>No problems.</p>
 
+const SelectableTable = () => {
+  const [selected, setSelected] = useState('a')
+  return (
+    <Table
+      label='Sample table, selectable'
+      columns={columns}
+      rows={rows}
+      empty={empty}
+      selection={{ selected, onActivate: setSelected }}
+    />
+  )
+}
+
 /**
- * The table in four cases: with rows, with no row, with a long text, and in a box of 320 pixels.
+ * The table in five cases: with rows, with no row, with a long text, in a box of 320 pixels, and with selectable rows.
  */
 export const TableSpecimens = () => (
   <div className='grid gap-4'>
@@ -74,6 +88,11 @@ export const TableSpecimens = () => (
     <Specimen label='Table, narrow'>
       <div className='w-[320px] bg-surface p-4' data-testid='table-narrow'>
         <Table label='Sample table, narrow' columns={columns} rows={rows} empty={empty} />
+      </div>
+    </Specimen>
+    <Specimen label='Table, selectable'>
+      <div className='bg-surface p-4' data-testid='table-selectable'>
+        <SelectableTable />
       </div>
     </Specimen>
   </div>
