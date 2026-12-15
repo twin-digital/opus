@@ -425,7 +425,7 @@ test('the command ends with code 2 and one line on stderr for a fault or a bad a
   assert.equal(readLog(dir), 'a,b,c\n')
 })
 
-const RECENT = `${NEW_HEADER}\n2026-12-12T04:30Z,30.0,2,30,20,20,20,20,0,on,even,none,\n`
+const RECENT = `${NEW_HEADER}\n2026-12-12T03:00Z,30.0,2,30,20,20,20,20,0,on,even,none,\n2026-12-12T04:30Z,30.0,2,30,20,20,20,20,0,on,even,none,\n`
 
 test('paceCheck: a live run within 60 minutes of the last row changes no cap and names the last run', async () => {
   const dir = stateFolder({ text: RECENT })
