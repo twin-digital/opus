@@ -1333,3 +1333,33 @@ test('the hook gives the line Change of the brief to the dispatch check', () => 
   const result = checked(dir, { ...named, prompt: `${named.prompt}Change: ${plan}\n` }, input, env)
   assert.equal(result.decision, 'allow', result.reason)
 })
+
+test('it refuses the role break-test while breakTest.enabled is not true, and permits it when it is true', () => {
+  const BT = { model: 'sonnet', prompt: 'Role: break-test\nBreak-test the package.' }
+  for (const limits of [undefined, { breakTest: {} }, { breakTest: { enabled: false } }]) {
+    const dir = state()
+    if (limits !== undefined) writeFileSync(join(dir, 'control/limits.json'), JSON.stringify(limits))
+    const refused = hook(dir, BT)
+    assert.equal(refused.decision, 'deny')
+    assert.match(
+      refused.reason,
+      /^flow-hook: dispatch refused: .*break-test.*`breakTest\.enabled` of control\/limits\.json/,
+    )
+  }
+  const dir = state()
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ breakTest: { enabled: true } }))
+  assert.equal(hook(dir, BT).decision, 'allow')
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ breakTest: { enabled: 'yes' } }))
+  assert.equal(hook(dir, BT).decision, 'deny')
+  writeFileSync(join(dir, 'control/limits.json'), 'not json')
+  const unreadable = hook(dir, {
+    ...BT,
+    prompt:
+      'Role: break-test\nIssue: #1\nCheck: --implementers 0 --total 1 --row "#1 break-test 1"\nBreak-test the package.',
+  })
+  assert.equal(unreadable.decision, 'deny')
+  assert.match(unreadable.reason, /the role break-test is off/)
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ breakTest: { enabled: true } }))
+  assert.equal(hook(dir, BT).decision, 'allow')
+  assert.equal(hook(state(), { model: 'sonnet', prompt: 'Role: diagnosis\nFind it.' }).decision, 'allow')
+})
