@@ -1,20 +1,35 @@
 // @vitest-environment node
 /// <reference types="node" />
 import { createHash } from 'node:crypto'
-import { storeInputs, type Id, type ImageItem } from '@thrashplay/wishem-core'
+import { storeInputs, type Id, type ImageItem, type Model } from '@thrashplay/wishem-core'
 import {
   FAKE_PNG,
   FAKE_PNGS,
   startFakeImageService,
   type FakeImageService,
 } from '@thrashplay/wishem-fake-image-service'
-import { SEND_INPUT, stage, taskOptions, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import {
+  SEND_INPUT,
+  stage,
+  taskOptions,
+  type EntityInfo,
+  type LoadedScript,
+  type PropValue,
+} from '@thrashplay/wishem-scripts'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
+import { runTask } from '@thrashplay/wishem-update'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { generatePrice } from '../stages/generate-price.js'
 import { builtInDefinitions } from './definitions.js'
-import { GENERATE_FIELDS, GENERATE_TYPE } from './ids.js'
+import {
+  GENERATE_FIELDS,
+  GENERATE_TYPE,
+  PIPELINE_FIELDS,
+  PIPELINE_TYPE,
+  SERVICES_FIELDS,
+  SERVICES_TYPE,
+} from './ids.js'
 import { readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 import {
@@ -132,6 +147,10 @@ interface Options {
   signal?: AbortSignal
   progress?: (message: string) => void
   fetch?: typeof fetch
+  /**
+   * The entities of the workbench model that `entitiesWith` gives.
+   */
+  entities?: readonly EntityInfo[]
 }
 
 /**
@@ -159,6 +178,10 @@ const run = async (service: FakeImageService, settings: Props = {}, options: Opt
       },
       fetch: (input: string, init?: RequestInit) => send(input, { ...init, signal }),
       ref: () => undefined,
+      entitiesWith: (type: string) =>
+        (options.entities ?? []).filter(({ components }) =>
+          components.some(({ componentType }) => componentType === type),
+        ),
     },
   )
   const items = (name: string) => (result[name] ?? []) as readonly ImageItem[]
@@ -813,6 +836,7 @@ const executing = (
       progress: () => undefined,
       fetch: (input: string, init?: RequestInit) => fetch(input, { ...init, signal }),
       ref: () => undefined,
+      entitiesWith: () => [],
     })
 }
 
@@ -943,5 +967,234 @@ describe('Generate more adds one batch', () => {
     expect(filtered.output.map(({ image }) => image)).toEqual([1, 5, 9].map((seed) => hashOf(colored(seed))))
     expect(taken).toEqual([4, 4, 4])
     expect(service.requests()).toHaveLength(12)
+  })
+})
+
+const entityOf = (id: string, type: string, props: Props, enabled = true, componentEnabled = true): EntityInfo => ({
+  id: `e_${id}`,
+  enabled,
+  components: [{ id: `c_${id}`, entity: `e_${id}`, componentType: type, enabled: componentEnabled, props }],
+})
+
+const servicesOf = (image: string | undefined, id = 's1', enabled = true, componentEnabled = true) =>
+  entityOf(id, SERVICES_TYPE, { image }, enabled, componentEnabled)
+
+const pipelineOf = (id: string, stages: readonly string[], target?: string) =>
+  entityOf(id, PIPELINE_TYPE, { stages, target })
+
+/**
+ * A `fetch` that keeps the URL and the headers of each call.
+ */
+const recording = () => {
+  const calls: { url: string; method: string; headers: Record<string, string> }[] = []
+  const send = (input: string, init?: RequestInit) => {
+    calls.push({ url: input, method: init?.method ?? 'GET', headers: { ...(init?.headers as Record<string, string>) } })
+    return fetch(input, init)
+  }
+  return { calls, send: send as typeof fetch }
+}
+
+describe('the service bases of a project', () => {
+  it('has the type Services with the field image and a script with no handler', () => {
+    const script = scriptNamed('Services')
+    const definition = builtInDefinitions.find(({ id }) => id === SERVICES_TYPE)
+
+    expect(script.componentType).toBe(SERVICES_TYPE)
+    expect(script.handlers).toEqual({})
+    expect(script.stage).toBeUndefined()
+    expect(script.props).toEqual({ image: SERVICES_FIELDS.image })
+    expect(definition?.label).toBe('Services')
+    expect(definition?.fields).toEqual([{ id: SERVICES_FIELDS.image, label: 'image', type: 'string' }])
+  })
+
+  it('is no stage type', async () => {
+    const types = stageTypesOf(await readStageFiles(), builtInDefinitions, true)
+
+    expect(types.find(({ label }) => label === 'Services')?.offered).not.toBe(true)
+  })
+
+  it('sends the requests to image of the Services component when the stage has no service', async () => {
+    const service = await startService()
+
+    await run(service, { service: undefined }, { entities: [servicesOf(`${service.url}/v2`)] })
+
+    expect(pathsOf(service)).toEqual(['/v2/create-image-pixen'])
+  })
+
+  it('lets a setting win over a Services component', async () => {
+    const service = await startService()
+    const other = await startService()
+
+    await run(service, {}, { entities: [servicesOf(`${other.url}/v2`)] })
+
+    expect(pathsOf(service)).toEqual(['/v2/create-image-pixen'])
+    expect(other.requests()).toEqual([])
+  })
+
+  it('takes the first enabled Services component in the order of the entities', async () => {
+    const first = await startService()
+    const second = await startService()
+    const third = await startService()
+    const entities = [
+      servicesOf(`${first.url}/v2`, 's1', false),
+      servicesOf(`${first.url}/v2`, 's2', true, false),
+      servicesOf(`${second.url}/v2`, 's3'),
+      servicesOf(`${third.url}/v2`, 's4'),
+    ]
+
+    await run(first, { service: undefined }, { entities })
+
+    expect(first.requests()).toEqual([])
+    expect(pathsOf(second)).toEqual(['/v2/create-image-pixen'])
+    expect(third.requests()).toEqual([])
+  })
+
+  it('uses the PixelLab API with no setting and no Services image', async () => {
+    const service = await startService()
+    const sent: string[] = []
+    const refuse = ((input: string) => {
+      sent.push(input)
+      return Promise.reject(new Error('stop'))
+    }) as unknown as typeof fetch
+
+    await expect(
+      run(service, { service: undefined }, { entities: [servicesOf(undefined)], fetch: refuse }),
+    ).rejects.toThrow('stop')
+
+    expect(sent).toEqual(['https://api.pixellab.ai/v2/create-image-pixen'])
+  })
+})
+
+describe('the target of the request', () => {
+  const TARGET = 'c_hero'
+
+  it('sends the target of the pipeline whose stages hold the stage with each request that starts a job', async () => {
+    const service = await startService()
+    const { calls, send } = recording()
+    const entities = [pipelineOf('p0', ['c_other'], 'c_wrong'), pipelineOf('p1', ['c_2', 'c_1'], TARGET)]
+
+    await run(service, { count: 2 }, { entities, fetch: send })
+
+    expect(calls.map(({ method, headers }) => [method, headers['x-wishem-target']])).toEqual([
+      ['POST', TARGET],
+      ['POST', TARGET],
+    ])
+  })
+
+  it('sends no header for a stage in no pipeline', async () => {
+    const service = await startService()
+    const { calls, send } = recording()
+
+    await run(service, {}, { entities: [pipelineOf('p0', ['c_other'], TARGET)], fetch: send })
+
+    expect(calls).toHaveLength(1)
+    expect(Object.keys(calls[0].headers)).not.toContain('x-wishem-target')
+  })
+
+  it('sends no header for a pipeline with no target', async () => {
+    const service = await startService()
+    const { calls, send } = recording()
+
+    await run(service, {}, { entities: [pipelineOf('p0', ['c_1'])], fetch: send })
+
+    expect(Object.keys(calls[0].headers)).not.toContain('x-wishem-target')
+  })
+
+  it('sends the header with the request that starts a background job only', async () => {
+    const service = await startService({ job: 1 })
+    fastWaits()
+    const { calls, send } = recording()
+
+    await run(service, {}, { entities: [pipelineOf('p0', ['c_1'], TARGET)], fetch: send })
+
+    const posts = calls.filter(({ method }) => method === 'POST')
+    expect(posts.map(({ headers }) => headers['x-wishem-target'])).toEqual([TARGET])
+    expect(calls.filter(({ method }) => method === 'GET').length).toBeGreaterThan(0)
+    expect(calls.filter(({ method }) => method === 'GET').every(({ headers }) => !('x-wishem-target' in headers))).toBe(
+      true,
+    )
+  })
+})
+
+describe('Generate in a task of the real loaded set', () => {
+  const STAGE = 'c_11111111-1111-4111-8111-111111111111'
+  const PIPE = 'c_22222222-2222-4222-8222-222222222222'
+  const SVC = 'c_33333333-3333-4333-8333-333333333333'
+  const TARGET = 'c_44444444-4444-4444-8444-444444444444'
+  const field = (type: Id, name: string) =>
+    builtInDefinitions.find(({ id }) => id === type)?.fields.find(({ label }) => label === name)?.id as string
+
+  it('reads image of Services and stages and target of Pipeline', async () => {
+    const service = await startService()
+    const { calls, send } = recording()
+    const store = storage()
+    const model: Model = {
+      assets: [],
+      definitions: [...builtInDefinitions],
+      entities: [
+        {
+          id: 'e_11111111-1111-4111-8111-111111111111',
+          enabled: true,
+          components: [
+            {
+              id: SVC,
+              type: SERVICES_TYPE,
+              enabled: true,
+              fields: { [SERVICES_FIELDS.image]: `${service.url}/v2` },
+            },
+            {
+              id: PIPE,
+              type: PIPELINE_TYPE,
+              enabled: true,
+              fields: { [PIPELINE_FIELDS.stages]: [STAGE], [PIPELINE_FIELDS.target]: TARGET },
+            },
+            {
+              id: STAGE,
+              type: GENERATE_TYPE,
+              enabled: true,
+              fields: { [field(GENERATE_TYPE, 'prompt')]: 'a red ship' },
+            },
+          ],
+        },
+      ],
+    }
+    const script = scriptNamed('Generate')
+    const outcome = await runTask(
+      script,
+      {
+        component: STAGE,
+        mark: {
+          entity: 'e_11111111-1111-4111-8111-111111111111',
+          script: 'Generate',
+          event: { type: 'run', values: {} },
+          props: { name: 'Generate', prompt: 'a red ship' },
+          version: 1,
+          digest: 'd1',
+          timeLimit: 900,
+          seq: 1,
+          path: [STAGE],
+          pending: [],
+          cycle: null,
+          status: 'working',
+          error: null,
+          progress: null,
+          made: null,
+          outOfDate: false,
+        },
+        state: { store: model, product: { assets: [], definitions: [], entities: [] } },
+      },
+      {
+        bytes: store.bytes,
+        fetch: send as never,
+        signal: new AbortController().signal,
+        progress: () => undefined,
+        secrets: { pixellab: KEY },
+      },
+      { propMapOf: (type) => scripts.find(({ componentType }) => componentType === type)?.props },
+    )
+
+    expect(outcome).not.toHaveProperty('error')
+    expect(pathsOf(service)).toEqual(['/v2/create-image-pixen'])
+    expect(calls.map(({ headers }) => headers['x-wishem-target'])).toEqual([TARGET])
   })
 })

@@ -1,4 +1,4 @@
-import type { Component, ComponentTypeDefinition, Id, Model, ReferenceScope } from '@thrashplay/wishem-core'
+import type { Component, ComponentTypeDefinition, Id, Model, PropMap, ReferenceScope } from '@thrashplay/wishem-core'
 import type { JoinedState } from '@thrashplay/wishem-hub'
 import {
   createLookups,
@@ -82,6 +82,11 @@ export interface RunTaskOptions {
    * Runs the code of a script. Default: `(script, body) => body()`.
    */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
+  /**
+   * Gives the prop map of the script of a component type, or no value for a type with no script. Default: the prop map
+   * of the script of the task only.
+   */
+  propMapOf?: (componentType: Id) => PropMap | undefined
 }
 
 const NOT_JSON = 'The task gives a value that is not JSON data.'
@@ -246,7 +251,8 @@ export const runTask = async (
     ...(owner === undefined ? [] : [{ store: owner[0], model }]),
     ...targets.flatMap((id) => (isModel(state[id]) ? [{ store: id, model: state[id] }] : [])),
   ]
-  const propMapOf = (componentType: Id) => (componentType === script.componentType ? script.props : undefined)
+  const propMapOf =
+    options.propMapOf ?? ((componentType: Id) => (componentType === script.componentType ? script.props : undefined))
   const lookups = createLookups(model, propMapOf)
 
   const current: Component | undefined = model.entities
