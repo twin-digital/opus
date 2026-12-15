@@ -19,6 +19,30 @@ A task result with `error` SHALL apply no write and SHALL make the entry `failed
 - **WHEN** a task with `{ timeLimit: 1 }` does not end in 1 second
 - **THEN** the signal is aborted, and the entry is `failed` with `The task did not end in 1 seconds.`
 
+### Requirement: A stop, an interrupt, and a rewind that ends the run drop the pending marks
+
+`tasks/interrupt`, and a `tasks/stop` of an input subsystem other than the task runner, SHALL make the `pending` list of the entry empty. The `tasks/stop` that the task runner sends at the end of the time limit of a task with `partial` SHALL keep `pending`: the first pending mark starts one time when the run ends with a result or with the error of the time limit. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
+
+#### Scenario: A stop with a pending mark
+
+- **WHEN** the task of `D` works with one pending mark, and a person sends `tasks/stop` for `D`
+- **THEN** the entry of `D` is `failed` with `The task was stopped.`, `pending` is empty, and the runner starts no task for `D`
+
+#### Scenario: The time limit of a partial task with a pending mark
+
+- **WHEN** the task of `D` with `{ timeLimit: 1, partial: true }` works with one pending mark, and it reaches its time limit
+- **THEN** `pending` keeps the mark, and when the run ends with a result or with `The task did not end in 1 seconds.`, the pending mark starts one time
+
+#### Scenario: A rewind to the input of the pending mark
+
+- **WHEN** the task of `D` (run 1, mark at input 50) works, the input 55 gives it a pending mark, run 1 ends and the pending mark starts as run 2, and a rewind goes to input 55
+- **THEN** the restored entry of `D` is `working` with the `seq` of run 1 and holds the pending mark, the runner (which runs run 2) sends `tasks/interrupt` for `D`, the entry of `D` is `interrupted`, `pending` is dropped, and no task starts
+
+#### Scenario: A rewind that keeps the running task
+
+- **WHEN** the task of `D` (mark at input 50) works, a pending mark came at input 55, and a rewind goes to an input after 55
+- **THEN** the run of input 50 continues, `pending` keeps the mark, and the pending mark starts one time after the result of that run
+
 ## ADDED Requirements
 
 ### Requirement: A task with the option partial can give a result after a stop
