@@ -9,5 +9,6 @@ Plan check against main: fits (readPipeline of 2332 exists; no `ensure` in host-
 | T3 | done (review, fix, re-review) | d74472d77..a552103ca, 9db691102 |
 | T4 | done (review, 2 fix rounds, re-review) | a8a4a9cb2, b0beb93d0, 4842d82dc |
 | T5 | done (review, fix, re-review) | see git log (T5 commit, T5-I1 fix) |
+| T6 | committed 65e843c2e, review has 6 Important open (stop, escalated) | 65e843c2e |
 
-Next: Task 6. Open: workbench-app not fully run (start.test needs product-build dist); Plan.ensure and copyToProduct optional until Task 5; T3-M2.
+Next: Task 6 review findings (ruling on T6-I2), then Task 7. Open: workbench-app not fully run (start.test needs product-build dist); Plan.ensure and copyToProduct optional until Task 5; T3-M2.
