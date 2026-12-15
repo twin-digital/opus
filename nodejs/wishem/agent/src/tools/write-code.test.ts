@@ -246,11 +246,11 @@ describe('writeScript', () => {
   it(
     'ends at the limit of the check with its text, and sends no input',
     async () => {
-      const checker = createCodeChecker({ timeoutMs: 5000 })
+      const checker = createCodeChecker({ timeoutMs: 2000 })
       checkers.push(checker)
       const r = await rig({ checker })
       const result = await writeScript(r.context, { target: 'product', name: 'Color', code: UNION })
-      expect(errorText(result)).toMatch(/^The check did not end in 5 seconds, so it was stopped\./)
+      expect(errorText(result)).toMatch(/^The check did not end in 2 seconds, so it was stopped\./)
       expect(r.hub.record()).toEqual([])
     },
     LIMIT_TEST_TIMEOUT,

@@ -351,9 +351,9 @@ describe('the limits of a check', () => {
   }
 
   it('ends types that do not end at the time limit', async () => {
-    const probe = start({ timeoutMs: 5000 })
+    const probe = start({ timeoutMs: 2000 })
     const next = start({ timeoutMs: 60_000 })
-    await expectLimit(probe, UNION, 'time', 'The check did not end in 5 seconds, so it was stopped.', next)
+    await expectLimit(probe, UNION, 'time', 'The check did not end in 2 seconds, so it was stopped.', next)
   }, 30_000)
 
   it('has a time limit of 10 s by default', async () => {
@@ -411,7 +411,7 @@ describe('the limits of a check', () => {
   }, 90_000)
 
   it('ends the check in the process with no timer of the parent, and the process ends at disconnect', async () => {
-    const child = fork(PROCESS_FILE, processArguments(512, 5000), processForkOptions())
+    const child = fork(PROCESS_FILE, processArguments(512, 2000), processForkOptions())
     if (child.pid !== undefined) {
       pids.add(child.pid)
     }
