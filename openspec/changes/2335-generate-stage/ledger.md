@@ -35,3 +35,6 @@ Task 4: NOT complete. STOP at T4-I1 (ReferenceArg of the design Interfaces canno
 - Ruling: T4-I1 — `{ name, keep }` is a third kind of ReferenceArg (reports/2335/2335-3-rulings.txt) — cost if wrong: revert e89af3da9.
 Task 4: complete (commits aa99aa45b..e89af3da9, T4-I1 re-reviewed).
 Task 5: started (base HEAD after this commit)
+Task 5: implemented a9af31f47, review .superpowers/T5-review.txt. Boxes 5.1 and 5.2 are ticked. The implementer's workbench-app test run ended with 124; the reviewer ran it in 6 shards, all passed.
+Task 5: NOT complete. STOP at T5-C1. image-pipeline test: 2 failed (T5-C1, T5-I1), 505 passed.
+- Next: rule on T5-C1 and T5-I2 to T5-I4, one fixer for T5-C1, T5-I1 and the rulings, re-review, then tick 5.3 and 5.4, then Tasks 6 and 7.

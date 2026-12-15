@@ -23,3 +23,12 @@ T4-M1 | M | Asset view does not show the file of the asset | deferred | follow-u
 T4-M2 | M | approval card price lacks two decimals | deferred | follow-up logged
 T4-M3 | M | no test of the component filter of projectCost | deferred | follow-up logged
 T4-M4 | M | keep drops a duplicate or unnamed item | deferred | follow-up logged
+T5-C1 | C | price helper leaks into File and Asset stage types | escalated | Critical, stop, the lead decides the fix and its task
+T5-I1 | I | stage-types test fails on the new secrets key | escalated | open at the stop, a test expectation
+T5-I2 | I | disabled Generate with Write a prompt not built | escalated | specs disagree on the owner of the button
+T5-I3 | I | no service setting row when a view exists | escalated | specs disagree, blocks step 6.4
+T5-I4 | I | raw reference row writes without setReferences | escalated | asset-view spec needs an exception, the lead rules
+T5-M1 | M | spawnSync limit equals the test timeout | deferred | follow-up logged
+T5-M2 | M | no five runs reported for copy-rules test | deferred | follow-up logged
+T5-M3 | M | rename of a reference loses keyboard focus | deferred | follow-up logged
+T5-M4 | M | refine fails for a stage name with comma | deferred | follow-up logged
