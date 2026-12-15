@@ -4,7 +4,7 @@
 
 ### Requirement: The entity diagram of the image trial run folder
 
-The architecture document SHALL hold an entity diagram of the image trial run folder, in `nodejs/wishem/docs/architecture/entities-trial-run-light.svg` and `entities-trial-run-dark.svg`. It SHALL show `Run` with the key `trial` and `run`, `GatewayCall` with the keys `Run` and its line number, `Submit` with the keys `Run` and its number `n`, and `Evaluation` with the key `Run`, with the relationship "Records" from `Run` ("exactly one") to `GatewayCall` ("zero or more"), the relationship "Has" from `Run` ("exactly one") to `Submit` ("zero or more"), and the relationship "Checks again" from `Evaluation` ("zero or one") to `Submit` ("exactly one").
+The architecture document SHALL hold an entity diagram of the image trial run folder, in `nodejs/wishem/docs/architecture/entities-trial-run-light.svg` and `entities-trial-run-dark.svg`. It SHALL show `Run` with the key `trial` and `run`, `GatewayCall` and `ModelCall`, each with the keys `Run` and its line number, `Submit` with the keys `Run` and its number `n`, and `Evaluation` with the key `Run`, with the relationship "Records" from `Run` ("exactly one") to `GatewayCall` and to `ModelCall` (each "zero or more"), the relationship "Has" from `Run` ("exactly one") to `Submit` ("zero or more"), and the relationship "Checks again" from `Evaluation` ("zero or one") to `Submit` ("exactly one").
 
 #### Scenario: A change adds an entity to the run folder
 

@@ -36,12 +36,12 @@ The configuration file SHALL be JSON with `trial`, `run` (a number), `pin` (the 
 
 ### Requirement: The secret store of the run
 
-`private/secrets.json` (mode 0600) SHALL be a secret store of Wishem (`wishem/host-nodejs/secret-store`) with `pixellab` and `anthropic`, each a new random gateway token of 32 hexadecimal characters, and `judge-criteria`, the marker `{{criteria}}`. `init` SHALL write the criteria text, with each line break and each run of white space replaced by one space, to `private/criteria.txt` (mode 0600). The workbench of the run SHALL start with `WISHEM_SECRETS_FILE` set to this file. The store SHALL hold no real key and no criteria.
+`private/secrets.json` (mode 0600) SHALL be a secret store of Wishem (`wishem/host-nodejs/secret-store`) with `pixellab`, a new random gateway token of 32 hexadecimal characters, and no other secret. `init` SHALL write the criteria text, with each line break and each run of white space replaced by one space, to `private/criteria.txt` (mode 0600). The workbench of the run SHALL start with `WISHEM_SECRETS_FILE` set to the store, `WISHEM_JUDGE_CRITERIA` set to `private/criteria.txt`, `WISHEM_MODEL_LOG` set to `private/model.jsonl`, `WISHEM_MODEL_COMMAND` set to the path of `wishem-image-trial-model`, and `WISHEM_IMAGE_TRIAL_RUN` set to the run folder. `init` SHALL print none of these values. The store SHALL hold no real key and no criteria.
 
 #### Scenario: Line breaks
 
 - **WHEN** the criteria file holds three lines
-- **THEN** `private/criteria.txt` is one line with single spaces, and a read of `judge-criteria` of the store by name gives `{{criteria}}`
+- **THEN** `private/criteria.txt` is one line with single spaces, and the store has only the name `pixellab`
 
 #### Scenario: No criteria in the store
 
@@ -50,7 +50,7 @@ The configuration file SHALL be JSON with `trial`, `run` (a number), `pin` (the 
 
 ### Requirement: init points the copy at the gateway
 
-`init` SHALL add one entity with one component of the type `Services` to the workbench model of the copy, with `image` `http://127.0.0.1:<gatewayPort>/v2` and `model` `http://127.0.0.1:<gatewayPort>`, and SHALL change no other file of the copy. A copy that has a `Services` component SHALL give `init: the project has a Services component` and exit code 1.
+`init` SHALL add one entity with one component of the type `Services` to the workbench model of the copy, with `image` `http://127.0.0.1:<gatewayPort>/v2`, and SHALL change no other file of the copy. A copy that has a `Services` component SHALL give `init: the project has a Services component` and exit code 1.
 
 #### Scenario: A new stage of the designer
 

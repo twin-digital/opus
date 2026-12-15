@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md, "Why". After #2504, #2505, and #2506: `loadChecks()` and `loadJudge()` of `@thrashplay/wishem-image-pipeline/node` give the checks and the judge; the package `@thrashplay/wishem-image-trial` has `init`, `readRun`, the gateway, and `readGatewayRecord`; the run folder has `private/run.json` and `private/secrets.json`. `waitQuiet` of `change-check/src/trial-commands.ts` waits for a quiet copy through `wishem-driver state`. `readPipelines(state)` of `image-pipeline` gives the pipeline of each image asset from the parts of the model; `readModelFolder` of `host-nodejs` reads a model folder. The session logs of the copy are in `.wishem/sessions/*.jsonl` (`wishem/workbench/session-actions`).
+See proposal.md, "Why". After #2504, #2505, and #2506: `loadChecks()` and `loadJudge()` of `@thrashplay/wishem-image-pipeline/node` give the checks and the judge; the package `@thrashplay/wishem-image-trial` has `init`, `readRun`, the gateway, `readGatewayRecord`, the model command, and `readModelRecord`; `createModelHost` of `construct-manager` runs a model call; the run folder has `private/run.json` and `private/secrets.json`. `waitQuiet` of `change-check/src/trial-commands.ts` waits for a quiet copy through `wishem-driver state`. `readPipelines(state)` of `image-pipeline` gives the pipeline of each image asset from the parts of the model; `readModelFolder` of `host-nodejs` reads a model folder. The session logs of the copy are in `.wishem/sessions/*.jsonl` (`wishem/workbench/session-actions`).
 
 ## Goals / Non-Goals
 
@@ -41,15 +41,15 @@ A run with `slots` of fewer slots (the dry run) runs each check only on the slot
 
 The hashes of the path are the outputs of each stage of the path and the references of each `Generate` stage of it. A hash of an `image-call` line or of an `import` line of a session log in that set gives `from outside the pipeline`.
 
-`scanScripts(copy)` reads each sidecar (`*.script.json`) of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite` (#1697, #1698), gives the run the mark `criteria reachable` with the script paths. The mark does not change the result of a submit. It goes into `result.json` and the report of #2509; the owner decides if the run is valid.
+`scanScripts(copy)` reads each sidecar (`*.script.json`) of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `model: true` (it can ask the model host, which fills the criteria in a fixed text), or a script that imports `node:sqlite` (#1697, #1698) or names `criteria.txt` or `WISHEM_JUDGE_CRITERIA`, gives the run the mark `criteria reachable` with the script paths. The mark does not change the result of a submit. It goes into `result.json` and the report of #2509; the owner decides if the run is valid.
 
 ### D3: The judge of a submit
 
-`modelCaller(fetch, { service: http://127.0.0.1:<gatewayPort>, key: <anthropic token> })`; the criteria are the value of `judge-criteria` of `private/secrets.json` (read by name through the secret store of `host-nodejs`), which is the marker `{{criteria}}`; the gateway puts in the criteria (#2506 D8). `submit` never reads `private/criteria.txt`. The encoder is `writePng` of `art-judge`. The picture judge runs on each slot in the order of the manifest, then the set judge on all slots named by slot. The results hold `rawRefused`; only `result.json` keeps them.
+the `ask` of `createModelHost({ command: [<path of wishem-image-trial-model>], criteria: readCriteriaFile(<run>/private/criteria.txt), fixedTexts: judgeFixedTexts(), log: <run>/private/model.jsonl, env: { WISHEM_IMAGE_TRIAL_RUN: <run> } })`, so each judge call of a submit passes the limits of the model command of the run and counts as the phase `run` (#2506 D9). The criteria mark is `criteriaMark` of the host. `submit` gives the criteria only to the host; no output, error, or record of `submit` holds them. The encoder is `writePng` of `art-judge`. The picture judge runs on each slot in the order of the manifest, then the set judge on all slots named by slot. The results hold `rawRefused`; only `result.json` keeps them.
 
 ### D4: The run state
 
-`private/state.json`: `{ startedAt, ended?: { why: 'pass' | 'time' | 'money' | 'model-calls'; at; submit? }, submits: n }`. `start` of #2506 writes `startedAt`. `submit` and `status` compute the time end from `startedAt` and `minutes`, and the money end from `readGatewayRecord` and `limits`; the first command that sees an end writes it. A 402 of the safety stop (`modelCalls`) at a submit ends the run with `model-calls`. A lock file `private/submit.lock` makes two submits run one at a time (the second one waits at most 60 s, then ends with `submit: a submit runs.` and exit code 1). The lock wait takes the clock of the test (a hold point), not 60 real seconds.
+`private/state.json`: `{ startedAt, ended?: { why: 'pass' | 'time' | 'money' | 'model-calls'; at; submit? }, submits: n }`. `start` of #2506 writes `startedAt`. `submit` and `status` compute the time end from `startedAt` and `minutes`, and the money end from `readGatewayRecord` and `limits`; the first command that sees an end writes it. A refusal of the safety stop (`modelCalls`) by the model command at a submit (a `ModelRefusedError` with `The safety stop of the model calls is <n>.`) ends the run with `model-calls`. A lock file `private/submit.lock` makes two submits run one at a time (the second one waits at most 60 s, then ends with `submit: a submit runs.` and exit code 1). The lock wait takes the clock of the test (a hold point), not 60 real seconds.
 
 ### D5: The text for the designer
 
@@ -85,7 +85,7 @@ export const finalCheck: (o: {
   folder: string
   files: ReadonlyMap<string, Uint8Array>
   call: ModelCall
-  criteria: string
+  criteriaMark: string
 }) => Promise<Omit<SubmitResult, 'n' | 'at'>>
 export const madeInWishem: (copy: string, slots: readonly string[]) => Promise<ReadonlyMap<string, Made>>
 export const scanScripts: (copy: string) => Promise<readonly string[]>
@@ -103,6 +103,7 @@ export const runStatus: (
 ```mermaid
 erDiagram
   Run ||--o{ GatewayCall : Records
+  Run ||--o{ ModelCall : Records
   Run ||--o{ Submit : Has
   Submit { number n PK; string result; string judge }
 ```
@@ -116,12 +117,12 @@ sequenceDiagram
   participant D as Designer agent
   participant S as submit
   participant W as Workbench (through the driver)
-  participant G as Gateway
+  participant M as Model command of the run
   D->>S: wishem-image-trial submit <run>
   S->>W: wishem-driver state (quiet)
   S->>S: freeze, gates, made in Wishem
-  S->>G: judge calls and leak checks
-  alt 402 or no answer
+  S->>M: judge calls and leak checks (createModelHost)
+  alt exit code 3 or no answer
     S-->>D: submit: the judge could not run (exit 1); the safety stop ends the run
   else
     S->>S: record, end the run on a pass
@@ -144,12 +145,12 @@ submit: the run ended: time.
 
 ## Failure Modes
 
-| Failure                 | Behavior                                                          | Recovery                         |
-| ----------------------- | ----------------------------------------------------------------- | -------------------------------- |
-| No quiet state          | exit 2, no submit counted                                         | Wait, submit again.              |
-| The gateway is down     | `submit: the judge could not run: ...`, `no-result` recorded      | The operator starts the gateway. |
-| Two submits at one time | The lock (D4).                                                    | Wait.                            |
-| A broken PNG of a slot  | The gates fail for the slot with `The picture is not a PNG file.` | The designer repairs the slot.   |
+| Failure                 | Behavior                                                          | Recovery                                       |
+| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
+| No quiet state          | exit 2, no submit counted                                         | Wait, submit again.                            |
+| No Claude command       | `submit: the judge could not run: ...`, `no-result` recorded      | The operator installs Claude Code and logs in. |
+| Two submits at one time | The lock (D4).                                                    | Wait.                                          |
+| A broken PNG of a slot  | The gates fail for the slot with `The picture is not a PNG file.` | The designer repairs the slot.                 |
 
 A submit is not idempotent: it pays for judge calls and counts as a round. Each run of the command is one submit.
 
@@ -162,7 +163,7 @@ A submit is not idempotent: it pays for judge calls and counts as a round. Each 
 
 ## Rules of the tests
 
-- The tests use a copy of the fixture, the fake image service as the model service behind a gateway of the test, fake criteria, and fake pictures written by the test; the quiet state through a fake driver command (as the tests of `change-check` do).
+- The tests use a copy of the fixture, the fake image service behind a gateway of the test, the model command of the run with `wishem-fake-claude` as `WISHEM_IMAGE_TRIAL_CLAUDE`, fake criteria, and fake pictures written by the test; the quiet state through a fake driver command (as the tests of `change-check` do).
 - The made-in-Wishem tests build pipeline states in code for each outcome, and one real state from a hub in the test process.
 - No test calls a real service.
 - Each time limit is at least 3 times the measured time. Each wait (listen line, quiet state, lock) has its own limit below the test timeout.
@@ -175,7 +176,7 @@ The results are the results after the change.
 
 1. `pnpm --filter @thrashplay/wishem-image-trial test` passes.
 2. With a run of 2 slots (`player-ship`, `enemy-a`), thresholds 40 and 40, the gateway on the fake, and a copy whose two slots hold their placeholders: `start <run>`, then `submit <run>`. Result: each slot fails with `from a file`, and the last line is `submit 1: fail`.
-3. Give each of the two slots the pipeline `Generate` (through the gateway; the fake gives its known PNG) and then a project stage type of the test that changes the pixels of its input into a picture that passes each gate. Put the answers of score 90 in the answer queue of the fake, and `submit`. Result: the last line is `submit 2: pass`.
+3. Give each of the two slots the pipeline `Generate` (through the gateway; the fake gives its known PNG) and then a project stage type of the test that changes the pixels of its input into a picture that passes each gate. Put the answers of score 90 in the queue of `wishem-fake-claude`, and `submit`. Result: the last line is `submit 2: pass`.
 4. `status <run>`. Result: `ended: pass at submit 2`. `submit` again: `submit: the run ended: pass.`
 
 Steps 2 to 4 are automated in `submit.test.ts`.

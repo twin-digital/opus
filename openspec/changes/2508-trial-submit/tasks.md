@@ -9,7 +9,7 @@ Interfaces: consumes `readPipelines`, `stageTypesOf` (`image-pipeline`), `readMo
 
 - [ ] 1.1 Write the tests of each scenario of the requirement and of each outcome of D2 (an `Asset` chain, a loop, an `image-call` hash, an `import` hash in the references of `Generate`); show the failing run
 - [ ] 1.2 Implement `madeInWishem` (D2); verify the tests pass
-- [ ] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, `art-judge`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
+- [ ] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, `art-judge`, `construct-manager`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
 
 ## Task 2: The final check
 
@@ -26,7 +26,7 @@ Interfaces: consumes `loadChecks`, `loadJudge` (`image-pipeline/node`), `writePn
 Read: design.md D4, D5, "Interfaces", "Sequence", "Examples", "Failure Modes", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-submit` requirement "submit freezes the set and runs the final check"; spec `wishem/asset-trial/image-trial-submit` requirement "The result for the designer"; spec `wishem/asset-trial/image-trial-submit` requirement "The end of a run"; spec `wishem/asset-trial/image-trial-submit` requirement "The record of a submit"
 
 Files: `nodejs/wishem/image-trial/src/submit.ts` (new), `nodejs/wishem/image-trial/src/submit.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/change-check/src/index.ts`, `nodejs/wishem/change-check/README.md`
-Interfaces: consumes `finalCheck` (Task 2), `waitQuiet` (`change-check`), `readGatewayRecord` (#2506); produces `submit`, `runStatus`, the commands `submit` and `status`
+Interfaces: consumes `finalCheck` (Task 2), `waitQuiet` (`change-check`), `readGatewayRecord`, `readModelRecord`, the model command (#2506), `createModelHost`, `readCriteriaFile` (#2505); produces `submit`, `runStatus`, the commands `submit` and `status`
 
 - [ ] 3.1 Export `waitQuiet` and `Quiet` from `change-check` and name them in its README
 - [ ] 3.2 Write the tests of each scenario of the four requirements and of test guide steps 2 to 4 (a check that the output holds no threshold, no fake criteria, and no private path); show the failing run

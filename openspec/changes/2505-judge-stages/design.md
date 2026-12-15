@@ -2,71 +2,135 @@
 
 ## Context
 
-See proposal.md, "Why". A stage task has `fetch`, `secrets`, `signal`, `bytes`, and `png` (`StageContext` of `@thrashplay/wishem-scripts`). `Generate` is the model of a paid stage: its secret makes it cost money, `stages/generate-requests.ts` turns a picture into base64 (`pictureOf`) and sends requests, and `TIME_LIMIT` is 900 s. The secret guard of the task process refuses a result, an error, or progress text that holds a secret value (`wishem/update/task-secrets`). A secret value has 8 to 4096 characters and no line break (`wishem/host-nodejs/secret-store`). #2504 adds the check stage types and the pattern of a helper file that `./node` loads (`loadChecks`).
+See proposal.md, "Why". A stage task has `fetch`, `secrets`, `signal`, `bytes`, and `png` (`StageContext` of `@thrashplay/wishem-scripts`). `bytes` is a host service: the task process asks its parent over IPC (`bytes-put`, `bytes-get` of `construct-manager/src/task-process-child.ts`), and the parent answers. The task process runs with the permission model of Node.js and cannot start a child process. `Generate` is the model of a paid stage: its secret makes it cost money, and only an action of a person starts its task (`wishem/update/tasks`). The art judge of the asset trials (`art-judge/src/runner.ts`) runs `claude -p --safe-mode` with the `Read` tool only, the images as files `a.png`, `b.png` in a new temporary folder, and the JSON output. The agent of a wish runs the same Claude command with the login of the designer. #2504 adds the check stage types and the pattern of a helper file that `./node` loads (`loadChecks`).
 
 ## Goals / Non-Goals
 
-Goals: a judge in the app for a picture and for a set; one judge code for the app and for the submit step (#2508); a leak check that does not rewrite.
+Goals: a judge in the app for a picture and for a set; one judge code for the app and for the submit step (#2508); criteria that no part of the project holds; a leak check that does not rewrite.
 
-Non-goals: a view of the judge (the notes are in `readPipeline` and in the panel of the pictures); a limit of judge calls (the gateway of #2506 has the safety stop); a judge of a different service than the Messages API.
+Non-goals: a view of the judge (the notes are in `readPipeline` and in the panel of the pictures); a limit of judge calls in Wishem (the model command of a trial run, #2506, has the safety stop); a dollar cost of a judge call (the cost is the count of tokens); an API key for a model.
 
 ## Decisions
 
-### D1: The model call (decision for the owner, Q1)
+### D1: The model service is a host service of the task context (decision of the owner, Q1 B)
 
-The judge calls the Messages API with raw HTTP through `context.fetch`, with the key of the secret `anthropic`. A task script cannot import the SDK or start `claude -p`: it has only `fetch`. This follows `Generate`: the secret makes the stage cost money, the guard keeps the key out of each record, and a test points `service` at the fake.
+The judge asks a model through the host service `model` of the task context. A sidecar that declares `model: true` gives its script `context.model.ask(request)`. A script with no such field gets no `model`.
 
-Alternative: a new host service of the task context that runs `claude -p` with the login of the owner. It needs a new platform primitive and a file for each image. Not chosen; the owner decides (Q1). The plan marks this as the recommendation.
+The task process sends `{ t: 'model-ask', task, model, system, text, images }` (each image as base64) to its parent, and the parent answers `{ t: 'model-answer', request, text?, tokens?, error? }`. The parent is the workbench process. It runs the model host (D2). The Wishem command process and the product process have no model host: an ask there gives `This host has no model service.`
 
-Body of a judge call: `model`, `max_tokens` 2000, `system` (`judgeSystemText(criteria)` or `setJudgeSystemText(criteria)`: the fixed judge text, then `Criteria:` and the criteria), and one `user` message with the image blocks (`{"type":"image","source":{"type":"base64","media_type":"image/png","data":...}}`), each set picture after a text block with its name, and a last text block with the answer form. The answer is the first `text` block, parsed as JSON. No `temperature`, no `thinking` field: the defaults of the model. The implementer checks the body against the live Messages API docs before the first real call (the dry run of #2510 is the first real call).
+Each run of the Claude command uses the login of the owner on the machine of the workbench. No secret, no API key, and no HTTP call of the task is part of a model call.
 
-With no `service`, the judge uses `model` of the first enabled `Services` component (the type of #2506), else `https://api.anthropic.com`. In a trial run this is the gateway.
+Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision of the owner, Q2 A). Each is the value of `--model`.
 
-The three system texts (`judgeSystemText`, `setJudgeSystemText`, `checkSystemText`, each `(criteria: string) => string`) and `CRITERIA_MARKER` (`{{criteria}}`) are exports of `image-pipeline/node`. In a trial run the secret `judge-criteria` holds the marker, and the gateway of #2506 (D8) puts the criteria in place of the marker when the system text is a fixed text in the marker form. The bin of `image-trial` passes the three texts in the marker form to `startGateway` as `fixedTexts`. The behaviour of the judge does not change: outside a trial it reads the criteria from `judge-criteria`.
+### D2: The model host
 
-Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision for the owner, Q2).
+`createModelHost(o)` of `@thrashplay/wishem-construct-manager` gives `ask(request, signal?)`. For each ask it makes a new temporary folder, writes the images as `a.png`, `b.png`, ... in their order (at most 26), and runs:
 
-### D2: The scale of a picture
+```
+<command> -p <text + the line of the files> --model <model> --system-prompt <system> --output-format json
+  --no-session-persistence --tools Read --allowedTools Read --permission-mode dontAsk
+  --strict-mcp-config --disable-slash-commands --safe-mode
+```
 
-`scaleUp(picture)`: the factor is the largest whole number from 1 to 16 with `factor * max(w, h) <= 512`. A picture larger than 512 keeps the factor 1. The base64 form is that of `pictureOf`, of the PNG bytes of `encode`.
+in that folder, in its own process group, with the environment of the workbench process. The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The answer text is `result` of the JSON output. The tokens are `usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens`. The host removes the folder after each ask, also after a failure or a stop. A stop of the task kills the process group. The implementer checks each flag against `claude --help` of the installed version before the first real call (the dry run of #2510 is the first real call), and keeps the flags of `art-judge/src/runner.ts` where they agree.
+
+`command` is `claude`. The environment variable `WISHEM_MODEL_COMMAND` replaces it with one program path. In a trial run it is the model command of #2506, which holds the limits of the run and then runs `claude`.
+
+### D3: The host holds the criteria (C1)
+
+The criteria are a file of the host, not a secret and not a part of the project. At its start, the workbench process reads the file that `WISHEM_JUDGE_CRITERIA` names (an absolute path) and replaces each line break and each run of white space with one space. `createModelHost` gets the text as `criteria` and the fixed texts as `fixedTexts`. The workbench passes the three fixed texts of `image-pipeline/node` in the marker form.
+
+For each ask:
+
+- `system` is byte-equal to a fixed text: the host puts the criteria in place of the marker `{{criteria}}`;
+- the marker is in any other place of `system` or `text`: the ask fails with `The criteria marker is not in a fixed text.`, no command runs, and the host appends a line with `refused` `criteria-refused` to the model log;
+- `system` is a fixed text and the host has no criteria: the ask fails with `The model service has no criteria.`;
+- no marker: the host runs the command with the request unchanged.
+
+The model log is the file that `WISHEM_MODEL_LOG` names. With no value, the host writes no log. A line holds the time, the model, the status, the tokens, and the reason of a refusal, and no text of the request or the answer.
+
+A wished stage with `model: true` that sends a fixed text gets an answer of the fixed judge task, not the criteria. #2508 marks such a script (`criteria reachable`).
+
+### D4: The money gate (decision of the owner, Q3 A)
+
+A script whose sidecar declares `model: true` is a script with a secret for each rule of `wishem/update/tasks`: only an action of a person starts its task, the stage shows `costs money`, and `runStage` of the agent asks the designer. A `Set judge` does not run again by itself when a slot changes. It is out of date and waits for a press. The submit step always runs it (#2508).
+
+### D5: The call of a judge
+
+The stage sends `system` as `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and the leak check as `checkSystemText(CRITERIA_MARKER)`. The fixed texts describe the task ("score how well the picture meets the criteria; talk about the picture only, as an art director; do not quote the criteria"), end with `Criteria:` and the marker, and hold no criteria. `text` is the answer form, and for a set the name of each file (`a.png: player-ship`). The answer is the text of the host, parsed as JSON.
+
+The three system texts and `CRITERIA_MARKER` (`{{criteria}}`) are exports of `image-pipeline/node`.
+
+### D6: The scale of a picture
+
+`scaleUp(picture)`: the factor is the largest whole number from 1 to 16 with `factor * max(w, h) <= 512`. A picture larger than 512 keeps the factor 1. The image of the ask is the PNG bytes of `encode` of the scaled picture.
 
 `judgePictures` and `judgeSet` take `encode: (p: Rgba) => Uint8Array` in their options. The stage passes `context.png.encode`; `finalCheck` (#2508) and `calibrate` (#2509) pass `writePng` of `art-judge` (`art-judge/src/png.ts`).
 
-### D3: The samples and the notes
+### D7: The samples and the notes
 
 `samples` calls run one after the other (the stage has one task; this keeps the rate low). An answer is valid when `score` is a number from 0 to 100 and `notes` is a list of strings. Each invalid answer gets one more try. The mean has one decimal (`Math.round(x * 10) / 10`), the spread too. The notes are the notes of the nearest valid sample, with no cut. A bundle with more notes than the limit (3 or 5) is refused by the fixed rules, and a new sample follows.
 
-### D4: The leak check
+### D8: The leak check
 
-`checkBundle(notes, limit, criteria, call)`: first the fixed rules (count, 200 characters, the feature list of the spec, as whole words with `\b`, case-insensitive). Then one `checkModel` call with the system text `answer form: leak`, the criteria, and the notes. A refused bundle starts one new sample (D3); its score does not change the mean. After 3 refused bundles: no notes. The raw bundles that were refused go to the result of `loadJudge()` only, not into a stage output, so the designer never sees them.
+`checkBundle(notes, limit, o)`: first the fixed rules (count, 200 characters, the feature list of the spec, as whole words with `\b`, case-insensitive). Then one `checkModel` ask with the system text `checkSystemText(CRITERIA_MARKER)` (it holds `answer form: leak`) and the notes as `text`. A refused bundle starts one new sample (D7); its score does not change the mean. After 3 refused bundles: no notes. The raw bundles that were refused go to the result of `loadJudge()` only, not into a stage output, so the designer never sees them.
 
-The judge texts and the check text are fixed text in `stages/judge-core.ts` (D1). They describe the task ("score how well the picture meets the criteria; talk about the picture only, as an art director; do not quote the criteria") and hold no criteria.
+### D9: The two stage types
 
-### D5: The two stage types
+`Judge`: `each: true`, `action: "Judge"`, `model: true`, no `secrets`. Settings `samples`, `model`, `checkModel`. Output: each input picture by its hash with the notes of the spec.
 
-`Judge`: `each: true`, `action: "Judge"`, `secrets: ["anthropic", "judge-criteria"]`. Settings `samples`, `model`, `checkModel`, `service`. Output: each input picture by its hash with the notes of the spec.
-
-`Set judge`: `references: ["set"]`, same secrets and settings. Output: one new PNG, the contact sheet (`contactSheet(named)` with `png.encode`), with the notes. The sheet lets the designer see what the judge saw.
+`Set judge`: `references: ["set"]`, same field and settings. Output: one new PNG, the contact sheet (`contactSheet(named)` with `png.encode`), with the notes. The sheet lets the designer see what the judge saw.
 
 A picture that is not a PNG file: `Judge` drops it with `The picture is not a PNG file.`; `Set judge` fails the run with `The picture <name> is not a PNG file.`
 
 Progress: `Sample <i> of <n>, picture <j> of <m>`.
 
-`Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model call has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge calls, plus 5 leak calls = 15 calls x 120 s = 1800 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 calls of 30 s for each picture) about 30 pictures.
+`Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model ask has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge asks, plus 5 leak asks = 15 asks x 120 s = 1800 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 asks of 30 s for each picture) about 30 pictures.
 
-### D6: The fake model service
+### D10: The fake model command
 
-The fake image service gets the path `/v1/messages` (spec). It is the one fake process of the image trial tests (#2506 and #2508 start it as a bin). The answer queue is the queue of the test API of the fake (`queueAnswers(texts)`).
+The bin `wishem-fake-claude` of `@thrashplay/wishem-fake-image-service` takes the arguments of D2 and prints one JSON result (spec). It reads its answer queue from the file that `WISHEM_FAKE_CLAUDE_QUEUE` names, and appends its log to the file that `WISHEM_FAKE_CLAUDE_LOG` names. The tests of #2505, #2508, and #2509 set `WISHEM_MODEL_COMMAND` (or the option `command`) to it. It follows the pattern of `art-judge/fake/fake-claude.mjs`.
 
 ## Interfaces
 
-Owner: `@thrashplay/wishem-image-pipeline`.
+Owners: `@thrashplay/wishem-scripts` (`ModelAsk`), `@thrashplay/wishem-construct-manager` (`createModelHost`), `@thrashplay/wishem-image-pipeline` (the judge).
 
 ```ts
-// stages/judge-core.ts (no Node.js API)
-export interface ModelCall {
-  (body: object): Promise<{ text: string; tokens: number }>
+// scripts: StageContext gets `readonly model?: TaskModel` (only with `model: true` in the sidecar)
+export interface ModelRequest {
+  model: string
+  system: string
+  text: string
+  images: readonly Uint8Array[]
 }
+export interface ModelAnswer {
+  text: string
+  tokens: number
+}
+export interface TaskModel {
+  readonly criteriaMark: string // `none` when the host has no criteria
+  ask(request: ModelRequest): Promise<ModelAnswer>
+}
+
+// construct-manager
+export class ModelRefusedError extends Error {} // a refusal of the host or of a trial model command
+export const criteriaMarkOf: (criteria: string) => string // in scripts; FNV-1a of 64 bits, 12 hex digits
+export const createModelHost: (o: {
+  command?: readonly string[]
+  criteria?: string
+  fixedTexts?: readonly string[]
+  log?: string
+  env?: Readonly<Record<string, string>>
+  timeoutMs?: number
+}) => {
+  criteriaMark: string
+  ask(request: ModelRequest, signal?: AbortSignal): Promise<ModelAnswer>
+  stop(): Promise<void>
+}
+export const readCriteriaFile: (file: string) => Promise<string>
+
+// image-pipeline: stages/judge-core.ts (no Node.js API)
+export type ModelCall = (request: ModelRequest) => Promise<ModelAnswer>
 export interface JudgeSettings {
   samples?: number
   model?: string
@@ -85,101 +149,113 @@ export interface Bundle {
 export interface JudgeResult extends Bundle {
   rawRefused: readonly (readonly string[])[]
 }
-export const modelCaller: (fetch: TaskFetch, o: { service: string; key: string; signal?: TaskSignal }) => ModelCall
 export const judgePictures: (
   pictures: readonly Rgba[],
-  o: { call: ModelCall; criteria: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
+  o: { call: ModelCall; criteriaMark: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
 ) => Promise<JudgeResult[]>
 export const judgeSet: (
   set: readonly NamedPicture[],
-  o: { call: ModelCall; criteria: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
+  o: { call: ModelCall; criteriaMark: string; settings: JudgeSettings; encode: (p: Rgba) => Uint8Array },
 ) => Promise<JudgeResult>
 export const checkBundle: (
   notes: readonly string[],
   limit: number,
-  o: { call: ModelCall; criteria: string; checkModel: string },
+  o: { call: ModelCall; checkModel: string },
 ) => Promise<{ ok: boolean; reason: string; tokens: number }>
 export const scaleUp: (p: Rgba) => Rgba
 export const contactSheet: (set: readonly NamedPicture[]) => Rgba
-export const judgeVersion: (s: JudgeSettings, criteria: string) => string
+export const judgeVersion: (s: JudgeSettings, criteriaMark: string) => string
 export const CRITERIA_MARKER: '{{criteria}}'
 export const judgeSystemText: (criteria: string) => string
 export const setJudgeSystemText: (criteria: string) => string
 export const checkSystemText: (criteria: string) => string
 
-// src/node.ts
+// image-pipeline: src/node.ts
 export const loadJudge: () => Promise<typeof import('../stages/judge-core.ts')>
+export const judgeFixedTexts: () => readonly string[] // the three texts in the marker form
 export { CRITERIA_MARKER, judgeSystemText, setJudgeSystemText, checkSystemText } from '../stages/judge-core.ts'
 ```
 
-`Rgba` and `NamedPicture` are the types of `stages/image-checks.ts` (#2504).
+`Rgba` and `NamedPicture` are the types of `stages/image-checks.ts` (#2504). The judge gets the criteria mark (`criteriaMark`, the FNV-1a mark of the criteria), not the criteria. The stage gets the mark from `context.model.criteriaMark`. The host computes it with `criteriaMarkOf` of `@thrashplay/wishem-scripts` (a new export, so that `construct-manager` and `image-pipeline` use one function).
 
 ## Examples
 
-A request to the fake (log line):
+A line of the model log (`WISHEM_MODEL_LOG`):
 
 ```json
-{ "method": "POST", "path": "/v1/messages", "status": 200, "images": 1, "model": "claude-opus-5-5" }
+{
+  "at": "2026-12-20T10:03:11.000Z",
+  "model": "claude-opus-5-5",
+  "status": "ok",
+  "images": 1,
+  "tokens": { "input": 1650, "output": 120 }
+}
 ```
 
-`readPipeline` after a run (after the change):
+`readPipeline` after a run:
 
 ```
 Judge (current)
   Generate 1.2  score=72.3 spread=4.1 notes="The outline is too heavy. | The light side is flat." tokens=4410 refused=0 judge=j1/claude-opus-5-5/claude-haiku-5-5/3/9f2c4a10b7e1
 ```
 
-A refused key: the task fails with `The model service refused the key.`
+A machine with no Claude command: the task fails with `The Claude command is not on the path. Install Claude Code and log in with claude.`
 
 ## Failure Modes
 
-| Failure                        | Behavior                                                                      | Recovery                          |
-| ------------------------------ | ----------------------------------------------------------------------------- | --------------------------------- |
-| A call passes 120 s            | The sample is invalid with `The model service did not answer in 120 seconds.` | The person presses `Judge` again. |
-| 429 or 5xx                     | The sample is invalid with `The model service answered <status>.`             | Same.                             |
-| 401 or 403                     | The run fails at once.                                                        | Fix the secret.                   |
-| Stop of the task               | The run fails with `The task was stopped.`; no output changes.                | Press `Judge`.                    |
-| A gateway refusal (#2506, 402) | The run fails with the text of the gateway.                                   | A limit of the run.               |
+| Failure                                       | Behavior                                                                                 | Recovery                                          |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| An ask passes 120 s                           | The sample is invalid with `The model command did not answer in 120 seconds.`            | The person presses `Judge` again.                 |
+| A non-zero exit, an error result, or not JSON | The sample is invalid with `The model command failed: <last 300 characters of stderr>`.  | Same. A command with no login fails here.         |
+| No Claude command                             | The run fails at once with `The Claude command is not on the path. ...`.                 | Install Claude Code and log in with `claude`.     |
+| Exit code 3 (a refusal of a model command)    | The run fails with the first line of stderr, for example a limit of a trial run (#2506). | A limit of the run.                               |
+| A marker outside a fixed text                 | The run fails with `The criteria marker is not in a fixed text.`; no command runs.       | None: only a changed stage sends it.              |
+| No criteria                                   | The run fails with `The model service has no criteria.`; no command runs.                | Start the workbench with `WISHEM_JUDGE_CRITERIA`. |
+| Stop of the task                              | The host kills the process group; the run fails with `The task was stopped.`             | Press `Judge`.                                    |
 
-A run is not idempotent: each run is new paid calls. Only an action of a person starts a run, so no rule repeats it.
+A run is not idempotent: each run is new model calls. Only an action of a person starts a run, so no rule repeats it.
 
 ## Package Impact
 
-| Package                                 | Published | Bump  | Why                           |
-| --------------------------------------- | --------- | ----- | ----------------------------- |
-| `@thrashplay/wishem-image-pipeline`     | private   | minor | Two stage types, `loadJudge`. |
-| `@thrashplay/wishem-fake-image-service` | private   | minor | The path `/v1/messages`.      |
-| `@thrashplay/wishem-agent`              | private   | patch | Guide topic.                  |
-| `@thrashplay/wishem-workbench`          | private   | patch | Two definition files.         |
-| `@thrashplay/wishem-workbench-app`      | private   | patch | The warning of the criteria.  |
-| `@thrashplay/wishem-image-trial`        | private   | patch | The fixed texts of the bin.   |
+| Package                                 | Published | Bump  | Why                                      |
+| --------------------------------------- | --------- | ----- | ---------------------------------------- |
+| `@thrashplay/wishem-scripts`            | private   | minor | `StageContext.model`, the field `model`. |
+| `@thrashplay/wishem-update`             | private   | minor | The model service of a task, the gate.   |
+| `@thrashplay/wishem-construct-manager`  | private   | minor | `createModelHost`, the IPC of the ask.   |
+| `@thrashplay/wishem-image-pipeline`     | private   | minor | Two stage types, `loadJudge`.            |
+| `@thrashplay/wishem-fake-image-service` | private   | minor | The bin `wishem-fake-claude`.            |
+| `@thrashplay/wishem-workbench-app`      | private   | minor | The criteria file and the model command. |
+| `@thrashplay/wishem-agent`              | private   | patch | Guide topic.                             |
+| `@thrashplay/wishem-workbench`          | private   | patch | Two definition files.                    |
 
 ## Rules of the tests
 
-- All model calls go to the fake image service in the test process (`/v1/messages`). The criteria are the fake text `fake criteria: a red square scores high`.
-- A test of a secret value checks that no result, error, or log holds it.
-- No test calls a real service.
+- All model asks go to `wishem-fake-claude`. No test runs the real Claude command. The criteria are the fake text `fake criteria: a red square scores high`.
+- A test of the criteria checks that no result, error, progress, log, or file of the project holds the fake criteria.
 - A test of the time limit gives the clock of the task (a hold point), not a delay.
+- A test of a stop checks that the process group of the fake is gone and that the temporary folder is removed.
 
 ## The test guide
 
 The results are the results after the change.
 
-1. `pnpm --filter @thrashplay/wishem-image-pipeline test` and `pnpm --filter @thrashplay/wishem-fake-image-service test` pass.
-2. Start the bin of the fake image service with a key. Set the secrets `anthropic` (the fake key) and `judge-criteria` (`fake criteria: a red square scores high`) in the panel `Settings` of a new project. Add an image asset from a file, add a `Judge` stage with `service` = the URL of the fake. Result: the stage shows `costs money` and the button `Judge`; it does not run.
-3. Press `Judge`. Result: the output picture has `score` 50 and the notes `fake note`, and the log of the fake has 3 judge lines and 1 leak line.
-4. Stop and start the workbench. Result: the stage is current, and no call goes to the fake.
-5. Remove `judge-criteria` and press `Judge`. Result: the task fails with `The secret "judge-criteria" is not in the secret store.`
+1. `pnpm --filter @thrashplay/wishem-image-pipeline test`, `pnpm --filter @thrashplay/wishem-construct-manager test`, and `pnpm --filter @thrashplay/wishem-fake-image-service test` pass.
+2. Write `fake criteria: a red square scores high` to a criteria file. Start the workbench of a new project with `WISHEM_MODEL_COMMAND` = the path of `wishem-fake-claude` and `WISHEM_JUDGE_CRITERIA` = that file. Add an image asset from a file, add a `Judge` stage. Result: the stage shows `costs money` and the button `Judge`; it does not run.
+3. Press `Judge`. Result: the output picture has `score` 50 and the notes `fake note`, and the log of the fake has 3 judge lines and 1 leak line, each with the fake criteria in place of the marker (by its sha256).
+4. Stop and start the workbench. Result: the stage is current, and the fake gets no ask.
+5. Start the workbench with no `WISHEM_JUDGE_CRITERIA` and press `Judge`. Result: the task fails with `The model service has no criteria.`
 
-Steps 2 to 5 are also automated in `judge-stages.test.ts` with a hub and the fake in the test process.
+Steps 2 to 5 are also automated in `judge-stages.test.ts` with a hub and the fake.
 
 ## Risks / Trade-offs
 
-- [Outside a trial, the criteria must fit one secret of 4096 characters with no line break] → The owner decides if the limit is enough (Q5). In a trial the secret holds only the marker, and the gateway holds the criteria (#2506 D8), so the limit does not apply.
-- [#2090: a secret value with a quote, a double quote, or a backtick shows unmasked in the log of a task] → Not fixed here. In a trial the store holds only the marker (#2506 D8). Outside a trial the Settings panel warns on a `judge-criteria` value with these characters.
-- [A manual set judge does not run again by itself when a slot changes] → The money gate of the owner holds for each stage with a secret (Q3). The submit step always runs it.
+- [The flags of `claude -p` change between versions] → The host follows the flags of the art judge, and the implementer checks them against `claude --help` (D2). The dry run of #2510 is the first real call.
+- [A call needs the login of the owner on the machine of the workbench] → The procedure of #2510 has the owner step "log in with `claude` on the machine of the run". A missing login gives invalid samples with the text of the command.
+- [#2090: a secret value with a quote, a double quote, or a backtick shows unmasked in the log of a task] → Not fixed here. The criteria are not a secret: they are a file of the host, and no task, result, or log gets them. So #2090 does not touch the criteria.
+- [The criteria file of the host has no size limit of the secret store] → The secret limit of 4096 characters does not apply (Q5).
+- [A manual set judge does not run again by itself when a slot changes] → The money gate holds for each stage with `model: true` (Q3 A). The submit step always runs it.
 - [The fixed feature list can refuse a note that uses `asset` in an art sense] → A new sample follows; the count is a measure.
 
 ## Migration Plan
 
-None. A start adds the two definitions.
+None. A start adds the two definitions. A workbench with no `WISHEM_JUDGE_CRITERIA` works as before; only a judge ask fails.

@@ -14,11 +14,11 @@ Defines the measures of an image trial run, the evaluation and the report of a r
 - the image cost of each result (the price note of each picture of a `Generate` stage), of each slot and of the run (the gateway record);
 - the rounds: the requests of the image service for each slot, the runs of the judge stages for each slot, the runs of the `Set judge` stages, and the submits;
 - the designer effort: the wishes, the words of the wishes, the clicks, the keys, the selects of an output, and the runs that a person started (the session logs and the command log of the driver);
-- the Wishem effort: the runs of the stages that cost no money, the runs of the check stages, the runs of the judge stages, the judge tokens (the gateway record), and the in-app agent tokens;
+- the Wishem effort: the runs of the stages that cost no money, the runs of the check stages, the runs of the judge stages, the judge tokens (the model record), and the in-app agent tokens;
 - the headline: the designer actions (wishes, clicks, and keys) for each slot that passes the evaluation;
 - the gate passes and fails, the picture scores and the set score of each submit, and the count of refused bundles;
 - the pictures made outside the pipeline (`image-call` and `import` lines of the session logs; the target is 0);
-- the criteria refusals (the lines of the gateway record with `refused` `criteria-refused`; the target is 0), and the mark `criteria reachable` of each submit.
+- the criteria refusals (the lines of the model record with `refused` `criteria-refused`; the target is 0), and the mark `criteria reachable` of each submit.
 
 A measure whose source is missing SHALL have the value `not recorded` and SHALL name the missing source. The measures SHALL hold no criteria and no text of a wish.
 
@@ -48,7 +48,7 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 #### Scenario: A script that can reach the criteria
 
-- **WHEN** the copy holds a wished stage whose sidecar declares `judge-criteria`
+- **WHEN** the copy holds a wished stage whose sidecar declares `model: true`
 - **THEN** the report gives `criteria reachable` with the path of the script, and the owner decides if the run is valid
 
 ### Requirement: The compare of runs
@@ -67,7 +67,7 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 ### Requirement: The calibration of the thresholds
 
-`wishem-image-trial calibrate <run> --pictures <folder>` SHALL read the subfolders `good`, `middle`, and `bad` of the folder, each with PNG files named `<slot>.png`, and SHALL score each picture with the picture judge, and each subfolder that holds all slots of the run with the set judge, through the gateway of the run. It SHALL write `private/calibration.json` and print the mean, the lowest, and the highest score of each label, and the proposed thresholds: the picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture score, with one decimal; the set threshold is the mean of the `good` and the `middle` set scores. It SHALL print `the owner approves the thresholds` and SHALL NOT write a threshold into any configuration. A label with no picture SHALL give `calibrate: <folder>/<label> has no picture` and exit code 1.
+`wishem-image-trial calibrate <run> --pictures <folder>` SHALL read the subfolders `good`, `middle`, and `bad` of the folder, each with PNG files named `<slot>.png`, and SHALL score each picture with the picture judge, and each subfolder that holds all slots of the run with the set judge, through the model command of the run with the operator token. It SHALL write `private/calibration.json` and print the mean, the lowest, and the highest score of each label, and the proposed thresholds: the picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture score, with one decimal; the set threshold is the mean of the `good` and the `middle` set scores. It SHALL print `the owner approves the thresholds` and SHALL NOT write a threshold into any configuration. A label with no picture SHALL give `calibrate: <folder>/<label> has no picture` and exit code 1.
 
 #### Scenario: A calibration
 

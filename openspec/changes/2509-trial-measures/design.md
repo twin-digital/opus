@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md, "Why". After #2508, the run folder holds `private/run.json`, `private/gateway.jsonl` (each paid call with the slot, the cost, and the tokens), `private/submits/<n>/` (the frozen set and `result.json`), and `private/state.json`. `finalCheck` of `image-trial` runs the final check. The copy holds the session logs (`.wishem/sessions/*.jsonl`, kinds of `wishem/workbench/session-actions`), the wish times (`.wishem/wish-times/<wish>.json` of the workbench model folder, with `outputTokens` and `apiMs`), the wish log of the driver (`.wishem/driver/wishes.jsonl`), and the model folders with the pipelines (`readPipelines`). The art judge has a contact sheet (`art-judge/src/sheet.ts`) and the trial run report template (`trial-game/README.md`, "The run report").
+See proposal.md, "Why". After #2508, the run folder holds `private/run.json`, `private/gateway.jsonl` (each image call with the slot and the cost), `private/model.jsonl` (each model call with the phase and the tokens, and each refusal of the model host), `private/submits/<n>/` (the frozen set and `result.json`), and `private/state.json`. `finalCheck` of `image-trial` runs the final check. The copy holds the session logs (`.wishem/sessions/*.jsonl`, kinds of `wishem/workbench/session-actions`), the wish times (`.wishem/wish-times/<wish>.json` of the workbench model folder, with `outputTokens` and `apiMs`), the wish log of the driver (`.wishem/driver/wishes.jsonl`), and the model folders with the pipelines (`readPipelines`). The art judge has a contact sheet (`art-judge/src/sheet.ts`) and the trial run report template (`trial-game/README.md`, "The run report").
 
 ## Goals / Non-Goals
 
@@ -26,17 +26,17 @@ Non-goals: the list of the gaps of Wishem (the designer log and the reviewer giv
 | Clicks, keys                                | `.wishem/driver/commands.jsonl`                                                                           |
 | Selects, person runs                        | `select`, `generation`, and `regeneration` lines of the session logs; `run` of the stages that cost money |
 | Stage runs that cost no money, check runs   | the field `run` of each such stage                                                                        |
-| Judge tokens                                | `gateway.jsonl`, service `model`, `tokens`                                                                |
+| Judge tokens                                | `model.jsonl`, `tokens` of each line                                                                      |
 | Refused bundles                             | the note `refused` of the judged pictures, and `result.json` of each submit                               |
 | Pictures outside the pipeline               | `image-call` and `import` lines of the session logs                                                       |
-| Criteria refusals                           | `gateway.jsonl`, the lines with `refused` `criteria-refused`                                              |
+| Criteria refusals                           | `model.jsonl`, the lines with `refused` `criteria-refused`                                                |
 | Scripts that can reach the criteria         | the mark `criteria reachable` of `result.json` of each submit and of `evaluation.json`                    |
 
 The field `run` of a stage counts its runs (the stage contract adds 1 for each run). A missing file gives `not recorded (<path>)`.
 
 ### D2: The evaluation
 
-`evaluate` picks the passing submit, else the last one, else a submit 0 that freezes the current slot files (with the quiet state, as `submit`). It calls `finalCheck` with new judge calls through the gateway, with the operator token (`private/operator-token`, spec "The operator token of the gateway"), so that the time limit of the run does not stop it. A call with the operator token does not count against the safety stop (`modelCalls`), so `evaluate` runs after a `model-calls` end. The criteria are the marker of the secret store of the run; the gateway puts in the criteria (#2506 D8). The encoder is `writePng` of `art-judge`. `evaluate` also runs `scanScripts` of #2508 on the copy and puts the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The designer has no command that reads the operator token, and the secret store of the workbench does not hold it. `calibrate` uses the operator token too.
+`evaluate` picks the passing submit, else the last one, else a submit 0 that freezes the current slot files (with the quiet state, as `submit`). It calls `finalCheck` with new judge calls through `createModelHost` and the model command of the run, with the operator token (`private/operator-token`, spec "The operator token of the model command"), so that the time limit of the run does not stop it. A call with the operator token does not count against the safety stop (`modelCalls`), so `evaluate` runs after a `model-calls` end. The criteria are the marker of the secret store of the run; the gateway puts in the criteria (#2506 D8). The encoder is `writePng` of `art-judge`. `evaluate` also runs `scanScripts` of #2508 on the copy and puts the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The designer has no command that reads the operator token, and the secret store of the workbench does not hold it. `calibrate` uses the operator token too.
 
 ### D3: The report
 
@@ -48,7 +48,7 @@ The compare reads `run.json` and `measures.json` of each run. Two runs have the 
 
 ### D5: The calibration (the rule is a decision for the owner, Q10)
 
-The calibration needs a run folder of its own (made by `init` with a calibration configuration and the same criteria) and its gateway, so that its tokens are recorded apart from each trial run. The calibration pictures stay outside each trial copy.
+The calibration needs a run folder of its own (made by `init` with a calibration configuration and the same criteria), its gateway for the images, and its model command, so that its tokens are recorded apart from each trial run. The calibration pictures stay outside each trial copy.
 
 ### D6: The command log of the driver
 
@@ -86,6 +86,7 @@ Owner: `@thrashplay/wishem-designer-driver`: `appendCommand(project, line)`.
 ```mermaid
 erDiagram
   Run ||--o{ GatewayCall : Records
+  Run ||--o{ ModelCall : Records
   Run ||--o{ Submit : Has
   Evaluation |o--|| Submit : "Checks again"
   Evaluation { string run PK; string outcome }
@@ -114,13 +115,13 @@ picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
 
 ## Failure Modes
 
-| Failure                                | Behavior                                                                                                 | Recovery                      |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| A broken line in a log                 | The measure skips the line and names the count of skipped lines in its source.                           | None needed.                  |
-| The gateway refuses an evaluation call | `evaluate` ends with exit code 1 and writes no report.                                                   | Start the gateway, run again. |
-| `evaluate` runs two times              | Each run writes a new `evaluation.json` and `report.md`; the earlier ones move to `evaluation-<n>.json`. | None.                         |
+| Failure                                      | Behavior                                                                                                 | Recovery                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A broken line in a log                       | The measure skips the line and names the count of skipped lines in its source.                           | None needed.                                     |
+| The model command refuses an evaluation call | `evaluate` ends with exit code 1 and writes no report.                                                   | Fix the cause (the login, the token), run again. |
+| `evaluate` runs two times                    | Each run writes a new `evaluation.json` and `report.md`; the earlier ones move to `evaluation-<n>.json`. | None.                                            |
 
-`evaluate` and `calibrate` make paid model calls; the operator starts each one. `measures` and `compare` read only.
+`evaluate` and `calibrate` make model calls; the operator starts each one. `measures` and `compare` read only.
 
 ## Package Impact
 
@@ -132,7 +133,7 @@ picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
 ## Rules of the tests
 
 - The measures and the compare tests use a recorded run folder and a recorded copy that the test writes (fixtures in code), not a live run.
-- The evaluation and the calibration tests use the fake image service as the model service behind a gateway of the test, with fake criteria.
+- The evaluation and the calibration tests use the model command of the run with `wishem-fake-claude` as `WISHEM_IMAGE_TRIAL_CLAUDE`, with fake criteria.
 - The driver test checks the line with a fake page host, as the tests of `wish` do.
 - Each time limit is at least 3 times the measured time. Each wait (listen line, quiet state, lock) has its own limit below the test timeout.
 - The test kills each process that it started in `afterEach`, on a pass and on a failure.

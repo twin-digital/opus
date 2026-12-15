@@ -13,12 +13,12 @@ Interfaces: produces `.wishem/driver/commands.jsonl` and `appendCommand`
 
 ## Task 2: The operator token and the measures
 
-Read: design.md "Context", D1, D2, "Interfaces", "Examples", "Failure Modes", "Rules of the tests"; spec `wishem/asset-trial/trial-gateway` requirement "The operator token of the gateway"; spec `wishem/asset-trial/image-trial-measures` requirement "The measures of a run"
+Read: design.md "Context", D1, D2, "Interfaces", "Examples", "Failure Modes", "Rules of the tests"; spec `wishem/asset-trial/trial-gateway` requirement "The operator token of the model command"; spec `wishem/asset-trial/image-trial-measures` requirement "The measures of a run"
 
-Files: `nodejs/wishem/image-trial/src/gateway.ts`, `nodejs/wishem/image-trial/src/gateway.test.ts`, `nodejs/wishem/image-trial/src/measures.ts` (new), `nodejs/wishem/image-trial/src/measures.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`
-Interfaces: consumes `readGatewayRecord`, `readRun` (#2506), the records of #2508, `commands.jsonl` (Task 1); produces `measureRun`, `Measure`, the operator token
+Files: `nodejs/wishem/image-trial/src/model-command.ts`, `nodejs/wishem/image-trial/src/model-command.test.ts`, `nodejs/wishem/image-trial/src/measures.ts` (new), `nodejs/wishem/image-trial/src/measures.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`
+Interfaces: consumes `readGatewayRecord`, `readModelRecord`, `runModelCommand`, `readRun` (#2506), the records of #2508, `commands.jsonl` (Task 1); produces `measureRun`, `Measure`, the operator token
 
-- [ ] 2.1 Write the tests of the operator token (each scenario, a restart, `/v2/` refused, no count against `modelCalls`); show the failing run; implement it; verify the tests pass
+- [ ] 2.1 Write the tests of the operator token (each scenario, a kept token, a wrong token, no count against `modelCalls`); show the failing run; implement it; verify the tests pass
 - [ ] 2.2 Write the tests of each scenario of "The measures of a run" and of each source of D1 (also the count of `criteria-refused` lines), with a recorded run folder and copy; show the failing run
 - [ ] 2.3 Implement `measureRun` and the command `measures`; verify the tests pass; write the README section "measures"
 
@@ -29,7 +29,7 @@ Read: design.md D2, D3, "Interfaces", "Data Model", "Examples", "Failure Modes",
 Files: `nodejs/wishem/image-trial/src/evaluate.ts` (new), `nodejs/wishem/image-trial/src/sheet.ts` (new), `nodejs/wishem/image-trial/src/evaluate.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/docs/architecture/render.mjs`, `nodejs/wishem/docs/architecture/README.md`, `nodejs/wishem/docs/architecture/entities-trial-run-*.svg`
 Interfaces: consumes `finalCheck` (#2508), `measureRun` (Task 2); produces `evaluateRun`
 
-- [ ] 3.1 Write the tests of each scenario of the requirement and of a second `evaluate`; check that the report holds no fake criteria and no fake brief text, and that it gives the mark `criteria reachable` of a copy with a wished stage that declares `anthropic`; show the failing run
+- [ ] 3.1 Write the tests of each scenario of the requirement and of a second `evaluate`; check that the report holds no fake criteria and no fake brief text, and that it gives the mark `criteria reachable` of a copy with a wished stage that declares `model: true`; show the failing run
 - [ ] 3.2 Implement `evaluateRun`, the report, and the sheets; verify the tests pass; write the README section "evaluate"
 - [ ] 3.3 Add `Evaluation` to the entity diagram; run `render.mjs`; look at the diagram in each theme; verify `render.mjs --check` passes
 

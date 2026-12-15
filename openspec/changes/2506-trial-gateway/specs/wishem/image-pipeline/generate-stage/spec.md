@@ -40,7 +40,7 @@ A run SHALL send requests to the service of `service` with the key of the secret
 
 ### Requirement: The service bases of a project
 
-The package SHALL hold the type `Services` of Wishem, with a fixed ID in `builtInDefinitions` and the fields `image` and `model` (strings). It is not a stage type. A stage type of Wishem that calls a service SHALL use its own setting `service` first, then the field of the first enabled `Services` component of the workbench model in the order of the entities, then its default.
+The package SHALL hold the type `Services` of Wishem, with a fixed ID in `builtInDefinitions` and the field `image` (a string). It is not a stage type. A stage type of Wishem that calls a service SHALL use its own setting `service` first, then the field of the first enabled `Services` component of the workbench model in the order of the entities, then its default.
 
 #### Scenario: A setting wins
 

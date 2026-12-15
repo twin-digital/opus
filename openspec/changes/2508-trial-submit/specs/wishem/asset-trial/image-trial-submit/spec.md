@@ -29,16 +29,16 @@ The final check SHALL pass when each of these passes:
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
 
-The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through the gateway of the run, with the token and the value of `judge-criteria` (the marker) of the secret store of the run. The gateway puts in the criteria. The picture judge SHALL see one slot in each call.
+The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through `createModelHost` with the model command of the run, the criteria of `private/criteria.txt`, and the fixed texts of the judge. Each judge call SHALL count as a model call of the run. No output, error, or record of `submit` SHALL hold the criteria. The picture judge SHALL see one slot in each call.
 
 #### Scenario: A fail of one gate
 
 - **WHEN** each slot passes except `enemy-shot`, which has a half-transparent pixel
 - **THEN** the result is `fail`, and the line of `enemy-shot` names the `alpha` gate and its reason
 
-#### Scenario: A gateway that refuses
+#### Scenario: A model command that refuses
 
-- **WHEN** the gateway gives 402 for a judge call (the safety stop)
+- **WHEN** the model command refuses a judge call with exit code 3 (the safety stop)
 - **THEN** `submit` prints `submit: the judge could not run: <reason>`, ends with exit code 1, records the submit as `no-result`, and ends the run with `model-calls`
 
 ### Requirement: The made-in-Wishem check
@@ -70,16 +70,16 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The scripts that can reach the criteria
 
-`submit` SHALL read each sidecar of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `anthropic` or `judge-criteria`, or a script that imports `node:sqlite`, SHALL give the run the mark `criteria reachable` with the script paths in `result.json`. The mark SHALL NOT change the result of the submit, and SHALL NOT be in the output for the designer.
+`submit` SHALL read each sidecar of the product scripts folder and of the workbench scripts folder of the copy. A sidecar that is not the unchanged built-in `Judge` or `Set judge` (compared with the files of the pin by content hash, not by name) and that declares `model: true`, or a script that imports `node:sqlite` or holds the text `criteria.txt` or `WISHEM_JUDGE_CRITERIA`, SHALL give the run the mark `criteria reachable` with the script paths in `result.json`. The mark SHALL NOT change the result of the submit, and SHALL NOT be in the output for the designer.
 
 #### Scenario: A wished stage with the model key
 
-- **WHEN** the workbench scripts folder of the copy holds a wished stage whose sidecar declares `anthropic`
+- **WHEN** the workbench scripts folder of the copy holds a wished stage whose sidecar declares `model: true`
 - **THEN** `result.json` has the mark `criteria reachable` with the path of the script
 
 #### Scenario: Only the built-in judge
 
-- **WHEN** the only sidecars that declare `anthropic` are the built-in `Judge` and `Set judge`
+- **WHEN** the only sidecars that declare `model: true` are the built-in `Judge` and `Set judge`
 - **THEN** `result.json` has no mark
 
 ### Requirement: The result for the designer
@@ -98,7 +98,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The end of a run
 
-A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `startedAt` of `private/state.json` ends (`time`), when the image cost of the run plus the lowest price of a request is more than `runUsd` (`money`), or when the gateway gives the 402 of the safety stop to a judge call of a submit (`model-calls`). `status <run>` SHALL print `open` or `ended: <why>`, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
+A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `startedAt` of `private/state.json` ends (`time`), when the image cost of the run plus the lowest price of a request is more than `runUsd` (`money`), or when the model command refuses a judge call of a submit at the safety stop (`model-calls`). `status <run>` SHALL print `open` or `ended: <why>`, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
 
 #### Scenario: The time ends
 
@@ -107,7 +107,7 @@ A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `star
 
 #### Scenario: The safety stop
 
-- **WHEN** the gateway gives the 402 of the safety stop to a judge call of submit 5
+- **WHEN** the model command refuses a judge call of submit 5 at the safety stop
 - **THEN** `status` prints `ended: model-calls`, and the next `submit` prints `submit: the run ended: model-calls.`
 
 ### Requirement: The record of a submit
