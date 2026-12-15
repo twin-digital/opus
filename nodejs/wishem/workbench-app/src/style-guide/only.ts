@@ -31,13 +31,17 @@ export const parseOnly = (search: string): readonly OnlyEntry[] =>
 /**
  * Tells if the page draws the scope `<id>-<theme>`. An empty list draws each scope.
  * An entry of a group also draws the section of the group. An entry of a section draws each group of the section.
+ * A section ID has no hyphen. A group ID is the section ID, a hyphen, and the name of the group, which can have hyphens.
+ * An entry of a group draws no other group.
  */
 export const shows = (only: readonly OnlyEntry[], id: string, theme: Theme) =>
   only.length === 0 ||
   only.some(
     (entry) =>
       (entry.theme === undefined || entry.theme === theme) &&
-      (entry.name === id || entry.name.startsWith(`${id}-`) || id.startsWith(`${entry.name}-`)),
+      (entry.name === id ||
+        (!id.includes('-') && entry.name.startsWith(`${id}-`)) ||
+        (!entry.name.includes('-') && id.startsWith(`${entry.name}-`))),
   )
 
 /**

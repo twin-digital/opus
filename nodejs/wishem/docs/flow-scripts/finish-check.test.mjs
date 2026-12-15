@@ -2,9 +2,10 @@
 // Run from the root of a worktree.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
 const script = join(import.meta.dirname, 'finish-check.mjs')
 
@@ -19,8 +20,7 @@ process.exit(0)
 `
 
 const openspecLines = (mode) => {
-  mkdirSync('.superpowers', { recursive: true })
-  const bin = mkdtempSync(join('.superpowers', 'finish-check-test-'))
+  const bin = testFolder('finish-check-test-')
   writeFileSync(join(bin, 'pnpm'), fakePnpm)
   chmodSync(join(bin, 'pnpm'), 0o755)
   const result = spawnSync(process.execPath, [script], {

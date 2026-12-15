@@ -6,6 +6,7 @@ import type {
   ScriptContext,
   ScriptRefs,
   ScriptSelf,
+  StageSidecar,
   TaskResult,
 } from './types.js'
 
@@ -23,7 +24,16 @@ export interface TaskOptions {
    * The seconds that a run of the task can last: an integer from 1 to 3600. Default 120.
    */
   readonly timeLimit?: number
+  /**
+   * After a stop or the time limit, the handler has 10 seconds to return a result, which applies.
+   */
+  readonly partial?: boolean
 }
+
+/**
+ * The options that the mark of a task holds. The key `partial` is there only when it is `true`.
+ */
+type MarkOptions = Required<Pick<TaskOptions, 'timeLimit'>> & Pick<TaskOptions, 'partial'>
 
 /**
  * The global `AbortSignal` when the project declares it, else an object with the flag `aborted`.
@@ -131,6 +141,11 @@ export interface TaskContext<
   readonly event: E
   readonly self: ScriptSelf
   /**
+   * The sidecar of the script of the task: its prop names and its key `stage`, and the code hash of the script.
+   * `runTask` sets it.
+   */
+  readonly sidecar?: { readonly props: readonly string[]; readonly stage?: StageSidecar; readonly code?: string }
+  /**
    * The props of the target of the `component` prop `name`. No value when the field has no value.
    */
   ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
@@ -181,13 +196,16 @@ export type Task<
   context: ScriptContext<E, R>,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
 ) => Promise<TaskResult<P, R> | undefined | void>) & {
-  readonly [TASK_MARK]: Required<TaskOptions> & { readonly secrets?: readonly S[] }
+  readonly [TASK_MARK]: MarkOptions & { readonly secrets?: readonly S[] }
 }
 
 const LIMIT_MESSAGE = `The time limit of a task is an integer from 1 to ${MAX_TIME_LIMIT} seconds.`
 
 const isTimeLimit = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TIME_LIMIT
+
+const markOptionsOf = (timeLimit: number, partial: unknown): MarkOptions =>
+  partial === true ? { timeLimit, partial } : { timeLimit }
 
 /**
  * Marks an asynchronous handler as a task. The update subsystem never calls a task. A task runner runs it and writes
@@ -207,13 +225,15 @@ export const task = <
     throw new TypeError(LIMIT_MESSAGE)
   }
   const wrapper = (props: Readonly<P>, context: unknown) => handler(props, context as TaskContext<E, R, S>)
-  return Object.defineProperty(wrapper, TASK_MARK, { value: Object.freeze({ timeLimit }) }) as Task<P, E, R, S>
+  return Object.defineProperty(wrapper, TASK_MARK, {
+    value: Object.freeze(markOptionsOf(timeLimit, options.partial)),
+  }) as Task<P, E, R, S>
 }
 
 /**
  * The options of a task, or no value for a value that is not a task. Reads the mark of each copy of the package.
  */
-export const taskOptions = (value: unknown): Required<TaskOptions> | undefined => {
+export const taskOptions = (value: unknown): MarkOptions | undefined => {
   try {
     if (typeof value !== 'function') {
       return undefined
@@ -222,8 +242,8 @@ export const taskOptions = (value: unknown): Required<TaskOptions> | undefined =
     if (typeof mark !== 'object' || mark === null) {
       return undefined
     }
-    const { timeLimit } = mark as { readonly timeLimit?: unknown }
-    return isTimeLimit(timeLimit) ? { timeLimit } : undefined
+    const { timeLimit, partial } = mark as { readonly timeLimit?: unknown; readonly partial?: unknown }
+    return isTimeLimit(timeLimit) ? markOptionsOf(timeLimit, partial) : undefined
   } catch {
     return undefined
   }

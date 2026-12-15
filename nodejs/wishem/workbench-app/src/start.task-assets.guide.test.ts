@@ -214,7 +214,8 @@ describe('the test guide: a workbench task adds assets to the workbench and to t
     const client = connectLink({
       url,
       createSocket: (address) => new WebSocket(address),
-      subsystems: [{ prefix: 'guide-page', kind: 'input' }],
+      // The ID form of the page: a person, so the send starts a task of a script with a secret.
+      subsystems: [{ prefix: 'page', suffix: '-input', kind: 'input' }],
       firstDelayMs: 50,
       maxDelayMs: 200,
       onLink: ([port]) => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createRestartLibrary, createScriptLibrary, createVersionLibrary } from './library.js'
 
 const set = (digest: string, names: string[] = ['Count']): ScriptSet => ({
-  scripts: names.map((name) => ({ name, componentType: 'ct_x', props: {}, handlers: {} })),
+  scripts: names.map((name) => ({ name, code: '', componentType: 'ct_x', props: {}, handlers: {} })),
   digests: Object.fromEntries(names.map((name) => [name, `${digest}-${name}`])),
   digest,
 })

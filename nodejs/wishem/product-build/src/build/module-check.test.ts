@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { makeLayout, NOISE, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { findProjectModule, findWorkbenchModule, wishemRoot as rootOf, workbenchModuleLine } from './module-check.js'
@@ -315,6 +315,94 @@ describe('findProjectModule', () => {
       const id = join(installed, 'node_modules', '.pnpm', 'left-pad@1.0.0', 'node_modules', 'left-pad', 'index.js')
 
       expect(findProjectModule([id], installedSources, { wishemRoot })).toBe(id)
+    })
+  })
+
+  describe('the dependency closure of the scripts root entry, in a pnpm layout', () => {
+    let project: string
+    let projectSources: ProductSources
+
+    const slot = (folder: string, name: string) => join(project, 'node_modules', '.pnpm', folder, 'node_modules', name)
+    const scripts = (file: string) =>
+      join(slot('@thrashplay+wishem-scripts@1.0.0', '@thrashplay/wishem-scripts'), 'dist', file)
+    const core = () => join(slot('@thrashplay+wishem-core@1.0.0', '@thrashplay/wishem-core'), 'index.js')
+    const fastPng = () => join(slot('fast-png@8.0.0', 'fast-png'), 'lib', 'index.js')
+    const fflate = () => join(slot('fflate@0.8.2', 'fflate'), 'index.js')
+    const iobuffer = () => join(slot('iobuffer@6.0.1', 'iobuffer'), 'index.js')
+
+    const addPackage = async (folder: string, name: string, dependencies: [string, string][] = []) => {
+      const path = slot(folder, name)
+      await mkdir(path, { recursive: true })
+      await writeFile(
+        join(path, 'package.json'),
+        JSON.stringify({
+          name,
+          exports: { '.': { import: { import: './dist/index.js' } } },
+          dependencies: Object.fromEntries(dependencies.map(([, dependency]) => [dependency, '1.0.0'])),
+        }),
+      )
+      for (const [dependencyFolder, dependency] of dependencies) {
+        const link = join(project, 'node_modules', '.pnpm', folder, 'node_modules', dependency)
+        await mkdir(dirname(link), { recursive: true })
+        await symlink(slot(dependencyFolder, dependency), link)
+      }
+    }
+
+    const addFile = async (path: string, text = '') => {
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, text)
+    }
+
+    beforeAll(async () => {
+      project = join(base, 'closure')
+      await mkdir(project)
+      await makeLayout(project, [])
+      await addPackage('fflate@0.8.2', 'fflate')
+      await addPackage('iobuffer@6.0.1', 'iobuffer')
+      await addPackage('fast-png@8.0.0', 'fast-png', [
+        ['fflate@0.8.2', 'fflate'],
+        ['iobuffer@6.0.1', 'iobuffer'],
+      ])
+      await addPackage('@thrashplay+wishem-core@1.0.0', '@thrashplay/wishem-core')
+      await addPackage('@thrashplay+wishem-scripts@1.0.0', '@thrashplay/wishem-scripts', [
+        ['@thrashplay+wishem-core@1.0.0', '@thrashplay/wishem-core'],
+        ['fast-png@8.0.0', 'fast-png'],
+      ])
+      await addFile(scripts('index.js'), "export { png } from './png.js'\nexport {\n  stage,\n} from './stage.js'\n")
+      await addFile(scripts('png.js'), "import { decode } from 'fast-png'\nexport const png = decode\n")
+      await addFile(scripts('stage.js'), "import { png } from './png.js'\nimport './mark.js'\n")
+      await addFile(scripts('mark.js'))
+      await addFile(scripts('node.js'), "import './png.js'\n")
+      for (const file of [core(), fastPng(), fflate(), iobuffer()]) {
+        await addFile(file)
+      }
+      const found = productSources(join(project, 'product', 'scripts'))
+      if (found === undefined) {
+        throw new Error('no sources')
+      }
+      projectSources = found
+    })
+
+    const check = (ids: string[]) => findProjectModule(ids, projectSources, { wishemRoot })
+
+    it('allows the root entry, the files of fast-png, and the files of its dependencies', () => {
+      expect(check([scripts('index.js'), fastPng(), fflate(), iobuffer(), core()])).toBeUndefined()
+    })
+
+    it('allows the files that the root entry imports, with no root entry in the bundle', () => {
+      expect(check([scripts('stage.js'), scripts('png.js'), scripts('mark.js'), fastPng()])).toBeUndefined()
+    })
+
+    it('finds a file of the scripts package that the root entry does not import', () => {
+      expect(check([scripts('png.js'), scripts('node.js')])).toBe(scripts('node.js'))
+    })
+
+    it('finds a module of a package outside the closure', async () => {
+      await addPackage('fflate@0.7.0', 'fflate')
+      const other = join(slot('fflate@0.7.0', 'fflate'), 'index.js')
+      await addFile(other)
+
+      expect(check([scripts('png.js'), fastPng(), other])).toBe(other)
     })
   })
 

@@ -129,7 +129,72 @@ test('the dispatch hook starts the logger again and names it in the refusal when
   assert.equal(output.permissionDecision, 'deny')
   assert.match(output.permissionDecisionReason, /log is \d+ min old/)
   assert.match(output.permissionDecisionReason, /RESOURCE LOG started again/)
+  assert.match(output.permissionDecisionReason, /RESOURCE LOG started again: .*\. Dispatch again in about 10 s\./)
   const end = Date.now() + 15_000
   while (!existsSync(marker) && Date.now() < end) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
   assert.ok(existsSync(marker))
+})
+
+const procError = () => Object.assign(new Error("EACCES: permission denied, scandir '/proc'"), { path: '/proc' })
+
+test('it starts no logger and gives a note when /proc cannot be read', () => {
+  const dir = folder()
+  const running = () => {
+    throw procError()
+  }
+  const line = ensureLogger({ stateDir: dir, running, start: () => assert.fail('started') })
+  assert.equal(
+    line,
+    "RESOURCE LOG not checked: /proc cannot be read (EACCES: permission denied, scandir '/proc'). The hook started no logger.",
+  )
+  assert.ok(!existsSync(join(dir, 'resource-log.out')))
+})
+
+test('it gives no note for a different error', () => {
+  const running = () => {
+    throw new Error('other')
+  }
+  assert.equal(ensureLogger({ stateDir: folder(), running, start: () => assert.fail('started') }), '')
+})
+
+test('the dispatch hook names an unreadable /proc in its answer and in a refusal', () => {
+  const bin = mkdtempSync(join(base, 'bin-'))
+  // Only this test preloads the module: it makes the read of /proc fail in the hook process.
+  const preload = join(bin, 'no-proc.mjs')
+  writeFileSync(
+    preload,
+    `import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+const real = fs.readdirSync
+fs.readdirSync = (path, ...rest) => {
+  if (path === '/proc') throw Object.assign(new Error('EACCES: test'), { path })
+  return real(path, ...rest)
+}
+syncBuiltinESMExports()
+`,
+  )
+  const extra = { PATH: `${bin}:${process.env.PATH}`, NODE_OPTIONS: `--import=${preload}` }
+  const answer = (limits, prompt, age) => {
+    const dir = fresh()
+    writeFileSync(
+      join(dir, 'resources.csv'),
+      `time,anon_mb,mem_max_mb,mem_psi_some60\n${new Date(Date.now() - age).toISOString()},1000,10000,0\n`,
+    )
+    writeFileSync(join(dir, 'control/limits.json'), JSON.stringify(limits))
+    const call = JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fixer', prompt } })
+    const result = run(dir, 'flow-hook.mjs', [], call, extra)
+    assert.ok(!existsSync(join(dir, 'resource-log.out')))
+    return JSON.parse(result.out).hookSpecificOutput
+  }
+  const note = /RESOURCE LOG not checked: \/proc cannot be read \(EACCES: test\)\. The hook started no logger\./g
+  const allowed = answer({ gates: { hookCheck: false }, caps: { total: 9 } }, 'Fix it.', 0)
+  assert.equal(allowed.additionalContext.match(note)?.length, 1)
+  const refused = answer(
+    { caps: { total: 9 } },
+    'Role: fixer\nIssue: #1\nCheck: --implementers 1 --total 4 --stability-running 0 --stability-ready 0 --row "r"\nFix it.',
+    10 * 60_000,
+  )
+  assert.equal(refused.permissionDecision, 'deny')
+  assert.equal(refused.permissionDecisionReason.match(note)?.length, 1)
+  assert.doesNotMatch(refused.permissionDecisionReason, /Dispatch again/)
 })

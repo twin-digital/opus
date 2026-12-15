@@ -51,6 +51,7 @@ const open = (ran: string[], record?: HubRecord, give: Record<string, string | u
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { image: IMAGE, prompt: PROMPT },
       handlers: {
@@ -207,6 +208,7 @@ describe('the replay of a task that called eachImage', () => {
     }
     const script: LoadedScript = {
       name: 'Snap',
+      code: '',
       componentType: SNAP,
       props: { images: LIST, target: TARGET },
       handlers: {

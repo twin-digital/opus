@@ -49,6 +49,7 @@ describe('workbenchOptions', () => {
       productViews: '/p/product/views/react',
       productTests: '/p/product/tests',
       scripts: '/p/workbench/scripts',
+      project: { root: '/p' },
       port: 5000,
       hubPort: 6000,
       viewTypes: false,

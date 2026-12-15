@@ -1,12 +1,16 @@
 // Usage: node ui-sweep.mjs <start|run|bug|status> [--packages a,b]
-//   start    start a detached `run` and return (one run at one time; the lock is <state>/ui-sweep/run.lock)
+//        node ui-sweep.mjs ci-check | ci-report --logs <folder>   (the workflow `ui-sweep.yaml`)
+//   ci-check   write `skip=true` when the commit GITHUB_SHA already passed the workflow, else `skip=false`
+//   ci-report  file the bug of the failed run of GITHUB_SHA from the logs of the failed parts
+//   start    start a detached `run` and return (one run at one time; the lock is <state>/ui-sweep/run.lock); with no
+//            room (ui-room.mjs), start no run
 //   run      fetch origin/main, set the sweep worktree to it, install, run the full UI suite through
 //            `check-change.mjs run --ui-only --ui-all`, write one row in <state>/ui-sweep.csv, file the bug, mail the lead
 //   bug      file the bug of the newest row with `not-filed`, and write its number in the row
 //   status   print the active run and the last 5 rows
 // Variables: WISHEM_REPO (default /workspace/opus), WISHEM_SWEEP_WORKTREE (default <repo>/.claude/worktrees/ui-sweep),
 // WISHEM_SWEEP_NO_GITHUB=1 (no `gh` call; the bug cell of a failed run is `not-filed`).
-// Exit code: 0, 1 when `bug` has no row to file, 2 for a usage error.
+// Exit code: 0, 1 when `bug` has no row to file, 2 for a usage error, 75 when `start` has no room.
 import { spawn, spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -14,16 +18,19 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { addItem } from './board-add.mjs'
 import { isMain } from './main-guard.mjs'
 import { failedTests } from './main-health.mjs'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { checkRoom, ROOM_EXIT } from './ui-room.mjs'
 
 export const HEADER = 'time,sha,result,bug,failing_specs,last_green,run_min,reason'
 const COLUMNS = HEADER.split(',')
@@ -192,22 +199,17 @@ const fileBug = (io, sha, body) => {
     )
     if (Number.isNaN(number)) return undefined
     const steps = [
-      ['api', '--method', 'PATCH', `repos/${REPO_SLUG}/issues/${number}`, '-f', 'type=Bug'],
       [
-        'project',
-        'item-add',
-        '6',
-        '--owner',
-        'twin-digital',
-        '--url',
-        `https://github.com/${REPO_SLUG}/issues/${number}`,
+        'set the type',
+        () => io.gh(['api', '--method', 'PATCH', `repos/${REPO_SLUG}/issues/${number}`, '-f', 'type=Bug']),
       ],
+      ['add to the project', () => addItem(number, io.gh)],
     ]
-    for (const args of steps) {
+    for (const [name, step] of steps) {
       try {
-        io.gh(args)
+        step()
       } catch (error) {
-        io.out(`UI-SWEEP: gh ${args[0]} ${args[1]} failed for #${number}: ${String(error.message).split('\n')[0]}`)
+        io.out(`UI-SWEEP: ${name} failed for #${number}: ${String(error.message).split('\n')[0]}`)
       }
     }
     return number
@@ -223,15 +225,9 @@ const rangeSubjects = (io, green, sha) => {
   return result.status === 0 ? stdoutOf(result).split('\n').filter(Boolean) : []
 }
 
-/** Returns `{ file, title }[]` of the failed tests of a part log. Turbo prefixes `<package>:<task>: ` are stripped. */
-export const testsOfPart = (part) => {
-  let text = ''
-  try {
-    text = readFileSync(part.log, 'utf8')
-  } catch {
-    // no log: the part id stands for the spec
-  }
-  text = text
+/** Returns `{ file, title }[]` of the failed tests of a log text. Turbo prefixes `<package>:<task>: ` are stripped. */
+export const testsOfLog = (id, log) => {
+  const text = log
     .split('\n')
     .map((line) => line.replace(TURBO_PREFIX, ''))
     .join('\n')
@@ -243,8 +239,19 @@ export const testsOfPart = (part) => {
   const located = [...new Set(text.split('\n').flatMap((line) => TEST_AT.exec(line)?.[1] ?? []))]
   if (located.length > 0) return located.map((file) => ({ file, title: '' }))
   const notOk = [...new Set(text.split('\n').flatMap((line) => NOT_OK.exec(line)?.[1] ?? []))]
-  if (notOk.length > 0) return notOk.map((title) => ({ file: part.id, title }))
-  return [{ file: part.id, title: '' }]
+  if (notOk.length > 0) return notOk.map((title) => ({ file: id, title }))
+  return [{ file: id, title: '' }]
+}
+
+/** Returns `testsOfLog` of the log file of a part. With no log, the part id stands for the spec. */
+export const testsOfPart = (part) => {
+  let text = ''
+  try {
+    text = readFileSync(part.log, 'utf8')
+  } catch {
+    // no log: the part id stands for the spec
+  }
+  return testsOfLog(part.id, text)
 }
 
 const bugFor = (io, row, failing) => {
@@ -378,6 +385,11 @@ const startRun = (argv, io) => {
     }
     rmSync(lockOf(io), { force: true })
   }
+  const room = io.uiRoom()
+  if (!room.ok) {
+    io.out(`UI-SWEEP no room: ${room.reasons.join('; ')}`)
+    return ROOM_EXIT
+  }
   const sha = stdoutOf(io.git(['rev-parse', 'origin/main'], { cwd: io.repo }))
   const time = isoOf(io.now())
   const log = join(io.stateDir, 'ui-sweep', `${time.replaceAll(':', '-')}.log`)
@@ -419,6 +431,50 @@ const bug = (io) => {
   return 0
 }
 
+const WORKFLOW = 'ui-sweep.yaml'
+
+/** Returns the SHAs of the successful runs of the scheduled workflow on `main`, newest first. */
+const passedRuns = (io, ...fields) =>
+  JSON.parse(
+    io.gh([
+      'api',
+      '-X',
+      'GET',
+      `repos/${REPO_SLUG}/actions/workflows/${WORKFLOW}/runs`,
+      '-f',
+      'branch=main',
+      '-f',
+      'status=success',
+      '-f',
+      'per_page=1',
+      ...fields.flatMap((field) => ['-f', field]),
+      '--jq',
+      '[.workflow_runs[].head_sha]',
+    ]),
+  )
+
+const ciCheck = (io) => {
+  io.output(`skip=${passedRuns(io, `head_sha=${io.env.GITHUB_SHA}`).length > 0}`)
+  return 0
+}
+
+/** Files the bug of a failed scheduled run. `folder` holds the logs of the failed parts. */
+const ciReport = (io, folder) => {
+  const logs =
+    existsSync(folder) ? readdirSync(folder, { recursive: true }).filter((name) => name.endsWith('.log')) : []
+  const failing = logs.sort().flatMap((name) => testsOfPart({ id: name, log: join(folder, name) }))
+  let green
+  try {
+    green = passedRuns(io)[0]
+  } catch (error) {
+    io.out(`UI-SWEEP: no last green run: ${String(error.message).split('\n')[0]}`)
+  }
+  const number = bugFor(io, { sha: io.env.GITHUB_SHA, last_green: green }, failing)
+  if (number === undefined) return 1
+  io.out(`UI-SWEEP bug #${number}`)
+  return 0
+}
+
 const status = (io) => {
   const lock = readLock(io)
   io.out(
@@ -437,13 +493,15 @@ const status = (io) => {
   return 0
 }
 
-/** Runs one command. `io` holds git, pnpm, check, gh, send, spawn, the clock, and the folders. Returns the exit code. */
+/** Runs one command. `io` holds git, pnpm, check, gh, send, spawn, the room check, the clock, and the folders. Returns the exit code. */
 export const main = async (argv, io) => {
   const [command] = argv
   if (command === 'start') return startRun(argv, io)
   if (command === 'run') return run(argv, io)
   if (command === 'bug') return bug(io)
   if (command === 'status') return status(io)
+  if (command === 'ci-check') return ciCheck(io)
+  if (command === 'ci-report' && argv[1] === '--logs' && argv[2]) return ciReport(io, argv[2])
   io.out('usage: node ui-sweep.mjs <start|run|bug|status> [--packages a,b]')
   return 2
 }
@@ -477,6 +535,7 @@ const realIo = async () => {
     ppid: process.ppid,
     now: () => Date.now(),
     alive: isAlive,
+    uiRoom: () => checkRoom({ stateDir: STATE_DIR }),
     packages: (root) =>
       [...discoverPackages(root).values()]
         .filter((pkg) => 'test:ui' in pkg.scripts)
@@ -520,6 +579,10 @@ const realIo = async () => {
       return child.pid
     },
     out: (line) => console.log(line),
+    output: (line) => {
+      console.log(line)
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`)
+    },
   }
 }
 

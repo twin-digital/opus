@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { checkRequest } from './check.js'
 import {
   MAX_TRIES,
@@ -33,7 +33,7 @@ export interface TrialClock {
 
 export interface StartOptions {
   project: string
-  requests: string
+  requests?: string
   wishem?: string
   driver?: string
   testLimit?: number
@@ -57,7 +57,8 @@ const DEFAULT_TEST_LIMIT = 600
 /**
  * The files that the lead agent puts in the run folder before the start.
  */
-const LEAD_FILES = new Set(['run.json', 'dispatch.md'])
+const LEAD_FILES = new Set(['run.json', 'dispatch.md', 'designer-guard.log'])
+const REQUESTS_NAME = 'requests.json'
 
 const real = (path: string): string => {
   try {
@@ -70,6 +71,21 @@ const real = (path: string): string => {
 const isInside = (inner: string, outer: string): boolean => {
   const path = relative(outer, inner)
   return path === '' || (!path.startsWith('..') && !path.startsWith('/'))
+}
+
+/**
+ * Gives `requests.json` of the nearest folder above the run folder.
+ */
+const findRequests = (run: string): string => {
+  for (let dir = dirname(run); ; dir = dirname(dir)) {
+    const file = join(dir, REQUESTS_NAME)
+    if (existsSync(file)) {
+      return file
+    }
+    if (dir === dirname(dir)) {
+      throw new TrialError(`no ${REQUESTS_NAME} in a folder above the run folder`)
+    }
+  }
 }
 
 const show = (state: RunState, request: TrialRequest, run: string): string =>
@@ -94,8 +110,8 @@ const current = (run: string): { state: RunState; file: RequestsFile; request: T
  */
 export const start = (run: string, options: StartOptions, clock: TrialClock): Reply => {
   const project = real(options.project)
-  const requests = real(options.requests)
   const runPath = real(run)
+  const requests = real(options.requests ?? findRequests(runPath))
   if (!existsSync(assetsOf(project))) {
     throw new TrialError(`${project} is not a project: it has no ${assetsOf(project)}`)
   }
@@ -142,7 +158,7 @@ type Agent = { ok: true; busy: boolean } | { ok: false; reason: string }
 const DRIVER_LIMIT_MS = 30_000
 
 /**
- * Reads `<driver> state`. The agent is busy, or a row is saving, when the state says so.
+ * Reads `<driver> state`. The agent is busy, a task works, or a row is saving, when the state says so.
  */
 const readAgent = (driver: string, project: string): Agent => {
   const result = spawnSync(driver, ['state', '--project', project], {
@@ -159,12 +175,13 @@ const readAgent = (driver: string, project: string): Agent => {
   if (!lines.some((line) => line === 'agent: busy' || line === 'agent: idle')) {
     return { ok: false, reason: 'the state of the driver has no line "agent:"' }
   }
-  return { ok: true, busy: lines.includes('agent: busy') || lines.some((line) => line.endsWith(' [saving]')) }
+  const busy = lines.includes('agent: busy') || lines.includes('tasks: working')
+  return { ok: true, busy: busy || lines.some((line) => line.endsWith(' [saving]')) }
 }
 
 /**
  * Waits until the files of the pictures keep their size and time for `quietMs`, the agent is not busy,
- * and no row is saving. Gives the reason at the limit, or when the state of the driver cannot be read.
+ * no task works, and no row is saving. Gives the reason at the limit, or when the state of the driver cannot be read.
  */
 export const waitQuiet = async (
   project: string,
@@ -193,7 +210,7 @@ export const waitQuiet = async (
   let problem = look()
   while (problem === undefined && clock.now() - since < quiet) {
     if (clock.now() - began >= limit) {
-      return { quiet: false, reason: 'the workbench still writes a picture or the agent is busy' }
+      return { quiet: false, reason: 'the workbench still writes a picture, or a task works or the agent is busy' }
     }
     await clock.sleep(poll)
     problem = look()

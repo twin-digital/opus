@@ -27,6 +27,10 @@ import { alive, untilDead } from './test-support.js'
  */
 const START_MS = 9000
 /**
+ * The start limit of the test that reaches it: at least 3 times the expected time of one start of less than 1 second.
+ */
+const SHORT_START_MS = 4000
+/**
  * The limit of one wait for a scan, a task, or the end of a process: shorter than the limit of a test.
  */
 const WAIT_MS = 10_000
@@ -416,12 +420,12 @@ describe('the restart of the script host', () => {
     'rejects when the new process passes the start limit, and keeps the old process',
     async () => {
       const { root, folder, write } = await layout(code(1))
-      const run = await open(folder)
+      const run = await open(folder, { startTimeoutMs: SHORT_START_MS })
       const { host } = run
       await writeForNewProcess(run, write, HELD)
       const old = host.pid
       await expect(within(run.restart(), RESTART_MS)).rejects.toThrow(
-        `the script process did not start in ${String(START_MS / 1000)} seconds`,
+        `the script process did not start in ${String(SHORT_START_MS / 1000)} seconds`,
       )
       expect(run.lines).toContain('held')
       expect(host.pid).toBe(old)

@@ -189,3 +189,19 @@ test('reports "remove failed" and exits 2 when git cannot remove the worktree', 
   assert.equal(existsSync(tree), true)
   assert.match(branches(root), /feat/)
 })
+
+test('with --check, changes nothing and accepts what it would remove', () => {
+  const { root, tree } = makeRepo()
+  const result = run(tree, ['--check'])
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(existsSync(tree))
+  assert.match(branches(root), /feat/)
+})
+
+test('with --check, refuses with the same reason', () => {
+  const { tree } = makeRepo()
+  writeFileSync(join(tree, 'new.txt'), 'x')
+  const result = run(tree, ['--check'])
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /uncommitted/)
+})

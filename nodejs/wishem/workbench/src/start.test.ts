@@ -58,9 +58,15 @@ describe('the start script of the base workbench', () => {
     const link = await openLink(await webSocketChannel(socket), [{ id: 'start-test', kind: 'output' }])
     try {
       const store = link.ports['start-test'].read().store as Model
-      expect(store.definitions.map((definition) => definition.label)).toEqual(['AppBar'])
+      expect(store.definitions.map((definition) => definition.label)).toEqual([
+        'AppBar',
+        'Pipeline',
+        'Generate',
+        'Asset',
+        'File',
+      ])
       expect(store.entities).toHaveLength(1)
-      const type = store.definitions[0]
+      const type = store.definitions.find((definition) => definition.label === 'AppBar')!
       expect(store.entities[0].components[0].fields).toEqual({ [type.fields[0].id]: 'Wishem' })
     } finally {
       link.close()

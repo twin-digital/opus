@@ -1,0 +1,56 @@
+// fixture package
+import { task } from '@thrashplay/wishem-scripts'
+import type { ImageListItem, Script } from '@thrashplay/wishem-scripts'
+import { decode, encode } from 'fast-png'
+
+interface Props {
+  readonly images: readonly ImageListItem[] | undefined
+  readonly palette: string | undefined
+  readonly target: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly images: readonly ImageListItem[] | undefined }
+}
+
+const colorsOf = (palette: string): number[][] =>
+  palette
+    .split(/[\s,]+/)
+    .filter((color) => /^#[0-9a-f]{6}$/i.test(color))
+    .map((color) => [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16)))
+
+const distance = (color: number[], pixel: Uint8Array): number =>
+  color.reduce((sum, value, channel) => sum + (value - pixel[channel]) ** 2, 0)
+
+const snap = (bytes: Uint8Array, colors: number[][]) => {
+  const { width, height, data, channels, depth } = decode(bytes)
+  if (channels !== 4 || depth !== 8 || colors.length === 0) {
+    return {}
+  }
+  const pixels = new Uint8Array(data)
+  let snapped = 0
+  for (let at = 0; at < pixels.length; at += 4) {
+    const pixel = pixels.subarray(at, at + 4)
+    if (pixel[3] === 0) {
+      continue
+    }
+    // The first color wins a tie.
+    const nearest = colors.reduce((best, color) => (distance(color, pixel) < distance(best, pixel) ? color : best))
+    if (distance(nearest, pixel) > 0) {
+      pixel.set(nearest)
+      snapped += 1
+    }
+  }
+  if (snapped === 0) {
+    return { notes: { snapped } }
+  }
+  return { image: encode({ width, height, data: pixels, channels, depth }), notes: { snapped } }
+}
+
+export default {
+  changed: task(async ({ images, palette }, { eachImage }) => {
+    const colors = colorsOf(palette ?? '')
+    const repaired = await eachImage(images, (image) => snap(image, colors))
+    return { through: { target: { images: repaired } } }
+  }),
+} satisfies Script<Props, never, Refs>

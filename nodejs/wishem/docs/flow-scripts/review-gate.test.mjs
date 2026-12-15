@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandFor } from './check-change.mjs'
@@ -315,7 +315,7 @@ const makeRepo = () => {
     })
     return { code: result.status ?? 1, out: `${result.stdout}${result.stderr}`.trim() }
   }
-  return { dir, base, listPart, receipt, verify, commit }
+  return { dir, env, base, listPart, receipt, verify, commit }
 }
 
 test('the gate passes a receipt of the selected specs through the real verify', () => {
@@ -399,4 +399,70 @@ test('fileSize gives the byte count of a file, and undefined for a folder or a m
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+const FAST = ['9-x', '--fast']
+const noReceipt = () => {
+  throw new Error('verify ran')
+}
+
+test('--fast runs the four checks with no receipt, and records nothing', () => {
+  const result = make({ argv: FAST, io: { verify: noReceipt } })
+  assert.equal(result.code, 0)
+  assert.deepEqual(result.output.split('\n'), [
+    'PASS tasks',
+    'PASS changesets',
+    'PASS guide: 3 steps, 1 changed',
+    'PASS git status',
+    'FAST pass',
+  ])
+  assert.deepEqual(result.records, [])
+})
+
+test('--fast fails for each of its checks', () => {
+  const cases = [
+    ['tasks', { files: { 'openspec/changes/9-x/tasks.md': '- [ ] 1.1 x\n' } }],
+    ['changesets', { files: { '.changeset/9-01-core.md': changeset('@t/other') } }],
+    ['guide', { files: { '.superpowers/guide-run.txt': undefined } }],
+    ['git status', { io: { status: () => ' M a\n' } }],
+  ]
+  for (const [name, over] of cases) {
+    const result = make({ ...over, argv: FAST, io: { verify: noReceipt, ...over.io } })
+    assert.equal(result.code, 1, name)
+    assert.match(line(result, name), /^FAIL /)
+    assert.equal(result.output.split('\n').at(-1), 'FAST fail: 1 check')
+    assert.deepEqual(result.records, [])
+  }
+})
+
+test('--fast takes --guide, and refuses --receipt and a second --fast', () => {
+  const files = { '.superpowers/guide-run.txt': undefined, '/x/g.txt': GUIDE }
+  assert.equal(make({ files, argv: [...FAST, '--guide', '/x/g.txt'] }).code, 0)
+  assert.equal(make({ argv: [...FAST, '--receipt', '/r/abc.json'] }).code, 2)
+  assert.equal(make({ argv: [...FAST, '--fast'] }).code, 2)
+})
+
+test('the command line with --fast stops with exit code 1 before a receipt exists', () => {
+  const repo = makeRepo()
+  try {
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, 'review-gate.mjs'), '9-x', '--fast'], {
+      cwd: join(repo.dir, 'repo'),
+      env: { ...repo.env, WISHEM_STATE_DIR: join(repo.dir, 'state') },
+      encoding: 'utf8',
+      timeout: 30_000,
+    })
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stdout, /^FAIL tasks: no openspec\/changes\/9-x\/tasks\.md$/m)
+    assert.match(result.stdout, /\nFAST fail: \d+ checks\n$/)
+    assert.equal(existsSync(join(repo.dir, 'state', 'reports')), false)
+  } finally {
+    rmSync(repo.dir, { recursive: true, force: true })
+  }
+})
+
+test('the gate-runner role runs the fast checks before the test parts', () => {
+  const role = readFileSync(join(import.meta.dirname, '..', 'flow', 'agents', 'gate-runner.md'), 'utf8')
+  const fast = role.indexOf('review-gate.mjs <change> --fast')
+  const run = role.indexOf('check-change.mjs run --ui')
+  assert.ok(fast !== -1 && fast < run, `fast at ${fast}, run at ${run}`)
 })

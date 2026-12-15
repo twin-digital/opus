@@ -118,6 +118,10 @@ export interface ImportServer {
    */
   puts: PutCall[]
   /**
+   * Each call of `put` of the workbench byte storage.
+   */
+  workbenchPuts: PutCall[]
+  /**
    * The paths that the plugin passed to `next`.
    */
   nexts: string[]
@@ -142,6 +146,10 @@ export interface ImportServer {
 
 export interface ImportServerOptions {
   put?: StoredBytes['put']
+  /**
+   * The `put` of the workbench byte storage.
+   */
+  workbenchPut?: StoredBytes['put']
   /**
    * No product: the source gives `undefined`.
    */
@@ -183,6 +191,7 @@ const okPut = (data: Uint8Array): Promise<PutBytesResult> =>
  */
 export const startImportServer = async (options: ImportServerOptions = {}): Promise<ImportServer> => {
   const puts: PutCall[] = []
+  const workbenchPuts: PutCall[] = []
   const nexts: string[] = []
   const logs: string[] = []
   const unhandled: unknown[] = []
@@ -200,7 +209,15 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
           return put(data, putOptions)
         },
       }
+  const workbenchPut = options.workbenchPut ?? okPut
+  const workbench = () => ({
+    put: (data: Uint8Array, putOptions?: PutBytesOptions) => {
+      workbenchPuts.push({ data, options: putOptions })
+      return workbenchPut(data, putOptions)
+    },
+  })
   const plugin = importPlugin(source, {
+    workbench,
     log: (line) => logs.push(line),
     ...(options.limits === undefined ? {} : { limits: options.limits }),
   })
@@ -231,6 +248,7 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
   return {
     url: `http://127.0.0.1:${String(port)}`,
     puts,
+    workbenchPuts,
     nexts,
     logs,
     unhandled,

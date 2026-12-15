@@ -31,6 +31,7 @@ const model: Model = {
 
 const script: LoadedScript = {
   name: 'AppBar',
+  code: '',
   componentType: BAR,
   props: { title: TITLE, renames: RENAMES },
   handlers: { changed: (props) => ({ renames: ((props.renames as number | undefined) ?? 0) + 1 }) },

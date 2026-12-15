@@ -9,7 +9,7 @@ export interface CliIo {
 }
 
 export const USAGE = `usage:
-  wishem-change-trial start <run folder> --project <copy> --requests <file> [--wishem <command>] [--driver <command>] [--test-limit <s>]
+  wishem-change-trial start <run folder> --project <copy> [--requests <file>] [--wishem <command>] [--driver <command>] [--test-limit <s>]
   wishem-change-trial done <run folder>
   wishem-change-trial status <run folder>
 `
@@ -83,7 +83,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
           folder,
           {
             project: resolve(need(values.project, '--project')),
-            requests: resolve(need(values.requests, '--requests')),
+            requests: values.requests === undefined ? undefined : resolve(values.requests),
             wishem: values.wishem,
             driver: values.driver,
             testLimit: positive(values['test-limit']),

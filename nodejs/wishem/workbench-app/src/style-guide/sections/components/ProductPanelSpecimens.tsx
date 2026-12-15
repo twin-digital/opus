@@ -16,6 +16,7 @@ import { EntityList, type EntityListItem } from '../../../components/EntityList.
 import {
   FieldRow,
   type ChangeOutcome,
+  type ComponentListItem,
   type ComponentOptionGroup,
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
@@ -230,6 +231,19 @@ const twoImages: ImageItem[] = [
 ]
 const imageListProps = { field: imageListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const assetListProps = { field: assetListField, assets: listAssets, bytesUrl: specimenBytesUrl }
+const stageListField: FieldDefinition = { id: 'f_stages', label: 'stages', type: 'component-list' }
+const stageItem = (index: number) => {
+  const number = String(index + 1).padStart(2, '0')
+  return { id: `c_${number}`, text: `File · c_1a2b3c${number} in asset ship · a_5f0e1d2c` }
+}
+const threeStages = [0, 1, 2].map(stageItem)
+const missingStages = [stageItem(0), stageItem(1), { id: MISSING_ID }]
+const twelveStages = Array.from({ length: 12 }, (_, index) => stageItem(index))
+const stageProps = (items: readonly ComponentListItem[]) => ({
+  field: stageListField,
+  value: items.map((item) => item.id),
+  items,
+})
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
 const newType: NewType = {
@@ -477,6 +491,26 @@ export const ProductPanelSpecimens = () => (
     </Specimen>
     <Specimen label='Field row, reference list, disabled'>
       <FieldRow field={{ id: 'f_cards', label: 'Cards', type: 'reference-list' }} value={cards} options={cardOptions} />
+    </Specimen>
+    <Specimen label='Field row, component list'>
+      <FieldRow {...stageProps(threeStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, empty'>
+      <FieldRow {...stageProps([])} />
+    </Specimen>
+    <Specimen label='Field row, component list, not found'>
+      <FieldRow {...stageProps(missingStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, twelve items'>
+      <FieldRow {...stageProps(twelveStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, twelve items, all shown'>
+      <FieldRow {...stageProps(twelveStages)} initialShowAll />
+    </Specimen>
+    <Specimen label='Field row, component list, narrow'>
+      <div className='w-[390px] max-w-full' data-testid='component-list-narrow'>
+        <FieldRow {...stageProps(missingStages)} />
+      </div>
     </Specimen>
     <Specimen label='Field row, component'>
       <FieldRow

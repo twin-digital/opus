@@ -14,13 +14,16 @@ const IDLE: ImportState = { results: [], skipped: 0, running: false }
 
 /**
  * The import of files into the product. The type and the input port are read at the time of each file.
- * Gives the props of `ImportControls` and the function for dropped files.
+ * Gives the props of `ImportControls`, without the dialog, and the function for dropped files.
  */
 export const useImport = (
   input: InputPort | undefined,
   definitions: readonly ComponentTypeDefinition[],
   note?: string,
-): { controls: ImportControlsProps; onFiles: ((files: File[]) => void) | undefined } => {
+): {
+  controls: Omit<ImportControlsProps, 'renderNewImage' | 'onGenerate' | 'problem'>
+  onFiles: ((files: File[]) => void) | undefined
+} => {
   const [state, setState] = useState<ImportState>(IDLE)
   const [queue, setQueue] = useState<ImportQueue>()
   const inputRef = useRef(input)

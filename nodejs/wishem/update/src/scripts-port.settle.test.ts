@@ -37,6 +37,7 @@ const build = () => {
   const gate = { refusing: false, rejecting: false }
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: {

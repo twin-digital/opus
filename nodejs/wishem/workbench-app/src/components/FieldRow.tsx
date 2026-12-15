@@ -48,6 +48,17 @@ export interface ReferenceState {
 }
 
 /**
+ * One item of the value of a `component-list` field.
+ */
+export interface ComponentListItem {
+  id: Id
+  /**
+   * The text of the select of a `component` field. No value: no component has the ID.
+   */
+  text?: string
+}
+
+/**
  * A change of a `reference-list` field.
  */
 export interface ListChange {
@@ -75,6 +86,10 @@ export interface FieldRowProps {
    */
   assets?: readonly AssetOption[]
   /**
+   * The items of a `component-list` field, in the order of the value.
+   */
+  items?: readonly ComponentListItem[]
+  /**
    * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
    */
   bytesUrl?: (hash: string) => string
@@ -95,7 +110,7 @@ export interface FieldRowProps {
    */
   onClear?: () => Promise<ChangeOutcome>
   /**
-   * The saved value of a row whose live value is different. The row shows the line `Saved value` and the button `Keep live value`.
+   * The saved value of a row whose live value is different. The row shows the line `Saved value` and the button `Keep live value`. A `component-list` row shows the line only.
    */
   saved?: { value: FieldValue | undefined }
   /**
@@ -186,6 +201,7 @@ export const FieldRow = ({
   options = [],
   groups = [],
   assets = [],
+  items: componentItems = [],
   bytesUrl,
   imageStates,
   reference,
@@ -391,12 +407,14 @@ export const FieldRow = ({
   const isAssets = field.type === 'asset-list'
   const isImages = field.type === 'image-list'
   const isList = isAssets || field.type === 'reference-list'
+  const isComponents = field.type === 'component-list'
   const pictures = isImages && Array.isArray(value) ? (value as readonly ImageItem[]) : []
   const imageWindow = shownItems(pictures, showAll)
   const listWindow = isAssets ? shownItems(items, showAll) : { shown: items, first: 0, long: false }
   const longCount =
     isImages ? pictures.length
     : isAssets ? items.length
+    : isComponents ? componentItems.length
     : 0
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && longCount <= LIST_LIMIT) {
@@ -618,6 +636,45 @@ export const FieldRow = ({
                 </li>
               )
             })}
+          </ol>
+        )}
+      </div>
+    )
+  } else if (isComponents) {
+    const long = componentItems.length > LIST_LIMIT
+    const shown = showAll ? componentItems : componentItems.slice(0, LIST_LIMIT)
+    control = (
+      <div className='min-w-0 flex-1'>
+        {componentItems.length === 0 && <span className='text-ui text-fg-muted'>No components.</span>}
+        {long && (
+          <LongListLine
+            id={id}
+            count={componentItems.length}
+            shown={shown.length}
+            open={showAll}
+            label={field.label}
+            openText={`Show the first ${LIST_LIMIT}`}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            // The row has no control that can take the focus.
+            onFocusLost={() => undefined}
+          />
+        )}
+        {componentItems.length > 0 && (
+          <ol
+            id={`${id}-items`}
+            aria-labelledby={`${id}-label`}
+            aria-describedby={describedBy(long ? `${id}-shown` : undefined)}
+            className='grid list-decimal gap-2 pl-6'
+          >
+            {shown.map((item, index) => (
+              <li key={`${index}:${item.id}`} data-item className='min-w-0'>
+                {item.text === undefined ?
+                  <span className='text-ui text-fg-muted'>Not found</span>
+                : <span className='text-ui break-words text-fg'>{item.text}</span>}
+              </li>
+            ))}
           </ol>
         )}
       </div>
@@ -900,29 +957,31 @@ export const FieldRow = ({
       <div className='grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-4 py-2 @lg:grid-cols-[8rem_5rem_minmax(0,1fr)]'>
         <label
           id={`${id}-label`}
-          htmlFor={isList || isImages ? undefined : id}
+          htmlFor={isList || isImages || isComponents ? undefined : id}
           className='min-w-0 text-ui break-words text-fg'
         >
           {field.label}
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
         <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || lineCount > 1 ? 'items-start' : 'items-center'}`}
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || isComponents || lineCount > 1 ? 'items-start' : 'items-center'}`}
         >
           {control}
-          <span className='shrink-0'>
-            <Button
-              ref={clearButton}
-              accessibleName={`Clear ${field.label}`}
-              disabled={!onClear || saving || value === undefined}
-              focusableWhenDisabled
-              onClick={clear}
-            >
-              Clear
-            </Button>
-          </span>
+          {!isComponents && (
+            <span className='shrink-0'>
+              <Button
+                ref={clearButton}
+                accessibleName={`Clear ${field.label}`}
+                disabled={!onClear || saving || value === undefined}
+                focusableWhenDisabled
+                onClick={clear}
+              >
+                Clear
+              </Button>
+            </span>
+          )}
           {saving && <span className='font-mono text-label font-medium text-fg-muted uppercase'>Saving</span>}
-          {value === undefined && !saving && field.type !== 'reference' && !isList && !isImages && (
+          {value === undefined && !saving && field.type !== 'reference' && !isList && !isImages && !isComponents && (
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
@@ -936,16 +995,18 @@ export const FieldRow = ({
             <span id={`${id}-saved`} className='min-w-0 text-label break-words text-fg-muted'>
               {savedLine}
             </span>
-            <Button
-              variant='quiet'
-              accessibleName={`Keep live value of ${field.label}`}
-              disabled={!onKeepLive || saving}
-              focusableWhenDisabled
-              aria-busy={busy}
-              onClick={keep}
-            >
-              Keep live value
-            </Button>
+            {!isComponents && (
+              <Button
+                variant='quiet'
+                accessibleName={`Keep live value of ${field.label}`}
+                disabled={!onKeepLive || saving}
+                focusableWhenDisabled
+                aria-busy={busy}
+                onClick={keep}
+              >
+                Keep live value
+              </Button>
+            )}
           </div>
         )}
         {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (

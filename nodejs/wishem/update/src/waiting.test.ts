@@ -21,6 +21,7 @@ const model = (...definitions: ComponentTypeDefinition[]): Model => ({ assets: [
 
 const script = (name: string, componentType: string, props: Record<string, string>): LoadedScript => ({
   name,
+  code: '',
   componentType,
   props,
   handlers: {},

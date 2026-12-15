@@ -10,6 +10,7 @@ import {
   checkViewSchema,
   editScriptSchema,
   editViewSchema,
+  setFieldSchema,
   writeViewSchema,
   writeScriptSchema,
 } from './schemas.js'
@@ -140,5 +141,15 @@ describe('editScriptSchema and editViewSchema', () => {
   it('editScriptSchema takes a wish, and editViewSchema has no wish', () => {
     expect(editScriptSchema.safeParse({ ...args, wish: 'a' }).success).toBe(true)
     expect(Object.keys(editViewSchema.shape)).not.toContain('wish')
+  })
+})
+
+describe('the descriptions of the field arguments and component-list', () => {
+  it('names the type component-list for requires', () => {
+    expect(addFieldSchema.shape.requires.description).toContain('"component-list"')
+  })
+
+  it('names the list of component IDs for a value', () => {
+    expect(setFieldSchema.shape.value.description).toContain('component IDs')
   })
 })

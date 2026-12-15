@@ -2,10 +2,12 @@
 // The due items of the control folder. Usage: node due.mjs <command>
 //   list                     each item with its last time and its next time
 //   lines [--mark]           one line for each item that is due; with --mark, at most one time in 30 minutes for each item
+//                            without --mark, first one line for each open bug `UI sweep fails on main at <sha>`
 //   start <id> [--by <who>]  record that the work on the item started; the Stop hook of the lead then lets a stop pass for an overdue item
 //   done <id> [--by <who>] [--step2 <text>]   record that the item was done; board-sync needs the step-2 result; a one-time item (at) moves to due/done/
 import { isMain } from './main-guard.mjs'
 import { dueEvent, dueStatus, finishDue } from './control-lib.mjs'
+import { execGh } from './rate-limit.mjs'
 
 const SHOW_EVERY_MS = 30 * 60_000
 const [command, ...rest] = process.argv.slice(2)
@@ -26,6 +28,43 @@ export const dueLines = (mark = false, at = Date.now()) =>
       return `DUE ${item.id} (${item.done === 0 ? 'never done' : `${hours(at - item.done)} since the last time`}): ${item.file}`
     })
 
+const ghText = (args) =>
+  execGh(args, {
+    env: { ...process.env, GH_ORG: 'twin-digital' },
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 30_000,
+  })
+
+/** Returns one line for each open bug of a failed full UI run of `main` (owner rule R-052). */
+export const sweepBugLines = (gh = ghText) => {
+  try {
+    return gh([
+      'api',
+      '-X',
+      'GET',
+      'repos/twin-digital/opus/issues',
+      '-f',
+      'state=open',
+      '-f',
+      'labels=app:wishem',
+      '-f',
+      'per_page=100',
+      '--paginate',
+      '--jq',
+      '.[] | select(.title | startswith("UI sweep fails on main at ")) | "\\(.number)\\t\\(.title)"',
+    ])
+      .split('\n')
+      .filter(Boolean)
+      .map((row) => {
+        const [number, title] = row.split('\t')
+        return `FIRST WORK (R-052): #${number} ${title}. Start a fixer now, or in the next free slot, before each milestone item.`
+      })
+  } catch (error) {
+    return [`unknown: the read of the UI sweep bugs failed (${String(error.message).split('\n')[0]})`]
+  }
+}
+
 if (isMain(import.meta.url)) {
   if (command === 'list') {
     for (const item of dueStatus())
@@ -37,7 +76,9 @@ if (isMain(import.meta.url)) {
         }${item.id}: ${item.meta.every ? `every ${item.meta.every}` : `at ${item.meta.at}`}; last ${stamp(item.done)}; next ${stamp(item.next)}`,
       )
   } else if (command === 'lines') {
-    for (const line of dueLines(rest.includes('--mark'))) console.log(line)
+    const mark = rest.includes('--mark')
+    for (const line of [...(mark || process.env.WISHEM_NO_GITHUB ? [] : sweepBugLines()), ...dueLines(mark)])
+      console.log(line)
   } else if (command === 'start' && rest[0] && dueStatus().some((item) => item.id === rest[0])) {
     dueEvent(rest[0], 'start', by, dueStatus().find((item) => item.id === rest[0])?.meta.since)
     console.log(`${rest[0]} started`)

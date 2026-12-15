@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
+import { isBuiltin } from 'node:module'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -437,7 +438,7 @@ describe('buildProduct', () => {
     ].map((match) => match[1] || match[2] || match[3])
 
     expect(imported.length).toBeGreaterThan(0)
-    expect(imported.filter((name) => !name.startsWith('node:'))).toEqual([])
+    expect(imported.filter((name) => !isBuiltin(name))).toEqual([])
   })
 
   it('holds ws in construct.mjs only', () => {

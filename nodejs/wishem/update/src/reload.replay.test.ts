@@ -27,6 +27,7 @@ const model = (): Model => ({
 const countSet = (by: number, digest: string): ScriptSet => {
   const script: LoadedScript = {
     name: 'Count',
+    code: '',
     componentType: COUNTER,
     props: { count: COUNT },
     handlers: { 'time/advance': (props) => ({ count: (props.count as number) + by }) },

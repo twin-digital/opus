@@ -1,6 +1,6 @@
 // Usage: node --test resource-log.test.mjs
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -153,5 +153,24 @@ test('heavy_lock_held counts the held locks of slots above 4', async () => {
         // The holder has ended.
       }
     }
+  }
+})
+
+test('an argument that is not a positive number starts no logger and writes no row', () => {
+  const before = `${OLD_HEADER}\n${OLD_ROW}\n`
+  for (const argument of ['--help', 'abc', '', '0', '-1', 'NaN', 'Infinity']) {
+    const state = mkdtempSync(join(base, 'state-'))
+    const log = join(state, 'resources.csv')
+    writeFileSync(log, before)
+    // A logger that starts is killed at the timeout, and then its status is null.
+    const result = spawnSync(process.execPath, [script, argument], {
+      env: { ...process.env, WISHEM_STATE_DIR: state },
+      encoding: 'utf8',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    })
+    assert.equal(result.status, 2, `exit code for '${argument}'`)
+    assert.match(result.stderr, /^Usage: node resource-log\.mjs \[interval-ms\]/)
+    assert.equal(readFileSync(log, 'utf8'), before)
   }
 })

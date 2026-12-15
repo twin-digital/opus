@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Reac
 import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
 import type { Id } from '@thrashplay/wishem-core'
 import type { AssetItem } from './assets.js'
+import { CostLine } from './CostLine.js'
 import { ListFilter } from './ListFilter.js'
 import { matchesFilter } from './list-filter.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
@@ -15,6 +16,10 @@ export interface AssetListProps {
    */
   controls?: ReactNode
   /**
+   * What all images of the project cost, in US dollars. It shows when it is above zero.
+   */
+  cost?: number
+  /**
    * The first state of a long list: all items shown. For the style guide and the tests.
    */
   initialShowAll?: boolean
@@ -26,6 +31,10 @@ export interface AssetListProps {
    * Called with the ID of the option that a click, Enter, or Space selects. With no function, these do nothing.
    */
   onSelect?: (id: Id) => void
+  /**
+   * Called with the ID of the option of a double click.
+   */
+  onOpen?: (id: Id) => void
   /**
    * The first text of the filter, for the style guide and the tests.
    */
@@ -45,9 +54,11 @@ export const AssetList = ({
   items,
   bytesUrl,
   controls,
+  cost = 0,
   initialShowAll,
   selected,
   onSelect,
+  onOpen,
   initialFilter = '',
 }: AssetListProps) => {
   const id = useId()
@@ -128,11 +139,18 @@ export const AssetList = ({
     event.preventDefault()
   }
 
+  const total = cost > 0 && (
+    <div className='px-4'>
+      <CostLine label='Cost of all images:' cost={cost} />
+    </div>
+  )
+
   return (
     <div ref={root} tabIndex={-1} className='min-w-0 outline-none'>
       {items.length === 0 ?
         <>
           {controls}
+          {total}
           <div className='h-32'>
             <ZeroState label='Assets' message='No assets yet.' />
           </div>
@@ -149,6 +167,7 @@ export const AssetList = ({
             status={filtering ? `${shown.length} of ${items.length} assets shown` : ''}
           />
           {controls}
+          {total}
           {long && (
             <div className='px-4 py-1'>
               <LongListLine
@@ -196,6 +215,9 @@ export const AssetList = ({
                   onClick={() => {
                     onSelect?.(item.id)
                     optionOf(item.id)?.focus()
+                  }}
+                  onDoubleClick={() => {
+                    onOpen?.(item.id)
                   }}
                 >
                   <Thumbnail hash={item.hash} bytesUrl={bytesUrl} />

@@ -65,6 +65,7 @@ const open = async ({ countWaits = true, broken = false }: Options = {}) => {
       void calls.push(`${name}:${event.type}`)
   const color = (reload: Handler<Record<string, PropValue>>): LoadedScript => ({
     name: 'Color',
+    code: '',
     componentType: COLORED,
     props: { color: COLOR },
     handlers: {
@@ -80,6 +81,7 @@ const open = async ({ countWaits = true, broken = false }: Options = {}) => {
   })
   const count: LoadedScript = {
     name: 'Count',
+    code: '',
     componentType: COUNTER,
     props: countWaits ? { count: COUNT, step: STEP } : { count: COUNT },
     handlers: { start: note('Count'), reload: note('Count') },

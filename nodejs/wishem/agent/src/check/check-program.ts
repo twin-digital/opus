@@ -29,6 +29,7 @@ import { findNodeLoads, type NodeLoads } from './node-load.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
 import { checkRules, hiddenTypeProblems, helperLoadProblems, javaScriptProblems, sitesOf } from './rules.js'
+import { stageSidecarProblems } from './stage-sidecar.js'
 
 export interface RunningCheck {
   /**
@@ -222,6 +223,20 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       })
     }
 
+    // A sidecar with no problem is a JSON object.
+    const object = isView || sidecarProblems.length > 0 ? {} : (JSON.parse(sidecar) as Record<string, unknown>)
+    const isStage = 'stage' in object
+    const stageProblems: CodeProblem[] =
+      isStage ?
+        stageSidecarProblems({
+          file: sidecarFile,
+          sidecar: object,
+          componentType: types.componentType,
+          props: types.props,
+          definitions,
+        }).map((message) => ({ file: sidecarFile, message }))
+      : []
+
     // Node.js loads the files of a script. A bundler loads the files of a view.
     const nodeLoads = (): NodeLoads =>
       isView ? { files: [], needs: [], problems: [] } : findNodeLoads(codeRel, lookup)
@@ -366,7 +381,13 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           ...loads.problems.map(({ path, ...problem }) => ({ file: shownOf(path), ...problem })),
         ]
         const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
-        const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...imported, ...syntax]
+        const problems: CodeProblem[] = [
+          ...sidecarProblems,
+          ...stageProblems,
+          ...rules.problems,
+          ...imported,
+          ...syntax,
+        ]
         // A file behind a link is not read, so the types are not complete.
         if (syntax.length === 0 && hasTypes && linked.size === 0) {
           const semantic = checked.flatMap((file) =>
@@ -395,6 +416,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
                   codePath,
                   probePath,
                   propNames: new Set(Object.keys(types.props ?? {})),
+                  isStage,
                 })),
             )
           }

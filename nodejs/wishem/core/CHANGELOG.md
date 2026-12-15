@@ -1,5 +1,27 @@
 # @thrashplay/wishem-core
 
+## 0.5.0
+
+### Minor Changes
+
+- 3ffd5d5: A requirement item matches the first field whose label is its name, and else the first field whose prop name is its name.
+- 10db05b: The store applies the inputs `set-component-type-label` and `set-field-label`.
+- 9f7ff4d: Add `positionOf`, `POSITION_TYPE_ID`, `POSITION_X_FIELD_ID`, `POSITION_Y_FIELD_ID`, and the type `EntityPosition`: the position of an entity from its `Position` component.
+- 37a3a57: Add the export `isAssetFilePath`: the rule of the path `assets/<name>` of an asset file (#1690).
+- e3cccd2: `core` exports the name rule of an entity and of an asset: `isNameField`, `nameFields`, `nameFieldOf`, `nameOf`, and the type `NameFieldPlace`.
+- e3cccd2: The store has the input `set-asset-name` (`storeInputs(id).setAssetName`) and the type `SetAssetNamePayload`. The input sets, adds, or clears the name of an asset.
+- e3cccd2: The input `remove-asset` accepts `clear: true` (`storeInputs(id).removeAsset(asset, { clear: true })`) and the type `RemoveAssetOptions`. With `clear: true`, the input removes the asset and clears each use of it in the same input.
+- 53538e1: Add the field type `component-list`: an ordered list of distinct component IDs.
+
+### Patch Changes
+
+- f51b7eb: Name the second entity or the second asset as a whole in the problem of a duplicate ID.
+- f51b7eb: Print the line and the column in the terminal line of a problem, as `<file>:<line>:<column>`.
+- f51b7eb: The message of text that is not valid JSON has no `(line N)` when the parser gives the position.
+- 42e177d: The rename and the clear of `set-asset-name` do not check the whole model.
+- 42e177d: `set-asset-name` refuses a type ID that exists with one problem.
+- @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

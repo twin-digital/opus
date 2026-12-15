@@ -55,6 +55,7 @@ const problemsOf = (code: string, files: Record<string, string> = {}) => {
       codePath,
       probePath,
       propNames: new Set(Object.keys(types.props ?? {})),
+      isStage: false,
     }),
   }
 }

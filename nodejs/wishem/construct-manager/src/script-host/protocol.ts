@@ -52,6 +52,10 @@ export type HostRequest =
       part: UpdatePart
       input: RecordedInput
       state: HostState
+      /**
+       * The result of `isPerson` for the source of the input, when the host has `isPerson`.
+       */
+      person?: boolean
     }
   /**
    * Starts the script process: the folder to load and the options of the watch.
@@ -60,10 +64,18 @@ export type HostRequest =
       type: 'start'
       folder: string
       /**
+       * The built-in scripts folder that the process loads with `folder`.
+       */
+      builtInScripts?: string
+      /**
        * The IDs of the other stores that a script can name. The store of each has the byte index `<ID>-bytes`.
        */
       targets: readonly string[]
       byteIndex?: string
+      /**
+       * The update subsystem has the gate of `isPerson`: each `apply` has `person`.
+       */
+      gated?: boolean
       quietMs?: number
       warnEvery?: number
       /**

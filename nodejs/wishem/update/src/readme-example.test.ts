@@ -26,6 +26,7 @@ it('runs the example of the README', async () => {
 
   const count: LoadedScript = {
     name: 'Count',
+    code: '',
     componentType: COUNTER,
     props: { count: COUNT },
     handlers: { 'time/advance': (props) => ({ count: (props.count as number) + 1 }) },
@@ -64,6 +65,7 @@ it('runs the example of a reload of the README', async () => {
   const setOf = (by: number, digest: string): ScriptSet => {
     const count: LoadedScript = {
       name: 'Count',
+      code: '',
       componentType: COUNTER,
       props: { count: COUNT },
       handlers: { 'time/advance': (props) => ({ count: (props.count as number) + by }) },

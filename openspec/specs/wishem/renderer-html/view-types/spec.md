@@ -435,3 +435,12 @@ Each line of the generator for the product views SHALL start with `wishem: produ
 
 - **WHEN** the workbench runs with `--no-view-types` and `--product-views`, and a person adds a product sidecar with no prop map for a component type of the product
 - **THEN** the product sidecar gets its prop map, and no `.view.gen.ts` file of the workbench views is written
+
+### Requirement: The member of a component-list field is a list of strings
+
+The generated type `Props` SHALL give a member of a `component-list` field the type `readonly string[] | undefined`, and the type `Values` SHALL give it the type `readonly string[]`. The React renderer SHALL give a view the value of the field as it is: the list of the IDs.
+
+#### Scenario: A view of a type with a list of components
+
+- **WHEN** the generator runs for a sidecar whose prop map names the field `stages` of the type `component-list`
+- **THEN** the member `stages` in `Props` is `readonly string[] | undefined`, and in `Values` it is `readonly string[]`
