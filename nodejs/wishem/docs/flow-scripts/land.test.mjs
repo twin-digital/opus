@@ -800,3 +800,123 @@ test('the line of a release pull request with no --release names the argument an
   assert.equal(result.code, 1)
   assert.match(result.output, /NOT merged: .*without --release; packages: a@1\.0\.0/)
 })
+
+// The comment of `--comment`.
+const commentFile = (text = 'merged: done\n') => {
+  const dir = mkdtempSync(join(tmpdir(), 'land-comment-'))
+  temps.push(dir)
+  const path = join(dir, 'comment.md')
+  writeFileSync(path, text)
+  return path
+}
+const commenting = (over = {}) => {
+  const made = make(over)
+  made.deps.comment ??= (issue, body) => made.calls.push(['comment', issue, body])
+  return made
+}
+
+test('posts the comment on the issue after the merge, and gives the option to no step after it', async () => {
+  const { deps, calls } = commenting()
+  const result = await land([...ARGS, '--comment', commentFile()], deps)
+  assert.deepEqual(result, { output: 'LAND 7 merged; after-merge ok; run 555 green; log /state/land/7.log', code: 0 })
+  assert.deepEqual(calls, [
+    ['merge', '7'],
+    ['comment', '12', 'merged: done\n'],
+    ['after', ...ARGS],
+    ['watch', '555'],
+  ])
+})
+
+test('posts the comment on each issue of --issue, with the text of the file before the merge', async () => {
+  const path = commentFile('one\n')
+  const { deps, calls } = commenting({
+    merge: async () => {
+      rmSync(path)
+      return true
+    },
+  })
+  assert.equal((await land(['7', '--comment', path, '--issue', '12', '13'], deps)).code, 0)
+  assert.deepEqual(
+    calls.filter((call) => call[0] === 'comment'),
+    [
+      ['comment', '12', 'one\n'],
+      ['comment', '13', 'one\n'],
+    ],
+  )
+})
+
+test('a merge that fails, or a gate that refuses, posts no comment', async () => {
+  for (const over of [
+    { merge: async () => false },
+    { merge: async () => Promise.reject(new Error('refused')) },
+    { milestone: () => STABILITY },
+    { draft: () => true, ready: () => ({ ok: false, out: 'no' }) },
+    { readRecord: () => ({ head: REVIEWED, c: 1, i: 0 }) },
+  ]) {
+    const { deps, calls } = commenting(over)
+    const result = await land([...ARGS, '--comment', commentFile()], deps)
+    assert.equal(result.code, 1)
+    assert.match(result.output, /^LAND 7 NOT merged/)
+    assert.deepEqual(
+      calls.filter((call) => call[0] === 'comment'),
+      [],
+    )
+  }
+})
+
+test('a comment that is not posted gives exit code 1, and the other steps run', async () => {
+  const { deps, calls, log } = commenting({
+    comment: () => {
+      throw Object.assign(new Error('x'), { stderr: 'HTTP 502\nbad gateway' })
+    },
+  })
+  const result = await land([...ARGS, '--comment', commentFile()], deps)
+  assert.deepEqual(result, {
+    output:
+      'LAND 7 merged; comment FAILED on #12: HTTP 502 bad gateway; after-merge ok; run 555 green; log /state/land/7.log',
+    code: 1,
+  })
+  assert.deepEqual(
+    calls.map((call) => call[0]),
+    ['merge', 'after', 'watch'],
+  )
+  assert.match(log[0][1], /comment FAILED on #12/)
+})
+
+test('a comment file that is not readable or is empty stops the land before the merge', async () => {
+  for (const path of [join(STATE, 'no-such-comment.md'), commentFile(' \n')]) {
+    const { deps, calls } = commenting()
+    const result = await land([...ARGS, '--comment', path], deps)
+    assert.equal(result.code, 1)
+    assert.match(result.output, /^LAND 7 NOT merged: comment file /)
+    assert.deepEqual(calls, [])
+  }
+})
+
+test('--comment needs a file and an issue', async () => {
+  const { deps, calls } = commenting()
+  assert.equal((await land([...ARGS, '--comment'], deps)).code, 2)
+  assert.equal((await land(['7', '--comment', '--issue', '12'], deps)).code, 2)
+  assert.equal((await land(['7', '--no-issue', '--comment', commentFile()], deps)).code, 2)
+  assert.deepEqual(calls, [])
+})
+
+test('the default comment step posts the text on the issue with gh', { timeout: 60000 }, async () => {
+  const bin = mkdtempSync(join(tmpdir(), 'land-gh-'))
+  temps.push(bin)
+  const seen = join(bin, 'seen.json')
+  const script = `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(2), org: process.env.GH_ORG }))\n`
+  writeFileSync(join(bin, 'gh'), script, { mode: 0o755 })
+  const { deps } = make()
+  const path = process.env.PATH
+  process.env.PATH = bin
+  try {
+    assert.equal((await land([...ARGS, '--comment', commentFile('@not-a-file\n')], deps)).code, 0)
+  } finally {
+    process.env.PATH = path
+  }
+  assert.deepEqual(JSON.parse(readFileSync(seen, 'utf8')), {
+    args: ['api', '--method', 'POST', 'repos/twin-digital/opus/issues/12/comments', '-f', 'body=@not-a-file\n'],
+    org: 'twin-digital',
+  })
+})
