@@ -240,13 +240,13 @@ describe('ProductTool, the selection of an asset', () => {
     container.remove()
   })
 
-  const setup = (bytes: Record<string, ByteEntry> = {}) => {
+  const setup = (bytes: Record<string, ByteEntry> = {}, product: Model = model) => {
     const hub: Hub = createHub({
       subsystems: [
         createByteIndex({ id: 'bytes', entries: { [H3]: RING } }),
         createByteIndex({ id: 'product-bytes', entries: bytes }),
         createStore({ model: workbench }),
-        createStore({ id: 'product', model }),
+        createStore({ id: 'product', model: product }),
       ],
     })
     hub.start()
@@ -553,6 +553,20 @@ describe('ProductTool, the selection of an asset', () => {
       const select = container.querySelector('select')
       expect(select?.selectedOptions[0]?.textContent).toBe('Hero · a_5f0e1d2c')
       expect(Array.from(select?.options ?? []).map((option) => option.textContent)).toContain('Hero · a_5f0e1d2c')
+    })
+
+    it('opens the name form on a double click of an asset that is not an image asset', () => {
+      const note: Model['assets'][number] = {
+        id: 'a_88aa12bc-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+        enabled: true,
+        components: [],
+      }
+      const { output, input } = setup({}, { definitions, entities: [], assets: [note] })
+      draw(output, input)
+      act(() => {
+        options()[0]?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      })
+      expect(nameInput()?.labels?.[0]?.textContent).toBe('Asset name')
     })
 
     it('shows the refusal of the store in the form', async () => {

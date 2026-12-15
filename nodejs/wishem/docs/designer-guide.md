@@ -363,7 +363,7 @@ A field of the type `image-list` shows its images as a numbered list. Each item 
 
 To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, press `Replace image` (see below), or save a new image over its file in `assets/`. The thumbnail changes with no reload.
 
-Rename an asset. Focus its row and press F2, or double-click the row. Type the new name and press Enter. Press Escape to keep the old name. The row, the header, and each select of the asset show the new name. You can also use the row menu: right-click the row (or press Shift+F10) and choose `Rename`.
+Rename an asset. Focus its row and press F2. For an asset that is not an image of your product, you can also double-click the row. A double click on an image of your product opens its image tab. Type the new name and press Enter. Press Escape to keep the old name. The row, the header, and each select of the asset show the new name. You can also use the row menu: right-click the row (or press Shift+F10) and choose `Rename`.
 
 Replace the image of an asset. Select the asset and press `Replace image` in its header, or choose `Replace image` in the row menu. Select one PNG, JPEG, or WebP file. Each use of the asset shows the new picture. `Replace image` is disabled for the model `Workbench (tools)` and for an asset that has no image field.
 

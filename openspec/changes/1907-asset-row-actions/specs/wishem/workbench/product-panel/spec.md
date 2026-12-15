@@ -110,6 +110,16 @@ F2 on an option of the assets section, and a double click on it that does not op
 - **WHEN** the option `hero` has the focus, and the designer presses F2
 - **THEN** the row of `hero` shows the text input `Asset name` with the text `hero` selected, and the focus is in it
 
+#### Scenario: A double click on an asset with no image tab
+
+- **WHEN** the designer double clicks the asset `note`, which is not an image asset
+- **THEN** the name form of `note` opens, and no image tab opens
+
+#### Scenario: A double click on an image asset of the product
+
+- **WHEN** the designer double clicks the image asset `hero` of the model `Game`
+- **THEN** the image tab of `hero` opens, and no name form opens
+
 ### Requirement: The name form sends one input
 
 Enter or a blur of the text input SHALL send one `<store>/set-asset-name` input with the asset, the text with no spaces at its ends, and new IDs for `componentType`, `field`, and `component`. A text equal to the current text SHALL close the form and send nothing. An empty text SHALL send the empty name, which clears the name. Escape SHALL close the form and send nothing.
