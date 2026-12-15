@@ -10,3 +10,11 @@ T2-I1 | I | fake service gives usd 0, not 0.08 | fixed | commit b399af7b6, re-re
 T2-I2 | I | the --hold test has no waiting request at SIGTERM | fixed | commit b399af7b6, re-reviewed
 T2-I3 | I | delta spec adds only, main spec becomes false | fixed | ruling R1, commit cd01c5aa3, text only, no re-review
 T2-M1 | M | no test of the order of fail-at and failNext | deferred | follow-up logged
+T3-I1 | I | new type Generate fails 5 tests of 4 packages | fixed | commit 433ec4d94, re-reviewed
+T3-M1 | M | time limit text wrong in a narrow window | deferred | follow-up logged
+T3-M2 | M | price of an answer with no picture not in spent | deferred | follow-up logged
+T3-M3 | M | wait() ignores an already aborted signal | deferred | follow-up logged
+T3-M4 | M | refine runs to count, sketch prices 1 picture | deferred | follow-up logged
+T3-M5 | M | docs name only File and Pipeline | deferred | follow-up logged
+T3-I2 | I | 9 tests of 3 packages fail for new type | fixed | commit bd74ac379, re-reviewed
+T3-I3 | I | guide test expects price 0, fake gives 0.08 | fixed | commit bd74ac379, re-reviewed

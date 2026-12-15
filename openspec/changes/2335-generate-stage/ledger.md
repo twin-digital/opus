@@ -24,3 +24,5 @@ Task 2: NOT complete. STOP at T2-I3: the correction changes a delta spec; the le
 ## Sublead 2335c
 - Text rulings R1, R2-G1 to R2-G4 applied in cd01c5aa3 (T2-I3 fixed, no re-review). R2-G5 goes into the brief of Task 6.
 Task 2: complete (commits bd3ff9c12..cd01c5aa3).
+Task 3: started (base d020be909)
+Task 3: complete (commits d020be909..bd74ac379, re-reviewed). T3-M4: the spec (refine runs to count) holds over the sketch; for Task 5 the lead can rule.
