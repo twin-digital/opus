@@ -232,6 +232,7 @@ if (result.ok) {
 ```
 
 - `put(data, { mediaType?, name? })` writes the bytes to the hidden store, and sends `add` to the byte index when it has no entry for the hash. It gives `{ ok: true, hash, entry }`. When the hub refuses the input (for example, the hub is stopped), it gives `{ ok: false, reason, problems }`. Equal bytes give the same hash and at most one `add`. The `name` is the source of the name of the asset file of the hash, when the hash gets its first file.
+- `ensure(hash)` gives the entry of a hash in the byte index. For a hash with an entry, it sends no input. For a hash with no entry and with bytes in the hidden store, it adds the entry through the path of `put` and gives it, so a hash from before a restart gets its entry and `/bytes/<hash>` answers `200`. For a hash with no bytes, it gives `undefined`. It runs in the queue of `put`.
 - `read(hash)` gives the bytes of `.wishem/blobs/<hash>`, or `undefined` when the hash has no file.
 
 A read of a value that is not a content hash gives no value and reads no file. A read of a file whose bytes do not agree with its name gives no bytes and the warning `the bytes do not agree with the hash, so they are ignored` for the path `.wishem/blobs/<hash>`.
