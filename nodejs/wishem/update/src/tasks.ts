@@ -1,6 +1,7 @@
 import type { Id, Model } from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
+  TASK_RUNNER_ID,
   TASKS_ID,
   TASKS_INTERRUPT,
   TASKS_PROGRESS,
@@ -230,8 +231,8 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
           }
     }
     const { stopping, ...ended } = next[outcome.component]
-    // A run that ends as a stop starts no pending mark.
-    const stopped = stopping === true && (input.payload as TaskResultPayload).error !== undefined
+    // A run that ends as a stop starts no pending mark. A run that ends at its time limit does.
+    const stopped = stopping === true && (input.payload as TaskResultPayload).error === TASK_STOPPED
     const made = outcome.error === null ? (outcome.made ?? ended.made) : ended.made
     const own = cycle === null ? { ...ended, made } : { ...ended, made, cycle }
     const faulted = update.fault !== null
@@ -353,9 +354,10 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
         if (entry.stopping === true) {
           throw refuse(`The task of the component ${id} is stopping.`, ['payload', 'component'])
         }
+        // The task runner sends this input at the time limit, which keeps the pending marks.
         const next: TaskEntry =
           entry.partial === true ?
-            { ...entry, stopping: true, pending: [] }
+            { ...entry, stopping: true, pending: input.source === TASK_RUNNER_ID ? entry.pending : [] }
           : { ...entry, status: 'failed', error: TASK_STOPPED, pending: [] }
         return { ...part, [id]: next }
       }

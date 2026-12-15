@@ -1,14 +1,22 @@
 import type { Id } from '@thrashplay/wishem-core'
 import type { Hub, HubEvent, Port } from '@thrashplay/wishem-hub'
 import { errorText, type TaskSignal } from '@thrashplay/wishem-scripts'
-import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, TASKS_STOP, UPDATE_ID } from './names.js'
+import {
+  TASK_RUNNER_ID,
+  TASKS_ID,
+  TASKS_INTERRUPT,
+  TASKS_PROGRESS,
+  TASKS_RESULT,
+  TASKS_STOP,
+  UPDATE_ID,
+} from './names.js'
 import type { TaskEntry, TasksPart, UpdatePart } from './part.js'
 import type { TaskOutcome, TaskRequest } from './run-task.js'
 import { TASK_STOPPED } from './tasks.js'
 
 export type { TaskOutcome, TaskRequest } from './run-task.js'
 
-export const TASK_RUNNER_ID = 'task-runner'
+export { TASK_RUNNER_ID } from './names.js'
 export const TASK_RUNNER_READER_ID = 'task-runner-reader'
 
 // The package has neither DOM types nor Node.js types. Each runtime that runs a task has these globals.

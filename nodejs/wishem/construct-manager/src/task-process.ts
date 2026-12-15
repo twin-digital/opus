@@ -17,6 +17,8 @@ export { serveTasks } from './task-process-child.js'
 
 const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const DEFAULT_STOP_MS = 5000
+// Above the 10 s that the task runner waits for a stopped task with `partial`.
+const PARTIAL_STOP_MS = 12_000
 const MAX_BYTES = 32 * 1024 * 1024
 const STOPPED = 'The task was stopped.'
 const GUARD_FAILED_LINE = '[the guard failed]'
@@ -100,7 +102,8 @@ export interface TaskProcessOptions {
    */
   readSecrets?: SecretReader
   /**
-   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
+   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000. A task with
+   * the option `partial` has at least 12 000.
    */
   stopMs?: number
 }
@@ -171,6 +174,17 @@ const declaredSecrets = (request: TaskRequest): readonly string[] => {
     return request.mark.secrets ?? []
   } catch {
     return []
+  }
+}
+
+/**
+ * Whether the task of a request has the option `partial`. A request with no mark has not.
+ */
+const isPartial = (request: TaskRequest): boolean => {
+  try {
+    return request.mark.partial === true
+  } catch {
+    return false
   }
 }
 
@@ -495,6 +509,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     return new Promise<TaskOutcome>((resolve) => {
       const open: OpenTask = { resolve, progress, stopTimer: undefined }
       tasks.set(id, open)
+      const wait = isPartial(request) ? Math.max(stopMs, PARTIAL_STOP_MS) : stopMs
       const stop = (): void => {
         if (!tasks.has(id)) {
           return
@@ -502,7 +517,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         send(target, { t: 'stop', task: id })
         open.stopTimer = setTimeout(() => {
           kill(target)
-        }, stopMs)
+        }, wait)
       }
       send(target, { t: 'run', task: id, request, secrets })
       if (signal.aborted) {

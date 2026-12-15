@@ -8,6 +8,7 @@ export const UPDATE_RESUME = 'update/resume'
 export const TASKS_RESULT = 'tasks/result'
 export const TASKS_PROGRESS = 'tasks/progress'
 export const TASKS_INTERRUPT = 'tasks/interrupt'
+export const TASK_RUNNER_ID = 'task-runner'
 /**
  * The ID of the task storage of the workbench, the only source of `tasks/restore`.
  */

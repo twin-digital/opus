@@ -46,6 +46,30 @@ const SNAP_SCRIPT = `export default {
 `
 
 /**
+ * Returns 7 s after the stop: after the default stopMs, and in the 10 s wait of a partial task.
+ */
+const LATE_SCRIPT = `export default {
+  late: (_props, { signal, progress }) =>
+    new Promise((resolve) => {
+      signal.addEventListener('abort', () => setTimeout(() => resolve({ late: true }), 7000))
+      progress('waiting')
+    }),
+  never: (_props, { progress }) =>
+    new Promise(() => {
+      progress('waiting')
+    }),
+}
+`
+/**
+ * The limit of the outcome after a stop: at least 3 times the expected time of at most 13 s.
+ */
+const STOPPED_WAIT_MS = 40_000
+/**
+ * Above the sum of the limits of one test of `Late`.
+ */
+const LATE_TEST_MS = 90_000
+
+/**
  * An entry whose set has no digests, as the set of a build.
  */
 const NO_DIGESTS_ENTRY = `import { serveTasks } from '${CHILD_MODULE}'
@@ -537,6 +561,50 @@ describe('a task process', () => {
       expect(await untilNone(folder, 9000)).toEqual([])
     },
     TEST_MS,
+  )
+
+  /**
+   * Starts the handler `type` of `Late` as a partial task with the default `stopMs`, and stops it.
+   */
+  const stopLate = async (type: string) => {
+    const folder = folderOf()
+    writeFileSync(join(folder, 'Late.ts'), LATE_SCRIPT)
+    writeFileSync(join(folder, 'Late.script.json'), JSON.stringify({ componentType: SNAP, props: {} }))
+    const task = start(folder)
+    const base = await requestOf(folder, type, {}, 1, 'Late')
+    const request = { ...base, mark: { ...base.mark, partial: true } }
+    const controller = new AbortController()
+    let outcome: Promise<TaskOutcome> | undefined
+    const waiting = new Promise<void>((resolve) => {
+      outcome = task.execute(request, controller.signal, () => {
+        resolve()
+      })
+    })
+    await within(waiting)
+    const from = performance.now()
+    controller.abort()
+    const ended = await within(outcome ?? Promise.reject(new Error('no task')), STOPPED_WAIT_MS)
+    return { folder, ended, after: performance.now() - from }
+  }
+
+  it(
+    'gives the result that a partial task returns 7 s after the stop',
+    async () => {
+      const { ended } = await stopLate('late')
+      expect(ended).toEqual({ result: { late: true } })
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'kills the process of a partial task only after the 10 s wait',
+    async () => {
+      const { folder, ended, after } = await stopLate('never')
+      expect(ended).toEqual({ error: 'The task process ended (SIGKILL).' })
+      expect(after).toBeGreaterThan(10_000)
+      expect(await untilNone(folder, 9000)).toEqual([])
+    },
+    LATE_TEST_MS,
   )
 
   it(

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
 import { TASKS_ID, TASKS_INTERRUPT, TASKS_RESULT, TASKS_STOP, UPDATE_ID, UPDATE_SEND, UPDATE_START } from './names.js'
 import type { TaskEntry, TaskMark, TasksPart, UpdatePart } from './part.js'
-import { attachTaskRunner } from './task-runner.js'
+import { attachTaskRunner, TASK_RUNNER_ID } from './task-runner.js'
 import { runTask } from './run-task.js'
 import { createTasks } from './tasks.js'
 import { createUpdate } from './update.js'
@@ -344,6 +344,26 @@ describe('the pending marks of a task with partial', () => {
       taskResult: { ...outcome, error: null },
     })
     expect(entry).toMatchObject({ status: 'working', seq: 2 })
+    expect(entry.stopping).toBeUndefined()
+  })
+
+  const atTimeLimit = () => applyTo({ partial: true, pending: [mark] }, { ...stop, source: TASK_RUNNER_ID })
+
+  it('stay after the stop of the time limit', () => {
+    expect(atTimeLimit()).toMatchObject({ pending: [mark], stopping: true })
+  })
+
+  it('start a task when the handler gives a result after the time limit', () => {
+    const given = { ...result, payload: { component: C1, seq: 1 } }
+    const entry = applyTo(atTimeLimit(), given, { taskResult: { ...outcome, error: null } })
+    expect(entry).toMatchObject({ status: 'working', seq: 2, pending: [] })
+    expect(entry.stopping).toBeUndefined()
+  })
+
+  it('start a task when the time limit ends the run with an error', () => {
+    const failed = { ...result, payload: { component: C1, seq: 1, error: NOT_ENDED } }
+    const entry = applyTo(atTimeLimit(), failed, { taskResult: { ...outcome, error: NOT_ENDED } })
+    expect(entry).toMatchObject({ status: 'working', seq: 2, pending: [], error: null })
     expect(entry.stopping).toBeUndefined()
   })
 
