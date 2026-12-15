@@ -240,6 +240,24 @@ describe('the list of an action and the reconciler', () => {
     expect(test.runs().filter(({ component }) => component === flip)).toHaveLength(1)
   })
 
+  it('runs a step that is added while R3 writes the picture of a reference, and gets no run with an empty input', async () => {
+    const test = await referencing(ASSET_TYPE, 'asset', [follow('hero', heroIds.result, 'h1')])
+    const hold = test.pauseAfter(({ type, payload }) => type === 'store/write-fields' && isWriteOf(payload, first))
+    const hero = test.submit(setHero('h2'))
+    await hold.reached
+    const plan = actions.addStage(test.state(), { asset: shipIds.asset, type: FLIP_TYPE }, ids())
+    expect(plan).toMatchObject({ ok: true })
+    await test.submitNow((plan as Extract<typeof plan, { ok: true }>).inputs)
+    hold.release()
+    await hero
+    await test.idle()
+
+    const flip = test.view()?.stages[1].component
+    const runs = test.started.filter(({ component }) => component === flip)
+    expect(runs.length).toBeGreaterThan(0)
+    expect(runs.filter(({ input }) => input.length === 0)).toEqual([])
+  })
+
   it('feeds the pipeline component from File again after a removed step', async () => {
     const test = await withStep()
 
@@ -1088,6 +1106,11 @@ const referencing = (type: Id, setting: string, references: readonly ReturnType<
   })
 
 const setHero = (name: string): Input => set(heroIds.first, FILE_TYPE, 'file', picture(name))
+
+const isWriteOf = (payload: unknown, component: Id) =>
+  (payload as { writes: { payload: { component: Id } }[] }).writes.some(
+    (write) => write.payload.component === component,
+  )
 
 const writesOf = (sent: { type: string; payload: Record<string, unknown> }[], component: Id) =>
   sent.filter(

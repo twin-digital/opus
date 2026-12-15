@@ -216,13 +216,9 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * R1: the input of each enabled stage, and of the pipeline component, is the output of the enabled stage before it.
+   * The writes of R1 that a pipeline needs: one for each enabled stage whose input is not the output before it.
    */
-  const feed = async (asset: Id) => {
-    const found = pipeline(asset)
-    if (found === undefined) {
-      return
-    }
+  const unfed = (found: NonNullable<ReturnType<typeof pipeline>>): FieldWrite[] => {
     const writes: FieldWrite[] = []
     let before: Part | undefined
     for (const part of [...found.stages, found.result]) {
@@ -242,6 +238,18 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       }
       before = part
     }
+    return writes
+  }
+
+  /**
+   * R1: the input of each enabled stage, and of the pipeline component, is the output of the enabled stage before it.
+   */
+  const feed = async (asset: Id) => {
+    const found = pipeline(asset)
+    if (found === undefined) {
+      return
+    }
+    const writes = unfed(found)
     if (writes.length > 0) {
       await send(storeInputs().writeFields({ writes }), `the stages of the asset ${asset} got no input`)
     }
@@ -285,17 +293,20 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
   }
 
   /**
-   * R2: a run of each stage, and of the pipeline component, that is out of date and does not cost money.
+   * R2: a run of each stage, and of the pipeline component, that is out of date and does not cost money. A stage whose
+   * input is not fed yet waits for the next check.
    */
   const run = async (asset: Id) => {
     const found = pipeline(asset)
     if (found === undefined) {
       return
     }
+    const waiting = new Set(unfed(found).map(({ payload }) => payload.component))
     for (const { stage, name, view, component, type } of [...found.stages, found.result]) {
       const attempt = tryOf(componentMark(component, type), found.current.digest)
       if (
         !component.enabled ||
+        waiting.has(component.id) ||
         type.cost ||
         !view.outOfDate ||
         view.status === 'working' ||
@@ -401,7 +412,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
 
   const check = async () => {
     for (const { id } of state().product.assets) {
-      // R4 comes after R2: no await between the feed and the run.
+      // R4 comes after R2, and R2 skips a stage that is not fed.
       for (const rule of [adopt, feed, follow, run, pick, repair]) {
         // A pipeline with a hold of a restore gets no rule.
         const current = state()
