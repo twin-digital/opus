@@ -11,3 +11,6 @@ T4-M4 | M | laneGapMin 6 to 4 in render.mjs changes the router of each diagram |
 T5-M1 | M | parallel calls both read the count before appending started | deferred | follow-up logged by the reviewer (minor-log)
 T5-M2 | M | SIGTERM to the model command does not stop the claude child | deferred | follow-up logged by the reviewer (minor-log)
 T5-M3 | M | invalid state.json gives a raw SyntaxError, not a RunError | deferred | follow-up logged by the reviewer (minor-log)
+T6-M1 | M | two line crossings remain in the container diagram | deferred | follow-up logged by the reviewer (minor-log)
+T6-M2 | M | container diagram is 3040 px wide, laneGapMin stays 4 | deferred | follow-up logged by the reviewer (minor-log)
+T6-M3 | M | entity diagram test skips PK/FK markers and ends | deferred | follow-up logged by the reviewer (minor-log)
