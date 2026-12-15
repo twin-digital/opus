@@ -112,7 +112,7 @@ every: 2h
 on: true
 ---
 
-Run `node "$(readlink -f <state>/flow-main)/nodejs/wishem/docs/flow-scripts/ui-sweep.mjs" start`. After exit code 0, run `due.mjs done ui-sweep`. After exit code 75 (no room), do not run `due.mjs done`: the item stays due, and the lead agent starts it again at the next due check.
+Run `GH_ORG=twin-digital gh api -X POST repos/twin-digital/opus/actions/workflows/ui-sweep.yaml/dispatches -f ref=main`. This starts the workflow `UI sweep` on `main`. Do no local run. After exit code 0, run `due.mjs done ui-sweep`. When the call fails, do not run `due.mjs done`: the item stays due, and the lead agent makes the call again at the next due check.
 ```
 
 To stop the sweep, the concierge sets `on: false`. The sweep is described in [The UI sweep](../autonomous-flow.md#the-ui-sweep) and in [scripts](scripts.md#ui-sweepmjs).

@@ -128,7 +128,7 @@ node nodejs/wishem/docs/flow-scripts/check-change.mjs verify <receipt> [--commit
 
 ## ui-sweep.mjs
 
-`ui-sweep.mjs` runs the full UI suite of `origin/main` and records the result. The workflow `UI sweep` uses `ci-check` and `ci-report`. The due item `ui-sweep` of the lead agent starts it every 2 hours. Run it from `flow-main`, with no pipe.
+`ui-sweep.mjs` runs the full UI suite of `origin/main` and records the result. The workflow `UI sweep` uses `ci-check` and `ci-report`. The due item `ui-sweep` of the lead agent does not use this script: it starts the workflow with a dispatch (see [The UI sweep](../autonomous-flow.md#the-ui-sweep)). Run a local sweep from `flow-main`, with no pipe.
 
 ```bash
 node nodejs/wishem/docs/flow-scripts/ui-sweep.mjs start [--packages a,b]
