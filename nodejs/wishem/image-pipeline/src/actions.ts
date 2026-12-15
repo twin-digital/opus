@@ -39,6 +39,7 @@ import {
   type StageView,
 } from './read.js'
 import { followsOf, REFERENCE_NAME_LIMIT, referenceSettingsOf, type ReferenceArg } from './references.js'
+import { restoreState, type RestorableState } from './restore.js'
 import type { Input, Plan } from './run-plan.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
 
@@ -100,6 +101,10 @@ export interface Actions {
     args: { asset: Id; stage: string; setting?: string; references: readonly ReferenceArg[] },
     newId: NewId,
   ): Plan
+  /**
+   * Gives back the pipeline and the picture of a state of the asset, under a hold of the reconciler.
+   */
+  restoreState(state: PipelineState, args: { asset: Id; snapshot: RestorableState }): Plan
   /**
    * Removes pictures of `runs` of one stage. `kept` has the hashes of the states of the history of the asset. A picked
    * picture and a picture of a state need `force`.
@@ -685,9 +690,9 @@ const collectGarbage: Actions['collectGarbage'] = (state, { pictures, entities }
     if (!found.view.settled) {
       return refuse(NOT_SETTLED)
     }
-    const writes: FieldWrite[] = []
+    const writes: FieldWrite[] = releaseOf(state, asset).map((payload) => ({ type: 'set-field', payload }))
     for (const stage of new Set(pictures.filter((picture) => picture.asset === asset).map(({ stage }) => stage))) {
-      const view = found.stages.find(({ component }) => component === stage) as StageView | undefined
+      const view = found.stages.find(({ component }) => component === stage)
       if (view === undefined) {
         return refuse(`The pipeline has no stage "${stage}".`)
       }
@@ -850,22 +855,50 @@ const setReferences: Actions['setReferences'] = (state, args) =>
   })
 
 /**
+ * The write that clears the hold of a restore that did not end, or none.
+ */
+const releaseOf = (state: PipelineState, asset: Id) => {
+  const found = pipelineOf(state.product, state.workbench, asset)
+  return found?.component.fields[PIPELINE_FIELDS.hold] === true ?
+      [{ component: found.component.id, field: PIPELINE_FIELDS.hold, value: false }]
+    : []
+}
+
+/**
+ * The action with the input that clears a hold of its pipeline as its first input.
+ */
+const unheld =
+  <Args extends { asset: Id }, Rest extends unknown[]>(
+    action: (state: PipelineState, args: Args, ...rest: Rest) => Plan,
+  ) =>
+  (state: PipelineState, args: Args, ...rest: Rest): Plan => {
+    const plan = action(state, args, ...rest)
+    return plan.ok ?
+        {
+          ...plan,
+          inputs: [...releaseOf(state, args.asset).map((payload) => storeInputs().setField(payload)), ...plan.inputs],
+        }
+      : plan
+  }
+
+/**
  * Each action gives a plan from the state, and sends nothing.
  */
 export const actions: Actions = {
   newImageAsset,
   adopt,
-  setResult,
-  addStage,
-  removeStage,
-  moveStage,
-  setStage,
-  runStage,
-  stopStage,
-  keepOutput,
-  selectOutput,
-  setReferences,
-  removePictures,
+  setResult: unheld(setResult),
+  addStage: unheld(addStage),
+  removeStage: unheld(removeStage),
+  moveStage: unheld(moveStage),
+  setStage: unheld(setStage),
+  runStage: unheld(runStage),
+  stopStage: unheld(stopStage),
+  keepOutput: unheld(keepOutput),
+  selectOutput: unheld(selectOutput),
+  setReferences: unheld(setReferences),
+  restoreState,
+  removePictures: unheld(removePictures),
   collectGarbage,
   promotePicture,
 }

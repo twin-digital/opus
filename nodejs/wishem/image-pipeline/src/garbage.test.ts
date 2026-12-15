@@ -55,7 +55,7 @@ const heroStages = (images: readonly string[]): Component[] => [
   stageComponent(PIPELINE_TYPE, heroIds.result, { name: 'Result', target: heroIds.target, stages: [heroIds.first] }),
 ]
 
-const labelsOf = (state: PipelineState, kept = none, asset?: Id) =>
+const labelsOf = (state: PipelineState, kept: (asset: Id) => ReadonlySet<string> = none, asset?: Id) =>
   garbagePlan(state, kept, asset).pictures.map(({ label }) => label)
 
 describe('garbagePlan keeps each picture that something needs', () => {

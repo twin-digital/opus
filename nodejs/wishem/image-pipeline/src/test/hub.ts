@@ -112,7 +112,7 @@ const stageType = (componentType: Id, stage: StageSidecar, cost = false): StageT
  */
 export const stageTypes: readonly StageType[] = [
   stageType(FILE_TYPE, {}),
-  stageType(PIPELINE_TYPE, { state: ['pushed'] }),
+  stageType(PIPELINE_TYPE, { state: ['pushed', 'hold'] }),
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, { cost: 0.02 }, true),
   stageType(PICK_TYPE, {}, true),

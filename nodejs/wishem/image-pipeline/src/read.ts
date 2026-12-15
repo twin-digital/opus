@@ -456,6 +456,9 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
   let feed: Stage | undefined
   const listed = listedStages(state, entity, own)
   const problems = new Set(listed.problems)
+  if (own.fields[PIPELINE_FIELDS.hold] === true) {
+    problems.add('A restore did not end.')
+  }
   const check = (stage: Stage) => {
     stage.problems.forEach((problem) => problems.add(problem))
     if (taskView(state.tasks, stage.component.id).status === 'working') {
