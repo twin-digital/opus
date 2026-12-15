@@ -1,0 +1,54 @@
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const PRODUCT_IMAGE = 'ct_00000000-0000-4000-8000-000000000001' // componentType of call 1
+const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
+const PUSHED = ['prompt'] as const
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Props {
+  readonly images: readonly Item[] | undefined
+  readonly target: string | undefined
+  readonly selected: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly bytes: string | undefined; readonly prompt: string | undefined }
+}
+
+export default {
+  changed: task(async ({ images, target, selected }, { event, newId, assetComponent }) => {
+    if (!['images', 'target', 'selected'].some((name) => event.props.includes(name))) {
+      return undefined
+    }
+    const kept = [...(images ?? [])].reverse().filter(({ notes }) => !('dropped' in notes))
+    if (kept.length === 0) {
+      throw new Error('No image to select: the list has no image that is not dropped.')
+    }
+    const item =
+      selected === undefined || selected === '' ? kept[0] : kept.find(({ candidate }) => candidate === selected)
+    if (item === undefined) {
+      throw new Error('The selected candidate is not in the list or is dropped.')
+    }
+    const image = item.candidate === undefined ? undefined : assetComponent(item.candidate, IMAGE)
+    const fields = image?.fields.bytes === item.image ? image.fields : {}
+    // Each name of `PUSHED` has the same type in the two image types. `undefined` clears the field.
+    const shared = Object.fromEntries(PUSHED.map((name) => [name, fields[name]])) as Partial<Refs['target']>
+    const push = { ...shared, bytes: item.image }
+    const through = { target: push }
+    if (target !== undefined) {
+      return { through }
+    }
+    const part = { id: newId('component'), type: PRODUCT_IMAGE, fields: {} }
+    return {
+      newAssets: [{ id: newId('asset'), product: true, components: [part] }],
+      target: part.id,
+      through,
+    }
+  }),
+} satisfies Script<Props, never, Refs>

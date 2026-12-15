@@ -184,7 +184,7 @@ const runCall = async (
 
 /**
  * Runs one command and returns its exit code:
- * 0 done, 1 error or refusal, 2 the limit of `wait-reply`.
+ * 0 done, 1 error or refusal, 2 the limit of `wait-reply`, 3 a question of `wait-reply`.
  */
 export const runCli = async (argv: string[], io: CliIo = processIo): Promise<number> => {
   let parsed: ParsedCommand

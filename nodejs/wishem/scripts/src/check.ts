@@ -1,6 +1,7 @@
 import { isCustomEventName } from './custom-event.js'
 import { errorText } from './error-text.js'
 import { parseScriptSidecar } from './sidecar.js'
+import { isTask } from './task.js'
 import {
   SCRIPT_EVENTS,
   ScriptError,
@@ -77,7 +78,7 @@ export const checkScripts = (
   const nameOfType = new Map<string, string>()
   for (const source of sources) {
     const { name, sidecar, code, scope } = source
-    const { componentType, props, secrets } = parseScriptSidecar(`${name}.script.json`, sidecar)
+    const { componentType, props, secrets, stage } = parseScriptSidecar(`${name}.script.json`, sidecar)
     const earlier = nameOfType.get(componentType)
     if (earlier !== undefined) {
       throw new ScriptError(
@@ -86,12 +87,17 @@ export const checkScripts = (
     }
     nameOfType.set(componentType, name)
     const handlers = Object.freeze(inScript(source, () => handlersOf(name, code)))
+    if (stage !== undefined && !isTask(handlers.run)) {
+      throw new ScriptError(`${name}: the script of a stage type is made with stage()`)
+    }
     scripts.push({
       name,
       ...(scope === undefined ? {} : { scope }),
       componentType,
       props,
+      code: '',
       ...(secrets === undefined ? {} : { secrets }),
+      ...(stage === undefined ? {} : { stage }),
       handlers,
     })
   }

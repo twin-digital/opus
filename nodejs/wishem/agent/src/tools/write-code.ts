@@ -5,6 +5,7 @@ import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
+import { builtInNameRefusal, builtInTypeRefusal } from './built-in-types.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
 import { codeEntryExists, FolderError, isCodeName } from './folders.js'
@@ -185,16 +186,38 @@ const storedWishChoice = (
   )
 }
 
+/**
+ * What a copy of code of Wishem adds to a write.
+ */
+interface Copy {
+  /**
+   * The stored wish of the script, in each place of the wish.
+   */
+  readonly wish?: StoredWish
+  /**
+   * Helper files of the folder that the same input writes, by their names.
+   */
+  readonly helpers?: Readonly<Record<string, string>>
+}
+
 const write = async (
   context: ToolContext,
   tool: string,
   args: Args,
   kind: Kind,
   source: CodeSource,
+  copy: Copy = {},
 ): Promise<ToolResult> => {
   const { target, name } = args
   if (!isCodeName(name)) {
     return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
+  }
+  const builtIn =
+    target === 'workbench' ?
+      (builtInNameRefusal(name) ?? builtInTypeRefusal('sidecar', args.sidecar?.componentType))
+    : undefined
+  if (builtIn !== undefined) {
+    return refusal(builtIn)
   }
   const resolved = resolveTarget(context, target)
   if (!resolved.ok) {
@@ -226,6 +249,12 @@ const write = async (
   for (const file of [codeFile, sidecarFile]) {
     const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
     if (other !== undefined) {
+      const suffix = file === codeFile ? kind.codeSuffix : kind.sidecarSuffix
+      if (!other.endsWith(suffix)) {
+        return refusal(
+          `The file ${role}/${other} differs only in case from ${role}/${file}. Rename the file ${role}/${other} to ${file}, or use a different name.`,
+        )
+      }
       return refusal(
         `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
       )
@@ -262,16 +291,10 @@ const write = async (
       `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
     )
   }
-  const choice = storedWishChoice(
-    context,
-    kind,
-    name,
-    target,
-    first[sidecarPath],
-    checkText,
-    args.wish,
-    first[codePath] !== code,
-  )
+  const choice =
+    copy.wish === undefined ?
+      storedWishChoice(context, kind, name, target, first[sidecarPath], checkText, args.wish, first[codePath] !== code)
+    : { ok: true as const, wish: copy.wish }
   if (!choice.ok) {
     return refusal(choice.text)
   }
@@ -290,7 +313,7 @@ const write = async (
         folder,
         ...(importRoot === undefined ? {} : { importRoot }),
         ...(packages === undefined ? {} : { packages }),
-        texts,
+        texts: { ...texts, ...copy.helpers },
       },
       { isWanted: context.isOpen },
     )
@@ -317,7 +340,9 @@ const write = async (
     choice.wish,
     first[codePath] !== code,
   )
-  const files: Record<string, string> = {}
+  const files: Record<string, string> = Object.fromEntries(
+    Object.entries(copy.helpers ?? {}).map(([file, text]) => [`${role}/${file}`, text]),
+  )
   if (first[codePath] !== code) {
     files[codePath] = code
   }
@@ -346,6 +371,27 @@ const write = async (
   }
   return submit(context, tool, target, () => codeInputs(partId).setFiles(files), extra, undefined, { verify })
 }
+
+/**
+ * `writeScript` for a copy of a script of Wishem and its helper files.
+ */
+export const writeScriptCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteScriptArgs,
+  wish: StoredWish,
+  helpers: Readonly<Record<string, string>> = {},
+): Promise<ToolResult> => write(context, tool, args, SCRIPT, { code: args.code }, { wish, helpers })
+
+/**
+ * `writeView` for a copy of a view of Wishem and its helper files.
+ */
+export const writeViewCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteViewArgs,
+  helpers: Readonly<Record<string, string>>,
+): Promise<ToolResult> => write(context, tool, args, VIEW, { code: args.code }, { helpers })
 
 /**
  * Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar.

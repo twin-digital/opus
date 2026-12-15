@@ -46,12 +46,14 @@ type Handlers = LoadedScript['handlers']
 
 const countScript = (handlers: Handlers): LoadedScript => ({
   name: 'Count',
+  code: '',
   componentType: COUNTER,
   props: { count: COUNT },
   handlers,
 })
 const colorScript = (handlers: Handlers): LoadedScript => ({
   name: 'Color',
+  code: '',
   componentType: COLORED,
   props: { color: COLOR },
   handlers,

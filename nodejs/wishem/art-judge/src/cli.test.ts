@@ -19,7 +19,10 @@ const BRIEF = join(PKG, 'fixtures', 'brief.json')
 const STEPS_3_TO_5 = { timeout: 15_000, wait: 12_000 }
 const SHORT = { timeout: 10_000, wait: 8_000 }
 const STEP_7 = { timeout: 30_000, wait: 24_000 }
-// The pairwise rating takes 13 s at the most; the limits are at least 3 times that.
+/**
+ * File time on one machine: 35 s with a process for each model call, 18 s with the calls in the CLI process.
+ * A judge run takes 3 s at the most; the limits are more than 3 times that.
+ */
 const PAIRWISE = { timeout: 60_000, wait: 48_000 }
 
 interface Run {
@@ -39,6 +42,11 @@ const killGroup = (pid: number) => {
 }
 
 const FAKE = join(PKG, 'fake', 'fake-claude.mjs')
+// The CLI process runs each fake model call itself. A program of this name is not on the path.
+const IN_PROCESS = {
+  WISHEM_ART_JUDGE_CLAUDE: 'wishem-fake-claude-in-process',
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('../fake/in-process.mjs', import.meta.url).href}`,
+}
 
 const run = async (
   args: string[],
@@ -210,11 +218,11 @@ describe('wishem-art-judge measure', () => {
         SHORT.wait,
       )
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 10 slots\) · H /)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 13 slots\) · H /)
       const measured = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as {
         slots: { name: string; size: { width: number; height: number; expected: { width: number; height: number } } }[]
       }
-      expect(measured.slots).toHaveLength(10)
+      expect(measured.slots).toHaveLength(13)
       for (const slot of measured.slots) {
         expect(slot.size, slot.name).toEqual({
           width: slot.size.expected.width,
@@ -233,7 +241,7 @@ describe('wishem-art-judge measure', () => {
       const off = await writeSet('off', { inside: '#ff00ff' })
       const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 9 slots\) · H \d+\.\d{2} · judge h2-/)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 12 slots\) · H \d+\.\d{2} · judge h2-/)
     },
     SHORT.timeout,
   )
@@ -308,7 +316,7 @@ describe('wishem-art-judge judge', () => {
       const good = await writeSet('garbage')
       const out = join(folder, 'j-garbage')
       const result = await run(judgeArgs(good, out, ['--samples', '3']), PAIRWISE.wait, {
-        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        ...IN_PROCESS,
         FAKE_CLAUDE_MODE: 'garbage',
       })
       expect(result.code).toBe(1)
@@ -328,7 +336,7 @@ describe('wishem-art-judge judge', () => {
       const good = await writeSet('pair-garbage')
       const out = join(folder, 'j-pair-garbage')
       const result = await run(judgeArgs(good, out, ['--samples', '3']), PAIRWISE.wait, {
-        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        ...IN_PROCESS,
         FAKE_CLAUDE_MODE: 'pair-garbage',
       })
       expect(result.code).toBe(1)
@@ -502,7 +510,7 @@ describe('wishem-art-judge judge with the pairwise part', () => {
       expect((await run(anchorsArgs(ladder), STEPS_3_TO_5.wait)).code).toBe(0)
       const out = join(folder, 'j-rated')
       const result = await run(judgeArgs(join(ladder, 'level-0'), out, ['--samples', '3']), PAIRWISE.wait, {
-        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        ...IN_PROCESS,
       })
       expect(result.stderr).toBe('')
       expect(result.code).toBe(0)
@@ -521,7 +529,7 @@ describe('wishem-art-judge judge with the pairwise part', () => {
   )
 })
 
-// Step 9. Measured: 27 s for the test (two judge runs, about 11 s each).
+// Step 9. Measured: 5 s for the test (two judge runs).
 const STEP_9 = { timeout: 120_000, wait: 60_000 }
 
 describe('wishem-art-judge compare', () => {
@@ -535,11 +543,11 @@ describe('wishem-art-judge compare', () => {
       const one = join(folder, 'cmp-1')
       const two = join(folder, 'cmp-2')
       const first = await run(judgeArgs(level0, one, ['--samples', '3']), STEP_9.wait, {
-        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        ...IN_PROCESS,
       })
       expect(first.code).toBe(0)
       const second = await run(judgeArgs(level0, two, ['--samples', '3']), STEP_9.wait, {
-        WISHEM_ART_JUDGE_CLAUDE: FAKE,
+        ...IN_PROCESS,
         FAKE_CLAUDE_SEED: '2',
       })
       expect(second.code).toBe(0)

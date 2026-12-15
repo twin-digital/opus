@@ -1,5 +1,12 @@
 # @twin-digital/workspace
 
+## 0.1.3
+
+### Patch Changes
+
+- 2d8ecae: Update the tools of the workspace image: GitHub CLI 2.107.0, nvm 0.42.0, yq 4.55.1, corepack 0.37.0, and Terraform 1.17.3.
+- 370ac03: The image sets `GH_TELEMETRY=false`. This value turns off the telemetry of GitHub CLI.
+
 ## 0.1.2
 
 ### Patch Changes

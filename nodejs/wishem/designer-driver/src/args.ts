@@ -16,6 +16,8 @@ export type ParsedCommand =
   | { command: 'wish'; text: string; project?: string }
   | { command: 'wait-reply'; timeout: number; project?: string }
   | { command: 'click'; label: string; in?: string; project?: string }
+  | { command: 'fill'; label: string; value: string; in?: string; project?: string }
+  | { command: 'controls'; in?: string; project?: string }
   | { command: 'key'; key: string; hold?: number; project?: string }
   | { command: 'shot'; file: string; project?: string }
   | { command: 'state'; project?: string }
@@ -26,19 +28,34 @@ export const USAGE = `usage:
   wishem-driver wish <text> [--project <folder>]
   wishem-driver wait-reply [--timeout <s>] [--project <folder>]
   wishem-driver click <label> [--in <name>] [--project <folder>]
+  wishem-driver fill <label> <value> [--in <name>] [--project <folder>]
+  wishem-driver controls [--in <name>] [--project <folder>]
   wishem-driver key <key> [--hold <ms>] [--project <folder>]
   wishem-driver shot <file> [--project <folder>]
   wishem-driver state [--project <folder>]
   wishem-driver close [--project <folder>]
 `
 
-const COMMANDS: readonly Command[] = ['open', 'wish', 'wait-reply', 'click', 'key', 'shot', 'state', 'close']
+const COMMANDS: readonly Command[] = [
+  'open',
+  'wish',
+  'wait-reply',
+  'click',
+  'fill',
+  'controls',
+  'key',
+  'shot',
+  'state',
+  'close',
+]
 
 const OPTIONS = {
   open: ['wishem', 'port', 'hub-port', 'width', 'start-limit'],
   wish: ['project'],
   'wait-reply': ['timeout', 'project'],
   click: ['in', 'project'],
+  fill: ['in', 'project'],
+  controls: ['in', 'project'],
   key: ['hold', 'project'],
   shot: ['project'],
   state: ['project'],
@@ -49,6 +66,7 @@ const NEEDS: Partial<Record<Command, string>> = {
   open: 'a project',
   wish: 'the text of the wish',
   click: 'a label',
+  fill: 'a label and a value',
   key: 'a key',
   shot: 'a file',
 }
@@ -99,11 +117,14 @@ export const parseCommand = (argv: string[]): ParsedCommand => {
     throw new UsageError(error instanceof Error ? error.message : String(error))
   }
   const values = parsed.values as Record<string, string | undefined>
-  const extra = parsed.positionals.slice(1)
+  const extra = parsed.positionals.slice(name === 'fill' ? 2 : 1)
   const first = at(parsed.positionals, 0)
   const needs = NEEDS[name]
   if (needs !== undefined && first === undefined) {
     throw new UsageError(`${name} needs ${needs}`)
+  }
+  if (name === 'fill' && extra.length === 0 && parsed.positionals.length < 2) {
+    throw new UsageError('fill needs a label and a value')
   }
   if (extra.length > 0 || (needs === undefined && first !== undefined)) {
     throw new UsageError(`unexpected argument: ${at(extra, 0) ?? first ?? ''}`)
@@ -132,6 +153,16 @@ export const parseCommand = (argv: string[]): ParsedCommand => {
         ...(values.in === undefined ? {} : { in: values.in }),
         ...withProject,
       }
+    case 'fill':
+      return {
+        command: 'fill',
+        label: first ?? '',
+        value: at(parsed.positionals, 1) ?? '',
+        ...(values.in === undefined ? {} : { in: values.in }),
+        ...withProject,
+      }
+    case 'controls':
+      return { command: 'controls', ...(values.in === undefined ? {} : { in: values.in }), ...withProject }
     case 'key':
       return { command: 'key', key: first ?? '', ...optional('hold', positive('hold', values.hold)), ...withProject }
     case 'shot':

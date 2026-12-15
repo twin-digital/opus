@@ -29,6 +29,10 @@ export interface UpdateProxyOptions {
    */
   targets?: readonly string[]
   /**
+   * True for the source of an action of a person. With it, the request holds its result as `person`.
+   */
+  isPerson?: (source: string) => boolean
+  /**
    * One synchronous call to the script process.
    */
   call: (request: ApplyRequest, limitMs: number) => CallResult<HostReply>
@@ -184,7 +188,17 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     input: RecordedInput,
     joined: Readonly<Record<string, unknown>>,
   ): CallResult<HostReply> =>
-    to({ id: nextId++, type: 'apply', part, input, state: stateOf(joined) }, options.callTimeoutMs)
+    to(
+      {
+        id: nextId++,
+        type: 'apply',
+        part,
+        input,
+        state: stateOf(joined),
+        ...(options.isPerson === undefined ? {} : { person: options.isPerson(input.source) }),
+      },
+      options.callTimeoutMs,
+    )
 
   const refusedBy = (input: RecordedInput, problems: InputProblem[]): InputRefusedError => {
     options.onRefused?.(input, problems)

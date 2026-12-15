@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "eslint.config.js",
+        "eslint.config.d/**",
+        "eslint-suppressions.json",
+        "package.json",
+        "src/**",
+        "tests/**",
+        "scripts/**",
+        "shell/**"
+      ]
+    },
+    "test": {
+      "dependsOn": ["upstream-sources", "@twin-digital/vitest-config#build", "^build"],
+      "inputs": [
+        "src/**",
+        "shell/**",
+        "package.json",
+        "vitest.config.ts",
+        "vitest.config.d/**",
+        "tsconfig.json",
+        "tsconfig.*.json"
+      ]
+    }
+  }
+}

@@ -16,9 +16,11 @@ import { EntityList, type EntityListItem } from '../../../components/EntityList.
 import {
   FieldRow,
   type ChangeOutcome,
+  type ComponentListItem,
   type ComponentOptionGroup,
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
+import { ListFilter } from '../../../components/ListFilter.js'
 import { ComponentTypesSection, ProductPanel } from '../../../components/ProductPanel.js'
 import type { NewType } from '../../../components/NewTypeForm.js'
 import { typeLabelError } from '../../../components/type-edit.js'
@@ -112,6 +114,14 @@ const model: Model = {
 const listItems: EntityListItem[] = [
   { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true },
   { id: SWITCH_ENTITY, name: 'Switch', shortId: 'e_5f0c1d2e', enabled: true },
+]
+const filterItems: EntityListItem[] = [
+  { id: 'e_0f12aa31-0000', name: 'Gold coin', shortId: 'e_0f12aa31', enabled: true },
+  { id: 'e_1c33b402-0000', name: 'Door', shortId: 'e_1c33b402', enabled: true },
+  { id: 'e_77c0d1e2-0000', name: 'Coin stack', shortId: 'e_77c0d1e2', enabled: true },
+  { id: 'e_5a90c7d3-0000', name: 'Key', shortId: 'e_5a90c7d3', enabled: true },
+  { id: 'e_9b44e810-0000', name: 'Lucky coin', shortId: 'e_9b44e810', enabled: true },
+  { id: 'e_d2e8f655-0000', name: 'Torch', shortId: 'e_d2e8f655', enabled: true },
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
@@ -221,6 +231,19 @@ const twoImages: ImageItem[] = [
 ]
 const imageListProps = { field: imageListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const assetListProps = { field: assetListField, assets: listAssets, bytesUrl: specimenBytesUrl }
+const stageListField: FieldDefinition = { id: 'f_stages', label: 'stages', type: 'component-list' }
+const stageItem = (index: number) => {
+  const number = String(index + 1).padStart(2, '0')
+  return { id: `c_${number}`, text: `File · c_1a2b3c${number} in asset ship · a_5f0e1d2c` }
+}
+const threeStages = [0, 1, 2].map(stageItem)
+const missingStages = [stageItem(0), stageItem(1), { id: MISSING_ID }]
+const twelveStages = Array.from({ length: 12 }, (_, index) => stageItem(index))
+const stageProps = (items: readonly ComponentListItem[]) => ({
+  field: stageListField,
+  value: items.map((item) => item.id),
+  items,
+})
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
 const newType: NewType = {
@@ -270,6 +293,34 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script waits'>
       <div className='w-[288px]'>
         <EntityList items={scriptWaitItems} onSelect={select} onCreate={keep} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, filter'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={filterItems}
+          selected='e_1c33b402-0000'
+          onSelect={select}
+          onCreate={keep}
+          initialFilter='coin'
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, filter, no match'>
+      <div className='w-[288px]'>
+        <EntityList items={filterItems} onSelect={select} onCreate={keep} initialFilter='zzz' />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, empty'>
+      <div className='w-[288px]'>
+        <ListFilter label='Filter entities' value='' onChange={select} status='' />
+      </div>
+    </Specimen>
+    <Specimen label='List filter, text'>
+      <div className='w-[288px]'>
+        <Forced state='focus' testId='list-filter-focus'>
+          <ListFilter label='Filter entities' value='coin' onChange={select} status='3 of 30 entities shown' />
+        </Forced>
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -441,6 +492,26 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, reference list, disabled'>
       <FieldRow field={{ id: 'f_cards', label: 'Cards', type: 'reference-list' }} value={cards} options={cardOptions} />
     </Specimen>
+    <Specimen label='Field row, component list'>
+      <FieldRow {...stageProps(threeStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, empty'>
+      <FieldRow {...stageProps([])} />
+    </Specimen>
+    <Specimen label='Field row, component list, not found'>
+      <FieldRow {...stageProps(missingStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, twelve items'>
+      <FieldRow {...stageProps(twelveStages)} />
+    </Specimen>
+    <Specimen label='Field row, component list, twelve items, all shown'>
+      <FieldRow {...stageProps(twelveStages)} initialShowAll />
+    </Specimen>
+    <Specimen label='Field row, component list, narrow'>
+      <div className='w-[390px] max-w-full' data-testid='component-list-narrow'>
+        <FieldRow {...stageProps(missingStages)} />
+      </div>
+    </Specimen>
     <Specimen label='Field row, component'>
       <FieldRow
         field={componentField}
@@ -517,7 +588,7 @@ export const ProductPanelSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Field row, asset, long name'>
-      <div className='w-48 max-w-full'>
+      <div className='w-96 max-w-full'>
         <FieldRow
           field={assetField}
           value={RING_ASSET}

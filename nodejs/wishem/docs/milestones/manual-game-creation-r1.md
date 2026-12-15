@@ -81,12 +81,93 @@ Stop the workbench with Ctrl+C.
 6. Run:
 
    ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit stage-fit.guide.spec.ts
    ```
 
    Result: `33 passed`. The 3 screenshot tests do not run. A run with the variable `CI` runs the 3 screenshot tests too and gives `36 passed`.
 
    Run on the branch: `33 passed` (5 runs of the project: 3 plain, 2 under load).
+
+## The name and the build in the app bar
+
+This section needs a project that has a React view. Make one as in the designer guide, section "Make a view".
+
+1. Run `wishem new my-game` in a temporary folder. Add a React view. Run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
+
+   Result: the app bar shows `wishem. / my-game`.
+
+2. Press Tab until `Project` has the focus. Press Enter.
+
+   Result: the menu opens with `Build` highlighted. Press Down Arrow, then Up Arrow. Press Escape: the menu closes and `Project` has the focus.
+
+3. Press `Run`. Open `Project` and select `Build`.
+
+   Result: the bar shows `Building`, and `Build` is disabled. The stage still runs.
+
+4. Wait for the end of the build.
+
+   Result: the line under the bar shows `Built: build/my-game`. The folder `build/my-game` and the archive `build/my-game.tar.gz` exist. The stage still runs.
+
+5. Add `product/scripts/broken.ts` with the text `throw new Error('broken at load')`. Build again.
+
+   Result: an alert shows `The build failed.` and lines with `product/scripts/`. No line holds an absolute path.
+
+Stop the workbench with Ctrl+C.
+
+### The build as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=project-build
+   ```
+
+   The test `tests/project-build.guide.spec.ts` does steps 1 to 5. It also builds the same project with the command `wishem build`, and compares the two folders. The result of this run is not in this guide yet.
+
+## An entity has a position
+
+A component of the type `Position` gives an entity a place in the picture of the stage. This section needs a new project with the type `Coin` and its view. Each Result line below is the result after this change (no run on `main` is possible).
+
+1. Get the type `Coin` and its view. Send the wish `Make a component type Coin with a view of a yellow box of 40 by 40 px`. Or copy `model/definitions/ct_c9d52fe8-2109-4560-9dc8-815d7672417a.json` of `nodejs/wishem/product-build/tests/fixtures/position/` to `product/model/definitions/`, and `views/Coin.tsx` and `views/Coin.view.json` of the same folder to `product/views/react/`.
+
+   Result: the type `Coin` is in the model, and the view draws a box of 40 by 40 px.
+
+2. Add the components `Position` and `Coin` to an entity. Set `x` to 200 and `y` to 120.
+
+   Result: the coin is at 200, 120 from the top left corner of the picture. The code of `Coin.tsx` has no `position` style.
+
+3. Add a second entity with `Position` at 210, 130 and a `Coin`.
+
+   Result: the second coin is at 210, 130 and is on top of the first coin.
+
+4. Add a third entity with a `Coin` and no `Position`.
+
+   Result: the coin of the third entity is in the flow at the top left corner of the picture.
+
+5. Change `x` of the first entity to 260 in the state file.
+
+   Result: the first coin moves to 260, 120 within 2 seconds.
+
+6. Set `x` of the first entity to 1500.
+
+   Result: the stage shows the picture at a smaller size, and a click on the coin reads a position in game pixels.
+
+7. Disable the `Position` component of the second entity.
+
+   Result: the view of the second entity goes to the flow at the top left corner of the picture.
+
+Stop the workbench with Ctrl+C.
+
+### The same steps as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit position.guide.spec.ts
+   pnpm --dir nodejs/wishem/product-build run test:ui position.page.ui.test.ts
+   ```
+
+   Result: 4 passed for `position.guide.spec.ts`, and the page test `position.page.ui.test.ts` passed (receipt of the gate run).
 
 ## The limits of the closed area
 
@@ -606,6 +687,45 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `7 passed` and `3 passed`.
+
+## The filters of the entity list and the asset list
+
+The product panel has a box `Filter entities` above the entity list and a box `Filter assets` above the asset list. A row shows when its name, its ID, a label of its component types, or (for an asset) the file name of one of its paths holds the text. Upper case and lower case are equal.
+
+1. Make copies of the fixture and of the workbench model, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/list-filter/model
+   cp -r "$F" "$D/product"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Type `coin` in `Filter entities`. Result: the list shows 3 rows (`Coin pouch`, `Gold coin`, and `Treasure`, which has a component of the type `Coin`), and the count shows `3 of 30`.
+
+2. Press `Clear filter`. Result: the list shows 30 rows, the count shows `30`, the button goes, and the focus is in the box.
+
+3. Type `iron-gate.png` in `Filter assets`. Result: the list shows the asset `iron-gate`, and the count shows `1 of 3`.
+
+4. Type `zzz` in `Filter assets`. Result: the list shows `No asset matches the filter.`, and no row.
+
+5. Clear both boxes. Select the entity `Oak 1`. Type `coin` in `Filter entities`. Result: the row `Oak 1` goes, and the inspector still shows `Oak 1`.
+
+6. Put the focus on the field `Name` of the inspector, and press Ctrl+F. Result: the focus is in `Filter entities`, and the page does not open the find bar of the browser.
+
+Stop the workbench with Ctrl+C.
+
+### The filters as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `1 passed`.
 
 ## The live values of the inspector
 

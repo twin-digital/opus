@@ -79,6 +79,20 @@ test('the section "The merge" names the folder of the flow scripts and the refus
   assert.ok(merge.includes('NOT run: copy of the flow scripts'))
 })
 
+test('the card names the command that writes the no-start lines', () => {
+  const turn = section('flow/lead-card.md', '## The turn')
+  assert.ok(turn.includes('sheet.mjs no-start <number> "<reason>"'))
+})
+
+test('step 3 of the dispatch gives the check to the hook', () => {
+  const step = section('flow/lead-card.md', '## The dispatch')
+    .split('\n')
+    .find((line) => line.startsWith('3. '))
+  assert.ok(step.includes('`Check: <options>`'))
+  assert.ok(step.includes('The dispatch hook runs the check'))
+  assert.ok(!step.startsWith('3. Run `dispatch-check.mjs'))
+})
+
 test('flow/scripts.md names the scripts of the copy check', () => {
   const scripts = readFileSync(join(docs, 'flow', 'scripts.md'), 'utf8')
   for (const name of ['copy-check.mjs', 'flow-copies.mjs', 'refresh-flow-main.mjs']) {

@@ -284,7 +284,10 @@ describe('the import route: the paths', () => {
   })
 
   it('passes a URL that URL refuses to next', () => {
-    const plugin = importPlugin(() => undefined, { log: () => undefined })
+    const plugin = importPlugin(() => undefined, {
+      workbench: () => ({ put: () => expect.unreachable() }),
+      log: () => undefined,
+    })
     let middleware: ((request: unknown, response: unknown, next: () => void) => void) | undefined
     ;(plugin.configureServer as (server: unknown) => void)({
       middlewares: {
@@ -349,5 +352,55 @@ describe('the import route: a failure of put', () => {
     fail = false
     expect((await post()).status).toBe(200)
     expect(server?.unhandled).toEqual([])
+  })
+})
+
+describe('the import route: the query store=workbench', () => {
+  const FOR_STAGE = '/import?store=workbench&name=ring.png'
+
+  it('keeps the bytes in each byte storage and gives the hash and the entry', async () => {
+    await start()
+    const response = await post(FOR_STAGE)
+    expect(response.status).toBe(200)
+    expect(await json(response)).toEqual({ hash: 'sha256-test', entry: { mediaType: 'image/png', size: PNG.length } })
+    for (const puts of [server?.puts, server?.workbenchPuts]) {
+      expect(puts).toHaveLength(1)
+      expect(Buffer.from(puts?.[0]?.data ?? []).equals(Buffer.from(PNG))).toBe(true)
+      expect(puts?.[0]?.options).toEqual({ name: 'ring' })
+    }
+  })
+
+  it('keeps nothing in the workbench byte storage with no query', async () => {
+    await start()
+    expect((await post()).status).toBe(200)
+    expect(server?.puts).toHaveLength(1)
+    expect(server?.workbenchPuts).toEqual([])
+  })
+
+  it('applies the checks of the name, the body, and the product', async () => {
+    await start()
+    await refused(await post('/import?store=workbench'), 400, 'The name is not correct')
+    await refused(await post(FOR_STAGE, { body: new TextEncoder().encode('notes') }), 415, WRONG_BODY)
+    expect(server?.workbenchPuts).toEqual([])
+    await server?.close()
+    await start({ noProduct: true })
+    await refused(await post(FOR_STAGE), 503, 'The workbench has no product')
+    expect(server?.workbenchPuts).toEqual([])
+  })
+
+  it('gives 503 when the workbench byte storage refuses, with one line', async () => {
+    await start({ workbenchPut: () => Promise.resolve({ ok: false, reason: 'not-running', problems: [] }) })
+    const response = await post(FOR_STAGE)
+    expect(response.status).toBe(503)
+    expect(await json(response)).toEqual({ error: 'The workbench does not run' })
+    expect(server?.logs).toEqual(['wishem: error: the import was refused (not-running)'])
+  })
+
+  it('gives 500 when the workbench byte storage fails, with one line', async () => {
+    await start({ workbenchPut: () => Promise.reject(new Error('disk full')) })
+    const response = await post(FOR_STAGE)
+    expect(response.status).toBe(500)
+    expect(await json(response)).toEqual({ error: 'The import failed' })
+    expect(server?.logs).toEqual(['wishem: error: the import failed (disk full)'])
   })
 })

@@ -2,5 +2,6 @@
   "moveX": 1,
   "moveY": 0,
   "sword": false,
-  "swings": 2
+  "swings": 2,
+  "pad": false
 }

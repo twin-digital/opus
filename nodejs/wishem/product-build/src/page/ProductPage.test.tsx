@@ -164,6 +164,7 @@ describe('ProductPage', () => {
       root.unmount()
     })
     container.remove()
+    vi.unstubAllGlobals()
   })
 
   const draw = async (table = views, inputMaps?: readonly InputMap[]) => {
@@ -690,6 +691,16 @@ describe('ProductPage', () => {
 
       expect(cover()).toBeNull()
       expect(status()).toBe('The game stopped because a script failed. See the terminal of run.mjs.')
+    })
+
+    it('names the log of the page address in the fault text, as text and not as HTML', async () => {
+      vi.stubGlobal('location', { search: '?log=C%3A%5CUsers%5Cana%5C%3Cb%3Egame.log' })
+      await draw()
+      await joined({ time: { now: 500, ticks: 1, running: false }, update: { fault: { script: 'count', seq: 3 } } })
+
+      expect(cover()).toBeNull()
+      expect(status()).toBe('The game stopped because a script failed. See the log: C:\\Users\\ana\\<b>game.log')
+      expect(container.querySelector('b')).toBeNull()
     })
 
     it('shows no cover and the text of the link when the link of a paused page goes down', async () => {

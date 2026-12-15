@@ -81,7 +81,7 @@ const IMAGE_ITEM =
  */
 const valueType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string'
-  : type === 'reference-list' || type === 'asset-list' ? 'readonly string[]'
+  : type === 'reference-list' || type === 'asset-list' || type === 'component-list' ? 'readonly string[]'
   : type === 'image-list' ? `readonly ${IMAGE_ITEM}[]`
   : type
 

@@ -7,9 +7,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 const PKG = new URL('../', import.meta.url).pathname
 const BIN = join(PKG, 'bin', 'wishem-art-judge.js')
-const FAKE = join(PKG, 'fake', 'fake-claude.mjs')
+// The CLI process runs each fake model call itself. A program of this name is not on the path.
+const IN_PROCESS = {
+  WISHEM_ART_JUDGE_CLAUDE: 'wishem-fake-claude-in-process',
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${new URL('../fake/in-process.mjs', import.meta.url).href}`,
+}
 
-// Step 8, short form. The measured time is 80 s plain and 93 s under load; the limits are at least 3 times that.
+/**
+ * File time on one machine: 37 s with a process for each model call, 14 s with the calls in the CLI process.
+ * Step 8, short form. The limits are more than 3 times the run time.
+ */
 const HEALTH = { timeout: 450_000, wait: 390_000 }
 const SHORT = { timeout: 10_000, wait: 8_000 }
 
@@ -93,7 +100,7 @@ describe('wishem-art-judge health', () => {
       const result = await run(
         ['health', '--repeats', '2', '--samples', '3', '--levels', '0,1,3', '--out', out],
         HEALTH.wait,
-        { WISHEM_ART_JUDGE_CLAUDE: FAKE, FAKE_CLAUDE_STATE: join(folder, 'state.json') },
+        { ...IN_PROCESS, FAKE_CLAUDE_STATE: join(folder, 'state.json') },
       )
       expect(result.stderr).toBe('')
       expect(result.code).toBe(0)
@@ -120,7 +127,7 @@ describe('wishem-art-judge health', () => {
       const result = await run(
         ['health', '--repeats', '1', '--samples', '1', '--levels', '0', '--out', out],
         SHORT.wait * 2,
-        { WISHEM_ART_JUDGE_CLAUDE: FAKE, FAKE_CLAUDE_MODE: 'garbage' },
+        { ...IN_PROCESS, FAKE_CLAUDE_MODE: 'garbage' },
       )
       expect(result.code).toBe(1)
       expect(result.stderr).toContain('no valid answer from the model in the pairwise part (level 0, repeat 1')

@@ -2,14 +2,22 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { codeInputs } from '@thrashplay/wishem-core'
+import type { Model } from '@thrashplay/wishem-core'
+import { FILE_TYPE, PIPELINE_TYPE, stageTypesOf } from '@thrashplay/wishem-image-pipeline'
 import { wishCodeMark } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
 import { UNION } from '../check/limit-cases.js'
-import { CT, wishemPath } from '../test-support.js'
+import { CT, heldAt, holdingUpdate, wishemPath } from '../test-support.js'
 import { SESSION_CLOSED } from './change.js'
+import { checkScript } from './check-code.js'
+import { addComponentType } from './definitions.js'
+import { setField } from './entities.js'
 import { FolderError } from './folders.js'
-import { writeScript, writeView } from './write-code.js'
+import { writeScriptSchema } from './schemas.js'
+import { addStageType } from './stage-types.js'
+import type { ToolContext } from './types.js'
+import { editScript, editView, writeScript, writeView } from './write-code.js'
 import {
   TEST_TIMEOUT,
   HOLD_LIMIT_MS,
@@ -21,6 +29,7 @@ import {
   WB_SCRIPTS,
   COUNTER,
   COUNT_FIELD,
+  COUNT_COMPONENT,
   SPRITE,
   IMAGE,
   BYTES_FIELD,
@@ -32,6 +41,7 @@ import {
   PULSE_IMAGE,
   COUNT_VIEW_WRONG,
   checkers,
+  shared,
   load,
   tempDir,
   rig,
@@ -43,6 +53,72 @@ import {
   NO_SET_FILES,
 } from './write-code-test-support.js'
 import type { Setup, Rig } from './write-code-test-support.js'
+
+describe('No tool changes a type of Wishem', () => {
+  const refusal = (argument: string, label: string) => ({
+    ok: false,
+    text: `${argument}: The stage type ${label} comes with Wishem and cannot be changed. Make a derived stage type.`,
+  })
+  const pipelineRefusal = (argument: string) => ({
+    ok: false,
+    text: `${argument}: The type Pipeline comes with Wishem and cannot be changed.`,
+  })
+  const code = 'export default {}\n'
+  const edits = [{ old: 'a', new: 'b' }]
+
+  it.each([
+    [
+      'writeScript with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeScript(context, { target: 'workbench', name: 'File', code }),
+    ],
+    [
+      'editScript with the name Pipeline',
+      pipelineRefusal('name'),
+      (context: ToolContext) => editScript(context, { target: 'workbench', name: 'Pipeline', edits }),
+    ],
+    [
+      'writeView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeView(context, { target: 'workbench', name: 'File', code }),
+    ],
+    [
+      'editView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => editView(context, { target: 'workbench', name: 'File', edits }),
+    ],
+    [
+      'writeScript with the component type of File',
+      refusal('sidecar', 'File'),
+      (context: ToolContext) =>
+        writeScript(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: FILE_TYPE } }),
+    ],
+    [
+      'writeView with the component type of Pipeline',
+      pipelineRefusal('sidecar'),
+      (context: ToolContext) =>
+        writeView(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: PIPELINE_TYPE } }),
+    ],
+  ])(
+    '%s is refused, and no file changes',
+    async (_case, expected, call) => {
+      const r = await rig()
+      expect(await call(r.context)).toEqual(expected)
+      expect(r.hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'does not refuse a script of the product with the name Pipeline',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, { target: 'product', name: 'Pipeline', code })
+      expect(result.ok ? '' : result.text).not.toContain('comes with Wishem')
+    },
+    TEST_TIMEOUT,
+  )
+})
 
 describe('writeScript', () => {
   it(
@@ -70,6 +146,23 @@ describe('writeScript', () => {
       expect(inputs[0]?.source).toMatch(WISH_SOURCE)
       expect(Object.keys((inputs[0]?.payload as { files: object }).files)).toEqual(['scripts/Count.ts'])
       expect(r.productCode()['scripts/Count.ts']).toBe(COUNT_TEN)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the fault that the part update holds from an earlier input',
+    async () => {
+      const r = await rig({ subsystems: [holdingUpdate()] })
+      const set = await setField(r.context, {
+        target: 'product',
+        component: COUNT_COMPONENT,
+        field: COUNT_FIELD,
+        value: 3,
+      })
+      expect(set).toMatchObject({ ok: true, value: { seq: 1 } })
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(result).toMatchObject({ ok: true, value: { ok: true, seq: 2, fault: heldAt(1) } })
     },
     TEST_TIMEOUT,
   )
@@ -153,11 +246,11 @@ describe('writeScript', () => {
   it(
     'ends at the limit of the check with its text, and sends no input',
     async () => {
-      const checker = createCodeChecker({ timeoutMs: 5000 })
+      const checker = createCodeChecker({ timeoutMs: 2000 })
       checkers.push(checker)
       const r = await rig({ checker })
       const result = await writeScript(r.context, { target: 'product', name: 'Color', code: UNION })
-      expect(errorText(result)).toMatch(/^The check did not end in 5 seconds, so it was stopped\./)
+      expect(errorText(result)).toMatch(/^The check did not end in 2 seconds, so it was stopped\./)
       expect(r.hub.record()).toEqual([])
     },
     LIMIT_TEST_TIMEOUT,
@@ -382,6 +475,20 @@ describe('writeScript', () => {
       })
       expect(errorText(result)).toBe(
         'The name count differs only in case from the script Count. Use the name Count, or a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it('names the file and tells the designer to rename it when its suffix differs in case', async () => {
+      const r = await rig({ productFiles: { 'scripts/Count.script.json': null, 'scripts/Count.SCRIPT.json': '{}' } })
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'Count',
+        code: HOLD,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(errorText(result)).toBe(
+        'The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.',
       )
       expect(r.hub.record()).toEqual([])
     })
@@ -1303,4 +1410,222 @@ describe('writeScript with sidecar.secrets', () => {
     },
     TEST_TIMEOUT,
   )
+})
+
+describe('the check process of the file', () => {
+  it(
+    'is one process for the checks of two tests',
+    async () => {
+      const first = await rig()
+      const second = await rig()
+      expect(second.context.checker).toBe(first.context.checker)
+      for (const r of [first, second]) {
+        const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(result).toMatchObject({ ok: true })
+      }
+      expect(new Set(shared.started).size).toBe(1)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+const FLIP = `import { stage } from '@thrashplay/wishem-scripts'
+import type { Settings } from './Flip.script.gen.js'
+
+export default stage<Settings>(async ({ input }, { bytes, png }) => {
+  const pictures = []
+  for (const picture of input) {
+    const data = await bytes.get(picture.image)
+    if (data === undefined) {
+      throw new Error(\`The bytes of the picture \${picture.label ?? picture.image} are not in the store.\`)
+    }
+    const image = png.decode(data)
+    const flipped = new Uint8Array(image.data.length)
+    for (let y = 0; y < image.height; y += 1) {
+      for (let x = 0; x < image.width; x += 1) {
+        const from = (y * image.width + x) * 4
+        const to = (y * image.width + (image.width - 1 - x)) * 4
+        flipped.set(image.data.subarray(from, from + 4), to)
+      }
+    }
+    pictures.push({ image: png.encode({ ...image, data: flipped }) })
+  }
+  return { pictures }
+})
+`
+
+const CHANGED_ONLY = 'export default { changed: () => undefined }\n'
+const NOT_STAGE = 'the script of a stage type is made with stage()'
+
+describe('writeScript accepts the key stage of the sidecar', () => {
+  const flipType = async (r: Rig) => {
+    const result = await addStageType(r.context, { label: 'Flip', each: true, settings: [] })
+    if (!result.ok) {
+      throw new Error(result.text)
+    }
+    const { componentType, sidecar } = result.value as unknown as {
+      componentType: string
+      sidecar: { componentType: string; stage: Record<string, unknown> }
+    }
+    return { componentType, sidecar }
+  }
+
+  const sidecarOfFlip = (r: Rig): Record<string, unknown> =>
+    JSON.parse((r.hub.read().code as Record<string, string>)['scripts/Flip.script.json'] ?? '{}') as Record<
+      string,
+      unknown
+    >
+
+  const write = (r: Rig, code: string, sidecar?: Parameters<typeof writeScript>[1]['sidecar']) =>
+    writeScript(r.context, {
+      target: 'workbench',
+      name: 'Flip',
+      code,
+      wish: 'Flip each picture.',
+      ...(sidecar === undefined ? {} : { sidecar }),
+    })
+
+  it(
+    'writes a stage script of addStageType, and the type is then offered',
+    async () => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+
+      expect(await write(r, FLIP, sidecar)).toMatchObject({ ok: true, value: { ok: true, warnings: [] } })
+
+      expect(sidecarOfFlip(r)).toMatchObject({ componentType, stage: { each: true } })
+      const files = Object.fromEntries(
+        Object.entries(r.hub.read().code as Record<string, string>).flatMap(([path, text]) =>
+          path.startsWith('scripts/') ? [[path.slice('scripts/'.length), text]] : [],
+        ),
+      )
+      const types = stageTypesOf(files, (r.hub.read().store as Model).definitions, false)
+      expect(types.find((type) => type.componentType === componentType)).toMatchObject({
+        label: 'Flip',
+        offered: true,
+        cost: false,
+        stage: { each: true },
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['only a handler changed', CHANGED_ONLY],
+    ['a plain handler run', 'export default { run: () => undefined }\n'],
+    [
+      'a plain handler run in a typed variable',
+      "import type { Script } from '@thrashplay/wishem-scripts'\n\nconst code: Script<object, 'run'> = { run: () => undefined }\n\nexport default code\n",
+    ],
+  ])(
+    'refuses a stage script with %s, and writes nothing',
+    async (_case, code) => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+
+      const result = await write(r, code, sidecar)
+
+      expect(errorText(result)).toContain(NOT_STAGE)
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'accepts a task as the handler run',
+    async () => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Flip.script.gen.js'\n\nexport default { run: task(async () => undefined) } satisfies Handlers<'run'>\n"
+
+      const result = await write(r, code, sidecar)
+
+      expect(result.ok ? '' : result.text).toBe('')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the same problem in checkScript',
+    async () => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+
+      const result = await checkScript(r.context, { target: 'workbench', name: 'Flip', code: CHANGED_ONLY, sidecar })
+
+      expect(result).toMatchObject({ ok: true, value: { passes: false } })
+      expect(JSON.stringify(result.value)).toContain(NOT_STAGE)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses the entry stage.run, also with no prop map',
+    async () => {
+      const r = await rig()
+      const { componentType } = await flipType(r)
+
+      const result = await write(r, FLIP, { componentType, stage: { run: 'run' } })
+
+      expect(errorText(result)).toContain('the entry "stage.run" is not an entry of "stage"')
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a component type with no standard field',
+    async () => {
+      const r = await rig()
+      const bare = await addComponentType(r.context, { target: 'workbench', label: 'Bare', fields: [] })
+      const { componentType } = (bare as unknown as { value: { componentType: string } }).value
+
+      const result = await write(r, FLIP, { componentType, stage: {} })
+
+      const text = errorText(result)
+      expect(text).toContain('the component type has no field "name" of the type string')
+      expect(text).toContain('the component type has no field "runs" of the type image-list')
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['no argument sidecar', false],
+    ['a sidecar with no key stage', true],
+  ])(
+    'keeps the key stage in a later write with %s',
+    async (_case, hasSidecar) => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+      await write(r, FLIP, sidecar)
+
+      const result = await write(r, `${FLIP}\n// changed\n`, hasSidecar ? { componentType } : undefined)
+
+      expect(result).toMatchObject({ ok: true })
+      expect(sidecarOfFlip(r).stage).toEqual({ each: true })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'replaces the key stage with the key of the argument',
+    async () => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+      await write(r, FLIP, sidecar)
+
+      await write(r, FLIP, { componentType, stage: { cost: 0.5 } })
+
+      expect(sidecarOfFlip(r).stage).toEqual({ cost: 0.5 })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('keeps the key stage through the schema of the argument', () => {
+    const args = { target: 'workbench', name: 'Flip', code: '', sidecar: { componentType: CT, stage: { run: 1 } } }
+
+    expect(writeScriptSchema.parse(args).sidecar).toEqual(args.sidecar)
+  })
 })

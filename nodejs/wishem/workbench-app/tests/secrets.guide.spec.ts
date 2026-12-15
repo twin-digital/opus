@@ -2,18 +2,21 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { e2eUrl } from './e2e-urls.js'
+import { selectTab } from './select-tab.js'
 
 // Steps 2 to 8 of "The test guide" of the change 950 (secrets), with the server `--secrets` (its own secret store),
 // the axe check, and a check of both panels and of the type panel with a missing key at 320 by 720 pixels. The hand edits write the file of the store from the
 // test and then send the `focus` event. The values are fake keys.
-// The load of the page has the limit LOAD_MS (30 s, expected 5 s). The panel Settings needs the link to the hub, and
+// The load of the page has the limit LOAD_MS (30 s, expected 5 s). The tab Settings needs the link to the hub, and
 // the wait for it has the limit READY_MS (40 s, expected under 2 s). Each of the fourteen waits for a state has the
-// limit STATE_MS (10 s, expected under 1 s). The sum is 30 + 40 + 14 x 10 = 210 s, and the limit of the test is 240 s. A
-// check of a state that the last wait already shows has the limit NOW_MS.
+// limit STATE_MS (10 s, expected under 1 s). Each of the seven changes of the tab has the limit SWITCH_MS (3 s,
+// expected under 1 s). The sum is 30 + 40 + 14 x 10 + 2 + 7 x 3 = 233 s, and the limit of the test is 240 s. A check of a
+// state that the last wait already shows has the limit NOW_MS.
 const LOAD_MS = 30_000
 const READY_MS = 40_000
 const STATE_MS = 10_000
 const NOW_MS = 2_000
+const SWITCH_MS = 3_000
 const TEST_MS = 240_000
 const SHORT_TEST_MS = 120_000
 test.describe.configure({ mode: 'serial' })
@@ -55,7 +58,11 @@ const dump = (page: Page): Promise<string> =>
     return parts.join('\n')
   })
 
+const openSettings = (page: Page) => selectTab(page, 'Settings', SWITCH_MS)
+const openGame = (page: Page) => selectTab(page, 'Game', SWITCH_MS)
+
 const openTypePanel = async (page: Page) => {
+  await openGame(page)
   await page.getByRole('combobox', { name: 'Model' }).click()
   await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
   await page
@@ -66,11 +73,12 @@ const openTypePanel = async (page: Page) => {
 }
 
 /**
- * Opens the page and waits for the panel Settings, which draws after the link to the hub is up.
+ * Opens the page and selects the tab Settings, which shows after the link to the hub is up.
  */
 const openPage = async (page: Page) => {
   await page.goto('/', { timeout: LOAD_MS })
-  await expect(settings(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible({ timeout: READY_MS })
+  await selectTab(page, 'Settings', READY_MS)
+  await now(settings(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible()
 }
 
 const focusWindow = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -100,8 +108,9 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
   await expect(secretsRow(page).getByRole('status')).toHaveText('The key of fake-image is saved.') // wait 4
   await expect(secretsRow(page)).toContainText('Stored') // wait 5
   await now(typeHeader(page)).not.toContainText('Needs a key')
-  await expect(settings(page).getByRole('listitem')).toContainText('fake-image') // wait 6
   await now(secretsRow(page).locator('[data-secret-name="fake-image"]')).toBeFocused()
+  await openSettings(page)
+  await expect(settings(page).getByRole('listitem')).toContainText('fake-image') // wait 6
   expect(await dump(page)).not.toContain('fake-key')
   expect(readFileSync(file, 'utf8')).toContain(FIRST)
 
@@ -123,6 +132,7 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
   await settings(page).getByRole('button', { name: 'Remove the secret fake-image' }).click()
   await expect(settings(page)).toContainText('No secrets yet.') // wait 9
   await now(settings(page).getByRole('heading', { name: 'Secrets' })).toBeFocused()
+  await openGame(page)
   await expect(typeHeader(page)).toContainText('Needs a key') // wait 10
   await now(secretsRow(page)).toContainText('Needs a key')
 
@@ -130,10 +140,15 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
   writeFileSync(file, JSON.stringify({ version: 1, secrets: { 'fake-image': THIRD } }))
   await focusWindow(page)
   await expect(secretsRow(page)).toContainText('Stored') // wait 11
+  await openSettings(page)
   await expect(settings(page).getByRole('listitem')).toContainText('fake-image') // wait 12
   expect(await dump(page)).not.toContain('fake-key')
 
-  // The axe check of both panels, with an open form and a refusal.
+  // The axe check of both panels, with an open form and a refusal. Each panel is in its own tab.
+  await openGame(page)
+  const gameResults = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  expect(gameResults.violations).toEqual([])
+  await openSettings(page)
   await settings(page).getByRole('button', { name: 'Replace fake-image' }).click()
   await settings(page).getByLabel('New value of fake-image', { exact: true }).fill('abc')
   await settings(page).getByRole('button', { name: 'Save key of fake-image' }).click()
@@ -146,6 +161,7 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
   writeFileSync(file, `not json ${THIRD}`)
   await focusWindow(page)
   await expect(settings(page)).toContainText(`The secret store ${file} is not correct: the text is not valid JSON.`) // wait 13
+  await openGame(page)
   await expect(secretsRow(page)).toContainText('The secret store') // wait 14
   await now(typeHeader(page)).not.toContainText('Needs a key')
   expect(await dump(page)).not.toContain('fake-key')

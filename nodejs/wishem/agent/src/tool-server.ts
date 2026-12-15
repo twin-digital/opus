@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
+import type { StageType } from '@thrashplay/wishem-image-pipeline'
+import type { PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { PACKAGES_ID } from '@thrashplay/wishem-core'
 import { checkAccess } from './access.js'
 import { createCodeChecker } from './check/checker.js'
@@ -12,7 +14,16 @@ import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
 import { closePlayTest, createPlayTestRunner } from './tools/play-test.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, GameReader, PackageView, PlayTestOptions, Target, TargetFolders } from './tools/types.js'
+import type {
+  ByteWriter,
+  GameReader,
+  ImageCall,
+  PackageView,
+  PlayTestOptions,
+  ProjectFolder,
+  Target,
+  TargetFolders,
+} from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -49,6 +60,10 @@ export interface ToolServerOptions {
    */
   packages?: PackageView
   /**
+   * The project folder of an installed workbench. Default: none, and the project file tools give an error.
+   */
+  project?: ProjectFolder
+  /**
    * The launcher of the play-tests. Default: none, and `playTest` gives an error.
    */
   playTest?: PlayTestOptions
@@ -56,6 +71,14 @@ export interface ToolServerOptions {
    * The reader of `play`. Default: none, and `readGame` gives an error.
    */
   game?: GameReader
+  /**
+   * The stage types of the workbench now, for the pipeline tools. Default: none.
+   */
+  stageTypes?: () => readonly StageType[]
+  /**
+   * The earlier states of the image assets, for the history tools. Default: none.
+   */
+  history?: PipelineHistory
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -72,6 +95,10 @@ export interface ToolServerOptions {
    * For tests only: a call waits for this promise before it sends its input.
    */
   holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * Called after a tool keeps an image in a byte storage. Default: none.
+   */
+  onImageCall?: (call: ImageCall) => void
 }
 
 export interface ToolServer {
@@ -126,17 +153,22 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         codeParts,
         guideFolder,
         ...(options.packages === undefined ? {} : { packages: options.packages }),
+        ...(options.project === undefined ? {} : { project: options.project }),
         packagesPart: PACKAGES_ID,
         ...(playTests === undefined ? {} : { playTest: playTests }),
         ...(options.game === undefined ? {} : { game: options.game }),
+        ...(options.stageTypes === undefined ? {} : { stageTypes: options.stageTypes }),
+        ...(options.history === undefined ? {} : { history: options.history }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,
         ...(options.installLimitMs === undefined ? {} : { installLimitMs: options.installLimitMs }),
         ...(options.callLimitMs === undefined ? {} : { callLimitMs: options.callLimitMs }),
         isOpen: session.isOpen,
+        onCall: session.addCall,
         record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
+        ...(options.onImageCall === undefined ? {} : { onImageCall: options.onImageCall }),
       })
     },
     { legacy: 'stateless', onerror: () => undefined },

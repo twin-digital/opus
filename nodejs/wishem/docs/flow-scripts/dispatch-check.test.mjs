@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fresh, run as runScript } from './control-fixture.mjs'
-import { CAPS, argvFaults, dispatch } from './dispatch-check.mjs'
+import { fresh, mainRepo, run as runScript } from './control-fixture.mjs'
+import { CAPS, argvFaults, dispatch as dispatchStamped, fileStore } from './dispatch-check.mjs'
 import { DEFAULT_LIMITS } from './limits.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 import { appendEvent, writeHandOff } from './work-events.mjs'
 
 const HEADER =
@@ -21,6 +22,7 @@ const good = csv(line('2026-12-01T09:50:00Z', 99, 99), line('2026-12-01T09:59:00
 const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
 
 const make = (over = {}) => {
+  const data = new Map()
   const calls = []
   const mismatches = []
   const deps = {
@@ -32,14 +34,26 @@ const make = (over = {}) => {
     clearHandOff: () => {},
     mainHealth: () => MAIN('stable'),
     labels: () => [],
+    issueOnMain: () => ({ plans: [], commits: [] }),
+    loadSaved: (key) => data.get(key),
+    storeSaved: (key, value) => data.set(key, value),
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
     claims: () => [],
     currentSession: () => undefined,
     shadowLog: true,
     mismatchLog: (text) => mismatches.push(text),
+    scriptCommit: () => 'abc123456',
+    limitsPath: () => join(STATE_DIR, 'control', 'limits.json'),
     ...over,
   }
   return { deps, calls, mismatches }
+}
+const STAMP = ` [script abc123456, limits ${join(STATE_DIR, 'control', 'limits.json')}]`
+// The stamp of the script has its own tests: each other test reads the answer with no stamp.
+const bare = (text) => text.replace(/ \[script [^\]]*\]/, '')
+const dispatch = (...args) => {
+  const result = dispatchStamped(...args)
+  return { ...result, output: bare(result.output) }
 }
 const who = [
   '--role',
@@ -60,7 +74,8 @@ const run = (args = base, over) => {
   const named = args.includes('--role') ? args : [...args, ...who]
   const numbered =
     named.includes('--issue-number') || named.includes('fable-slot') ? named : [...named, '--issue-number', '51']
-  return { ...dispatch(numbered, deps), calls, mismatches }
+  const result = dispatch(numbered, deps)
+  return { ...result, calls, mismatches }
 }
 
 test('says yes when each check passes', () => {
@@ -224,6 +239,34 @@ test('writes the sheet row and makes no board write, only on yes', () => {
     [['row', 'a1 | run [implementer sonnet]']],
   )
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
+})
+test('does not add the note to a row that holds it', () => {
+  const args = [...base, '--issue', '51', '--row', '| a1 | run [implementer sonnet] |']
+  assert.deepEqual(run(args).calls[0], ['row', '| a1 | run [implementer sonnet] |'])
+})
+test('a check by hand and the check of the Agent call add one row', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'dispatch-check-test-'))
+  const earlier = process.env.WISHEM_LEAD_SHEET
+  try {
+    const file = join(folder, 'lead.md')
+    writeFileSync(file, '# Lead\n')
+    process.env.WISHEM_LEAD_SHEET = file
+    const { deps } = make()
+    delete deps.addRow
+    for (const row of ['a1 | run', 'a1 | run [implementer sonnet]']) {
+      assert.equal(dispatch([...base, ...who, '--issue', '51', '--row', row], deps).output, 'DISPATCH yes')
+    }
+    assert.deepEqual(
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((text) => text.includes('a1')),
+      ['| a1 | run [implementer sonnet] |'],
+    )
+  } finally {
+    if (earlier === undefined) delete process.env.WISHEM_LEAD_SHEET
+    else process.env.WISHEM_LEAD_SHEET = earlier
+    rmSync(folder, { recursive: true, force: true })
+  }
 })
 test('hands the row text over for the next field of the hook line, only on yes', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
@@ -448,7 +491,10 @@ test('fails closed when the state of main is not readable', () => {
   const never = () => {
     throw new Error('read')
   }
-  assert.match(run(base, { mainHealth: never }).output, /^DISPATCH no: the state of main is not readable/)
+  assert.match(
+    run(base, { mainHealth: never }).output,
+    /^DISPATCH no: the state of main is not readable and none is saved/,
+  )
   assert.equal(
     run(['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus'], { mainHealth: never }).code,
     0,
@@ -536,9 +582,152 @@ test('fails closed when the labels of the issue are not readable', () => {
   }
   assert.match(
     run([...base, ...who.slice(0, 8), '--issue-number', '50'], never).output,
-    /^DISPATCH no: the labels of #50 are not readable/,
+    /^DISPATCH no: the labels of #50 are not readable and none are saved/,
   )
   assert.equal(run(['--delegation', '--total', '1', '--role', 'diagnosis', '--model', 'sonnet'], never).code, 0)
+})
+
+// Issue #2170: GitHub gives no answer.
+const down = () => {
+  throw new Error('no answer')
+}
+const memoryStore = (seed = {}) => {
+  const data = new Map(Object.entries(seed))
+  return { data, load: (key) => data.get(key), store: (key, value) => data.set(key, value) }
+}
+const saved = (store) => ({ loadSaved: store.load, storeSaved: store.store })
+const entry = (value, savedAt = new Date(NOW - 130 * 60_000).toISOString()) => ({ savedAt, value })
+const issue50 = [...base, ...who.slice(0, 8), '--issue-number', '50']
+
+test('saves the labels of an issue after a read, with the time', () => {
+  const store = memoryStore()
+  run(issue50, { ...saved(store), labels: () => ({ labels: ['x'], milestone: 3 }) })
+  assert.deepEqual(store.data.get('labels-50'), entry({ labels: ['x'], milestone: 3 }, new Date(NOW).toISOString()))
+})
+test('uses the saved labels when GitHub gives no answer', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['x'], milestone: 3 }) })
+  const result = run(issue50, { ...saved(store), labels: down })
+  assert.equal(result.code, 0)
+  assert.equal(result.milestone, 3)
+})
+test('refuses a work role when the saved labels have agent:fable', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['agent:fable'] }) })
+  assert.match(run(issue50, { ...saved(store), labels: down }).output, /^DISPATCH no: #50 has the label agent:fable/)
+})
+test('refuses a work role when GitHub gives no answer and no labels are saved', () => {
+  const result = run(issue50, { ...saved(memoryStore()), labels: down })
+  assert.match(result.output, /^DISPATCH no: the labels of #50 are not readable and none are saved/)
+})
+test('a failed read does not change the saved labels', () => {
+  const seed = entry({ labels: [] })
+  const store = memoryStore({ 'labels-50': seed })
+  run(issue50, { ...saved(store), labels: down })
+  assert.deepEqual(store.data.get('labels-50'), seed)
+})
+test('a live label answer of the wrong shape is not saved', () => {
+  for (const answer of [{ labels: 'x' }, {}, null, 'x']) {
+    const store = memoryStore()
+    const result = run(issue50, { ...saved(store), labels: () => answer })
+    assert.equal(store.data.has('labels-50'), false, JSON.stringify(answer))
+    assert.match(result.output, /^DISPATCH no: the labels of #50 are not readable and none are saved/)
+  }
+})
+test('a saved label value with no valid time or the wrong shape counts as not saved', () => {
+  for (const bad of [
+    { value: { labels: [] } },
+    { savedAt: 'x', value: { labels: [] } },
+    { savedAt: 5, value: { labels: [] } },
+    entry({ labels: 'x' }),
+    entry(undefined),
+    { labels: [] },
+    null,
+    'x',
+  ]) {
+    const result = run(issue50, { ...saved(memoryStore({ 'labels-50': bad })), labels: down })
+    assert.match(
+      result.output,
+      /^DISPATCH no: the labels of #50 are not readable and none are saved/,
+      JSON.stringify(bad),
+    )
+  }
+})
+test('a saved array of labels is valid', () => {
+  const result = run(issue50, { ...saved(memoryStore({ 'labels-50': entry([]) })), labels: down })
+  assert.equal(result.code, 0)
+})
+test('saves the state of main after a read, with the time', () => {
+  const store = memoryStore()
+  run(base, { ...saved(store), mainHealth: () => MAIN('broken', 3) })
+  assert.deepEqual(store.data.get('main'), entry(MAIN('broken', 3), new Date(NOW).toISOString()))
+})
+test('uses the saved state of main when GitHub gives no answer', () => {
+  const stable = memoryStore({ main: entry(MAIN('stable')) })
+  assert.equal(run(base, { ...saved(stable), mainHealth: down }).code, 0)
+  const broken = memoryStore({ main: entry(MAIN('broken', 5)) })
+  const result = run([...base, ...who.slice(0, 7), '1'], { ...saved(broken), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: main is broken/)
+})
+test('a failed read of the state of main does not change the saved state', () => {
+  const seed = entry(MAIN('broken', 5))
+  const store = memoryStore({ main: seed })
+  run(base, { ...saved(store), mainHealth: down })
+  assert.deepEqual(store.data.get('main'), seed)
+})
+test('a live state of main of the wrong shape is not saved', () => {
+  for (const answer of [{}, null, { state: 5 }]) {
+    const store = memoryStore()
+    const result = run(base, { ...saved(store), mainHealth: () => answer })
+    assert.equal(store.data.has('main'), false, JSON.stringify(answer))
+    assert.match(result.output, /^DISPATCH no: the state of main is not readable and none is saved/)
+  }
+})
+test('a saved state of main that is null, empty, untimed, or of the wrong shape counts as not saved', () => {
+  for (const bad of [entry(null), entry({}), entry({ state: 5 }), { value: MAIN('stable') }, MAIN('stable'), null]) {
+    const result = run(base, { ...saved(memoryStore({ main: bad })), mainHealth: down })
+    assert.match(
+      result.output,
+      /^DISPATCH no: the state of main is not readable and none is saved/,
+      JSON.stringify(bad),
+    )
+  }
+})
+test('refuses when GitHub gives no answer and no state of main is saved', () => {
+  const result = run(base, { ...saved(memoryStore()), mainHealth: down })
+  assert.match(result.output, /^DISPATCH no: the state of main is not readable and none is saved/)
+})
+test('the line marks a saved value with its age, on yes and on no', () => {
+  const labels = memoryStore({ 'labels-50': entry({ labels: [] }) })
+  assert.equal(run(issue50, { ...saved(labels), labels: down }).output, 'DISPATCH yes (saved labels of #50, 2h10m old)')
+  const fable = memoryStore({
+    'labels-50': entry({ labels: ['agent:fable'] }, new Date(NOW - 5 * 60_000).toISOString()),
+  })
+  assert.match(
+    run(issue50, { ...saved(fable), labels: down }).output,
+    /^DISPATCH no: #50 has the label agent:fable.* \(saved labels of #50, 5m old\)$/,
+  )
+  const main = memoryStore({ main: entry(MAIN('stable'), new Date(NOW - 26 * 3_600_000).toISOString()) })
+  assert.equal(run(base, { ...saved(main), mainHealth: down }).output, 'DISPATCH yes (saved state of main, 26h0m old)')
+})
+test('the line has both marks, and no mark with live answers', () => {
+  const both = memoryStore({ 'labels-50': entry({ labels: [] }), main: entry(MAIN('stable')) })
+  assert.equal(
+    run(issue50, { ...saved(both), labels: down, mainHealth: down }).output,
+    'DISPATCH yes (saved labels of #50, 2h10m old) (saved state of main, 2h10m old)',
+  )
+  assert.equal(run(issue50, { ...saved(both) }).output, 'DISPATCH yes')
+})
+test('the file store keeps a value by key and gives undefined for a key that is missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dispatch-store-'))
+  try {
+    const store = fileStore(join(dir, 'nested'))
+    assert.equal(store.load('labels-1'), undefined)
+    store.store('labels-1', { labels: ['a'] })
+    assert.deepEqual(store.load('labels-1'), { labels: ['a'] })
+    writeFileSync(join(dir, 'nested', 'main.json'), 'not json')
+    assert.equal(store.load('main'), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // Re-review findings I-a, I-b, and M-a.
@@ -699,7 +888,10 @@ test('a role that runs no heavy command keeps the total cap', () => {
 })
 test('a role that can run a heavy command keeps the resource stop', () => {
   const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
-  assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
+  assert.match(
+    run(args, { freeBytes: () => 0 }).output,
+    /less than 10 GB free in \/tmp \(run cleanup\.mjs: it lists, and --remove removes\)/,
+  )
 })
 
 // The role of a dispatch from the agent and the role (role.mjs).
@@ -779,7 +971,10 @@ test('the caps of limits.json replace the caps of the code', () => {
 })
 test('the resource stops of limits.json replace the stops of the code', () => {
   assert.equal(run(base, limitsOf({ stops: { anonPct: 50 } })).output, 'DISPATCH no: anon memory 50.5 %')
-  assert.equal(run(base, limitsOf({ stops: { minFreeGb: 60 } })).output, 'DISPATCH no: less than 60 GB free in /tmp')
+  assert.equal(
+    run(base, limitsOf({ stops: { minFreeGb: 60 } })).output,
+    'DISPATCH no: less than 60 GB free in /tmp (run cleanup.mjs: it lists, and --remove removes)',
+  )
   assert.equal(run(base, limitsOf({ stops: { maxLogAgeMinutes: 0.5 } })).output, 'DISPATCH no: log is 1 min old')
   const pressure = { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 4)) }
   assert.equal(run(base, pressure).output, 'DISPATCH yes')
@@ -806,12 +1001,12 @@ test('a limits.json with a fault refuses the dispatch', () => {
 test('the command reads control/limits.json of the state folder', () => {
   const dir = fresh()
   const args = ['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus']
-  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH yes')
+  assert.equal(bare(runScript(dir, 'dispatch-check.mjs', args).out), 'DISPATCH yes')
   writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ caps: { total: 1 } }))
-  assert.equal(runScript(dir, 'dispatch-check.mjs', args).out, 'DISPATCH no: total 1 (cap 1)')
+  assert.equal(bare(runScript(dir, 'dispatch-check.mjs', args).out), 'DISPATCH no: total 1 (cap 1)')
   writeFileSync(join(dir, 'control/limits.json'), '{')
   assert.match(
-    runScript(dir, 'dispatch-check.mjs', args).out,
+    bare(runScript(dir, 'dispatch-check.mjs', args).out),
     /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
   )
 })
@@ -821,6 +1016,7 @@ const stateWithLog = () => {
   const stamp = new Date(Date.now() - 60_000).toISOString()
   writeFileSync(join(state, 'resources.csv'), csv(line(stamp, 10, 1)))
   writeFileSync(join(state, 'lead.md'), '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n')
+  mainRepo(join(state, 'repo'))
   return state
 }
 const spawnArgs = (...more) => [
@@ -841,14 +1037,19 @@ const spawnCheck = (state, ...more) =>
   spawnSync(process.execPath, spawnArgs(...more), {
     encoding: 'utf8',
     timeout: 30_000,
-    env: { ...process.env, WISHEM_STATE_DIR: state, WISHEM_LEAD_SHEET: join(state, 'lead.md') },
+    env: {
+      ...process.env,
+      GIT_DIR: join(state, 'repo/.git'),
+      WISHEM_STATE_DIR: state,
+      WISHEM_LEAD_SHEET: join(state, 'lead.md'),
+    },
   })
 
 test('the default wiring adds the sheet row and writes the hand-off file in the state folder', () => {
   const state = stateWithLog()
   try {
     const result = spawnCheck(state, '--issue', '51', '--row', 'a1 | run')
-    assert.deepEqual([result.status, result.stdout.trim()], [0, 'DISPATCH yes'])
+    assert.deepEqual([result.status, bare(result.stdout.trim())], [0, 'DISPATCH yes'])
     assert.match(readFileSync(join(state, 'lead.md'), 'utf8'), /\| a1 \| run \[final-review opus\] \|/)
     const written = JSON.parse(readFileSync(join(state, 'work/next/51-final-review.json'), 'utf8'))
     assert.equal(written.next, 'a1 | run [final-review opus]')
@@ -1157,4 +1358,207 @@ test('dispatch() with two faults gives both in the first line and exit code 2', 
     'not valid: --role names no role; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing',
   )
   assert.match(result.output, /\nusage: node dispatch-check\.mjs/)
+})
+
+// Issue #2331: the planning issue of a new milestone.
+const PLAN_REFUSAL = 'DISPATCH no: #50 has the label plan:milestone: only an opus planner or a Fable slot takes it'
+const planLabels = { labels: (issue) => (issue === '50' ? ['app:wishem', 'plan:milestone'] : []) }
+const planRun = (role, model, over = planLabels) =>
+  run(
+    [
+      ...base,
+      '--role',
+      role,
+      '--model',
+      model,
+      '--stability-running',
+      '1',
+      '--stability-ready',
+      '0',
+      '--issue-number',
+      '50',
+    ],
+    over,
+  )
+test('each work role with the model sonnet refuses an issue with the label plan:milestone', () => {
+  for (const role of ['plan-fix', 'sublead', 'implementer', 'fixer', 'finisher']) {
+    assert.equal(planRun(role, 'sonnet').output, PLAN_REFUSAL, role)
+  }
+  assert.equal(planRun('plan-fix', 'claude-sonnet-5-5').output, PLAN_REFUSAL)
+})
+test('an opus planner takes an issue with the label plan:milestone', () => {
+  assert.equal(planRun('planner', 'opus').output, 'DISPATCH yes')
+  assert.equal(planRun('planner', 'claude-opus-5-5').output, 'DISPATCH yes')
+})
+test('a Fable slot takes a planning issue that also has the label agent:fable', () => {
+  const both = { labels: () => ['plan:milestone', 'agent:fable'] }
+  const args = [
+    '--total',
+    '3',
+    '--role',
+    'fable-slot',
+    '--model',
+    'fable',
+    '--fable-running',
+    '0',
+    '--issue-number',
+    '50',
+  ]
+  assert.equal(run(args, both).output, 'DISPATCH yes')
+})
+test('a review role does not read the label plan:milestone', () => {
+  const args = ['--delegation', '--total', '1', '--role', 're-review', '--model', 'sonnet', '--issue-number', '50']
+  assert.equal(run(args, planLabels).output, 'DISPATCH yes')
+})
+test('refuses a sonnet work role when the saved labels have plan:milestone', () => {
+  const store = memoryStore({ 'labels-50': entry({ labels: ['plan:milestone'] }) })
+  assert.equal(
+    planRun('fixer', 'sonnet', { ...saved(store), labels: down }).output,
+    `${PLAN_REFUSAL} (saved labels of #50, 2h10m old)`,
+  )
+})
+
+// Issue #2392: the check reads origin/main for the issue of the brief.
+const onMain = (plans = [], commits = []) => ({ issueOnMain: () => ({ plans, commits }) })
+const PLAN = 'openspec/changes/51-add-thing'
+
+test('refuses an implementing role with a plan on origin/main and no line Change', () => {
+  for (const role of ['sublead', 'implementer', 'fixer']) {
+    const result = run([...base, '--role', role, '--model', 'sonnet', ...counts], onMain([PLAN]))
+    assert.equal(result.code, 1, role)
+    assert.equal(
+      result.output,
+      `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
+    )
+  }
+})
+
+test('a brief with the line Change, or of another role, is not refused for the plan', () => {
+  assert.equal(run([...base, ...who, '--change-line'], onMain([PLAN])).output, 'DISPATCH yes')
+  for (const [role, model] of [
+    ['planner', 'opus'],
+    ['plan-fix', 'sonnet'],
+    ['task-review', 'sonnet'],
+    ['finisher', 'sonnet'],
+  ]) {
+    assert.equal(as(role, model).code, 0, role)
+    assert.equal(run([...base, '--role', role, '--model', model, ...counts], onMain([PLAN])).code, 0, role)
+  }
+})
+
+test('prints the commits of origin/main that name the issue, on yes and on no', () => {
+  const commits = ['abc1234 fix: one (#51)', 'def5678 feat: two #51']
+  const block = `\ncommits of origin/main that name #51:\n  ${commits.join('\n  ')}`
+  assert.equal(run(base, onMain([], commits)).output, `DISPATCH yes${block}`)
+  const refused = run(['--implementers', '3', '--total', '3'], onMain([], commits))
+  assert.equal(refused.output, `DISPATCH no: implementers 3 (cap 3)${block}`)
+})
+
+test('a read of origin/main that fails marks the line and does not refuse', () => {
+  const result = run(base, {
+    issueOnMain: () => {
+      throw new Error('no ref')
+    },
+  })
+  assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes (origin/main not readable)'])
+})
+
+test('prints at most 5 commits, the newest, and the count of the others', () => {
+  const commits = [7, 6, 5, 4, 3, 2, 1].map((n) => `abc${n} fix: ${n} (#51)`)
+  const lines = run(base, onMain([], commits)).output.split('\n')
+  assert.deepEqual(lines, [
+    'DISPATCH yes',
+    'commits of origin/main that name #51:',
+    ...commits.slice(0, 5).map((text) => `  ${text}`),
+    '  (+2 more: git log --grep=#51 origin/main)',
+  ])
+  assert.equal(run(base, onMain([], commits.slice(0, 5))).output.split('\n').length, 7)
+})
+
+test('a copy of the command outside a repository reads the repository of --repo or of its working directory', () => {
+  const state = stateWithLog()
+  try {
+    mainRepo(join(state, 'repo'), {
+      files: [`${PLAN}/tasks.md`, 'openspec/changes/5-other/tasks.md', 'openspec/changes/archive/51-old/tasks.md'],
+      commits: ['fix: the thing (#51)', 'fix: another (#510)', 'feat: body\n\nRefs #51.'],
+    })
+    // A copy outside each repository, as flow-main is.
+    const copy = join(state, 'copy')
+    cpSync(import.meta.dirname, copy, { recursive: true })
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+    env.WISHEM_STATE_DIR = state
+    // A fake gh: no call goes to GitHub.
+    mkdirSync(join(state, 'bin'))
+    writeFileSync(join(state, 'bin/gh'), `#!/bin/sh\necho '{"labels":[],"milestone":1}'\n`, { mode: 0o755 })
+    env.PATH = `${join(state, 'bin')}:${env.PATH}`
+    assert.notEqual(spawnSync('git', ['-C', copy, 'rev-parse'], { env, timeout: 10_000 }).status, 0)
+    for (const [cwd, extra] of [
+      [copy, ['--repo', join(state, 'repo')]],
+      [join(state, 'repo'), []],
+    ]) {
+      const role = ['--role', 'implementer', '--model', 'sonnet', '--stability', '--issue-number', '51']
+      const args = [join(copy, 'dispatch-check.mjs'), ...base, ...role, ...extra]
+      const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', timeout: 10_000, env })
+      const [first, head, ...commits] = bare(result.stdout.trim()).split('\n')
+      assert.equal(
+        first,
+        `DISPATCH no: origin/main has ${PLAN} and the brief has no line Change: add the line "Change: ${PLAN}"`,
+        result.stderr,
+      )
+      assert.equal(head, 'commits of origin/main that name #51:')
+      assert.deepEqual(
+        commits.map((text) => text.replace(/^ {2}[0-9a-f]+ /, '')),
+        ['feat: body', 'fix: the thing (#51)'],
+      )
+    }
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+const raw = (over) => dispatchStamped([...base, ...who], make(over).deps)
+
+test('each answer ends its first line with the commit of the script and the path of limits.json', () => {
+  assert.equal(raw().output, `DISPATCH yes${STAMP}`)
+  const refused = raw({ freeBytes: () => 0, issueOnMain: () => ({ plans: [], commits: ['abc fix (#51)'] }) })
+  const [first, ...rest] = refused.output.split('\n')
+  assert.match(first, /^DISPATCH no: less than 10 GB free/)
+  assert.ok(first.endsWith(STAMP), first)
+  assert.equal(rest.at(-1), '  abc fix (#51)')
+  assert.ok(
+    raw({ limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: ['bad'] }) }).output.endsWith(STAMP),
+  )
+})
+
+test('the command prints the commit of its copy, else of its checkout, and the limits.json of the state folder', () => {
+  const state = mkdtempSync(join(tmpdir(), 'dispatch-stamp-'))
+  try {
+    const copy = join(state, 'copy')
+    cpSync(import.meta.dirname, copy, { recursive: true, filter: (source) => !source.endsWith('commit.txt') })
+    mkdirSync(join(state, 'bin'))
+    writeFileSync(join(state, 'bin/gh'), `#!/bin/sh\necho '{"labels":[],"milestone":1}'\n`, { mode: 0o755 })
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+    env.WISHEM_STATE_DIR = state
+    env.PATH = `${join(state, 'bin')}:${env.PATH}`
+    const args = ['--role', 'ruling', '--model', 'opus', '--delegation', '--total', '0']
+    const first = (folder) =>
+      spawnSync(process.execPath, [join(folder, 'dispatch-check.mjs'), ...args], {
+        cwd: state,
+        encoding: 'utf8',
+        timeout: 10_000,
+        env,
+      }).stdout.trim()
+    const limits = join(state, 'control', 'limits.json')
+    assert.equal(first(copy), `DISPATCH yes [script unknown, limits ${limits}]`)
+    writeFileSync(join(copy, 'commit.txt'), 'fedcba987\n')
+    assert.equal(first(copy), `DISPATCH yes [script fedcba987, limits ${limits}]`)
+    const head = spawnSync('git', ['-C', import.meta.dirname, 'rev-parse', '--short=9', 'HEAD'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env,
+    }).stdout.trim()
+    assert.equal(first(import.meta.dirname), `DISPATCH yes [script ${head}, limits ${limits}]`)
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })

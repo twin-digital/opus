@@ -1,5 +1,67 @@
 # @thrashplay/wishem-renderer-react
 
+## 0.5.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-scripts@0.6.1
+
+## 0.5.0
+
+### Minor Changes
+
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- 9f7ff4d: The renderer draws the views of a top-level entity that has an enabled `Position` component in one box at `x`, `y` px.
+- 92ee6c7: `Renderer` can draw only a list of top-level entities, and `drawnEntities` gives the entities that it draws.
+- 53538e1: The types of a script and of a view give a `component-list` prop as a list of strings.
+- c8cc722: Add the option `types` to the view types generator. With `types: false`, the generator writes only the prop maps of the sidecars and no `.view.gen.ts` file.
+
+### Patch Changes
+
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- e3dfc6c: Fix the minor gaps of the keyboard input map: an AltGr key acts, the case refusal names the file, and the build skips dot files, links, and folders.
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [10db05b]
+- Updated dependencies [10db05b]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [d044b71]
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-scripts@0.6.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

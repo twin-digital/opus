@@ -149,6 +149,10 @@ export interface ReadScriptSourcesOptions {
    * The product process that loads, for the text of a new package. Default: `'play'`.
    */
   productProcess?: ProductProcess
+  /**
+   * `false` for a script that the call must not import. Default: each script.
+   */
+  accept?: (name: string, sidecar: unknown) => boolean
 }
 
 type OnRead = NonNullable<ReadScriptSourcesOptions['onRead']>
@@ -185,6 +189,9 @@ export const readScriptSources = async (
       throw new ScriptError(`${file}: the script has no code file ${codeFile}`)
     }
     const sidecar = await readSidecar(folder, file, onRead)
+    if (options.accept?.(name, sidecar) === false) {
+      continue
+    }
     const scope: ScriptScope = { name }
     let code: unknown
     const stop = onLoadRead(token, onRead)

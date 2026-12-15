@@ -13,6 +13,12 @@
       "description": "The enemy of the top row of the formation."
     },
     {
+      "name": "enemy-a-2",
+      "width": 48,
+      "height": 48,
+      "description": "The second picture of the enemy of the top row. It shows at each other step of the formation."
+    },
+    {
       "name": "enemy-b",
       "width": 48,
       "height": 48,
@@ -47,6 +53,18 @@
       "width": 16,
       "height": 16,
       "description": "One block of a shield. Each shield has six blocks."
+    },
+    {
+      "name": "shield-block-2",
+      "width": 16,
+      "height": 16,
+      "description": "The shield block after one hit."
+    },
+    {
+      "name": "shield-block-3",
+      "width": 16,
+      "height": 16,
+      "description": "The shield block after two hits."
     },
     {
       "name": "lives-icon",

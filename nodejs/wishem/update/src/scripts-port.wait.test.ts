@@ -17,6 +17,7 @@ const definitions = (...fields: string[]): Model['definitions'] => [
 
 const color: LoadedScript = {
   name: 'Color',
+  code: '',
   componentType: COLORED,
   props: { color: COLOR, phase: PHASE },
   handlers: {},

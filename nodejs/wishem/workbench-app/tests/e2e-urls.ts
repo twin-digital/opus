@@ -29,13 +29,19 @@ export const E2E_SERVERS = [
   'secrets',
   'project-views',
   'view-problems',
-  'tasks',
-  'task-wish',
   'names',
+  'project-build',
+  'project-export',
   'problems',
   'stage-restart',
   'import-types',
   'asset-select',
+  'list-filter',
+  'pixel-view',
+  'tool-tabs',
+  'image-tab',
+  'generate',
+  'image-history',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

@@ -9,6 +9,8 @@ wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] 
 wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 wishem-driver click <label> [--in <name>] [--project <folder>]
+wishem-driver fill <label> <value> [--in <name>] [--project <folder>]
+wishem-driver controls [--in <name>] [--project <folder>]
 wishem-driver key <key> [--hold <ms>] [--project <folder>]
 wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
@@ -28,6 +30,7 @@ wishem-driver close [--project <folder>]
 | 0    | The command is done.                   |
 | 1    | An error, a refusal, or a usage error. |
 | 2    | The limit of `wait-reply`.             |
+| 3    | A question waits for an answer.        |
 
 An error line is `<command>: <message>` on the error output. A usage error prints the usage and ends with exit code 1.
 
@@ -72,17 +75,25 @@ wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 ```
 
-`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. At the limit (default 900 s), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. `<n>` is the seconds of work of the wish, all calls together. When a question waits for an answer (the dock shows `Wishem waits for your answer`), it returns at once. It prints the text of the question, the line `buttons: <names>` with the names of the buttons of the question, and the line `wait-reply: question`, adds no line to the wish log, and ends with exit code 3. Answer with `click <button>`, then run `wait-reply` again: it waits for the same wish. At the limit (default 900 s of one call), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
 
 ### The wish log
 
-Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/driver/wishes.jsonl`:
+Each reply that `wait-reply` prints adds one JSON line (a question adds none, so one wish has one line) to `<project>/.wishem/driver/wishes.jsonl`:
 
 ```json
-{ "at": "<ISO time>", "text": "<the last wish>", "seconds": 38, "timedOut": false, "reply": "<the reply>" }
+{
+  "at": "<ISO time>",
+  "text": "<the last wish>",
+  "wishAt": "<ISO time of the last wish>",
+  "seconds": 38,
+  "waitedSeconds": 0,
+  "timedOut": false,
+  "reply": "<the reply>"
+}
 ```
 
-`text` is empty when the session has sent no wish.
+`text` is empty when the session has sent no wish. `wishAt` is the time at which the session sent the last wish, and it is absent when the session has sent no wish. Each reply of one wish has the same `wishAt`, so a count of the different `wishAt` values is the count of wishes. `seconds` is the time of work: the time from the return of a question to the next call of `wait-reply` is not in it. `waitedSeconds` is that time.
 
 ### Click
 
@@ -91,6 +102,50 @@ wishem-driver click <label> [--in <name>] [--project <folder>]
 ```
 
 `click` presses the one visible button, check box, radio button, tab, link, menu item, or switch whose accessible name is exactly the label. `--in <name>` limits the search to the element `[aria-label="<name>"]`. It then waits until the page has no `[aria-busy="true"]` element (at most 5 s) and prints `click: <label>`. With no match it prints `click: no control has the name "<label>"`. With more than one match it prints `click: <n> controls have the name "<label>"; use --in`. With a control that is not enabled it prints `click: the control "<label>" is not enabled`. With `--in`, when more than one element has the name, it prints `click: <n> elements have the name "<name>"`. Each of these ends with exit code 1. The unit tests cover these messages. The UI test does not click a name with two matches or a control that is not enabled.
+
+### Fill
+
+```
+wishem-driver fill <label> <value> [--in <name>] [--project <folder>]
+```
+
+`fill` sets the one visible control whose accessible name is exactly the label. The control is a text field, a text area, a number field, a select, a combobox, a slider, or a color field. `--in <name>` limits the search as for `click`. The page gets the events of a person, so the app saves the value:
+
+- A text field, a text area, and a number field: `fill` types the value and leaves the control (blur). The app saves the value on the blur.
+- A select: `fill` selects the option with this text, else the option with this value.
+- A combobox with a popup: `fill` opens the popup and selects the option with this name. A combobox that is a field: `fill` types the value, then selects the option with this name when the popup shows one.
+- A slider: `fill` sets the number of a range field. For a slider with the role `slider`, `fill` presses the arrow keys until the value is reached.
+- A color field takes `#rrggbb`.
+
+`fill` waits until the page has no `[aria-busy="true"]` element (at most 5 s). Then `fill` reads the control until it has the asked value (at most 3 s), because an app can apply a value late. For a slider with the role `slider`, `fill` also waits at most 3 s for the value to change after each key. `fill` prints `fill: <label> = <value after the change>`. A new line in a value prints as `\n`. `fill` writes no file and sets no image bytes.
+
+Each of these ends with exit code 1 and prints on the error output:
+
+- `fill: no control has the name "<label>"`
+- `fill: <n> controls have the name "<label>"; use --in`
+- `fill: <n> elements have the name "<name>"` (with `--in`)
+- `fill: the control "<label>" is not enabled`
+- `fill: the control "<label>" does not accept "<value>"; it has "<value now>"`
+
+The value is not accepted when the control has not the value after the change (for example a number field that gets text, a select with no such option, a slider out of range, or a field that the app resets).
+
+### Controls
+
+```
+wishem-driver controls [--in <name>] [--project <folder>]
+```
+
+`controls` prints one line for each visible control that `fill` can set: `<name> [<kind>] = <value>`, with ` [disabled]` at the end of a control that is not enabled. `<kind>` is `text`, `textarea`, `number`, `select`, `combobox`, `slider`, or `color`. The value of a select is the text of the selected option. A control with no accessible name, and a hidden control, are not in the list. With no control, it prints `controls: none`. A name that two lines have needs `--in` for `fill`.
+
+```
+$ wishem-driver controls
+Model [combobox] = Game
+Name [text] =
+Side [combobox] = Product
+Wish [textarea] =
+$ wishem-driver fill Side Workbench
+fill: Side = Workbench
+```
 
 ### Key
 
@@ -114,14 +169,14 @@ wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 ```
 
-`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The format is the format of `page-driver.mjs`.
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The line before the last line is `tasks: working` when the page shows a task status that works, and `tasks: idle` otherwise. The command does not see a task whose status the page does not show. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
 
 ## Use by an agent
 
 - Run one command for each action: `open`, then `wish`, `wait-reply`, `click`, `key`, `shot`, `state`, then `close`.
 - Set `WISHEM_DRIVER_PROJECT` to the project folder one time, so each command finds the session.
 - Quote the text of a wish. The shell must pass it as one argument.
-- Call `wait-reply` after each `wish`. Read the reply, then decide the next command.
+- Call `wait-reply` after each `wish`. Read the reply, then decide the next command. On exit code 3, read the question and its buttons, press one with `click`, and call `wait-reply` again.
 - Call `close` at the end, also after an error. `close` removes the browser container.
 
 ## Session files
@@ -194,4 +249,4 @@ state: no open session for /tmp/trial-1
 
 ## Tests
 
-`pnpm test` runs the unit tests. `pnpm test:ui` runs `tests/driver.ui.test.ts`: it starts the browser container, so it needs Docker.
+`pnpm test` runs the unit tests. `pnpm test:ui` runs `tests/*.ui.test.ts`: it starts the browser container, so it needs Docker. `tests/fill-controls.ui.test.ts` runs `fill` and `controls` on a page with each control type.

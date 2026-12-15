@@ -58,6 +58,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-art-judge](./nodejs/wishem/art-judge): Scores a set of PNG art files against a design brief for the asset designer trial.
 - [@thrashplay/wishem-bench](./nodejs/wishem/bench): The model of the full size of Wishem and the measurements that use it.
 - [@thrashplay/wishem-browser-server](./nodejs/wishem/browser-server): The browser server and the page server that the Wishem packages with a browser test share.
+- [@thrashplay/wishem-change-check](./nodejs/wishem/change-check): Checks that a change of PNG art landed and that no other pixel changed.
 - [@thrashplay/wishem-clock](./nodejs/wishem/clock): The time subsystem and the clock of a Wishem construct. Runs with no Node.js API.
 - [@thrashplay/wishem-command](./nodejs/wishem/command): The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.
 - [@thrashplay/wishem-construct-manager](./nodejs/wishem/construct-manager): The construct manager of the Wishem workbench: the construct list, which holds each product construct that must run, and the changes of a product model. The root entry runs with no Node.js API.
@@ -67,6 +68,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-fake-image-service](./nodejs/wishem/fake-image-service): A local HTTP service that stands in for PixelLab in Wishem tests and test guides. Needs a key, gives one known PNG, and logs each request.
 - [@thrashplay/wishem-host-nodejs](./nodejs/wishem/host-nodejs): Runs a Wishem construct in a Node.js process. Reads and writes a model folder and serves the link of the hub over local WebSocket.
 - [@thrashplay/wishem-hub](./nodejs/wishem/hub): The hub of a Wishem construct. Joins the joined state, orders the inputs, and keeps the record. Runs with no Node.js API.
+- [@thrashplay/wishem-image-pipeline](./nodejs/wishem/image-pipeline): The image pipeline of Wishem: the model, the stage types, and the mark of a stage. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-lint-rules](./nodejs/wishem/lint-rules): The ESLint rules of Wishem for the faults that the reviews find again and again: a doc comment on one line, an inline comment of more than one line, a fixed wait in a test, and time limits that do not fit the test timeout.
 - [@thrashplay/wishem-pixi-page](./nodejs/wishem/pixi-page): The PixiJS page of Wishem: a page that draws the sample construct through the link, and its page server.
 - [@thrashplay/wishem-product-build](./nodejs/wishem/product-build): The product build of Wishem: the product process that an end user runs with node run.mjs.
@@ -79,6 +81,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-trial-game](./nodejs/wishem/trial-game): The fixture game of the asset designer trial of Wishem: a Wishem project of a fixed shooter with placeholder art, the manifest of its art slots, and the script that makes a fresh copy for a trial run.
 - [@thrashplay/wishem-ui](./nodejs/wishem/ui): The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
+- [@thrashplay/wishem-windows-export](./nodejs/wishem/windows-export): The export of a Wishem game as a Windows application: a zip of the Electron release and a product build.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
 - [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: the page and the style guide.
 - [@thrashplay/wishem](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.

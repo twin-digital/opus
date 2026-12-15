@@ -67,7 +67,12 @@ describe('createWishBoxAdapter', () => {
     expect(JSON.stringify(addAsset.args)).toContain('"sha256-ring"')
     expect(JSON.stringify(addEntity.args)).toContain('"a_ring"')
     expect(JSON.stringify(server.calls)).not.toContain('$2.hash')
-    expect(events.map((event) => event.name).slice(0, 4)).toEqual(['guide', 'putImage', 'addAsset', 'addEntity'])
+    expect(events.flatMap((event) => (event.type === 'tool' ? [event.name] : [])).slice(0, 4)).toEqual([
+      'guide',
+      'putImage',
+      'addAsset',
+      'addEntity',
+    ])
     expect(server.closed()).toBe(1)
   })
 

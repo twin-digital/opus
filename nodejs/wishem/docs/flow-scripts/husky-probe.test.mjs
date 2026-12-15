@@ -3,11 +3,20 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { test } from 'node:test'
-import { probe } from './husky-probe.mjs'
 
 const docs = join(dirname(fileURLToPath(import.meta.url)), '..')
+const script = join(docs, 'flow-scripts', 'husky-probe.mjs')
+
+// Top level, in a child: an import that runs the probe calls process.exit, which drops the tests of this file.
+const imported = spawnSync(
+  process.execPath,
+  ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(script).href)}); console.log('imported')`],
+  { env: { ...process.env, HUSKY: '0' }, encoding: 'utf8', timeout: 60_000 },
+)
+assert.equal(imported.stdout, 'imported\n', 'an import of husky-probe.mjs must not run the probe')
+const { probe } = await import('./husky-probe.mjs')
 const read = (rel) => readFileSync(join(docs, rel), 'utf8')
 
 test('without HUSKY=0 the pre-commit and pre-push hooks run', () => {
@@ -31,7 +40,7 @@ const cli = (huskyValue, extraEnv = {}) => {
   const env = { ...process.env, ...extraEnv }
   if (huskyValue === undefined) delete env.HUSKY
   else env.HUSKY = huskyValue
-  return spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'husky-probe.mjs')], {
+  return spawnSync(process.execPath, [script], {
     env,
     encoding: 'utf8',
     timeout: 60_000,

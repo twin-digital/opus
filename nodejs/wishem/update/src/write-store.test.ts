@@ -61,6 +61,7 @@ const product: Model = {
  */
 const generator: LoadedScript = {
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers: {
@@ -261,6 +262,7 @@ describe('the writes of one input as one input', () => {
     const { spy, given } = spyOn(store)
     const counter: LoadedScript = {
       name: 'Counter',
+      code: '',
       componentType: COUNTER,
       props: { x: X, y: Y, z: Z },
       handlers: { 'time/advance': () => result },

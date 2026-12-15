@@ -265,7 +265,11 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
   const agentPart = (bench: Bench) => bench.bar.read().agent as AgentPart
   const entryOf = (bench: Bench, wish: string): WishEntry | undefined =>
     agentPart(bench).wishes.find((entry) => entry.wish === wish)
-  const requestOf = (bench: Bench, wish: string): PackageRequest | undefined => entryOf(bench, wish)?.requests?.[0]
+  const requestOf = (bench: Bench, wish: string): PackageRequest | undefined => {
+    const request = entryOf(bench, wish)?.requests?.[0]
+    assert.ok(request?.kind !== 'run', `the first request of ${wish} is a run request`)
+    return request
+  }
   const packagesOf = (bench: Bench) => bench.bar.read().packages as PackagesPart
   const typesOf = (bench: Bench, type: string, wish?: string) =>
     bench.applied.filter(

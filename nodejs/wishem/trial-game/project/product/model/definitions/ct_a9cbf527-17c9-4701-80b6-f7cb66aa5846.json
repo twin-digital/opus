@@ -31,6 +31,11 @@
       "id": "fld_3b3a0f67-0d92-487f-8a61-38986f3a91f9",
       "label": "landed",
       "type": "boolean"
+    },
+    {
+      "id": "fld_6bc1047d-20b1-4b86-bb15-7c1983e1e44d",
+      "label": "step",
+      "type": "number"
     }
   ]
 }
