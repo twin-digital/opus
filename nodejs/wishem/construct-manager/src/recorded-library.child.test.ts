@@ -151,7 +151,7 @@ describe('recordedLibrary in a new process', () => {
       const replayed = await replay({ record: first.record, part: 'code', hubCode: 'code', builtInScripts: STAGES })
       expect(replayed.error).toBeUndefined()
       sameParts(replayed, first)
-      const names = ['File', 'Pipeline', 'Thing']
+      const names = ['File', 'Generate', 'Pipeline', 'Thing']
       expect(replayed.scripts).toEqual({ '1': names, '2': names })
     },
     TEST_LIMIT_MS,

@@ -1,6 +1,12 @@
 // The waits: none.
 import { isCodeFileName, newPropMap, type ComponentTypeDefinition, type Model } from '@thrashplay/wishem-core'
-import { builtInDefinitions, FILE_TYPE, PIPELINE_TYPE, stageTypesOf } from '@thrashplay/wishem-image-pipeline'
+import {
+  builtInDefinitions,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  PIPELINE_TYPE,
+  stageTypesOf,
+} from '@thrashplay/wishem-image-pipeline'
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -82,18 +88,24 @@ describe('the hooks of the pipeline', () => {
     const types = drawHook(fakeStagePort(parts), useStageTypes).last()
     expect(types.map(({ label, builtIn }) => [label, builtIn])).toEqual([
       ['File', true],
+      ['Generate', true],
       ['Pipeline', true],
       ['Flip', false],
     ])
-    expect(types.slice(0, 2)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
-    expect(types.map(({ componentType }) => componentType)).toEqual([FILE_TYPE, PIPELINE_TYPE, FLIP_TYPE])
+    expect(types.slice(0, 3)).toStrictEqual(stageTypesOf(stageFolderFiles, store.definitions, true))
+    expect(types.map(({ componentType }) => componentType)).toEqual([
+      FILE_TYPE,
+      GENERATE_TYPE,
+      PIPELINE_TYPE,
+      FLIP_TYPE,
+    ])
   })
 
   it('leaves out a type of the part code that has the ID of a type of Wishem', () => {
     const copy = JSON.stringify({ componentType: FILE_TYPE, props: {}, stage: {} })
     const port = fakeStagePort({ ...parts, code: { 'scripts/Copy.script.json': copy, 'scripts/Copy.ts': '' } })
     const types = drawHook(port, useStageTypes).last()
-    expect(types.map(({ label }) => label)).toEqual(['File', 'Pipeline'])
+    expect(types.map(({ label }) => label)).toEqual(['File', 'Generate', 'Pipeline'])
   })
 
   it('gives no stage type with no port', () => {

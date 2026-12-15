@@ -112,8 +112,12 @@ describe('copyPackage', () => {
     expect((await readdir(join(to, 'stages'))).sort()).toEqual([
       'File.script.json',
       'File.ts',
+      'Generate.script.json',
+      'Generate.ts',
       'Pipeline.script.json',
       'Pipeline.ts',
+      'generate-price.ts',
+      'generate-requests.ts',
       'result-picture.ts',
       'views',
     ])

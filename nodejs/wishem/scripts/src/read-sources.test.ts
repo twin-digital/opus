@@ -150,12 +150,14 @@ describe('a load with a built-in scripts folder', () => {
     })
     try {
       const set = await loadScriptSet(folder, { builtInScripts: installed })
-      expect(set.scripts.map(({ name }) => name)).toEqual(['File', 'Pipeline'])
+      expect(set.scripts.map(({ name }) => name)).toEqual(['File', 'Generate', 'Pipeline'])
       expect(set.problems).toBeUndefined()
       // The load strips the types under node_modules. The hashes are those of the files.
       const files = readdirSync(installed, { withFileTypes: true }).filter((entry) => entry.isFile())
       const texts = Object.fromEntries(files.map(({ name }) => [name, readFileSync(join(installed, name), 'utf8')]))
-      expect(set.scripts.map(({ code }) => code)).toEqual(['File', 'Pipeline'].map((name) => codeHash(texts, name)))
+      expect(set.scripts.map(({ code }) => code)).toEqual(
+        ['File', 'Generate', 'Pipeline'].map((name) => codeHash(texts, name)),
+      )
       expect(set.digests).toEqual((await readScriptDigests(folder, { builtInScripts: installed })).digests)
     } finally {
       sources.deregister()
