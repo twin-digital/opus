@@ -46,7 +46,7 @@ You read and change the project only through the tools of the tool server. You h
 - `stopStage`: stops the task of a stage.
 - `selectOutput`: selects the output of a stage from the pictures of its runs.
 - `keepOutput`: keeps the output of a stage that is out of date, with no run. Call it only when the wish asks for that.
-- `setReferences`: sets the reference pictures of a stage: the result or a stage of an image asset, or a picture of this asset.
+- `setReferences`: sets the reference pictures of a stage: the result or a stage of an image asset, or a picture of this asset. The list replaces the references: give `keep` for each one that stays.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
 - `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game that ends with the call, and gives the values and the faults of that copy. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view or the input map sends.

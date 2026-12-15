@@ -100,7 +100,7 @@ const sent = await runPlan(plan, { submit, copyBytes })
 
 `newImageAsset` writes its `width` and `height`, when given, into the pipeline component. The source `generate` makes a pipeline with one `Generate` stage.
 
-`setReferences` writes the whole list of a reference setting. A reference has a `name` and one of two forms. With `asset`, it follows the pipeline component of that image asset, or with `stage` that stage. With `picture`, a label or a hash of a picture of this pipeline, it stays fixed. With no `setting`, the action writes the first reference setting of the stage type.
+`setReferences` writes the whole list of a reference setting. A reference has a `name` and one of three forms. With `asset`, it follows the pipeline component of that image asset, or with `stage` that stage. With `picture`, a label or a hash of a picture of this pipeline, it stays fixed. With `keep`, the name of a reference of the setting, the action copies that item with the name `name` and does not resolve it again. With no `setting`, the action writes the first reference setting of the stage type.
 
 `addStage`, `removeStage`, and `moveStage` write the field `stages`. An item that is not a stage stays in the list.
 
@@ -131,7 +131,9 @@ const sent = await runPlan(plan, { submit, copyBytes })
 | `The stage type <label> has no reference setting.`                                          | `setReferences` gets a stage with no reference setting, or a setting that is not one. |
 | `The name of a reference has 1 to 32 characters.`                                           | A name is empty or longer.                                                            |
 | `The name "<name>" is used two times.`                                                      | Two references have one name.                                                         |
-| `The reference "<name>" needs an asset or a picture, and not both.`                         | A reference has both or neither.                                                      |
+| `The reference "<name>" needs one of an asset, a picture, or keep.`                         | A reference has none of the three, or two of them.                                    |
+| `The setting has no reference "<keep>".`                                                    | `keep` names no item of the setting.                                                  |
+| `The reference "<keep>" is kept two times.`                                                 | Two references have one `keep`.                                                       |
 | `The reference "<name>" has a stage and no asset.`                                          | A reference has `stage` with no `asset`.                                              |
 | `"<asset>" is not an image asset.`                                                          | A reference names a different asset.                                                  |
 | `The asset <file> has no pipeline.`                                                         | The image asset of a reference has no pipeline.                                       |

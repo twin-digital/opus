@@ -61,6 +61,7 @@ import {
   setStage,
   stopStage,
 } from './pipeline.js'
+import { setReferencesSchema } from './schemas.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 const IMAGE = 'ct_aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
@@ -2249,6 +2250,38 @@ describe('the tool setReferences', () => {
   )
 
   it(
+    'keeps an item whose asset is gone with { name, keep }',
+    async () => {
+      const h = await start()
+      h.batch.paint = 2
+      const hero = await generated(h, 1)
+      const ship = await generated(h, 2)
+      const toShip = (references: Parameters<typeof setReferences>[1]['references']) => ({
+        asset: ship.asset,
+        stage: 'Generate',
+        references,
+      })
+      values(await setReferences(h.context, toShip([{ name: 'hero', asset: hero.asset }])))
+      const [{ items: held }] = (await referencesOf(h, ship.asset)) ?? []
+      expect((await h.person.submit(storeInputs('product').removeAsset(hero.asset))).ok).toBe(true)
+
+      const args = toShip([
+        { name: 'villain', keep: 'hero' },
+        { name: 'first try', picture: 'Generate 1.1' },
+      ])
+      expect(setReferencesSchema.parse(args)).toEqual(args)
+      values(await setReferences(h.context, args))
+
+      const [{ items }] = (await referencesOf(h, ship.asset)) ?? []
+      expect(items.map(({ image, notes }) => [image, notes])).toEqual([
+        [held[0].image, { ...(held[0].notes as object), name: 'villain' }],
+        [expect.any(String), { name: 'first try', source: 'Generate 1.1' }],
+      ])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'names the argument of each problem, and sends no input',
     async () => {
       const h = await start()
@@ -2272,8 +2305,16 @@ describe('the tool setReferences', () => {
         'references.0.picture: No stage of the pipeline has the picture "Generate 9.9".',
       )
       expect(await refused({ references: [{ name: 'a' }] })).toBe(
-        'references.0: The reference "a" needs an asset or a picture, and not both.',
+        'references.0: The reference "a" needs one of an asset, a picture, or keep.',
       )
+      expect(
+        await refused({
+          references: [
+            { name: 'a', picture: 'Generate 1.1' },
+            { name: 'x', keep: 'x' },
+          ],
+        }),
+      ).toBe('references.1.keep: The setting has no reference "x".')
       expect(await refused({ references: [{ name: 'a', asset }] })).toBe(
         'references.0.asset: An asset cannot refer to its own result. Use a picture of this asset.',
       )
@@ -2283,6 +2324,21 @@ describe('the tool setReferences', () => {
         'setting: The stage type Generate has no reference setting "prompt".',
       )
       expect(h.sent()).toHaveLength(before)
+      values(
+        await setReferences(h.context, {
+          asset,
+          stage: 'Generate',
+          references: [{ name: 'a', picture: 'Generate 1.1' }],
+        }),
+      )
+      expect(
+        await refused({
+          references: [
+            { name: 'b', keep: 'a' },
+            { name: 'c', keep: 'a' },
+          ],
+        }),
+      ).toBe('references.1.keep: The reference "a" is kept two times.')
     },
     TEST_TIMEOUT,
   )

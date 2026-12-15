@@ -613,9 +613,15 @@ const referenceSchema = z
     asset: z
       .string()
       .optional()
-      .describe('The ID of an image asset: the item follows the result of its pipeline. Give asset or picture.'),
+      .describe(
+        'The ID of an image asset: the item follows the result of its pipeline. Give one of asset, picture, or keep.',
+      ),
     stage: z.string().optional().describe('With asset: the name or the ID of a stage of its pipeline to follow.'),
     picture: z.string().optional().describe('The label or the hash of a picture of this pipeline, which stays fixed.'),
+    keep: z
+      .string()
+      .optional()
+      .describe('The name of a reference of the setting now. The reference stays as it is, with this name.'),
   })
   .strict()
 

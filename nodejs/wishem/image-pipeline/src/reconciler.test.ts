@@ -1152,6 +1152,27 @@ describe('a reference that follows a component gets its picture', () => {
     expect(test.view()?.problems).toEqual(['The reference hero names an asset that is gone.'])
   })
 
+  it('writes nothing for a gone item that setReferences keeps, and gives its problem', async () => {
+    const test = await referencing(GENERATE_TYPE_OF_WISHEM, 'references', [follow('hero', heroIds.result, 'h1')])
+    await test.submit(storeInputs('product').removeAsset(heroIds.asset))
+
+    const plan = actions.setReferences(
+      test.state(),
+      { asset: shipIds.asset, stage: first, references: [{ name: 'stone', keep: 'hero' }] },
+      () => '',
+    )
+    if (!plan.ok) {
+      throw new Error(plan.problem)
+    }
+    const seq = await test.submit(plan.inputs[0])
+
+    // `sent` has only the inputs of the reconciler.
+    expect(writesOf(test.sent(seq), first)).toEqual([])
+    expect(test.logs).toEqual([])
+    expect(test.value(first, 'references')).toEqual([follow('stone', heroIds.result, 'h1')])
+    expect(test.view()?.problems).toEqual(['The reference stone names an asset that is gone.'])
+  })
+
   it('writes no item of a loop from a hand edit, and gives the problem of the loop in each pipeline', async () => {
     const items = [item(picture('h1'))]
     const test = await running({

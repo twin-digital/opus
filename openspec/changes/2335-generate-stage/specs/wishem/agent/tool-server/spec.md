@@ -2,7 +2,7 @@
 
 ### Requirement: The tool setReferences sets the reference pictures of a stage
 
-The tool `setReferences` SHALL take `asset`, `stage`, the optional `setting`, and `references`, a list of `{ name, asset }` or `{ name, picture }`. It SHALL run the plan of the action `setReferences` with the source of the wish. A problem of the plan SHALL be an error result that names the argument.
+The tool `setReferences` SHALL take `asset`, `stage`, the optional `setting`, and `references`, a list of `{ name, asset }`, `{ name, asset, stage }`, `{ name, picture }`, or `{ name, keep }`, which replaces the list of the setting. It SHALL run the plan of the action `setReferences` with the source of the wish. A problem of the plan SHALL be an error result that names the argument.
 
 #### Scenario: Two references
 

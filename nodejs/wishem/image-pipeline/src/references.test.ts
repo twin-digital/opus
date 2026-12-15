@@ -300,9 +300,25 @@ describe('the refusals of setReferences', () => {
     [
       'an item with an asset and a picture',
       [{ name: 'x', asset: SHIP, picture: 'Generate 1.2' }],
-      'The reference "x" needs an asset or a picture, and not both.',
+      'The reference "x" needs one of an asset, a picture, or keep.',
     ],
-    ['an item with none of the two', [{ name: 'x' }], 'The reference "x" needs an asset or a picture, and not both.'],
+    ['an item with none of the three', [{ name: 'x' }], 'The reference "x" needs one of an asset, a picture, or keep.'],
+    [
+      'an item with keep and an asset',
+      [{ name: 'x', asset: SHIP, keep: 'old' }],
+      'The reference "x" needs one of an asset, a picture, or keep.',
+    ],
+    [
+      'an item with keep and a picture',
+      [{ name: 'x', picture: 'Generate 1.2', keep: 'old' }],
+      'The reference "x" needs one of an asset, a picture, or keep.',
+    ],
+    [
+      'a keep with a stage',
+      [{ name: 'x', keep: 'old', stage: 'Generate' }],
+      'The reference "x" has a stage and no asset.',
+    ],
+    ['a keep that names no item', [{ name: 'x', keep: 'gone' }], 'The setting has no reference "gone".'],
     [
       'a stage with a picture',
       [{ name: 'x', picture: 'Generate 1.2', stage: 'Generate' }],
@@ -333,6 +349,66 @@ describe('the refusals of setReferences', () => {
     const { state } = two()
 
     expect(set(state(), references)).toEqual(refusal(problem))
+  })
+})
+
+describe('setReferences keeps an item of the setting', () => {
+  const GONE = image('9')
+  const EARLIER = image('8')
+  const earlier: ImageItem = { image: EARLIER, notes: { name: 'first try', source: 'Generate 2 1.1' } }
+  const gone = follows(GONE, 'hero', rock.result)
+
+  /**
+   * The stage `Generate` of `hero` holds an item whose asset is gone, and a picture of a stage that is removed.
+   */
+  const kept = () => {
+    const second = generate(hero.second, { name: 'Generate 2', runs: [item(EARLIER)] })
+    const first = generate(hero.first, { references: [gone, earlier] })
+    const test = world([{ asset: HERO, ids: hero, stages: [first, second] }, shipPipeline()])
+    test.apply(actions.removeStage(test.state(), { asset: HERO, stage: hero.second }, () => ''))
+    return test
+  }
+
+  it('keeps each item with its picture and its notes, beside a new item', () => {
+    const { state, apply } = kept()
+
+    const plan = set(state(), [
+      { name: 'hero', keep: 'hero' },
+      { name: 'old', keep: 'first try' },
+      { name: 'ship', asset: SHIP },
+    ])
+
+    expect(plan).toMatchObject({ ok: true, copy: [] })
+    apply(plan)
+    expect(referencesOf(state())).toEqual([
+      gone,
+      { image: EARLIER, notes: { name: 'old', source: 'Generate 2 1.1' } },
+      follows(SHIP_RESULT, 'ship', ship.result),
+    ])
+  })
+
+  it('gives an item a new name, and keeps the other notes', () => {
+    const { state, apply } = kept()
+
+    apply(set(state(), [{ name: 'villain', keep: 'hero' }]))
+
+    expect(referencesOf(state())).toEqual([follows(GONE, 'villain', rock.result)])
+  })
+
+  it('refuses one kept item two times', () => {
+    expect(
+      set(kept().state(), [
+        { name: 'a', keep: 'hero' },
+        { name: 'b', keep: 'hero' },
+      ]),
+    ).toEqual(refusal('The reference "hero" is kept two times.'))
+  })
+
+  it('keeps the item of a loop from a hand edit', () => {
+    const item = follows(SHIP_RESULT, 'ship', ship.result)
+    const { state } = world([heroPipeline([item]), shipPipeline([follows(HERO_RESULT, 'hero', hero.result)])])
+
+    expect(set(state(), [{ name: 'ship', keep: 'ship' }])).toMatchObject({ ok: true })
   })
 })
 
@@ -429,6 +505,16 @@ describe('setReferences of the stage type Asset', () => {
     ],
   ])('refuses %s', (_, references, problem) => {
     expect(setAsset(banner().state(), references)).toEqual(refusal(problem))
+  })
+
+  it('keeps its item with a new name', () => {
+    const { state, apply } = banner()
+    apply(setAsset(state(), [{ name: 'hero', asset: HERO }]))
+
+    apply(setAsset(state(), [{ name: 'main', keep: 'hero' }]))
+
+    const items = readPipeline(state(), SHIP)?.stages[0].references
+    expect(items).toEqual([{ setting: 'asset', items: [follows(HERO_RESULT, 'main', hero.result)] }])
   })
 
   it('refuses a loop', () => {

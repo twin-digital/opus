@@ -11,7 +11,7 @@ A reference setting SHALL be an `image-list` setting that the key `stage.referen
 
 ### Requirement: setReferences writes a reference setting
 
-The action `setReferences` SHALL write the items of a reference setting in one `store/write-fields` input. With `asset` and no `stage`, an item SHALL follow the pipeline component of that image asset. With `stage`, it SHALL follow that stage of the pipeline of the asset. For an item of a picture, the argument SHALL be a label or a hash of a picture of the `runs` of a stage of this pipeline. With no `setting`, the action SHALL use the first reference setting of the stage type.
+The action `setReferences` SHALL write the items of a reference setting in one `store/write-fields` input. With `asset` and no `stage`, an item SHALL follow the pipeline component of that image asset. With `stage`, it SHALL follow that stage of the pipeline of the asset. For an item of a picture, the argument SHALL be a label or a hash of a picture of the `runs` of a stage of this pipeline. With no `setting`, the action SHALL use the first reference setting of the stage type. With `keep`, the item SHALL be the item of the setting with that name, with each note and its picture, and the name `name`; the action SHALL NOT resolve it again.
 
 #### Scenario: A reference to an asset
 
@@ -28,9 +28,14 @@ The action `setReferences` SHALL write the items of a reference setting in one `
 - **WHEN** a caller gives the picture `Generate 1.2` while the last run of the stage is run 3
 - **THEN** the setting holds the hash of `Generate 1.2` with the note `source` `Generate 1.2`
 
+#### Scenario: Kept items stay
+
+- **WHEN** the setting holds an item `hero` whose asset is gone and the item `first try` whose stage was removed, and a caller gives `{name:'hero',keep:'hero'}`, `{name:'old',keep:'first try'}`, and one new item with an asset
+- **THEN** the setting holds three items, the first two with their old pictures and notes (`follows`, `source`) and the second with the name `old`
+
 ### Requirement: The refusals of setReferences
 
-`setReferences` SHALL refuse, with no input: a stage type with no reference setting; a name that is empty, longer than 32 characters, or used two times; an item with both or neither of `asset` and `picture`; an asset that is not an image asset; a `stage` that the pipeline of the asset does not have; the asset of the pipeline itself with no `stage`; and a picture that no stage of the pipeline holds.
+`setReferences` SHALL refuse, with no input: a stage type with no reference setting; a name that is empty, longer than 32 characters, or used two times; an item with not exactly one of `asset`, `picture`, and `keep`; a `stage` with no `asset`; a `keep` that names no item of the setting; a `keep` that names one item two times; an asset that is not an image asset; a `stage` that the pipeline of the asset does not have; the asset of the pipeline itself with no `stage`; and a picture that no stage of the pipeline holds.
 
 #### Scenario: Two references with one name
 

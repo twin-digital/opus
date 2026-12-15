@@ -23,6 +23,10 @@ export interface ReferenceArg {
    * In place of `asset`: a label or a hash of a picture of this pipeline.
    */
   readonly picture?: string
+  /**
+   * In place of `asset` and `picture`: the name of an item of the setting now, which stays as it is with `name`.
+   */
+  readonly keep?: string
 }
 
 /**

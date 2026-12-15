@@ -79,6 +79,8 @@ A stage script gets each reference as a `StagePicture` with `image` and `notes.n
 
 The action `setReferences` writes the setting. An argument names the followed component by its asset: `asset` alone is the pipeline component of that image asset, and `asset` with `stage` is that stage of its pipeline. The picture of a followed component is an output of a run, so the workbench byte storage holds it, and the plan names no copy.
 
+The argument is the whole list. An item that the caller does not change has `keep` with its current name: the action copies the item and does not resolve it again, so an item whose component is gone (D5) or whose picture no stage holds now stays. The panel and the agent tool send `keep` for each item that they do not add. A rename sends `keep` with the old name and `name` with the new name.
+
 A followed stage can have more than one picture in its output. The item takes the first. The owner decided this on 2026-12-14. The page offers `An image asset...` and `A picture of this asset...`, as before. The form with `stage` is for the agent tool.
 
 ### D5. A reference that follows a component
@@ -161,14 +163,18 @@ export interface TaskOptions {
 ```ts
 export const GENERATE_TYPE: Id
 
+/**
+ * Exactly one of `asset`, `picture`, and `keep`. `stage` only with `asset`. `keep` is the name of an item of the setting
+ * now: the item stays as it is (its picture, and its note `follows` or `source`) with the name `name`.
+ */
 export interface ReferenceArg {
   readonly name: string
-  /** One of the two. `picture` is a label or a hash of a picture of this pipeline. */
   /** With no `stage`: the item follows the pipeline component of this image asset. */
   readonly asset?: Id
   /** With `asset`: the item follows this stage of the pipeline of that asset. */
   readonly stage?: string
   readonly picture?: string
+  readonly keep?: string
 }
 
 // actions

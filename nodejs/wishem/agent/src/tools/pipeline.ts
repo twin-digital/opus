@@ -322,6 +322,7 @@ const REFERENCE_FIELDS: readonly (readonly [RegExp, string])[] = [
   [/^The name /, 'name'],
   [/ has no stage "| has a stage and no asset\./, 'stage'],
   [/^No stage of the pipeline has the picture /, 'picture'],
+  [/^The setting has no reference | is kept two times\./, 'keep'],
   [/^The reference to |^An asset cannot refer | is not an image asset\.| has no pipeline\./, 'asset'],
 ]
 

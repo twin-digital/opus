@@ -638,6 +638,14 @@ const followedItem = (
     : { image, notes: { name, follows: followed.component } }
 }
 
+/**
+ * The item of the setting with the name `keep`, with the name `name`. It is not resolved again.
+ */
+const keptItem = (items: readonly ImageItem[], name: string, keep: string): ImageItem | string => {
+  const held = items.find(({ notes }) => notes.name === keep)
+  return held === undefined ? `The setting has no reference "${keep}".` : { ...held, notes: { ...held.notes, name } }
+}
+
 const setReferences: Actions['setReferences'] = (state, args) =>
   atStage(state, args, ({ found, view, component }) => {
     const type = state.stageTypes.find(({ componentType }) => componentType === view.type) as StageType
@@ -660,17 +668,21 @@ const setReferences: Actions['setReferences'] = (state, args) =>
       }
     }
     const items: ImageItem[] = []
+    const kept = new Set<string>()
     for (const reference of args.references) {
-      const { name, asset, stage, picture } = reference
-      if ((asset === undefined) === (picture === undefined)) {
-        return refuse(`The reference "${name}" needs an asset or a picture, and not both.`)
+      const { name, asset, stage, picture, keep } = reference
+      if ([asset, picture, keep].filter((value) => value !== undefined).length !== 1) {
+        return refuse(`The reference "${name}" needs one of an asset, a picture, or keep.`)
       }
       if (asset === undefined && stage !== undefined) {
         return refuse(`The reference "${name}" has a stage and no asset.`)
       }
+      if (keep !== undefined && kept.has(keep)) {
+        return refuse(`The reference "${keep}" is kept two times.`)
+      }
       const item =
-        asset === undefined ?
-          fixedItem(found.view, name, picture as string)
+        keep !== undefined ? keptItem(setting.items, name, keep)
+        : asset === undefined ? fixedItem(found.view, name, picture as string)
         : followedItem(
             state,
             { asset: found.view.asset, component: component.id },
@@ -679,6 +691,9 @@ const setReferences: Actions['setReferences'] = (state, args) =>
           )
       if (typeof item === 'string') {
         return refuse(item)
+      }
+      if (keep !== undefined) {
+        kept.add(keep)
       }
       items.push(item)
     }

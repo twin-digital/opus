@@ -426,7 +426,7 @@ const TOOLS = [
   defineTool({
     name: 'setReferences',
     description:
-      'Sets the reference pictures of a stage of the pipeline of an image asset. Each reference has a name and one of: asset (follows the result of that image asset, or with stage that stage of its pipeline), or picture (a label or a hash of a picture of this pipeline, which stays fixed). The list replaces the references of the setting. Starts no run of a stage that costs money. Refuses a loop of references.',
+      'Sets the reference pictures of a stage of the pipeline of an image asset. Each reference has a name and one of: asset (follows the result of that image asset, or with stage that stage of its pipeline), picture (a label or a hash of a picture of this pipeline, which stays fixed), or keep (the name of a reference of the setting now, which stays as it is, with this name). The list replaces the references of the setting, so give keep for each reference that you do not add or remove. Starts no run of a stage that costs money. Refuses a loop of references.',
     schema: setReferencesSchema,
     run: setReferences,
     idempotent: true,
