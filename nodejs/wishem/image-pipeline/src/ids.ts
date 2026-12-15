@@ -8,6 +8,7 @@ export const RECONCILER_SOURCE = 'reconciler'
 // The IDs are in each project that uses a stage type of Wishem. Do not change an ID.
 
 export const FILE_TYPE: Id = 'ct_86f06e9d-5c41-48e8-88ae-4010db68521d'
+export const GENERATE_TYPE: Id = 'ct_82658058-3bb0-4e83-aa2d-38a5c51fb7b1'
 export const PIPELINE_TYPE: Id = 'ct_6f6f96f8-e2a6-4397-812a-cabab2c244ae'
 
 /**
@@ -46,4 +47,26 @@ export const PIPELINE_FIELDS = {
   width: 'fld_d56abcbb-f565-49b0-b3e4-27c20c5ac270',
   height: 'fld_2ba74cfe-77f6-4208-af09-0c87890642ed',
   blank: 'fld_9119eda1-ed4a-4bf9-ba5b-316457cfee95',
+} as const
+
+/**
+ * The field IDs of the stage type `Generate`.
+ */
+export const GENERATE_FIELDS = {
+  name: 'fld_e80025a8-f7e7-4e49-a2fc-2d823f964424',
+  input: 'fld_4960b781-0b6e-4ade-aed7-fcf9fc685645',
+  output: 'fld_e77503d3-a8bc-4a46-9dcb-23e3d664542d',
+  runs: 'fld_1a3e823f-f78c-43c3-bf42-b4f320102cfa',
+  run: 'fld_89ce2261-0f93-4bc2-82b6-3fde85638934',
+  made: 'fld_c085d8a0-db1c-47fd-a6b3-76843bd20fde',
+  taken: 'fld_26675417-67d9-4e03-ad04-0dab6eeb55b8',
+  problem: 'fld_4a2a892d-5e0f-4a17-8acb-fc8ada188381',
+  spent: 'fld_982bb9de-a437-4c7b-8ea7-4ebc6fcb1374',
+  prompt: 'fld_13ede31a-5326-436a-9a74-99fb3041debf',
+  width: 'fld_9faf592e-b53b-47ba-ab82-0870a0606b08',
+  height: 'fld_9496c3fa-42ab-4b22-b877-0b72f934e49d',
+  count: 'fld_e4551943-50ea-4f84-93aa-dba5bc10620d',
+  references: 'fld_54dbb654-41fd-42f5-b924-82c094b27d7e',
+  transparent: 'fld_011e4bc7-0cb3-4966-a162-c1def491276f',
+  service: 'fld_12840960-c284-4a07-a94b-a76f4d9964dc',
 } as const

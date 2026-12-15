@@ -17,7 +17,7 @@ import {
 import { createHub, InputRefusedError, type Input, type ModelSubsystem, type Port } from '@thrashplay/wishem-hub'
 import { SEND_INPUT, type PropValue, type StageSidecar } from '@thrashplay/wishem-scripts'
 import { builtInDefinitions } from '../definitions.js'
-import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from '../ids.js'
+import { FILE_FIELDS, FILE_TYPE, GENERATE_TYPE as GENERATE_STAGE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from '../ids.js'
 import { componentMark, propsMark } from '../mark.js'
 import { readPipeline, type PipelineState } from '../read.js'
 import { attachPipelines } from '../reconciler.js'
@@ -99,6 +99,7 @@ export const stageTypes: readonly StageType[] = [
   stageType(FLIP_TYPE, { each: true }),
   stageType(GENERATE_TYPE, { cost: 0.02 }, true),
   stageType(PICK_TYPE, {}, true),
+  stageType(GENERATE_STAGE_TYPE, { action: 'Generate', references: ['references'] }, true),
 ]
 
 const typeOf = (componentType: Id): StageType =>
@@ -306,7 +307,20 @@ const createFakeTasks = (
   },
 })
 
+/**
+ * The handler of a run of the fake runner: it gets the mark of the task, and gives the result.
+ */
+export type Execute = (task: {
+  component: Id
+  props: Record<string, PropValue>
+  values: Record<string, PropValue>
+}) => Promise<Record<string, unknown>>
+
 export interface TestHubOptions {
+  /**
+   * The component types whose runs call a handler, in place of the fixed answer.
+   */
+  readonly execute?: Readonly<Record<Id, Execute>>
   readonly ship?: Ship
   /**
    * The component types that the hub refuses to run.
@@ -336,6 +350,7 @@ export const createTestHub = ({
   isPerson,
   replaced = [],
   assetFiles = true,
+  execute = {},
 }: TestHubOptions = {}) => {
   const ownTypes = stageTypes.map(
     (type) => replaced.find(({ componentType }) => componentType === type.componentType) ?? type,
@@ -438,13 +453,43 @@ export const createTestHub = ({
     send(TEST_RESULT, { component: id })
   }
 
+  const executions: Promise<void>[] = []
+
+  const answerWith = async (id: Id, handler: Execute) => {
+    const type = loaded.find(({ componentType }) => componentType === component(id).type) as StageType
+    const entry = (runnerReader.read()[TASKS_ID] as Tasks)[id]
+    let result: Record<string, unknown>
+    try {
+      result = await handler({ component: id, props: { ...entry.props }, values: { ...entry.event.values } })
+    } catch (error) {
+      send(TEST_RESULT, { component: id, error: (error as Error).message })
+      return
+    }
+    const held = (runnerReader.read()[TASKS_ID] as Tasks)[id]
+    // A run that was interrupted gives no result.
+    if (held.status !== 'working' || held.seq !== entry.seq) {
+      return
+    }
+    send('store/write-fields', {
+      writes: Object.entries(result).map(([name, value]) =>
+        value === undefined ?
+          { type: 'clear-field', payload: { component: id, field: type.props[name] } }
+        : { type: 'set-field', payload: { component: id, field: type.props[name], value } },
+      ),
+    })
+    send(TEST_RESULT, { component: id })
+  }
+
   runnerReader.subscribe((event) => {
     if (event.type === 'applied' && event.input.type === UPDATE_RELOAD) {
       loaded = types
     }
     if (event.type === 'applied' && event.input.type === SEND_INPUT) {
       const id = (event.input.payload as { component: Id }).component
-      if (!holding.has(component(id).type)) {
+      const { type } = component(id)
+      if (Object.hasOwn(execute, type)) {
+        executions.push(answerWith(id, execute[type]))
+      } else if (!holding.has(type)) {
         answer(id)
       }
     }
@@ -497,6 +542,18 @@ export const createTestHub = ({
   const idle = () => (attached as ReturnType<typeof attachPipelines>).idle()
 
   /**
+   * Waits for each handler of `execute`, also one that a result of another one starts.
+   */
+  const settled = async () => {
+    let count = -1
+    while (count !== executions.length) {
+      count = executions.length
+      await Promise.all(executions)
+      await idle()
+    }
+  }
+
+  /**
    * Stops the reconciler, and attaches a new one with an empty memory, as a restart of the workbench does.
    */
   const restart = async () => {
@@ -528,6 +585,7 @@ export const createTestHub = ({
     attach,
     idle,
     restart,
+    settled,
     logs,
     copies,
     copyFailure,

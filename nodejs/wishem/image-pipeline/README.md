@@ -8,21 +8,21 @@ An item of the list is a stage when its component is a component of the workbenc
 
 ## Exports
 
-| Name                                 | What it gives                                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `FILE_TYPE`, `PIPELINE_TYPE`         | The fixed IDs of the stage type `File` and of the type `Pipeline`.                          |
-| `builtInDefinitions`                 | The component type definitions of `File` and `Pipeline`.                                    |
-| `stagesFolder` (`./node`)            | The folder of the scripts of `File` and `Pipeline`: the value of `builtInScripts`.          |
-| `readStageFiles()` (`./node`)        | The text of each code file of that folder, for `stageTypesOf`.                              |
-| `readBuiltInStage(label)` (`./node`) | The definition, script, and view of a stage type of Wishem, for a copy.                     |
-| `imageType(product)`                 | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`. |
-| `componentMark(c, type)`             | The source hash of a stage component of the stage type.                                     |
-| `stageTypesOf(files, d, b)`          | The type of each script of the file texts of a scripts folder, with the definitions `d`.    |
-| `readPipeline(state, asset)`         | The `PipelineView` of an image asset, or no value.                                          |
-| `readPipelines(state)`               | The pipeline of each image asset that has one, in the order of the assets.                  |
-| `attachPipelines(options)`           | The reconciler of the pipelines of a hub.                                                   |
-| `actions`                            | The actions of the pipeline. Each action gives a `Plan` and sends no input.                 |
-| `runPlan(plan, host)`                | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.           |
+| Name                                          | What it gives                                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `FILE_TYPE`, `GENERATE_TYPE`, `PIPELINE_TYPE` | The fixed IDs of the stage types `File` and `Generate` and of the type `Pipeline`.              |
+| `builtInDefinitions`                          | The component type definitions of `File`, `Generate`, and `Pipeline`.                           |
+| `stagesFolder` (`./node`)                     | The folder of the scripts of `File`, `Generate`, and `Pipeline`: the value of `builtInScripts`. |
+| `readStageFiles()` (`./node`)                 | The text of each code file of that folder, for `stageTypesOf`.                                  |
+| `readBuiltInStage(label)` (`./node`)          | The definition, script, and view of a stage type of Wishem, for a copy.                         |
+| `imageType(product)`                          | The first image type of the product: `bytes` that accepts `image/*`, `width`, and `height`.     |
+| `componentMark(c, type)`                      | The source hash of a stage component of the stage type.                                         |
+| `stageTypesOf(files, d, b)`                   | The type of each script of the file texts of a scripts folder, with the definitions `d`.        |
+| `readPipeline(state, asset)`                  | The `PipelineView` of an image asset, or no value.                                              |
+| `readPipelines(state)`                        | The pipeline of each image asset that has one, in the order of the assets.                      |
+| `attachPipelines(options)`                    | The reconciler of the pipelines of a hub.                                                       |
+| `actions`                                     | The actions of the pipeline. Each action gives a `Plan` and sends no input.                     |
+| `runPlan(plan, host)`                         | Copies the bytes of a plan, then sends its inputs in order with a `PipelineHost`.               |
 
 `offered` of a `StageType` is `true` when the sidecar has the key `stage`. `addStage` and each list of stage types offer only these types.
 
@@ -33,12 +33,13 @@ const view = readPipeline({ product, workbench, tasks, digest, files, stageTypes
 view?.stages.map((stage) => `${stage.name}: ${stage.outOfDate ? 'out of date' : 'current'}`)
 ```
 
-## The stage type `File` and the type `Pipeline`
+## The stage types `File` and `Generate` and the type `Pipeline`
 
 The scripts and the sidecars are in `stages/`. A script host loads them with `builtInScripts: stagesFolder`.
 
 - `File` gives the picture of its setting `file`, or no picture. It does not use its input.
 - `stages/views/File.tsx`, with its sidecar `File.view.json`, is the view of `File` in the page: the picture of `file` and the button `Choose a file...`. The button sends the file to `POST /import?store=workbench&name=<file name>` of the workbench process and sets `file`. A view of `stages/views/` imports only React, `@thrashplay/wishem-ui`, and types of `@thrashplay/wishem-renderer-react`.
+- `Generate` asks the image service of its setting `service` for `count` pictures, with the key of the secret `pixellab`, so it costs money. A run that cannot get all pictures keeps the pictures that it has, and gives the problem.
 - `Pipeline` gives one picture: the input whose hash is `pick`, else the first input. With no input, the picture is opaque, of the color `blank` (`#ff00ff` with no value), and 32 by 32 pixels with no size. With a `width` and a `height` of its own, it crops or pads the picture about its centre and does not scale it. It writes the hash into the field `bytes` of the asset, and writes its `width` and `height` into the asset, or clears them with no size. It does not read the size of the asset.
 
 | Problem or error of `Pipeline`                               | When                                                 |

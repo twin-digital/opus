@@ -7,7 +7,7 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { builtInDefinitions } from './definitions.js'
-import { FILE_TYPE, PIPELINE_TYPE } from './ids.js'
+import { FILE_TYPE, GENERATE_TYPE, PIPELINE_TYPE } from './ids.js'
 import { readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 
@@ -99,9 +99,10 @@ beforeAll(async () => {
 })
 
 describe('the folder of the types of Wishem', () => {
-  it('gives the scripts File and Pipeline with the fields of their definitions', () => {
+  it('gives the scripts File, Generate, and Pipeline with the fields of their definitions', () => {
     expect(scripts.map(({ name, componentType }) => [name, componentType])).toEqual([
       ['File', FILE_TYPE],
+      ['Generate', GENERATE_TYPE],
       ['Pipeline', PIPELINE_TYPE],
     ])
     for (const script of scripts) {
@@ -110,7 +111,7 @@ describe('the folder of the types of Wishem', () => {
     }
     expect(scriptNamed('File').stage).toEqual({})
     expect(scriptNamed('Pipeline').stage).toEqual({ state: ['pushed'] })
-    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, undefined])
+    expect(scripts.map(({ secrets }) => secrets)).toEqual([undefined, ['pixellab'], undefined])
   })
 })
 
@@ -119,8 +120,12 @@ describe('the loader and a reader of the stages folder', () => {
     expect(Object.keys(await readStageFiles()).sort()).toEqual([
       'File.script.json',
       'File.ts',
+      'Generate.script.json',
+      'Generate.ts',
       'Pipeline.script.json',
       'Pipeline.ts',
+      'generate-price.ts',
+      'generate-requests.ts',
       'result-picture.ts',
     ])
   })

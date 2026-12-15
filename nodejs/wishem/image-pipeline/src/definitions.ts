@@ -5,7 +5,7 @@ import {
   type FieldRequirement,
   type Model,
 } from '@thrashplay/wishem-core'
-import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
+import { FILE_FIELDS, FILE_TYPE, GENERATE_FIELDS, GENERATE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { STANDARD_FIELDS, type StandardName } from './stage-types.js'
 
 /**
@@ -30,6 +30,20 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
     fields: [
       ...standardFields(FILE_FIELDS),
       { id: FILE_FIELDS.file, label: 'file', type: 'bytes', accept: ['image/*'] },
+    ],
+  },
+  {
+    id: GENERATE_TYPE,
+    label: 'Generate',
+    fields: [
+      ...standardFields(GENERATE_FIELDS),
+      { id: GENERATE_FIELDS.prompt, label: 'prompt', type: 'string' },
+      { id: GENERATE_FIELDS.width, label: 'width', type: 'number' },
+      { id: GENERATE_FIELDS.height, label: 'height', type: 'number' },
+      { id: GENERATE_FIELDS.count, label: 'count', type: 'number' },
+      { id: GENERATE_FIELDS.references, label: 'references', type: 'image-list' },
+      { id: GENERATE_FIELDS.transparent, label: 'transparent', type: 'boolean' },
+      { id: GENERATE_FIELDS.service, label: 'service', type: 'string' },
     ],
   },
   {
