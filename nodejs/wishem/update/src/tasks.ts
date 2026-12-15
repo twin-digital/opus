@@ -229,11 +229,13 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
             outOfDate: false,
           }
     }
-    const ended = next[outcome.component]
+    const { stopping, ...ended } = next[outcome.component]
+    // A run that ends as a stop starts no pending mark.
+    const stopped = stopping === true && (input.payload as TaskResultPayload).error !== undefined
     const made = outcome.error === null ? (outcome.made ?? ended.made) : ended.made
     const own = cycle === null ? { ...ended, made } : { ...ended, made, cycle }
     const faulted = update.fault !== null
-    const first = own.pending.at(0)
+    const first = stopped ? undefined : own.pending.at(0)
     if (first !== undefined && !faulted) {
       next[outcome.component] = entryOf({ ...first, seq: input.seq }, own, own.cycle, own.pending.slice(1))
       return next
@@ -348,11 +350,19 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
       }
       case TASKS_STOP: {
         const { id, entry } = working(part, input.type, input.payload, false)
-        return { ...part, [id]: { ...entry, status: 'failed', error: TASK_STOPPED, pending: [] } }
+        if (entry.stopping === true) {
+          throw refuse(`The task of the component ${id} is stopping.`, ['payload', 'component'])
+        }
+        const next: TaskEntry =
+          entry.partial === true ?
+            { ...entry, stopping: true, pending: [] }
+          : { ...entry, status: 'failed', error: TASK_STOPPED, pending: [] }
+        return { ...part, [id]: next }
       }
       case TASKS_INTERRUPT: {
         const { id, entry } = working(part, input.type, input.payload, true)
-        return { ...part, [id]: { ...entry, status: 'interrupted', error: INTERRUPTED, pending: [] } }
+        const { stopping: _stopping, ...rest } = entry
+        return { ...part, [id]: { ...rest, status: 'interrupted', error: INTERRUPTED, pending: [] } }
       }
       case TASKS_RESTORE:
         return fromRestore(part, input, context)

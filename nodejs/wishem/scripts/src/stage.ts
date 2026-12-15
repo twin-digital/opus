@@ -242,7 +242,7 @@ const checkOutcome = <S, R extends object>(outcome: StageOutcome<S, R>, request:
 
 /**
  * Makes the script of a stage type: one task for the event `run`. `make` gives the pictures of the run, and the task
- * writes the standard fields.
+ * writes the standard fields. The task has the option `partial`.
  *
  * ```ts
  * export default stage(async ({ input }, { bytes, png }) => ({
@@ -257,76 +257,79 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
   ) => StageOutcome<S, R> | Promise<StageOutcome<S, R>>,
   options?: TaskOptions,
 ): Script<Record<string, PropValue>, 'run', R, Secrets> => ({
-  run: task<Record<string, PropValue>, CustomEvent<'run'>, R, Secrets>(async (props, context) => {
-    const { sidecar } = context
-    if (sidecar === undefined) {
-      throw new Error('The script has no key stage in its sidecar.')
-    }
-    const key = sidecar.stage ?? {}
-    const markOf = (values: Readonly<Record<string, PropValue>>): string =>
-      stageMark(
-        { ...Object.fromEntries(sidecar.props.map((name) => [name, values[name]])), input: values.input },
-        key.state,
-        sidecar.code,
-      )
-    const mark = markOf(props)
-    const each = key.each === true
-    const newInput = each ? newInputOf(props, mark) : undefined
-    const request = requestOf<S>(props, context.event.values, each, newInput)
-    const outcome = await make(request, contextOf(context))
-    checkOutcome(outcome, request)
-
-    const runs = new Map(itemsOf(props.runs).map((item) => [item.image, item]))
-    let number = 0
-    const newItem = (image: string, notes: PictureNotes): ImageItem => {
-      number += 1
-      return { image, notes: { ...notes, run: request.run, number } }
-    }
-    const made: string[] = []
-    for (const picture of outcome.pictures) {
-      const image =
-        typeof picture.image === 'string' ?
-          picture.image
-        : await context.bytes.put(picture.image, picture.mediaType ?? 'image/png')
-      if (!runs.has(image)) {
-        runs.set(image, newItem(image, picture.notes ?? {}))
+  run: task<Record<string, PropValue>, CustomEvent<'run'>, R, Secrets>(
+    async (props, context) => {
+      const { sidecar } = context
+      if (sidecar === undefined) {
+        throw new Error('The script has no key stage in its sidecar.')
       }
-      made.push(image)
-    }
-    const dropped = new Set<string>()
-    for (const { image, reason } of outcome.dropped ?? []) {
-      const item = runs.get(image) ?? newItem(image, {})
-      runs.set(image, { ...item, notes: { ...item.notes, dropped: reason } })
-      dropped.add(image)
-    }
-    const passed = [...new Set(made)].filter((image) => !dropped.has(image))
-    for (const image of passed) {
-      const item = runs.get(image) as ImageItem
-      const { dropped: _reason, ...notes } = item.notes
-      runs.set(image, { ...item, notes })
-    }
-    const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
-    const kept = new Set(old.map((item) => item.image))
-    const added = passed.filter((image) => !kept.has(image)).map((image) => runs.get(image) as ImageItem)
+      const key = sidecar.stage ?? {}
+      const markOf = (values: Readonly<Record<string, PropValue>>): string =>
+        stageMark(
+          { ...Object.fromEntries(sidecar.props.map((name) => [name, values[name]])), input: values.input },
+          key.state,
+          sidecar.code,
+        )
+      const mark = markOf(props)
+      const each = key.each === true
+      const newInput = each ? newInputOf(props, mark) : undefined
+      const request = requestOf<S>(props, context.event.values, each, newInput)
+      const outcome = await make(request, contextOf(context))
+      checkOutcome(outcome, request)
 
-    const failed = new Set(outcome.failed)
+      const runs = new Map(itemsOf(props.runs).map((item) => [item.image, item]))
+      let number = 0
+      const newItem = (image: string, notes: PictureNotes): ImageItem => {
+        number += 1
+        return { image, notes: { ...notes, run: request.run, number } }
+      }
+      const made: string[] = []
+      for (const picture of outcome.pictures) {
+        const image =
+          typeof picture.image === 'string' ?
+            picture.image
+          : await context.bytes.put(picture.image, picture.mediaType ?? 'image/png')
+        if (!runs.has(image)) {
+          runs.set(image, newItem(image, picture.notes ?? {}))
+        }
+        made.push(image)
+      }
+      const dropped = new Set<string>()
+      for (const { image, reason } of outcome.dropped ?? []) {
+        const item = runs.get(image) ?? newItem(image, {})
+        runs.set(image, { ...item, notes: { ...item.notes, dropped: reason } })
+        dropped.add(image)
+      }
+      const passed = [...new Set(made)].filter((image) => !dropped.has(image))
+      for (const image of passed) {
+        const item = runs.get(image) as ImageItem
+        const { dropped: _reason, ...notes } = item.notes
+        runs.set(image, { ...item, notes })
+      }
+      const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
+      const kept = new Set(old.map((item) => item.image))
+      const added = passed.filter((image) => !kept.has(image)).map((image) => runs.get(image) as ImageItem)
 
-    const written =
-      outcome.write === undefined ? undefined : (clearsOf(outcome.write) as Readonly<Record<string, PropValue>>)
+      const failed = new Set(outcome.failed)
 
-    return {
-      ...written,
-      output: [...old, ...added],
-      runs: [...runs.values()],
-      run: request.run,
-      made: markOf({ ...props, ...written }),
-      taken: itemsOf(props.input).filter((item) => !failed.has(item.image)),
-      problem: outcome.problem,
-      ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),
-      ...(outcome.through === undefined ?
-        {}
-        // A value `undefined` of a name of a target is a clear.
-      : { through: throughOf(outcome.through) as { readonly [K in keyof R]?: Partial<R[K]> } }),
-    }
-  }, options),
+      const written =
+        outcome.write === undefined ? undefined : (clearsOf(outcome.write) as Readonly<Record<string, PropValue>>)
+
+      return {
+        ...written,
+        output: [...old, ...added],
+        runs: [...runs.values()],
+        run: request.run,
+        made: markOf({ ...props, ...written }),
+        taken: itemsOf(props.input).filter((item) => !failed.has(item.image)),
+        problem: outcome.problem,
+        ...(outcome.spent === undefined ? {} : { spent: numberOf(props.spent) + outcome.spent }),
+        ...(outcome.through === undefined ?
+          {}
+          // A value `undefined` of a name of a target is a clear.
+        : { through: throughOf(outcome.through) as { readonly [K in keyof R]?: Partial<R[K]> } }),
+      }
+    },
+    { ...options, partial: true },
+  ),
 })

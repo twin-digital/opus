@@ -161,11 +161,16 @@ describe('stage', () => {
   it('gives a script with one task handler, for run, and none for changed', () => {
     const script = stage(() => ({ pictures: [] }))
     expect(Object.keys(script)).toEqual(['run'])
-    expect(taskOptions(script.run)).toEqual({ timeLimit: 120 })
+    expect(taskOptions(script.run)).toEqual({ timeLimit: 120, partial: true })
   })
 
   it('gives the time limit of the options to the task', () => {
-    expect(taskOptions(stage(() => ({ pictures: [] }), { timeLimit: 600 }).run)).toEqual({ timeLimit: 600 })
+    const script = stage(() => ({ pictures: [] }), { timeLimit: 600 })
+    expect(taskOptions(script.run)).toEqual({ timeLimit: 600, partial: true })
+  })
+
+  it('sets partial also when the options give partial false', () => {
+    expect(taskOptions(stage(() => ({ pictures: [] }), { partial: false }).run)?.partial).toBe(true)
   })
 
   it('gives a label to each picture of runs and none to a picture of the input', async () => {

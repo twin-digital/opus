@@ -8,10 +8,10 @@ Files: `scripts`: `src/task.ts`, `src/task.test.ts`, `src/stage.ts`, `src/stage.
 
 Interfaces: produces `TaskOptions.partial` and `stopping` of a task entry for Task 3 and for the panel.
 
-- [ ] 1.1 In `update/src/tasks.partial.test.ts`, write the tests of each scenario of "A task with the option partial can give a result after a stop", and run the tests of "An error, a stop, and the time limit end a task with no writes" for a task with no `partial`. Use a hold point in the handler. Show the failing run. Then add the option to `task()`, the key `stopping` to the entry, and the wait of 10 seconds to the runner. Verify that each test passes.
-- [ ] 1.2 Write the test that `stage()` sets `partial`. Show the failing run. Then set it. Verify that each test passes.
-- [ ] 1.3 Add the option to the topic `tasks` of the guide (one paragraph in "The handler" and one in "The run of a task"). Verify that the guide tests pass.
-- [ ] 1.4 Add the changeset (minor of `-update` and `-scripts`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
+- [x] 1.1 In `update/src/tasks.partial.test.ts`, write the tests of each scenario of "A task with the option partial can give a result after a stop", and run the tests of "An error, a stop, and the time limit end a task with no writes" for a task with no `partial`. Use a hold point in the handler. Show the failing run. Then add the option to `task()`, the key `stopping` to the entry, and the wait of 10 seconds to the runner. Verify that each test passes.
+- [x] 1.2 Write the test that `stage()` sets `partial`. Show the failing run. Then set it. Verify that each test passes.
+- [x] 1.3 Add the option to the topic `tasks` of the guide (one paragraph in "The handler" and one in "The run of a task"). Verify that the guide tests pass.
+- [x] 1.4 Add the changeset (minor of `-update` and `-scripts`). Run Prettier. Run typecheck, lint, and test for the two packages, one package for each command, each in a slot.
 
 ## Task 2: The fake image service
 

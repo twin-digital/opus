@@ -15,6 +15,8 @@ import { task } from '@thrashplay/wishem-scripts'
 - `timeLimit` of `options` is the time that a run can last: an integer of 1 to 3600 seconds. The default is 120 seconds. A value that is not valid throws a `TypeError` when the script loads.
 - The `props` are the props of the component as they were at the event. They do not change while the task runs.
 
+Use the option `partial` of `options` for a task that can give a part of its result, for example some of the pictures that it asked for. With `{ partial: true }`, a stop and the time limit abort the signal of the context, and the handler then has 10 seconds to return. The writes of a result that the handler returns in that time apply. Read `signal.aborted` between two requests, and return what the task has. With nothing to keep, throw an error. A stage made with `stage` of the topic `stage-types` has `partial`.
+
 ## The context of a task
 
 The context of a task has these members:
@@ -55,6 +57,8 @@ The part `tasks` of the model holds one entry for each component that had a task
 - `idle`: the task ended and its writes applied.
 - `failed`: the task ended with an error. The entry holds the text as `error`. An error that the handler throws, a stop, and the time limit end a task with no writes. The texts of a stop and of the time limit are `The task was stopped.` and `The task did not end in <n> seconds.`
 - `interrupted`: a rewind or a restart left a task that no runner runs. The text is `The task was interrupted.`
+
+A stop and the time limit of a task with the option `partial` do not end the task at once. The entry stays `working` for at most 10 seconds, and a second stop gets the refusal `The task of the component <ID> is stopping.` A result in that time makes the entry `idle`. An error, or no result in that time, makes it `failed` with the text of the stop or of the time limit. A rewind that ends the run in that time makes it `interrupted`.
 
 The rules of a run:
 

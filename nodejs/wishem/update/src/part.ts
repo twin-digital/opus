@@ -207,6 +207,10 @@ export interface TaskMark {
    */
   readonly timeLimit: number
   /**
+   * The task has the option `partial`. No key: it has not.
+   */
+  readonly partial?: boolean
+  /**
    * The sequence number of the input of the mark.
    */
   readonly seq: number
@@ -228,6 +232,10 @@ export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
  */
 export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly status: TaskStatus
+  /**
+   * `true` while a working task with `partial` can still give a result after a stop or its time limit. Else no key.
+   */
+  readonly stopping?: boolean
   /**
    * The event of the task. `null` for an entry of a target with no task, and for an entry that a restore made.
    */
