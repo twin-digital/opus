@@ -4148,6 +4148,7 @@ const packageLayers = [
       'designer-driver',
       'docs-check',
       'fake-image-service',
+      'image-trial',
       'lint-rules',
       'trial-game',
     ],

@@ -1,0 +1,160 @@
+import { isAbsolute } from 'node:path'
+
+/**
+ * The configuration file of a run.
+ */
+export interface RunConfig {
+  trial: string
+  run: number
+  pin: string
+  gatewayPort: number
+  limits: { runUsd: number; slotUsd: number; minutes: number; modelCalls: number }
+  slots: readonly string[] | 'all'
+  thresholds: { picture: number | null; set: number | null }
+  gates: Readonly<Record<string, Readonly<Record<string, number | boolean>>>>
+  judge: { samples: number; model: string; checkModel: string }
+  designerModel: string
+  agentModel: string
+}
+
+/**
+ * A fault of a command. The text has no name of the command: the command puts it in front. A `raw` fault is a line of
+ * another tool, which the command prints as it is.
+ */
+export class RunError extends Error {
+  readonly raw: boolean
+
+  constructor(message: string, raw = false) {
+    super(message)
+    this.name = 'RunError'
+    this.raw = raw
+  }
+}
+
+type Table = Record<string, unknown>
+
+const isTable = (value: unknown): value is Table => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
+
+/**
+ * Takes the table at `key` of `table`. A missing or wrong value is a fault that names `file` and the path of the key.
+ */
+const need = <T>(
+  file: string,
+  path: string,
+  value: unknown,
+  accept: (value: unknown) => value is T,
+  fault: string,
+): T => {
+  if (value === undefined) {
+    throw new RunError(`${file}: ${path} is missing`)
+  }
+  if (!accept(value)) {
+    throw new RunError(`${file}: ${path} ${fault}`)
+  }
+  return value
+}
+
+const isPositive = (value: unknown): value is number => isNumber(value) && value > 0
+
+const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value > 0
+
+const isPercent = (value: unknown): value is number | null =>
+  value === null || (isNumber(value) && value >= 0 && value <= 100)
+
+const isFlagOrNumber = (value: unknown): value is number | boolean => typeof value === 'boolean' || isNumber(value)
+
+/**
+ * Checks the text of a configuration file. `slotNames` are the slots of the manifest of the copy. Gives the
+ * configuration, or throws a `RunError` that names the first key with a fault.
+ */
+export const parseConfig = (text: string, file: string, slotNames: () => Promise<readonly string[]>) => {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new RunError(`${file}: the text is not valid JSON`)
+  }
+  if (!isTable(data)) {
+    throw new RunError(`${file}: the text is not a JSON object`)
+  }
+  const section = (key: string): Table => need(file, key, data[key], isTable, 'is not an object')
+  const inner = <T>(table: Table, outer: string, key: string, accept: (v: unknown) => v is T, fault: string): T =>
+    need(file, `${outer}.${key}`, table[key], accept, fault)
+
+  const trial = need(file, 'trial', data.trial, isText, 'is not a text')
+  const run = need(file, 'run', data.run, isNumber, 'is not a number')
+  const pin = need(file, 'pin', data.pin, (v): v is string => isText(v) && isAbsolute(v), 'is not an absolute path')
+  const gatewayPort = need(
+    file,
+    'gatewayPort',
+    data.gatewayPort,
+    (v): v is number => isNumber(v) && Number.isInteger(v) && v >= 1024 && v <= 65535,
+    'is not a whole number from 1024 to 65535',
+  )
+  const limitsTable = section('limits')
+  const limits = {
+    runUsd: inner(limitsTable, 'limits', 'runUsd', isPositive, 'is not a number above 0'),
+    slotUsd: inner(limitsTable, 'limits', 'slotUsd', isPositive, 'is not a number above 0'),
+    minutes: inner(limitsTable, 'limits', 'minutes', isPositive, 'is not a number above 0'),
+    modelCalls: inner(limitsTable, 'limits', 'modelCalls', isCount, 'is not a whole number above 0'),
+  }
+  const thresholdsTable = section('thresholds')
+  const thresholds = {
+    picture: inner(thresholdsTable, 'thresholds', 'picture', isPercent, 'is not a number from 0 to 100 or null'),
+    set: inner(thresholdsTable, 'thresholds', 'set', isPercent, 'is not a number from 0 to 100 or null'),
+  }
+  const gatesTable = section('gates')
+  const gates: Record<string, Record<string, number | boolean>> = {}
+  for (const [check, settings] of Object.entries(gatesTable)) {
+    const table = need(file, `gates.${check}`, settings, isTable, 'is not an object')
+    gates[check] = {}
+    for (const [name, value] of Object.entries(table)) {
+      gates[check][name] = need(file, `gates.${check}.${name}`, value, isFlagOrNumber, 'is not a number or a flag')
+    }
+  }
+  const judgeTable = section('judge')
+  const judge = {
+    samples: inner(judgeTable, 'judge', 'samples', isCount, 'is not a whole number above 0'),
+    model: inner(judgeTable, 'judge', 'model', isText, 'is not a text'),
+    checkModel: inner(judgeTable, 'judge', 'checkModel', isText, 'is not a text'),
+  }
+  const designerModel = need(file, 'designerModel', data.designerModel, isText, 'is not a text')
+  const agentModel = need(file, 'agentModel', data.agentModel, isText, 'is not a text')
+  const slots = need(
+    file,
+    'slots',
+    data.slots,
+    (v): v is readonly string[] | 'all' => v === 'all' || (Array.isArray(v) && v.every(isText)),
+    'is not a list of slot names or all',
+  )
+  const config: RunConfig = {
+    trial,
+    run,
+    pin,
+    gatewayPort,
+    limits,
+    slots,
+    thresholds,
+    gates,
+    judge,
+    designerModel,
+    agentModel,
+  }
+  return {
+    config,
+    checkSlots: async (): Promise<void> => {
+      if (slots === 'all') {
+        return
+      }
+      const known = await slotNames()
+      const unknown = slots.filter((name) => !known.includes(name))
+      if (unknown.length > 0) {
+        throw new RunError(`${file}: slots names no slot of the manifest: ${unknown.join(', ')}`)
+      }
+    },
+  }
+}

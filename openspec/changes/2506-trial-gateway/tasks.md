@@ -27,10 +27,10 @@ Read: design.md "Context", D5, D6, "Interfaces", "Examples", "Package Impact", "
 Files: `nodejs/wishem/image-trial/package.json` (new), `nodejs/wishem/image-trial/bin/wishem-image-trial.js` (new), `nodejs/wishem/image-trial/src/cli.ts` (new), `nodejs/wishem/image-trial/src/run.ts` (new), `nodejs/wishem/image-trial/src/run.test.ts` (new), `nodejs/wishem/image-trial/README.md` (new), `.repo-kit.yml`, `README.md` (package list through `pnpm update-readme`), `pnpm-lock.yaml`, `nodejs/wishem/docs-check/src/wishem-dependencies.test.ts`, `nodejs/wishem/docs/architecture/README.md` (the sentence of `@thrashplay/wishem`), `nodejs/wishem/CLAUDE.md` (the package list)
 Interfaces: consumes `SERVICES_TYPE`, `SERVICES_FIELDS` (Task 2); produces `RunConfig`, `RunFacts`, `initRun`, `readRun`, `startRun`
 
-- [ ] 3.1 Make the package (`private: true`, `type: module`, exports, bin) and run `pnpm install` and `pnpm sync`; run `pnpm update-readme`; add `@thrashplay/wishem-image-trial` to `TOOLS` and to the test names of `wishem-dependencies.test.ts`, to the sentence of `@thrashplay/wishem` in the architecture README, and to the package list of `nodejs/wishem/CLAUDE.md`
-- [ ] 3.2 Write the tests of each scenario of the five requirements (also "A new stage of the designer"; the pin check runs through `checkPin` of `trial-game` against a fake pin of the test); show the failing run
-- [ ] 3.3 Implement `initRun`, `readRun`, `startRun`, and the commands `init` and `start`; verify the tests pass
-- [ ] 3.4 Write the README sections "The run folder", "init", and "start"
+- [x] 3.1 Make the package (`private: true`, `type: module`, exports, bin) and run `pnpm install` and `pnpm sync`; run `pnpm update-readme`; add `@thrashplay/wishem-image-trial` to `TOOLS` and to the test names of `wishem-dependencies.test.ts`, to the sentence of `@thrashplay/wishem` in the architecture README, and to the package list of `nodejs/wishem/CLAUDE.md`
+- [x] 3.2 Write the tests of each scenario of the five requirements (also "A new stage of the designer"; the pin check runs through `checkPin` of `trial-game` against a fake pin of the test); show the failing run
+- [x] 3.3 Implement `initRun`, `readRun`, `startRun`, and the commands `init` and `start`; verify the tests pass
+- [x] 3.4 Write the README sections "The run folder", "init", and "start"
 
 ## Task 4: The gateway and its limits
 
