@@ -401,7 +401,8 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
 
   const check = async () => {
     for (const { id } of state().product.assets) {
-      for (const rule of [adopt, feed, pick, follow, run, repair]) {
+      // R4 comes after R2: no await between the feed and the run.
+      for (const rule of [adopt, feed, follow, run, pick, repair]) {
         // A pipeline with a hold of a restore gets no rule.
         const current = state()
         if (pipelineOf(current.product, current.workbench, id)?.component.fields[PIPELINE_FIELDS.hold] === true) {

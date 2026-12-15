@@ -221,6 +221,25 @@ describe('the list of an action and the reconciler', () => {
     expect(test.view()?.settled).toBe(true)
   })
 
+  it('runs a step that is added while R4 marks the picture of File once, after the feed of its input', async () => {
+    const test = await running({})
+    const imported = test.submit(addAsset(picture('hero')))
+    const asset = uid('a', 2)
+    // The step comes in the same turn as the write of R4.
+    for (let tick = 0; tick < 200 && test.view(asset)?.stages[0]?.runs[0]?.notes.picked !== true; tick += 1) {
+      await Promise.resolve()
+    }
+    expect(test.view(asset)?.stages[0].runs[0].notes.picked).toBe(true)
+    const plan = actions.addStage(test.state(), { asset, type: FLIP_TYPE }, ids())
+    expect(plan).toMatchObject({ ok: true })
+    await test.submitAll((plan as Extract<typeof plan, { ok: true }>).inputs)
+    await imported
+    await test.idle()
+
+    const flip = test.view(asset)?.stages[1].component
+    expect(test.runs().filter(({ component }) => component === flip)).toHaveLength(1)
+  })
+
   it('feeds the pipeline component from File again after a removed step', async () => {
     const test = await withStep()
 
