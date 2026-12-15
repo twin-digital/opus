@@ -7,10 +7,13 @@ T2-M2 | M | no test for rule 1 gone falling through to rule 2 | deferred | follo
 T3-I1 | I | new browser test has no failing run and no five-run lines | fixed | evidence in .superpowers/T3-browser-runs.txt, no code change; re-review found 0
 T3-M1 | M | go-to does not select the Game tab | deferred | follow-up, logged by the reviewer
 T3-M2 | M | initialSelected calls onGoTo in a state initializer | deferred | follow-up, logged by the reviewer
-T4-I1 | I | product baselines components-product-{light,dark}.png not committed | escalated | brief: baselines come from the CI run of PR 2500; needs a ruling
+T4-I1 | I | product baselines components-product-{light,dark}.png not committed | fixed | ruling 2, baselines of the four groups from CI run 49600524776, images looked at
 T4-I2 | I | new browser test has no failing run and no five-run lines | fixed | ruling 2, evidence in .superpowers/T4-browser-runs.txt; re-review found 0
 T4-I3 | I | mark does not end at close of type panel, README and spec say it does | fixed | ruling 3, commit c083649bb; re-review found 0
 T4-M1 | M | go-to block of ProductTool sets state five times during render | deferred | follow-up, logged by the reviewer
 T4-M2 | M | EntityInspector wraps each FieldRow in a new div, no layout test | deferred | follow-up, logged by the reviewer
 T5-I1 | I | changed step 7 of type-panel guide has one run, no five-run lines | fixed | ruling 1, evidence in .superpowers/T5-type-panel-runs.txt; re-review found 0
 T5-M1 | M | markedLine memo keys on n and file, same n new line not moved | deferred | follow-up, logged by the reviewer
+T6-I1 | I | three changed guide specs have one run each, no five-run lines | escalated | evidence-only fix needs a ruling report (gate G2)
+T6-I2 | I | guide results of step 3 not seen by hand, some checked by no test | escalated | needs a ruling: what the guide result may rest on (gate G2)
+T6-M1 | M | e2e-server mode test matches strings of source text | deferred | follow-up, logged by the reviewer
