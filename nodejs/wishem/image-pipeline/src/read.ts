@@ -437,6 +437,11 @@ const referenceProblems = (state: PipelineState, stages: readonly Stage[]): read
 }
 
 /**
+ * The problem of a pipeline whose restore left the hold set.
+ */
+export const RESTORE_OPEN = 'A restore did not end.'
+
+/**
  * The pipeline of an image asset of the product, or no value. No value also when the type `Pipeline` is not loaded.
  */
 export const readPipeline = (state: PipelineState, asset: Id): PipelineView | undefined => {
@@ -457,7 +462,7 @@ export const readPipeline = (state: PipelineState, asset: Id): PipelineView | un
   const listed = listedStages(state, entity, own)
   const problems = new Set(listed.problems)
   if (own.fields[PIPELINE_FIELDS.hold] === true) {
-    problems.add('A restore did not end.')
+    problems.add(RESTORE_OPEN)
   }
   const check = (stage: Stage) => {
     stage.problems.forEach((problem) => problems.add(problem))

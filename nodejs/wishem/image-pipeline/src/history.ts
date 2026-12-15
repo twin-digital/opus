@@ -11,7 +11,7 @@ import {
   type Id,
   type Model,
 } from '@thrashplay/wishem-core'
-import { componentsOf, readPipeline, type PipelineState } from './read.js'
+import { componentsOf, readPipeline, RESTORE_OPEN, type PipelineState } from './read.js'
 import type { HubReader } from './reconciler.js'
 import { snapshotOf, type PipelineSnapshot, type StageSnapshot } from './snapshot.js'
 import type { StageType } from './stage-types.js'
@@ -281,7 +281,8 @@ export const attachPipelineHistory = (options: PipelineHistoryOptions): Pipeline
     let changed = false
     for (const { id } of current.product.assets) {
       const view = readPipeline(current, id)
-      const snapshot = view?.settled === true ? snapshotOf(current, id) : undefined
+      const snapshot =
+        view?.settled === true && !view.problems.includes(RESTORE_OPEN) ? snapshotOf(current, id) : undefined
       const list = lists.get(id) ?? []
       if (snapshot === undefined || list.at(0)?.key === snapshot.key) {
         continue

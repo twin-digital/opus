@@ -505,3 +505,41 @@ describe('a restore after a restart', () => {
     expect(test.bytes()).toBe(picture('h1'))
   })
 })
+
+describe('the history during a restore', () => {
+  it('records no state while a restore is half done with the hold set', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'wishem-restore-'))
+    folders.push(folder)
+    const entry: ByteEntry = { mediaType: 'image/png', size: 3 }
+    const test = await started()
+    const history = attachPipelineHistory({
+      reader: test.hub.attach({ id: 'history-half', kind: 'output' }),
+      folder,
+      stageTypes: () => stageTypes,
+      ensure: () => Promise.resolve(entry),
+      now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, (counter += 1) % 60)),
+      log: () => undefined,
+    })
+    histories.push(history)
+    await history.idle()
+    const old = snapshot(test)
+    await drive(
+      test,
+      actions.setStage(test.state(), { asset, stage: 'File', settings: { file: picture('h2') } }, newId),
+    )
+    await history.idle()
+    const listed = history.list(asset).length
+
+    const plan = actions.restoreState(test.state(), { asset, snapshot: old })
+    expect(plan).toMatchObject({ ok: true })
+    const inputs = (plan as Extract<Plan, { ok: true }>).inputs
+    await test.submit(inputs[0])
+    await test.submit(inputs[1])
+    await test.settled()
+    await history.idle()
+
+    expect(hold(test)).toBe(true)
+    expect(test.bytes()).toBe(picture('h1'))
+    expect(history.list(asset)).toHaveLength(listed)
+  })
+})
