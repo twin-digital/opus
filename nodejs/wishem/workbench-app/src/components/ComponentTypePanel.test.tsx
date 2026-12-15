@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { pressElement } from '../test/press.js'
 import { flush, inputOf, pageDump, press, typeInto } from '../test/secrets-dom.js'
@@ -9,6 +9,9 @@ import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
 
 const noop = () => undefined
+
+const lineTexts = (region: Element | null | undefined): string[] =>
+  Array.from(region?.querySelectorAll('[data-line]') ?? []).map((line) => line.lastElementChild?.textContent ?? '')
 
 const color: ScriptInfo = {
   status: 'from-wish',
@@ -25,6 +28,9 @@ const base: ComponentTypePanelProps = {
   fields: [{ id: 'fld_color', label: 'color', type: 'string' }],
   assetTypes: [],
   info: color,
+  files: [{ path: 'scripts/Color.ts', text: color.code ?? '' }],
+  file: undefined,
+  onFile: noop,
   entityCount: 1,
   tab: 'wish',
   onTab: noop,
@@ -248,7 +254,7 @@ describe('ComponentTypePanel', () => {
     const region = view.container.querySelector('pre')
     expect(region?.tabIndex).toBe(0)
     expect(region?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
-    expect(region?.textContent).toBe(color.code)
+    expect(lineTexts(region)).toEqual([color.code?.trimEnd()])
     expect(region?.classList.contains('font-mono')).toBe(true)
     expect(view.container.querySelector('[role="tabpanel"]')?.textContent).toContain('scripts/Color.ts')
     expect(view.container.querySelector('textarea')).toBeNull()
@@ -256,7 +262,7 @@ describe('ComponentTypePanel', () => {
   })
 
   it('shows the text for a type with no script in the tab Code', () => {
-    draw({ tab: 'code', info: { status: 'none', views: [], secrets: [] } })
+    draw({ tab: 'code', files: [], info: { status: 'none', views: [], secrets: [] } })
     expect(text()).toContain('This type has no script. Make a wish in the tab Wish to make one.')
     expect(view.container.querySelector('pre')).toBeNull()
   })
@@ -312,9 +318,9 @@ describe('ComponentTypePanel', () => {
     })
 
     it('draws the tab Code as text', () => {
-      draw({ ...hostile, tab: 'code' })
+      draw({ ...hostile, tab: 'code', files: [{ path: html, text: html }] })
       noMarkup()
-      expect(view.container.querySelector('pre')?.textContent).toBe(html)
+      expect(lineTexts(view.container.querySelector('pre'))).toEqual([html])
     })
   })
 })
@@ -510,5 +516,157 @@ describe('the source of the component type panel', () => {
   it.each(files)('%s makes no HTML from a text', (file) => {
     const source = readFileSync(join(src, file), 'utf8')
     expect(forbidden.filter((word) => source.includes(word))).toEqual([])
+  })
+})
+
+describe('ComponentTypePanel tab Code', () => {
+  const view = useRender()
+  const FILES = [
+    { path: 'scripts/Count.ts', text: 'export default {\n  tick() {\n    throw new Error()\n  },\n}\n' },
+    { path: 'scripts/Count.script.json', text: '{\n  "componentType": "ct_counter"\n}' },
+    { path: 'views/Count.tsx', text: 'export const View = () => null' },
+  ]
+  const draw = (props: Partial<ComponentTypePanelProps> = {}) => {
+    view.draw(<ComponentTypePanel {...base} tab='code' files={FILES} {...props} />)
+  }
+  const region = () => view.container.querySelector('pre')
+  const trigger = () => view.container.querySelector<HTMLElement>('[role="combobox"]')
+  const marks = () => Array.from(view.container.querySelectorAll('mark'))
+  const scroll = vi.fn()
+
+  beforeEach(() => {
+    scroll.mockReset()
+    Element.prototype.scrollIntoView = scroll
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  it('shows no select for one file', () => {
+    draw({ files: [FILES[0]] })
+    expect(trigger()).toBeNull()
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Count.ts')
+    expect(view.container.querySelector('[role="tabpanel"] > div > p')?.textContent).toBe('scripts/Count.ts')
+  })
+
+  it('shows the select File with the first file, above the code, for two or more files', () => {
+    draw()
+    expect(trigger()?.textContent).toBe('scripts/Count.ts')
+    expect(view.container.querySelector('[role="tabpanel"] > div > p')).toBeNull()
+    const label = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'File')
+    expect(label?.htmlFor).toBe(trigger()?.id)
+    expect(trigger()?.compareDocumentPosition(region() as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('offers each file in order and reports the choice', () => {
+    const onFile = vi.fn()
+    draw({ onFile })
+    pressElement(trigger() as HTMLElement)
+    const choices = Array.from(document.querySelectorAll('[role="option"]'))
+    expect(choices.map((option) => option.textContent)).toEqual(FILES.map((file) => file.path))
+    pressElement(choices[2])
+    expect(onFile).toHaveBeenCalledExactlyOnceWith('views/Count.tsx')
+  })
+
+  it('shows the file that `file` names, and the first file for a name that is not a file', () => {
+    draw({ file: 'views/Count.tsx' })
+    expect(region()?.getAttribute('aria-label')).toBe('Code of views/Count.tsx')
+    expect(lineTexts(region())).toEqual(['export const View = () => null'])
+    expect(trigger()?.textContent).toBe('views/Count.tsx')
+    draw({ file: 'views/Gone.tsx' })
+    expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Count.ts')
+  })
+
+  it('shows one line for each line of the text, and numbers that are not a part of the text', () => {
+    draw()
+    expect(lineTexts(region())).toEqual(['export default {', '  tick() {', '    throw new Error()', '  },', '}'])
+    const numbers = Array.from(region()?.querySelectorAll('[data-line] > :first-child') ?? [])
+    expect(numbers.map((number) => number.textContent)).toEqual(['1', '2', '3', '4', '5'])
+    for (const number of numbers) {
+      expect(number.getAttribute('aria-hidden')).toBe('true')
+      expect(number.classList.contains('select-none')).toBe(true)
+    }
+    expect(marks()).toHaveLength(0)
+    expect(view.container.querySelector('[data-line-note]')).toBeNull()
+  })
+
+  it('marks the line in the role of the severity and shows the line below the code', () => {
+    const roles = [
+      ['error', 'border-danger-text'],
+      ['warning', 'border-warning-text'],
+      ['message', 'border-info-text'],
+    ] as const
+    for (const [severity, border] of roles) {
+      draw({ markedLine: { line: 3, severity, message: 'Count failed in tick: boom' } })
+      const [mark, ...rest] = marks()
+      expect(rest).toHaveLength(0)
+      expect(mark.getAttribute('data-line')).toBe('3')
+      expect(mark.lastElementChild?.textContent).toBe('    throw new Error()')
+      expect(mark.classList.contains('bg-surface')).toBe(true)
+      expect(mark.classList.contains('border-s-2')).toBe(true)
+      expect(mark.classList.contains(border)).toBe(true)
+      expect(region()?.contains(mark)).toBe(true)
+      expect(view.container.querySelector('[data-line-note]')?.textContent).toBe('Line 3: Count failed in tick: boom')
+      expect(view.container.querySelector('[data-line-note]')?.classList.contains('text-small')).toBe(true)
+    }
+  })
+
+  it('scrolls the marked line to the center', () => {
+    draw({ markedLine: { line: 3, severity: 'error', message: 'm' } })
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
+    expect(scroll.mock.contexts[0]).toBe(marks()[0])
+  })
+
+  it('does not scroll with scroll false', () => {
+    draw({ markedLine: { line: 3, severity: 'error', message: 'm', scroll: false } })
+    expect(marks()).toHaveLength(1)
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('moves the mark and the scroll to another line', () => {
+    draw({ markedLine: { line: 3, severity: 'error', message: 'a' } })
+    draw({ markedLine: { line: 2, severity: 'warning', message: 'b' } })
+    expect(marks().map((mark) => mark.getAttribute('data-line'))).toEqual(['2'])
+    expect(view.container.querySelector('[data-line-note]')?.textContent).toBe('Line 2: b')
+    expect(scroll).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the mark at the same line number for a new text', () => {
+    const markedLine = { line: 3, severity: 'error', message: 'm' } as const
+    draw({ markedLine })
+    draw({ markedLine, files: [{ path: 'scripts/Count.ts', text: 'a\nb\nc\nd' }, ...FILES.slice(1)] })
+    expect(marks().map((mark) => mark.lastElementChild?.textContent)).toEqual(['c'])
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives no mark for a line after the end', () => {
+    draw({ markedLine: { line: 40, severity: 'error', message: 'm' } })
+    expect(marks()).toHaveLength(0)
+    expect(view.container.querySelector('[data-line-note]')?.textContent).toBe('Line 40 is not in the file now.')
+    expect(scroll).not.toHaveBeenCalled()
+  })
+
+  it('counts a line after the final newline as after the end', () => {
+    draw({ markedLine: { line: 6, severity: 'error', message: 'm' } })
+    expect(view.container.querySelector('[data-line-note]')?.textContent).toBe('Line 6 is not in the file now.')
+  })
+
+  it('shows the badge of the mark in the tab Code', () => {
+    draw({ codeMark: 'error' })
+    const tab = view.container.querySelector('[role="tab"][aria-selected="true"]')
+    expect(tab?.textContent).toBe('CodeError')
+    draw({ codeMark: 'warning' })
+    expect(view.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('CodeWarning')
+    draw({ tab: 'wish' })
+    expect(Array.from(view.container.querySelectorAll('[role="tab"]')).map((t) => t.textContent)).toEqual([
+      'Wish',
+      'Code',
+    ])
+  })
+
+  it('shows the text of no script for no file', () => {
+    draw({ files: [] })
+    expect(view.container.textContent).toContain('This type has no script. Make a wish in the tab Wish to make one.')
+    expect(region()).toBeNull()
   })
 })

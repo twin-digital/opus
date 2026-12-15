@@ -1,7 +1,7 @@
 import { PROBLEMS_ID, TASKS_ID, type ProblemsPart, type ProductProblem } from '@thrashplay/wishem-core'
 import { useMemo, useRef } from 'react'
 import { compareCodePoints } from '../components/problem-order.js'
-import type { PagePort } from './page-port.js'
+import type { PortReader } from '@thrashplay/wishem-renderer-react'
 import { usePart } from './use-part.js'
 import { workbenchTaskRows } from './workbench-task-problems.js'
 
@@ -31,7 +31,7 @@ const sameLists = (a: readonly (readonly ProductProblem[])[], b: readonly (reado
  * list in order. It changes by identity only when the part, the part `tasks`, or one page list changes.
  */
 export const useProblems = (
-  port: PagePort,
+  port: PortReader,
   pageLists: readonly (readonly ProductProblem[])[] = [],
 ): readonly ProductProblem[] => {
   const part = usePart(port, PROBLEMS_ID) as ProblemsPart | undefined

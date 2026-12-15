@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, Table, type TableColumn, type TableRow } from '@thrashplay/wishem-ui'
 import { Specimen } from '../../Specimen.js'
 
@@ -52,7 +53,31 @@ const longRows: TableRow[] = [
 const empty = <p className='text-ui text-fg-muted'>No problems.</p>
 
 /**
- * The table in four cases: with rows, with no row, with a long text, and in a box of 320 pixels.
+ * Forces the focus look on the second row of the table inside, with the wrapper attribute of `Forced`.
+ */
+const ForcedRow = ({ children }: { children: ReactNode }) => {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    box.current?.querySelectorAll<HTMLElement>('tbody > tr')[1]?.setAttribute('data-force', 'focus')
+  }, [])
+  return <div ref={box}>{children}</div>
+}
+
+const SelectableTable = () => {
+  const [selected, setSelected] = useState('a')
+  return (
+    <Table
+      label='Sample table, selectable'
+      columns={columns}
+      rows={rows}
+      empty={empty}
+      selection={{ selected, onActivate: setSelected }}
+    />
+  )
+}
+
+/**
+ * The table in five cases: with rows, with no row, with a long text, in a box of 320 pixels, and with selectable rows (a selected row and a row with the forced focus look).
  */
 export const TableSpecimens = () => (
   <div className='grid gap-4'>
@@ -74,6 +99,13 @@ export const TableSpecimens = () => (
     <Specimen label='Table, narrow'>
       <div className='w-[320px] bg-surface p-4' data-testid='table-narrow'>
         <Table label='Sample table, narrow' columns={columns} rows={rows} empty={empty} />
+      </div>
+    </Specimen>
+    <Specimen label='Table, selectable'>
+      <div className='bg-surface p-4' data-testid='table-selectable'>
+        <ForcedRow>
+          <SelectableTable />
+        </ForcedRow>
       </div>
     </Specimen>
   </div>

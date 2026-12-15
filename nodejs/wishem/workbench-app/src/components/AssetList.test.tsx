@@ -657,4 +657,48 @@ describe('AssetList', () => {
       expect(labels()).toEqual(['Image, Sound'])
     })
   })
+
+  describe('a revealed asset', () => {
+    const many: AssetItem[] = Array.from({ length: 10 }, (_, index) => ({
+      id: `a_${String(index)}`,
+      label: `Image ${String(index)}`,
+      shortId: `a_${String(index)}`,
+      enabled: true,
+      uses: 0,
+    }))
+    const scrolled: Element[] = []
+    beforeEach(() => {
+      scrolled.length = 0
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this)
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+    const marked = () =>
+      Array.from(container.querySelectorAll('[data-problem-mark]')).map((node) => node.getAttribute('data-asset'))
+
+    it('shows all assets, then scrolls to the asset and marks it', () => {
+      draw({ items: many, revealed: { asset: 'a_0', n: 1, severity: 'error' } })
+      expect(options()).toHaveLength(10)
+      expect(marked()).toEqual(['a_0'])
+      expect(scrolled.map((node) => node.getAttribute('data-asset'))).toEqual(['a_0'])
+      expect(container.querySelector('[data-asset="a_0"]')?.className).toContain('outline-danger-text')
+    })
+
+    it('moves the mark at the next reveal, and keeps all assets', () => {
+      draw({ items: many, revealed: { asset: 'a_0', n: 1, severity: 'error' } })
+      draw({ items: many, revealed: { asset: 'a_9', n: 2, severity: 'warning' } })
+      expect(marked()).toEqual(['a_9'])
+      expect(options()).toHaveLength(10)
+      expect(container.querySelector('[data-asset="a_9"]')?.className).toContain('outline-warning-text')
+    })
+
+    it('shows no mark with no reveal', () => {
+      draw({ items: many })
+      expect(marked()).toEqual([])
+      expect(options()).toHaveLength(8)
+    })
+  })
 })
