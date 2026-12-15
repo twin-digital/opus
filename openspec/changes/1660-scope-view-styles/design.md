@@ -175,7 +175,7 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 
 ## The test guide
 
-1. **The text path.** `pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
+1. **The text path.** `pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)` (the minifier removes the spaces: `@scope(:root,[data-stage-workbench]) to ([data-stage-picture]>*)`).
 
 2. **The views of the issue in the browser.** In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
 
@@ -187,7 +187,7 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 - A `background-image` rule and an `img` element with an image of the sample product. Result after the change: the picture shows both images.
 - A CSS file `look.css` with `button { background: red }`. Result after the change: only the buttons of the views are red.
 
-3. **The same steps as a program.** `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit -- <file>` passes for each of `stage-fit.guide.spec.ts`, `stage-styles.guide.spec.ts`, and `layout.guide.spec.ts`. The project as a whole runs in `check-change.mjs run --ui`.
+3. **The same steps as a program.** First build the dependencies: `pnpm exec turbo run build --filter='@thrashplay/wishem-workbench-app^...'`. Then `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-fit -- <file>` passes for each of `stage-fit.guide.spec.ts`, `stage-styles.guide.spec.ts`, and `layout.guide.spec.ts`. The project as a whole runs in `check-change.mjs run --ui`.
 
 ## Risks / Trade-offs
 
