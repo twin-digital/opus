@@ -371,9 +371,37 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
     )
   }
 
+  /**
+   * R4: the picture of `runs` of the last enabled stage that the pipeline component takes has the note `picked`.
+   */
+  const pick = async (asset: Id) => {
+    const found = pipeline(asset)
+    if (!found?.view.settled) {
+      return
+    }
+    const last = found.stages.filter(({ component }) => component.enabled).at(-1)
+    const { input } = found.view.result
+    const chosen = input.find(({ image }) => image === found.view.pick) ?? input.at(0)
+    if (last === undefined || chosen === undefined) {
+      return
+    }
+    const field = standardField(found.current, last.type.componentType, last.type.label, 'runs')
+    if (!('id' in field)) {
+      return
+    }
+    const items = itemsOf(last.component.fields[field.id])
+    const index = items.findIndex(({ image }) => image === chosen.image)
+    if (index < 0 || items[index].notes.picked === true) {
+      return
+    }
+    const value = items.map((held, at) => (at === index ? { ...held, notes: { ...held.notes, picked: true } } : held))
+    const write = storeInputs().setField({ component: last.component.id, field: field.id, value })
+    await send(write, `the picture of the stage ${last.name} of the asset ${asset} was not marked`)
+  }
+
   const check = async () => {
     for (const { id } of state().product.assets) {
-      for (const rule of [adopt, feed, follow, run, repair]) {
+      for (const rule of [adopt, feed, pick, follow, run, repair]) {
         if (closed) {
           return
         }

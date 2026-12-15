@@ -255,6 +255,10 @@ const values = (state: PipelineState, component: Id) => {
 }
 
 const item = (image: string, run = 1, number = 1) => ({ image, notes: { run, number } })
+const picked = (held: { image: string; notes: Record<string, string | number | boolean> }) => ({
+  ...held,
+  notes: { ...held.notes, picked: true },
+})
 
 describe('an action gives a plan and sends nothing', () => {
   it('changes no store before the plan is applied', () => {
@@ -1066,7 +1070,30 @@ describe('the actions that run a stage and select its output', () => {
       actions.selectOutput(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.4', hash('2')] }, ids()),
     )
 
-    expect(values(state(), GENERATE)).toMatchObject({ output: [four[1], four[3]], made: 'fnv1a64-old' })
+    expect(values(state(), GENERATE)).toMatchObject({
+      output: [picked(four[1]), picked(four[3])],
+      made: 'fnv1a64-old',
+    })
+  })
+
+  it('writes runs and output in one input', () => {
+    const { state } = generated()
+
+    const inputs = inputsOf(
+      actions.selectOutput(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.2'] }, ids()),
+    )
+
+    expect(inputs.map(({ type }) => type)).toEqual(['store/write-fields'])
+  })
+
+  it('gives the note picked to each picture that it selects, and removes none', () => {
+    const { state, apply } = generated()
+
+    apply(actions.selectOutput(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.2'] }, ids()))
+    apply(actions.selectOutput(state(), { asset: SHIP, stage: 'Generate', pictures: ['Generate 1.3'] }, ids()))
+
+    expect(values(state(), GENERATE).runs).toEqual([four[0], picked(four[1]), picked(four[2]), four[3]])
+    expect(values(state(), GENERATE).output).toEqual([picked(four[2])])
   })
 
   it('writes an empty output', () => {

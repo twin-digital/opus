@@ -317,7 +317,7 @@ describe('a stage that is out of date and does not cost money runs', () => {
       },
     })
 
-    expect(test.sent()).toEqual([])
+    expect(test.runs()).toEqual([])
   })
 })
 
@@ -747,7 +747,7 @@ describe('each image asset gets a pipeline entity', () => {
   it('makes a File stage and a pipeline component for an imported file, and nothing runs', async () => {
     const { test, seq } = await imported()
 
-    expect(test.sent(seq).map((input) => input.type)).toEqual(['store/add-entity'])
+    expect(test.sent(seq).map((input) => input.type)).toEqual(['store/add-entity', 'store/set-field'])
     expect(test.view(uid('a', 2))).toMatchObject({
       settled: true,
       stages: [{ typeLabel: 'File', outOfDate: false }],
@@ -875,7 +875,11 @@ describe('a picture that changed outside its pipeline', () => {
     const seq = await test.submit(unrelated())
 
     expect(test.sent(seq)).toEqual([])
-    expect(test.sent().filter((input) => input.type === 'store/set-field')).toHaveLength(1)
+    expect(
+      test
+        .sent()
+        .filter((input) => input.type === 'store/set-field' && input.payload.field === fieldOf(FILE_TYPE, 'file')),
+    ).toHaveLength(1)
     expect(test.bytes()).toBe(picture('edit'))
   })
 
@@ -995,12 +999,13 @@ describe('close', () => {
     test.hub.start()
     const pipelines = test.attach()
     await pipelines.idle()
+    const before = test.sent().length
 
     pipelines.close()
     await test.submit(set(first, FILE_TYPE, 'file', picture('h2')))
     await pipelines.idle()
 
-    expect(test.sent()).toEqual([])
+    expect(test.sent()).toHaveLength(before)
   })
 })
 
@@ -1232,5 +1237,75 @@ describe('the stage type Asset gives the picture of a different asset', () => {
     expect(test.value(first, 'output')).toEqual([item(picture('h2'))])
     expect(test.bytes()).toBe(picture('h2'))
     expect(test.view()?.stages[0].outOfDate).toBe(false)
+  })
+})
+
+describe('R4: the picture that gives the result has the note picked', () => {
+  const noted = (name: string) => ({ ...item(picture(name)), notes: { run: 1, number: 1, picked: true } })
+
+  it('gives the note to the picture of runs that the pipeline component takes', async () => {
+    const test = await plain()
+
+    expect(test.value(first, 'runs')).toEqual([noted('h1')])
+  })
+
+  it('takes the first of three inputs with no pick', async () => {
+    const items = ['g1', 'g2', 'g3'].map((name, index) => ({
+      image: picture(name),
+      notes: { run: 1, number: index + 1 },
+    }))
+    const test = await running({
+      ship: {
+        stages: [
+          made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
+          made(pipelineComponent({ stages: [first], input: items, output: items, pushed: picture('g1') })),
+        ],
+        bytes: picture('g1'),
+      },
+    })
+
+    expect(test.value(first, 'runs')).toEqual([
+      { ...items[0], notes: { ...items[0].notes, picked: true } },
+      items[1],
+      items[2],
+    ])
+  })
+
+  it('takes the pick of the pipeline component', async () => {
+    const items = ['g1', 'g2', 'g3'].map((name, index) => ({
+      image: picture(name),
+      notes: { run: 1, number: index + 1 },
+    }))
+    const test = await running({
+      ship: {
+        stages: [
+          made(stageComponent(GENERATE_TYPE, first, { name: 'Generate', output: items, runs: items })),
+          made(
+            pipelineComponent({
+              stages: [first],
+              input: items,
+              output: items,
+              pick: picture('g2'),
+              pushed: picture('g2'),
+            }),
+          ),
+        ],
+        bytes: picture('g2'),
+      },
+    })
+
+    expect(test.value(first, 'runs')).toEqual([
+      items[0],
+      { ...items[1], notes: { ...items[1].notes, picked: true } },
+      items[2],
+    ])
+  })
+
+  it('removes no note and sends no second input', async () => {
+    const test = await plain()
+    const seq = await test.submit(unrelated())
+
+    expect(test.sent(seq)).toEqual([])
+    expect(test.value(first, 'runs')).toEqual([noted('h1')])
   })
 })

@@ -574,11 +574,26 @@ const selectOutput: Actions['selectOutput'] = (state, args) =>
       return refuse(`The stage ${view.name} has no picture "${missing}".`)
     }
     // `view.runs` has the items of the field `runs` in their order, each with its label.
-    const value = itemsOf(component.fields[runs]).filter((_, index) => {
+    const isNamed = (index: number) => {
       const { image, label } = view.runs[index]
       return named.has(image) || (label !== undefined && named.has(label))
+    }
+    const items = itemsOf(component.fields[runs]).map((held, index) =>
+      isNamed(index) ? { ...held, notes: { ...held.notes, picked: true } } : held,
+    )
+    return planOf({
+      inputs: [
+        storeInputs().writeFields({
+          writes: [
+            { type: 'set-field', payload: { component: component.id, field: runs, value: items } },
+            {
+              type: 'set-field',
+              payload: { component: component.id, field: output, value: items.filter((_, index) => isNamed(index)) },
+            },
+          ],
+        }),
+      ],
     })
-    return planOf({ inputs: [storeInputs().setField({ component: component.id, field: output, value })] })
   })
 
 const nameProblem = (references: readonly ReferenceArg[]): string | undefined => {
