@@ -126,7 +126,7 @@ export interface ModelLine {
   phase: 'run' | 'operator' | 'host'
   model?: string
   images?: number
-  status: 'ok' | 'failed' | 'refused'
+  status: 'started' | 'done' | 'failed' | 'refused'
   tokens?: { input: number; output: number }
   refused?: string
   answer?: number
@@ -298,8 +298,8 @@ A forward is not idempotent (each request can cost money). The gateway and the m
 The results are the results after the change.
 
 1. `pnpm --filter @thrashplay/wishem-image-trial test` passes.
-2. Make a copy with `fresh-copy`, a fake pin folder, a configuration with `runUsd` 0.02 and `slotUsd` 0.01, and run `init`. Result: `init: <run>`, and `private/run.json` holds no text of the brief.
-3. Start the fake image service, then `gateway <run> --image-service <fake>` with a test store of a fake key, and run `start <run>`. Start the workbench of the copy with `WISHEM_SECRETS_FILE=<run>/private/secrets.json`. Add a `Generate` stage with no `service` to `player-ship`, count 2, and press `Generate`. Result: one picture, and the second request gives `The limit of the slot player-ship is $0.01: ...`.
+2. Make a copy with `fresh-copy`, a fake pin folder, a configuration with `runUsd` 0.02 and `slotUsd` 0.01, and run `init` with `runCli` and the option `repo` of the fake pin (the bin checks the pin in the repository of the package, so a fake pin fails there with `trial-pin: tag ... is on ...`). Result: `init: <run>`, and `private/run.json` holds no text of the brief.
+3. Start the fake image service, then `gateway <run> --image-service <fake>` with a test store of a fake key, and run `start <run>`. Send two `POST` requests to `<gateway>/v2/create-image-pixen` with the token of `<run>/private/secrets.json` and the header `x-wishem-target` of the component of `assets/player-ship.png` (a `Generate` stage with no `service`, count 2, sends the same requests; `gateway.test.ts` runs it with a hub). Result: one picture, and the second request gives `The limit of the slot player-ship is $0.01: ...`.
 4. Write a model record with 3 model calls of the run, an image record with a run cost of $0.24, and `startedAt` 90 minutes before the clock of the test, with `modelCalls` 3 and `minutes` 180. Stop and start the gateway. Result: the next call of the model command is refused with `The safety stop of the model calls is 3.` and exit code 3; with the clock at +91 minutes an image request is accepted, and at +181 minutes it is refused with `The time of the run ended.`
 
 Steps 2 to 4 are automated in `gateway.test.ts` and `model-command.test.ts` (step 3 with a hub in the test process).

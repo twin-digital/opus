@@ -52,6 +52,7 @@
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-image-pipeline": "workspace:*",
+    "@thrashplay/wishem-image-trial": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-product-build": "workspace:*",

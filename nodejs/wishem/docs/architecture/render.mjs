@@ -602,7 +602,7 @@ const ROUTE = {
   trackClear: 6,
   channelPad: 28,
   laneGap: 8,
-  laneGapMin: 6,
+  laneGapMin: 4,
   portClear: 6,
   edge: 8,
 }
@@ -699,6 +699,7 @@ const right = (e, y = e.y + e.h / 2) => [e.x + e.w, y]
 const rel = (tone, points, line, at) => ({ kind: 'arrow', tone, points, label: { line, at } })
 
 const SYSTEM = 'Wishem [Software System]'
+const TRIAL = 'Image trial harness [Software System]'
 
 // System context: the persons, the software system, and the external systems that Wishem connects to.
 // The external systems stand in two rows above the system. The two arrows to them leave the top of the designer,
@@ -1390,6 +1391,74 @@ const cElectronReleases = el(
 const ELECTRON_READS = 'Reads and writes\nthe Electron release\n[file system]'
 const ELECTRON_DOWNLOADS = 'Downloads the\nElectron release\n[HTTPS]'
 
+// The image trial harness stands in a column right of the Electron stores, below the Electron lanes. The column is a
+// chain: the image trial command, the model command, the run folder, the gateway, and the image service. The Claude
+// command stands right of the model command.
+const TRIAL_AGENT_LANE_X = 2540
+const TRIAL_DRIVER_LANE_X = 2400
+const TRIAL_RUN_LANE_X = 2450
+const TRIAL_MODEL_LANE_X = 1805
+const TRIAL_RUN_READ_LANE_X = 1785
+const TRIAL_KEY_LANE_X = 1830
+const TRIAL_PRODUCT_LANE_X = 1700
+const TRIAL_X = 2100
+const TRIAL_ROW = 274
+const TRIAL_Y = cTask.y - 952
+const cTrialCommand = el(
+  'container',
+  TRIAL_X,
+  TRIAL_Y,
+  'Image trial command',
+  '[Container: Node.js]',
+  'Makes and starts a run, and gives its status.',
+  { pkg: 'Package: image-trial' },
+)
+const cTrialModel = el(
+  'container',
+  TRIAL_X,
+  TRIAL_Y + TRIAL_ROW,
+  'Image trial model command',
+  '[Container: Node.js]',
+  'Runs the model calls of a run, within its limits.',
+  { pkg: 'Package: image-trial' },
+)
+const cTrialRun = el(
+  'store',
+  TRIAL_X,
+  TRIAL_Y + 2 * TRIAL_ROW,
+  'Image trial run folder',
+  '[Container: JSON files]',
+  'Holds the state, the limits, and the records of a run.',
+  { h: STORE_H, pkg: 'Package: image-trial' },
+)
+// The task arrow leaves the top of the task process and runs above the network service, so the gateway sits at its height.
+const TRIAL_TASK_Y = cTask.y - 40
+const cTrialGateway = el(
+  'container',
+  TRIAL_X,
+  TRIAL_TASK_Y - 66,
+  'Image trial gateway',
+  '[Container: Node.js]',
+  'Forwards the image requests of a run with the real key.',
+  { pkg: 'Package: image-trial' },
+)
+const cImageService = el(
+  'external',
+  TRIAL_X,
+  cTrialGateway.y + CARD_H + TRIAL_ROW - CARD_H,
+  'Image service',
+  '[External system]',
+  'Makes the images of a run.',
+)
+const cClaudeCommand = el(
+  'external',
+  TRIAL_X + 600,
+  cTrialModel.y,
+  'Claude command',
+  '[External system]',
+  'Answers a model call with the login of the owner.',
+)
+
 // The arrow k of the end user: the mirror of the arrows of the designer. It leaves the right edge of the end user,
 // runs up a lane to the right, and enters the right edge of `target`. A higher target gets a lane farther to the right.
 const endUserArrow = (k, tone, target, at, line) => {
@@ -1655,8 +1724,8 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has forty-five containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, and posts the code of a save, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, relays the tasks of the product construct to it, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, has no network, reads and watches the workbench scripts folder, and reads the stages folder of the installed package image-pipeline. The workbench process starts the task process, and starts, stops, and sends the tasks and bytes to it over IPC, also for the tasks of the product constructs. The Wishem command process starts a task process, and starts, stops, and sends the tasks and bytes to it over IPC, for the tasks of its product constructs. The task process runs the tasks with the permission model of Node.js and --allow-net, serves no link, has no connection to the hub, reads the workbench scripts folder, the product scripts folder, and the stages folder of the installed package image-pipeline, and calls a network service over HTTP or HTTPS. The reaper kills the workbench script process when the workbench process ends. The workbench process reads and writes the secret store, one file of the user outside each project, and the designer edits it with a text editor. For a Windows export, the workbench process and the Wishem command process each read and write the pinned Electron release in the Electron release cache, a folder of the user, and download the release from Electron releases over HTTPS. For wishem export, the Wishem command process reads a product build and writes its Windows export, a zip. The Wishem command process reads the secrets of a task from the secret store. The product process reads the secrets of a task from the secret store. Only the parent of a task process reads the store, and the task process gets only the declared values over IPC. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the product tests folder, the workbench scripts folder, and the views folders. The tool server reads the stages folder of the installed package image-pipeline for readScript, readView, and deriveStageType. The workbench process reads the text files of the project folder outside the model, read-only, for the tools listProjectFiles and readProjectFile of the tool server. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders and the product tests folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its model. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. With --project, the workbench process starts the build child process for one build from the page or for the build of one Windows export. For a build, the build child process writes the product build of the project. For an export, it writes a product build into a temporary folder, and the workbench process writes the Windows export of that build in the build folder of the project. The end user runs the product process, which starts the construct process and relays its tasks, a reaper of a build that kills the construct process when run.mjs ends, the task process of a build, and the Godot app of a build. The task process of a build runs the tasks of the construct process with --allow-net, serves no link, has no connection to the hub, reads the product build, and calls the network service over HTTP or HTTPS. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. In a Windows export, the end user starts the game window process, the .exe of the game. The game window process starts and stops the product process as a child process with an IPC channel, and shows the product page of the construct process over HTTP and a WebSocket. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process also starts the pnpm process to read the metadata of a package with pnpm view. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process and the build child process start the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends. The workbench process writes the session log, one JSONL file for each run in the folder .wishem/sessions of the project, and the Wishem command process reads a session of it for wishem actions. The designer agent runs the commands of the designer driver over HTTP on 127.0.0.1 with a bearer token. The designer driver starts the workbench process with wishem workbench as a child process group, drives the page in the driver browser, a Chromium browser in Docker, over a Playwright WebSocket, and writes the driver session files in the folder .wishem/driver of the project. The page in the driver browser loads the page and the link of the workbench process over HTTP and a WebSocket.',
-  width: DRIVER_FILES_LANE_X + 90,
+    'Wishem has forty-nine containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, and posts the code of a save, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, relays the tasks of the product construct to it, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, has no network, reads and watches the workbench scripts folder, and reads the stages folder of the installed package image-pipeline. The workbench process starts the task process, and starts, stops, and sends the tasks and bytes to it over IPC, also for the tasks of the product constructs. The Wishem command process starts a task process, and starts, stops, and sends the tasks and bytes to it over IPC, for the tasks of its product constructs. The task process runs the tasks with the permission model of Node.js and --allow-net, serves no link, has no connection to the hub, reads the workbench scripts folder, the product scripts folder, and the stages folder of the installed package image-pipeline, and calls a network service over HTTP or HTTPS. The reaper kills the workbench script process when the workbench process ends. The workbench process reads and writes the secret store, one file of the user outside each project, and the designer edits it with a text editor. For a Windows export, the workbench process and the Wishem command process each read and write the pinned Electron release in the Electron release cache, a folder of the user, and download the release from Electron releases over HTTPS. For wishem export, the Wishem command process reads a product build and writes its Windows export, a zip. The Wishem command process reads the secrets of a task from the secret store. The product process reads the secrets of a task from the secret store. Only the parent of a task process reads the store, and the task process gets only the declared values over IPC. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the product tests folder, the workbench scripts folder, and the views folders. The tool server reads the stages folder of the installed package image-pipeline for readScript, readView, and deriveStageType. The workbench process reads the text files of the project folder outside the model, read-only, for the tools listProjectFiles and readProjectFile of the tool server. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders and the product tests folder. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its model. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. With --project, the workbench process starts the build child process for one build from the page or for the build of one Windows export. For a build, the build child process writes the product build of the project. For an export, it writes a product build into a temporary folder, and the workbench process writes the Windows export of that build in the build folder of the project. The end user runs the product process, which starts the construct process and relays its tasks, a reaper of a build that kills the construct process when run.mjs ends, the task process of a build, and the Godot app of a build. The task process of a build runs the tasks of the construct process with --allow-net, serves no link, has no connection to the hub, reads the product build, and calls the network service over HTTP or HTTPS. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. In a Windows export, the end user starts the game window process, the .exe of the game. The game window process starts and stops the product process as a child process with an IPC channel, and shows the product page of the construct process over HTTP and a WebSocket. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process also starts the pnpm process to read the metadata of a package with pnpm view. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process and the build child process start the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends. The workbench process writes the session log, one JSONL file for each run in the folder .wishem/sessions of the project, and the Wishem command process reads a session of it for wishem actions. The designer agent runs the commands of the designer driver over HTTP on 127.0.0.1 with a bearer token. The designer driver starts the workbench process with wishem workbench as a child process group, drives the page in the driver browser, a Chromium browser in Docker, over a Playwright WebSocket, and writes the driver session files in the folder .wishem/driver of the project. The page in the driver browser loads the page and the link of the workbench process over HTTP and a WebSocket. The image trial harness has the image trial gateway, the image trial model command, the image trial command, and the image trial run folder. The task process calls the image trial gateway over HTTP. The gateway forwards the request with the real key to the image service over HTTPS, appends the record of the image calls to the run folder, reads the real image key from the secret store, and reads the product model folder of the copy. The workbench process runs the model command as a child process, and reads the secrets and the criteria of the run in the run folder. The model command runs the Claude command with the login of the owner, reads the limits from the run folder, and appends the record of the model calls to it. The designer agent runs submit and status of the image trial command. The image trial command runs the model command, reads the state of the designer driver, and reads and writes the run folder.',
+  width: TRIAL_X + 940,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
     { kind: 'group', x: 24, y: 212, w: CONTAINERS_WIDTH - 48, h: GROUP_BOTTOM - 212, label: SYSTEM },
@@ -1712,6 +1781,20 @@ const containers = {
     cDriverFiles,
     cElectronCache,
     cElectronReleases,
+    {
+      kind: 'group',
+      x: TRIAL_X - 30,
+      y: TRIAL_Y - 56,
+      w: 400,
+      h: cTrialGateway.y + CARD_H + 30 - (TRIAL_Y - 56),
+      label: TRIAL,
+    },
+    cTrialCommand,
+    cTrialModel,
+    cTrialRun,
+    cTrialGateway,
+    cImageService,
+    cClaudeCommand,
 
     // The Windows export
     clearChip(
@@ -1798,6 +1881,109 @@ const containers = {
       ],
       'Writes\n[file system]',
       [DRIVER_FILES_LANE_X, cDriverBrowser.y + 60],
+    ),
+
+    // The image trial harness
+    rel(
+      'quiet',
+      [
+        right(cDriverAgent, cDriverAgent.y + 36),
+        [TRIAL_AGENT_LANE_X, cDriverAgent.y + 36],
+        [TRIAL_AGENT_LANE_X, cTrialCommand.y + 70],
+        right(cTrialCommand, cTrialCommand.y + 70),
+      ],
+      'Runs submit\nand status',
+      [TRIAL_AGENT_LANE_X, 1800],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cDriver, cDriver.y + 24),
+        [TRIAL_DRIVER_LANE_X, cDriver.y + 24],
+        [TRIAL_DRIVER_LANE_X, cTrialCommand.y + 30],
+        right(cTrialCommand, cTrialCommand.y + 30),
+      ],
+      'Reads the state\nof the driver\n(wishem-driver state)',
+      [TRIAL_DRIVER_LANE_X, 1500],
+    ),
+    stacked('quiet', cTrialCommand, cTrialModel, TRIAL_X + 125, 'Runs a model call\nof the run\n[child process]'),
+    rel(
+      'quiet',
+      [
+        right(cTrialCommand, cTrialCommand.y + 90),
+        [TRIAL_RUN_LANE_X, cTrialCommand.y + 90],
+        [TRIAL_RUN_LANE_X, cTrialRun.y + 64],
+        right(cTrialRun, cTrialRun.y + 64),
+      ],
+      'Reads and writes\nthe run folder\n[file system]',
+      [TRIAL_RUN_LANE_X, cTrialRun.y - 80],
+    ),
+    stacked(
+      'quiet',
+      cTrialModel,
+      cTrialRun,
+      TRIAL_X + 125,
+      'Reads the limits and\nappends the record\nof the model calls\n[file system]',
+    ),
+    stacked('quiet', cTrialGateway, cTrialRun, TRIAL_X + 125, 'Appends the record\nof the image calls\n[file system]'),
+    stacked('quiet', cTrialGateway, cImageService, TRIAL_X + 125, 'Forwards a request\nwith the real key\n[HTTPS]'),
+    rel(
+      'quiet',
+      [right(cTrialModel, cTrialModel.y + 52), left(cClaudeCommand, cClaudeCommand.y + 52)],
+      'Runs the call with\nthe login of the owner\n[claude -p,\nchild process]',
+      [cTrialModel.x + CARD_W + 280, cTrialModel.y + 52],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + 222),
+        [TRIAL_MODEL_LANE_X, cProcess.y + 222],
+        [TRIAL_MODEL_LANE_X, cTrialModel.y + 30],
+        left(cTrialModel, cTrialModel.y + 30),
+      ],
+      'Runs a model call\nof the run\n[child process]',
+      [(TRIAL_MODEL_LANE_X + TRIAL_X) / 2, cTrialModel.y + 30],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + 280),
+        [TRIAL_RUN_READ_LANE_X, cProcess.y + 280],
+        [TRIAL_RUN_READ_LANE_X, cTrialRun.y + 40],
+        left(cTrialRun, cTrialRun.y + 40),
+      ],
+      'Reads the secrets and\nthe criteria of the run\n[file system]',
+      [(TRIAL_RUN_READ_LANE_X + TRIAL_X) / 2, cTrialRun.y + 40],
+    ),
+    rel(
+      'quiet',
+      [top(cTask, 230), [230, TRIAL_TASK_Y], left(cTrialGateway, TRIAL_TASK_Y)],
+      'Calls the image\nservice [HTTP]',
+      [1900, TRIAL_TASK_Y],
+    ),
+    rel(
+      'quiet',
+      [
+        left(cTrialGateway, cTrialGateway.y + 18),
+        [TRIAL_KEY_LANE_X, cTrialGateway.y + 18],
+        [TRIAL_KEY_LANE_X, SECRETS_LINE_Y - 51],
+        right(cSecrets, SECRETS_LINE_Y - 51),
+      ],
+      'Reads the real\nimage key\n[file system]',
+      [(TRIAL_KEY_LANE_X + TRIAL_X) / 2, cTrialGateway.y + 18],
+    ),
+    rel(
+      'quiet',
+      [
+        left(cTrialGateway, cTrialGateway.y + 42),
+        [TRIAL_PRODUCT_LANE_X, cTrialGateway.y + 42],
+        [TRIAL_PRODUCT_LANE_X, cProduct.y + cProduct.h + 35],
+        [320, cProduct.y + cProduct.h + 35],
+        [320, cProduct.y + 120],
+        right(cProduct, cProduct.y + 120),
+      ],
+      'Reads the product model\nfolder of the copy\n[file system]',
+      [(TRIAL_PRODUCT_LANE_X + TRIAL_X) / 2, cTrialGateway.y + 42],
     ),
 
     // The designer
@@ -2684,7 +2870,7 @@ const pProblems = el(
   P_ROW(9),
   'Problems panel',
   '[Component: React]',
-  'Reads the parts problems and tasks and shows the table of the problems and the counts.',
+  'Reads the parts problems, tasks, and the stage link. Shows the problems and the counts.',
 )
 const pProductViews = el(
   'component',
@@ -2725,6 +2911,7 @@ const P_SETTINGS_LANE_X = 862
 const P_SETTINGS_CATALOG_X = 562
 const P_PROBLEMS_LANE_X = 853
 const P_PROBLEMS_CATALOG_X = 502
+const P_PROBLEMS_STAGE_X = 430
 // The reporter of shown errors stands under the Problems panel. Its lane runs right of the lanes of the panels.
 const P_REPORT_LANE_X = 880
 const pReporter = el(
@@ -2741,7 +2928,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has sixteen components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the parts store and tasks from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars, and it holds the views of the project over the built-in views, each one behind a guard. The views of the project get their list, their sidecars, and their view files from the workbench process through HTTP. The product panel reads the part product or the part store, as its select Model gives, and one entry of the part product-bytes or bytes for the picture of the selected asset. It sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). During a run of the product, it reads the part constructs for the run status and the part store of the stage, and shows the live values. It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG, JPEG, and WebP files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The Problems panel reads the part problems and the part tasks from the output port and shows the table of the problems and the counts of the tab. The views, the views of the project, the product panel, the run controls, the stage, the Packages panel, the Settings panel, and the Problems panel draw with the catalog. The reporter of shown errors posts the text of each error that the page shows to the workbench process over HTTP. The image tab reads the parts product, store, tasks, code, and update through the output port, sends its inputs through the input port, mounts the view of a stage with the renderer behind the money check, and draws with the catalog.',
+    'The page has sixteen components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the parts store and tasks from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars, and it holds the views of the project over the built-in views, each one behind a guard. The views of the project get their list, their sidecars, and their view files from the workbench process through HTTP. The product panel reads the part product or the part store, as its select Model gives, and one entry of the part product-bytes or bytes for the picture of the selected asset. It sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). During a run of the product, it reads the part constructs for the run status and the part store of the stage, and shows the live values. It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG, JPEG, and WebP files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The Problems panel reads the part problems and the part tasks from the output port, reads the parts update and tasks of the stage link, and the part constructs, and shows the table of the problems and the counts of the tab. The views, the views of the project, the product panel, the run controls, the stage, the Packages panel, the Settings panel, and the Problems panel draw with the catalog. The reporter of shown errors posts the text of each error that the page shows to the workbench process over HTTP. The image tab reads the parts product, store, tasks, code, and update through the output port, sends its inputs through the input port, mounts the view of a stage with the renderer behind the money check, and draws with the catalog.',
   width: WIDTH_PX + 40,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2941,6 +3128,19 @@ const componentsPage = {
       ],
       'Draws with',
       [P_PROBLEMS_CATALOG_X, P_ROW(9) - 20],
+    ),
+
+    // The Problems panel reads the stage link: the lane runs between the columns
+    rel(
+      'quiet',
+      [
+        left(pProblems, P_ROW(9) + 24),
+        [P_PROBLEMS_STAGE_X, P_ROW(9) + 24],
+        [P_PROBLEMS_STAGE_X, P_ROW(6) + 96],
+        right(pStage, P_ROW(6) + 96),
+      ],
+      'Reads update\nand tasks\n[stage link]',
+      [P_PROBLEMS_STAGE_X, P_ROW(8) + 10],
     ),
 
     // The views of the project: the lanes run left of the cards and between the columns
@@ -4114,6 +4314,46 @@ const entitiesWishTimes = {
   ],
 }
 
+// Entities of the image trial run folder (`image-trial/src/run.ts`)
+const eTrialRun = ent(ENTITY_LEFT, 72, H_MID, 'Run', [pk('trial'), pk('run')])
+const eGatewayCall = ent(590, 40, H_MID, 'GatewayCall', [pkfk('Run'), pk('line')])
+const eModelCall = ent(590, 168, H_MID, 'ModelCall', [pkfk('Run'), pk('line')])
+
+const entitiesTrialRun = {
+  name: 'entities-trial-run',
+  title: 'Entity diagram: the image trial run folder',
+  description:
+    'The image trial run folder holds one run of an image asset trial. Run has the keys trial and run. GatewayCall and ModelCall each have the keys Run and line. A Run records zero or more GatewayCall in private/gateway.jsonl and zero or more ModelCall in private/model.jsonl. The diagram shows the keys only.',
+  width: ENTITY_WIDTH,
+  height: 400,
+  items: [
+    eTrialRun,
+    eGatewayCall,
+    eModelCall,
+    link(right(eTrialRun, 90), 'one', left(eGatewayCall, eGatewayCall.y + H_MID / 2), 'many', {
+      line: 'Records',
+      at: [464, (90 + eGatewayCall.y + H_MID / 2) / 2],
+    }),
+    link(right(eTrialRun, 118), 'one', left(eModelCall, eModelCall.y + H_MID / 2), 'many', {
+      line: 'Records',
+      at: [464, (118 + eModelCall.y + H_MID / 2) / 2],
+    }),
+    {
+      kind: 'legend',
+      x: 24,
+      y: 332,
+      w: ENTITY_WIDTH - 48,
+      entries: [
+        ['entity', 'Entity'],
+        ['pk', 'Primary key'],
+        ['fk', 'Foreign key'],
+        ['one', 'One'],
+        ['many', 'Zero or more'],
+      ],
+    },
+  ],
+}
+
 // ---------------------------------------------------------------------------
 // Packages: the layers, the checks, and the package dependency view
 // ---------------------------------------------------------------------------
@@ -4148,6 +4388,7 @@ const packageLayers = [
       'designer-driver',
       'docs-check',
       'fake-image-service',
+      'image-trial',
       'lint-rules',
       'trial-game',
     ],
@@ -4716,6 +4957,7 @@ const diagrams = [
   entitiesTaskFacts,
   entitiesSessionLog,
   entitiesWishTimes,
+  entitiesTrialRun,
 ]
 
 // ---------------------------------------------------------------------------

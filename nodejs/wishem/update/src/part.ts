@@ -18,6 +18,11 @@ export interface ScriptFault {
    */
   readonly reference?: string
   /**
+   * The line of the first frame of the stack in `<script>.ts`, from 1 (for `throw new Error(...)`, the line of the throw).
+   * No value when the stack names no frame of the code file.
+   */
+  readonly line?: number
+  /**
    * The sequence number of the input of the fault.
    */
   readonly seq: number

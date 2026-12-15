@@ -1,0 +1,11 @@
+{
+  "id": "ct_43f2b68c-45f5-4951-9028-de96c885e98e",
+  "label": "Services",
+  "fields": [
+    {
+      "id": "fld_aa5e174b-5774-45e2-863d-a9c68059fe86",
+      "label": "image",
+      "type": "string"
+    }
+  ]
+}

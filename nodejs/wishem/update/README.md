@@ -163,7 +163,7 @@ When the part `update` has a version that the library holds only by its digests,
 A handler faults when it throws, returns a value that is not an object (an array, a `Map`, a `Date`, an `Error`, a `RegExp`, or a function), returns a prop that the map does not hold as an own name, or returns a value that the store refuses. The update subsystem then stops the handlers of that input and accepts the input:
 
 - The input of the store applies. No write of a handler of that input applies.
-- `fault` holds `script`, `event`, `entity`, `component`, `message` (`errorText` of the error), and `seq` (the sequence number of the input).
+- `fault` holds `script`, `event`, `entity`, `component`, `message` (`errorText` of the error), and `seq` (the sequence number of the input). It also holds `line` for a handler that throws: the line of the first frame of the stack in `<script>.ts`, from 1 (for `throw new Error(...)`, the line of the throw). A throw in a helper file gives the line of the call in the script. With no such frame (a thrown text, no `stack`), `fault` has no `line`. The part never holds the text of the stack.
 - `begun` and `started` keep their values from before the input. For a tick, the part `time` has one more tick.
 - `missed.live` holds the started components that were live before the input, in the model order. `missed.changed` holds, for each of them, the names of the mapped props that the input of the store changed. A reload while the fault is held gives the names again by the prop map of the new code. A script that the new code does not have keeps the names. A prop that the new code does not map loses its name, also when a later reload maps it again. For a fault in the input of a clear, `missed` keeps its earlier value.
 

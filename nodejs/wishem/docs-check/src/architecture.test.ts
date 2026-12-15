@@ -189,7 +189,7 @@ describe('the container diagram', () => {
 
   it('shows that the archive writer starts the Wishem command process', () => {
     expect(svg).toContain('starts the Wishem command process as a child process')
-    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
+    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(7)
   })
 
   it('shows the task processes and the network service', () => {
@@ -204,7 +204,7 @@ describe('the container diagram', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has forty-five containers.')
+    expect(svg).toContain('Wishem has forty-nine containers.')
   })
 
   it('shows the product tests folder and the arrow of the workbench process', () => {
@@ -228,6 +228,45 @@ describe('the container diagram', () => {
     const entities = readFileSync(join(architectureFolder, 'entities-secret-store-light.svg'), 'utf8')
     expect(entities).toContain('>Secret</text>')
     expect(entities).toContain('>name</text>')
+  })
+
+  it('shows the image trial harness and its relationships', () => {
+    for (const name of [
+      'Image trial gateway',
+      'Image trial model command',
+      'Image trial command',
+      'Image trial run folder',
+      'Image service',
+      'Claude command',
+    ]) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg).toContain('Image trial harness [Software System]')
+    for (const line of [
+      'Calls the image',
+      'Forwards a request',
+      'Appends the record',
+      'Reads the real',
+      'Runs the call with',
+      'Reads the limits and',
+      'Runs submit',
+      'Reads the state',
+      'Reads and writes',
+      'Reads the product model',
+      'Reads the secrets and',
+    ]) {
+      expect(svg).toContain(`>${line}`)
+    }
+  })
+
+  it('has an entity diagram of the image trial run folder', () => {
+    for (const theme of ['light', 'dark']) {
+      const entities = readFileSync(join(architectureFolder, `entities-trial-run-${theme}.svg`), 'utf8')
+      for (const name of ['Run', 'GatewayCall', 'ModelCall', 'trial', 'run', 'line', 'Records']) {
+        expect(entities).toContain(`>${name}</text>`)
+      }
+      expect(entities.match(/>Records<\/text>/g)).toHaveLength(2)
+    }
   })
 
   it('shows the Godot export container and the command process that exports', () => {
@@ -256,6 +295,10 @@ describe('the container diagram', () => {
       'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: host-nodejs',
+      'Package: image-trial',
+      'Package: image-trial',
+      'Package: image-trial',
+      'Package: image-trial',
       'Package: pixi-page',
       'Package: pixi-page',
       'Package: pnpm',
