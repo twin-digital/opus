@@ -4,8 +4,9 @@ import { storeInputs, type CodePart, type Id, type Model, type ProductProblem } 
 import type { Input } from '@thrashplay/wishem-hub'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ComponentTypePanel, type EditOutcome, type TypeEditProps } from '../components/ComponentTypePanel.js'
+import { codeFiles, problemMarks } from '../components/problem-place.js'
 import { scriptStatus } from '../components/script-status.js'
 import {
   fieldFromDraft,
@@ -58,7 +59,17 @@ const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || e
  * The tool of the component type panel. It reads the parts of its target, sends the wishes and the stops, and keeps
  * the state of the page only: the tab, the send in flight, the refusal line, and the prompt box.
  */
-export const ComponentTypeTool = ({ port, input, stage, target, type, selection, onBack }: ComponentTypeToolProps) => {
+export const ComponentTypeTool = ({
+  port,
+  input,
+  stage,
+  target,
+  type,
+  selection,
+  problems,
+  reveal,
+  onBack,
+}: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
   const part = (usePart(port, 'agent') as AgentPart | undefined) ?? NO_PART
@@ -66,7 +77,27 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
   const stageFault = useScriptFault(stage)
   const updatePart = usePart(port, 'update') as UpdatePart | undefined
   const fault = target === 'product' ? stageFault : (updatePart?.fault ?? undefined)
-  const [tab, setTab] = useState<'wish' | 'code'>('wish')
+  const goTo =
+    reveal?.place.kind === 'code' && reveal.place.componentType === type ?
+      {
+        n: reveal.n,
+        file: reveal.place.file,
+        line: reveal.place.line,
+        severity: reveal.severity,
+        message: reveal.message,
+      }
+    : undefined
+  const [tab, setTab] = useState<'wish' | 'code'>(goTo === undefined ? 'wish' : 'code')
+  const [file, setFile] = useState(goTo?.file)
+  const [focusHeading] = useState(
+    () =>
+      !(
+        reveal !== undefined &&
+        (reveal.place.kind === 'code' || reveal.place.kind === 'type') &&
+        reveal.place.componentType === type
+      ),
+  )
+  const [seenReveal, setSeenReveal] = useState(goTo?.n)
   const [sending, setSending] = useState<string>()
   const [sendLine, setSendLine] = useState<string>()
   const [ownWish, setOwnWish] = useState<string>()
@@ -80,11 +111,36 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
   const definition = model?.definitions.find((candidate) => candidate.id === type)
   const stored = info.stored?.text
 
-  const here = (entry: WishEntry): boolean =>
+  // A new go-to of this type shows its tab and its file.
+  if (goTo !== undefined && goTo.n !== seenReveal) {
+    setSeenReveal(goTo.n)
+    setTab('code')
+    setFile(goTo.file)
+  }
+
+  const files = useMemo(() => codeFiles(code, type).map((path) => ({ path, text: code[path] })), [code, type])
+  const shownFile = files.some((candidate) => candidate.path === file) ? file : files.at(0)?.path
+  const n = goTo?.n
+  const markedLine = useMemo(
+    () =>
+      goTo?.line === undefined || goTo.file !== shownFile ?
+        undefined
+      : { line: goTo.line, severity: goTo.severity, message: goTo.message },
+    // The mark follows the go-to, not the object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [n, shownFile],
+  )
+  const codeMark =
+    target === 'product' && problems !== undefined ?
+      problemMarks(problems, { product: model, code }).types.get(type)
+    : undefined
+
+  const isHere = (entry: WishEntry): boolean =>
     entry.place.kind === 'component-type' && entry.place.target === target && entry.place.componentType === type
   // After the panel opens again, a running wish of this panel is the own wish.
   const own =
-    part.wishes.find((entry) => entry.wish === ownWish) ?? part.wishes.find((entry) => isRunning(entry) && here(entry))
+    part.wishes.find((entry) => entry.wish === ownWish) ??
+    part.wishes.find((entry) => isRunning(entry) && isHere(entry))
   const sentInPart = sending !== undefined && part.wishes.some((entry) => entry.wish === sending)
   const inFlight = sending !== undefined && !sentInPart
   const working = inFlight || (own !== undefined && isRunning(own))
@@ -106,11 +162,13 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
     }
   }
 
-  // The heading of the panel takes the focus when the panel opens.
+  // The heading of the panel takes the focus when the panel opens, but not for a go-to.
   useLayoutEffect(() => {
-    const root = wrapper.current
-    ;(root?.querySelector<HTMLElement>('h2') ?? root?.querySelector<HTMLElement>('button'))?.focus()
-  }, [])
+    if (focusHeading) {
+      const root = wrapper.current
+      ;(root?.querySelector<HTMLElement>('h2') ?? root?.querySelector<HTMLElement>('button'))?.focus()
+    }
+  }, [focusHeading])
 
   const send = async (text: string) => {
     if (busy.current) {
@@ -203,6 +261,11 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
           ...(secrets.error !== undefined && { error: secrets.error }),
         }}
         onSaveKey={secrets.save}
+        files={files}
+        file={shownFile}
+        onFile={setFile}
+        {...(markedLine !== undefined && { markedLine })}
+        {...(codeMark !== undefined && { codeMark })}
         tab={tab}
         onTab={setTab}
         box={current}

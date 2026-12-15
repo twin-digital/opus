@@ -2732,6 +2732,9 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'Component type panel, wish',
     'Component type panel, wish of the agent',
     'Component type panel, code',
+    'Code, marked line',
+    'Code, line not in the file',
+    'Code, files of a type',
     'Component type panel, no script',
     'Component type panel, error',
     'Component type panel, working',
@@ -2747,7 +2750,7 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
     const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
 
-    test(`${theme}: the twelve specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2794,6 +2797,63 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(code).toContainText("const COLORS = ['#1d4ed8'")
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(code).toBeFocused()
+    })
+
+    test(`${theme}: the marked lines show in the role of the severity, with the line below the code`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, marked line')
+      const marks = box.locator('mark')
+      await expect(marks).toHaveCount(3)
+      await expect(box.locator('[data-line-note]')).toHaveText([
+        'Line 7: The error of the script Color in the handler.',
+        'Line 7: The warning of the script Color in the handler.',
+        'Line 7: The message of the script Color in the handler.',
+      ])
+      const styles = await marks.evaluateAll((all) =>
+        all.map((e) => {
+          const { borderInlineStartWidth, borderInlineStartColor, backgroundColor } = getComputedStyle(e)
+          const region = getComputedStyle(e.closest('pre')!)
+          return { borderInlineStartWidth, borderInlineStartColor, backgroundColor, ground: region.backgroundColor }
+        }),
+      )
+      expect(styles.map((style) => style.borderInlineStartWidth)).toEqual(['2px', '2px', '2px'])
+      expect(new Set(styles.map((style) => style.borderInlineStartColor)).size).toBe(3)
+      for (const style of styles) {
+        expect(style.backgroundColor).not.toBe(style.ground)
+      }
+      await expect(box.getByRole('tab', { name: 'Code Error' })).toBeVisible()
+      const numbers = box.locator('[data-line="7"] > [aria-hidden="true"]')
+      await expect(numbers).toHaveText(['7', '7', '7'])
+      expect(await numbers.first().evaluate((e) => getComputedStyle(e).userSelect)).toBe('none')
+    })
+
+    test(`${theme}: a line after the end gives no mark`, async ({ page }) => {
+      const box = specimen(page, 'Code, line not in the file')
+      await expect(box.locator('mark')).toHaveCount(0)
+      await expect(box.locator('[data-line-note]')).toHaveText('Line 40 is not in the file now.')
+    })
+
+    test(`${theme}: the select File shows the files of a type, and Tab goes from it to the code region`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, files of a type')
+      const select = box.getByRole('combobox', { name: 'File' })
+      await expect(select).toHaveText('scripts/Color.ts')
+      await expect(box.getByRole('tab', { name: 'Code Warning' })).toBeVisible()
+      await select.click()
+      await expect(page.getByRole('option')).toHaveText([
+        'scripts/Color.ts',
+        'scripts/Color.script.json',
+        'views/ClearColor.tsx',
+        'views/ClearColor.view.json',
+      ])
+      await page.getByRole('option', { name: 'views/ClearColor.tsx' }).click()
+      const code = box.getByLabel('Code of views/ClearColor.tsx')
+      await expect(code).toContainText('export const ClearColor')
+      await select.focus()
       await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })

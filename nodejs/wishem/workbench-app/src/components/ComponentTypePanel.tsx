@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { Id, FieldType } from '@thrashplay/wishem-core'
-import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import type { Id, FieldType, ProblemSeverity } from '@thrashplay/wishem-core'
+import { Button, Badge, Callout, Field, Select, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
 import { FieldEditor, type RunSend } from './FieldEditor.js'
 import { TypeHeader } from './TypeHeader.js'
 import { PromptBox } from './PromptBox.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
+import type { MarkSeverity } from './problem-place.js'
 import type { ScriptInfo } from './script-status.js'
 import type { FieldDraft, OwnerCount } from './type-edit.js'
 
@@ -77,6 +78,31 @@ export interface ComponentTypePanelProps extends TypeEditProps {
    * Sends the key of a secret. The panel never keeps the text after the outcome.
    */
   onSaveKey: (name: string, value: string) => Promise<SaveKeyOutcome>
+  /**
+   * The code files of the type, path to text, in the order of the select `File`. The tab `Code` reads them.
+   */
+  files: readonly { path: string; text: string }[]
+  /**
+   * The path of the shown file. A path that is not in `files` shows the first file.
+   */
+  file: string | undefined
+  onFile: (path: string) => void
+  /**
+   * The line to mark in the shown file, with the text `Line <n>: <message>` below the code.
+   */
+  markedLine?: {
+    line: number
+    severity: ProblemSeverity
+    message: string
+    /**
+     * With `false`, the line does not scroll into view. The style guide uses it, so the page does not jump.
+     */
+    scroll?: boolean
+  }
+  /**
+   * The badge in the tab `Code`.
+   */
+  codeMark?: MarkSeverity
   tab: 'wish' | 'code'
   onTab: (tab: 'wish' | 'code') => void
   /**
@@ -101,10 +127,103 @@ export interface ComponentTypePanelProps extends TypeEditProps {
   onBack: () => void
 }
 
-const TABS: readonly TabItem[] = [
-  { id: 'wish', label: 'Wish' },
-  { id: 'code', label: 'Code' },
-]
+const WISH_TAB: TabItem = { id: 'wish', label: 'Wish' }
+
+const codeTab = (mark: MarkSeverity | undefined): TabItem => ({
+  id: 'code',
+  label: 'Code',
+  ...(mark !== undefined && {
+    after: <Badge variant={mark === 'error' ? 'danger' : 'warning'}>{mark === 'error' ? 'Error' : 'Warning'}</Badge>,
+  }),
+})
+
+const LINE_BORDER: Readonly<Record<ProblemSeverity, string>> = {
+  error: 'border-danger-text',
+  warning: 'border-warning-text',
+  message: 'border-info-text',
+}
+
+/**
+ * The lines of a text. A final newline ends the last line and starts none.
+ */
+const linesOf = (text: string): string[] => {
+  const lines = text.split('\n')
+  return lines.length > 1 && lines.at(-1) === '' ? lines.slice(0, -1) : lines
+}
+
+interface CodeFileProps {
+  files: readonly { path: string; text: string }[]
+  file: string | undefined
+  onFile: (path: string) => void
+  markedLine: ComponentTypePanelProps['markedLine']
+}
+
+const CodeFile = ({ files, file, onFile, markedLine }: CodeFileProps) => {
+  const shown = files.find((candidate) => candidate.path === file) ?? files[0]
+  const lines = linesOf(shown.text)
+  const marked = markedLine !== undefined && markedLine.line >= 1 && markedLine.line <= lines.length
+  const markRef = useRef<HTMLElement>(null)
+
+  // The marked line scrolls into view when the mark, or the shown file, changes.
+  useLayoutEffect(() => {
+    const mark = markRef.current
+    if (mark && markedLine?.scroll !== false && 'scrollIntoView' in mark) {
+      mark.scrollIntoView({ block: 'center' })
+    }
+  }, [markedLine, shown.path, marked])
+
+  return (
+    <div className='grid gap-2'>
+      {files.length >= 2 && (
+        <Field label='File'>
+          <Select
+            options={files.map(({ path }) => ({ value: path, label: path }))}
+            value={shown.path}
+            onChange={onFile}
+          />
+        </Field>
+      )}
+      {files.length < 2 && <p className='font-mono text-small break-words text-fg-muted'>{shown.path}</p>}
+      <pre
+        tabIndex={0}
+        aria-label={`Code of ${shown.path}`}
+        className='max-h-80 overflow-auto rounded-md border border-line bg-ground py-3 font-mono text-small text-fg'
+      >
+        <span className='block w-max min-w-full'>
+          {lines.map((text, index) => {
+            const number = index + 1
+            const isMarked = marked && markedLine.line === number
+            const Line = isMarked ? 'mark' : 'span'
+            return (
+              <Line
+                key={number}
+                data-line={number}
+                {...(isMarked && { ref: markRef })}
+                className={
+                  isMarked ?
+                    `flex border-s-2 bg-surface text-fg ${LINE_BORDER[markedLine.severity]}`
+                  : 'flex border-s-2 border-transparent'
+                }
+              >
+                <span aria-hidden='true' className='w-12 shrink-0 pe-3 text-end text-fg-muted select-none'>
+                  {number}
+                </span>
+                <span className='pe-3 whitespace-pre'>{text}</span>
+              </Line>
+            )
+          })}
+        </span>
+      </pre>
+      {markedLine !== undefined && (
+        <p data-line-note='' className='text-small break-words text-fg'>
+          {marked ?
+            `Line ${markedLine.line}: ${markedLine.message}`
+          : `Line ${markedLine.line} is not in the file now.`}
+        </p>
+      )}
+    </div>
+  )
+}
 
 const PLACEHOLDER = 'Describe what this component type does.'
 
@@ -262,6 +381,11 @@ export const ComponentTypePanel = ({
   secrets,
   storedSecrets,
   onSaveKey,
+  files,
+  file,
+  onFile,
+  markedLine,
+  codeMark,
   tab,
   onTab,
   box,
@@ -358,7 +482,7 @@ export const ComponentTypePanel = ({
       )}
       <Tabs
         label='Component type views'
-        items={TABS}
+        items={[WISH_TAB, codeTab(codeMark)]}
         selected={tab}
         onSelect={(id) => {
           onTab(id as 'wish' | 'code')
@@ -403,19 +527,9 @@ export const ComponentTypePanel = ({
               </p>
             )}
           </div>
-        : info.codePath === undefined ?
+        : files.length === 0 ?
           <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
-        : <div className='grid gap-2'>
-            <p className='font-mono text-small break-words text-fg-muted'>{info.codePath}</p>
-            <pre
-              tabIndex={0}
-              aria-label={`Code of ${info.codePath}`}
-              className='max-h-80 overflow-auto rounded-md border border-line bg-ground p-3 font-mono text-small whitespace-pre text-fg'
-            >
-              {info.code ?? ''}
-            </pre>
-          </div>
-        }
+        : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} />}
       </Tabs>
     </section>
   )

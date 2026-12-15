@@ -1,0 +1,605 @@
+
+ RUN  v4.1.11 /workspace/opus/.claude/worktrees/1640-apply/nodejs/wishem/workbench-app
+
+ ❯ src/components/ComponentTypePanel.test.tsx (64 tests | 15 failed) 496ms
+     × shows the code region of the tab Code, read-only 11ms
+       × draws the tab Code as text 5ms
+     × shows no select for one file 8ms
+     × shows the select File with the first file, above the code, for two or more files 6ms
+     × offers each file in order and reports the choice 5ms
+     × shows the file that `file` names, and the first file for a name that is not a file 16ms
+     × shows one line for each line of the text, and numbers that are not a part of the text 7ms
+     × marks the line in the role of the severity and shows the line below the code 6ms
+     × scrolls the marked line to the center 6ms
+     × moves the mark and the scroll to another line 7ms
+     × keeps the mark at the same line number for a new text 7ms
+     × gives no mark for a line after the end 6ms
+     × counts a line after the final newline as after the end 6ms
+     × shows the badge of the mark in the tab Code 7ms
+     × shows the text of no script for no file 10ms
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the files of the type in the select File, the script first
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > selects the tab Code, the file, and the line for a reveal, and the heading keeps no focus
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > selects the file of the reveal when it is not the first file
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > gives no mark for a line after the end
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the file and no mark for a reveal with no line
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > keeps the mark for a new text of the file
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > moves the mark for a second reveal of another line and file, and takes back the tab
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+stderr | src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the badge in the tab Code for the problems of the code of the type
+An update to ComponentTypeTool inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ❯ src/tools/ComponentTypeTool.test.tsx (35 tests | 10 failed) 737ms
+     × shows the files of the type in the select File, the script first 28ms
+     × shows the file that the select names 15ms
+     × selects the tab Code, the file, and the line for a reveal, and the heading keeps no focus 15ms
+     × selects the file of the reveal when it is not the first file 31ms
+     × gives no mark for a line after the end 12ms
+     × shows the file and no mark for a reveal with no line 8ms
+     × keeps the mark for a new text of the file 11ms
+     × moves the mark for a second reveal of another line and file, and takes back the tab 15ms
+     × keeps the mark in its file and shows no mark in another file 7ms
+     × shows the badge in the tab Code for the problems of the code of the type 36ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 25 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel > shows the code region of the tab Code, read-only
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "export default { 'time/advance': () => ({}) }",
+- ]
++ []
+
+ ❯ src/components/ComponentTypePanel.test.tsx:257:31
+    255|     expect(region?.tabIndex).toBe(0)
+    256|     expect(region?.getAttribute('aria-label')).toBe('Code of scripts/C…
+    257|     expect(lineTexts(region)).toEqual([color.code?.trimEnd()])
+       |                               ^
+    258|     expect(region?.classList.contains('font-mono')).toBe(true)
+    259|     expect(view.container.querySelector('[role="tabpanel"]')?.textCont…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel > plain text > draws the tab Code as text
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "<img src=x onerror=\"window.injected=1\"><script>window.injected=2</script> **bold** <a href=\"https://example.com\">link</a>",
+- ]
++ []
+
+ ❯ src/components/ComponentTypePanel.test.tsx:323:62
+    321|       draw({ ...hostile, tab: 'code', files: [{ path: html, text: html…
+    322|       noMarkup()
+    323|       expect(lineTexts(view.container.querySelector('pre'))).toEqual([…
+       |                                                              ^
+    324|     })
+    325|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows no select for one file
+AssertionError: expected 'Code of scripts/Color.ts' to be 'Code of scripts/Count.ts' // Object.is equality
+
+Expected: "Code of scripts/Count.ts"
+Received: "Code of scripts/Color.ts"
+
+ ❯ src/components/ComponentTypePanel.test.tsx:548:50
+    546|     draw({ files: [FILES[0]] })
+    547|     expect(trigger()).toBeNull()
+    548|     expect(region()?.getAttribute('aria-label')).toBe('Code of scripts…
+       |                                                  ^
+    549|   })
+    550|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows the select File with the first file, above the code, for two or more files
+AssertionError: expected undefined to be 'scripts/Count.ts' // Object.is equality
+
+- Expected:
+"scripts/Count.ts"
+
++ Received:
+undefined
+
+ ❯ src/components/ComponentTypePanel.test.tsx:553:36
+    551|   it('shows the select File with the first file, above the code, for t…
+    552|     draw()
+    553|     expect(trigger()?.textContent).toBe('scripts/Count.ts')
+       |                                    ^
+    554|     const label = Array.from(view.container.querySelectorAll('label'))…
+    555|     expect(label?.htmlFor).toBe(trigger()?.id)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > offers each file in order and reports the choice
+TypeError: Cannot read properties of null (reading 'dispatchEvent')
+ ❯ src/test/press.ts:9:15
+      7|   act(() => {
+      8|     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mous…
+      9|       element.dispatchEvent(new MouseEvent(type, { bubbles: true, canc…
+       |               ^
+     10|     }
+     11|   })
+ ❯ process.env.NODE_ENV.exports.act ../../../node_modules/.pnpm/react@19.2.8/node_modules/react/cjs/react.development.js:814:22
+ ❯ pressElement src/test/press.ts:7:3
+ ❯ src/components/ComponentTypePanel.test.tsx:562:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows the file that `file` names, and the first file for a name that is not a file
+AssertionError: expected 'Code of scripts/Color.ts' to be 'Code of views/Count.tsx' // Object.is equality
+
+Expected: "Code of views/Count.tsx"
+Received: "Code of scripts/Color.ts"
+
+ ❯ src/components/ComponentTypePanel.test.tsx:571:50
+    569|   it('shows the file that `file` names, and the first file for a name …
+    570|     draw({ file: 'views/Count.tsx' })
+    571|     expect(region()?.getAttribute('aria-label')).toBe('Code of views/C…
+       |                                                  ^
+    572|     expect(lineTexts(region())).toEqual(['export const View = () => nu…
+    573|     expect(trigger()?.textContent).toBe('views/Count.tsx')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows one line for each line of the text, and numbers that are not a part of the text
+AssertionError: expected [] to deeply equal [ 'export default {', …(4) ]
+
+- Expected
++ Received
+
+- [
+-   "export default {",
+-   "  tick() {",
+-   "    throw new Error()",
+-   "  },",
+-   "}",
+- ]
++ []
+
+ ❯ src/components/ComponentTypePanel.test.tsx:580:33
+    578|   it('shows one line for each line of the text, and numbers that are n…
+    579|     draw()
+    580|     expect(lineTexts(region())).toEqual(['export default {', '  tick()…
+       |                                 ^
+    581|     const numbers = Array.from(region()?.querySelectorAll('[data-line]…
+    582|     expect(numbers.map((number) => number.textContent)).toEqual(['1', …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > marks the line in the role of the severity and shows the line below the code
+TypeError: Cannot read properties of undefined (reading 'getAttribute')
+ ❯ src/components/ComponentTypePanel.test.tsx:601:19
+    599|       const [mark, ...rest] = marks()
+    600|       expect(rest).toHaveLength(0)
+    601|       expect(mark.getAttribute('data-line')).toBe('3')
+       |                   ^
+    602|       expect(mark.lastElementChild?.textContent).toBe('    throw new E…
+    603|       expect(mark.classList.contains('bg-surface')).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > scrolls the marked line to the center
+AssertionError: expected "vi.fn()" to be called once with arguments: [ { block: 'center' } ]
+
+Number of calls: 0
+
+ ❯ src/components/ComponentTypePanel.test.tsx:614:20
+    612|   it('scrolls the marked line to the center', () => {
+    613|     draw({ markedLine: { line: 3, severity: 'error', message: 'm' } })
+    614|     expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center' })
+       |                    ^
+    615|     expect(scroll.mock.contexts[0]).toBe(marks()[0])
+    616|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > moves the mark and the scroll to another line
+AssertionError: expected [] to deeply equal [ '2' ]
+
+- Expected
++ Received
+
+- [
+-   "2",
+- ]
++ []
+
+ ❯ src/components/ComponentTypePanel.test.tsx:621:67
+    619|     draw({ markedLine: { line: 3, severity: 'error', message: 'a' } })
+    620|     draw({ markedLine: { line: 2, severity: 'warning', message: 'b' } …
+    621|     expect(marks().map((mark) => mark.getAttribute('data-line'))).toEq…
+       |                                                                   ^
+    622|     expect(view.container.querySelector('[data-line-note]')?.textConte…
+    623|     expect(scroll).toHaveBeenCalledTimes(2)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > keeps the mark at the same line number for a new text
+AssertionError: expected [] to deeply equal [ 'c' ]
+
+- Expected
++ Received
+
+- [
+-   "c",
+- ]
++ []
+
+ ❯ src/components/ComponentTypePanel.test.tsx:630:71
+    628|     draw({ markedLine })
+    629|     draw({ markedLine, files: [{ path: 'scripts/Count.ts', text: 'a\nb…
+    630|     expect(marks().map((mark) => mark.lastElementChild?.textContent)).…
+       |                                                                       ^
+    631|     expect(scroll).toHaveBeenCalledTimes(1)
+    632|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > gives no mark for a line after the end
+AssertionError: expected undefined to be 'Line 40 is not in the file now.' // Object.is equality
+
+- Expected:
+"Line 40 is not in the file now."
+
++ Received:
+undefined
+
+ ❯ src/components/ComponentTypePanel.test.tsx:637:75
+    635|     draw({ markedLine: { line: 40, severity: 'error', message: 'm' } })
+    636|     expect(marks()).toHaveLength(0)
+    637|     expect(view.container.querySelector('[data-line-note]')?.textConte…
+       |                                                                           ^
+    638|     expect(scroll).not.toHaveBeenCalled()
+    639|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > counts a line after the final newline as after the end
+AssertionError: expected undefined to be 'Line 6 is not in the file now.' // Object.is equality
+
+- Expected:
+"Line 6 is not in the file now."
+
++ Received:
+undefined
+
+ ❯ src/components/ComponentTypePanel.test.tsx:643:75
+    641|   it('counts a line after the final newline as after the end', () => {
+    642|     draw({ markedLine: { line: 6, severity: 'error', message: 'm' } })
+    643|     expect(view.container.querySelector('[data-line-note]')?.textConte…
+       |                                                                           ^
+    644|   })
+    645|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows the badge of the mark in the tab Code
+AssertionError: expected 'Code' to be 'CodeError' // Object.is equality
+
+Expected: "CodeError"
+Received: "Code"
+
+ ❯ src/components/ComponentTypePanel.test.tsx:649:30
+    647|     draw({ codeMark: 'error' })
+    648|     const tab = view.container.querySelector('[role="tab"][aria-select…
+    649|     expect(tab?.textContent).toBe('CodeError')
+       |                              ^
+    650|     draw({ codeMark: 'warning' })
+    651|     expect(view.container.querySelector('[role="tab"][aria-selected="t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+
+ FAIL  src/components/ComponentTypePanel.test.tsx > ComponentTypePanel tab Code > shows the text of no script for no file
+AssertionError: expected '‹Back to the product panelColorCompon…' to contain 'This type has no script. Make a wish …'
+
+- Expected
++ Received
+
+- This type has no script. Make a wish in the tab Wish to make one.
++ ‹Back to the product panelColorComponent typeRenameRemove component typeFieldscolor · stringRenameRemoveAdd fieldScriptscripts/Color.tsFrom wishSecretsNoneViewsClearColor · reactUsed by1 entityWishCodescripts/Color.tsexport default { 'time/advance': () => ({}) }
++
+
+ ❯ src/components/ComponentTypePanel.test.tsx:661:40
+    659|   it('shows the text of no script for no file', () => {
+    660|     draw({ files: [] })
+    661|     expect(view.container.textContent).toContain('This type has no scr…
+       |                                        ^
+    662|     expect(region()).toBeNull()
+    663|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the files of the type in the select File, the script first
+AssertionError: expected undefined to be 'scripts/Color.ts' // Object.is equality
+
+- Expected:
+"scripts/Color.ts"
+
++ Received:
+undefined
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:363:34
+    361|     pressElement(tab)
+    362|     const trigger = view.container.querySelector<HTMLElement>('[role="…
+    363|     expect(trigger?.textContent).toBe('scripts/Color.ts')
+       |                                  ^
+    364|     pressElement(trigger as HTMLElement)
+    365|     expect(Array.from(document.querySelectorAll('[role="option"]')).ma…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the file that the select names
+TypeError: Cannot read properties of null (reading 'dispatchEvent')
+ ❯ src/test/press.ts:9:15
+      7|   act(() => {
+      8|     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mous…
+      9|       element.dispatchEvent(new MouseEvent(type, { bubbles: true, canc…
+       |               ^
+     10|     }
+     11|   })
+ ❯ process.env.NODE_ENV.exports.act ../../../node_modules/.pnpm/react@19.2.8/node_modules/react/cjs/react.development.js:814:22
+ ❯ pressElement src/test/press.ts:7:3
+ ❯ src/tools/ComponentTypeTool.test.tsx:374:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > selects the tab Code, the file, and the line for a reveal, and the heading keeps no focus
+AssertionError: expected [ [ 'Wish', 'true' ], …(1) ] to deeply equal [ [ 'Wish', 'false' ], …(1) ]
+
+- Expected
++ Received
+
+  [
+    [
+      "Wish",
+-     "false",
++     "true",
+    ],
+    [
+      "Code",
+-     "true",
++     "false",
+    ],
+  ]
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:382:20
+    380|   it('selects the tab Code, the file, and the line for a reveal, and t…
+    381|     draw({ reveal: revealOf() })
+    382|     expect(tabs()).toEqual([
+       |                    ^
+    383|       ['Wish', 'false'],
+    384|       ['Code', 'true'],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > selects the file of the reveal when it is not the first file
+AssertionError: expected undefined to be 'Code of scripts/Color.script.json' // Object.is equality
+
+- Expected:
+"Code of scripts/Color.script.json"
+
++ Received:
+undefined
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:395:50
+    393|   it('selects the file of the reveal when it is not the first file', (…
+    394|     draw({ reveal: revealOf({ place: { ...PLACE, file: 'scripts/Color.…
+    395|     expect(region()?.getAttribute('aria-label')).toBe('Code of scripts…
+       |                                                  ^
+    396|     expect(marks().map((mark) => mark.getAttribute('data-line'))).toEq…
+    397|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > gives no mark for a line after the end
+AssertionError: expected undefined to be 'Line 40 is not in the file now.' // Object.is equality
+
+- Expected:
+"Line 40 is not in the file now."
+
++ Received:
+undefined
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:402:20
+    400|     draw({ reveal: revealOf({ place: { ...PLACE, line: 40 } }) })
+    401|     expect(marks()).toHaveLength(0)
+    402|     expect(note()).toBe('Line 40 is not in the file now.')
+       |                    ^
+    403|   })
+    404|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the file and no mark for a reveal with no line
+AssertionError: expected undefined to be 'Code of scripts/Color.ts' // Object.is equality
+
+- Expected:
+"Code of scripts/Color.ts"
+
++ Received:
+undefined
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:408:50
+    406|     const { line: _line, ...place } = PLACE
+    407|     draw({ reveal: revealOf({ place }) })
+    408|     expect(region()?.getAttribute('aria-label')).toBe('Code of scripts…
+       |                                                  ^
+    409|     expect(marks()).toHaveLength(0)
+    410|     expect(note()).toBeUndefined()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > keeps the mark for a new text of the file
+AssertionError: expected [] to deeply equal [ 'c' ]
+
+- Expected
++ Received
+
+- [
+-   "c",
+- ]
++ []
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:416:71
+    414|     draw({ reveal: revealOf() })
+    415|     set(parts(codePart(TEXT, 'a\nb\nc\nd')))
+    416|     expect(marks().map((mark) => mark.lastElementChild?.textContent)).…
+       |                                                                       ^
+    417|     expect(note()).toBe('Line 3: Color failed in tick: boom')
+    418|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > moves the mark for a second reveal of another line and file, and takes back the tab
+AssertionError: expected [ 'Code', 'false' ] to deeply equal [ 'Code', 'true' ]
+
+- Expected
++ Received
+
+  [
+    "Code",
+-   "true",
++   "false",
+  ]
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:425:23
+    423|     expect(tabs()[0]).toEqual(['Wish', 'true'])
+    424|     draw({ reveal: revealOf({ n: 2, place: { ...PLACE, file: 'scripts/…
+    425|     expect(tabs()[1]).toEqual(['Code', 'true'])
+       |                       ^
+    426|     expect(region()?.getAttribute('aria-label')).toBe('Code of scripts…
+    427|     expect(marks().map((mark) => mark.getAttribute('data-line'))).toEq…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > keeps the mark in its file and shows no mark in another file
+TypeError: Cannot read properties of null (reading 'dispatchEvent')
+ ❯ src/test/press.ts:9:15
+      7|   act(() => {
+      8|     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mous…
+      9|       element.dispatchEvent(new MouseEvent(type, { bubbles: true, canc…
+       |               ^
+     10|     }
+     11|   })
+ ❯ process.env.NODE_ENV.exports.act ../../../node_modules/.pnpm/react@19.2.8/node_modules/react/cjs/react.development.js:814:22
+ ❯ pressElement src/test/press.ts:7:3
+ ❯ src/tools/ComponentTypeTool.test.tsx:440:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+
+ FAIL  src/tools/ComponentTypeTool.test.tsx > ComponentTypeTool tab Code > shows the badge in the tab Code for the problems of the code of the type
+AssertionError: expected 'Code' to be 'CodeError' // Object.is equality
+
+Expected: "CodeError"
+Received: "Code"
+
+ ❯ src/tools/ComponentTypeTool.test.tsx:460:26
+    458|     })
+    459|     draw({ problems: [problem('warning', 'Color.ts'), problem('error',…
+    460|     expect(tabs()[1][0]).toBe('CodeError')
+       |                          ^
+    461|     draw({ problems: [problem('warning', 'Color.ts')] })
+    462|     expect(tabs()[1][0]).toBe('CodeWarning')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/25]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  25 failed | 74 passed (99)
+   Start at  17:00:44
+   Duration  2.98s (transform 883ms, setup 37ms, import 1.86s, tests 1.23s, environment 1.62s)
+

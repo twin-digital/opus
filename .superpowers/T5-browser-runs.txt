@@ -1,0 +1,9 @@
+T5 browser test "the marked lines show in the role of the severity ...", "a line after the end gives no mark", "the select File shows the files of a type ..." (style-guide project, light and dark)
+Break: removed `border-s-2` from the class of the marked line in ComponentTypePanel.tsx (CodeFile).
+Failing line: style-guide.spec.ts `expect(styles.map(borderInlineStartWidth)).toEqual(['2px','2px','2px'])` Received 0px; 2 failed (light, dark), 4 passed (T5-break.txt).
+Restored by sed; the file has the class again.
+underload1 rc=0   6 passed (10.1s) 
+underload2 rc=0   6 passed (10.1s) 
+plain1 rc=0   6 passed (10.8s) 
+plain2 rc=0   6 passed (10.8s) 
+plain3 rc=0   6 passed (10.5s) 

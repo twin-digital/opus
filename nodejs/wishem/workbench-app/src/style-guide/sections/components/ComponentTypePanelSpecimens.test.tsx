@@ -49,4 +49,24 @@ describe('the field specimens of the component type panel', () => {
     expect(off).toHaveLength(5)
     expect(off.every((b) => b.disabled)).toBe(true)
   })
+
+  it('shows the marked line of each severity, the line after the end, and the files of a type', () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    const marked = region('Code, marked line')
+    const lines = Array.from(marked.querySelectorAll('mark'))
+    expect(lines.map((mark) => mark.getAttribute('data-line'))).toEqual(['7', '7', '7'])
+    expect(lines.map((mark) => /border-(danger|warning|info)-text/.exec(mark.className)?.[1])).toEqual([
+      'danger',
+      'warning',
+      'info',
+    ])
+    expect(Array.from(marked.querySelectorAll('[data-line-note]')).map((note) => note.textContent)).toEqual([
+      'Line 7: The error of the script Color in the handler.',
+      'Line 7: The warning of the script Color in the handler.',
+      'Line 7: The message of the script Color in the handler.',
+    ])
+    expect(region('Code, line not in the file').querySelector('mark')).toBeNull()
+    expect(text('Code, line not in the file')).toContain('Line 40 is not in the file now.')
+    expect(region('Code, files of a type').querySelector('[role="combobox"]')?.textContent).toBe('scripts/Color.ts')
+  })
 })
