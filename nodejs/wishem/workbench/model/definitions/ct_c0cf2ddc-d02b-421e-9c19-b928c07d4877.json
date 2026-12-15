@@ -1,0 +1,61 @@
+{
+  "id": "ct_c0cf2ddc-d02b-421e-9c19-b928c07d4877",
+  "label": "Alpha check",
+  "fields": [
+    {
+      "id": "fld_4bdc744a-1666-4324-9ea8-e7b1500f2add",
+      "label": "name",
+      "type": "string"
+    },
+    {
+      "id": "fld_85ee2e22-e78e-4ece-9ed3-b6f45fd9d9b5",
+      "label": "input",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_6f93a9fc-7b45-463e-b219-cc8bab415629",
+      "label": "output",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_5a6e6923-5d98-4160-ab5d-a5cc02367172",
+      "label": "runs",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_76e81c70-8d7f-419d-afec-8eb2fa5ccf87",
+      "label": "run",
+      "type": "number"
+    },
+    {
+      "id": "fld_3c88415c-6737-49ff-aa17-b03fd5011f7a",
+      "label": "made",
+      "type": "string"
+    },
+    {
+      "id": "fld_b34bba19-ee1e-4a32-a955-e5a5da548035",
+      "label": "taken",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_9b8b5077-172f-4ecc-9886-2ffe049bb42e",
+      "label": "problem",
+      "type": "string"
+    },
+    {
+      "id": "fld_2528bbc0-9bf6-484a-bc48-d11d841ee596",
+      "label": "spent",
+      "type": "number"
+    },
+    {
+      "id": "fld_3e111abc-b9cb-4bb2-ae8c-db4dfc3d46fa",
+      "label": "opaque",
+      "type": "boolean"
+    },
+    {
+      "id": "fld_a6112c25-e307-482f-bd82-51ac545c9095",
+      "label": "result",
+      "type": "string"
+    }
+  ]
+}

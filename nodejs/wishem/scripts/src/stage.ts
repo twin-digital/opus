@@ -284,6 +284,7 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
         return { image, notes: { ...notes, run: request.run, number } }
       }
       const made: string[] = []
+      const given = new Map<string, PictureNotes>()
       for (const picture of outcome.pictures) {
         const image =
           typeof picture.image === 'string' ?
@@ -291,6 +292,8 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
           : await context.bytes.put(picture.image, picture.mediaType ?? 'image/png')
         if (!runs.has(image)) {
           runs.set(image, newItem(image, picture.notes ?? {}))
+        } else if (!given.has(image)) {
+          given.set(image, picture.notes ?? {})
         }
         made.push(image)
       }
@@ -304,7 +307,9 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
       for (const image of passed) {
         const item = runs.get(image) as ImageItem
         const { dropped: _reason, ...notes } = item.notes
-        runs.set(image, { ...item, notes })
+        const wasDropped = 'dropped' in item.notes
+        // A held item that a run dropped gets the notes of make.
+        runs.set(image, { ...item, notes: wasDropped ? { ...notes, ...given.get(image) } : notes })
       }
       const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
       const kept = new Set(old.map((item) => item.image))
