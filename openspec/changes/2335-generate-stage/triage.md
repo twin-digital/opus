@@ -18,3 +18,7 @@ T3-M4 | M | refine runs to count, sketch prices 1 picture | deferred | follow-up
 T3-M5 | M | docs name only File and Pipeline | deferred | follow-up logged
 T3-I2 | I | 9 tests of 3 packages fail for new type | fixed | commit bd74ac379, re-reviewed
 T3-I3 | I | guide test expects price 0, fake gives 0.08 | fixed | commit bd74ac379, re-reviewed
+T4-I1 | I | setReferences cannot keep an item with a gone target | escalated | design Interfaces against D5, the lead rules
+T4-M1 | M | Asset view does not show the file of the asset | deferred | follow-up logged
+T4-M2 | M | approval card price lacks two decimals | deferred | follow-up logged
+T4-M3 | M | no test of the component filter of projectCost | deferred | follow-up logged

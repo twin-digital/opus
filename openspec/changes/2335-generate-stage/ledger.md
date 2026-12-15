@@ -26,3 +26,7 @@ Task 2: NOT complete. STOP at T2-I3: the correction changes a delta spec; the le
 Task 2: complete (commits bd3ff9c12..cd01c5aa3).
 Task 3: started (base d020be909)
 Task 3: complete (commits d020be909..bd74ac379, re-reviewed). T3-M4: the spec (refine runs to count) holds over the sketch; for Task 5 the lead can rule.
+Task 4: started (base aa99aa45b)
+Task 4: implemented 2b5efc5ea..7b4859cce, review .superpowers/T4-review.txt. Boxes 4.1 to 4.7 are ticked.
+Task 4: NOT complete. STOP at T4-I1 (ReferenceArg of the design Interfaces cannot express an item that D5 keeps; the lead rules before Task 5).
+- Next: rule on T4-I1, one fixer, re-review, then Tasks 5 to 7. For Task 5: if stages/generate-price.ts re-exports views/generate-price.ts, loadGeneratePrice must load the views file (an installed workbench fails otherwise). R2-G5 goes into the Task 6 brief. Task 6: record where `usage` is in a completed job (the code reads it at the top, not in `last_response`).
