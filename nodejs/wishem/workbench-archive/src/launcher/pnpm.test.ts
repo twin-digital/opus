@@ -535,7 +535,7 @@ describe('installPackages with the test pnpm', () => {
         'the limit',
         installPackages({
           root,
-          limitMs: 1000,
+          limitMs: 2000,
           log: (line) => {
             lines.push(line)
           },
@@ -544,10 +544,10 @@ describe('installPackages with the test pnpm', () => {
       )
       const pid = await within('the hold point', held, 5000)
       expect(result).toEqual({ ok: false, reason: 'limit', lines: ['test pnpm holds'] })
-      expect(Date.now() - started).toBeGreaterThanOrEqual(900)
+      expect(Date.now() - started).toBeGreaterThanOrEqual(1900)
       expect(lines).toEqual([
         `wishem: install the packages with pnpm ${PNPM_VERSION}`,
-        `wishem: warning: the install of the packages did not end in 1 seconds. ${WORKBENCH_STARTS}`,
+        `wishem: warning: the install of the packages did not end in 2 seconds. ${WORKBENCH_STARTS}`,
       ])
       await untilGone(pid)
     },
