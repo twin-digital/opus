@@ -256,9 +256,10 @@ const hostOf = (context: ToolContext): PipelineHost => ({
   },
   copyBytes: (hash) => copyBytes(context, hash),
   ensure: async (hash) => {
-    const entry = await context.bytes.workbench?.ensure?.(hash)
-    if (entry === undefined) {
-      throw new Error(`The workbench byte storage has no bytes for ${hash}.`)
+    const { workbench, product } = context.bytes
+    const entries = await Promise.all([workbench?.ensure?.(hash), product?.ensure?.(hash)])
+    if (entries.every((entry) => entry === undefined)) {
+      throw new Error(`No byte storage has bytes for ${hash}.`)
     }
   },
   copyToProduct: async (hash) => {
