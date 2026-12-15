@@ -21,8 +21,8 @@ Files: `fake-image-service`: `src/index.ts`, the files of the service and of the
 
 Interfaces: produces the endpoints and the modes `plain`, `job`, `fail-at`, and `hold` for Tasks 3 and 6.
 
-- [ ] 2.1 Write the tests of each scenario of the two requirements, with a real HTTP server on a port of the system. Show the failing run. Then write the endpoints and the modes. Verify that each test passes.
-- [ ] 2.2 Change the README. Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-fake-image-service`, each in a slot.
+- [x] 2.1 Write the tests of each scenario of the two requirements, with a real HTTP server on a port of the system. Show the failing run. Then write the endpoints and the modes. Verify that each test passes.
+- [x] 2.2 Change the README. Add the changeset. Run Prettier. Run typecheck, lint, and test with the filter `@thrashplay/wishem-fake-image-service`, each in a slot.
 
 ## Task 3: The stage type Generate
 

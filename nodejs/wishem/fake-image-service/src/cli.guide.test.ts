@@ -249,4 +249,76 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
       })
     }
   })
+
+  const valid = { description: 'a green slime', image_size: { width: 64, height: 64 } }
+  const plainImage = { type: 'base64', base64: Buffer.from(FAKE_PNG).toString('base64'), format: 'png' }
+
+  const stop = async (process_: Run) => {
+    process_.child.kill('SIGTERM')
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 0, signal: null })
+  }
+
+  const readJob = (url: string, id: string) =>
+    within(
+      fetch(`${url}/v2/background-jobs/${id}`, {
+        headers: { authorization: `Bearer ${KEY}` },
+        signal: AbortSignal.timeout(REQUEST_MS),
+      }),
+      REQUEST_MS,
+      'the job read',
+    )
+
+  it('gives a job with a plain picture with --job and --plain', async () => {
+    const process_ = run(['--job', '1', '--plain'], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const response = await request(url, valid, `Bearer ${KEY}`)
+    expect(response.status).toBe(202)
+    const { background_job_id: id } = (await response.json()) as { background_job_id: string }
+    expect(await (await readJob(url, id)).json()).toEqual({ status: 'processing' })
+    expect(await (await readJob(url, id)).json()).toMatchObject({ status: 'completed', image: plainImage })
+    await stop(process_)
+  })
+
+  it('gives 500 to the request of --fail-at', async () => {
+    const process_ = run(['--fail-at', '2'], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const statuses: number[] = []
+    for (let index = 0; index < 3; index++) {
+      statuses.push((await request(url, valid, `Bearer ${KEY}`)).status)
+    }
+    expect(statuses).toEqual([200, 500, 200])
+    await stop(process_)
+  })
+
+  it('gives no answer with --hold, and stops with 0 while a request waits', async () => {
+    const logFile = path.join(root, 'hold.log')
+    const process_ = run(['--hold', '--log', logFile], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    // An answer takes some milliseconds, so none in 1 s shows that the request waits.
+    await expect(
+      fetch(`${url}/v2/create-image-pixen`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+        body: JSON.stringify(valid),
+        signal: AbortSignal.timeout(1000),
+      }),
+    ).rejects.toThrow('timeout')
+    await stop(process_)
+    const lines = (await readFile(logFile, 'utf8')).split('\n').filter(Boolean)
+    expect(lines.map((line) => (JSON.parse(line) as { status: unknown }).status)).toEqual(['aborted'])
+  })
+
+  it.each([
+    ['--job', 'abc'],
+    ['--job', '-1'],
+    ['--job', '1.5'],
+    ['--job', ''],
+    ['--fail-at', '0'],
+    ['--fail-at', 'abc'],
+  ])('exits with 2 for %s %j', async (option, value) => {
+    const process_ = run([`${option}=${value}`], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 2, signal: null })
+    expect(process_.stderr()).toBe(`fake-image-service: the value of ${option} is not correct: ${value}.\n`)
+    expect(process_.stdout()).toBe('')
+  })
 })
