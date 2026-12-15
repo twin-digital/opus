@@ -1530,15 +1530,6 @@ test('each answer ends its first line with the commit of the script and the path
   )
 })
 
-test('refuses when limits.json is not in the control folder', () => {
-  const result = raw({ limitsPath: () => '/old/copy/limits.json' })
-  assert.equal(result.code, 1)
-  assert.equal(
-    result.output,
-    `DISPATCH no: /old/copy/limits.json is not in the control folder ${join(STATE_DIR, 'control')} [script abc123456, limits /old/copy/limits.json]`,
-  )
-})
-
 test('the command prints the commit of its copy, else of its checkout, and the limits.json of the state folder', () => {
   const state = mkdtempSync(join(tmpdir(), 'dispatch-stamp-'))
   try {

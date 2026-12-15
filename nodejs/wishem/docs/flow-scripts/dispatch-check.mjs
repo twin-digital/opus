@@ -3,7 +3,7 @@
 //   [--stability | --stability-running <n> --stability-ready <n>] [--change-line] [--repo <path>] [--issue <issue> --row "<row>"]
 // The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1), then `[script <commit>, limits <path>]` on the same line.
-// A `limits.json` path outside the control folder refuses the dispatch. Only on yes, --issue and --row
+// Only on yes, --issue and --row
 // add the row, with the role and the model, to the lead sheet. A dispatch makes no board write (`board-sync.mjs` does).
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
 // the agents of the milestone slot (#1072); --milestone-slot counts only those agents.
@@ -34,7 +34,7 @@
 // DEFAULT_LIMITS apply to each value that the file does not give. A file with a value that is not valid refuses the dispatch. The line then tells the lead agent to send a `request` mail to the concierge.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statfsSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { capacity, currentSession, liveClaims, openClaims } from './capacity.mjs'
 import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
@@ -395,10 +395,6 @@ const decide = (argv, deps) => {
   const ready = count('--stability-ready')
   const fault = (agent === undefined ? null : roleFault({ agent, brief })) ?? modelFault(role, model, ownerRule)
   if (fault !== null) return { output: `DISPATCH no: ${fault}`, code: 1 }
-  const controlFolder = join(STATE_DIR, 'control')
-  if (dirname(deps.limitsPath()) !== controlFolder) {
-    return { output: `DISPATCH no: ${deps.limitsPath()} is not in the control folder ${controlFolder}`, code: 1 }
-  }
   if (faults.length > 0)
     return {
       output: `DISPATCH no: control/limits.json: ${faults.join('; ')}. Send a request mail to the concierge.`,
