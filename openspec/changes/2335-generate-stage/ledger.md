@@ -30,3 +30,8 @@ Task 4: started (base aa99aa45b)
 Task 4: implemented 2b5efc5ea..7b4859cce, review .superpowers/T4-review.txt. Boxes 4.1 to 4.7 are ticked.
 Task 4: NOT complete. STOP at T4-I1 (ReferenceArg of the design Interfaces cannot express an item that D5 keeps; the lead rules before Task 5).
 - Next: rule on T4-I1, one fixer, re-review, then Tasks 5 to 7. For Task 5: if stages/generate-price.ts re-exports views/generate-price.ts, loadGeneratePrice must load the views file (an installed workbench fails otherwise). R2-G5 goes into the Task 6 brief. Task 6: record where `usage` is in a completed job (the code reads it at the top, not in `last_response`).
+
+## Sublead 2335d
+- Ruling: T4-I1 — `{ name, keep }` is a third kind of ReferenceArg (reports/2335/2335-3-rulings.txt) — cost if wrong: revert e89af3da9.
+Task 4: complete (commits aa99aa45b..e89af3da9, T4-I1 re-reviewed).
+Task 5: started (base HEAD after this commit)
