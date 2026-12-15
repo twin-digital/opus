@@ -419,6 +419,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect(await heading.evaluate((e) => (e as HTMLElement).innerText)).toBe('wishem.')
     })
 
+    test(`${id}: the product panel specimens of the marks show the badges of the items and the outline of the field`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const items = specimen(page, id, 'Entity list, problem marks').locator('nav li button')
+      await expect(items).toHaveCount(3)
+      await expect(items.nth(0)).toContainText('Error')
+      await expect(items.nth(1)).toContainText('Warning')
+      await expect(items.nth(2)).toContainText(/Error.*Script error|ErrorScript error/)
+      const field = specimen(page, id, 'Inspector, marked field').locator('[data-problem-mark]')
+      await expect(field).toHaveCount(1)
+      await expect(field).toHaveAttribute('data-field', /:/)
+      expect(await field.evaluate((e) => getComputedStyle(e).outlineWidth)).toBe('2px')
+    })
+
     test(`${id}: the specimens of the flags show the badge, the groups, and the states of the check box`, async ({
       page,
     }) => {

@@ -38,6 +38,8 @@ import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { NewTypeForm, type NewType } from './NewTypeForm.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
+import type { MarkSeverity } from './problem-place.js'
+import type { Reveal } from './reveal.js'
 import { RemoveCheck } from './RemoveCheck.js'
 import { componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
 import { FAILED } from './use-structure-action.js'
@@ -187,6 +189,14 @@ export interface ProductPanelProps {
    * Called after the outcome `saved` of `add-entity`, with the new ID.
    */
   onCreated?: (entity: Id) => void
+  /**
+   * The target of the last go-to. The inspector marks its component or field, and the asset list marks its asset.
+   */
+  reveal?: Reveal
+  /**
+   * The highest severity of the problems of each entity: the badge of its item.
+   */
+  marks?: ReadonlyMap<Id, MarkSeverity>
 }
 
 /**
@@ -231,6 +241,8 @@ export const ProductPanel = ({
   holders = scope,
   makeId = newId,
   onCreated,
+  reveal,
+  marks,
 }: ProductPanelProps) => {
   const runMode = source === 'product' ? run : undefined
   const root = useRef<HTMLDivElement>(null)
@@ -250,6 +262,7 @@ export const ProductPanel = ({
     shortId: shortId(entity.id),
     terms: entityTerms(entity, model.definitions),
     enabled: entity.enabled,
+    problem: marks?.get(entity.id),
     scriptError: fault?.entity === entity.id,
     scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
   }))
@@ -514,6 +527,11 @@ export const ProductPanel = ({
             controls={<ImportControls {...imports} />}
             cost={cost}
             selected={asset?.id}
+            revealed={
+              reveal?.place.kind === 'asset' ?
+                { asset: reveal.place.asset, n: reveal.n, severity: reveal.severity }
+              : undefined
+            }
             onSelect={onSelectAsset}
             onOpen={editImage}
           />
@@ -522,6 +540,20 @@ export const ProductPanel = ({
       <EntityInspector
         key={owner && `${entity ? 'entity' : 'asset'}:${owner.id}`}
         entity={inspected}
+        mark={
+          (
+            reveal?.place.kind === 'entity' &&
+            reveal.place.entity === entity?.id &&
+            reveal.place.component !== undefined
+          ) ?
+            {
+              component: reveal.place.component,
+              ...(reveal.place.field !== undefined && { field: reveal.place.field }),
+              severity: reveal.severity,
+              n: reveal.n,
+            }
+          : undefined
+        }
         asset={
           asset && {
             hash,

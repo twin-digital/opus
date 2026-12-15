@@ -1,12 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
-import type { Id } from '@thrashplay/wishem-core'
+import type { Id, ProblemSeverity } from '@thrashplay/wishem-core'
 import type { AssetItem } from './assets.js'
 import { CostLine } from './CostLine.js'
 import { ListFilter } from './ListFilter.js'
 import { matchesFilter } from './list-filter.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
+import { markClass, scrollToMark } from './reveal-mark.js'
 
 export interface AssetListProps {
   items: readonly AssetItem[]
@@ -39,6 +40,10 @@ export interface AssetListProps {
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
+  /**
+   * A go-to of the page. At each new `n`, the list shows all assets, scrolls to the asset, and marks it.
+   */
+  revealed?: { asset: Id; n: number; severity: ProblemSeverity }
 }
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
@@ -60,6 +65,7 @@ export const AssetList = ({
   onSelect,
   onOpen,
   initialFilter = '',
+  revealed,
 }: AssetListProps) => {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -68,6 +74,12 @@ export const AssetList = ({
   const [active, setActive] = useState<Id | undefined>(undefined)
   const optionFocus = useRef<Id | undefined>(undefined)
   const [filter, setFilter] = useState(initialFilter)
+  const [seen, setSeen] = useState<number>()
+  if (revealed !== undefined && revealed.n !== seen) {
+    setSeen(revealed.n)
+    setShowAll(true)
+    setFilter('')
+  }
   const filtering = filter.trim() !== ''
   const matched = filtering ? items.filter((item) => matchesFilter(filter, item.terms ?? [item.label, item.id])) : items
   const windowed = shownItems(matched, showAll)
@@ -78,6 +90,12 @@ export const AssetList = ({
     isShown(selected) ? selected
     : isShown(active) ? active
     : shown[0]?.id
+
+  useLayoutEffect(() => {
+    if (revealed !== undefined) {
+      scrollToMark(root.current?.querySelector(`[data-asset="${revealed.asset}"]`))
+    }
+  }, [revealed?.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && items.length <= LIST_LIMIT) {
@@ -200,8 +218,10 @@ export const AssetList = ({
                   role='option'
                   aria-selected={item.id === selected}
                   data-asset-option={item.id}
+                  data-asset={item.id}
+                  {...(revealed?.asset === item.id && { 'data-problem-mark': '' })}
                   tabIndex={item.id === stop ? 0 : -1}
-                  className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}`}
+                  className={`flex min-w-0 cursor-pointer gap-3 border-s-2 px-4 py-2 hover:bg-ground st-focus-visible:outline-2 st-focus-visible:-outline-offset-2 st-focus-visible:outline-accent ${item.id === selected ? 'border-accent' : 'border-transparent'}${revealed?.asset === item.id ? ` ${markClass(revealed.severity)}` : ''}`}
                   onFocus={() => {
                     optionFocus.current = item.id
                     setActive(item.id)
