@@ -1,5 +1,8 @@
-// Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release]
+// Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release] [--comment <file>]
 // --release: permits the merge of a release pull request (the branch `changeset-release/main`), see merge-when-green.mjs.
+// --comment <file>: after a merge that succeeds, it posts the text of the file as a comment on each issue of --issue.
+// It reads the file before the merge. A file that is not readable or is empty gives `NOT merged` (exit 1).
+// A comment that is not posted adds `; comment FAILED on #<issue>: <error>` to the line (exit 1); the other steps run.
 // Run it in the background, one time for each pull request that is ready. It does `merge-when-green.mjs <pr>`,
 // then `after-merge.mjs` with the same arguments (run of `main`, sheet row, worktree, break-test issues).
 // Then it waits until the run of `main` ends.
@@ -26,7 +29,7 @@
 // Copy check: after the argument check it compares its own folder with origin/main (copy-check.mjs). For an old copy it
 // refreshes flow-main and runs `land.mjs` of the new copy with the same arguments (self-refresh.mjs).
 // When the refresh fails or the check cannot decide, it prints `LAND <pr> NOT run: <reason>` (exit 1) and does nothing else.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { afterMerge } from './after-merge.mjs'
@@ -42,7 +45,7 @@ import { watchRun } from './watch-run.mjs'
 import { appendEvent } from './work-events.mjs'
 
 const USAGE =
-  'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release]'
+  'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>] [--release] [--comment <file>]'
 const FAILED_STEP =
   /^(row not dropped|worktree kept|worktree removed; branch|after-merge failed|after-merge:|break-test step failed|no run of main)/
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
@@ -107,6 +110,13 @@ const defaults = () => ({
     } catch (error) {
       return { ok: false, out: oneLine(`${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message)) }
     }
+  },
+  comment: (issue, body) => {
+    execGh(['api', '--method', 'POST', `repos/twin-digital/opus/issues/${issue}/comments`, '-f', `body=${body}`], {
+      env: { ...process.env, GH_ORG: 'twin-digital' },
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
   },
   closeRuling: (issue) => rulingsFiles(issue, 'close').length > 0,
   rulingPath: (issue) => join(reportFolder(issue), `${issue}-close-rulings.txt`),
@@ -214,15 +224,35 @@ const markReady = (pr, deps, log) => {
   return ready.ok ? undefined : `gh pr ready failed: ${ready.out}`
 }
 
+// Returns the part of the output line for the comments that are not posted.
+const postComments = (issues, body, deps, log) => {
+  let unposted = ''
+  for (const issue of issues) {
+    try {
+      deps.comment(issue, body)
+      log.push(`comment posted on #${issue}`)
+    } catch (error) {
+      const why = `; comment FAILED on #${issue}: ${oneLine(String(error?.stderr || error?.message || error))}`
+      log.push(why.slice(2))
+      unposted += why
+    }
+  }
+  return unposted
+}
+
 const landSteps = async (allArgs, deps) => {
   const release = allArgs.includes('--release')
   const argv = allArgs.filter((arg) => arg !== '--release')
+  const option = argv.indexOf('--comment')
+  const [, commentPath] = option === -1 ? [] : argv.splice(option, 2)
+  if (option !== -1 && (commentPath === undefined || commentPath.startsWith('--'))) return { output: USAGE, code: 2 }
   const [pr, ...rest] = argv
   const noIssue = rest.length === 1 && rest[0] === '--no-issue'
   if (!/^\d+$/.test(pr ?? '') || (!noIssue && !/^\d+$/.test(rest[rest.indexOf('--issue') + 1] ?? ''))) {
     return { output: USAGE, code: 2 }
   }
   if (!noIssue && rest.indexOf('--issue') === -1) return { output: USAGE, code: 2 }
+  if (noIssue && commentPath !== undefined) return { output: USAGE, code: 2 }
   const copy = deps.copyCheck()
   if (copy.state !== 'current') {
     const { result, failed } = copy.state === 'old' ? await deps.selfRefresh(allArgs) : {}
@@ -243,6 +273,20 @@ const landSteps = async (allArgs, deps) => {
   if (refused !== undefined) {
     log.push(refused)
     return finish(`NOT merged: ${refused}`, 1)
+  }
+  let body
+  if (commentPath !== undefined) {
+    let why
+    try {
+      body = readFileSync(commentPath, 'utf8')
+      if (body.trim() === '') why = 'is empty'
+    } catch (error) {
+      why = `is not readable (${oneLine(String(error.message))})`
+    }
+    if (why !== undefined) {
+      log.push(`comment file ${commentPath} ${why}`)
+      return finish(`NOT merged: comment file ${commentPath} ${why}`, 1)
+    }
   }
   const review = reviewGate(pr, deps)
   if (review.refused !== undefined) {
@@ -265,6 +309,7 @@ const landSteps = async (allArgs, deps) => {
   const rerun = reruns.length === 0 ? '' : `; rerun ${reruns.length}: ${names}`
   if (!merged) return finish(`NOT merged${rerun}: ${log.slice(-3, -1).map(oneLine).join(' | ')}`, 1)
   emit(deps, argv, 'merged')
+  const unposted = body === undefined ? '' : postComments(issues, body, deps, log)
   if (noIssue) return finish(`merged${rerun}; no issue: after-merge not run`, 0)
   let after
   try {
@@ -277,10 +322,11 @@ const landSteps = async (allArgs, deps) => {
   const run = lines.find((line) => /^run \d+$/.test(line))?.slice(4)
   const main = run === undefined ? { text: '', ok: true } : await watchMain(run, deps, log)
   const tail = main.text
-  if (after.code === 0) return finish(`merged${rerun}; after-merge ok${tail}`, main.ok ? 0 : 1)
+  if (after.code === 0)
+    return finish(`merged${rerun}${unposted}; after-merge ok${tail}`, main.ok && unposted === '' ? 0 : 1)
   const failed = lines.filter((line) => FAILED_STEP.test(line)).map((line) => line.replace(/^after-merge: /, ''))
   const why = failed.length > 0 ? failed.join(' | ') : `exit code ${after.code}`
-  return finish(`merged${rerun}; after-merge FAILED: ${why}${tail}`, 1)
+  return finish(`merged${rerun}${unposted}; after-merge FAILED: ${why}${tail}`, 1)
 }
 
 if (isMain(import.meta.url)) {
