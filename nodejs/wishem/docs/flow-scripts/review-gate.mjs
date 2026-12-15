@@ -1,5 +1,6 @@
 // Usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]
 //        node review-gate.mjs <change> --fast [--guide <result file>]
+// <change> is the folder name of the OpenSpec change, or <issue>-fix for a fix with no OpenSpec change.
 // The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
 // It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
 // tasks: each box of tasks.md is checked.
@@ -17,7 +18,7 @@
 // --fast: the checks that need no receipt (tasks, changesets, guide, git status), to run before the test parts. The last
 // line is `FAST pass` (exit 0) or `FAST fail: <n> checks` (exit 1). It writes no gate record.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
@@ -48,6 +49,12 @@ const defaults = () => ({
   now: () => new Date().toISOString(),
   worktree: () => process.cwd(),
   record: writeRecord,
+  changes: () =>
+    existsSync('openspec/changes') ?
+      readdirSync('openspec/changes', { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    : [],
   read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
   size: fileSize,
   head: () => git('rev-parse', 'HEAD').trim(),
@@ -186,7 +193,18 @@ export const gate = (argv, overrides = {}) => {
     } else if (skip !== undefined) out.push(`SKIP ${name}: ${skip}`)
     else out.push(note === undefined ? `PASS ${name}` : `PASS ${name}: ${note}`)
   }
-  report('tasks', { problem: checkTasks(io, change) })
+  const folders = io.changes()
+  const issue = /^(\d+)-fix$/.exec(change)?.[1]
+  const sibling = issue === undefined ? undefined : folders.find((name) => name.startsWith(`${issue}-`))
+  if (folders.includes(change)) report('tasks', { problem: checkTasks(io, change) })
+  else if (issue !== undefined && sibling === undefined) report('tasks', { skip: 'no OpenSpec change' })
+  else
+    report('tasks', {
+      problem:
+        sibling === undefined ?
+          `no folder openspec/changes/${change}`
+        : `no folder openspec/changes/${change}; the change is ${sibling}`,
+    })
   report('changesets', { problem: checkChangesets(io) })
   if (!fast) report('receipt', checkReceipt(io, receipt))
   report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))
