@@ -47,3 +47,8 @@ Task 6: implemented (boxes 6.1 to 6.5 ticked); report .superpowers/sdd/tasks/tas
 Task 6: implemented 8668c82bc, review .superpowers/T6-review.txt. Boxes 6.1 to 6.5 are ticked by the implementer. Real calls done on 2026-12-15, one to each endpoint; the answers differ from D2 (the fix is in code, fake service, design and spec).
 Task 6: NOT complete. STOP at T6-I1 and T6-I2 (design choices; the lead rules). Task 7 not started.
 - Next: rule on T6-I1 (drop the references in a refine, or use edit_with_reference) and T6-I2 (cut to count, or price per request); one fixer, re-review, then Task 7.
+
+## Sublead 2335f
+- Ruling T6-I1 and T6-I2 applied in b879e0f35, re-reviewed (.superpowers/T6-rereview.txt: 0 C, 0 I, M4, M5).
+Task 6: complete (commits 8668c82bc..b879e0f35).
+Task 7: started (base HEAD after this commit)

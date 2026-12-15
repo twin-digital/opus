@@ -35,8 +35,10 @@ T5-M4 | M | refine fails for a stage name with comma | deferred | follow-up logg
 T5-M5 | M | viewOf drops a helper of a helper | deferred | follow-up logged
 T5-M6 | M | two new test checks have no failing line | deferred | follow-up logged
 T5-M7 | M | cost spec has two texts for one state | deferred | follow-up logged
-T6-I1 | I | refine sends reference_images to edit-images-v2, real service has none | escalated | the fix changes design D2 and the spec, the lead rules
-T6-I2 | I | one generate request gives up to 64 pictures, count and price do not fit | escalated | the fix changes design D2 and the spec, the lead rules
+T6-I1 | I | refine sends reference_images to edit-images-v2, real service has none | fixed | ruling applied in b879e0f35, re-reviewed
+T6-I2 | I | one generate request gives up to 64 pictures, count and price do not fit | fixed | ruling applied in b879e0f35, re-reviewed
 T6-M1 | M | no price or spent note for usage type generations | deferred | follow-up logged
 T6-M2 | M | code price table has fewer rows than the guide table | deferred | follow-up logged
 T6-M3 | M | Generate.ts and generate-requests.ts outside the file list | deferred | follow-up logged
+T6-M4 | M | a refine still checks 4 references and loads them, request sends none | deferred | follow-up logged
+T6-M5 | M | step 9 assertion in the UI spec has no failing run | deferred | follow-up logged
