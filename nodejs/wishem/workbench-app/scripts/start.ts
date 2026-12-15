@@ -1,6 +1,6 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
-//   [--product-views <folder>] [--product-tests <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
+//   [--product-views <folder>] [--product-tests <folder>] [--project <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
 //   [--sessions <folder>]
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
@@ -25,6 +25,11 @@ import {
   type PackageView,
   type ToolServer,
 } from '@thrashplay/wishem-agent'
+import { createBuildState } from '@thrashplay/wishem-product-build/part'
+import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
+import { createExportState, EXPORT_ID, type ExportPart } from '@thrashplay/wishem-windows-export/part'
+import { exportPlugin } from './export-routes.ts'
+import { attachExportRunner, type ExportRunner } from './export-runner.ts'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
@@ -42,6 +47,7 @@ import {
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ModelError,
+  TASKS_ID,
   type CodePart,
   type InstalledVersions,
   type InstallState,
@@ -74,6 +80,8 @@ import {
 } from '@thrashplay/wishem-host-nodejs'
 import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import { readPipeline } from '@thrashplay/wishem-image-pipeline'
+import { attachPipelineHistory, stagesFolder, type PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { createSessionLog, type SessionLog } from '@thrashplay/wishem-host-nodejs/session-log'
 import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
@@ -87,6 +95,9 @@ import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
+import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipelines } from './pipelines.ts'
+import { pipelineBytesPlugin } from './pipeline-bytes-routes.ts'
+import { pipelineStatesPlugin } from './pipeline-states-routes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { codePlugin } from './code-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
@@ -175,6 +186,10 @@ export interface WorkbenchOptions {
    */
   startTimeoutMs?: number
   /**
+   * The time between the close message and `SIGKILL` of the script process. Default 5000. Only a test sets it.
+   */
+  closeKillMs?: number
+  /**
    * The start of the first script input waits for this promise. Only a test sets it.
    */
   holdScriptsStart?: Promise<void>
@@ -194,6 +209,16 @@ export interface WorkbenchOptions {
    * The folder of the kept play-tests of the product. Needs `product`. Default: no tests folder.
    */
   productTests?: string
+  /**
+   * The project root. Needs `product`. The workbench keeps the parts `build` and `export`, runs the build of the
+   * product, and runs the export of a Windows application. Default: no part `build` and no part `export`.
+   */
+  project?: { root: string }
+  /**
+   * The build of the product, for the build runner and the export runner. Needs `project`. Only a test sets it.
+   * Default: `buildProductInChild` of `@thrashplay/wishem-product-build`.
+   */
+  build?: BuildRunnerOptions['build']
   /**
    * Default 5173. Use 0 to let the system select a port.
    */
@@ -346,7 +371,6 @@ const SIDECAR_SUFFIX = '.view.json'
 const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
-const PAGE_INPUT_ID = /^page-[0-9a-f]{16}-input$/
 
 /**
  * The sources of the inputs: the input port of the page (`hub-client.ts`), the storage of the product folder, and the agent.
@@ -961,6 +985,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     productScripts,
     productViews,
     productTests,
+    project,
     noScripts = false,
     port = DEFAULT_PAGE_PORT,
     hubPort = DEFAULT_HUB_PORT,
@@ -1009,6 +1034,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (productTests !== undefined && product === undefined) {
     log('wishem: --product-tests needs --product')
     throw new StartError('--product-tests needs --product')
+  }
+
+  if (project !== undefined && product === undefined) {
+    log('wishem: --project needs --product')
+    throw new StartError('--project needs --product')
   }
 
   const scripts = noScripts ? undefined : (options.scripts ?? (options.model === undefined ? scriptsFolder : undefined))
@@ -1100,13 +1130,16 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       const hostLinks = linksOf(resolve(scripts))
       host = await startScriptHost({
         folder: resolve(scripts),
+        builtInScripts: stagesFolder,
         ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
+        isPerson,
         taskBytes: () => taskBytes,
         readSecrets: (names) => secretStore.get(names),
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
+        ...(options.closeKillMs === undefined ? {} : { closeKillMs: options.closeKillMs }),
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
         },
@@ -1210,6 +1243,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       subsystems: [
         ...(product === undefined ? [] : [createConstructList()]),
         createWishList(),
+        ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) }), createExportState()]),
         createChangeList(),
         ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
       ],
@@ -1263,10 +1297,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
   let changeUndo: ChangeUndoRunner | undefined
-  // The change runner ends first, then the task storage writes its last facts, then the hub stops.
+  let pipelines: WorkbenchPipelines | undefined
+  let history: PipelineHistory | undefined
+  // The history, the reconciler, and the change runner end first, then the task storage, then the hub.
   const closeConstruct = async () => {
     try {
       try {
+        history?.close()
+        await history?.idle()
+        await pipelines?.close()
         await changeUndo?.close()
       } finally {
         await taskStorage?.close()
@@ -1277,6 +1316,30 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
   try {
     changeUndo = attachChangeUndo({ hub: construct.hub, log })
+    // A pipeline needs the image assets of a product and the scripts that run its stages.
+    if (product !== undefined && scriptHost !== undefined) {
+      pipelines = await attachWorkbenchPipelines({
+        hub: construct.hub,
+        bytes: { workbench: construct.bytes.store, product: construct.bytes.product },
+        log,
+      })
+      const stored = [construct.bytes.store, construct.bytes.product]
+      history = attachPipelineHistory({
+        reader: construct.hub.attach({ id: 'pipeline-history', kind: 'output' }),
+        folder: model,
+        stageTypes: pipelines.stageTypes,
+        ensure: async (hash) => {
+          for (const bytes of stored) {
+            const entry = await bytes.ensure(hash)
+            if (entry !== undefined) {
+              return entry
+            }
+          }
+          return undefined
+        },
+        log,
+      })
+    }
   } catch (error) {
     await closeConstruct()
     await closeScripts().catch(() => undefined)
@@ -1313,6 +1376,46 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  let runner: BuildRunner | undefined
+  let exportRunner: ExportRunner | undefined
+  // A runner waits for a build or an export that runs. It touches no construct.
+  const closeRunners = async () => {
+    try {
+      await runner?.close()
+    } finally {
+      await exportRunner?.close()
+    }
+  }
+  try {
+    if (project !== undefined && product !== undefined) {
+      const runnerOptions = {
+        hub: construct.hub,
+        root: project.root,
+        project: basename(project.root),
+        product,
+        productScripts,
+        productViews,
+        ...(options.build === undefined ? {} : { build: options.build }),
+      }
+      runner = attachBuildRunner(runnerOptions)
+      exportRunner = attachExportRunner(runnerOptions)
+    }
+  } catch (error) {
+    await closeRunners().catch(() => undefined)
+    await manager?.close().catch(() => undefined)
+    await closeConstruct()
+    await closeScripts().catch(() => undefined)
+    throw error
+  }
+
+  const closeManager = async () => {
+    try {
+      await closeRunners()
+    } finally {
+      await manager?.close()
+    }
+  }
+
   const constructs = manager
   const callLimitMs = agentCallLimit()
   const approvalLimitMs = agentApprovalLimit()
@@ -1320,6 +1423,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   try {
     tools = await startToolServer({
       hub: construct.hub,
+      onImageCall: (call) => {
+        sessionState.log?.append({ kind: 'image-call', ...call })
+      },
       bytes: {
         workbench: construct.bytes.store,
         ...(product === undefined ? {} : { product: construct.bytes.product }),
@@ -1329,7 +1435,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       ...(projectPackages === undefined ?
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
+      ...(projectPackages === undefined ? {} : { project: { root: projectPackages.root, hidden: [secretStore.file] } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
+      ...(pipelines === undefined ? {} : { stageTypes: pipelines.stageTypes }),
+      ...(history === undefined ? {} : { history }),
       ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?
         {}
@@ -1361,7 +1470,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       },
     })
   } catch (error) {
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     log(
@@ -1384,7 +1493,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     })
   } catch (error) {
     await tools.close().catch(() => undefined)
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
@@ -1468,7 +1577,45 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
           }),
-          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
+          pipelineStatesPlugin({
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            history: () => history,
+            isImageAsset: (asset) => {
+              const joined = construct.hub.read()
+              return (
+                pipelines !== undefined &&
+                readPipeline(
+                  {
+                    product: joined[PRODUCT_ID] as Model,
+                    workbench: joined.store as Model,
+                    tasks: joined[TASKS_ID],
+                    digest: '',
+                    files: {},
+                    stageTypes: pipelines.stageTypes(),
+                  },
+                  asset,
+                ) !== undefined
+              )
+            },
+          }),
+          importPlugin(() => (product === undefined ? undefined : construct.bytes.product), {
+            workbench: () => construct.bytes.store,
+            log,
+          }),
+          pipelineBytesPlugin({
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            product: () => (product === undefined ? undefined : construct.bytes.product),
+            workbench: () => construct.bytes.store,
+          }),
+          ...(project === undefined ?
+            []
+          : [
+              exportPlugin({
+                root: project.root,
+                pageHost: () => `${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+                readPart: () => construct.hub.read()[EXPORT_ID] as ExportPart | undefined,
+              }),
+            ]),
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
@@ -1511,7 +1658,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await server?.close().catch(() => undefined)
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
-    await manager?.close().catch(() => undefined)
+    await closeManager().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     if (sessionState.log !== undefined) {
@@ -1569,7 +1716,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             try {
               await tools.close()
             } finally {
-              await manager?.close()
+              await closeManager()
             }
           }
         }
@@ -1675,6 +1822,7 @@ export const OPTION_SPEC = {
   'product-scripts': { type: 'string' },
   'product-views': { type: 'string' },
   'product-tests': { type: 'string' },
+  project: { type: 'string' },
   port: { type: 'string' },
   'hub-port': { type: 'string' },
   views: { type: 'string' },
@@ -1692,12 +1840,28 @@ type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const text = (
     name:
-      'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts' | 'sessions',
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
-  for (const name of ['product', 'product-views', 'product-scripts', 'product-tests', 'scripts', 'sessions'] as const) {
+  for (const name of [
+    'product',
+    'product-views',
+    'product-scripts',
+    'product-tests',
+    'project',
+    'scripts',
+    'sessions',
+  ] as const) {
     if (text(name) === '') {
       throw new Error(`--${name} must be a folder`)
     }
@@ -1705,7 +1869,15 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const base = process.env.INIT_CWD ?? process.cwd()
   const path = (
     name:
-      'model' | 'product' | 'product-scripts' | 'product-views' | 'product-tests' | 'views' | 'scripts' | 'sessions',
+      | 'model'
+      | 'product'
+      | 'product-scripts'
+      | 'product-views'
+      | 'product-tests'
+      | 'project'
+      | 'views'
+      | 'scripts'
+      | 'sessions',
   ) => {
     const value = text(name)
     // pnpm runs the script in the package folder and sets INIT_CWD to the folder of the person.
@@ -1715,12 +1887,14 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
     const value = values[name]
     return typeof value === 'string' ? value : undefined
   }
+  const projectRoot = path('project')
   return {
     model: path('model'),
     product: path('product'),
     productScripts: path('product-scripts'),
     productViews: path('product-views'),
     productTests: path('product-tests'),
+    ...(projectRoot === undefined ? {} : { project: { root: projectRoot } }),
     port: parsePort('--port', portText('port'), DEFAULT_PAGE_PORT),
     hubPort: parsePort('--hub-port', portText('hub-port'), DEFAULT_HUB_PORT),
     views: path('views'),

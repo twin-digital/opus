@@ -26,6 +26,7 @@ export const sendEvent = (
   begun: boolean,
   scripts: ReadonlyMap<Id, LoadedScript>,
   tasks: TasksPart = {},
+  person = true,
 ): ComponentEvent => {
   if (!isRecord(payload)) {
     throw refuse('The payload of update/send has no object.', ['payload'])
@@ -62,6 +63,12 @@ export const sendEvent = (
   }
   if (!Object.hasOwn(script.handlers, name)) {
     throw refuse(`The script ${script.name} has no handler "${name}".`, ['payload', 'name'])
+  }
+  if (!person && isTask(script.handlers[name]) && (script.secrets?.length ?? 0) > 0) {
+    throw refuse(`The script ${script.name} uses a secret. Only an action of a person starts its task.`, [
+      'payload',
+      'component',
+    ])
   }
   if (isTask(script.handlers[name]) && (tasks[id] as TaskEntry | undefined)?.status === 'working') {
     throw refuse(`The task of the component ${id} is working.`, ['payload', 'component'])

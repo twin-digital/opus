@@ -121,6 +121,16 @@ describe('usePageLayout', () => {
     expect(setItem).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the stored tab and writes a new one', () => {
+    const { setItem } = stubStorage({ [LAYOUT_KEY]: '{"version":1,"tab":"e_mirror","packagesFolded":true}' })
+    mount()
+    expect(layout).toStrictEqual({ ...DEFAULT_LAYOUT, tab: 'e_mirror' })
+    act(() => {
+      change({ tab: 'game' })
+    })
+    expect(JSON.parse(setItem.mock.calls[0]?.[1])).toStrictEqual({ ...DEFAULT_LAYOUT, tab: 'game' })
+  })
+
   it('keeps the layout in memory when the storage throws on each call', () => {
     const fail = () => {
       throw new Error('denied')
@@ -144,9 +154,9 @@ describe('usePageLayout', () => {
     try {
       mount()
       act(() => {
-        change({ packagesFolded: true })
+        change({ tab: 'settings' })
       })
-      expect(layout.packagesFolded).toBe(true)
+      expect(layout.tab).toBe('settings')
     } finally {
       // @ts-expect-error remove the test property
       delete window.localStorage

@@ -1,4 +1,4 @@
-export type IdPrefix = 'ct' | 'fld' | 'e' | 'c'
+export type IdPrefix = 'a' | 'ct' | 'fld' | 'e' | 'c'
 
 /**
  * An ID of the form `<prefix>_<lowercase UUID>`.

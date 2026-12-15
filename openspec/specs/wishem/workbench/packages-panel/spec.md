@@ -111,12 +111,12 @@ The header of the panel SHALL have the button `Reinstall all`. It SHALL send `pa
 
 ### Requirement: The panel is in the main area
 
-The panel SHALL be in the scrolling column of the main area, after the product panel. From 1200 pixels of width it SHALL be in the left column. Below 1200 pixels it SHALL be after the product panel in the single column. The panel SHALL NOT be fixed to the bottom of the page and SHALL NOT cover a part of the page that is outside the main area.
+The panel SHALL be the panel of the tab `Packages` of the tab list `Workbench` (see `wishem/workbench/page-layout`, "The tabs of the left column"). From 1200 pixels of width it SHALL be in the left column. Below 1200 pixels it SHALL be in the left column of the single column, below the run area. The panel SHALL NOT be fixed to the bottom of the page and SHALL NOT cover a part of the page that is outside the main area.
 
 #### Scenario: A narrow page
 
-- **WHEN** the page is 800 pixels wide
-- **THEN** the panel is after the product panel, as wide as the column, and each row wraps with no horizontal scroll
+- **WHEN** the page is 800 pixels wide, and the person selects the tab `Packages`
+- **THEN** the panel is as wide as the column, and each row wraps with no horizontal scroll
 
 ### Requirement: The panel with a keyboard
 

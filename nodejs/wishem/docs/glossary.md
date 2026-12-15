@@ -48,7 +48,7 @@ Terms in each group are in alphabetical order.
 
 **Run controls** (**Proposed**): The tool of the workbench page that runs, pauses, resumes, steps, steps back, and stops the product construct `play`. It reads the part `constructs` and sends `constructs/start`, `constructs/stop`, `constructs/send`, and `constructs/rewind` through the input port of the page. It shows the status, the tick, and the time of the product construct.
 
-**Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it.
+**Stage** (**Proposed**): The area of the workbench page that draws the product construct `play` with the React renderer and the React views of the product. The stage reads the product construct through a link of its own, and it sends no input to it. Not the same as the **stage** of a pipeline.
 
 **Workbench**: The part of a project that the designer uses to make the product. The workbench shows and changes the product. It holds the tools. A workbench is a model that is made with Wishem. It is not a game. The workbench runs as its own construct, and that construct does not hold the subsystems of the product. The workbench construct can have scripts of its own.
 
@@ -56,9 +56,9 @@ Terms in each group are in alphabetical order.
 
 **Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` or `asset-list`, or the candidate of an image item, names it, and a renderer draws that use. An asset comes from an import of a file, or from a tool of the page that sends `product/add-asset`. Each model has its own assets: the workbench model and the product model. The agent adds an asset with `putImage` and `addAsset`, with the target `workbench` or `product`. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
 
-**Asset file**: The file in `assets/` of a model folder, of the workbench or of the product, that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes writes no new asset file.
+**Asset file**: The file in `assets/` of a model folder, of the workbench or of the product, that holds the current bytes of one `bytes` value of an asset, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes also writes a new asset file.
 
-**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
+**Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each `bytes` value of an asset to its own asset file, with the asset, the component, and the field of the value. It holds no hash. Git holds it.
 
 **Authored state**: The things of a model that the designer or the agent makes and that Wishem keeps: rooms, entity definitions, prompts, expectations, assets. It is part of the model. The stores of the workbench construct hold it (`store` and `product`), and a storage subsystem keeps each one (**Proposed**).
 
@@ -92,7 +92,7 @@ Terms in each group are in alphabetical order.
 
 **Image item**: One item of the value of an `image-list` field: `{ image, candidate?, notes }`. The `image` is a content hash. The `candidate` is the ID of an asset of the same model, and it is optional. The `notes` are an object of strings, numbers, and booleans. An image item has no asset file.
 
-**Import** (**Proposed**): The action of the designer that adds PNG, JPEG, and WebP files to the product. The designer drops files on the page or presses `Import images`. The media type comes from the bytes of the file. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
+**Import** (**Proposed**): The action of the designer that adds PNG, JPEG, and WebP files to the product. The designer drops files on the page or selects `Add image from file...` in the menu `Add image`. The media type comes from the bytes of the file. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
 
 **Label** (**Agreed** for a component type and a field): The name of a registered thing that the designer sees. The designer can change it. A change of a label does not change the name of a prop.
 
@@ -192,6 +192,26 @@ Terms in each group are in alphabetical order.
 
 **Select step** (**Agreed**, the owner, 2026-11-29, #492): A step that takes one image of a list and pushes it into an image.
 
+## The image pipeline
+
+**Active picture** (**Agreed**, the owner, 2026-12-13, #2332): The picture that an image asset has now, in the `bytes` field of its image component. A build of the product holds only the active picture.
+
+**Costs money** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The script of the stage type has a secret. Only an action of a person starts a run of such a stage.
+
+**Label** (of a picture) (**Agreed**, the owner, 2026-12-13, #2332): The name of one picture of a stage or of the pipeline component, `<stage name> <run>.<number>`, for example `Generate 3.2`. The pipeline component has the name `Result`. Not the same as the **Label** of a component type or a field.
+
+**Out of date** (of a stage) (**Agreed**, the owner, 2026-12-13, #2332): The **source hash** of the stage is not the hash that the output was made from. The pipeline component can also be out of date.
+
+**Pipeline** (**Agreed**, the owner, 2026-12-13, #2332): The stages that make the picture of one image asset, in order, and the pipeline component. It is one entity of the workbench model. Each image asset has one pipeline.
+
+**Pipeline component** (**Agreed**, the owner, 2026-12-13, #2332): The component of the type `Pipeline` that gives the result of a pipeline. It holds the list of the stages and the size of the picture. It is not a stage.
+
+**Source hash** (**Agreed**, the owner, 2026-12-13, #2332): A hash of the settings, the input, and the code of the stage type of a stage.
+
+**Stage** (of a pipeline) (**Agreed**, the owner, 2026-12-13, #2332): One step of a pipeline: a component that the list of the pipeline component names. It gets pictures from the stage before it, and gives pictures to the stage after it. Not the same as the **Stage** of the workbench page.
+
+**Stage type** (**Agreed**, the owner, 2026-12-13, #2332): The kind of a stage: a component type of the workbench with the standard fields whose script sidecar has the key `stage`. The stage type `File` comes with Wishem.
+
 ## Checking
 
 **Assumption**: A value or meaning that the agent chose without asking the designer.
@@ -232,7 +252,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files, no byte files, and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, or the menu item `Build` of the app bar of the workbench writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files, no byte files, and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 

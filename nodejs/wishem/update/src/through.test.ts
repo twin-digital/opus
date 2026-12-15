@@ -40,6 +40,7 @@ const spriteType = (imageLabel = 'image'): ComponentTypeDefinition => ({
 
 const script: LoadedScript = {
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers: {},

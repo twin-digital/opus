@@ -192,7 +192,8 @@ await test('a build of a product with packages, with the pinned pnpm and the com
     assert.equal(construct.includes('png-fixture-code'), false)
     const notices = await readFile(join(folder, 'THIRD-PARTY-NOTICES.txt'), 'utf8')
     assert.match(notices, /noise 1\.0\.0/)
-    assert.equal(notices.includes('png'), false)
+    // The scripts package has the dependency `fast-png`: each other `png` text is the package of the workbench.
+    assert.equal(notices.replaceAll('fast-png', '').includes('png'), false)
     const tree = await treeOf(folder)
     assert.equal(
       tree.some((path) => path.split('/').includes('node_modules') || path.endsWith('.map')),

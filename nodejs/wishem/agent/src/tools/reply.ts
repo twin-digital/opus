@@ -1,7 +1,9 @@
+import { setFilesType } from '@thrashplay/wishem-core'
+import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { liveInputs } from '../runner/undo.js'
 import { TAG_OF } from '../wishes/answer.js'
 import type { AnswerTarget, WishAnswer } from '../wishes/answer.js'
-import { SESSION_CLOSED } from './change.js'
+import { heldFault, SESSION_CLOSED } from './change.js'
 import type { ReplyArgs } from './schemas.js'
 import type { Tool, ToolContext } from './types.js'
 
@@ -10,12 +12,45 @@ const TARGETS: readonly AnswerTarget[] = ['product', 'workbench']
 /**
  * The part of the tool context that the check of an answer needs.
  */
-export type AnswerContext = Pick<ToolContext, 'wish' | 'record' | 'stores' | 'codeParts'>
+export type AnswerContext = Pick<ToolContext, 'wish' | 'record' | 'stores' | 'codeParts'> & {
+  /**
+   * The code paths that the session added. See `SessionState.added`.
+   */
+  added?: ReadonlySet<string>
+}
+
+/**
+ * The paths of an input of a code part, as `<part id>:<path>` with the value of each. Empty for any other input.
+ */
+const codePaths = (context: AnswerContext, { type, payload }: RecordedInput): [string, unknown][] => {
+  const partId = Object.values(context.codeParts).find((id) => type === setFilesType(id))
+  if (partId === undefined) {
+    return []
+  }
+  const { files } = payload as { files: Readonly<Record<string, unknown>> }
+  return Object.entries(files).map(([path, text]) => [`${partId}:${path}`, text])
+}
+
+/**
+ * The inputs of a code part that only set try paths: added by the session, and removed at its last input.
+ */
+const tryInputs = (context: AnswerContext, inputs: readonly RecordedInput[]): Set<RecordedInput> => {
+  const last = new Map(inputs.flatMap((input) => codePaths(context, input)))
+  const isTry = ([key]: [string, unknown]) => context.added?.has(key) === true && last.get(key) === null
+  return new Set(
+    inputs.filter((input) => {
+      const paths = codePaths(context, input)
+      return paths.length > 0 && paths.every(isTry)
+    }),
+  )
+}
 
 const changedTargets = (context: AnswerContext): Set<AnswerTarget> => {
   const changed = new Set<AnswerTarget>()
-  for (const input of liveInputs(context.record())) {
-    if (input.source !== context.wish) {
+  const inputs = liveInputs(context.record()).filter((input) => input.source === context.wish)
+  const tries = tryInputs(context, inputs)
+  for (const input of inputs) {
+    if (tries.has(input)) {
       continue
     }
     if (input.type === 'packages/add' || input.type === 'packages/remove') {
@@ -56,17 +91,18 @@ export const answerProblem = (context: AnswerContext, answer: WishAnswer): strin
 }
 
 /**
- * Keeps the answer of the agent in the wish session. Sends no input.
+ * Keeps the answer of the agent in the wish session. Sends no input. The result gives the held fault.
  */
 export const reply: Tool<ReplyArgs> = (context, args) => {
   if (!context.isOpen()) {
     return Promise.resolve({ ok: false, text: SESSION_CLOSED })
   }
   const answer: WishAnswer = { text: args.text, changes: args.changes, assumptions: args.assumptions }
-  const problem = answerProblem(context, answer)
+  const problem = answerProblem({ ...context, added: context.session.added }, answer)
   if (problem !== undefined) {
     return Promise.resolve({ ok: false, text: problem })
   }
   context.setAnswer(answer)
-  return Promise.resolve({ ok: true, value: { answer } })
+  const fault = heldFault(context.port)
+  return Promise.resolve({ ok: true, value: { answer, ...(fault === undefined ? {} : { fault }) } })
 }

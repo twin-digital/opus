@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { DEFAULT_LIMITS } from './limits.mjs'
+import { testFolder } from './test-folders.mjs'
 
 test('work: tasks.md gives the state of each task and the current task', async () => {
   const { parseTasks, taskSummary } = await import('./work-lib.mjs')
@@ -314,8 +315,7 @@ test('work: the counts of a milestone leave out a closed marker issue', async ()
 
 test('work: the call for merged pull requests keeps only the merged ones', async () => {
   const { githubWork } = await import('./work-lib.mjs')
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = resolve(mkdtempSync(join('.superpowers', 'fake-gh-')))
+  const dir = resolve(testFolder('fake-gh-'))
   const log = join(dir, 'calls.log')
   writeFileSync(
     join(dir, 'gh'),
@@ -343,8 +343,7 @@ test('work: the call for merged pull requests keeps only the merged ones', async
 
 test('work: GitHub is read with REST only', async () => {
   const { githubWork } = await import('./work-lib.mjs')
-  mkdirSync('.superpowers', { recursive: true })
-  const dir = resolve(mkdtempSync(join('.superpowers', 'fake-gh-')))
+  const dir = resolve(testFolder('fake-gh-'))
   const log = join(dir, 'calls.log')
   writeFileSync(
     join(dir, 'gh'),

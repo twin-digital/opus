@@ -17,6 +17,8 @@ export { serveTasks } from './task-process-child.js'
 
 const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const DEFAULT_STOP_MS = 5000
+// Above the 10 s that the task runner waits for a stopped task with `partial`.
+const PARTIAL_STOP_MS = 12_000
 const MAX_BYTES = 32 * 1024 * 1024
 const STOPPED = 'The task was stopped.'
 const GUARD_FAILED_LINE = '[the guard failed]'
@@ -61,6 +63,10 @@ export interface TaskProcessOptions {
    * The scripts folder. Absent for an entry with its own code.
    */
   folder?: string
+  /**
+   * The built-in scripts folder that the process loads with `folder`.
+   */
+  builtInScripts?: string | undefined
   links?: readonly PackageLink[]
   /**
    * The option `slots` of `scriptProcessOptions`.
@@ -79,11 +85,11 @@ export interface TaskProcessOptions {
    */
   entry?: string
   /**
-   * The arguments of the entry. Default: the scripts folder, when there is one.
+   * The arguments of the entry. Default: the scripts folder and then `builtInScripts`, when there is a scripts folder.
    */
   args?: readonly string[]
   /**
-   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`.
+   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true, builtInScripts })`.
    */
   execArgv?: readonly string[]
   /**
@@ -96,7 +102,8 @@ export interface TaskProcessOptions {
    */
   readSecrets?: SecretReader
   /**
-   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
+   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000. A task with
+   * the option `partial` has at least 12 000.
    */
   stopMs?: number
 }
@@ -127,6 +134,8 @@ interface OpenTask {
   resolve: (outcome: TaskOutcome) => void
   progress: (message: string) => void
   stopTimer: NodeJS.Timeout | undefined
+  target: ChildProcess
+  partialStopping: boolean
 }
 
 const WARNING = 'ExperimentalWarning: The flag --allow-net is under experimental phase'
@@ -167,6 +176,17 @@ const declaredSecrets = (request: TaskRequest): readonly string[] => {
     return request.mark.secrets ?? []
   } catch {
     return []
+  }
+}
+
+/**
+ * Whether the task of a request has the option `partial`. A request with no mark has not.
+ */
+const isPartial = (request: TaskRequest): boolean => {
+  try {
+    return request.mark.partial === true
+  } catch {
+    return false
   }
 }
 
@@ -218,7 +238,8 @@ const guardedProgress = (guard: SecretGuard, message: unknown): string => {
 
 /**
  * Starts the parent of a task process. The process starts at the first `execute` and runs until `close`. When it ends,
- * each open task gets `{ error: 'The task process ended (<exit code or signal>).' }`, and the next task starts a new process.
+ * each of its open tasks gets `{ error: 'The task process ended (<exit code or signal>).' }`, and the next task starts a
+ * new process. A process with a stopped task with `partial` gets no new task: it ends after its last task.
  * The process reaches the bytes of the parent only through the messages `bytes-put` and `bytes-get`.
  */
 export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
@@ -226,7 +247,8 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   const tasks = new Map<number, OpenTask>()
   const guards = new WeakMap<ChildProcess, SecretGuard>()
   let child: ChildProcess | undefined
-  let ended: Promise<void> = Promise.resolve()
+  // The processes that have not ended, the retired ones also.
+  const live = new Map<ChildProcess, Promise<void>>()
   let counter = 0
   let closed = false
 
@@ -306,6 +328,8 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
+  const openTasksOf = (target: ChildProcess): OpenTask[] => [...tasks.values()].filter((open) => open.target === target)
+
   /**
    * Handles one message of the process. It never throws: a message that is not valid is dropped.
    */
@@ -315,7 +339,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         return
       }
       const open = tasks.get(message.task)
-      if (open === undefined) {
+      if (open?.target !== target) {
         return
       }
       const guard = guardOf(target)
@@ -328,6 +352,9 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           clearTimeout(open.stopTimer)
           tasks.delete(message.task)
           open.resolve(outcome)
+          if (target !== child && !openTasksOf(target).length) {
+            kill(target)
+          }
           break
         }
         case 'bytes-put':
@@ -349,13 +376,15 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         scriptProcessOptions(options.folder, {
           link: false,
           net: true,
+          ...(options.builtInScripts === undefined ? {} : { builtInScripts: options.builtInScripts }),
           ...(options.links === undefined ? {} : { links: options.links }),
           ...(options.slots === undefined ? {} : { slots: options.slots }),
         })
       : { execArgv: [...options.execArgv], env: systemEnv() }
+    const folders = [options.folder, options.builtInScripts].filter((folder) => folder !== undefined)
     const target = fork(
       options.entry ?? ENTRY_FILE,
-      [...(options.args ?? (options.folder === undefined ? [] : [options.folder]))],
+      [...(options.args ?? (options.folder === undefined ? [] : folders))],
       {
         execArgv: flags.execArgv,
         env: flags.env,
@@ -386,7 +415,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     target.on('message', (message: unknown) => {
       onMessage(target, message)
     })
-    ended = new Promise<void>((resolve) => {
+    const ended = new Promise<void>((resolve) => {
       let finished = false
       const end = (text: string): void => {
         if (finished) {
@@ -396,7 +425,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         if (child === target) {
           child = undefined
         }
+        live.delete(target)
         for (const [id, open] of [...tasks]) {
+          if (open.target !== target) {
+            continue
+          }
           clearTimeout(open.stopTimer)
           tasks.delete(id)
           open.resolve({ error: `The task process ended (${text}).` })
@@ -410,6 +443,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         target.kill('SIGKILL')
       })
     })
+    live.set(target, ended)
     return target
   }
 
@@ -474,6 +508,10 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         return { error: 'The task process is closed.' }
       }
     }
+    // The stop timer of a stopping partial task kills its process, so a new task goes to a new one.
+    if (child !== undefined && openTasksOf(child).some((open) => open.partialStopping)) {
+      child = undefined
+    }
     let target: ChildProcess
     try {
       target = child ?? (child = spawn())
@@ -487,16 +525,18 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
     const id = ++counter
     return new Promise<TaskOutcome>((resolve) => {
-      const open: OpenTask = { resolve, progress, stopTimer: undefined }
+      const open: OpenTask = { resolve, progress, stopTimer: undefined, target, partialStopping: false }
       tasks.set(id, open)
+      const wait = isPartial(request) ? Math.max(stopMs, PARTIAL_STOP_MS) : stopMs
       const stop = (): void => {
         if (!tasks.has(id)) {
           return
         }
+        open.partialStopping = isPartial(request)
         send(target, { t: 'stop', task: id })
         open.stopTimer = setTimeout(() => {
           kill(target)
-        }, stopMs)
+        }, wait)
       }
       send(target, { t: 'run', task: id, request, secrets })
       if (signal.aborted) {
@@ -527,10 +567,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
 
   const close = async (): Promise<void> => {
     closed = true
-    if (child !== undefined) {
-      kill(child)
-    }
-    await ended
+    const ends = [...live].map(([target, ended]) => {
+      kill(target)
+      return ended
+    })
+    await Promise.all(ends)
   }
 
   const closeWhenIdle = async (): Promise<void> => {

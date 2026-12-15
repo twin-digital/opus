@@ -123,6 +123,19 @@ describe('the synchronous call', () => {
     expect(alive(pid)).toBe(false)
   }, 30_000)
 
+  it('ends a child that ignores the close message after killAfterMs', async () => {
+    const { bridge, pid } = await start(undefined, 500)
+    bridge.post({ op: 'ignore-close' })
+    expect(bridge.callSync({ id: 1, op: 'double', value: 1 }, 3000)).toMatchObject({ kind: 'reply' })
+    const from = Date.now()
+    await bridge.close()
+    const elapsed = Date.now() - from
+    expect(elapsed).toBeGreaterThanOrEqual(450)
+    // The default is 5 s.
+    expect(elapsed).toBeLessThan(4000)
+    await untilDead([pid], 3000)
+  }, 30_000)
+
   it('gives closed at once for a call after close', async () => {
     const { bridge } = await start()
     const closing = bridge.close()

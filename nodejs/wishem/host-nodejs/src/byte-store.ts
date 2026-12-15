@@ -32,6 +32,12 @@ export interface StoredBytes {
    */
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
   /**
+   * The byte index entry of a hash. For a hash with no entry and with bytes in the hidden store, it adds the entry
+   * through the path of `put` and gives it. For a hash with an entry, it sends no input. For a hash with no bytes, it
+   * gives `undefined`.
+   */
+  ensure(hash: string): Promise<ByteEntry | undefined>
+  /**
    * The bytes of a hash, or `undefined` when the hidden store does not have them.
    */
   read(hash: string): Promise<Uint8Array | undefined>

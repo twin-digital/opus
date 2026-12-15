@@ -1,5 +1,11 @@
 # @twin-digital/opus-scripts
 
+## 0.5.4
+
+### Patch Changes
+
+- 3454bf4: A local lint run uses an ESLint cache in `node_modules/.cache/eslint`. A run with `CI` set lints every file.
+
 ## 0.5.3
 
 ### Patch Changes

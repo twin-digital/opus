@@ -22,3 +22,5 @@ Do these steps:
    - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
    - The change has one changeset for each distinct change, as `<owner-rules>/changesets.md` says (the rule "the rule files of the owner" of the brief gives the folder).
 8. Check that the checks of the receipt include each package that depends on a changed package, and the UI parts of the selection of `verify` (the `test:ui` specs that the selection of the change names, for each changed package and each dependent that has `test:ui`). A container with no browser or no Godot is not a reason to skip them.
+
+The report file has one line `Head: <full sha of git rev-parse HEAD of the reviewed worktree>`, one line `Finding <ID>: <claim>` for each finding (ID as in [the triage](../sublead.md#the-triage)), and exactly one line `Findings: <n>`. As the last step, run `node nodejs/wishem/docs/flow-scripts/review-record.mjs add <pr> <report file>`.

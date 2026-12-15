@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem",
-  "version": "0.5.0",
+  "version": "0.6.2",
   "description": "The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.",
   "type": "module",
   "exports": {
@@ -47,6 +47,7 @@
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-image-pipeline": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-godot": "workspace:*",
@@ -57,6 +58,7 @@
     "@thrashplay/wishem-three-renderers": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "pnpm": "11.25.0",

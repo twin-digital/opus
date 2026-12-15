@@ -1,5 +1,47 @@
 # @thrashplay/wishem-scripts
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: The tests of the package pass when a pipeline stages folder has a `views` folder.
+
+## 0.6.0
+
+### Minor Changes
+
+- a6e3b89: Add the loader option `productProcess` (`play`, `play-test`, or `check`) to `readScriptSources`, `loadScriptSet`, and `loadScripts`. It selects the text of a package that an install adds after the start of a product process.
+- 53538e1: Add `stage()`, `stageMark`, and the key `stage` of a script sidecar.
+- 53538e1: Add `codeHash`. Each script of a loaded script set has the hash of its code.
+- 53538e1: Add the option `builtInScripts` of the script loader, the script host, the task process, and `recordedLibrary`.
+- 53538e1: The script loader strips the types of the `.ts` files of a load under `node_modules`.
+- 53538e1: The types of a script and of a view give a `component-list` prop as a list of strings.
+
+### Patch Changes
+
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d044b71: Add `recordLinkedVersions` to the entry `node`: it records the base version of each package that a start record lacks, and `packagesForNewProcess` uses that base.
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [10db05b]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [53538e1]
+  - @thrashplay/wishem-core@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes

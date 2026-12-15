@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-docs-check",
-  "version": "0.1.4",
+  "version": "0.1.6",
   "description": "Tests that the architecture document of Wishem agrees with the packages.",
   "type": "module",
   "exports": {
@@ -51,6 +51,7 @@
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-image-pipeline": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-product-build": "workspace:*",
@@ -63,6 +64,7 @@
     "@thrashplay/wishem-trial-game": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",

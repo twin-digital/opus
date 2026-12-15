@@ -1,5 +1,5 @@
-// Usage: node worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied]
-// Removes a linked worktree and its branch.
+// Usage: node worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied] [--check]
+// Removes a linked worktree and its branch. --check does each check and removes nothing.
 // Exits 2 and changes nothing when the worktree has uncommitted or untracked files,
 // has files in .superpowers/ (unless --reports-copied), has commits that are not on origin/main,
 // or is the main checkout.
@@ -40,8 +40,8 @@ const filesIn = (dir) =>
     entry.isDirectory() ? filesIn(resolve(dir, entry.name)) : [resolve(dir, entry.name)],
   )
 
-export const worktreeRemove = (input, { pr, reportsCopied = false } = {}) => {
-  if (!input) return refuse('usage: worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied]')
+export const worktreeRemove = (input, { pr, reportsCopied = false, check = false } = {}) => {
+  if (!input) return refuse('usage: worktree-remove.mjs <worktree-path> [--pr <number>] [--reports-copied] [--check]')
   const path = resolve(input)
   let gitDir
   let commonDir
@@ -73,6 +73,8 @@ export const worktreeRemove = (input, { pr, reportsCopied = false } = {}) => {
     return refuse(`.superpowers/ holds files (${names.join(', ')}); run agent-return.mjs, then give --reports-copied`)
   }
 
+  if (check) return 0
+
   try {
     git(mainTree, 'worktree', 'remove', path)
     if (branch !== 'HEAD') git(mainTree, 'branch', '-D', branch)
@@ -87,9 +89,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   const at = args.indexOf('--pr')
   const pr = at === -1 ? undefined : args[at + 1]
-  const rest = args.filter((arg, i) => arg !== '--pr' && (at === -1 || i !== at + 1) && arg !== '--reports-copied')
+  const rest = args.filter(
+    (arg, i) => arg !== '--pr' && (at === -1 || i !== at + 1) && arg !== '--reports-copied' && arg !== '--check',
+  )
   process.exitCode =
     at !== -1 && !/^\d+$/.test(pr ?? '') ?
       refuse('--pr needs a number')
-    : worktreeRemove(rest[0], { pr, reportsCopied: args.includes('--reports-copied') })
+    : worktreeRemove(rest[0], {
+        pr,
+        reportsCopied: args.includes('--reports-copied'),
+        check: args.includes('--check'),
+      })
 }

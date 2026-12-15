@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { changedScripts } from './script-set.js'
 import type { LoadedScript, ScriptSet } from './types.js'
 
-const script = (name: string): LoadedScript => ({ name, componentType: `ct_${name}`, props: {}, handlers: {} })
+const script = (name: string): LoadedScript => ({
+  name,
+  code: '',
+  componentType: `ct_${name}`,
+  props: {},
+  handlers: {},
+})
 
 const set = (digests: Record<string, string>, names = Object.keys(digests)): ScriptSet => ({
   scripts: names.map(script),

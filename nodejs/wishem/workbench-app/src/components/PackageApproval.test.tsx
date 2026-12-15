@@ -1,4 +1,4 @@
-import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
+import type { PackageRequest, RunRequest } from '@thrashplay/wishem-agent/wishes'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { formatSize, PackageApproval, type PackageApprovalProps } from './PackageApproval.js'
@@ -166,5 +166,53 @@ describe('PackageApproval', () => {
     draw()
     expect(view.container.querySelector('[aria-live="polite"]')).not.toBeNull()
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe('PackageApproval of a run request', () => {
+  const view = useRender()
+  const run: RunRequest = {
+    seq: 9,
+    kind: 'run',
+    stage: 'Generate',
+    file: 'assets/ship.png',
+    price: 0.02,
+    status: 'waiting',
+  }
+  const draw = (changes: Partial<RunRequest> = {}) => {
+    const props: PackageApprovalProps = { request: { ...run, ...changes }, onAllow: vi.fn(), onDeny: vi.fn() }
+    view.draw(<PackageApproval {...props} />)
+    return props
+  }
+  const title = () => view.container.querySelector('[data-slot="title"]')?.textContent
+  const lines = () => Array.from(view.container.querySelectorAll('p')).map((item) => item.textContent)
+  const buttons = () => Array.from(view.container.querySelectorAll('button'))
+
+  it('shows the title and the text with the price', () => {
+    draw()
+    expect(title()).toBe('Run Generate of assets/ship.png?')
+    expect(lines()).toEqual(['This stage costs money. The price is about $0.02.'])
+    expect(view.container.querySelector('dl')).toBeNull()
+  })
+
+  it('says that the price is not known', () => {
+    draw({ price: 'unknown' })
+
+    expect(lines()).toEqual(['This stage costs money. The price is not known.'])
+  })
+
+  it('shows no price sentence for a price of null', () => {
+    draw({ price: null })
+    expect(lines()).toEqual(['This stage costs money.'])
+  })
+
+  it('has the buttons Allow and Deny, and calls their handlers', () => {
+    const props = draw()
+    expect(buttons().map((item) => item.textContent)).toEqual(['Allow', 'Deny'])
+    for (const button of buttons()) {
+      button.click()
+    }
+    expect(props.onAllow).toHaveBeenCalledOnce()
+    expect(props.onDeny).toHaveBeenCalledOnce()
   })
 })

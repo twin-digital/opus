@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 import {
   appendEvent,
@@ -16,10 +16,10 @@ import {
   textPr,
   writeHandOff,
 } from './work-events.mjs'
+import { testFolder } from './test-folders.mjs'
 
 const dir = () => {
-  mkdirSync('.superpowers', { recursive: true })
-  return mkdtempSync(join('.superpowers', 'events-test-'))
+  return testFolder('events-test-')
 }
 const NOW = new Date('2026-12-09T17:40:03.456Z')
 

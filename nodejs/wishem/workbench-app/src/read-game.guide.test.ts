@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 const callTools = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 const recordTools = join(import.meta.dirname, 'test', 'read-game.child.ts')
 const sample = join(import.meta.dirname, '..', '..', 'sample-product')
+const workbench = join(import.meta.dirname, '..', '..', 'workbench')
 
 const COUNTER = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
@@ -144,7 +145,12 @@ describe('the test guide of a read of the game', () => {
     for (const part of ['model', 'views', 'scripts']) {
       cpSync(join(sample, part), join(folder, part), { recursive: true })
     }
+    cpSync(join(workbench, 'model'), join(root, 'wb'), { recursive: true })
     const productArgs = [
+      '--model',
+      join(root, 'wb'),
+      '--scripts',
+      join(workbench, 'scripts'),
       '--product',
       join(folder, 'model'),
       '--product-views',

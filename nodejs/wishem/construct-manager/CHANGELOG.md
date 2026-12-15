@@ -1,5 +1,103 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.6.1
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+- Updated dependencies [aacfb41]
+- Updated dependencies [aacfb41]
+  - @thrashplay/wishem-update@0.6.1
+  - @thrashplay/wishem-scripts@0.6.1
+
+## 0.6.0
+
+### Minor Changes
+
+- 53538e1: Add the option `builtInScripts` of the script loader, the script host, the task process, and `recordedLibrary`.
+
+### Patch Changes
+
+- 21665a1: Show each string of `util.inspect` in full in a task process, so no part of a secret value shows in a line when the string crosses the cut of 10000 characters.
+- 21665a1: A task fails when the reader gives a value that the secret store refuses, also a value of more than 4096 characters.
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the gamepad sources, the field `pad`, and `PAD_FIELD` to the fixture `input-map`.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- a6e3b89: Name the play-test or the check in the text of a package that an install adds after the start of the product construct process.
+- 5e9c780: The construct manager finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 2910ae0: The script host finds the end of the workbench script process also when Node.js gives no close event for it.
+- 2910ae0: A task process finds the end of its child process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- d77ca95: A failed restart counts a scan of the same scripts during it as no load. A change of the scripts still counts.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- cb8cf61: This package uses the storage subsystem that gives each image value its own asset file.
+- 92ee6c7: Take the tabs of the workbench and the changes of its toolkit, renderer, and agent guide.
+- 53538e1: Start a task of a workbench script with a secret only from an action of a person. The update subsystem and the script host take the option `isPerson`.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: A failed restart reports an earlier process that the construct manager kills after `thaw`, even when the process sends a message before its end.
+- d044b71: The workbench script host records the base version of a package added after the start of the workbench scripts at each scan, also while a task runs or the part `update` holds a fault.
+- 07aaafb: Update to the session action record with the pictures and the image calls.
+- 303b53c: Take in two or more asset files that changed while no construct ran, in one input, at the first open.
+- a4f5322: Grant read access to each enclosing node_modules folder of an installed package with no dependencies field, so a hoisted dependency such as ws loads in a pinned install.
+- Updated dependencies [21665a1]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [85b12a8]
+- Updated dependencies [10db05b]
+- Updated dependencies [10db05b]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [a6e3b89]
+- Updated dependencies [16be692]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [3cf4751]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [cb8cf61]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+- Updated dependencies [d044b71]
+- Updated dependencies [d044b71]
+- Updated dependencies [07aaafb]
+- Updated dependencies [303b53c]
+  - @thrashplay/wishem-host-nodejs@0.5.0
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+  - @thrashplay/wishem-scripts@0.6.0
+  - @thrashplay/wishem-update@0.6.0
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.5.0
 
 ### Minor Changes

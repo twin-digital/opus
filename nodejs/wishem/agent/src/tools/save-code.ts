@@ -34,7 +34,7 @@ export type SaveCodeOutcome =
 
 export type SaveCodeContext = Pick<
   ToolContext,
-  'port' | 'stores' | 'folders' | 'codeParts' | 'checker' | 'isOpen' | 'holdBeforeSubmit'
+  'port' | 'stores' | 'folders' | 'codeParts' | 'session' | 'checker' | 'isOpen' | 'holdBeforeSubmit'
 >
 
 const PATH_RULE = /^(?:scripts\/([A-Za-z][A-Za-z0-9]*)\.ts|views\/([A-Za-z][A-Za-z0-9]*)\.tsx)$/

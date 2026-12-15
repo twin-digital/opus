@@ -86,6 +86,42 @@ Stop the workbench with Ctrl+C.
 
    Result: not run: UI run. The project `stage-fit` also runs `tests/layout.guide.spec.ts`, so the number of tests is larger than 8.
 
+## The name and the build in the app bar
+
+This section needs a project that has a React view. Make one as in the designer guide, section "Make a view".
+
+1. Run `wishem new my-game` in a temporary folder. Add a React view. Run `cd my-game && wishem workbench --port 5199 --hub-port 5198`. Open the page.
+
+   Result: the app bar shows `wishem. / my-game`.
+
+2. Press Tab until `Project` has the focus. Press Enter.
+
+   Result: the menu opens with `Build` highlighted. Press Down Arrow, then Up Arrow. Press Escape: the menu closes and `Project` has the focus.
+
+3. Press `Run`. Open `Project` and select `Build`.
+
+   Result: the bar shows `Building`, and `Build` is disabled. The stage still runs.
+
+4. Wait for the end of the build.
+
+   Result: the line under the bar shows `Built: build/my-game`. The folder `build/my-game` and the archive `build/my-game.tar.gz` exist. The stage still runs.
+
+5. Add `product/scripts/broken.ts` with the text `throw new Error('broken at load')`. Build again.
+
+   Result: an alert shows `The build failed.` and lines with `product/scripts/`. No line holds an absolute path.
+
+Stop the workbench with Ctrl+C.
+
+### The build as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=project-build
+   ```
+
+   The test `tests/project-build.guide.spec.ts` does steps 1 to 5. It also builds the same project with the command `wishem build`, and compares the two folders. The result of this run is not in this guide yet.
+
 ## An entity has a position
 
 A component of the type `Position` gives an entity a place in the picture of the stage. This section needs a new project with the type `Coin` and its view. Each Result line below is the result after this change (no run on `main` is possible).
@@ -518,6 +554,45 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `7 passed` and `3 passed`.
+
+## The filters of the entity list and the asset list
+
+The product panel has a box `Filter entities` above the entity list and a box `Filter assets` above the asset list. A row shows when its name, its ID, a label of its component types, or (for an asset) the file name of one of its paths holds the text. Upper case and lower case are equal.
+
+1. Make copies of the fixture and of the workbench model, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/list-filter/model
+   cp -r "$F" "$D/product"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Type `coin` in `Filter entities`. Result: the list shows 3 rows (`Coin pouch`, `Gold coin`, and `Treasure`, which has a component of the type `Coin`), and the count shows `3 of 30`.
+
+2. Press `Clear filter`. Result: the list shows 30 rows, the count shows `30`, the button goes, and the focus is in the box.
+
+3. Type `iron-gate.png` in `Filter assets`. Result: the list shows the asset `iron-gate`, and the count shows `1 of 3`.
+
+4. Type `zzz` in `Filter assets`. Result: the list shows `No asset matches the filter.`, and no row.
+
+5. Clear both boxes. Select the entity `Oak 1`. Type `coin` in `Filter entities`. Result: the row `Oak 1` goes, and the inspector still shows `Oak 1`.
+
+6. Put the focus on the field `Name` of the inspector, and press Ctrl+F. Result: the focus is in `Filter entities`, and the page does not open the find bar of the browser.
+
+Stop the workbench with Ctrl+C.
+
+### The filters as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `1 passed`.
 
 ## The live values of the inspector
 

@@ -80,18 +80,21 @@ const model = (order: readonly Key[], image: string | undefined, tile?: number):
 
 const generator = (handlers: LoadedScript['handlers'], name = 'Generator'): LoadedScript => ({
   name,
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers,
 })
 const sprite = (handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Sprite',
+  code: '',
   componentType: SPRITE,
   props: { image: IMAGE },
   handlers,
 })
 const looper = (handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Looper',
+  code: '',
   componentType: LOOPER,
   props: { image: LOOP_IMAGE, self: SELF },
   handlers,
@@ -215,6 +218,7 @@ describe('the values of an own write', () => {
   const ITEMS = 'fld_1b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d4e'
   const holder = (handler: NonNullable<LoadedScript['handlers']['start']>): LoadedScript => ({
     name: 'Holder',
+    code: '',
     componentType: HOLDER,
     props: { flag: FLAG, items: ITEMS },
     handlers: { start: handler },

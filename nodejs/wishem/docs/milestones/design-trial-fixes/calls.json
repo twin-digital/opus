@@ -1,0 +1,45 @@
+[
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "name": "dot",
+      "pixels": {
+        "palette": {
+          "a": "#dc2626",
+          "b": "#2563eb"
+        },
+        "rows": ["ab", "ba"],
+        "scale": 4
+      }
+    }
+  },
+  {
+    "tool": "addAsset",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+          "fields": {
+            "fld_88820135-b958-4773-8066-73a2691fafa5": "$1.hash"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addAsset",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+          "fields": {
+            "fld_88820135-b958-4773-8066-73a2691fafa5": "$1.hash"
+          }
+        }
+      ]
+    }
+  }
+]

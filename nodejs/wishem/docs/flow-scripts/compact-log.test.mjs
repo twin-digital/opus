@@ -130,7 +130,7 @@ test('record writes one row for a compact with the measured columns', () => {
   near(r.beforeHours, 2)
   assert.equal(r.beforeFirstCtx, '50010')
   assert.equal(r.beforeLastCtx, '52010')
-  near(r.beforeUnits, 0.06301 + 0.01126 + 0.01146)
+  near(r.beforeUnits, 0.07051 + 0.00741 + 0.00753)
   assert.equal(r.firstInput, '5')
   assert.equal(r.firstCacheWrite, '10000')
   assert.equal(r.firstCacheRead, '0')
@@ -145,14 +145,14 @@ test('the summary is an estimate, the saving and the break-even follow the count
   run(['record', '--transcript', t, '--log', log])
   const [r] = rows(log)
   assert.equal(r.summaryEstimated, '1')
-  near(r.summaryUnits, 0.0302)
-  near(r.firstUnits, 0.012505)
+  near(r.summaryUnits, 0.02604)
+  near(r.firstUnits, 0.014005)
   assert.equal(r.resumeCalls, '1')
   assert.equal(r.resumeGrowth, '105')
-  near(r.resumeUnits, 0.0011305)
-  near(r.savingUnits, 0.016802)
-  near(r.netUnits, 0.016802 - (0.0302 + 0.012505 + 0.0011305))
-  assert.equal(Number(r.breakEvenCalls).toFixed(1), '10.4')
+  near(r.resumeUnits, 0.0003451)
+  near(r.savingUnits, 0.0033604)
+  near(r.netUnits, 0.0033604 - (0.02604 + 0.014005 + 0.0003451))
+  assert.equal(Number(r.breakEvenCalls).toFixed(1), '48.1')
 })
 
 test('model weights apply to the units', () => {
@@ -160,7 +160,7 @@ test('model weights apply to the units', () => {
   const t = put(dir, 's.jsonl', session().replaceAll('claude-sonnet-5-5', 'claude-opus-5-5'))
   const log = join(dir, 'c.csv')
   run(['record', '--transcript', t, '--log', log])
-  near(rows(log)[0].firstUnits, 0.012505 * 5)
+  near(rows(log)[0].firstUnits, 0.014005 * 1.4)
 })
 
 test('repeated work counts results of reads that also occur before, without the flow file', () => {
@@ -187,7 +187,7 @@ test('a cache loss in the segment before is counted', () => {
   run(['record', '--transcript', t, '--log', log])
   const [r] = rows(log)
   assert.equal(r.cacheLossCalls, '1')
-  near(r.cacheLossUnits, (52000 * (1.25 - 0.1)) / 1e6)
+  near(r.cacheLossUnits, (52000 * (1.4 - 0.02)) / 1e6)
 })
 
 test('record is idempotent', () => {
@@ -293,8 +293,8 @@ test('report --json and --since', () => {
   run(['record', '--transcript', put(dir, 'a.jsonl', session()), '--log', log])
   const all = JSON.parse(run(['report', '--log', log, '--json']).out)
   assert.equal(all.rows.length, 1)
-  near(all.totals.saving, 0.016802)
-  near(all.totals.cost, 0.0302 + 0.012505 + 0.0011305)
+  near(all.totals.saving, 0.0033604)
+  near(all.totals.cost, 0.02604 + 0.014005 + 0.0003451)
   assert.equal(JSON.parse(run(['report', '--log', log, '--json', '--since', '2026-12-01']).out).rows.length, 0)
 })
 

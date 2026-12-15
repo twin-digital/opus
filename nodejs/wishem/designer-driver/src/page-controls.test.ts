@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillProblem, sameValue } from './page-controls.js'
+import { fillProblem, readUntil, sameValue } from './page-controls.js'
 
 describe('fillProblem', () => {
   it('says that no control has the name', () => {
@@ -37,5 +37,28 @@ describe('sameValue', () => {
   it('compares a color without the case', () => {
     expect(sameValue('color', '#FF00aa', '#ff00aa')).toBe(true)
     expect(sameValue('color', '#ff00aa', '#ff00ab')).toBe(false)
+  })
+})
+
+describe('readUntil', () => {
+  it('reads again until the value is done', async () => {
+    let reads = 0
+    await expect(
+      readUntil(
+        () => Promise.resolve(++reads),
+        (value) => value === 3,
+      ),
+    ).resolves.toBe(3)
+    expect(reads).toBe(3)
+  })
+
+  // The limit of the read is 3 s.
+  it('gives the last value when the limit ends', { timeout: 15_000 }, async () => {
+    await expect(
+      readUntil(
+        () => Promise.resolve('old'),
+        () => false,
+      ),
+    ).resolves.toBe('old')
   })
 })

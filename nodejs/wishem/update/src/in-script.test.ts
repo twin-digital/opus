@@ -38,6 +38,7 @@ const tracker = () => {
 const open = (handler: LoadedScript['handlers'][string], inScript?: UpdateOptions['inScript']): Hub => {
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: { 'time/advance': handler },
@@ -218,7 +219,13 @@ describe('the option inScript of the update subsystem', () => {
           ...createUpdate({
             store: createStore({ model: model() }),
             scripts: [
-              { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers: { 'time/advance': counting } },
+              {
+                name: 'Thing',
+                code: '',
+                componentType: THING,
+                props: { count: COUNT },
+                handlers: { 'time/advance': counting },
+              },
             ],
           }),
         ],

@@ -100,12 +100,16 @@ if (wip) {
     spawnSync(process.execPath, [checkChange, ...args], {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
-      env: process.env,
+      env: { ...process.env, WISHEM_UNIT_DEFER: '1' },
     })
   const tests = hasReceipt(run) ? { status: 0 } : run('run', '--lint-test')
   if (tests.status !== 0) {
     const lines = `${tests.stdout}${tests.stderr}`.split('\n').filter((line) => line.trim() !== '')
     for (const line of lines.slice(-8)) console.log(line)
+    if (tests.status === 3 && tests.stdout.includes('in its own Bash call'))
+      refuse(
+        'unit-test parts remain: run check-change.mjs run --lint-test in its own Bash call (timeout 600000 ms); on exit 3 run it again, on exit 0 run ship.mjs again',
+      )
     if (tests.status === 3) refuse('lint and tests stopped before the end: run ship.mjs again')
     refuse(`checks failed (exit ${tests.status}): fix them, or push with --wip "<reason>"`)
   }

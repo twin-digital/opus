@@ -30,6 +30,7 @@ wishem-driver close [--project <folder>]
 | 0    | The command is done.                   |
 | 1    | An error, a refusal, or a usage error. |
 | 2    | The limit of `wait-reply`.             |
+| 3    | A question waits for an answer.        |
 
 An error line is `<command>: <message>` on the error output. A usage error prints the usage and ends with exit code 1.
 
@@ -74,16 +75,17 @@ wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 ```
 
-`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. `<n>` is the seconds of work. At the limit (default 900 s, which counts the whole wait, with the time that a question waited), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
+`wait-reply` polls every second. When the agent is not busy for 4 polls in a row, it prints the text of the last turn of the conversation (or `No wishes yet.`) and `wait-reply: <n> s`, and ends with exit code 0. `<n>` is the seconds of work of the wish, all calls together. When a question waits for an answer (the dock shows `Wishem waits for your answer`), it returns at once. It prints the text of the question, the line `buttons: <names>` with the names of the buttons of the question, and the line `wait-reply: question`, adds no line to the wish log, and ends with exit code 3. Answer with `click <button>`, then run `wait-reply` again: it waits for the same wish. At the limit (default 900 s of one call), it prints the text as it is and `wait-reply: limit <s> s`, and ends with exit code 2. `wait-reply` is for use after `wish`: the first polls that show no work count as quiet, so a call before the wish starts returns the last turn at once. The call waits for the `--timeout` plus 30 s. Each other command except `close` waits at most 120 s for the session, and `close` waits at most 30 s. When the session does not answer in that time, the command prints `<command>: the session did not answer in the limit of <s> s` and ends with exit code 1.
 
 ### The wish log
 
-Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/driver/wishes.jsonl`:
+Each reply that `wait-reply` prints adds one JSON line (a question adds none, so one wish has one line) to `<project>/.wishem/driver/wishes.jsonl`:
 
 ```json
 {
   "at": "<ISO time>",
   "text": "<the last wish>",
+  "wishAt": "<ISO time of the last wish>",
   "seconds": 38,
   "waitedSeconds": 0,
   "timedOut": false,
@@ -91,7 +93,7 @@ Each reply that `wait-reply` prints adds one JSON line to `<project>/.wishem/dri
 }
 ```
 
-`text` is empty when the session has sent no wish. `seconds` is the time of work: the time that a question waited for the person is not in it. `waitedSeconds` is the time that a question waited.
+`text` is empty when the session has sent no wish. `wishAt` is the time at which the session sent the last wish, and it is absent when the session has sent no wish. Each reply of one wish has the same `wishAt`, so a count of the different `wishAt` values is the count of wishes. `seconds` is the time of work: the time from the return of a question to the next call of `wait-reply` is not in it. `waitedSeconds` is that time.
 
 ### Click
 
@@ -115,7 +117,7 @@ wishem-driver fill <label> <value> [--in <name>] [--project <folder>]
 - A slider: `fill` sets the number of a range field. For a slider with the role `slider`, `fill` presses the arrow keys until the value is reached.
 - A color field takes `#rrggbb`.
 
-`fill` waits until the page has no `[aria-busy="true"]` element (at most 5 s), reads the control again, and prints `fill: <label> = <value after the change>`. A new line in a value prints as `\n`. `fill` writes no file and sets no image bytes.
+`fill` waits until the page has no `[aria-busy="true"]` element (at most 5 s). Then `fill` reads the control until it has the asked value (at most 3 s), because an app can apply a value late. For a slider with the role `slider`, `fill` also waits at most 3 s for the value to change after each key. `fill` prints `fill: <label> = <value after the change>`. A new line in a value prints as `\n`. `fill` writes no file and sets no image bytes.
 
 Each of these ends with exit code 1 and prints on the error output:
 
@@ -167,14 +169,14 @@ wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 ```
 
-`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
+`state` prints the lines `entities:`, one line for each row (`<Component>.<field> = <value>`, with the marks `[saving]` and `[no value]`), `alert:`, `inspector:`, `run:`, and `stage:`, or `panel: none`. The line before the last line is `tasks: working` when the page shows a task status that works, and `tasks: idle` otherwise. The command does not see a task whose status the page does not show. The last line is `agent: busy` when the dock shows the button `Stop` or the text `Wishem is working`, and `agent: idle` otherwise. The format is the format of `page-driver.mjs`.
 
 ## Use by an agent
 
 - Run one command for each action: `open`, then `wish`, `wait-reply`, `click`, `key`, `shot`, `state`, then `close`.
 - Set `WISHEM_DRIVER_PROJECT` to the project folder one time, so each command finds the session.
 - Quote the text of a wish. The shell must pass it as one argument.
-- Call `wait-reply` after each `wish`. Read the reply, then decide the next command.
+- Call `wait-reply` after each `wish`. Read the reply, then decide the next command. On exit code 3, read the question and its buttons, press one with `click`, and call `wait-reply` again.
 - Call `close` at the end, also after an error. `close` removes the browser container.
 
 ## Session files

@@ -192,7 +192,7 @@ describe('the faults of a product construct process', () => {
     await setup()
     const productScripts = await writeScripts('loop-stop', handlerCode("console.log('looping'); for (;;) {}"))
     const lines: string[] = []
-    const construct = await launch({ productScripts, stepMs: 10, pingMs: 60000, stopMs: 4000 }, true, (line) =>
+    const construct = await launch({ productScripts, stepMs: 10, pingMs: 60000, stopMs: 500 }, true, (line) =>
       lines.push(line),
     )
     await vi.waitFor(
@@ -204,9 +204,9 @@ describe('the faults of a product construct process', () => {
     const begin = Date.now()
     await construct.close()
     const elapsed = Date.now() - begin
-    // The default stopMs is 2 s, so a wait of at least 3.5 s shows that the option applies.
-    expect(elapsed).toBeGreaterThanOrEqual(3500)
-    expect(elapsed).toBeLessThan(12000)
+    // The default stopMs is 2 s, so an end before 1.9 s shows that the option applies.
+    expect(elapsed).toBeGreaterThanOrEqual(450)
+    expect(elapsed).toBeLessThan(1900)
     await untilGone(construct.pid)
   })
 

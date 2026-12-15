@@ -1,4 +1,4 @@
-// The check of one item of a list of tool calls, for call-tools.ts and topic-calls.ts.
+// The check of one item of a list of tool calls, for call-tools.ts.
 import type { ToolCall } from './call-tools.ts'
 
 /**

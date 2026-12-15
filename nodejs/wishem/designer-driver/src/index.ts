@@ -17,7 +17,7 @@ export interface SessionFile {
 }
 
 export interface CallResult {
-  exitCode: 0 | 1 | 2
+  exitCode: 0 | 1 | 2 | 3
   out: string
   err?: string
 }
@@ -25,6 +25,10 @@ export interface CallResult {
 export interface WishLogLine {
   at: string
   text: string
+  /**
+   * The time (ISO) at which the session sent the wish. Each reply of one wish has the same value. Absent when no wish was sent.
+   */
+  wishAt?: string
   /**
    * Seconds of work. The time that a question waited for the person is not in it.
    */

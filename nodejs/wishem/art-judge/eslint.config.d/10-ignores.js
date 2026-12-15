@@ -1,2 +1,2 @@
-// The fake Claude command is a plain child program that the tests start.
-export default [{ ignores: ['fake/fake-claude.mjs'] }]
+// The fake Claude command is plain JavaScript that only the tests run.
+export default [{ ignores: ['fake/**'] }]

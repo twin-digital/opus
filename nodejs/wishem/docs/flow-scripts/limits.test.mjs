@@ -27,6 +27,10 @@ test('a missing file gives the defaults of the code and no fault', () => {
   assert.deepEqual(result, { limits: DEFAULT_LIMITS, faults: [], exists: false })
   assert.notEqual(result.limits, DEFAULT_LIMITS)
 })
+test('the defaults of the UI start are 4 runs and a Docker host memory of 75 %', () => {
+  assert.equal(DEFAULT_LIMITS.caps.uiRuns, 4)
+  assert.equal(DEFAULT_LIMITS.stops.dockerMemPct, 75)
+})
 test('a value of the file replaces the default, and each other value stays', () => {
   const { limits, faults, exists } = loadLimits(
     file({ caps: { total: 7 }, stops: { minFreeGb: 4 }, heavySlots: 3, gates: { G2: false }, pace: { x: 1 } }),
@@ -101,6 +105,7 @@ test('the flow file gives each number of FLOW_NUMBERS, and each one is the defau
       'stops.memoryPsi',
       'stops.minFreeGb',
       'stops.maxLogAgeMinutes',
+      'stops.dockerMemPct',
     ],
   )
 })
@@ -137,4 +142,13 @@ test('slotLockNames gives one lock name for each slot, and keeps the names of sl
   ])
   assert.equal(slotLockNames(6).length, 6)
   assert.equal(slotLockNames(6)[5], 'wishem-heavy-6.lock')
+})
+
+test('breakTest.enabled is off by default and a boolean of the file replaces it', () => {
+  assert.equal(DEFAULT_LIMITS.breakTest.enabled, false)
+  assert.equal(loadLimits(file({ gates: { G1: false } })).limits.breakTest.enabled, false)
+  assert.equal(loadLimits(file({ breakTest: { enabled: true } })).limits.breakTest.enabled, true)
+  const bad = loadLimits(file({ breakTest: { enabled: 'yes' } }))
+  assert.deepEqual(bad.faults, ['breakTest.enabled is not true or false'])
+  assert.equal(bad.limits.breakTest.enabled, false)
 })

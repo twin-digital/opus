@@ -14,6 +14,11 @@ const SOURCE_A = 'https://api.pixellab.ai/v2/openapi.json'
 const SOURCE_B = 'https://www.pixellab.ai/pixellab-api'
 const SOURCE_C = 'https://www.pixellab.ai/llms.txt'
 const CHECKED = '2026-12-05'
+const CALL = 'https://api.pixellab.ai/v2/create-image-pixen'
+const CALLED = '2026-12-13'
+const RECORDED = '2026-12-15'
+const GENERATE_CALL = 'https://api.pixellab.ai/v2/generate-image-v2'
+const EDIT_CALL = 'https://api.pixellab.ai/v2/edit-images-v2'
 const NOT_VERIFIED = 'not verified'
 
 /**
@@ -27,6 +32,7 @@ const FACT_ROWS: readonly (readonly [string, string])[] = [
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
+  [CALL, CALLED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
   [SOURCE_A, CHECKED],
@@ -34,7 +40,7 @@ const FACT_ROWS: readonly (readonly [string, string])[] = [
   [SOURCE_B, CHECKED],
   [SOURCE_B, NOT_VERIFIED],
   [SOURCE_C, CHECKED],
-  [SOURCE_A, NOT_VERIFIED],
+  [GENERATE_CALL, RECORDED],
   [SOURCE_B, CHECKED],
   [SOURCE_A, NOT_VERIFIED],
   [SOURCE_A, NOT_VERIFIED],
@@ -43,6 +49,14 @@ const FACT_ROWS: readonly (readonly [string, string])[] = [
   [SOURCE_B, NOT_VERIFIED],
   [SOURCE_A, NOT_VERIFIED],
   [SOURCE_A, NOT_VERIFIED],
+  [SOURCE_A, RECORDED],
+  [SOURCE_A, RECORDED],
+  [GENERATE_CALL, RECORDED],
+  [EDIT_CALL, RECORDED],
+  [GENERATE_CALL, RECORDED],
+  [GENERATE_CALL, RECORDED],
+  [EDIT_CALL, RECORDED],
+  [SOURCE_B, RECORDED],
 ]
 
 let text = ''
@@ -101,6 +115,14 @@ describe('the topic pixellab: the parts of the API', () => {
     expect(errors).toMatch(/`detail`[^.]*list/)
   })
 
+  it('gives the two forms of image.base64 and how to read each one', () => {
+    const body = section('The response')
+    expect(body).toContain('a `data:` URL')
+    expect(body).toMatch(/plain base64[^.]*`format` field/)
+    expect(body).toContain('For a `data:` URL, take the text after `base64,`.')
+    expect(body).toContain('For plain base64, take all of the text.')
+  })
+
   it('gives a time limit of some minutes and the price of one image', () => {
     expect(section('The request')).toMatch(/some minutes/)
     expect(section('Price')).toContain('$0.00718')
@@ -114,6 +136,7 @@ describe('the topic pixellab: the parts of the API', () => {
       'The request',
       'The response',
       'Errors',
+      'Reference pictures and edits',
       'Price',
       'Decisions',
       'Small sprites',
@@ -170,12 +193,73 @@ describe('the topic pixellab: the table of facts', () => {
     for (const row of rows()) {
       expect(row, row.join('|')).toHaveLength(3)
       expect(row[1]).toMatch(/^https:\/\/\S+$/)
-      expect(row[2]).toMatch(/^(2026-12-05|not verified)$/)
+      expect(row[2]).toMatch(/^(2026-12-05|2026-12-13|2026-12-15|not verified)$/)
     }
   })
 
   it('gives each row the source and the date of its fact', () => {
     expect(rows().map((row) => [row[1], row[2]])).toEqual(FACT_ROWS)
+  })
+})
+
+describe('the topic pixellab: the endpoints of a reference picture and of an edit', () => {
+  const body = () => section('Reference pictures and edits')
+
+  it('gives the request of generate-image-v2 with a reference picture', () => {
+    const part = body()
+    expect(part).toContain('POST https://api.pixellab.ai/v2/generate-image-v2')
+    for (const key of ['reference_images', 'usage_description', '`size`', '`image`', 'at most 4']) {
+      expect(part, key).toContain(key)
+    }
+  })
+
+  it('gives the request of an edit by text, and says that edit-images-v2 takes no reference_images', () => {
+    const part = body()
+    expect(part).toContain('POST https://api.pixellab.ai/v2/edit-images-v2')
+    for (const key of ['`method`', '`edit_with_text`', '`edit_images`', '`image_size`', '`description`']) {
+      expect(part, key).toContain(key)
+    }
+    expect(part).toMatch(/`edit-images-v2` takes no `reference_images`/)
+  })
+
+  it('gives the background job: the answer, the read, the statuses, and the place of the pictures', () => {
+    const part = body()
+    for (const text_ of [
+      '202',
+      '`background_job_id`',
+      'GET https://api.pixellab.ai/v2/background-jobs/<id>',
+      '`processing`',
+      '`completed`',
+      '`failed`',
+      '`last_response.images`',
+      'plain base64',
+    ]) {
+      expect(part, text_).toContain(text_)
+    }
+    expect(part).toMatch(/`usage`[^.]*top level/)
+    expect(part).toMatch(/`usage.type` `generations`[^\n]*no price in dollars/)
+  })
+
+  it('gives the number of pictures of one answer and the price of a request, not of a picture', () => {
+    expect(body()).toMatch(/up to 64 pictures/)
+    expect(section('Price')).toMatch(/\| generate-image-v2 +\| up to 256 by 256 +\| \$0\.08 +\|/)
+    expect(section('Price')).toMatch(/\| edit-images-v2 +\| up to 256 by 256 +\| \$0\.08 +\|/)
+    expect(section('Price')).toMatch(/price of a request/)
+  })
+
+  it('has no json block for these requests and answers', () => {
+    expect(body()).not.toContain('```')
+  })
+
+  it('has one row for a real answer of each endpoint, each with its date', () => {
+    const recorded = section('Facts')
+      .split('\n')
+      .filter((line) => line.startsWith('|') && line.includes('A real answer of'))
+      .map((line) => line.split('|').map((cell) => cell.trim()))
+    expect(recorded.map((row) => [/`([a-z0-9-]+)`/.exec(row[1] ?? '')?.[1], row[2], row[3]])).toEqual([
+      ['generate-image-v2', GENERATE_CALL, RECORDED],
+      ['edit-images-v2', EDIT_CALL, RECORDED],
+    ])
   })
 })
 
@@ -266,6 +350,11 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       expect(names.indexOf('pixellab')).toBe(names.indexOf('packages') + 1)
       expect(names.indexOf('renderers')).toBe(names.indexOf('pixellab') + 1)
       expect(topics.find((topic) => topic.name === 'pixellab')?.title).toBe('PixelLab')
+      for (const removed of ['generators', 'image-filters']) {
+        const result = await connection.client.callTool({ name: 'guide', arguments: { topic: removed } })
+        expect(result.isError, removed).toBe(true)
+        expect(JSON.stringify(result.content), removed).toContain(`No guide topic has the name \\"${removed}\\".`)
+      }
     } finally {
       await connection.close()
     }
@@ -280,7 +369,7 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       const missing = await connection.client.callTool({ name: 'guide', arguments: { topic: 'physics' } })
       expect(missing.isError).toBe(true)
       expect(JSON.stringify(missing.content)).toContain(
-        'No guide topic has the name \\"physics\\". The topics are: assets, generators, image-filters, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.',
+        'No guide topic has the name \\"physics\\". The topics are: assets, image-pipeline, model-contract, packages, pixellab, renderers, script-api, sidecars, stage-types, tasks, view-api, workbench-and-product.',
       )
     } finally {
       await connection.close()

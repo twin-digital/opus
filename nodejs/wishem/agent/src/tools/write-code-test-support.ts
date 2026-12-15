@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { afterAll, afterEach, expect } from 'vitest'
 import type { CodeChecker } from '../check/checker.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
@@ -35,6 +35,7 @@ export const WB_VIEWS = wishemPath('workbench-app/src/views')
 export const WB_SCRIPTS = wishemPath('workbench/scripts')
 export const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 export const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
+export const COUNT_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 export const SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
 export const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
 export const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
@@ -107,6 +108,10 @@ export interface Setup {
    */
   place?: WishPlace
   wishText?: string
+  /**
+   * Model subsystems that the hub holds besides the stores and the code parts.
+   */
+  subsystems?: readonly ModelSubsystem[]
 }
 
 export interface Rig {
@@ -134,6 +139,7 @@ export const rig = async (setup: Setup = {}): Promise<Rig> => {
       createCode({ id: 'code', files: workbench }),
       createCode({ id: 'product-code', files: product }),
       ...(setup.place === undefined ? [] : [createWishList()]),
+      ...(setup.subsystems ?? []),
     ],
   })
   hub.start()

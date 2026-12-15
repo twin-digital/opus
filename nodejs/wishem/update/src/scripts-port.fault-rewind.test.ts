@@ -25,6 +25,7 @@ const build = () => {
   const broken = { start: false, tick: false }
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: {

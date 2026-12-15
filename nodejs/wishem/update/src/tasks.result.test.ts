@@ -93,6 +93,7 @@ const scriptsOf = (
 ) => [
   {
     name: 'Generator',
+    code: '',
     componentType: GEN,
     props,
     handlers: options.generator ?? {
@@ -100,7 +101,7 @@ const scriptsOf = (
       changed: () => ({ prompt: 'changed' }),
     },
   },
-  { name: 'Plain', componentType: PLAIN, props: { title: TITLE }, handlers: options.plain ?? {} },
+  { name: 'Plain', code: '', componentType: PLAIN, props: { title: TITLE }, handlers: options.plain ?? {} },
 ]
 
 const open = (options: Options = {}) => {

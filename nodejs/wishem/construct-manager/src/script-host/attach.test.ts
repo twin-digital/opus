@@ -260,6 +260,7 @@ const productModel: Model = {
 
 const generator: LoadedScript = {
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET, prompt: PROMPT },
   handlers: {
@@ -430,6 +431,7 @@ describe('attachScriptHost with the new assets of a task result', () => {
   const open = async () => {
     const maker: LoadedScript = {
       name: 'Generator',
+      code: '',
       componentType: MAKER,
       props: {},
       handlers: { generate: task(() => Promise.resolve(undefined)) as unknown as Handler<Record<string, PropValue>> },

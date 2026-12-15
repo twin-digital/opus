@@ -43,13 +43,13 @@ test('a rulings file has the name <change>-<step>-rulings.txt and a line that st
 test('the skip counts are the rows of ruling-skips.csv of the lead and of the subagents', () => {
   assert.deepEqual(gates.skipCounts(), { total: 0, lead: 0, subagent: 0 })
   const line = () => gates.gateLines().find((entry) => entry.startsWith('G2 '))
-  assert.match(line(), /; skips 0 \(lead 0, subagent 0\); /)
+  assert.match(line(), /; old skips 0 \(lead 0, subagent 0\); /)
   writeFileSync(
     gates.SKIPS_FILE,
     `${gates.SKIPS_HEADER}\na,1,lead,I1,x\n\nb,2,subagent,I1,"the lead, see ""R1"""\nc,2,lead,I2,y\n`,
   )
   assert.deepEqual(gates.skipCounts(), { total: 3, lead: 2, subagent: 1 })
-  assert.match(line(), /; skips 3 \(lead 2, subagent 1\); /)
+  assert.match(line(), /; old skips 3 \(lead 2, subagent 1\); /)
 })
 test('the line of G4 names each tool that the gate refuses', () => {
   const line = gates.gateLines().find((entry) => entry.startsWith('G4 '))

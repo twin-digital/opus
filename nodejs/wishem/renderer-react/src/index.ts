@@ -1,5 +1,6 @@
 export { Renderer } from './Renderer.js'
 export type { PortReader, RendererProps } from './Renderer.js'
+export { drawnEntities } from './drawn-entities.js'
 export { browserFrames } from './frames.js'
 export type { FrameSource } from './frames.js'
 export { collectViews, ViewCollectionError } from './collect-views.js'
