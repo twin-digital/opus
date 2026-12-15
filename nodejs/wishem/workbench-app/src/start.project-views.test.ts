@@ -16,8 +16,9 @@ const REQUEST_MS = 5_000
 const MESSAGE_MS = 10_000
 const CLOSE_MS = 15_000
 const TEST_MS = 90_000
-const SAVE_WAIT_MS = 6_000
-const SAVE_ATTEMPTS = 3
+// The first save can be lost, so each attempt is short. The attempts give 18 s in total.
+const SAVE_WAIT_MS = 2_000
+const SAVE_ATTEMPTS = 9
 const REMOVE_MS = 20_000
 const REMOVE_STABLE_MS = 1_500
 const REMOVE_POLL_MS = 200
