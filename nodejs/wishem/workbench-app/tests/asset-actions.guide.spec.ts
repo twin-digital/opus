@@ -123,7 +123,7 @@ test('steps 1 to 7: rename, replace, and remove an asset with two uses', async (
     })
     await startServer(['--product', product, '--product-scripts', scripts, '--product-views', views], started)
     await page.goto('/', { timeout: WAIT })
-    await expect(page.getByRole('button', { name: 'Import images' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Add image', exact: true })).toBeEnabled()
 
     // Step 2: drop `hero.png`, and select it in the field `image` of each of the two entities.
     await dropFiles(page, [{ name: 'hero.png', type: 'image/png', bytes: await readFile(join(drop, 'hero.png')) }])
