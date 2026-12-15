@@ -25,11 +25,34 @@ The designer opens an image asset with `Edit image` (or a double click) and gets
 - The stage type `File`: its output is the picture of its setting `file`. It does not use its input.
 - The stage type `Asset`: its output is the picture of the image asset that its setting `asset` follows, or no picture. It does not cost money and does not use its input.
 - The stage type `Generate`: it asks PixelLab for pictures. See "The stage Generate".
+- The check stage types: `Size check`, `Alpha check`, `Palette check`, `Margin check`, `Body check`, `Set palette check`, `Pair check`, and `Series check`. See "The check stage types".
 - The type `Pipeline`, the type of the pipeline component: it gives the picture of its setting `pick`, or the first picture of its input. With no input, it gives the blank picture, which is magenta when `blank` has no value. It crops or pads the picture to the size. It scales no picture.
 
 No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
 
 When a wish needs a step, a filter, or a stage that the list of `Add step` does not have, make a stage type in the project. See the topic `stage-types`.
+
+## The check stage types
+
+A check stage type tests pictures. It does not cost money and has the action label `Check`. Add one with `addStage`, and set a number with `setStage`. An empty setting uses the default.
+
+A picture check works on each input picture alone. A picture that passes is an output picture with the note `check` set to `pass`. A picture that fails is dropped with the reason of its check, and `readPipeline` gives the reason in `dropped`. A picture that is not a PNG file is dropped too. The state field `result` holds `<passed> of <count> pictures pass.` A run with `add` checks only the new pictures, and `result` counts the pictures of the whole output.
+
+| Type            | Settings               | Defaults                        |
+| --------------- | ---------------------- | ------------------------------- |
+| `Size check`    | `width`, `height`      | none: a run with no value fails |
+| `Alpha check`   | `opaque` (`boolean`)   | the alpha is 0 or 255           |
+| `Palette check` | `colours`              | 24                              |
+| `Margin check`  | `margin`, `min`, `max` | 1, 25, and 90                   |
+| `Body check`    | `share`                | 80                              |
+
+A set check reads named pictures from the reference setting `set`. Write `set` with `setReferences`, and give each item a `name`. A set check does not change the pictures of its pipeline: its output is its input. It writes `result` as `pass` or `fail: <reason>`, and a fail also writes the reason in `problem`. A set with the wrong number of items fails the run. A stage that follows a pipeline in `set` runs again when that pipeline gets a new result. A set check can be in any pipeline, for example in the pipeline of a sheet asset.
+
+| Type                | Settings                                       | Defaults           | Items of `set` |
+| ------------------- | ---------------------------------------------- | ------------------ | -------------- |
+| `Set palette check` | `colours`                                      | 24                 | any number     |
+| `Pair check`        | `differ`                                       | 8                  | 2              |
+| `Series check`      | `keep2Min`, `keep2Max`, `keep3Min`, `keep3Max` | 65, 85, 30, and 50 | 3              |
 
 ## The stage Generate
 

@@ -40,5 +40,5 @@ Read: design.md "Context", D3, D4; spec `wishem/agent/guide` requirement "The to
 Files: `nodejs/wishem/agent/guide/image-pipeline.md`, the guide test of `nodejs/wishem/agent` that reads the topics
 Interfaces: none
 
-- [ ] 4.1 Add a test that the topic names each of the eight types and its settings; show the failing run
-- [ ] 4.2 Write the section of the check stage types in `image-pipeline.md`; verify the test and the type check of the code examples of the guide pass
+- [x] 4.1 Add a test that the topic names each of the eight types and its settings; show the failing run
+- [x] 4.2 Write the section of the check stage types in `image-pipeline.md`; verify the test and the type check of the code examples of the guide pass
