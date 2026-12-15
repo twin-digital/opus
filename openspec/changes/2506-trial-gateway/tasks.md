@@ -39,9 +39,9 @@ Read: design.md D1, D3, D4, D7, D8, "Interfaces", "Sequence", "Failure Modes", "
 Files: `nodejs/wishem/image-trial/src/gateway.ts` (new), `nodejs/wishem/image-trial/src/price.ts` (new), `nodejs/wishem/image-trial/src/gateway.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `readRun` (Task 3), `loadGeneratePrice` (`image-pipeline/node`), the fake image service bin; produces `startGateway` (with `key` and `clock`), `readGatewayRecord`, `GatewayLine`
 
-- [ ] 4.1 Write the tests of each scenario of the three requirements that name the gateway and of each gateway row of "Failure Modes", with the fake bin as the image service; the restart test writes an image record with a run cost of $0.24 and `startedAt` 90 minutes before the clock of the test, and checks that with `minutes` 180 a clock of +91 minutes is accepted and +181 is refused; show the failing run
-- [ ] 4.2 Implement the forward, the price (D3), the limits, the record, the lock, and the restart (D4); verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
-- [ ] 4.3 Write test guide step 3 as a `gateway.test.ts` case with a hub; write the README section "gateway"
+- [x] 4.1 Write the tests of each scenario of the three requirements that name the gateway and of each gateway row of "Failure Modes", with the fake bin as the image service; the restart test writes an image record with a run cost of $0.24 and `startedAt` 90 minutes before the clock of the test, and checks that with `minutes` 180 a clock of +91 minutes is accepted and +181 is refused; show the failing run
+- [x] 4.2 Implement the forward, the price (D3), the limits, the record, the lock, and the restart (D4); verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
+- [x] 4.3 Write test guide step 3 as a `gateway.test.ts` case with a hub; write the README section "gateway"
 
 ## Task 5: The model command and its limits
 

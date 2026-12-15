@@ -71,3 +71,49 @@ wishem-image-trial start <run>
 the run counts from `startedAt`, not from the first request.
 
 A run that has `startedAt` gives `start: the run started at <time>.` and exit code 1. `start` changes no file then.
+
+## gateway
+
+```
+wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
+```
+
+The gateway listens on `127.0.0.1` (default port: `gatewayPort` of the run) and prints `gateway: listening at <url>`. It
+stops with exit code 0 on `SIGTERM` or `SIGINT`. The default image service is `https://api.pixellab.ai`.
+
+The gateway reads the real key from the secret `pixellab` of the secret store of the user (`WISHEM_SECRETS_FILE`, or the
+default file). A missing key gives `gateway: the secret "pixellab" is not in the secret store <file>.` and exit code 1.
+A second gateway for one run gives `gateway: the run has a gateway (process <pid>).` and exit code 1. The lock file is
+`private/gateway.lock`. The lock of a process that is gone is removed.
+
+A request under `/v2/` needs `Authorization: Bearer <token>`, with the token in `private/secrets.json`. The gateway sends
+the request on with the real key and gives the status and the body of the answer. A wrong token (also the real key) gives 401. A path that is not under `/v2/` gives 404. A method that is not `GET` or `POST` gives 405. No output and no record
+holds the real key or the token.
+
+### The limits
+
+A `POST` request is refused with 402 and `{"detail": "<reason>"}` in this order:
+
+1. `The run has not started.` (no `startedAt` in `private/state.json`).
+2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
+3. `The limit of the slot <slot> is $<slotUsd>: $<spent> is spent, and this request can cost $<price>.`
+4. `The limit of the run is $<runUsd>: ...` in the same form.
+5. `The request names no target.` (no header `x-wishem-target`).
+
+The price is `generatePrice` of the stage `Generate` for the size, the references, and the endpoint of the body, for one
+request. A size with no price gets the highest price of the table of the endpoint. The cost is `usage.usd` of the answer,
+or the price when the answer gives none. A job keeps the price as its cost until a read of the job gives `usage.usd`. A
+request that gets no answer in 300 s gives 504 and keeps the price as its cost. A `GET` request (the read of a job) passes
+with no limit. The limits `runUsd` and `slotUsd` apply to the image calls only.
+
+The slot of a request comes from `x-wishem-target`, the ID of a component. The asset of the product model of the copy that
+holds the component is the asset of the request. The slot is the manifest slot (of the slots of the run) whose asset file
+is the file of that asset. A request with no slot counts for the run only.
+
+### The record
+
+`private/gateway.jsonl` has one line for each request under `/v2/` with a correct token: `at`, `method`, `path`, `status`,
+`asset`, `slot`, `price`, `cost`, and `refused` (the reason of a refusal). A line is written before the answer goes back.
+The line of a read of a job that gives `usage.usd` has the change of the cost of the job in `cost` (`usage.usd` minus the
+price), so the sum of `cost` is the cost of the run. At the start, the gateway reads the record to get the cost of the run
+and of each slot. A line that is not correct ends the start with `<file>:<line> is not correct.`

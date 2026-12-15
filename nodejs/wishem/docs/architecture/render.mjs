@@ -602,7 +602,7 @@ const ROUTE = {
   trackClear: 6,
   channelPad: 28,
   laneGap: 8,
-  laneGapMin: 6,
+  laneGapMin: 4,
   portClear: 6,
   edge: 8,
 }

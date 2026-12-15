@@ -4369,6 +4369,9 @@ importers:
 
   nodejs/wishem/image-trial:
     dependencies:
+      '@thrashplay/wishem-host-nodejs':
+        specifier: workspace:*
+        version: link:../host-nodejs
       '@thrashplay/wishem-image-pipeline':
         specifier: workspace:*
         version: link:../image-pipeline
@@ -4379,15 +4382,21 @@ importers:
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.9.1(jiti@2.7.0)(supports-color@8.1.1))
-      '@thrashplay/wishem-host-nodejs':
+      '@thrashplay/wishem-core':
         specifier: workspace:*
-        version: link:../host-nodejs
+        version: link:../core
+      '@thrashplay/wishem-fake-image-service':
+        specifier: workspace:*
+        version: link:../fake-image-service
       '@thrashplay/wishem-lint-rules':
         specifier: workspace:*
         version: link:../lint-rules
       '@thrashplay/wishem-scripts':
         specifier: workspace:*
         version: link:../scripts
+      '@thrashplay/wishem-update':
+        specifier: workspace:*
+        version: link:../update
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config
