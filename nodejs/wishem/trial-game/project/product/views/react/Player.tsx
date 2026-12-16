@@ -8,9 +8,9 @@ interface Props {
   wishem: ViewTools
 }
 
-// The art slot player-ship: 48 by 48 pixels.
+// The art slot player-ship: 64 by 64 pixels.
 const Player = ({ x, y, image, wishem }: Props) => (
-  <Picture image={image} x={x} y={y} width={48} height={48} wishem={wishem} />
+  <Picture image={image} x={x} y={y} width={64} height={64} wishem={wishem} />
 )
 
 export default Player

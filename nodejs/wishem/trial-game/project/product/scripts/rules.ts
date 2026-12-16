@@ -2,12 +2,12 @@ import type { ComponentInfo, Lookups, PropValue } from '@thrashplay/wishem-scrip
 
 // The numbers of the game, in pixels of the stage. One tick is 50 milliseconds.
 
-export const STAGE = { width: 448, height: 512 }
+export const STAGE = { width: 608, height: 688 }
 
 /**
  * The band at the top of the stage that shows the score and the lives.
  */
-export const TOP = 32
+export const TOP = 40
 
 export const TYPES = {
   playerShot: 'ct_33549fc7-ff22-490b-81e0-566c7391646d',
@@ -20,12 +20,12 @@ export const TYPES = {
   game: 'ct_54497e35-ed03-4346-8d53-a363dbd5f8ee',
 }
 
-export const PLAYER = { width: 48, height: 48, speed: 8, minX: 16, maxX: 384, startX: 200 }
-export const PLAYER_SHOT = { width: 4, height: 16, speed: 16 }
-export const ENEMY_SHOT = { width: 8, height: 16, speed: 8, chance: 0.015 }
-export const ENEMY = { width: 48, height: 48, spacing: 56 }
-export const BLOCK = { width: 16, height: 16, hits: 3 }
-export const FORMATION = { startX: 32, startY: 48, step: 4, drop: 16, minX: 8, maxX: 440 }
+export const PLAYER = { width: 64, height: 64, speed: 10, minX: 20, maxX: 524, startX: 272 }
+export const PLAYER_SHOT = { width: 6, height: 20, speed: 20 }
+export const ENEMY_SHOT = { width: 10, height: 20, speed: 10, chance: 0.015 }
+export const ENEMY = { width: 64, height: 64, spacing: 76 }
+export const BLOCK = { width: 20, height: 20, hits: 3 }
+export const FORMATION = { startX: 44, startY: 64, step: 4, drop: 20, minX: 8, maxX: 600 }
 
 /**
  * The ticks that the explosion shows.

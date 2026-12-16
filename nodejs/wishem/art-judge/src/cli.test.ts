@@ -187,7 +187,7 @@ describe('wishem-art-judge measure', () => {
       }
       expect(edit.floors).toEqual({ pass: false, failed: { size: ['player-ship'] } })
       expect(edit.slots.find((s) => s.name === 'player-ship')).toMatchObject({
-        size: { width: 24, height: 24, expected: { width: 48, height: 48 } },
+        size: { width: 32, height: 32, expected: { width: 64, height: 64 } },
       })
       for (const slot of edit.slots.filter((s) => s.name !== 'player-ship')) {
         expect(slot).toEqual(base.slots.find((s) => s.name === slot.name))
