@@ -148,12 +148,33 @@ test('fails when no changeset names a touched package or a dependent', () => {
   assert.equal(line(none, 'changesets'), 'FAIL changesets: no changeset names @t/core (touched)')
 })
 
-test('a change of only .md files of a package needs no changeset for it', () => {
-  const result = make({
+test('a change of only .md files of a package needs a changeset, as merge-checks finds it', () => {
+  const md = { changed: () => ['nodejs/wishem/core/README.md', 'openspec/changes/9-x/tasks.md'], added: () => [] }
+  const none = make({
     files: { '.changeset/9-01-core.md': undefined, '.changeset/9-02-dependents.md': undefined },
-    io: { changed: () => ['nodejs/wishem/core/README.md', 'openspec/changes/9-x/tasks.md'], added: () => [] },
+    io: md,
   })
-  assert.equal(line(result, 'changesets'), 'PASS changesets')
+  assert.equal(
+    line(none, 'changesets'),
+    'FAIL changesets: no changeset names @t/app (dependent), @t/core (touched), @t/update (dependent)',
+  )
+})
+
+test('fails when a changeset names a package that is not in the workspace', () => {
+  const result = make({ files: { '.changeset/9-03-typo.md': changeset('@t/cor', '@t/core') } })
+  assert.equal(
+    line(result, 'changesets'),
+    'FAIL changesets: .changeset/9-03-typo.md names @t/cor, not in the workspace',
+  )
+  assert.equal(result.code, 1)
+})
+
+test('reports a name that is not in the workspace with a missing package', () => {
+  const result = make({ files: { '.changeset/9-01-core.md': changeset('@t/cor') } })
+  assert.equal(
+    line(result, 'changesets'),
+    'FAIL changesets: .changeset/9-01-core.md names @t/cor, not in the workspace; no changeset names @t/core (touched)',
+  )
 })
 
 test('reads a changeset with double quotes and no quotes', () => {
