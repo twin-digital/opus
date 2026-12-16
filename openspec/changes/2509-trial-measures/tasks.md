@@ -29,9 +29,9 @@ Read: design.md D2, D3, "Interfaces", "Data Model", "Examples", "Failure Modes",
 Files: `nodejs/wishem/image-trial/src/evaluate.ts` (new), `nodejs/wishem/image-trial/src/sheet.ts` (new), `nodejs/wishem/image-trial/src/evaluate.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/docs/architecture/render.mjs`, `nodejs/wishem/docs/architecture/README.md`, `nodejs/wishem/docs/architecture/entities-trial-run-*.svg`
 Interfaces: consumes `finalCheck` (#2508), `measureRun` (Task 2); produces `evaluateRun`
 
-- [ ] 3.1 Write the tests of each scenario of the requirement and of a second `evaluate`; check that the report holds no fake criteria and no fake brief text, and that it gives the mark `criteria reachable` of a copy with a wished stage that declares `model: true`; show the failing run
-- [ ] 3.2 Implement `evaluateRun`, the report, and the sheets; verify the tests pass; write the README section "evaluate"
-- [ ] 3.3 Add `Evaluation` to the entity diagram; run `render.mjs`; look at the diagram in each theme; verify `render.mjs --check` passes
+- [x] 3.1 Write the tests of each scenario of the requirement and of a second `evaluate`; check that the report holds no fake criteria and no fake brief text, and that it gives the mark `criteria reachable` of a copy with a wished stage that declares `model: true`; show the failing run
+- [x] 3.2 Implement `evaluateRun`, the report, and the sheets; verify the tests pass; write the README section "evaluate"
+- [x] 3.3 Add `Evaluation` to the entity diagram; run `render.mjs`; look at the diagram in each theme; verify `render.mjs --check` passes
 
 ## Task 4: The compare and the calibration
 

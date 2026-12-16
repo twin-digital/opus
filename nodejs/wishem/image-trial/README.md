@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, and `measures`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, and `measureRun` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, and `evaluate`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, and `evaluateRun` do the
 same work for code.
 
 ## The run folder
@@ -261,3 +261,37 @@ of numbers (printed as `key value, key value`).
 A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
 count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
 `slots` with `slot` and `pass` for each slot.
+
+## evaluate
+
+```
+wishem-image-trial evaluate <run>
+```
+
+The operator runs `evaluate` after a run. It checks again the frozen set of one submit with new judge calls:
+
+- The passing submit, else the last submit.
+- When the run has no submit, the current slot files, frozen as submit 0 in `private/submits/0/set/`. The copy must be quiet, as for `submit`.
+
+The calls use the model command of the run with the operator token (`private/operator-token`). The time limit and the safety stop of the run do not stop them, and they are not counted against the safety stop. The designer has no command that reads the token.
+
+`evaluate` writes these files in `private/`:
+
+| File                        | Content                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`). |
+| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, the slots, the set scores, and the measures.       |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.          |
+
+The outcome is one of these:
+
+- `pass`: the evaluation passes.
+- `pass from luck`: the submit passed and the evaluation fails.
+- `fail`: the evaluation fails, and the submit did not pass.
+- `no submit`: the run had no submit.
+
+`criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
+
+The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
+
+When a judge call is refused or gives no result, `evaluate` ends with exit code 1 and writes no file. A second `evaluate` moves the earlier `evaluation.json` and `report.md` to `evaluation-<n>.json` and `report-<n>.md`.

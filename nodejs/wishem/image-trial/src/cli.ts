@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { RunError } from './config.js'
+import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
 import { formatMeasures, measureRun, writeMeasures } from './measures.js'
 import { initRun, startRun } from './run.js'
@@ -17,6 +18,7 @@ export const USAGE = `usage:
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
   wishem-image-trial measures <run>
+  wishem-image-trial evaluate <run>
 `
 
 const processIo: CliIo = {
@@ -118,6 +120,10 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
       const measures = await measureRun(run)
       await writeMeasures(run, measures)
       io.out(`${formatMeasures(measures).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'evaluate' && count === 2) {
+      io.out(`${(await evaluateRun(run, options.submit)).summary}\n`)
       return 0
     }
     if (command === 'status' && count === 2) {

@@ -4412,19 +4412,21 @@ const eTrialRun = ent(ENTITY_LEFT, 72, H_MID, 'Run', [pk('trial'), pk('run')])
 const eGatewayCall = ent(590, 40, H_MID, 'GatewayCall', [pkfk('Run'), pk('line')])
 const eModelCall = ent(590, 168, H_MID, 'ModelCall', [pkfk('Run'), pk('line')])
 const eSubmit = ent(590, 296, H_MID, 'Submit', [pkfk('Run'), pk('n')])
+const eEvaluation = ent(ENTITY_LEFT, 328, H_SHORT, 'Evaluation', [pkfk('Run')])
 
 const entitiesTrialRun = {
   name: 'entities-trial-run',
   title: 'Entity diagram: the image trial run folder',
   description:
-    'The image trial run folder holds one run of an image asset trial. Run has the keys trial and run. GatewayCall and ModelCall each have the keys Run and line. Submit has the keys Run and n. A Run records zero or more GatewayCall in private/gateway.jsonl and zero or more ModelCall in private/model.jsonl. A Run has zero or more Submit in private/submits.jsonl. The diagram shows the keys only.',
+    'The image trial run folder holds one run of an image asset trial. Run has the keys trial and run. GatewayCall and ModelCall each have the keys Run and line. Submit has the keys Run and n. A Run records zero or more GatewayCall in private/gateway.jsonl and zero or more ModelCall in private/model.jsonl. A Run has zero or more Submit in private/submits.jsonl. An Evaluation has the key Run and checks again exactly one Submit; a Run has zero or one Evaluation in private/evaluation.json. The diagram shows the keys only.',
   width: ENTITY_WIDTH,
-  height: 488,
+  height: 504,
   items: [
     eTrialRun,
     eGatewayCall,
     eModelCall,
     eSubmit,
+    eEvaluation,
     link(right(eTrialRun, 90), 'one', left(eGatewayCall, eGatewayCall.y + H_MID / 2), 'many', {
       line: 'Records',
       at: [464, (90 + eGatewayCall.y + H_MID / 2) / 2],
@@ -4437,10 +4439,14 @@ const entitiesTrialRun = {
       line: 'Has',
       at: [464, (146 + eSubmit.y + H_MID / 2) / 2],
     }),
+    link(right(eEvaluation, 360), 'zero-or-one', left(eSubmit, 360), 'one', {
+      line: 'Checks again',
+      at: [464, 360],
+    }),
     {
       kind: 'legend',
       x: 24,
-      y: 420,
+      y: 436,
       w: ENTITY_WIDTH - 48,
       entries: [
         ['entity', 'Entity'],
@@ -4448,6 +4454,7 @@ const entitiesTrialRun = {
         ['fk', 'Foreign key'],
         ['one', 'One'],
         ['many', 'Zero or more'],
+        ['zero-or-one', 'Zero or one'],
       ],
     },
   ],
