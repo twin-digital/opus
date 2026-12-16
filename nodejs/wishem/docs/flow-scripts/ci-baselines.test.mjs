@@ -1,9 +1,19 @@
 // Usage: node --test ci-baselines.test.mjs
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { baselineCopies, downloadArgs, main } from './ci-baselines.mjs'
 
@@ -261,5 +271,27 @@ test('main exits 1 with the usage for --root with no folder', async () => {
     assert.equal(s.lines[0], 'usage: ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]')
   } finally {
     s.cleanup()
+  }
+})
+test('the script with no injected cwd takes its root from the current directory', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'ci-baselines-bin-'))
+  const nogit = mkdtempSync(join(tmpdir(), 'ci-baselines-nogit-'))
+  try {
+    const marker = join(bin, 'called')
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh\ntouch '${marker}'\nexit 1\n`)
+    chmodSync(join(bin, 'gh'), 0o755)
+    const script = fileURLToPath(new URL('./ci-baselines.mjs', import.meta.url))
+    const r = spawnSync(process.execPath, [script, '3'], {
+      cwd: nogit,
+      encoding: 'utf8',
+      timeout: 30000,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GIT_CEILING_DIRECTORIES: dirname(nogit) },
+    })
+    assert.equal(r.status, 1)
+    assert.ok(r.stdout.includes('no git work tree'), r.stdout + r.stderr)
+    assert.equal(existsSync(marker), false)
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
+    rmSync(nogit, { recursive: true, force: true })
   }
 })
