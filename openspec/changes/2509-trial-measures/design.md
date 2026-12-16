@@ -146,9 +146,9 @@ The results are the results after the change.
 
 1. `pnpm --filter @thrashplay/wishem-image-trial test` and `pnpm --filter @thrashplay/wishem-designer-driver test` pass.
 2. On the run folder of the test guide of #2508 (after `submit 2: pass`): `measures <run>`. Result: the image cost of `player-ship` equals the sum of its gateway lines, and the submits are 2.
-3. `evaluate <run>`. Result: `evaluate: pass (submit 2)`, and `report.md` and `sheet.png` exist; `report.md` holds no fake criteria.
+3. With `WISHEM_IMAGE_TRIAL_CLAUDE` set to the path of `wishem-fake-claude.js`: `evaluate <run>`. Result: `evaluate: pass (submit 2)`, and `report.md` and `sheet.png` exist; `report.md` holds no fake criteria.
 4. Copy the run folder, change its `criteriaMark`, and `compare` the two. Result: the line `scores are not compared: ...`.
-5. `calibrate` with three labelled folders of fake pictures and answer queues of known scores. Result: the thresholds of the rule.
+5. With `WISHEM_IMAGE_TRIAL_CLAUDE` as in step 3: `calibrate <run> --pictures <folder>` with the folders `good` (`enemy-a`, `enemy-b`), `middle` (`enemy-a`, `enemy-b`), and `bad` (`enemy-a`) of fake pictures, a run of the slots `enemy-a` and `enemy-b`, and a new queue file (`WISHEM_FAKE_CLAUDE_QUEUE`, each run takes its lines) with the scores 80, 90, 85, 55, 70, 60, 10. Result: the last line is `picture threshold 75.0, set threshold 72.5: the owner approves the thresholds`.
 
 Steps 2 to 5 are automated in `measures.test.ts`, `evaluate.test.ts`, `compare.test.ts`, and `calibrate.test.ts`.
 
