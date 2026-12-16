@@ -4,7 +4,7 @@
 
 ### Requirement: The limits of a change step
 
-A step of a page source or of the source `code-editor` SHALL be one input. A step of another source SHALL hold each input of that source back to the first change input or blocking input of another source. The walk SHALL skip each input of another source that is not a change input and not a blocking input, for example `changes/report` and `bytes/` inputs. The walk SHALL skip each input of the source `reconciler`. There SHALL be no step when the record does not hold the input before the step.
+A step of a page source or of the source `code-new` SHALL be one input. A step of another source SHALL hold each input of that source back to the first change input or blocking input of another source. The walk SHALL skip each input of another source that is not a change input and not a blocking input, for example `changes/report` and `bytes/` inputs. The walk SHALL skip each input of the source `reconciler`. There SHALL be no step when the record does not hold the input before the step.
 
 #### Scenario: Two changes of a page
 
@@ -28,5 +28,5 @@ A step of a page source or of the source `code-editor` SHALL be one input. A ste
 
 #### Scenario: New script and then New view
 
-- **WHEN** a person selects `New script` and then `New view`, and each sends one input of the source `code-editor`
+- **WHEN** a person selects `New script` and then `New view`, and each sends one input of the source `code-new`
 - **THEN** `last` holds only the input of `New view`, and the undo removes only the view files

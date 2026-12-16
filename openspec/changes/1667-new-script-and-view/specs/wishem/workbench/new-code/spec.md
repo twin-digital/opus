@@ -59,7 +59,7 @@ The error line of the question SHALL be `The name <name> is in use in the <scrip
 
 ### Requirement: New script writes the code file and the sidecar
 
-`New script` SHALL write `scripts/<Name>.ts` and `scripts/<Name>.script.json` as one input of the source `code-editor`, after the code check. The code SHALL import its types from `./<Name>.script.gen.js` and SHALL have one handler `start` that returns `undefined`. The sidecar SHALL have `componentType` and the prop map `props` with one prop for each field of the type, by the rule of `wishem/agent/code-write`.
+`New script` SHALL write `scripts/<Name>.ts` and `scripts/<Name>.script.json` as one input of the source `code-new`, after the code check. The code SHALL import its types from `./<Name>.script.gen.js` and SHALL have one handler `start` that returns `undefined`. The sidecar SHALL have `componentType` and the prop map `props` with one prop for each field of the type, by the rule of `wishem/agent/code-write`.
 
 #### Scenario: A type with x and score
 
@@ -73,12 +73,12 @@ The error line of the question SHALL be `The name <name> is in use in the <scrip
 
 ### Requirement: New view writes the view file and the sidecar
 
-`New view` SHALL write `views/<Name>.tsx` and `views/<Name>.view.json` as one input of the source `code-editor`, after the code check. The sidecar SHALL have `kind` `react`, `componentType`, and the prop map with one prop for each field. The view SHALL import `Props` from `./<Name>.view.gen.js` and SHALL draw the label of the type, then one line `<field label>: <value>` for each prop of the map.
+`New view` SHALL write `views/<Name>.tsx` and `views/<Name>.view.json` as one input of the source `code-new`, after the code check. The sidecar SHALL have `kind` `react`, `componentType`, and the prop map with one prop for each field. The view SHALL import `Props` from `./<Name>.view.gen.js` and SHALL draw the label of the type, then one line `<field label>: <value>` for each prop of the map.
 
 #### Scenario: The view of Player
 
 - **WHEN** two entities have a `Player` component with `x` 10 and 20 and `score` 3 and 4, and a person selects `New view`
-- **THEN** the stage shows `Player`, `x: 10`, and `score: 3` for the first entity, and `Player`, `x: 20`, and `score: 4` for the second, with no reload
+- **THEN** the stage shows `Player`, `x: 10`, and `score: 3` for the first entity, and `Player`, `x: 20`, and `score: 4` for the second, after the reload of the page
 
 ### Requirement: The status line of New script and New view
 
@@ -98,6 +98,29 @@ After a written `New script` or `New view`, the tab `Code` SHALL show the new co
 - **WHEN** a person selects `New script` for `Player`
 - **THEN** `File` shows `scripts/Player.ts`, the editor shows its code, and the editor has the focus
 
+### Requirement: The tab Code keeps its place through a reload of the views folder
+
+The page SHALL reload after a new, removed, or changed view file or view sidecar of the product. While the tab `Code` of a component type panel is open, the page SHALL keep the open panel, the tab `Code`, the shown file, and the status line in the session storage of the browser tab, and SHALL show them again after the reload. When the reload comes before the answer, the status line SHALL show the result that the code part holds. After `New view`, the focus SHALL be in the editor.
+
+#### Scenario: New view reloads the page
+
+- **WHEN** a person selects `New view` for `Player`
+- **THEN** the page reloads, the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line is `Made views/Player.tsx.`, and the editor has the focus
+
+#### Scenario: Add to the prop map reloads the page
+
+- **WHEN** a person selects `Add to the prop map` for `views/Player.view.json`, and the page reloads before the answer
+- **THEN** the panel shows the tab `Code`, and the status line is `Added to the prop map: lives.`
+
+### Requirement: A draft stops a write that reloads the page
+
+While a file has text that is not saved, `New view` and `Add to the prop map` for a view sidecar SHALL send nothing, and the status line SHALL be `Not made. Save each file first: a new view reloads the page.` or `Not added. Save each file first: a change of a view sidecar reloads the page.`
+
+#### Scenario: A draft stops New view
+
+- **WHEN** `scripts/Player.ts` has text that is not saved, and the person selects `New view`
+- **THEN** no file is written, the page does not reload, and the status line is `Not made. Save each file first: a new view reloads the page.`
+
 ### Requirement: Add to the prop map shows the fields with no prop
 
 When the shown file of the tab `Code` is the code file or the sidecar of a script or a view of a product type, and the prop map of that sidecar names no prop for one or more fields of the type, the tab SHALL show an `info` callout with the text `The prop map of <sidecar path> has no prop for <labels>.` and the button `Add to the prop map`. The labels SHALL be in the order of the fields, joined with `, `.
@@ -109,7 +132,7 @@ When the shown file of the tab `Code` is the code file or the sidecar of a scrip
 
 ### Requirement: Add to the prop map adds the props
 
-`Add to the prop map` SHALL add one prop for each field of the callout to the sidecar, as one input of the source `code-editor`, and SHALL change no other entry of the sidecar. While it runs, the button SHALL be busy and disabled. The status line SHALL be `Added to the prop map: <names>.` or `Not added. <reason>`. After the write, the code check SHALL know the new props.
+`Add to the prop map` SHALL add one prop for each field of the callout to the sidecar, as one input of the source `code-new`, and SHALL change no other entry of the sidecar. While it runs, the button SHALL be busy and disabled. The status line SHALL be `Added to the prop map: <names>.` or `Not added. <reason>`. After the write, the code check SHALL know the new props.
 
 #### Scenario: Add lives to the view
 

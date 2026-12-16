@@ -28,13 +28,21 @@ The generator refuses a map in which two fields give one name. A new field whose
 - One button for each field: more controls, and the issue gives one control. Rejected.
 - A callout for each sidecar of the type at the same time: the tab shows one file at a time, so the shown file selects the callout. Rejected.
 
-## One change step for `code-editor` (D7)
+## One change step for each input of `code-new` (D7)
 
-Without it, `New script` and then `New view` are one step, and one undo removes both. The same is true of two saves in the editor. A step of one input matches a page input.
+Without it, `New script` and then `New view` are one step, and one undo removes both. A step of one input matches a page input.
+
+- One step for each input of `code-new`, a second port with its own source: the saves of the editor keep their step. Selected: the decision is in the plan (autonomous decision, recorded in the review issue).
+- One step for each input of `code-editor`: also changes the step of the editor saves of #1662, which the issue does not ask for. Rejected.
 
 ## Workbench types
 
 The editor of #1662 edits only product files. The views of the installed workbench are only read. So the controls are for the product only.
+
+## The reload of the views folder (D12)
+
+- Keep the reload and restore the place of the page from sessionStorage, and stop a write that reloads while a draft is dirty. Selected: page only, AC 3 needs no HMR.
+- No full reload for a write of the source `code-new`, the stage loads the view by HMR: the stage loads its view list and the styles only at page load, so this is a change of the stage spec and of `start.ts`, and #1673 AC 3 owns it. Rejected.
 
 ## The issue text
 

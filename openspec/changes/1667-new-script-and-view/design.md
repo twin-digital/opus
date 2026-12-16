@@ -19,7 +19,7 @@
 
 ### D1: The tool server writes the new files
 
-`ToolServer.newCode` and `ToolServer.addProps` live in `agent/src/tools/new-code.ts`, next to `saveCode`, with the same context (`SaveCodeContext`) and the port `code-editor`. The tool server has the model, the checker, and the code part, so the prop map and the template come from the definition that the check also reads. Each call sends one input `code/setFiles`. Both are for the product only: the args have no `target`. Alternatives in design-record.md.
+`ToolServer.newCode` and `ToolServer.addProps` live in `agent/src/tools/new-code.ts`, next to `saveCode`, with the same context (`SaveCodeContext`) and the port `code-new`. The tool server has the model, the checker, and the code part, so the prop map and the template come from the definition that the check also reads. Each call sends one input `code/setFiles`. Both are for the product only: the args have no `target`. Alternatives in design-record.md.
 
 ### D2: The templates
 
@@ -79,9 +79,9 @@ The page makes the name: `codeName(label)` splits the label at `/[^A-Za-z0-9]+/`
 
 `addProps` in order: a path that is not `^(scripts/[A-Za-z][A-Za-z0-9]*\.script\.json|views/[A-Za-z][A-Za-z0-9]*\.view\.json)$`, or not in the part → `refused` `<path> is not the sidecar of a script or a view.`; stopping; a text that is not a JSON object with a text `componentType`, or a `props` that is not an object of texts → `refused` `<path> is not a correct sidecar.` (no `props` counts as `{}`); no definition → `refused`; the fields of `fields` that the type has and the map does not name; none → `unchanged`; `addPropNames` failure → `refused`; the new text is `JSON.stringify(object, null, 2) + '\n'` with `props` in its place (or last when it was missing); `submit()` with `verify` that the sidecar text is the read text, else `refused` `<path> changed while the props were added. Try again.`
 
-### D7: One change step for each input of `code-editor`
+### D7: One change step for each input of `code-new`
 
-`lastStep` treats `CODE_EDITOR_SOURCE` as a page source: the step is one input. So `Undo last change` after `New view` removes only the view, and after a save it removes only that save. The issue names `Undo last wish`; the new files are a change of a person, so the control is `Undo last change`.
+`newCode` and `addProps` send their input through a second port of the tool server with the source `CODE_NEW_SOURCE` (`'code-new'`, in `agent/src/tools/new-code.ts`, exported from the root entry). `lastStep` treats `code-new` as a page source: the step is one input. So `Undo last change` after `New view` removes only the view, and after `Add to the prop map` removes only the new props. The saves of the editor keep the source `code-editor` and its step. The issue names `Undo last wish`; the new files are a change of a person, so the control is `Undo last change`.
 
 ### D8: Add to the prop map
 
@@ -98,6 +98,15 @@ At each new code part, the tool removes the draft of each path that the part doe
 ### D11: The routes
 
 `createCodeRoutes(calls, options)` and `codePlugin(calls, options)` take `{ save, newCode, addProps }`. One guard (method, origin and host, `Content-Length`, `readBody`, 2 MiB) serves the three paths; each path has its own body parse. `POST /@wishem/code/new` takes `{ kind: 'script' | 'view', componentType: string, name: string }`. `POST /@wishem/code/props` takes `{ path: string, fields: string[] }` (at most 1000 items). `start.ts` passes `tools.saveCode`, `tools.newCode`, and `tools.addProps`.
+
+### D12: The reload after a write of the views folder
+
+The page server reloads the page after a new, removed, or changed product view file or view sidecar (`viewsListPlugin` of `scripts/start.ts`). The change keeps this reload. So `New view`, its undo, and `Add to the prop map` for a sidecar in `views/` reload the page.
+
+- While the tab `Code` of a panel is open, `ComponentTypeTool` writes the sessionStorage key `wishem.codeTab`: `{ target, type, file?, status?, pending? }`. It removes the key when the panel closes or the tab `Wish` is selected. `file` is the shown file. `status` is the status line.
+- Before the call of `newCode` with `kind` `view`, it writes `pending: { kind: 'view', path: 'views/<Name>.tsx' }` and `file: 'views/<Name>.tsx'`. Before the call of `addProps` with a path in `views/`, it writes `pending: { kind: 'props', path, fields }`. An outcome that arrives before the reload replaces `pending` with `status`.
+- At its first render, `Page` takes `{ target, type }` of the key as `open`. `ComponentTypeTool` then starts on the tab `Code` with `file`, and shows `status`. With `pending`, when the part holds `path` (view) or the map holds a prop for each of `fields` (props), it shows `Made <path>.` or `Added to the prop map: <names>.`, and for a view it bumps `focusKey`. Then it removes `pending`.
+- While a file has text that is not saved, `New view` and `Add to the prop map` for a sidecar in `views/` send nothing. The status line is `Not made. Save each file first: a new view reloads the page.` or `Not added. Save each file first: a change of a view sidecar reloads the page.` So the check before an unload never shows.
 
 ## Interfaces
 
@@ -144,6 +153,7 @@ export interface ToolServer {
 ### `workbench-app`
 
 ```ts
+// src/tools/code-tab.ts (new): readCodeTab(storage), writeCodeTab(storage, value), clearCodeTab(storage) for the key `wishem.codeTab`
 // scripts/code-routes.ts
 export const CODE_NEW_PATH = '/@wishem/code/new'
 export const CODE_PROPS_PATH = '/@wishem/code/props'
@@ -233,7 +243,7 @@ sequenceDiagram
   T->>H: read product model and code part
   T->>C: checkCode(kind, name, template, sidecar)
   C-->>T: problems
-  T->>H: code/setFiles {code, sidecar} (source code-editor)
+  T->>H: code/setFiles {code, sidecar} (source code-new)
   H->>S: write the two files
   H-->>P: new code part (link)
   T-->>R: {status: made, seq, path, problems}
@@ -243,14 +253,15 @@ sequenceDiagram
 
 ## Failure modes
 
-| Failure                                   | Behavior                                                   | Recovery                 |
-| ----------------------------------------- | ---------------------------------------------------------- | ------------------------ |
-| The name is in use, also during the check | `name-used`, nothing written, the question                 | Give a different name    |
-| The check stops (time, busy)              | Written, `checkNote` in the status line                    | Save in the editor later |
-| The tool server closes                    | `refused`, nothing written                                 | None needed              |
-| The sidecar changes during `addProps`     | `refused`, nothing written                                 | Press again              |
-| The route gets no answer                  | `Not made.` / `Not added.` `The workbench did not answer.` | Press again              |
-| Two presses                               | The button is disabled while a call runs                   | None needed              |
+| Failure                                       | Behavior                                                   | Recovery                 |
+| --------------------------------------------- | ---------------------------------------------------------- | ------------------------ |
+| The name is in use, also during the check     | `name-used`, nothing written, the question                 | Give a different name    |
+| The check stops (time, busy)                  | Written, `checkNote` in the status line                    | Save in the editor later |
+| The tool server closes                        | `refused`, nothing written                                 | None needed              |
+| The sidecar changes during `addProps`         | `refused`, nothing written                                 | Press again              |
+| The route gets no answer                      | `Not made.` / `Not added.` `The workbench did not answer.` | Press again              |
+| A draft is not saved when New view is pressed | Nothing sent, `Not made. Save each file first: ...`        | Save, then press again   |
+| Two presses                                   | The button is disabled while a call runs                   | None needed              |
 
 `newCode` is not idempotent: a second call finds the files and gives `refused` (the type has a script) or `name-used`. `addProps` is idempotent: a second call gives `unchanged`.
 
@@ -301,19 +312,20 @@ With no file: the `ZeroState` `This type has no script and no view.`, then `Sele
 
 ## Package Impact
 
-| Package                              | Published | Bump  | Why                                               |
-| ------------------------------------ | --------- | ----- | ------------------------------------------------- |
-| `@thrashplay/wishem-agent`           | private   | minor | `newCode`, `addProps`, one step for `code-editor` |
-| `@thrashplay/wishem-workbench-app`   | private   | minor | the routes, the controls, the prop map message    |
-| `@thrashplay/wishem`                 | private   | patch | depends on workbench-app and agent                |
-| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                          |
-| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app and agent                |
+| Package                              | Published | Bump  | Why                                            |
+| ------------------------------------ | --------- | ----- | ---------------------------------------------- |
+| `@thrashplay/wishem-agent`           | private   | minor | `newCode`, `addProps`, one step for `code-new` |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | the routes, the controls, the prop map message |
+| `@thrashplay/wishem`                 | private   | patch | depends on workbench-app and agent             |
+| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                       |
+| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app and agent             |
 
 The architecture does not change: the relationship of the page to the workbench process (`saves code [HTTP]`) covers the two routes. No package or dependency between packages changes.
 
 ## Open bugs
 
 - #2534 (the draft of a file that leaves the code part): fixed by D10 in Task 3.
+- #1673 (the stage message of a product with no view): not fixed here. It will name `New view` of this change. Its AC 3 (the first view shows with no reload) is not met by D12, which keeps the reload.
 - #2559 (the UI sweep fails at step 5 of `code-edit.guide.spec.ts`): the change does not change the save path or that spec. Not fixed here.
 
 ## Rules of the tests
@@ -325,15 +337,16 @@ The architecture does not change: the relationship of the page to the workbench 
 
 ## The test guide
 
-The section `Make a script and a view in the workbench` of `docs/milestones/manual-game-creation-r1.md` gives these steps. The fixture `workbench-app/tests/fixtures/new-code/model/` holds the types `Player` (number fields `x`, `score`), `Health bar`, and `Health-bar` (no field), and two entities with `Player` (`x` 10 and 20, `score` 3 and 4). The automated test is `workbench-app/tests/new-code.guide.spec.ts` (project `new-code`, mode `--new-code` of `e2e-server.ts`: the server of `--type-edit` with a copy of the fixture and empty scripts and views folders). Each wait 10 s (expected 2 s); timeout 90 s. The results are the results after the change.
+The section `Make a script and a view in the workbench` of `docs/milestones/manual-game-creation-r1.md` gives these steps. The fixture `workbench-app/tests/fixtures/new-code/model/` holds the types `Player` (number fields `x`, `score`), `Health bar`, and `Health-bar` (no field), and two entities with `Player` (`x` 10 and 20, `score` 3 and 4). The automated test is `workbench-app/tests/new-code.guide.spec.ts` (project `new-code`, mode `--new-code` of `e2e-server.ts`: the server of `--type-edit` with a copy of the fixture and empty scripts and views folders). Each wait 10 s (expected under 2 s); each page load, reload, and Run 30 s (expected under 8 s); each test has at most 6 waits at the limit and the timeout 90 s; the steps are split into tests that keep this rule. Steps 4, 5, and 7 reload the page; each test waits for the reload before it checks. The results are the results after the change.
 
 1. Open the panel of `Player`, select `Code`: the tab shows `This type has no script and no view.`, the next sentence, `New script`, and `New view` (AC 8).
 2. Press `New script`: `Made scripts/Player.ts.`; the folder has `Player.ts` and `Player.script.json`; the sidecar maps `x` and `score` to their IDs; the editor shows the code and has the focus; `New script` is gone (AC 1, 6).
 3. Press Ctrl+S: `Saved.` (the check finds no problem) (AC 2).
-4. Press `New view`: `Made views/Player.tsx.`; the folder has `Player.tsx` and `Player.view.json` with `x` and `score`.
-5. Press `Undo last change`: `views/Player.tsx` and its sidecar are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again (AC 7).
+   3a. Type one character in `scripts/Player.ts` and press `New view` with no save: the status line is `Not made. Save each file first: a new view reloads the page.`, and no file is written. Press Ctrl+S.
+4. Press `New view`: `Made views/Player.tsx.`; the folder has `Player.tsx` and `Player.view.json` with `x` and `score`. The page reloads; then the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line, and the editor has the focus.
+5. Press `Undo last change`: The page reloads. `views/Player.tsx` and its sidecar are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again (AC 7).
 6. Press `Run`: the run state is `Running`, the script status is `Hand-written`, no fault shows, and the stage shows `Player`, `x: 10`, `score: 3`, `x: 20`, and `score: 4` (AC 2, 3).
-7. `Add field` `lives` (`number`). Select `views/Player.tsx`: the callout names `lives`. Press `Add to the prop map`: `Added to the prop map: lives.`, the sidecar has `lives`, the callout goes. Add `{String(props.lives ?? '')}` to the view and save: `Saved.` (AC 4).
+7. `Add field` `lives` (`number`). Select `views/Player.tsx`: the callout names `lives`. Press `Add to the prop map`: the page reloads, then `Added to the prop map: lives.`, the sidecar has `lives`, the callout goes. Add `{String(props.lives ?? '')}` to the view and save: `Saved.` (AC 4).
 8. Open `Health bar`, press `New script`: `scripts/HealthBar.ts`. Open `Health-bar`, press `New script`: the question shows `The name HealthBar is in use in the scripts folder.` with the focus in `Name`. Type `HealthBar2`, press `Create`: `scripts/HealthBar2.ts` (AC 5).
 9. Program only: type one character in `scripts/HealthBar2.ts`, rewind the hub to the input before step 8: the two `HealthBar` scripts are gone, and `Back to the product panel` closes with no check (AC 7, #2534).
 10. With the keyboard only in the tab `Code` of `Player` (the script map has no `lives`): Tab reaches `Add to the prop map`, then `File`, then the editor; Enter on `Add to the prop map` adds `lives` to `scripts/Player.script.json`; axe finds no violation of the tab `Code`.
@@ -342,7 +355,6 @@ The section `Make a script and a view in the workbench` of `docs/milestones/manu
 ## Risks / Trade-offs
 
 - [The view imports a generated file that is not on the disk for a product view] → The check makes it in memory and a type import is removed at the run; a text editor of the designer shows an unknown import (#733).
-- [A save in the editor is now its own undo step] → Each save of a person is one change, the same as a page input.
 - [The template is not correct for one field type] → The unit test of D2 checks each field type with the real checker.
 
 ## Migration Plan
