@@ -28,8 +28,8 @@ Read: design.md D7, D8, "Interfaces", "Rules of the tests"; spec `wishem/image-p
 Files: `nodejs/wishem/image-pipeline/stages/judge-core.ts`, `nodejs/wishem/image-pipeline/src/judge-core.test.ts`
 Interfaces: produces `checkBundle` and the retry of `judgePictures` and `judgeSet` with `refused`, `held`, and `rawRefused`
 
-- [ ] 3.1 Write the tests of each scenario of the requirement, each word of the list, a longer word that holds a listed word and passes (`backstage`), and an invalid check answer; show the failing run
-- [ ] 3.2 Implement `checkBundle` and the retry (D8); verify the tests pass
+- [x] 3.1 Write the tests of each scenario of the requirement, each word of the list, a longer word that holds a listed word and passes (`backstage`), and an invalid check answer; show the failing run
+- [x] 3.2 Implement `checkBundle` and the retry (D8); verify the tests pass
 
 ## Task 4: The model host
 
