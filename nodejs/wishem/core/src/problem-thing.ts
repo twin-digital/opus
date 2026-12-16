@@ -1,4 +1,5 @@
 import type { Id } from './model.js'
+import { isNameField } from './names.js'
 import { PROBLEM_LIMITS } from './problems.js'
 import type { ProblemThing } from './problems.js'
 
@@ -35,6 +36,37 @@ const definition = (data: Raw, typeId: Id): Raw | undefined => {
   return Array.isArray(list) ?
       list.find((candidate): candidate is Raw => isRaw(candidate) && candidate.id === typeId)
     : undefined
+}
+
+/**
+ * The name of a raw owner: the rule of `nameOf`, with a type check of each read.
+ */
+const rawName = (data: Raw, owner: Raw): string | undefined => {
+  const definitions = Object.hasOwn(data, 'definitions') ? data.definitions : undefined
+  if (!Array.isArray(definitions) || !Array.isArray(owner.components)) {
+    return undefined
+  }
+  for (const component of owner.components as unknown[]) {
+    if (!isRaw(component) || !isRaw(component.fields)) {
+      continue
+    }
+    const type = definitions.find((candidate): candidate is Raw => isRaw(candidate) && candidate.id === component.type)
+    if (!Array.isArray(type?.fields)) {
+      continue
+    }
+    for (const field of type.fields as unknown[]) {
+      if (!isRaw(field) || typeof field.id !== 'string' || typeof field.label !== 'string') {
+        continue
+      }
+      const value = Object.hasOwn(component.fields, field.id) ? component.fields[field.id] : undefined
+      if (field.type === 'string' && isNameField({ id: field.id, label: field.label, type: 'string' })) {
+        if (typeof value === 'string' && value.trim() !== '') {
+          return value.trim()
+        }
+      }
+    }
+  }
+  return undefined
 }
 
 const fieldLabel = (type: Raw | undefined, fieldId: Id): string => {
@@ -92,7 +124,11 @@ export const modelProblemThing = (data: unknown, path: Path): ProblemThing | und
     return undefined
   }
   const isAsset = key === 'assets'
-  const ownerLabel = `${isAsset ? 'Asset' : 'Entity'} ${short(ownerId)}`
+  const name = isAsset ? undefined : rawName(data, owner)
+  const ownerLabel =
+    isAsset ? `Asset ${short(ownerId)}`
+    : name === undefined ? `Entity ${short(ownerId)}`
+    : `${name} (${short(ownerId)})`
   if (section !== 'components' || path.length < 4) {
     return isAsset ?
         { kind: 'asset', asset: ownerId, label: cut(ownerLabel) }

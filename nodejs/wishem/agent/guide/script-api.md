@@ -265,6 +265,7 @@ A change of the target `product` goes to the running product construct. A compon
 - `removeField`: the store clears the value of the removed field in each component of the type. A script whose prop map names the removed field waits, so its components get no `changed` (see "A wait"). The sidecar stays. The tool gives a warning for each sidecar that maps a prop to the removed field.
 - `setField` and `clearField`: `changed` for a mapped prop, for a started live component. A field that no sidecar maps causes no event.
 - `setEnabled`: `enable` or `disable` for a started component, or `start` for a component that is live the first time. A component of a type whose script waits gets no `start`, `enable`, or `disable`.
+- `setEntityName`: the events of `setField` for the `Name` field, or the events of `addComponent` when it adds the `Name` component (a type `Name` that is new gives no event). A script that maps no prop to the `Name` field gets no `changed`.
 - A component of an asset gets no event. An asset is not live.
 - `addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live.
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IMAGE_REQUIRES } from '@thrashplay/wishem-image-pipeline/definitions'
-import { meetsRequirement, type ReferenceScope as Scope } from '@thrashplay/wishem-core'
+import { entityNames, meetsRequirement, type ReferenceScope as Scope } from '@thrashplay/wishem-core'
 import type {
   Asset,
   AssetFilesPart,
@@ -22,6 +22,7 @@ import type {
   SetAssetEnabledPayload,
   SetAssetNamePayload,
   SetComponentEnabledPayload,
+  SetEntityNamePayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
@@ -43,7 +44,7 @@ import {
 import { AssetList } from './AssetList.js'
 import { componentFieldView, componentListView } from './component-field.js'
 import { entityTerms } from './list-filter.js'
-import { entityName, nameOf, shortId } from './entity-name.js'
+import { nameOf, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import { liveRow } from './live-values.js'
@@ -72,6 +73,7 @@ export type ProductChange =
   | { operation: 'remove-component'; payload: RemoveComponentPayload }
   | { operation: 'set-asset-enabled'; payload: SetAssetEnabledPayload }
   | { operation: 'set-asset-name'; payload: SetAssetNamePayload }
+  | { operation: 'set-entity-name'; payload: SetEntityNamePayload }
   | { operation: 'remove-asset'; payload: RemoveAssetPayload }
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
@@ -286,11 +288,14 @@ export const ProductPanel = ({
 
   const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
+  const names = entityNames(model)
+  const entityText = (id: Id) => names.get(id) ?? 'No components'
   const items = model.entities.map((entity) => ({
     id: entity.id,
-    name: entityName(entity, model.definitions),
+    name: entityText(entity.id),
+    storedName: nameOf(entity, model.definitions),
     shortId: shortId(entity.id),
-    terms: entityTerms(entity, model.definitions),
+    terms: entityTerms(entity, entityText(entity.id), model.definitions),
     enabled: entity.enabled,
     problem: marks?.get(entity.id),
     scriptError: fault?.entity === entity.id,
@@ -336,7 +341,7 @@ export const ProductPanel = ({
     owner &&
     ({
       id: owner.id,
-      name: entity ? entityName(entity, model.definitions) : assetLabel(owner, model.definitions, paths),
+      name: entity ? entityText(entity.id) : assetLabel(owner, model.definitions, paths),
       enabled: owner.enabled,
       components: inspectedComponents(owner),
     } satisfies NonNullable<Parameters<typeof EntityInspector>[0]['entity']>)
@@ -657,6 +662,18 @@ export const ProductPanel = ({
           onSelect={onSelect}
           actions={actions}
           duplicateError={duplicateError}
+          onRename={
+            onChange &&
+            ((id, name) =>
+              onChange({
+                operation: 'set-entity-name',
+                payload: {
+                  entity: id,
+                  name,
+                  ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                },
+              }))
+          }
           onCreate={
             onChange &&
             (async () => {

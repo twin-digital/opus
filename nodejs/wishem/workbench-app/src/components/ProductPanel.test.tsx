@@ -1,7 +1,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Model } from '@thrashplay/wishem-core'
+import { createStore, nameOf, type Model } from '@thrashplay/wishem-core'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { ProductPanel, type ProductPanelProps } from './ProductPanel.js'
 import { cid, comp } from '../test/components.js'
@@ -888,6 +889,69 @@ describe('ProductPanel', () => {
       expect(count()).toBe(8)
       expect(toggle()?.textContent).toBe('Show all 20')
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+    })
+  })
+
+  describe('two coins with no name', () => {
+    const COIN = 'ct_coin'
+    const HOLDER = 'ct_holder'
+    const COIN_1 = 'e_c0100001-aaaa'
+    const COIN_2 = 'e_c0200002-bbbb'
+    const HOLDER_1 = 'e_d0300003-cccc'
+    const coins: Model = {
+      assets: [],
+      definitions: [
+        { id: COIN, label: 'Coin', fields: [] },
+        {
+          id: HOLDER,
+          label: 'Holder',
+          fields: [
+            { id: 'fld_one', label: 'one', type: 'reference' },
+            { id: 'fld_many', label: 'many', type: 'reference-list' },
+            { id: 'fld_part', label: 'part', type: 'component' },
+          ],
+        },
+      ],
+      entities: [
+        { id: COIN_1, enabled: true, components: [comp(COIN_1, COIN)] },
+        { id: COIN_2, enabled: true, components: [comp(COIN_2, COIN)] },
+        { id: HOLDER_1, enabled: true, components: [comp(HOLDER_1, HOLDER, { fld_many: [COIN_2] })] },
+      ],
+    }
+    const drawCoins = (selected: string) => {
+      draw({
+        model: coins,
+        scope: [{ store: 'product', model: coins }],
+        selected,
+        onChange: () => Promise.resolve({ saved: true as const }),
+      })
+    }
+    const control = (name: string) =>
+      Array.from(container.querySelectorAll('label')).find((candidate) => candidate.textContent === name)
+        ?.control as HTMLSelectElement
+    const optionTexts = (select: HTMLSelectElement | null | undefined) =>
+      Array.from(select?.options ?? []).map((option) => option.textContent)
+
+    it('numbers the list and the heading', () => {
+      drawCoins(COIN_2)
+      expect(items().map((item) => item.textContent)).toEqual([
+        'Coine_c0100001',
+        'Coin 2e_c0200002',
+        'Holdere_d0300003',
+      ])
+      expect(container.querySelector('h2')?.textContent).toBe('Coin 2')
+    })
+
+    it('numbers the options and the items of the reference fields and the owner of a component option', () => {
+      drawCoins(HOLDER_1)
+      expect(optionTexts(control('one'))).toContain('Coin · e_c0100001')
+      expect(optionTexts(control('one'))).toContain('Coin 2 · e_c0200002')
+      expect(optionTexts(container.querySelector<HTMLSelectElement>('[aria-label="Add to many"]'))).toEqual([
+        'Coin · e_c0100001',
+        'Holder · e_d0300003',
+      ])
+      expect(container.querySelector('[data-item]')?.textContent).toContain('Coin 2')
+      expect(optionTexts(control('part'))).toContain(`Coin · ${cid(COIN_2, COIN).slice(0, 10)} in Coin 2 · e_c0200002`)
     })
   })
 
@@ -2850,6 +2914,132 @@ describe('ProductPanel', () => {
       draw({ source: 'workbench' })
       expect(box()?.value).toBe('')
       expect(items()).toHaveLength(2)
+    })
+  })
+  describe('the rename of an entity', () => {
+    const ok = () => Promise.resolve({ saved: true as const })
+    const rowOf = (id: string) => container.querySelector<HTMLElement>(`[data-entity-row="${id}"]`)
+    const nameBox = () => container.querySelector<HTMLInputElement>('input[aria-label^="Name of"]')
+    const keyOn = (element: Element | null | undefined, name: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      })
+    }
+    const typeName = (text: string) => {
+      act(() => {
+        const input = nameBox()
+        if (input) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, text)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const settle = async () => {
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+    const rename = async (id: string, text: string) => {
+      act(() => {
+        rowOf(id)?.focus()
+      })
+      keyOn(rowOf(id), 'F2')
+      typeName(text)
+      keyOn(nameBox(), 'Enter')
+      await settle()
+    }
+
+    it('sends one set-entity-name with the name and three IDs of makeId on Enter', async () => {
+      const onChange = vi.fn(ok)
+      const makeId = vi.fn((prefix: string) => `${prefix}_new`)
+      draw({ onChange, makeId })
+      await rename(SWITCH_ENTITY, 'Gold coin')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith({
+        operation: 'set-entity-name',
+        payload: {
+          entity: SWITCH_ENTITY,
+          name: 'Gold coin',
+          ids: { componentType: 'ct_new', field: 'fld_new', component: 'c_new' },
+        },
+      })
+      expect(makeId.mock.calls.map(([prefix]) => prefix).sort()).toEqual(['c', 'ct', 'fld'])
+    })
+
+    it('does nothing on F2 with no onChange', () => {
+      draw()
+      act(() => {
+        rowOf(SWITCH_ENTITY)?.focus()
+      })
+      keyOn(rowOf(SWITCH_ENTITY), 'F2')
+      expect(nameBox()).toBeNull()
+    })
+
+    it('shows the reason of a refusal and keeps the text', async () => {
+      draw({ onChange: () => Promise.resolve({ saved: false as const, reason: 'No Name field.' }) })
+      await rename(SWITCH_ENTITY, 'Gold coin')
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe('The name is not saved. No Name field.')
+      expect(nameBox()?.value).toBe('Gold coin')
+    })
+
+    it('restores the name of an entity with one rewind, with a different name at each step', async () => {
+      const ENT = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+      const hubModel: Model = {
+        assets: [],
+        definitions: [
+          {
+            id: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34',
+            label: 'Switch',
+            fields: [{ id: 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62', label: 'on', type: 'boolean' }],
+          },
+        ],
+        entities: [
+          {
+            id: ENT,
+            enabled: true,
+            components: [
+              {
+                id: 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b',
+                type: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34',
+                enabled: true,
+                fields: {},
+              },
+            ],
+          },
+        ],
+      }
+      const hub = createHub({ subsystems: [createStore({ id: 'product', model: hubModel })] })
+      const form = hub.attach({ id: 'form', kind: 'input' })
+      hub.start()
+      const current = () => hub.read().product as Model
+      const onChange = async (change: { operation: string; payload: unknown }) => {
+        const outcome = await form.submit({ type: `product/${change.operation}`, payload: change.payload })
+        return outcome.ok ? { saved: true as const } : { saved: false as const, reason: 'refused' }
+      }
+      const show = () => {
+        draw({ model: current(), scope: [{ store: 'product', model: current() }], onChange })
+      }
+      show()
+      const rowText = () => rowOf(ENT)?.querySelector('[data-entity-name]')?.textContent
+      const stored = () => nameOf(current().entities[0], current().definitions)
+      expect(rowText()).toBe('Switch')
+      await rename(ENT, 'Gold coin')
+      show()
+      expect(rowText()).toBe('Gold coin')
+      await rename(ENT, 'Silver coin')
+      show()
+      expect(rowText()).toBe('Silver coin')
+      await act(async () => {
+        await form.submit(hubInputs.rewind(1))
+      })
+      show()
+      expect(stored()).toBe('Gold coin')
+      expect(rowText()).toBe('Gold coin')
+      await act(async () => {
+        await form.submit(hubInputs.rewind(0))
+      })
+      show()
+      expect(stored()).toBeUndefined()
+      expect(rowText()).toBe('Switch')
     })
   })
 })
