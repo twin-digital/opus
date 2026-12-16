@@ -677,6 +677,20 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(text.getByRole('status')).toHaveText('3 of 30 entities shown')
     })
 
+    test(`${id}: the specimens of the rename show a text box named Name of in each state`, async ({ page }) => {
+      await open(page, `components-structure-${theme}`)
+      const labels = [
+        'Entity list, rename empty',
+        'Entity list, rename with name',
+        'Entity list, rename saving',
+        'Entity list, rename refused',
+        'Entity list, rename narrow',
+      ]
+      for (const label of labels) {
+        await expect(specimen(page, id, label).getByRole('textbox', { name: /^Name of/ })).toHaveCount(1)
+      }
+    })
+
     test(`${id}: the specimens of the entity list filter show the matched rows, the count, and the message`, async ({
       page,
     }) => {

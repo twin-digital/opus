@@ -203,6 +203,72 @@ export const StructureSpecimens = () => (
         />
       </div>
     </Specimen>
+    <Specimen label='Entity list, rename empty'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={listItems}
+          onSelect={noop}
+          onCreate={keep}
+          onRename={keep}
+          initialRename={{ entity: listItems[0].id, state: 'edit', draft: '' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, rename with name'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={listItems}
+          onSelect={noop}
+          onCreate={keep}
+          onRename={keep}
+          initialRename={{ entity: listItems[0].id, state: 'edit', draft: 'Gold coin' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, rename saving'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={listItems}
+          onSelect={noop}
+          onCreate={keep}
+          onRename={keep}
+          initialRename={{ entity: listItems[0].id, state: 'saving', draft: 'Gold coin' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, rename refused'>
+      <div className='w-[288px]'>
+        <EntityList
+          items={listItems}
+          onSelect={noop}
+          onCreate={keep}
+          onRename={keep}
+          initialRename={{
+            entity: listItems[0].id,
+            state: 'not-saved',
+            draft: 'Gold coin',
+            reason: 'The name is not saved. The store refuses the change.',
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, rename narrow'>
+      <div className='w-[390px]'>
+        <EntityList
+          items={listItems}
+          onSelect={noop}
+          onCreate={keep}
+          onRename={keep}
+          initialRename={{
+            entity: listItems[0].id,
+            state: 'not-saved',
+            draft: 'Gold coin',
+            reason:
+              'The name is not saved. The store refuses the change, and the reason is long enough to wrap in the box.',
+          }}
+        />
+      </div>
+    </Specimen>
     <Specimen label='Add component, with types'>
       <Row />
     </Specimen>

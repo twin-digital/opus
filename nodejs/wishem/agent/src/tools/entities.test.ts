@@ -1,5 +1,6 @@
 import type { Model } from '@thrashplay/wishem-core'
 import { afterEach, describe, expect, it } from 'vitest'
+import { nameOf } from '@thrashplay/wishem-core'
 import { sampleProductModel, startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import {
@@ -10,8 +11,10 @@ import {
   removeComponent,
   removeEntity,
   setEnabled,
+  setEntityName,
   setField,
 } from './entities.js'
+import { query } from './query.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
 import type { ToolContext, ToolResult } from './types.js'
 
@@ -226,6 +229,54 @@ describe('setEnabled', () => {
   })
 })
 
+describe('setEntityName', () => {
+  const nameOfEntity = (f: Fixture) => nameOf(productOf(f).entities[0], productOf(f).definitions)
+
+  it('names an entity of a target with no type Name, with one set-entity-name input', async () => {
+    const f = await start()
+    const result = values(
+      await setEntityName(toolContext(f.hub), { target: 'product', entity: ENTITY, name: 'Gold coin' }),
+    )
+    expect(result.ok).toBe(true)
+    expect(result.seq).toEqual(expect.any(Number))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/set-entity-name'])
+    expect(productOf(f).definitions.some((definition) => definition.label === 'Name')).toBe(true)
+    const queried = values(await query(toolContext(f.hub), { target: 'product' }))
+    expect((queried.entities as { id: string; name?: string }[]).find((e) => e.id === ENTITY)?.name).toBe('Gold coin')
+  })
+
+  it('sends three new IDs of the forms ct_, fld_, and c_', async () => {
+    const f = await start()
+    values(await setEntityName(toolContext(f.hub), { target: 'product', entity: ENTITY, name: 'Gold coin' }))
+    const payload = f.hub.record()[0]?.payload as { ids: { componentType: string; field: string; component: string } }
+    expect(payload.ids.componentType).toMatch(ID_RULE('ct'))
+    expect(payload.ids.field).toMatch(ID_RULE('fld'))
+    expect(payload.ids.component).toMatch(ID_RULE('c'))
+  })
+
+  it('clears the name with an empty name', async () => {
+    const f = await start()
+    values(await setEntityName(toolContext(f.hub), { target: 'product', entity: ENTITY, name: 'Gold coin' }))
+    expect(nameOfEntity(f)).toBe('Gold coin')
+    values(await setEntityName(toolContext(f.hub), { target: 'product', entity: ENTITY, name: '' }))
+    expect(f.hub.record().map((input) => input.type)).toEqual(['product/set-entity-name', 'product/set-entity-name'])
+    expect(nameOfEntity(f)).toBeUndefined()
+    const queried = values(await query(toolContext(f.hub), { target: 'product' }))
+    expect((queried.entities as object[])[0]).not.toHaveProperty('name')
+  })
+
+  it('refuses an entity that does not exist and records no input', async () => {
+    const f = await start()
+    const id = 'e_00000000-0000-4000-8000-000000000000'
+    const result = await setEntityName(toolContext(f.hub), { target: 'product', entity: id, name: 'x' })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(`No entity has the ID "${id}"`)
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+})
+
 describe('the target of the change tools', () => {
   it('sends one store/set-field input for the target workbench', async () => {
     const barType = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
@@ -272,6 +323,7 @@ describe('the target of the change tools', () => {
     ],
     ['setEnabled', (c: ToolContext) => setEnabled(c, { target: 'product', id: ENTITY, enabled: true })],
     ['setEnabled with a bad ID', (c: ToolContext) => setEnabled(c, { target: 'product', id: 'x_1', enabled: true })],
+    ['setEntityName', (c: ToolContext) => setEntityName(c, { target: 'product', entity: ENTITY, name: 'x' })],
     ['addComponentType', (c: ToolContext) => addComponentType(c, { target: 'product', label: 'Flicker' })],
     ['removeComponentType', (c: ToolContext) => removeComponentType(c, { target: 'product', componentType: COUNTER })],
     [

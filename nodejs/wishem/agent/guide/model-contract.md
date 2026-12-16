@@ -119,6 +119,10 @@ An asset is not live. It gets no event, it has no place in the model order, and 
 
 The collection `assets` holds the assets. A model literal always has `assets`, also when the list is empty. The tool `addComponent` adds a component to an entity or to an asset. The tools `removeComponent`, `setField`, `clearField`, and `setEnabled` with a component ID find the component in the entities and in the assets.
 
+## The name of an entity or of an asset
+
+The name of an entity or of an asset is its `Name` field: the first `string` field with the label `Name` that has a value that is not empty. The tool `setEntityName` gives a name to an entity in one call. It adds the type `Name` and the component when they are not there, and an empty name clears the name. The tool `query` gives `name` for each entity and each asset that has a name.
+
 ## The rules that the store checks
 
 The store applies a change only when the model after the change is correct. Otherwise the change fails, and the result lists each problem with its path. Examples of a change that fails:

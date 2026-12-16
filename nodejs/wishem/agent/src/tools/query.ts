@@ -107,7 +107,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
     list
       .map((owner) => ({
         id: owner.id,
-        ...(isAsset ? { name: nameOf(owner, model.definitions) } : {}),
+        name: nameOf(owner, model.definitions),
         enabled: owner.enabled,
         components: owner.components
           .filter((component) => componentType === undefined || component.type === componentType)
@@ -138,7 +138,12 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       }))
       .filter((owner) => componentType === undefined || owner.components.length > 0)
 
-  const entities = owners(model.entities)
+  const entities = owners(model.entities).map((entity) => ({
+    id: entity.id,
+    ...(entity.name === undefined ? {} : { name: entity.name }),
+    enabled: entity.enabled,
+    components: entity.components,
+  }))
   const assets = owners(model.assets, true).map((asset) => ({
     id: asset.id,
     ...(asset.name === undefined ? {} : { name: asset.name }),

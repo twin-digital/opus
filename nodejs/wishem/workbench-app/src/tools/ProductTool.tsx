@@ -123,7 +123,7 @@ const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remo
 const subjectOf = (operation: string): string =>
   STRUCTURE.has(operation) ? 'the panel'
   : operation.endsWith('-enabled') ? 'the flag'
-  : operation === 'set-asset-name' ? 'the name'
+  : operation === 'set-asset-name' || operation === 'set-entity-name' ? 'the name'
   : 'the value'
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>

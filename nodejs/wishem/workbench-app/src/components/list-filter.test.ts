@@ -62,17 +62,22 @@ describe('matchesFilter', () => {
 
 describe('entityTerms', () => {
   it('holds the name, each type label, and the ID', () => {
-    expect(entityTerms(entity, definitions)).toEqual(['Color, Counter', 'Color', 'Counter', 'e_5f0e1d2c3b'])
+    expect(entityTerms(entity, 'Color, Counter', definitions)).toEqual([
+      'Color, Counter',
+      'Color',
+      'Counter',
+      'e_5f0e1d2c3b',
+    ])
   })
 
   it('matches a type label and the ID', () => {
-    expect(matchesFilter('counter', entityTerms(entity, definitions))).toBe(true)
-    expect(matchesFilter('e_5f0e1d', entityTerms(entity, definitions))).toBe(true)
+    expect(matchesFilter('counter', entityTerms(entity, 'Color, Counter', definitions))).toBe(true)
+    expect(matchesFilter('e_5f0e1d', entityTerms(entity, 'Color, Counter', definitions))).toBe(true)
   })
 
   it('has no type label for an unknown type', () => {
     const bare: Entity = { id: 'e_1', enabled: true, components: [] }
-    expect(entityTerms(bare, definitions)).toEqual(['No components', 'e_1'])
+    expect(entityTerms(bare, 'No components', definitions)).toEqual(['No components', 'e_1'])
   })
 })
 

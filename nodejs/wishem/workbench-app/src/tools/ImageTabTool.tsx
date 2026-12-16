@@ -1,4 +1,5 @@
 import {
+  entityNames,
   ASSET_FILES_ID,
   PRODUCT_ASSET_FILES_ID,
   readAssetFilesPart,
@@ -19,7 +20,7 @@ import { Renderer, sendInput, type InputPort, type PortReader, type ViewTable } 
 import { useCallback, useMemo, useState } from 'react'
 import { assetImageHash, assetLabel, assetUses, pathsOf, type AssetFilesByStore } from '../components/assets.js'
 import { ConfirmDialog } from '../components/ConfirmDialog.js'
-import { entityName, shortId } from '../components/entity-name.js'
+import { shortId } from '../components/entity-name.js'
 import { FieldRow, type ChangeOutcome } from '../components/FieldRow.js'
 import { ImageTabHead } from '../components/ImageTabHead.js'
 import { ImageTabPanel } from '../components/ImageTabPanel.js'
@@ -214,6 +215,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
       value,
     )
     const at = { component, field: fieldId }
+    const names = entityNames(workbench)
     return (
       <FieldRow
         key={`${component} ${fieldId}`}
@@ -221,7 +223,7 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
         value={value}
         options={workbench.entities.map((entity) => ({
           id: entity.id,
-          text: `${entityName(entity, workbench.definitions)} · ${shortId(entity.id)}`,
+          text: `${names.get(entity.id) ?? 'No components'} · ${shortId(entity.id)}`,
         }))}
         {...target}
         bytesUrl={bytesUrl}

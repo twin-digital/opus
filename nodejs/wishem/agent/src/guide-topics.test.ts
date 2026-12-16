@@ -131,6 +131,7 @@ describe('script-api', () => {
       'setField',
       'clearField',
       'setEnabled',
+      'setEntityName',
       'addAsset',
       'removeAsset',
     ]) {
@@ -572,6 +573,16 @@ describe('script-api: assets', () => {
     expect(text('script-api')).toMatch(
       /`addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live/,
     )
+  })
+})
+
+describe('setEntityName in the guide', () => {
+  it.each(['model-contract', 'script-api'])('the topic %s holds setEntityName', (topic) => {
+    expect(text(topic)).toContain('`setEntityName`')
+  })
+
+  it('model-contract says that the name is the Name field', () => {
+    expect(text('model-contract')).toMatch(/name of an entity or of an asset is its `Name` field/)
   })
 })
 
