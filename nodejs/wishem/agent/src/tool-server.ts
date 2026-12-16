@@ -12,6 +12,8 @@ import type { CodeCheckerOptions } from './check/checker.js'
 import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
+import { addProps, CODE_NEW_SOURCE, newCode } from './tools/new-code.js'
+import type { AddPropsArgs, AddPropsOutcome, NewCodeArgs, NewCodeOutcome } from './tools/new-code.js'
 import { CODE_EDITOR_SOURCE, saveCode } from './tools/save-code.js'
 import type { SaveCodeArgs, SaveCodeOutcome } from './tools/save-code.js'
 import { closePlayTest, createPlayTestRunner } from './tools/play-test.js'
@@ -117,6 +119,14 @@ export interface ToolServer {
    */
   saveCode(args: SaveCodeArgs): Promise<SaveCodeOutcome>
   /**
+   * Writes a new script or view of a product type, with its sidecar. See `newCode`.
+   */
+  newCode(args: NewCodeArgs): Promise<NewCodeOutcome>
+  /**
+   * Adds the props of fields to a sidecar of the product. See `addProps`.
+   */
+  addProps(args: AddPropsArgs): Promise<AddPropsOutcome>
+  /**
    * Closes each session, stops to listen, and releases the port. Gives the same promise on each call.
    */
   close(): Promise<void>
@@ -138,6 +148,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const checker = createCodeChecker(options.checker)
   const playTests = options.playTest === undefined ? undefined : createPlayTestRunner(options.playTest)
   const editorPort = options.hub.attach({ id: CODE_EDITOR_SOURCE, kind: 'input' })
+  const newCodePort = options.hub.attach({ id: CODE_NEW_SOURCE, kind: 'input' })
   let open = true
   const sessions = createSessionRegistry(options.hub, () => url, { stores, codeParts, folders: options.folders })
 
@@ -208,6 +219,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
     closing ??= (async () => {
       open = false
       editorPort.close()
+      newCodePort.close()
       let checkerError: unknown
       let hasCheckerError = false
       await sessions.closeAll()
@@ -234,23 +246,23 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
     return closing
   }
 
+  const codeContext = (port: typeof editorPort) => ({
+    port,
+    stores,
+    folders: options.folders,
+    codeParts,
+    session: {},
+    checker,
+    isOpen: () => open,
+    ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
+  })
+
   return {
     url,
     openSession: (wish) => sessions.open(wish),
-    saveCode: (args) =>
-      saveCode(
-        {
-          port: editorPort,
-          stores,
-          folders: options.folders,
-          codeParts,
-          session: {},
-          checker,
-          isOpen: () => open,
-          ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
-        },
-        args,
-      ),
+    saveCode: (args) => saveCode(codeContext(editorPort), args),
+    newCode: (args) => newCode(codeContext(newCodePort), args),
+    addProps: (args) => addProps(codeContext(newCodePort), args),
     close,
   }
 }
