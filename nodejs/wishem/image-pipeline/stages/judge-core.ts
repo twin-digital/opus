@@ -101,7 +101,10 @@ export const scaleUp = (p: Rgba): Rgba => {
   return { width, height, data }
 }
 
-const samplesOf = (settings: JudgeSettings): number => {
+/**
+ * The number of samples of the settings: a whole number from 1 to 5, else 3.
+ */
+export const samplesOf = (settings: JudgeSettings): number => {
   const { samples } = settings
   return samples !== undefined && Number.isInteger(samples) && samples >= 1 && samples <= 5 ? samples : DEFAULT_SAMPLES
 }

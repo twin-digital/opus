@@ -60,9 +60,9 @@ Read: design.md "Context", D6, D9, "Examples", "The test guide", "Rules of the t
 Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/Judge.ts` (new), `nodejs/wishem/image-pipeline/stages/Judge.script.json` (new), `nodejs/wishem/image-pipeline/src/judge-stages.test.ts` (new), `nodejs/wishem/workbench/model/definitions/` (new file), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `judgePictures` (Tasks 2 and 3), `StageContext.model` (Task 5)
 
-- [ ] 6.1 Write the tests of the two requirements and of test guide steps 2 to 5, with a hub, the model host of Task 4, the fake, and a fake criteria file; write the test of "The time limit of a judge" with an injected clock that ends at the limit with partial output; show the failing run
-- [ ] 6.2 Add the ID, the definition, the script, and the sidecar (D9, with `model: true`, `timeLimit` 3600, and `context.png.encode`); write the definition file; verify the tests pass and no output, error, or record holds the fake criteria
-- [ ] 6.3 Add `Judge` to the README
+- [x] 6.1 Write the tests of the two requirements and of test guide steps 2 to 5, with a hub, the model host of Task 4, the fake, and a fake criteria file; write the test of "The time limit of a judge" with an injected clock that ends at the limit with partial output; show the failing run
+- [x] 6.2 Add the ID, the definition, the script, and the sidecar (D9, with `model: true`, `timeLimit` 3600, and `context.png.encode`); write the definition file; verify the tests pass and no output, error, or record holds the fake criteria
+- [x] 6.3 Add `Judge` to the README
 
 ## Task 7: The stage type Set judge
 
