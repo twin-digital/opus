@@ -8,7 +8,7 @@ See proposal.md, "Why". The facts of the code on `main` (`3a9e6e0fc`), in `nodej
 - `ListFilter.tsx` (#1917): a `TextInput` (type `search`) with `aria-label` and `placeholder` equal to `label`, the `Button` `Clear filter` (variant `quiet`) while `value` is not empty, and `<p role='status' className='sr-only'>`. Escape with text clears it and stops the event. `Clear filter` moves the focus to the box.
 - `EntityList.tsx` (#1917) is the model to copy: `useState(initialFilter)`, `filtering = filter.trim() !== ''`, the count `<shown> of <total>`, the status `<shown> of <total> entities shown`, the message `No entity matches the filter.`, and the prop `initialFilter` for the style guide and the tests.
 - `ProductPanel.tsx`: `ComponentTypesSection({ newType })` is a `section` with the name `Component types`, a title row with the label `Component types`, and `NewTypeForm` (#1649). It has no row of a type. `ProductPanel` gives `EntityList` and `AssetList` the prop `key={source}`.
-- `Page.tsx`: the component type panel opens in `ComponentTypeTool`. `ProductTool` stays mounted in a `div` with `hidden`, so the state of the product panel stays while the component type panel shows.
+- `src/Page.tsx` (not in `src/components/`): the component type panel opens in `ComponentTypeTool`. `ProductTool` stays mounted in a `div` with `hidden`, so the state of the product panel stays while the component type panel shows.
 - The list of the component types (#1661) is not on `main`, and #1661 has no plan. See "Other work".
 
 ## Goals / Non-Goals
@@ -25,7 +25,7 @@ A row of a type matches with `matchesFilter(filter, [label])`. The issue gives o
 
 ### D2: The place of the box
 
-The order of the section is: the title row (`Component types` and the count), `NewTypeForm` (the button `New component type` and its form), `ListFilter` with the label `Filter component types`, the rows of the types (or the message for no match), then the group `No component type`. The box is next to the rows that it filters, so the open form of a new type does not come between the box and the rows. With no type, the section shows no box, as the entity list.
+The order of the section is: the title row (`Component types` and the count), `NewTypeForm` (the button `New component type` and its form), `ListFilter` with the label `Filter component types`, the rows of the types (or the message for no match), then the group `No component type`. The box is next to the rows that it filters, so the open form of a new type does not come between the box and the rows. With no type, the section shows no box, as the entity list. The lead decided this place (option A of Q2); the owner can change it in the review issue. Option B moves `ListFilter` above `NewTypeForm` and changes only D2 and the order test of `ProductPanel.test.tsx`.
 
 ### D3: The count, the status, and the message
 
@@ -66,7 +66,7 @@ Consumed, with no change: `matchesFilter` (`list-filter.ts`), `ListFilter` and `
 
 ## UI
 
-The option: the filter box of #1917, with no change of its look. The look of the two other filters is settled, and the same box in each list of the panel is one pattern for the person. The box uses the full width of the column. No new component and no new token.
+The option: the filter box of #1917, with no change of its look. The look of the two other filters is settled, and the same box in each list of the panel is one pattern for the person. The box uses the full width of the column. No new component and no new token. The lead decided this place (option A of Q2); the owner can change it in the review issue. Option B moves `ListFilter` above `NewTypeForm` and changes only D2 and the order test of `ProductPanel.test.tsx`.
 
 ```text
 +-------------------------------+
@@ -128,7 +128,7 @@ Task 2 adds the section "The filter of the list of the component types" to `node
 4. Press Escape. Result: the box is empty, and the list shows the 3 rows.
 5. Type `co`. Open the row `Coin`. Press `Back to the product panel`. Result: the box has the text `co`, and the list shows only `Coin`.
 
-Then the subsection "The filter as a program" runs `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter`. Result: `2 passed`.
+Then the subsection "The filter as a program" runs `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter`. Result after the change: `2 passed` (on main: `1 passed`).
 
 ## Other work
 
