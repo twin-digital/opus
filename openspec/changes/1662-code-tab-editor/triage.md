@@ -20,6 +20,6 @@ T4-M4 | M | triage line of T4-I1 still escalated | fixed | set to fixed with the
 T4-M5 | M | no browser measure of the editor height in Page | deferred | follow-up: logged by the reviewer; Task 6 measures it
 T5-M1 | M | one UI run of the style-guide axe tests, no five runs | deferred | follow-up: logged by the reviewer; the specimen joins the existing group test
 T5-M2 | M | goTo held by the check returns found and revealCount advances after Cancel | deferred | follow-up: logged by the reviewer
-T6-I1 | I | editor min height of 310 px overflows the h-56 specimen boxes, style-guide not rerun | escalated | the fixer dispatch needs a ruling report (gate G2); the sublead has no ruling agent
+T6-I1 | I | editor min height of 310 px overflows the h-56 specimen boxes, style-guide not rerun | fixed | ruling 1662-t6-rulings.txt R1; fixed by 747fd096c, red run T6-fix-red.txt, re-review T6-rereview.txt, UI runs pass (T6-fix-ui.txt)
 T6-M1 | M | README of workbench-app has no entry for the project code-edit | deferred | follow-up: logged by the reviewer
 T6-M2 | M | tabindex fix of cm-scroller has no failing run or unit test | deferred | follow-up: logged by the reviewer
