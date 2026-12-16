@@ -279,6 +279,8 @@ export const commandFor = (kind, names, files) => {
     const unit = Array.isArray(names) ? UNIT_TURBO : []
     return turbo('test', [...NO_CACHE, ...unit, ...(files ? ['--', ...files] : [])])
   }
+  // CI makes lint.js skip the ESLint cache: a cache from a run with no `dist` holds a stale fault.
+  if (kind === 'lint') return ['env', 'CI=true', ...turbo(kind)]
   return turbo(kind)
 }
 

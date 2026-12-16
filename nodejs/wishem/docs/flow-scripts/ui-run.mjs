@@ -6,7 +6,7 @@ import { appendFileSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { discoverPackages, UI_SPECS_PER_PART } from './check-change.mjs'
 import { isMain } from './main-guard.mjs'
-import { directSteps, isDirect, selectUi } from './ui-select.mjs'
+import { allSpecs, directSteps, isDirect, selectUi } from './ui-select.mjs'
 
 const matrix = (base, io) => {
   const found = io.git(['merge-base', base, 'HEAD'])
@@ -19,8 +19,11 @@ const matrix = (base, io) => {
   const parts = [...selection]
     .filter(([, specs]) => specs !== 'none')
     .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([name, specs]) => {
-      io.out(`UI-RUN ${name}: ${specs.length} specs`)
+    .flatMap(([name, selected]) => {
+      const specs = selected === 'all' ? allSpecs(io.root, io.packages.get(name).dir) : selected
+      io.out(
+        `UI-RUN ${name}: ${selected === 'all' ? 'all (' : ''}${specs.length} specs${selected === 'all' ? ')' : ''}`,
+      )
       return Array.from({ length: Math.ceil(specs.length / UI_SPECS_PER_PART) }, (_, at) => ({
         id: `${name.split('/').pop()}-${at + 1}`,
         package: name,

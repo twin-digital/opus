@@ -113,3 +113,31 @@ test('a change of a file is linted again', options, () => {
   assert.equal(run.status, 1, run.output)
   assert.match(run.output, /no-var/)
 })
+
+test('a stale cache entry is a fault with no CI, and a run with CI does not use it', options, () => {
+  const dir = makePackage()
+  writeFileSync(
+    join(dir, 'probe.mjs'),
+    `import { existsSync } from 'node:fs'
+export default {
+  meta: { name: 'probe', version: '1' },
+  rules: {
+    'by-version': {
+      create: (context) => ({
+        Program: (node) => {
+          if (!existsSync('dist.flag')) context.report({ node, message: 'no dist' })
+        },
+      }),
+    },
+  },
+}
+`,
+  )
+  const first = lint(dir)
+  assert.equal(first.status, 1, first.output)
+  writeFileSync(join(dir, 'dist.flag'), '')
+  const stale = lint(dir)
+  assert.equal(stale.status, 1, 'the cache entry is not stale: ' + stale.output)
+  const fresh = lint(dir, { CI: 'true' })
+  assert.equal(fresh.status, 0, fresh.output)
+})

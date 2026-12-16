@@ -144,7 +144,7 @@ jobs:
         env:
           RESULT: ${{ needs.check-part.result }}
 
-  # The UI spec files that the change adds or edits (`ui-run.mjs`). The workflow `ui-sweep.yaml` runs the full suite.
+  # The UI specs of the UI selection of the change (`ui-run.mjs`). The workflow `ui-sweep.yaml` runs the full suite.
   ui-select:
     runs-on: ubuntu-latest
     permissions:
