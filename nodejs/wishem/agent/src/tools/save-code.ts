@@ -1,6 +1,7 @@
 import type { CodeCheck, CodeProblem } from '../check/checker.js'
 import { CodeCheckError } from '../check/checker.js'
 import { codeInputs } from '@thrashplay/wishem-core'
+import { builtInNameRefusal } from './built-in-types.js'
 import { submit } from './change.js'
 import { checkSidecar } from './code-state.js'
 import { FolderError } from './folders.js'
@@ -52,6 +53,10 @@ export const saveCode = async (context: SaveCodeContext, args: SaveCodeArgs): Pr
   const name = match?.[1] ?? match?.[2]
   if (name === undefined) {
     return refused(`${path} is not a script or a view of a component type.`)
+  }
+  const builtIn = target === 'workbench' ? builtInNameRefusal(name) : undefined
+  if (builtIn !== undefined) {
+    return refused(builtIn)
   }
   if (!context.isOpen()) {
     return refused(STOPPING)

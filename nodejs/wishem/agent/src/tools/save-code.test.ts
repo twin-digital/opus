@@ -165,6 +165,17 @@ describe('saveCode', () => {
   )
 
   it(
+    'refuses the name of a type of Wishem in the workbench and writes no file',
+    async () => {
+      const { save, sets } = await editor()
+      const outcome = await save({ target: 'workbench', path: 'scripts/File.ts', code: 'x', base: '' })
+      expect(refusedText(outcome)).toContain('comes with Wishem and cannot be changed')
+      expect(sets()).toHaveLength(0)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'gives changed, runs no check, and sends no input when the base differs before the check',
     async () => {
       const { checker, calls } = recording()

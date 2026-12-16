@@ -1,6 +1,8 @@
 ---
-'@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem': patch
+'@thrashplay/wishem-three-renderers': patch
+'@thrashplay/wishem-docs-check': patch
+'@thrashplay/wishem-designer-driver': patch
 ---
 
-Bump for the dependency changes of #1662.
+Update for the code editor of the workbench and the save of code through the tool server (#1662).
