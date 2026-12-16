@@ -1382,6 +1382,16 @@ test('an empty list value, a missing value, or a bad --base is a usage error', a
   cleanup(world)
 })
 
+test('lint parts run with CI set, so that eslint keeps no cache', async () => {
+  const world = makeWorld()
+  await main(['run', '--packages', '@t/d'], world.io)
+  const lint = world.execCalls.filter((call) => call.command.includes('lint'))
+  assert.ok(lint.length > 0)
+  for (const call of lint) assert.deepEqual(call.command.slice(0, 2), ['env', 'CI=true'], call.command.join(' '))
+  assert.deepEqual(commandFor('lint', '@t/d').slice(0, 5), ['env', 'CI=true', 'pnpm', 'exec', 'turbo'])
+  cleanup(world)
+})
+
 test('test parts run with no cache read or write, and the other parts may replay', async () => {
   const world = makeWorld()
   await main(['run', '--packages', '@t/d', '--repeat', '1'], world.io)
@@ -1410,8 +1420,8 @@ test('build and typecheck are one group for all packages, and lint runs 2 packag
   assert.deepEqual(ran(world).slice(0, 4), [
     'pnpm exec turbo run build --filter @t/a --filter @t/b --filter @t/c',
     'pnpm exec turbo run typecheck --filter @t/a --filter @t/b --filter @t/c',
-    'pnpm exec turbo run lint --filter @t/a --filter @t/b',
-    'pnpm exec turbo run lint --filter @t/c',
+    'env CI=true pnpm exec turbo run lint --filter @t/a --filter @t/b',
+    'env CI=true pnpm exec turbo run lint --filter @t/c',
   ])
   const { json } = lastReceipt(world)
   assert.deepEqual(json.parts[0].packages, ['@t/a', '@t/b', '@t/c'])
