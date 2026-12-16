@@ -102,6 +102,7 @@ import { attachWorkbenchPipelines, isPerson, PAGE_INPUT_ID, type WorkbenchPipeli
 import { pipelineBytesPlugin } from './pipeline-bytes-routes.ts'
 import { pipelineStatesPlugin } from './pipeline-states-routes.ts'
 import { secretsPlugin } from './secret-routes.ts'
+import { codePlugin } from './code-routes.ts'
 import { sessionPlugin } from './session-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { wishTimesWriter } from './wish-times.ts'
@@ -1654,6 +1655,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
               }),
             ]),
           secretsPlugin(secretStore, {
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+          }),
+          codePlugin((args) => tools.saveCode(args), {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
           ...(sessionState.log === undefined ?

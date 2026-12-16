@@ -363,6 +363,59 @@ describe('readScript through a session', () => {
   }, 60_000)
 })
 
+describe('saveCode of the tool server', () => {
+  const start = async () => {
+    await fixture.stop()
+    const scripts = wishemPath('sample-product/scripts')
+    const code = await readFile(join(scripts, 'Count.ts'), 'utf8')
+    const sidecar = await readFile(join(scripts, 'Count.script.json'), 'utf8')
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts } },
+      code: { 'product-code': { 'scripts/Count.ts': code, 'scripts/Count.script.json': sidecar } },
+    })
+    return code
+  }
+
+  it('writes through the port code-editor, so readScript gives changedBy person', async () => {
+    const code = await start()
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const next = code.replace('count + 1', 'count + 10')
+      const outcome = await fixture.server.saveCode({
+        target: 'product',
+        path: 'scripts/Count.ts',
+        code: next,
+        base: code,
+      })
+      expect(outcome).toMatchObject({ status: 'saved', problems: [], more: 0 })
+      expect(fixture.hub.record().map((input) => [input.type, input.source])).toEqual([
+        ['product-code/set-files', 'code-editor'],
+      ])
+      const read = await connection.client.callTool({
+        name: 'readScript',
+        arguments: { target: 'product', name: 'Count' },
+      })
+      expect(read.structuredContent).toMatchObject({ code: next, changedBy: 'person' })
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+
+  it('refuses after close, and sends no input', async () => {
+    const code = await start()
+    await fixture.server.close()
+    const outcome = await fixture.server.saveCode({
+      target: 'product',
+      path: 'scripts/Count.ts',
+      code: `${code}\n`,
+      base: code,
+    })
+    expect(outcome).toEqual({ status: 'refused', text: 'The workbench is stopping, so the code was not saved.' })
+    expect(fixture.hub.record()).toHaveLength(0)
+  }, 60_000)
+})
+
 describe('readProjectFile through a session', () => {
   it('reads a project file through a session', async () => {
     const root = await mkdtemp(join(tmpdir(), 'wishem-project-'))

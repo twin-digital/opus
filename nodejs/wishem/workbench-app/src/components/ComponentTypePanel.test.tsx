@@ -256,9 +256,9 @@ describe('ComponentTypePanel', () => {
     expect(region?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
     expect(lineTexts(region)).toEqual([color.code?.trimEnd()])
     expect(region?.classList.contains('font-mono')).toBe(true)
-    expect(view.container.querySelector('[role="tabpanel"]')?.textContent).toContain('scripts/Color.ts')
+    expect(view.container.querySelector('[role="tabpanel"]:not([hidden])')?.textContent).toContain('scripts/Color.ts')
     expect(view.container.querySelector('textarea')).toBeNull()
-    expect(view.container.querySelector('[role="tabpanel"] input')).toBeNull()
+    expect(view.container.querySelector('[role="tabpanel"]:not([hidden]) input')).toBeNull()
   })
 
   it('shows the text for a type with no script in the tab Code', () => {
@@ -546,13 +546,15 @@ describe('ComponentTypePanel tab Code', () => {
     draw({ files: [FILES[0]] })
     expect(trigger()).toBeNull()
     expect(region()?.getAttribute('aria-label')).toBe('Code of scripts/Count.ts')
-    expect(view.container.querySelector('[role="tabpanel"] > div > p')?.textContent).toBe('scripts/Count.ts')
+    expect(view.container.querySelector('[role="tabpanel"]:not([hidden]) > div > p')?.textContent).toBe(
+      'scripts/Count.ts',
+    )
   })
 
   it('shows the select File with the first file, above the code, for two or more files', () => {
     draw()
     expect(trigger()?.textContent).toBe('scripts/Count.ts')
-    expect(view.container.querySelector('[role="tabpanel"] > div > p')).toBeNull()
+    expect(view.container.querySelector('[role="tabpanel"]:not([hidden]) > div > p')).toBeNull()
     const label = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'File')
     expect(label?.htmlFor).toBe(trigger()?.id)
     expect(trigger()?.compareDocumentPosition(region() as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)

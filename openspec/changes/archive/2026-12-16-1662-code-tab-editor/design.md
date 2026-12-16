@@ -27,7 +27,7 @@ The tool server holds the one checker of the workbench, so the save is a member 
 
 ### D3: The outcomes of a save
 
-In order: a path that does not match `^(scripts/[A-Za-z][A-Za-z0-9]*\.ts|views/[A-Za-z][A-Za-z0-9]*\.tsx)$`, or with no sidecar in the state → `refused` `<path> is not a script or a view of a component type.`. The resolve, read-only, no code part, case clash, and helper-file refusals of `write()` → `refused` with the same texts. The state text differs from `base` → `changed`. `checkSizes` throws → `refused` with its text. `checkCode` throws `CodeCheckError` with the reason `closed` → `refused` `The workbench is stopping, so the code was not saved.`; with another reason → write, `checkNote` = the error message. After the check, the state text differs from `base` → `changed`. `code` equals the state text → `unchanged`. Else `submit()` through the port `code-editor`; a refusal maps to `refused` with the texts of `submit()`. A save with problems writes (the issue: a person can stop and continue later).
+In order: a path that does not match `^(scripts/[A-Za-z][A-Za-z0-9]*\.ts|views/[A-Za-z][A-Za-z0-9]*\.tsx)$` → `refused` `<path> is not a script or a view of a component type.`. A closed tool server → `refused` `The workbench is stopping, so the code was not saved.`. The resolve, read-only, no code part, case clash, and helper-file refusals of `write()` (`prepareFiles`) → `refused` with the same texts. No valid sidecar in the state → `refused` `<path> is not a script or a view of a component type.`. The state text differs from `base` → `changed`. `checkSizes` throws → `refused` with its text. `checkCode` throws `CodeCheckError` with the reason `closed` → `refused` `The workbench is stopping, so the code was not saved.`; with another reason → write, `checkNote` = the error message. After the check, the state text differs from `base` → `changed`. `code` equals the state text → `unchanged`. Else `submit()` through the port `code-editor`; a refusal maps to `refused` with the texts of `submit()`. A save with problems writes (the issue: a person can stop and continue later).
 
 ### D4: The route `POST /@wishem/code/save`
 
@@ -35,7 +35,7 @@ In order: a path that does not match `^(scripts/[A-Za-z][A-Za-z0-9]*\.ts|views/[
 
 ### D5: `CodeEditor`
 
-`workbench-app/src/components/CodeEditor.tsx` wraps one `EditorView`. The owner gives an `EditorState` (so each file keeps its undo, D6) and gets each new state through `onChange`. Extensions: `lineNumbers`, `history`, `drawSelection`, `indentOnInput`, `bracketMatching`, `syntaxHighlighting` with a `HighlightStyle` of tokens (D11), `javascript({ typescript: true, jsx })`, keymaps (`Mod-s` → `onSave`, `indentWithTab`, `historyKeymap`, `defaultKeymap`), `lintGutter`, `EditorView.contentAttributes` `{ 'aria-label': 'Code of <path>' }`, and a line decoration of the marked line. Problems go in through `setDiagnostics` (from 1-based line and column to positions; a line past the end goes to the last line). `markedLine` scrolls with `EditorView.scrollIntoView(pos, { y: 'center' })`. The panel of the tab `Code` also has a `keydown` handler: `Mod-s` calls `preventDefault`, and it saves when the selected file is editable and no save runs. So Ctrl+S never opens the save dialog of the browser, also with the focus on `File` or `Save`.
+`workbench-app/src/components/CodeEditor.tsx` wraps one `EditorView`. The owner gives an `EditorState` (so each file keeps its undo, D6) and gets each new state through `onChange`. Extensions: `lineNumbers`, `history`, `drawSelection` (no cursor blink), `indentOnInput`, `bracketMatching`, `syntaxHighlighting` with a `HighlightStyle` of tokens (D11), `javascript({ typescript: true, jsx })`, keymaps (`Mod-s` → `onSave`, `indentWithTab`, `historyKeymap`, `defaultKeymap`), `lintGutter`, `EditorView.contentAttributes` `{ 'aria-label': 'Code of <path>' }`, and a line decoration of the marked line. Problems go in through `setDiagnostics` (from 1-based line and column to positions; a line past the end goes to the last line). `markedLine` scrolls with `EditorView.scrollIntoView(pos, { y: 'center' })`. The panel of the tab `Code` also has a `keydown` handler: `Mod-s` calls `preventDefault`, and it saves when the selected file is editable and no save runs. So Ctrl+S never opens the save dialog of the browser, also with the focus on `File` or `Save`.
 
 ### D6: The drafts of the tab
 
@@ -295,7 +295,7 @@ The section `Change the code of a component type` of `docs/milestones/manual-gam
 
 - [A save that bypasses the stored-wish rules] → A save of a person is a hand edit by design; the agent sees `changedBy: "person"`.
 - [CodeMirror adds 155 KB gzip to the page] → A local page; no lazy load. Measure the bundle in Task 3.
-- [A screenshot of a blinking cursor] → The specimens have no focus; `drawSelection` cursor blink is off in the specimens (`cursorBlinkRate: 0`).
+- [A screenshot of a blinking cursor] → The cursor of each editor does not blink (`drawSelection({ cursorBlinkRate: 0 })`), so a specimen is stable and the app and the style guide show the same editor.
 - [#1640 changes before its apply] → Task 4 starts after #1640 is merged and uses its merged props; a difference is a stop for a ruling.
 
 ## Migration Plan

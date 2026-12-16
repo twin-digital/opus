@@ -355,7 +355,7 @@ The status of the script is one of these:
 The panel has two tabs. Use the arrow keys to move between them.
 
 - `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
-- `Code` shows the file of the script and its code. You cannot change the code in the panel.
+- `Code` shows an editor for the script file (`scripts/<name>.ts`) and for the view files (`views/<name>.tsx`) of the type. Other files show read-only. Press Ctrl+S or `Save` to write the file. A save with problems writes the file, and the editor marks the lines of the problems. The badge `Not saved` shows while the text differs from the file. A close of the panel with text that is not saved asks first. Press Esc and then Tab to leave the editor with the keyboard.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
 

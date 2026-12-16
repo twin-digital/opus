@@ -104,6 +104,7 @@ interface BelowProps {
   onEditImage: (asset: Id, stage?: Id) => void
   problems: readonly ProductProblem[]
   reveal: Reveal | undefined
+  closeGuard: { current?: (next: () => void) => void }
 }
 
 /**
@@ -121,6 +122,7 @@ const Below = ({
   onEditImage,
   problems,
   reveal,
+  closeGuard,
 }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -147,7 +149,8 @@ const Below = ({
           selection={selection}
           problems={problems}
           {...(reveal && { reveal })}
-          onBack={() => {
+          closeGuard={closeGuard}
+          onClose={() => {
             onOpen(undefined)
           }}
         />
@@ -220,6 +223,7 @@ const Content = ({
   onEditImage,
   problems,
   reveal,
+  closeGuard,
   layout,
   onLayout,
 }: ContentProps) => {
@@ -246,6 +250,7 @@ const Content = ({
         onEditImage={onEditImage}
         problems={problems}
         reveal={reveal}
+        closeGuard={closeGuard}
       />
     ),
     ...Object.fromEntries(
@@ -646,6 +651,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const [problemView, setProblemView] = useState<ProblemView>(START_VIEW)
   const [open, setOpen] = useState<OpenType>()
   const [reveal, setReveal] = useState<Reveal>()
+  const closeGuard = useRef<(next: () => void) => void>(undefined)
   const viewRows = useViewProblems(port, productViews, viewFailures)
   const runRows = useRunProblems(port, stage)
   const failure = failedRunMessage(constructs?.constructs.play)
@@ -700,16 +706,28 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     const { place } = result
     revealCount.current += 1
     const n = revealCount.current
-    setReveal({
-      n,
-      place,
-      severity: problem.severity,
-      message: problem.message,
-    })
-    if (place.kind === 'type' || place.kind === 'code') {
-      setOpen({ target: 'product', type: place.componentType, origin: 'problem' })
+    const show = () => {
+      setReveal({
+        n,
+        place,
+        severity: problem.severity,
+        message: problem.message,
+      })
+      if (place.kind === 'type' || place.kind === 'code') {
+        setOpen({ target: 'product', type: place.componentType, origin: 'problem' })
+      } else {
+        setOpen(undefined)
+      }
+    }
+    // A go-to into the open type keeps the panel and its drafts. Each other go-to closes it through the check.
+    const same =
+      (place.kind === 'type' || place.kind === 'code') &&
+      open?.target === 'product' &&
+      open.type === place.componentType
+    if (open === undefined || same || closeGuard.current === undefined) {
+      show()
     } else {
-      setOpen(undefined)
+      closeGuard.current(show)
     }
     return result
   }
@@ -744,6 +762,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             onOpen={onOpen}
             problems={problems}
             reveal={reveal}
+            closeGuard={closeGuard}
             layout={layout}
             onLayout={setLayout}
           />

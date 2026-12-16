@@ -29,11 +29,11 @@ describe('ComponentTypeTool, rename and remove of the type', () => {
   const view = useRender()
   const port = fakeStagePort()
   const submit = vi.fn()
-  const onBack = vi.fn()
+  const onClose = vi.fn()
 
   beforeEach(() => {
     submit.mockReset()
-    onBack.mockReset()
+    onClose.mockReset()
     submit.mockResolvedValue({ ok: true, seq: 5 })
   })
   afterEach(() => {
@@ -57,7 +57,8 @@ describe('ComponentTypeTool, rename and remove of the type', () => {
         target='product'
         type={type}
         selection={[`product:${SAMPLE_ENTITY}`]}
-        onBack={onBack}
+        closeGuard={{}}
+        onClose={onClose}
         {...props}
       />,
     )
@@ -115,23 +116,23 @@ describe('ComponentTypeTool, rename and remove of the type', () => {
     expect(label().value).toBe('Picture')
   })
 
-  it('sends remove-component-type and then calls onBack', async () => {
+  it('sends remove-component-type and then calls onClose', async () => {
     draw(IMAGE_TYPE)
     press(view.container, 'Remove component type')
-    expect(onBack).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
     press(view.container, 'Remove')
     await flush()
     expect(sent()).toEqual([{ type: 'product/remove-component-type', payload: { componentType: IMAGE_TYPE } }])
-    expect(onBack).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('does not call onBack for a refused removal and keeps the check with the text', async () => {
+  it('does not call onClose for a refused removal and keeps the check with the text', async () => {
     submit.mockResolvedValue({ ok: false, reason: 'invalid', problems: [{ message: 'The type is in use.' }] })
     draw(IMAGE_TYPE)
     press(view.container, 'Remove component type')
     press(view.container, 'Remove')
     await flush()
-    expect(onBack).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
     expect(text()).toContain('The type is in use.')
     expect(buttonOf(view.container, 'Remove')).toBeDefined()
   })
@@ -142,7 +143,7 @@ describe('ComponentTypeTool, rename and remove of the type', () => {
     await flush()
     expect(text()).toContain('Color cannot be removed. 1 entity has a Color component. Remove these components first.')
     expect(submit).not.toHaveBeenCalled()
-    expect(onBack).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('disables both buttons with no input port', () => {

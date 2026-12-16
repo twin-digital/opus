@@ -69,7 +69,8 @@ describe('ComponentTypeTool, the fields', () => {
         target='product'
         type={COLOR_TYPE}
         selection={SELECTION}
-        onBack={() => undefined}
+        closeGuard={{}}
+        onClose={() => undefined}
         {...props}
       />,
     )

@@ -467,6 +467,19 @@ An edit sends no input, and gives an error result, in three more cases:
 
 An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
 
+## The save of a person
+
+`ToolServer.saveCode({ target, path, code, base })` writes the code file of a script (`scripts/<name>.ts`) or a view (`views/<name>.tsx`) for a person. The tool server attaches the hub port `code-editor` (kind `input`) at its start, and closes it in `close()`. Each input of a save has the source `code-editor`, so `readScript` and `readView` give `changedBy: "person"`, and the undo of a wish counts the save as a later change.
+
+The outcome is one of these:
+
+- `{ status: "saved", seq, problems, more, checkNote? }`: the code file is written as one input `code/setFiles`. A save with problems writes. When the check cannot run for a reason other than the size or a close (time, memory, busy, files, failed), the code is written, `problems` is empty, and `checkNote` is the text of the check error.
+- `{ status: "unchanged", problems, more, checkNote? }`: the code is the text of the state. No input is sent.
+- `{ status: "changed", text }`: the text of the file in the state differs from `base` before the check, after the check, or at the time of the input. The text is `<path> changed outside the editor.` No input is sent.
+- `{ status: "refused", text }`: no input is sent. The causes are a path that is not the code file of a script or a view with a sidecar (`<path> is not a script or a view of a component type.`), a target with no code part or with a folder that is only read, a helper file, a case clash, code above the size limit (the text of the check), a tool server that closes (`The workbench is stopping, so the code was not saved.`), and a refusal of the hub or of the store (the texts of the write tools).
+
+A save writes only the code file, never the sidecar, and applies no rule of the stored wish.
+
 ## The remove tools
 
 `removeScript` and `removeView` remove a script or a view of the target. Each has the arguments `target` and `name`.

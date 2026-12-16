@@ -671,6 +671,47 @@ Stop the server with Ctrl+C.
 
     Result: `10 passed`.
 
+## Change the code of a component type
+
+The tab `Code` of the component type panel is an editor. It changes the script and the view files of a type. The automated test is `nodejs/wishem/workbench-app/tests/code-edit.guide.spec.ts`.
+
+1. Make a copy of the sample product, and start the workbench. `--hub-port` and `--port` are examples. Use free ports.
+
+   ```bash
+   D=$(mktemp -d) && cp -r nodejs/wishem/sample-product/{model,scripts,views} "$D"/
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views" --hub-port 4797 --port 4798
+   ```
+
+   Open the page address that the command prints. Select the entity `Counter, Color`, press `Counter`, and select the tab `Code`. Result: the editor shows `scripts/Count.ts` with line numbers. In a window of 1440 by 900 pixels, the editor shows at least 15 lines and is in the window.
+
+2. Change the `1` in `count + 1` to `2`. Result: the badge `Not saved` shows. Press Ctrl+S. Result: the status line is `Saved.`, the badge goes, and `grep "count + 2" "$D/scripts/Count.ts"` finds the line. Press `Run`, then `Pause`, then `Step` two times. Result: the count of the stage grows by 2 at each step.
+3. In `File`, select `views/Count.tsx`. Change `Count {count}` to `Total {count}`, and press `Save`. Result: `Saved.`, and the stage shows `Total` with the count.
+4. In `File`, select `scripts/Count.ts`. Change line 2 (an empty line) to `const n: number = 'a'`, and press Ctrl+S. Result: the status line is `Saved. The check found 1 problem.`, line 2 has a mark, and the list `Problems of the last save` has `Line 2, column 7: TS2322 Type 'string' is not assignable to type 'number'.`. The file holds the text.
+5. Remove the `}` of the last line of the file, and press Ctrl+S. Result: the file holds the text, and a line has a mark. Press `Back to the product panel`. Result: the panel closes, and the page responds. Open the tab `Code` of `Counter` again.
+6. Type one character, and press `Back to the product panel`. Result: the check `Leave with text that is not saved?` names `scripts/Count.ts`, and the focus is on `Cancel`. Press `Cancel`. Result: the panel and `Not saved` stay. Press `Back to the product panel` and then `Leave`. Result: the panel closes.
+7. Open the tab `Code` again, and type one character. In a second shell, run this command (it adds a line to the file):
+
+   ```bash
+   echo '// outside' >> "$D/scripts/Count.ts"
+   ```
+
+   Result: the message `scripts/Count.ts changed outside the editor.` shows with `Keep my text` and `Load the file`. Press `Load the file`. Result: the editor shows `// outside`, and `Not saved` goes. Type one character, run the command again, and press `Keep my text`. Press Ctrl+S. Result: the file holds the text of the editor.
+
+8. Send a wish that changes `Count.ts` (this needs the Claude command), and then press `Undo last wish`. Result: the editor shows the text from before the wish.
+9. With the keyboard only, press Tab until the focus is in the editor, type, press Ctrl+S, press Esc, and press Tab. Result: the file is saved, and the focus is on `Save`.
+
+Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+10. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
+    ```
+
+    Result: `9 passed`. The test does the steps 1 to 9. It has no wish of the Claude command: the server `--code-edit` runs a scripted adapter. It also checks that the tab `Code` has no violation of axe.
+
 ## Import a JPEG file and a WebP file
 
 The fixtures are in `nodejs/wishem/workbench-app/tests/fixtures/image-types/`.

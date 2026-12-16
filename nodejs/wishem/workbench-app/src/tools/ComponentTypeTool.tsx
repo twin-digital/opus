@@ -4,8 +4,16 @@ import { storeInputs, type CodePart, type Id, type Model, type ProductProblem } 
 import type { Input } from '@thrashplay/wishem-hub'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ComponentTypePanel, type EditOutcome, type TypeEditProps } from '../components/ComponentTypePanel.js'
+import type { EditorState } from '@codemirror/state'
+import type { SaveCodeOutcome } from '@thrashplay/wishem-agent'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createEditorState } from '../components/CodeEditor.js'
+import {
+  ComponentTypePanel,
+  type CodeEditProps,
+  type EditOutcome,
+  type TypeEditProps,
+} from '../components/ComponentTypePanel.js'
 import { codeFiles, problemMarks } from '../components/problem-place.js'
 import { scriptStatus } from '../components/script-status.js'
 import {
@@ -16,7 +24,9 @@ import {
   valueCount,
 } from '../components/type-edit.js'
 import { outcomeText } from '../outcome-text.js'
+import { isDirty, isEditable, type CodeDraft } from './code-drafts.js'
 import type { PagePort } from './page-port.js'
+import { saveCode } from './save-code.js'
 import { newId } from './new-id.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
@@ -47,11 +57,27 @@ export interface ComponentTypeToolProps {
    * The last go-to of the page from a row of the Problems panel.
    */
   reveal?: Reveal
-  onBack: () => void
+  /**
+   * Closes the panel.
+   */
+  onClose: () => void
+  /**
+   * The panel registers `requestClose` here. A close from outside runs `current(next)`: `next` runs at once with no text
+   * that is not saved, else after `Leave` of the check.
+   */
+  closeGuard: { current?: (next: () => void) => void }
 }
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
 const NO_CODE: CodePart = {}
+
+const savedText = (outcome: Extract<SaveCodeOutcome, { status: 'saved' | 'unchanged' }>): string => {
+  if (outcome.checkNote !== undefined) {
+    return `Saved. The check did not run: ${outcome.checkNote}`
+  }
+  const count = outcome.problems.length + outcome.more
+  return count === 0 ? 'Saved.' : `Saved. The check found ${count} problem${count === 1 ? '' : 's'}.`
+}
 
 const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
 
@@ -68,7 +94,8 @@ export const ComponentTypeTool = ({
   selection,
   problems,
   reveal,
-  onBack,
+  onClose,
+  closeGuard,
 }: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
@@ -107,6 +134,18 @@ export const ComponentTypeTool = ({
   const busy = useRef(false)
   const wrapper = useRef<HTMLDivElement>(null)
 
+  // The drafts of the open panel: path to draft. `version` makes a render after a change of a draft.
+  const drafts = useRef(new Map<string, CodeDraft>())
+  const [, setVersion] = useState(0)
+  const touch = () => {
+    setVersion((value) => value + 1)
+  }
+  const [outside, setOutside] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const [leaving, setLeaving] = useState<readonly string[]>()
+  const pendingClose = useRef<() => void>(undefined)
+  const savingPath = useRef<string>(undefined)
+
   const info = scriptStatus({ part: code, componentType: type, fault })
   const definition = model?.definitions.find((candidate) => candidate.id === type)
   const stored = info.stored?.text
@@ -120,6 +159,32 @@ export const ComponentTypeTool = ({
 
   const files = useMemo(() => codeFiles(code, type).map((path) => ({ path, text: code[path] })), [code, type])
   const shownFile = files.some((candidate) => candidate.path === file) ? file : files.at(0)?.path
+  if (shownFile !== undefined && !drafts.current.has(shownFile) && isEditable(target, shownFile, code)) {
+    drafts.current.set(shownFile, { base: code[shownFile], state: createEditorState(shownFile, code[shownFile]) })
+  }
+
+  // A new text of a file with a draft: a clean draft shows it; a dirty draft keeps its text and asks.
+  useEffect(() => {
+    let changed = false
+    for (const [path, draft] of drafts.current) {
+      const text = Object.hasOwn(code, path) ? code[path] : undefined
+      if (text === undefined || text === draft.base || savingPath.current === path) {
+        continue
+      }
+      changed = true
+      if (draft.state.doc.toString() === text) {
+        drafts.current.set(path, { ...draft, base: text })
+      } else if (isDirty(draft)) {
+        setOutside(path)
+      } else {
+        drafts.current.set(path, { base: text, state: createEditorState(path, text) })
+      }
+    }
+    if (changed) {
+      touch()
+    }
+  }, [code])
+
   const n = goTo?.n
   const markedLine = useMemo(
     () =>
@@ -134,6 +199,127 @@ export const ComponentTypeTool = ({
     target === 'product' && problems !== undefined ?
       problemMarks(problems, { product: model, code }).types.get(type)
     : undefined
+
+  const shownDraft = shownFile === undefined ? undefined : drafts.current.get(shownFile)
+  const setDraft = (path: string, draft: CodeDraft) => {
+    drafts.current.set(path, draft)
+    touch()
+  }
+  const saveShown = async () => {
+    const draft = shownDraft
+    if (shownFile === undefined || draft === undefined || savingPath.current !== undefined) {
+      return
+    }
+    const path = shownFile
+    const text = draft.state.doc.toString()
+    savingPath.current = path
+    setSaving(true)
+    const outcome = await saveCode({ target, path, code: text, base: draft.base })
+    savingPath.current = undefined
+    setSaving(false)
+    const current = drafts.current.get(path)
+    if (current === undefined) {
+      return
+    }
+    if (outcome.status === 'changed') {
+      setOutside(path)
+    } else if (outcome.status === 'refused') {
+      setDraft(path, { ...current, note: `Not saved. ${outcome.text}` })
+    } else {
+      setOutside((previous) => (previous === path ? undefined : previous))
+      setDraft(path, {
+        ...current,
+        base: text,
+        problems: outcome.problems,
+        more: outcome.more,
+        note: savedText(outcome),
+      })
+    }
+  }
+  const takeText = (path: string, keep: boolean) => {
+    const draft = drafts.current.get(path)
+    const text = Object.hasOwn(code, path) ? code[path] : undefined
+    setOutside(undefined)
+    if (draft === undefined || text === undefined) {
+      return
+    }
+    setDraft(path, keep ? { ...draft, base: text } : { base: text, state: createEditorState(path, text) })
+  }
+  const dirtyPaths = Array.from(drafts.current)
+    .filter(([, draft]) => isDirty(draft))
+    .map(([path]) => path)
+  const requestClose = (next: () => void) => {
+    if (dirtyPaths.length === 0) {
+      next()
+      return
+    }
+    pendingClose.current = next
+    setLeaving(dirtyPaths)
+  }
+  const requestRef = useRef(requestClose)
+  requestRef.current = requestClose
+  const hasDirty = dirtyPaths.length > 0
+
+  // Page closes the panel through this ref.
+  useEffect(() => {
+    closeGuard.current = (next) => {
+      requestRef.current(next)
+    }
+    return () => {
+      closeGuard.current = undefined
+    }
+  }, [closeGuard])
+
+  // A reload or a close of the page asks while a file has text that is not saved.
+  useEffect(() => {
+    if (!hasDirty) {
+      return
+    }
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', ask)
+    return () => {
+      window.removeEventListener('beforeunload', ask)
+    }
+  }, [hasDirty])
+
+  const codeEdit: CodeEditProps = {
+    ...(shownDraft !== undefined && { draft: shownDraft }),
+    dirty: dirtyPaths,
+    saving,
+    ...(shownDraft?.note !== undefined && { status: shownDraft.note }),
+    ...(outside !== undefined && { outside }),
+    onChange: (state: EditorState) => {
+      if (shownFile !== undefined && shownDraft !== undefined) {
+        setDraft(shownFile, { ...shownDraft, state })
+      }
+    },
+    onSave: () => {
+      void saveShown()
+    },
+    onKeep: () => {
+      if (outside !== undefined) {
+        takeText(outside, true)
+      }
+    },
+    onLoad: () => {
+      if (outside !== undefined) {
+        takeText(outside, false)
+      }
+    },
+    ...(leaving !== undefined && { leaveCheck: leaving }),
+    onLeave: () => {
+      const next = pendingClose.current
+      pendingClose.current = undefined
+      setLeaving(undefined)
+      next?.()
+    },
+    onStay: () => {
+      pendingClose.current = undefined
+      setLeaving(undefined)
+    },
+  }
 
   const isHere = (entry: WishEntry): boolean =>
     entry.place.kind === 'component-type' && entry.place.target === target && entry.place.componentType === type
@@ -218,7 +404,7 @@ export const ComponentTypeTool = ({
         remove: async () => {
           const outcome = await sendEdit(inputs.removeComponentType({ componentType: type }))
           if (outcome.ok) {
-            onBack()
+            onClose()
           }
           return outcome
         },
@@ -242,7 +428,7 @@ export const ComponentTypeTool = ({
     : undefined
 
   return (
-    <div ref={wrapper}>
+    <div ref={wrapper} className='flex h-full min-h-0 flex-col'>
       <ComponentTypePanel
         label={definition?.label ?? type}
         target={target}
@@ -264,6 +450,7 @@ export const ComponentTypeTool = ({
         files={files}
         file={shownFile}
         onFile={setFile}
+        codeEdit={codeEdit}
         {...(markedLine !== undefined && { markedLine })}
         {...(codeMark !== undefined && { codeMark })}
         tab={tab}
@@ -277,7 +464,9 @@ export const ComponentTypeTool = ({
           void send(text)
         }}
         onStop={stop}
-        onBack={onBack}
+        onBack={() => {
+          requestClose(onClose)
+        }}
       />
     </div>
   )

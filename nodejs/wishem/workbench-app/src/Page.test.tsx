@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { EditorView } from '@codemirror/view'
 import { resolve } from 'node:path'
 import { createChangeList } from '@thrashplay/wishem-agent/changes/change-list'
 import { AGENT_ID, agentInputs, createWishList, type AgentPart } from '@thrashplay/wishem-agent/wishes'
@@ -1248,6 +1249,66 @@ describe('Page', () => {
       goTo('bad count of a removed one')
       expect(status()).toBe('Entity e_gone0000 is not on the page now.')
       expect(typePanel()).not.toBeNull()
+    })
+
+    describe('the check before a close', () => {
+      const editor = () => EditorView.findFromDOM(container.querySelector('.cm-editor') as HTMLElement) as EditorView
+      const dirty = async () => {
+        await setup()
+        goTo('Count failed')
+        act(() => {
+          editor().dispatch({ changes: { from: 0, insert: 'x' } })
+        })
+      }
+      const leaveCheck = () => container.querySelector('[data-leave-check]')
+      const named = (name: string) =>
+        Array.from(container.querySelectorAll('button')).find((b) => b.textContent === name)
+
+      it('closes at once with no dirty draft', async () => {
+        await setup()
+        goTo('Count failed')
+        press(back())
+        expect(typePanel()).toBeNull()
+        expect(leaveCheck()).toBeNull()
+      })
+
+      it('shows the check for Back with a dirty draft, and keeps the panel at Cancel', async () => {
+        await dirty()
+        press(back())
+        expect(typePanel()).not.toBeNull()
+        expect(leaveCheck()?.textContent).toContain('scripts/Count.ts')
+        press(named('Cancel'))
+        expect(typePanel()).not.toBeNull()
+        expect(editor().state.doc.toString().startsWith('x')).toBe(true)
+        expect(document.activeElement).toBe(back())
+      })
+
+      it('closes at Leave, with the focus rule of a close', async () => {
+        await dirty()
+        press(back())
+        press(named('Leave'))
+        expect(typePanel()).toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('nav'))
+      })
+
+      it('sends a go-to that closes the panel through the check', async () => {
+        await dirty()
+        goTo('bad count')
+        expect(typePanel()).not.toBeNull()
+        expect(leaveCheck()).not.toBeNull()
+        press(named('Cancel'))
+        expect(typePanel()).not.toBeNull()
+        goTo('bad count')
+        press(named('Leave'))
+        expect(typePanel()).toBeNull()
+      })
+
+      it('makes no check for a go-to into the open type', async () => {
+        await dirty()
+        goTo('Count failed')
+        expect(leaveCheck()).toBeNull()
+        expect(typePanel()).not.toBeNull()
+      })
     })
 
     it('puts the focus on the button of the type after the origin component, and on the entity list after the origin problem', async () => {
