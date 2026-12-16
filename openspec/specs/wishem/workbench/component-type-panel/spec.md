@@ -96,18 +96,23 @@ Below the rows, the panel SHALL have a tab list with the name `Component type vi
 - **WHEN** the designer presses the tab `Code`
 - **THEN** the tab `Code` is selected and its panel shows, and the panel of `Wish` does not show
 
-### Requirement: The tab Code shows the read-only code
+### Requirement: The tab Code shows and edits the code files
 
-The tab `Code` SHALL show the code files of the type from the code part, read-only, in the mono typeface, in a scrolling region that a keyboard can reach. The files SHALL be the code file of the script, the sidecar of the script, then for each view sidecar of the type the view file and the view sidecar. A file that is not in the code part SHALL be left out. With no file, the tab SHALL show `This type has no script. Make a wish in the tab Wish to make one.`
+The tab `Code` SHALL show the code files of the type from the code part, in the mono typeface: the script, its sidecar, then each view of the type and its sidecar, with no file that is not in the code part. The script and each view of a product type SHALL show in the editor of `wishem/workbench/code-editor`; each other file SHALL show read-only in a scrolling region that a keyboard can reach. With no file, the tab SHALL show `This type has no script. Make a wish in the tab Wish to make one.`
 
 #### Scenario: The code of Color
 
-- **WHEN** the designer opens the tab `Code` of `Color`
-- **THEN** it shows `scripts/Color.ts` and the text of `Color.ts` of the part `product-code`, and no control can change the text
+- **WHEN** the designer opens the tab `Code` of `Color` in the product
+- **THEN** it shows `scripts/Color.ts` and the text of `Color.ts` of the part `product-code` in the editor
+
+#### Scenario: A type of the workbench
+
+- **WHEN** the designer opens the tab `Code` of `AppBar` in the workbench
+- **THEN** the text shows read-only, with no `Save`
 
 #### Scenario: New code
 
-- **WHEN** a wish writes new code for `Color` while the tab is open
+- **WHEN** a wish writes new code for `Color` while the tab is open, and the editor has no text that is not saved
 - **THEN** the tab shows the new code with no reload
 
 ### Requirement: The tab Wish shows the stored wish
@@ -195,7 +200,7 @@ The focus order SHALL be: `Back to the product panel`, the edit controls in thei
 
 ### Requirement: The layout of the panel
 
-At 1280 by 720 pixels, the panel SHALL take the width of the product panel beside the run area, and the code region SHALL scroll inside a maximum height. When the panel is less than 30rem wide, the rows SHALL show the name above the value, and no part SHALL need a horizontal scroll of the page; a long code line SHALL scroll inside the code region.
+At 1280 by 720 pixels, the panel SHALL take the width of the product panel beside the run area. The editor of the tab `Code` SHALL take the free height of the panel and show at least 15 lines; a read-only file SHALL scroll inside a maximum height. When the panel is less than 30rem wide, the rows SHALL show the name above the value, and no part SHALL need a horizontal scroll of the page; a long code line SHALL scroll inside the code region or the editor.
 
 #### Scenario: A narrow viewport
 
@@ -397,9 +402,9 @@ When a go-to of the problems panel names a line of a file of the type, the tab `
 
 ### Requirement: The content of a tab in the focus order
 
-In the tab `Wish`, the focus order SHALL be the text of the prompt box, then its button. In the tab `Code`, it SHALL be the select `File` when it shows, then the code region.
+In the tab `Wish`, the focus order SHALL be the text of the prompt box, then its button. In the tab `Code`, it SHALL be the select `File` when it shows, then the code region or the editor, then `Save` when the file shows in the editor, then the buttons of the message of a change outside the editor when it shows.
 
 #### Scenario: Two files
 
 - **WHEN** the tab `Code` of `Counter` has the focus, and the designer presses Tab two times
-- **THEN** the focus moves to `File`, then to the code region
+- **THEN** the focus moves to `File`, then to the editor
