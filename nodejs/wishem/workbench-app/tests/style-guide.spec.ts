@@ -206,32 +206,38 @@ test('the narrow remove check is 390 pixels wide and needs no horizontal scroll'
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
-test('the structure item Duplicate shows a highlight that Remove does not', async ({ page }) => {
-  const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
-  const limit = { timeout: SPECIMEN_MS }
-  const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
-  // The page scrolls to the top at each focus until the first input of a person. A key ends this.
-  await page.keyboard.press('Shift')
-  await duplicate.scrollIntoViewIfNeeded(limit)
-  // Two frames let the page settle after the scroll, so the pointer lands on the item.
-  await page.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
+test(
+  'the structure item Duplicate shows a highlight that Remove does not',
+  only('components-structure-light'),
+  async ({ page }) => {
+    const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
+    const limit = { timeout: SPECIMEN_MS }
+    // The specimen then starts at the same whole offset whatever the other specimens hold.
+    await isolate(page, 'entity-list-menu-highlighted')
+    const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+    // The page scrolls to the top at each focus until the first input of a person. A key ends this.
+    await page.keyboard.press('Shift')
+    await duplicate.scrollIntoViewIfNeeded(limit)
+    // Two frames let the page settle after the scroll, so the pointer lands on the item.
+    await page.evaluate(
+      async () =>
+        new Promise<void>((resolve) => {
           requestAnimationFrame(() => {
-            resolve()
+            requestAnimationFrame(() => {
+              resolve()
+            })
           })
-        })
-      }),
-  )
-  await duplicate.hover(limit)
-  const background = (item: Locator) =>
-    item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
-  const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
-  // Base UI sets the highlight after the pointer move.
-  await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
-  await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
-})
+        }),
+    )
+    await duplicate.hover(limit)
+    const background = (item: Locator) =>
+      item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+    const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
+    // Base UI sets the highlight after the pointer move.
+    await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
+    await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
+  },
+)
 
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
