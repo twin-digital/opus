@@ -1,4 +1,5 @@
-import type { FieldDefinition, ImageItem, Model } from '@thrashplay/wishem-core'
+import { useEffect, useRef, type ReactNode } from 'react'
+import type { CodePart, FieldDefinition, ImageItem, Model } from '@thrashplay/wishem-core'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -21,9 +22,11 @@ import {
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
 import { ListFilter } from '../../../components/ListFilter.js'
+import { ComponentTypeList } from '../../../components/ComponentTypeList.js'
 import { ComponentTypesSection, ProductPanel } from '../../../components/ProductPanel.js'
 import type { NewType } from '../../../components/NewTypeForm.js'
 import { typeLabelError } from '../../../components/type-edit.js'
+import { typeList } from '../../../components/type-list.js'
 import { Drive, type DriveSteps } from '../../Drive.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -283,6 +286,50 @@ const typesSection = (props: { newType?: NewType; drive?: (steps: DriveSteps) =>
   )
   return props.drive === undefined ? section : <Drive drive={props.drive}>{section}</Drive>
 }
+
+const COIN_TYPE = 'ct_0c01ce00-0000-4000-8000-000000000001'
+const SPRITE_LIST_TYPE = 'ct_0c01ce00-0000-4000-8000-000000000002'
+const listComponent = (id: string, type: string) => ({ id, type, enabled: true, fields: {} })
+const listModel: Model = {
+  definitions: [
+    { id: COIN_TYPE, label: 'Coin', fields: [] },
+    imageType,
+    { id: SPRITE_LIST_TYPE, label: 'Sprite', fields: [] },
+  ],
+  entities: [
+    { id: 'e_0c01ce01', enabled: true, components: [listComponent('c_0c01ce01', IMAGE_TYPE)] },
+    { id: 'e_0c01ce02', enabled: true, components: [listComponent('c_0c01ce02', IMAGE_TYPE)] },
+  ],
+  assets: [{ id: 'a_0c01ce03', enabled: true, components: [listComponent('c_0c01ce03', IMAGE_TYPE)] }],
+}
+const sidecar = (type: string) => JSON.stringify({ componentType: type, props: {} })
+const listCode: CodePart = {
+  'scripts/Coin.script.json': sidecar(COIN_TYPE),
+  'views/Coin.view.json': sidecar(COIN_TYPE),
+  'views/Sprite.view.json': sidecar(SPRITE_LIST_TYPE),
+}
+const looseCode: CodePart = {
+  'scripts/Orphan.script.json': sidecar('ct_0c01ce00-0000-4000-8000-0000000000ff'),
+  'views/Broken.view.json': '{',
+}
+// Forces the focus ring on the row of one type, as `Forced` does on a wrapper.
+const FocusedRow = ({ type, children }: { type: string; children: ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.querySelector(`[data-type-row="${CSS.escape(type)}"]`)?.setAttribute('data-force', 'focus')
+  }, [type])
+  return <div ref={ref}>{children}</div>
+}
+const typeListSpecimen = (list: ReturnType<typeof typeList>, withNewType = true) => (
+  <div className='w-[288px] max-w-full bg-surface'>
+    <ComponentTypeList
+      rows={list.rows}
+      loose={list.loose}
+      newType={withNewType ? newType : undefined}
+      onOpen={select}
+    />
+  </div>
+)
 
 /**
  * The entity list, the field row, the inspector, and the product panel.
@@ -916,6 +963,13 @@ export const ProductPanelSpecimens = () => (
       })}
     </Specimen>
     <Specimen label='Component types, disabled'>{typesSection({})}</Specimen>
+    <Specimen label='Component type list, no type'>{typeListSpecimen({ rows: [], loose: [] })}</Specimen>
+    <Specimen label='Component type list'>
+      <FocusedRow type={IMAGE_TYPE}>{typeListSpecimen(typeList(listModel, listCode))}</FocusedRow>
+    </Specimen>
+    <Specimen label='Component type list, no component type'>
+      {typeListSpecimen(typeList({ ...listModel, definitions: listModel.definitions.slice(0, 2) }, looseCode))}
+    </Specimen>
     <Specimen label='Product panel'>
       <div className='w-[720px] max-w-full'>
         <ProductPanel
