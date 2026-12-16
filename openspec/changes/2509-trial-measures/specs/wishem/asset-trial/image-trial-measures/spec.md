@@ -73,3 +73,8 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 - **WHEN** the `good` picture scores are 80 to 90, the `middle` scores are 55 to 70, the `good` set scores 85, and the `middle` set scores 60
 - **THEN** the proposed picture threshold is 75.0, and the proposed set threshold is 72.5
+
+#### Scenario: No full set for the set threshold
+
+- **WHEN** the `good` subfolder or the `middle` subfolder does not hold all slots of the run
+- **THEN** each label with a full set prints its set score, and the last line is `picture threshold <n>, no set threshold: the owner approves the thresholds`

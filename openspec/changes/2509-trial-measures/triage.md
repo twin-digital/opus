@@ -10,5 +10,5 @@ T3-M1 | M | failed last submit with passing evaluation gives pass, no test | fix
 T3-M2 | M | NotQuiet path of evaluate has no test | fixed | test in evaluate.test.ts
 T3-M3 | M | no own failing run shown for sheet.test.ts | deferred | follow-up in minor log
 T3-M4 | M | crow's foot crosses the title divider of Submit in the entity diagram | deferred | cosmetic; follow-up in minor log
-T4-I1 | I | five-run result of calibrate tests only summarized in the report | escalated | sublead ran 3 more runs, each 20 of 20; lead rules on whether this closes it
+T4-I1 | I | five-run result of calibrate tests only summarized in the report | fixed | 10 result lines in T4-implementer.txt
 T4-M1 | M | run with no submit has empty judge version, scores not compared with no hint | deferred | follow-up in minor log
