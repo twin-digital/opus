@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 3757" width="1600" height="3757" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 3769" width="1600" height="3769" role="img" aria-labelledby="title desc">
 <title id="title">Package dependency view: Wishem</title>
 <desc id="desc">The view shows 31 packages in 6 layers: layer 1 (Hub), layer 2 (Model and subsystems), layer 3 (Hosts, renderers, and products), layer 4 (Commands), layer 5 (Applications), layer 6 (Checks and releases). Layer 1 is at the bottom and layer 6 is at the top. Each of the 92 arrows goes down from a package to a package that it uses at run time, in dependencies or peerDependencies. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
-<rect width="1600" height="3757" fill="#f7f7fa"/>
+<rect width="1600" height="3769" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Package dependency view: Wishem</text>
 <rect x="24" y="64" width="1552" height="617" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="88" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 6:</text>
@@ -19,12 +19,12 @@
 <text x="40" y="1799" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Hosts,</text>
 <text x="40" y="1815" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">renderers,</text>
 <text x="40" y="1831" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">and products</text>
-<rect x="24" y="2740" width="1552" height="837" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="2740" width="1552" height="849" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="2764" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 2:</text>
 <text x="40" y="2780" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Model and</text>
 <text x="40" y="2796" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">subsystems</text>
-<rect x="24" y="3591" width="1552" height="84" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
-<text x="40" y="3615" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 1: Hub</text>
+<rect x="24" y="3603" width="1552" height="84" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<text x="40" y="3627" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 1: Hub</text>
 <rect x="624" y="78" width="190" height="95" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="632" y="108" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">image-trial</text>
 <text x="632" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Tests with:</text>
@@ -138,8 +138,8 @@
 <text x="394" y="3396" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Tests with: core</text>
 <rect x="148" y="3350" width="190" height="63" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="156" y="3380" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">core</text>
-<rect x="386" y="3605" width="190" height="56" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
-<text x="394" y="3635" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">hub</text>
+<rect x="386" y="3617" width="190" height="56" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
+<text x="394" y="3647" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">hub</text>
 <g class="uses" data-from="agent" data-to="construct-manager">
 <title>agent uses construct-manager</title>
 <path d="M408.14 1868 L408.14 1886 Q408.14 1896 398.14 1896 L234.25 1896 Q224.25 1896 224.25 1906 L224.25 2046" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -152,8 +152,8 @@
 </g>
 <g class="uses" data-from="agent" data-to="hub">
 <title>agent uses hub</title>
-<path d="M489.57 1868 L489.57 2006 Q489.57 2016 499.57 2016 L1084 2016 Q1094 2016 1094 2026 L1094 3539 Q1094 3549 1084 3549 L579.13 3549 Q569.13 3549 569.13 3559 L569.13 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="569.13,3605 563.63,3594 574.63,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M489.57 1868 L489.57 2006 Q489.57 2016 499.57 2016 L1084 2016 Q1094 2016 1094 2026 L1094 3551 Q1094 3561 1084 3561 L579.13 3561 Q569.13 3561 569.13 3571 L569.13 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="569.13,3617 563.63,3606 574.63,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="agent" data-to="image-pipeline">
 <title>agent uses image-pipeline</title>
@@ -197,8 +197,8 @@
 </g>
 <g class="uses" data-from="bench" data-to="hub">
 <title>bench uses hub</title>
-<path d="M486.56 428 L486.56 482 Q486.56 492 476.56 492 L390 492 Q380 492 380 502 L380 3443 Q380 3453 390 3453 L452.25 3453 Q462.25 3453 462.25 3463 L462.25 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="462.25,3605 456.75,3594 467.75,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M486.56 428 L486.56 482 Q486.56 492 476.56 492 L390 492 Q380 492 380 502 L380 3455 Q380 3465 390 3465 L452.25 3465 Q462.25 3465 462.25 3475 L462.25 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="462.25,3617 456.75,3606 467.75,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="bench" data-to="renderer-react">
 <title>bench uses renderer-react</title>
@@ -222,8 +222,8 @@
 </g>
 <g class="uses" data-from="clock" data-to="hub">
 <title>clock uses hub</title>
-<path d="M476 3413 L476 3455 Q476 3465 466 3465 L460.38 3465 Q450.38 3465 450.38 3475 L450.38 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="450.38,3605 444.88,3594 455.88,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M476 3413 L476 3467 Q476 3477 466 3477 L460.38 3477 Q450.38 3477 450.38 3487 L450.38 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="450.38,3617 444.88,3606 455.88,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="command" data-to="construct-manager">
 <title>command uses construct-manager</title>
@@ -267,8 +267,8 @@
 </g>
 <g class="uses" data-from="construct-manager" data-to="hub">
 <title>construct-manager uses hub</title>
-<path d="M170.14 2167 L170.14 2425 Q170.14 2435 180.14 2435 L572 2435 Q582 2435 582 2445 L582 3431 Q582 3441 572 3441 L436.63 3441 Q426.63 3441 426.63 3451 L426.63 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="426.63,3605 421.13,3594 432.13,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M170.14 2167 L170.14 2425 Q170.14 2435 180.14 2435 L572 2435 Q582 2435 582 2445 L582 3443 Q582 3453 572 3453 L436.63 3453 Q426.63 3453 426.63 3463 L426.63 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="426.63,3617 421.13,3606 432.13,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="construct-manager" data-to="scripts">
 <title>construct-manager uses scripts</title>
@@ -282,8 +282,8 @@
 </g>
 <g class="uses" data-from="core" data-to="hub">
 <title>core uses hub</title>
-<path d="M238 3413 L238 3515 Q238 3525 248 3525 L392.88 3525 Q402.88 3525 402.88 3535 L402.88 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="402.88,3605 397.38,3594 408.38,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M238 3413 L238 3527 Q238 3537 248 3537 L392.88 3537 Q402.88 3537 402.88 3547 L402.88 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="402.88,3617 397.38,3606 408.38,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="designer-driver" data-to="browser-server">
 <title>designer-driver uses browser-server</title>
@@ -297,8 +297,8 @@
 </g>
 <g class="uses" data-from="host-nodejs" data-to="hub">
 <title>host-nodejs uses hub</title>
-<path d="M920.33 2574 L920.33 2604 Q920.33 2614 910.33 2614 L628 2614 Q618 2614 618 2624 L618 3479 Q618 3489 608 3489 L519.75 3489 Q509.75 3489 509.75 3499 L509.75 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="509.75,3605 504.25,3594 515.25,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M920.33 2574 L920.33 2604 Q920.33 2614 910.33 2614 L628 2614 Q618 2614 618 2624 L618 3491 Q618 3501 608 3501 L519.75 3501 Q509.75 3501 509.75 3511 L509.75 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="509.75,3617 504.25,3606 515.25,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="image-pipeline" data-to="core">
 <title>image-pipeline uses core</title>
@@ -307,8 +307,8 @@
 </g>
 <g class="uses" data-from="image-pipeline" data-to="hub">
 <title>image-pipeline uses hub</title>
-<path d="M444.33 2167 L444.33 2341 Q444.33 2351 454.33 2351 L578 2351 Q588 2351 588 2361 L588 3443 Q588 3453 578 3453 L496 3453 Q486 3453 486 3463 L486 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="486,3605 480.5,3594 491.5,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M444.33 2167 L444.33 2341 Q444.33 2351 454.33 2351 L578 2351 Q588 2351 588 2361 L588 3455 Q588 3465 578 3465 L496 3465 Q486 3465 486 3475 L486 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="486,3617 480.5,3606 491.5,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="image-pipeline" data-to="renderer-react">
 <title>image-pipeline uses renderer-react</title>
@@ -372,8 +372,8 @@
 </g>
 <g class="uses" data-from="pixi-page" data-to="hub">
 <title>pixi-page uses hub</title>
-<path d="M657 1135 L657 1153 Q657 1163 647 1163 L604 1163 Q594 1163 594 1173 L594 3455 Q594 3465 584 3465 L507.88 3465 Q497.88 3465 497.88 3475 L497.88 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="497.88,3605 492.38,3594 503.38,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M657 1135 L657 1153 Q657 1163 647 1163 L604 1163 Q594 1163 594 1173 L594 3467 Q594 3477 584 3477 L507.88 3477 Q497.88 3477 497.88 3487 L497.88 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="497.88,3617 492.38,3606 503.38,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="pixi-page" data-to="renderer-pixi">
 <title>pixi-page uses renderer-pixi</title>
@@ -397,8 +397,8 @@
 </g>
 <g class="uses" data-from="product-build" data-to="hub">
 <title>product-build uses hub</title>
-<path d="M737.75 1641 L737.75 1695 Q737.75 1705 747.75 1705 L1054 1705 Q1064 1705 1064 1715 L1064 3515 Q1064 3525 1054 3525 L555.38 3525 Q545.38 3525 545.38 3535 L545.38 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="545.38,3605 539.88,3594 550.88,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M737.75 1641 L737.75 1695 Q737.75 1705 747.75 1705 L1054 1705 Q1064 1705 1064 1715 L1064 3527 Q1064 3537 1054 3537 L555.38 3537 Q545.38 3537 545.38 3547 L545.38 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="545.38,3617 539.88,3606 550.88,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="product-build" data-to="renderer-godot">
 <title>product-build uses renderer-godot</title>
@@ -422,8 +422,8 @@
 </g>
 <g class="uses" data-from="renderer-pixi" data-to="hub">
 <title>renderer-pixi uses hub</title>
-<path d="M1158.33 2574 L1158.33 2664 Q1158.33 2674 1148.33 2674 L640 2674 Q630 2674 630 2684 L630 3491 Q630 3501 620 3501 L531.63 3501 Q521.63 3501 521.63 3511 L521.63 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="521.63,3605 516.13,3594 527.13,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M1158.33 2574 L1158.33 2664 Q1158.33 2674 1148.33 2674 L640 2674 Q630 2674 630 2684 L630 3503 Q630 3513 620 3513 L531.63 3513 Q521.63 3513 521.63 3523 L521.63 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="521.63,3617 516.13,3606 527.13,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="renderer-react" data-to="core">
 <title>renderer-react uses core</title>
@@ -432,8 +432,8 @@
 </g>
 <g class="uses" data-from="renderer-react" data-to="hub">
 <title>renderer-react uses hub</title>
-<path d="M666.5 2574 L666.5 2592 Q666.5 2602 656.5 2602 L646 2602 Q636 2602 636 2612 L636 3503 Q636 3513 626 3513 L543.5 3513 Q533.5 3513 533.5 3523 L533.5 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="533.5,3605 528,3594 539,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M666.5 2574 L666.5 2592 Q666.5 2602 656.5 2602 L646 2602 Q636 2602 636 2612 L636 3515 Q636 3525 626 3525 L543.5 3525 Q533.5 3525 533.5 3535 L533.5 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="533.5,3617 528,3606 539,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="renderer-react" data-to="scripts">
 <title>renderer-react uses scripts</title>
@@ -467,8 +467,8 @@
 </g>
 <g class="uses" data-from="three-renderers" data-to="hub">
 <title>three-renderers uses hub</title>
-<path d="M428.5 1135 L428.5 1237 Q428.5 1247 438.5 1247 L590 1247 Q600 1247 600 1257 L600 3467 Q600 3477 590 3477 L448.5 3477 Q438.5 3477 438.5 3487 L438.5 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="438.5,3605 433,3594 444,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M428.5 1135 L428.5 1237 Q428.5 1247 438.5 1247 L590 1247 Q600 1247 600 1257 L600 3479 Q600 3489 590 3489 L448.5 3489 Q438.5 3489 438.5 3499 L438.5 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="438.5,3617 433,3606 444,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="three-renderers" data-to="renderer-react">
 <title>three-renderers uses renderer-react</title>
@@ -502,8 +502,8 @@
 </g>
 <g class="uses" data-from="update" data-to="hub">
 <title>update uses hub</title>
-<path d="M219 2810 L219 2864 Q219 2874 229 2874 L352 2874 Q362 2874 362 2884 L362 3491 Q362 3501 372 3501 L404.75 3501 Q414.75 3501 414.75 3511 L414.75 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="414.75,3605 409.25,3594 420.25,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M219 2810 L219 2864 Q219 2874 229 2874 L352 2874 Q362 2874 362 2884 L362 3467 Q362 3477 372 3477 L404.75 3477 Q414.75 3477 414.75 3487 L414.75 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="414.75,3617 409.25,3606 420.25,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="update" data-to="scripts">
 <title>update uses scripts</title>
@@ -512,8 +512,8 @@
 </g>
 <g class="uses" data-from="windows-export" data-to="hub">
 <title>windows-export uses hub</title>
-<path d="M476 1641 L476 1707 Q476 1717 486 1717 L1066 1717 Q1076 1717 1076 1727 L1076 3527 Q1076 3537 1066 3537 L567.25 3537 Q557.25 3537 557.25 3547 L557.25 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="557.25,3605 551.75,3594 562.75,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M476 1641 L476 1707 Q476 1717 486 1717 L1066 1717 Q1076 1717 1076 1727 L1076 3539 Q1076 3549 1066 3549 L567.25 3549 Q557.25 3549 557.25 3559 L557.25 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="557.25,3617 551.75,3606 562.75,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="workbench" data-to="command">
 <title>workbench uses command</title>
@@ -527,8 +527,8 @@
 </g>
 <g class="uses" data-from="workbench" data-to="scripts">
 <title>workbench uses scripts</title>
-<path d="M285.5 1135 L285.5 1249 Q285.5 1259 295.5 1259 L1072 1259 Q1082 1259 1082 1269 L1082 2912 Q1082 2922 1072 2922 L266.64 2922 Q256.64 2922 256.64 2932 L256.64 2988" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="256.64,2998 251.14,2987 262.14,2987" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M285.5 1135 L285.5 1249 Q285.5 1259 295.5 1259 L1072 1259 Q1082 1259 1082 1269 L1082 2912 Q1082 2922 1072 2922 L272.64 2922 Q262.64 2922 262.64 2932 L262.64 2988" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="262.64,2998 257.14,2987 268.14,2987" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="workbench-app" data-to="agent">
 <title>workbench-app uses agent</title>
@@ -557,8 +557,8 @@
 </g>
 <g class="uses" data-from="workbench-app" data-to="hub">
 <title>workbench-app uses hub</title>
-<path d="M419 820 L419 850 Q419 860 409 860 L378 860 Q368 860 368 870 L368 3479 Q368 3489 378 3489 L464.13 3489 Q474.13 3489 474.13 3499 L474.13 3595" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="474.13,3605 468.63,3594 479.63,3594" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<path d="M419 820 L419 850 Q419 860 409 860 L378 860 Q368 860 368 870 L368 3431 Q368 3441 378 3441 L470.13 3441 Q480.13 3441 480.13 3451 L480.13 3607" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="480.13,3617 474.63,3606 485.63,3606" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
 <g class="uses" data-from="workbench-app" data-to="image-pipeline">
 <title>workbench-app uses image-pipeline</title>
@@ -600,13 +600,13 @@
 <path d="M393.67 820 L393.67 838 Q393.67 848 383.67 848 L258 848 Q248 848 248 858 L248 998" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="248,1008 242.5,997 253.5,997" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
-<rect x="24" y="3689" width="1552" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
-<text x="40" y="3715.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
-<rect x="100.64" y="3703" width="26" height="16" rx="5" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
-<text x="134.64" y="3715.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Layer</text>
-<rect x="188.64" y="3703" width="26" height="16" rx="5" fill="#ffffff" stroke="#c4c4cf"/>
-<text x="222.64" y="3715.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Package</text>
-<path d="M291.04 3711 L307.04 3711" stroke="#5b5b70" stroke-width="2" stroke-linecap="round"/>
-<polygon points="317.04,3711 306.04,3716.5 306.04,3705.5" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
-<text x="325.04" y="3715.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Uses at run time [dependencies, peerDependencies]</text>
+<rect x="24" y="3701" width="1552" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
+<text x="40" y="3727.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
+<rect x="100.64" y="3715" width="26" height="16" rx="5" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<text x="134.64" y="3727.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Layer</text>
+<rect x="188.64" y="3715" width="26" height="16" rx="5" fill="#ffffff" stroke="#c4c4cf"/>
+<text x="222.64" y="3727.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Package</text>
+<path d="M291.04 3723 L307.04 3723" stroke="#5b5b70" stroke-width="2" stroke-linecap="round"/>
+<polygon points="317.04,3723 306.04,3728.5 306.04,3717.5" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
+<text x="325.04" y="3727.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Uses at run time [dependencies, peerDependencies]</text>
 </svg>

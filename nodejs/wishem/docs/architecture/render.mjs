@@ -4764,6 +4764,13 @@ const assignPorts = (packages, routes, column) => {
       })
     }
   }
+  // An arrow into a row must not share a vertical line with an arrow out of the row above.
+  for (const route of routes) {
+    const above = routes.filter((other) => other.a === route.b - 1 && other.src !== route.dst)
+    while (above.some((other) => Math.abs(other.out - route.in) < ROUTE.portClear / 2)) {
+      route.in += ROUTE.portClear / 2
+    }
+  }
 }
 
 /** Tries one spacing of the lanes. Returns false when an arrow has no free lane. */
