@@ -40,4 +40,4 @@ Read: design.md "Data Model"; spec `wishem/architecture/diagrams` requirement "T
 Files: `nodejs/wishem/docs/architecture/render.mjs`, `nodejs/wishem/docs/architecture/README.md`, `nodejs/wishem/docs/architecture/entities-trial-run-*.svg`
 Interfaces: none
 
-- [ ] 4.1 Add `Submit` and "Has" to the entity diagram and its text; run `render.mjs`; look at the diagram in each theme; verify `render.mjs --check` passes
+- [x] 4.1 Add `Submit` and "Has" to the entity diagram and its text; run `render.mjs`; look at the diagram in each theme; verify `render.mjs --check` passes
