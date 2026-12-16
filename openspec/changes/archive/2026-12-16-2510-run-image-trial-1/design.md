@@ -35,7 +35,7 @@ An agent step that waits for the owner makes a Question issue for the owner and 
 ### D3: The isolation of the designer agent (decision for the owner, Q8)
 
 - The operator starts the gateway and the driver session before the designer agent starts. The designer agent gets no path of the trial kit, the secret store, or the pin.
-- The designer agent runs with `designer-settings.example.json` (filled with the real paths by the operator at run time): deny rules for `Read`, `Grep`, `Glob`, and `Bash` on the private folder, the kit, the secret stores, and the pin; allow rules for `wishem-driver *` and `wishem-image-trial submit|status <run>`.
+- The designer agent runs with `designer-settings.example.json` (filled with the real paths by the operator at run time): deny rules for `Read` (an absolute path with `//`; Claude Code applies a `Read` deny rule to `Grep` and `Glob`) and `Bash` on the private folder, the kit, the secret stores, and the pin; allow rules for `wishem-driver *` and `wishem-image-trial submit|status <run>`.
 - The criteria are only in `private/criteria.txt`, read by the model host of the workbench of the run and by `submit`; no secret of the run holds them.
 - `scan` counts each line of the transcript that names a private path (D2 step 8). The owner decides if the run is valid.
 

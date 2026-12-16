@@ -1,10 +1,10 @@
-# Spec Delta
+# wishem/asset-trial/image-trial-procedure Specification
 
 ## Purpose
 
 Defines the procedure of an image trial run: the order of the owner steps and the agent steps, the example configuration, and what the designer agent can see.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The procedure names each step in order
 
@@ -22,7 +22,7 @@ The README of `@thrashplay/wishem-image-trial` SHALL hold the section "The proce
 #### Scenario: A check of the example
 
 - **WHEN** a test reads `run-config.example.json` with the schema of `init`
-- **THEN** the only faults are the missing `pin` path and the `null` thresholds
+- **THEN** the only fault is the missing `pin` path, and the `null` thresholds stop the final check until the operator writes the thresholds that the owner approved
 
 ### Requirement: The designer agent sees only what it may see
 
