@@ -19,9 +19,15 @@ import {
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { checkSystemText, CRITERIA_MARKER, judgeSystemText } from '../stages/judge-core.js'
+import {
+  checkSystemText,
+  CRITERIA_MARKER,
+  contactSheet,
+  judgeSystemText,
+  setJudgeSystemText,
+} from '../stages/judge-core.js'
 import { builtInDefinitions } from './definitions.js'
-import { FILE_TYPE, JUDGE_TYPE } from './ids.js'
+import { FILE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE } from './ids.js'
 import { judgeFixedTexts, readStageFiles, stagesFolder } from './node.js'
 import { stageTypesOf } from './stage-types.js'
 import { createTestHub, pipelineComponent, shipIds, stageComponent, stageTypes, type Execute } from './test/hub.js'
@@ -141,7 +147,8 @@ const startHost = async (options: { criteria?: boolean; queue?: readonly string[
 }
 
 let scripts: readonly LoadedScript[]
-const judge = () => scripts.find((script) => script.name === 'Judge') as LoadedScript
+const scriptNamed = (name: string) => scripts.find((script) => script.name === name) as LoadedScript
+const judge = () => scriptNamed('Judge')
 
 beforeAll(async () => {
   scripts = await loadScripts(stagesFolder)
@@ -159,6 +166,10 @@ interface RunOptions {
    * The code hash of the stage type.
    */
   code?: string
+  /**
+   * The script to run. Default: `Judge`.
+   */
+  script?: string
 }
 
 /**
@@ -180,12 +191,13 @@ const execute = (store: ReturnType<typeof storage>, host: ModelHost | undefined,
         },
       }
     )
-  const handler = judge().handlers.run as unknown as (props: Props, context: unknown) => Promise<Props>
+  const script = scriptNamed(options.script ?? 'Judge')
+  const handler = script.handlers.run as unknown as (props: Props, context: unknown) => Promise<Props>
   const run = (props: Props, component: Id = 'c_1') =>
     handler(props, {
-      sidecar: { props: Object.keys(judge().props), stage: judge().stage, code: options.code ?? '' },
+      sidecar: { props: Object.keys(script.props), stage: script.stage, code: options.code ?? '' },
       event: { type: 'run', values: {} },
-      self: { component, entity: shipIds.entity, componentType: JUDGE_TYPE },
+      self: { component, entity: shipIds.entity, componentType: script.componentType },
       bytes: store.bytes,
       secrets: {},
       ...(model === undefined ? {} : { model }),
@@ -625,4 +637,248 @@ describe('a judge in a hub', () => {
     },
     TEST_TIMEOUT,
   )
+})
+
+const solidRgba = (width: number, height: number, seed: number) => ({
+  width,
+  height,
+  data: new Uint8Array(Array.from({ length: width * height }, () => [seed, 1, 2, 255]).flat()),
+})
+
+const pixel = (sheet: { width: number; data: Uint8Array }, x: number, y: number) =>
+  Array.from(sheet.data.subarray((y * sheet.width + x) * 4, (y * sheet.width + x) * 4 + 4))
+
+describe('contactSheet', () => {
+  it('puts the pictures in cells of the largest size, 5 in a row, with a gap of 2 transparent pixels', () => {
+    const set = Array.from({ length: 7 }, (_each, at) => ({
+      name: String(at + 1),
+      picture: at === 3 ? solidRgba(6, 5, 40 + at) : solidRgba(4, 4, 40 + at),
+    }))
+
+    const sheet = contactSheet(set)
+
+    // The cell is 6 by 5: the width is 5 cells and 4 gaps, the height is 2 cells and 1 gap.
+    expect(sheet).toMatchObject({ width: 38, height: 12 })
+    expect(sheet.data).toHaveLength(38 * 12 * 4)
+    // The picture 1 is at the top left of its cell, the picture 2 is in the cell of column 1.
+    expect(pixel(sheet, 0, 0)).toEqual([40, 1, 2, 255])
+    expect(pixel(sheet, 3, 3)).toEqual([40, 1, 2, 255])
+    expect(pixel(sheet, 4, 0)).toEqual([0, 0, 0, 0])
+    expect(pixel(sheet, 8, 0)).toEqual([41, 1, 2, 255])
+    // The picture 4 is the large one, in column 3; the picture 6 is in the second row, column 0.
+    expect(pixel(sheet, 24, 4)).toEqual([43, 1, 2, 255])
+    expect(pixel(sheet, 0, 7)).toEqual([45, 1, 2, 255])
+    expect(pixel(sheet, 0, 5)).toEqual([0, 0, 0, 0])
+    expect(pixel(sheet, 0, 6)).toEqual([0, 0, 0, 0])
+    // The picture 7 is in column 1 of the second row; the cells 8 to 10 are empty.
+    expect(pixel(sheet, 8, 7)).toEqual([46, 1, 2, 255])
+    expect(pixel(sheet, 16, 7)).toEqual([0, 0, 0, 0])
+    // The gap between two cells has no color.
+    expect(pixel(sheet, 6, 3)).toEqual([0, 0, 0, 0])
+    expect(pixel(sheet, 7, 3)).toEqual([0, 0, 0, 0])
+  })
+
+  it('gives the picture itself for a set of one, and a sheet of one row for a set of fewer than 6', () => {
+    expect(contactSheet([{ name: '1', picture: solidRgba(3, 2, 9) }])).toEqual(solidRgba(3, 2, 9))
+    expect(contactSheet([1, 2, 3].map((n) => ({ name: String(n), picture: solidRgba(2, 2, n) })))).toMatchObject({
+      width: 10,
+      height: 2,
+    })
+  })
+})
+
+const SET_NAMES = ['front', 'back', 'left', 'right']
+
+describe('the stage type Set judge', () => {
+  const setJudge = () => scriptNamed('Set judge')
+  const setItems = (store: ReturnType<typeof storage>, seeds: readonly number[]): ImageItem[] =>
+    seeds.map((seed, at) => ({ image: store.png(solid(seed)), notes: { name: SET_NAMES[at] ?? `slot ${at}` } }))
+  const sheetOf = (result: Props) => (result.output as readonly ImageItem[])[0]
+
+  it('has the script, the definition, and the sidecar of a set judge', async () => {
+    const definition = builtInDefinitions.find(({ label }) => label === 'Set judge')
+    expect(definition?.id).toBe(SET_JUDGE_TYPE)
+    expect(setJudge().componentType).toBe(SET_JUDGE_TYPE)
+    expect(setJudge().props).toEqual(Object.fromEntries((definition?.fields ?? []).map(({ label, id }) => [label, id])))
+    expect((definition?.fields ?? []).slice(9).map(({ label, type }) => `${label}:${type}`)).toEqual([
+      'set:image-list',
+      'samples:number',
+      'model:string',
+      'checkModel:string',
+    ])
+    expect(setJudge().stage).toEqual({ action: 'Judge', references: ['set'] })
+    expect(setJudge().model).toBe(true)
+    expect(setJudge().secrets).toBeUndefined()
+    expect(taskOptions(setJudge().handlers.run)).toEqual({ timeLimit: TIME_LIMIT_SECONDS, partial: true })
+    const type = stageTypesOf(await readStageFiles(), builtInDefinitions, true).find(
+      ({ componentType }) => componentType === SET_JUDGE_TYPE,
+    )
+    expect(type).toMatchObject({ label: 'Set judge', cost: true, offered: true })
+  })
+
+  it(
+    'asks 3 times with each picture of the set and its name, and gives one sheet with the notes',
+    async () => {
+      const { host, fakeLog } = await startHost()
+      const store = storage()
+      const set = setItems(store, [70, 71, 72, 73])
+      const { run, asked, progress } = execute(store, host, { script: 'Set judge' })
+
+      const result = await within(run({ name: 'Set judge', set, input: [item(store.png(solid(79)))] }))
+
+      const judged = asked.filter(({ images }) => images.length > 0)
+      expect(judged).toHaveLength(3)
+      for (const request of judged) {
+        expect(request.system).toBe(setJudgeSystemText(CRITERIA_MARKER))
+        expect(request.images).toHaveLength(4)
+        expect(request.text).toContain('a.png: front\nb.png: back\nc.png: left\nd.png: right\n')
+      }
+      expect(asked.filter(({ images }) => images.length === 0)).toHaveLength(1)
+      expect((await fakeLog()).filter(({ images }) => images === 4)).toHaveLength(3)
+      expect(progress).toEqual([1, 2, 3].map((sample) => `Sample ${sample} of 3, set of 4 pictures`))
+      const sheet = sheetOf(result)
+      expect(result.output).toHaveLength(1)
+      const bytes = await store.bytes.get(sheet.image)
+      expect(png.decode(bytes as Uint8Array)).toMatchObject({ width: 8 * 4 + 6, height: 8 })
+      // The fake scores 40 plus 10 for each image.
+      expect(sheet.notes).toMatchObject({ score: 80, spread: 0, notes: 'fake note', refused: 0 })
+      expect(sheet.notes.judge).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`)
+      expect(result.problem).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('judges the input pictures with the names 1 to n when set is empty', async () => {
+    const { host } = await startHost()
+    const store = storage()
+    const images = [74, 75, 76].map((seed) => store.png(solid(seed)))
+    const { run, asked } = execute(store, host, { script: 'Set judge' })
+
+    const result = await within(run({ samples: 1, input: images.map(item) }))
+
+    expect(asked[0].images).toHaveLength(3)
+    expect(asked[0].text).toContain('a.png: 1\nb.png: 2\nc.png: 3\n')
+    expect(result.output).toHaveLength(1)
+    expect(sheetOf(result).notes).toMatchObject({ score: 70 })
+  })
+
+  it('fails the run with the name of a picture that is not a PNG file', async () => {
+    const { host, fakeLog } = await startHost()
+    const store = storage()
+    const set = [...setItems(store, [77]), { image: store.hold(JPEG), notes: { name: 'back' } }]
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    await expect(within(run({ set }))).rejects.toThrow('The picture back is not a PNG file.')
+    expect(await fakeLog()).toEqual([])
+  })
+
+  it('names a picture 1 to n in the error of an empty set that has a bad input picture', async () => {
+    const { host } = await startHost()
+    const store = storage()
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    await expect(within(run({ input: [item(store.png(solid(78))), item(store.hold(JPEG))] }))).rejects.toThrow(
+      'The picture 2 is not a PNG file.',
+    )
+  })
+
+  it('gives the notes The notes were held back. for a bundle that the leak check refuses three times', async () => {
+    const answer = JSON.stringify({ score: 60, notes: ['A note.'] })
+    const leak = JSON.stringify({ leak: true, reason: 'A leak.' })
+    const { host } = await startHost({ queue: [answer, leak, answer, leak, answer, leak] })
+    const store = storage()
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    const result = await within(run({ samples: 1, set: setItems(store, [80, 81]) }))
+
+    expect(sheetOf(result).notes).toMatchObject({ score: 60, notes: 'The notes were held back.', refused: 3 })
+  })
+
+  it('a second press of the same set with other samples gives the new notes and no stale ones', async () => {
+    const first = JSON.stringify({ score: 40, notes: ['Old note.'] })
+    const second = JSON.stringify({ score: 90, notes: ['New note.'] })
+    const ok = JSON.stringify({ leak: false, reason: '' })
+    const { host } = await startHost({ queue: [first, ok, second, ok, second, ok] })
+    const store = storage()
+    const props = { set: setItems(store, [82, 83]) }
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    const one = await within(run({ ...props, samples: 1 }))
+    const two = await within(run({ ...props, ...one, samples: 2 }))
+
+    expect(sheetOf(one).notes).toMatchObject({ score: 40, notes: 'Old note.' })
+    expect(sheetOf(two).image).toBe(sheetOf(one).image)
+    expect(two.output).toHaveLength(1)
+    expect(sheetOf(two).notes).toMatchObject({
+      score: 90,
+      notes: 'New note.',
+      judge: `j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
+    })
+    expect(JSON.stringify(two)).not.toContain('Old note.')
+  })
+
+  it('a press after a bad answer judges the set again', async () => {
+    const { host } = await startHost({ queue: ['not json', 'not json'] })
+    const store = storage()
+    const input = [item(store.png(solid(84)))]
+    const props = { set: setItems(store, [85, 86]), input, samples: 1 }
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    const one = await within(run(props))
+    expect(sheetOf(one).notes).toMatchObject({ problem: '0 of 1 samples are valid.' })
+    expect(sheetOf(one).notes).not.toHaveProperty('score')
+    expect(one.taken).toEqual([])
+    const two = await within(run({ ...props, ...one }))
+
+    expect(sheetOf(two).notes).toMatchObject({ score: 60 })
+    expect(sheetOf(two).notes).not.toHaveProperty('problem')
+    expect(two.taken).toEqual(input)
+  })
+
+  it('fails the run when the host has no criteria, or the task has no model service', async () => {
+    const store = storage()
+    const props = { set: setItems(store, [87, 88]) }
+    const bad = await startHost({ criteria: false })
+
+    await expect(within(execute(store, bad.host, { script: 'Set judge' }).run(props))).rejects.toThrow(NO_CRITERIA)
+    await expect(execute(store, undefined, { script: 'Set judge' }).run(props)).rejects.toThrow(
+      'The task has no model service.',
+    )
+  })
+
+  it('fails the run with the stop text when the task is stopped, and asks no more', async () => {
+    const control = new AbortController()
+    const { host, fakeLog } = await startHost()
+    const store = storage()
+    const { run } = execute(store, host, {
+      script: 'Set judge',
+      signal: control.signal,
+      onAsk: (count) => {
+        if (count === 1) {
+          control.abort()
+        }
+      },
+    })
+
+    await expect(within(run({ set: setItems(store, [89, 90]) }))).rejects.toThrow('The task was stopped.')
+    expect(await fakeLog()).toHaveLength(1)
+  })
+
+  it('puts no criteria text in a result, a progress line, a log, or an error', async () => {
+    const { host, fakeLog, modelLog } = await startHost()
+    const store = storage()
+    const { run, asked, progress } = execute(store, host, { script: 'Set judge' })
+
+    const result = await within(run({ samples: 2, set: setItems(store, [91, 92]) }))
+
+    const everything = JSON.stringify([
+      result,
+      progress,
+      await fakeLog(),
+      await modelLog(),
+      asked.map(({ text }) => text),
+    ])
+    expect(everything).not.toContain('fake criteria')
+    expect(everything).not.toContain('red square')
+  })
 })

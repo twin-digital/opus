@@ -2,7 +2,7 @@
  * The judge of the image pipeline: the samples, the mean, and the notes. The stage scripts and `loadJudge()` of
  * `./node` use this one file. The file uses no Node.js API and no random value.
  */
-import { ModelCommandError, type ModelAnswer, type ModelRequest } from '@thrashplay/wishem-scripts'
+import { ModelCommandError, type ModelAnswer, type ModelRequest, type PictureNotes } from '@thrashplay/wishem-scripts'
 import type { NamedPicture, Rgba } from './image-checks.ts'
 
 export type { NamedPicture, Rgba } from './image-checks.ts'
@@ -365,3 +365,47 @@ export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise
     o,
   )
 }
+
+const HELD_NOTES = 'The notes were held back.'
+const SHEET_COLUMNS = 5
+const SHEET_GAP = 2
+
+/**
+ * The contact sheet of a set: each picture at the top left of a cell of the size of the largest picture, 5 cells in a
+ * row, a gap of 2 transparent pixels between the cells.
+ */
+export const contactSheet = (set: readonly NamedPicture[]): Rgba => {
+  const cellWidth = Math.max(...set.map(({ picture }) => picture.width))
+  const cellHeight = Math.max(...set.map(({ picture }) => picture.height))
+  const columns = Math.min(SHEET_COLUMNS, set.length)
+  const rows = Math.ceil(set.length / SHEET_COLUMNS)
+  const width = columns * cellWidth + (columns - 1) * SHEET_GAP
+  const height = rows * cellHeight + (rows - 1) * SHEET_GAP
+  const data = new Uint8Array(width * height * 4)
+  for (const [at, { picture }] of set.entries()) {
+    const left = (at % SHEET_COLUMNS) * (cellWidth + SHEET_GAP)
+    const top = Math.floor(at / SHEET_COLUMNS) * (cellHeight + SHEET_GAP)
+    for (let y = 0; y < picture.height; y += 1) {
+      data.set(
+        picture.data.subarray(y * picture.width * 4, (y + 1) * picture.width * 4),
+        ((top + y) * width + left) * 4,
+      )
+    }
+  }
+  return { width, height, data }
+}
+
+/**
+ * The notes of a picture or of a sheet from a judge result.
+ */
+export const notesOfResult = (result: JudgeResult): PictureNotes => ({
+  ...(result.score === undefined ? {} : { score: result.score }),
+  ...(result.spread === undefined ? {} : { spread: result.spread }),
+  ...(result.held ? { notes: HELD_NOTES }
+  : result.notes.length === 0 ? {}
+  : { notes: result.notes.join(' | ') }),
+  tokens: result.tokens,
+  refused: result.refused,
+  judge: result.judge,
+  ...(result.problem === undefined ? {} : { problem: result.problem }),
+})

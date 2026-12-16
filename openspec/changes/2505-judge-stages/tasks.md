@@ -71,9 +71,9 @@ Read: design.md D9, "Interfaces", "Rules of the tests"; spec `wishem/image-pipel
 Files: `nodejs/wishem/image-pipeline/src/ids.ts`, `nodejs/wishem/image-pipeline/src/definitions.ts`, `nodejs/wishem/image-pipeline/stages/SetJudge.ts` (new), `nodejs/wishem/image-pipeline/stages/SetJudge.script.json` (new), `nodejs/wishem/image-pipeline/stages/judge-core.ts`, `nodejs/wishem/image-pipeline/src/judge-stages.test.ts`, `nodejs/wishem/workbench/model/definitions/` (new file), `nodejs/wishem/image-pipeline/README.md`
 Interfaces: consumes `judgeSet` (Tasks 2 and 3); produces `contactSheet`
 
-- [ ] 7.1 Write the tests of each scenario of the requirement, and of `contactSheet` (cells, gap, order); show the failing run
-- [ ] 7.2 Implement `contactSheet` and the stage type; write the definition file; verify the tests pass
-- [ ] 7.3 Add `Set judge` to the README
+- [x] 7.1 Write the tests of each scenario of the requirement, and of `contactSheet` (cells, gap, order); show the failing run
+- [x] 7.2 Implement `contactSheet` and the stage type; write the definition file; verify the tests pass
+- [x] 7.3 Add `Set judge` to the README
 
 ## Task 8: loadJudge, the guide topic, and the container diagram
 

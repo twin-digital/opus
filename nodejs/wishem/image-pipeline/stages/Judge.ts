@@ -1,25 +1,12 @@
 import { stage, type PictureNotes, type PngImage } from '@thrashplay/wishem-scripts'
-import { judgePictures, samplesOf, type JudgeResult, type JudgeSettings, type ModelCall } from './judge-core.ts'
+import { judgePictures, notesOfResult, samplesOf, type JudgeSettings, type ModelCall } from './judge-core.ts'
 
 const TIME_LIMIT = 3600
 // The limit of the runner starts before this handler starts.
 const TIME_LIMIT_MARGIN = 10
 const NOT_PNG = 'The picture is not a PNG file.'
-const HELD = 'The notes were held back.'
 
 class Stopped extends Error {}
-
-const notesOf = (result: JudgeResult): PictureNotes => ({
-  ...(result.score === undefined ? {} : { score: result.score }),
-  ...(result.spread === undefined ? {} : { spread: result.spread }),
-  ...(result.held ? { notes: HELD }
-  : result.notes.length === 0 ? {}
-  : { notes: result.notes.join(' | ') }),
-  tokens: result.tokens,
-  refused: result.refused,
-  judge: result.judge,
-  ...(result.problem === undefined ? {} : { problem: result.problem }),
-})
 
 /**
  * The stage type Judge: it scores each input picture with the model service of the task. A stop or the end of the time
@@ -74,7 +61,7 @@ export default stage<JudgeSettings>(
             settings,
             encode: (p) => png.encode(p),
           })
-          pictures.push({ image, notes: notesOf(result) })
+          pictures.push({ image, notes: notesOfResult(result) })
           if (result.problem !== undefined) {
             failed.push(image)
           }

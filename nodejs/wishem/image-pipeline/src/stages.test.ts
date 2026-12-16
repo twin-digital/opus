@@ -20,6 +20,7 @@ import {
   PIPELINE_TYPE,
   SERIES_CHECK_TYPE,
   SERVICES_TYPE,
+  SET_JUDGE_TYPE,
   SET_PALETTE_CHECK_TYPE,
   SIZE_CHECK_TYPE,
 } from './ids.js'
@@ -128,6 +129,7 @@ describe('the folder of the types of Wishem', () => {
       ['Pipeline', PIPELINE_TYPE],
       ['Series check', SERIES_CHECK_TYPE],
       ['Services', SERVICES_TYPE],
+      ['Set judge', SET_JUDGE_TYPE],
       ['Set palette check', SET_PALETTE_CHECK_TYPE],
       ['Size check', SIZE_CHECK_TYPE],
     ])
@@ -187,6 +189,8 @@ describe('the loader and a reader of the stages folder', () => {
       'Series check.ts',
       'Services.script.json',
       'Services.ts',
+      'Set judge.script.json',
+      'Set judge.ts',
       'Set palette check.script.json',
       'Set palette check.ts',
       'Size check.script.json',

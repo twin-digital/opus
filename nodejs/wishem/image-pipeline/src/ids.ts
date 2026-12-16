@@ -271,3 +271,24 @@ export const JUDGE_FIELDS = {
   model: 'fld_59ec823d-bf5f-41fe-b6ac-aaf6d99e41b6',
   checkModel: 'fld_99b344b8-ae1a-4dd4-8972-928f02605297',
 } as const
+
+export const SET_JUDGE_TYPE: Id = 'ct_5be6a211-7768-4ce8-aace-a0c9e8adc1bc'
+
+/**
+ * The field IDs of the stage type `Set judge`.
+ */
+export const SET_JUDGE_FIELDS = {
+  name: 'fld_93cdceec-a778-4c04-b3b8-7c9c402f010a',
+  input: 'fld_503c331e-eec1-4a6c-95ce-22b11edd1c6b',
+  output: 'fld_579dc2f0-ad5d-4f8b-bc1a-65663c0f3743',
+  runs: 'fld_cb932a5d-6ddc-446b-a45c-bcd1e5dda4af',
+  run: 'fld_2eaedefd-46c2-414b-8368-808172c6a16c',
+  made: 'fld_50c790fc-0434-4a78-b565-e0aef54d0271',
+  taken: 'fld_7d77e2c9-bda9-4959-b4af-aa0ef4d3e96f',
+  problem: 'fld_66b54af2-7ef9-406d-b161-25953022894a',
+  spent: 'fld_563885bd-8738-493b-87a6-40104ca8d32c',
+  set: 'fld_2898b08b-8285-47fb-9423-d20feaa4ee93',
+  samples: 'fld_6deb8ee9-4465-419b-8b64-2df1907327e0',
+  model: 'fld_ff5a33a2-d28f-4ebe-8e51-82a629523c39',
+  checkModel: 'fld_054b3392-df28-43fb-bb02-3c137867bf2e',
+} as const

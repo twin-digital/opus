@@ -30,6 +30,8 @@ import {
   SERVICES_TYPE,
   SERIES_CHECK_FIELDS,
   SERIES_CHECK_TYPE,
+  SET_JUDGE_FIELDS,
+  SET_JUDGE_TYPE,
   SET_PALETTE_CHECK_FIELDS,
   SET_PALETTE_CHECK_TYPE,
   SIZE_CHECK_FIELDS,
@@ -73,6 +75,22 @@ const judgeDefinition = (
   label,
   fields: [
     ...standardFields(ids),
+    { id: ids.samples, label: 'samples', type: 'number' },
+    { id: ids.model, label: 'model', type: 'string' },
+    { id: ids.checkModel, label: 'checkModel', type: 'string' },
+  ],
+})
+
+const setJudgeDefinition = (
+  id: string,
+  label: string,
+  ids: Readonly<Record<StandardName | 'set' | 'samples' | 'model' | 'checkModel', string>>,
+): ComponentTypeDefinition => ({
+  id,
+  label,
+  fields: [
+    ...standardFields(ids),
+    { id: ids.set, label: 'set', type: 'image-list' },
     { id: ids.samples, label: 'samples', type: 'number' },
     { id: ids.model, label: 'model', type: 'string' },
     { id: ids.checkModel, label: 'checkModel', type: 'string' },
@@ -159,6 +177,7 @@ export const builtInDefinitions: readonly ComponentTypeDefinition[] = [
   ]),
   checkDefinition(BODY_CHECK_TYPE, 'Body check', BODY_CHECK_FIELDS, [['share', 'number']]),
   judgeDefinition(JUDGE_TYPE, 'Judge', JUDGE_FIELDS),
+  setJudgeDefinition(SET_JUDGE_TYPE, 'Set judge', SET_JUDGE_FIELDS),
   setCheckDefinition(SET_PALETTE_CHECK_TYPE, 'Set palette check', SET_PALETTE_CHECK_FIELDS, ['colours']),
   setCheckDefinition(PAIR_CHECK_TYPE, 'Pair check', PAIR_CHECK_FIELDS, ['differ']),
   setCheckDefinition(SERIES_CHECK_TYPE, 'Series check', SERIES_CHECK_FIELDS, [
