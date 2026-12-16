@@ -293,6 +293,12 @@ test('missingLines names each released milestone with no fresh line, in the orde
   assert.deepEqual(missingLines({ released: [], times: new Map(), block }), [])
 })
 
+test('missingLines asks for no line for a paused milestone', () => {
+  const block = new Date('2026-12-12T09:00:30.000Z')
+  assert.deepEqual(missingLines({ released: [10, 45, 51], times: new Map(), block, paused: [10, 51] }), [45])
+  assert.deepEqual(missingLines({ released: [10], times: new Map(), block, paused: [10] }), [])
+})
+
 const SHEET = join(import.meta.dirname, 'sheet.mjs')
 const LINES = { missing: [49, 51], block: new Date('2026-12-12T09:00:30.000Z'), linesMissing: 0 }
 const SLOTS = { free: 1, limit: 2, used: 1 }
@@ -449,6 +455,21 @@ test('hook: the second block of lines replaces the first', async () => {
   assert.equal(second.split('\n').filter((line) => line.startsWith('- M')).length, 2)
   assert.equal(await hook(ACTIVE, later(state)), null)
   assert.match(lastRow(state), /,passed,2,0,2$/)
+})
+
+test('hook: a stop after a block passes with lines for the unpaused milestones only', async () => {
+  const state = fresh()
+  setup(state, { released: [10, 45, 51], sheet: block('- M45: 09:01Z a\n- M51: 09:00Z b\n') })
+  milestones(state, [10, 45, 51], { 10: {} })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  assert.match(lastRow(state), /,passed,2,0,2$/)
+  milestones(state, [10, 45, 51], { 10: {}, 51: {} })
+  setup(state, { released: [10, 45, 51], sheet: block('- M45: 09:01Z a\n') })
+  milestones(state, [10, 45, 51], { 10: {}, 51: {} })
+  assert.equal(await hook(ACTIVE, later(state)), null)
+  setup(state, { released: [10, 45, 51], sheet: block('') })
+  milestones(state, [10, 45, 51], { 10: {} })
+  assert.match((await hook(ACTIVE, later(state))).reason, /M45, M51/)
 })
 
 test('hook: a line outside the no-start block does not count', async () => {
