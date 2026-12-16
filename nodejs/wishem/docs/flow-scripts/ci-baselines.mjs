@@ -1,17 +1,22 @@
-// Usage: node ci-baselines.mjs <run-id> [--dry-run]
+// Usage: node ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]
+// The root is the git work tree of the current directory, or `--root`.
 // Downloads the report artifacts of a run of the pull request checks and copies each `<name>-actual.png`
 // of a failed screenshot to `nodejs/wishem/<package>/tests/__screenshots__/<name>.png`.
 // Exit code: 0 copied (or nothing to copy), 1 conflict or bad input, 2 download failed.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { isMain } from './main-guard.mjs'
 
-const USAGE = 'usage: ci-baselines.mjs <run-id> [--dry-run]'
+const USAGE = 'usage: ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]'
 const ACTUAL = /(?:^|\/)wishem\/((?!\.\.?\/)[^/]+)\/test-results\/(?:(?!\.\.?\/)[^/]+)\/([^/]+)-actual\.png$/
 const NO_ARTIFACTS = /no valid artifacts found to download/
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
+
+/** @returns {string | null} the top level of the git work tree of `cwd` */
+const gitRoot = (cwd) => {
+  const result = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' })
+  return result.status === 0 ? result.stdout.trim() : null
+}
 
 /** @returns {{ from: string, to: string }[]} paths relative to the download folder and to the root */
 export const baselineCopies = (files) => {
@@ -51,7 +56,7 @@ export const downloadArgs = (runId, dir) => [
 ]
 
 const defaults = () => ({
-  root: REPO_ROOT,
+  cwd: process.cwd(),
   log: (line) => console.log(line),
   download: (runId, dir) => {
     const result = spawnSync('gh', downloadArgs(runId, dir), {
@@ -69,11 +74,24 @@ const defaults = () => ({
 
 /** Exit code: 0 copied (or nothing to copy), 1 conflict or bad input, 2 download failed */
 export const main = async (argv, deps = {}) => {
-  const { root, download, copy, log } = { ...defaults(), ...deps }
-  const dryRun = argv.includes('--dry-run')
-  const ids = argv.filter((arg) => arg !== '--dry-run')
-  if (ids.length !== 1 || !/^\d+$/.test(ids[0]) || argv.length - ids.length > 1) {
+  const { cwd, download, copy, log, ...rest } = { ...defaults(), ...deps }
+  const rootAt = argv.indexOf('--root')
+  const rootOption = rootAt === -1 ? undefined : argv[rootAt + 1]
+  const args = rootAt === -1 ? argv : argv.filter((_, i) => i !== rootAt && i !== rootAt + 1)
+  const dryRun = args.includes('--dry-run')
+  const ids = args.filter((arg) => arg !== '--dry-run')
+  if (
+    ids.length !== 1 ||
+    !/^\d+$/.test(ids[0]) ||
+    args.length - ids.length > 1 ||
+    (rootAt !== -1 && (rootOption === undefined || rootOption === '' || rootOption.startsWith('--')))
+  ) {
     log(USAGE)
+    return 1
+  }
+  const root = rootOption ?? rest.root ?? gitRoot(cwd)
+  if (root === null) {
+    log('ci-baselines: no git work tree in the current directory: run it in a worktree or give --root')
     return 1
   }
   const runId = ids[0]
