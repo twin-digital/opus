@@ -78,7 +78,7 @@ While an entity of the product is selected in the product panel and `Selection o
 
 #### Scenario: A view that moves
 
-- **WHEN** the coin is selected, and a script changes the `x` of its `Position`
+- **WHEN** the coin is selected, and the `x` of its `Position` changes
 - **THEN** the outline is around the coin at its new place
 
 ### Requirement: The outline does not change the picture

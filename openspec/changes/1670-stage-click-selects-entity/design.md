@@ -2,14 +2,12 @@
 
 ## Context
 
-See proposal.md "Why". The facts on `main` that shape the approach:
+See proposal.md "Why". The facts on `main`:
 
-- `Renderer` (`renderer-react/src/Renderer.tsx`) wraps the picture of each component in `<div data-wishem-entity data-wishem-component data-wishem-component-type style="display: contents">`. The spec `wishem/renderer-html/renderer`, "Each drawn element gives its entity", requires this mark. A held entity draws its own wrapper inside the picture of its holder. An entity with a `Position` has its wrappers in one `<div data-wishem-position>` box. The view guard is inside the wrapper, so the error box of a view is in the wrapper too.
-- `StageFrame` (`workbench-app/src/components/StageFrame.tsx`) holds `section > box div > picture div`. The picture is `relative isolate` and gets `transform: scale()` from `fit` when it is larger than the room. A React `onMouseDown` on the frame runs the focus rule of #1643 (`takeFocus`). A `MutationObserver` on the frame subtree and a `ResizeObserver` call `fit` in the next animation frame.
-- `RunTool` draws `StageFrame` with `Renderer` only when the stage link is up and the views are loaded.
-- The selection lives in `ProductTool` (`selected`, and `source` `product` or `workbench`). It reports `["<source>:<id>"]` through `onSelection` to `Page` (`selection`). A go-to of the Problems panel reaches `ProductTool` through the prop `reveal` (`{ n, place, ... }`), and `ProductTool` selects the entity when `n` is new. `Page.goTo` closes an open component type panel through `closeGuard`.
-- `Content` draws `LargerStageButton` (only when `wide`) above `RunTool`. `usePageLayout` keeps `PageLayout` in the local storage.
-- A paused game takes the events of its views: `tests/stage-send.guide.spec.ts` pauses `play` and clicks the buttons of a view.
+- `Renderer` wraps the picture of each component in a `display: contents` `<div data-wishem-entity>` (spec `wishem/renderer-html/renderer`, "Each drawn element gives its entity"). A held entity draws its wrapper inside its holder. The error box of a view is inside the wrapper.
+- `StageFrame` holds `section > box div > picture div`. The picture is `relative isolate`, and `fit` scales it. `onMouseDown` on the frame runs `takeFocus` (#1643). A `MutationObserver` and a `ResizeObserver` call `fit`.
+- `ProductTool` keeps the selection and reports it to `Page` through `onSelection`. The prop `reveal` of the Problems go-to is the seam of D5. `Page.goTo` uses `closeGuard`.
+- A paused game takes the events of its views (`tests/stage-send.guide.spec.ts`).
 
 ## Goals / Non-Goals
 
@@ -32,22 +30,20 @@ See proposal.md "Why". The facts on `main` that shape the approach:
 
 The entity of a press is `target.closest('[data-wishem-entity]')` when that element is inside the picture, and its attribute value. For a held entity, this is the innermost wrapper, so the held entity is picked. With no such element, the press has no entity.
 
-Alternative: a new mark from the view guard (the issue proposed this). Rejected: the renderer mark exists, has a spec, and holds the same ID.
-
 ### D2: The gesture
 
 Alt+click (`altKey`, button 0, a primary pointer) inside the picture is the only gesture. It works in each run state that shows a picture.
 
-Alternative: a click with no key selects while `play` is paused (proposed in the issue). Rejected: a paused game takes the events of its views (the spec `wishem/workbench/stage`, "A view on the stage sends a custom event to the product construct", and `stage-send.guide.spec.ts`), and a person presses a button of a view and then `Step`. The question is in the report of the plan for the owner.
+Alternative: a click with no key selects while `play` is paused (proposed in the issue). Rejected: a paused game takes the events of its views (the spec `wishem/workbench/stage`, "A view on the stage sends a custom event to the product construct", and `stage-send.guide.spec.ts`), and a person presses a button of a view and then `Step`. The issue marks the item Proposed, so the plan decides it. A later change to a plain click while paused is one condition in D3 and a change of two requirements.
 
 ### D3: The press of the gesture reaches no view
 
 `StageFrame` adds capture listeners on `window` for `pointerdown`, `mousedown`, `pointerup`, `mouseup`, `click`, and `dblclick` while it shows a picture and has `onPick`. A listener on `window` runs before the root listener of React and before each listener of a view element.
 
-1. On `pointerdown`: when the target is a `Node` inside the picture, `event.button === 0`, `event.isPrimary`, and `event.altKey`: call `preventDefault()` and `stopImmediatePropagation()`, set the ref `swallow` to true, and call `onPick` with the entity of D1, when there is one. Else set `swallow` to false.
+1. On `pointerdown`: when the target is a `Node` inside the picture, `event.button === 0`, `event.isPrimary`, and `event.altKey`: call `stopImmediatePropagation()`, set the ref `swallow` to true, and call `onPick` with the entity of D1, when there is one. Else set `swallow` to false. Do not call `preventDefault()` on `pointerdown`: it stops the compatibility `mousedown`, and it does not stop the focus move or the text selection.
 2. On `mousedown`, `pointerup`, `mouseup`, `click`, and `dblclick`: while `swallow` is true and the target is inside the picture, call `preventDefault()` and `stopImmediatePropagation()`. A `click` ends the press: after it, set `swallow` to false. A `dblclick` with `altKey` inside the picture is always stopped.
 
-`preventDefault()` on `pointerdown` and `mousedown` stops the move of the focus and a text selection. Because `mousedown` does not reach the frame, `takeFocus` of #1643 does not run. A view that uses a capture handler of React (`onClickCapture`) is also stopped, because the window listener runs first. `onPick` is read through a ref, so a new function does not add the listeners again.
+`preventDefault()` on `mousedown` stops the move of the focus and a text selection. Because `mousedown` does not reach the frame, `takeFocus` of #1643 does not run. A view that uses a capture handler of React (`onClickCapture`) is also stopped, because the window listener runs first. `onPick` is read through a ref, so a new function does not add the listeners again.
 
 ### D4: The outline layer
 
@@ -113,49 +109,25 @@ export interface StageControlsProps {
 }
 ```
 
-The callers: `Page` supplies `pick` (to `ProductTool` through `Below`), and `outline` and `onPick` (to `RunTool` through `Content`). `Content` supplies the props of `StageControls` from `layout` and `onLayout`.
-
-```mermaid
-sequenceDiagram
-  participant P as Person
-  participant W as window capture listener (StageFrame)
-  participant G as Page
-  participant T as ProductTool
-  participant R as RunTool / StageFrame
-  P->>W: Alt + press on the coin
-  W->>W: preventDefault, stopImmediatePropagation (no view listener)
-  W->>G: onPick("e_coin") through RunTool
-  alt the product model has no e_coin
-    G-->>G: nothing
-  else a type panel is open
-    G->>G: closeGuard(show)
-  end
-  G->>T: pick { n, entity }
-  T->>T: source product, selected e_coin, scroll the row
-  T->>G: onSelection(["product:e_coin"])
-  G->>R: outline "e_coin" (when the toggle is on)
-  R->>R: rings in the outline layer, each frame
-```
-
 ## UI
 
 The issue fixes the gesture and the outline. The planner chose the look alone (autonomous flow, no brainstorm with the owner). The ring uses `accent-text`: the brand gives the accent to focus and selection (`docs/brand.md`, Moonlight), and `accent-text` has the contrast on a light ground. The gap in `ground` keeps the ring visible on a dark picture. No new token and no new catalog component: `StageControls` is a row of the workbench made of `LargerStageButton`, `ToggleButton`, and text.
 
 ```
 Run area (wide)
-┌──────────────────────────────────────────────────────────────┐
-│ [Larger stage] [✓ Selection outline]  Alt+click selects an entity. │
-│ Running  ▸ Stop  Pause …                          (run bar)   │
-│ ┌ Stage ───────────────────────────────────────────────────┐ │
-│ │ ╔═════════╗                                              │ │
-│ │ ║ Jump    ║  <- ring: player view 1                      │ │
-│ │ ╚═════════╝                                              │ │
-│ │ ╔═════════╗                                              │ │
-│ │ ║ Player  ║  <- ring: player view 2 (Badge)              │ │
-│ │ ╚═════════╝                  ●  <- coin, no ring         │ │
-│ └──────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────────────┘
-Narrow (< 1200 px): [✓ Selection outline]  Alt+click selects an entity.   (wraps)
++--------------------------------------------------------------+
+| [Larger stage] [x Selection outline]  Alt+click selects an entity. |
+| Running  > Stop  Pause …                          (run bar)   |
+| + Stage ---------------------------------------------------+ |
+| | +=========+                                              | |
+| | | Jump    |  <- ring: player view 1                      | |
+| | +=========+                                              | |
+| | +=========+                                              | |
+| | | Player  |  <- ring: player view 2 (Badge)              | |
+| | +=========+                  o  <- coin, no ring         | |
+| +----------------------------------------------------------+ |
++--------------------------------------------------------------+
+Narrow (< 1200 px): [x Selection outline]  Alt+click selects an entity.   (wraps)
 ```
 
 - States: the toggle pressed and not pressed (the specimens "Stage controls" and "Stage controls, outline off"), the focus ring and disabled are in the specimen "Toggle button" of the catalog. The stage with rings ("Stage, the outline of a selected entity": two rings for one entity, a third view with no ring) and the rings in a scaled picture ("Stage, the outline in a scaled picture"), in light and dark. The stage with no picture shows no ring (the zero state draws no layer). No loading state: the outline follows the drawn picture.
@@ -175,8 +147,8 @@ No breaking change. One changeset for each task (see tasks.md), and the gate nam
 
 ## Tests and fixtures
 
-- Unit tests (jsdom, vitest) in `StageFrame.test.tsx`: D3 with `fireEvent` (`pointerDown` with `altKey`, `button: 0`, `isPrimary: true`, then `mouseDown`, `pointerUp`, `mouseUp`, `click`): a spy listener on a view element and a React `onClick` and `onClickCapture` of a view get nothing; `onPick` gets the ID; a held wrapper gives the held ID; a press with no `altKey` reaches the view and calls no `onPick`; a free place calls no `onPick`; the focus stays; with no `onPick`, Alt reaches the view. jsdom has no `PointerEvent` constructor in some versions and no layout: give `isPrimary` through the event init of a `MouseEvent` subclass, and stub `Range.prototype.getBoundingClientRect` and the box `getBoundingClientRect` for D4. D4: two wrappers of one ID give two rings with the stubbed rectangles; a change of a stub moves a ring in the next frame (fake `requestAnimationFrame`); no `outline` gives no ring; a ring change calls no `fit` (spy on the `scrollWidth` read or on `requestAnimationFrame` count).
-- Unit tests of `ProductTool` (`pick` selects, sets the source `product`, scrolls the row, keeps the focus), `Page` (the tab `Game`, the close guard path, an unknown ID, the outline prop from `selection` and `hideOutline`), `layout-store` (`hideOutline` default and type), `StageControls`.
+- Unit tests (jsdom, vitest) in `StageFrame.test.tsx`: the cases of Tasks 1.1 and 1.2. jsdom has no layout and, in some versions, no `PointerEvent`: give `isPrimary` through the event init of a `MouseEvent` subclass, stub `Range.prototype.getBoundingClientRect` and the box `getBoundingClientRect`, and fake `requestAnimationFrame`.
+- Unit tests of `ProductTool`, `Page`, `layout-store`, and `StageControls`: the cases of Tasks 2.1 and 2.2.
 - The fixture `tests/fixtures/stage-select/`: `model/definitions/` with `Player` (number `jumps`), `Badge` (string `text`), `Coin` (number `value`), and `Position` (the IDs `POSITION_TYPE_ID`, `POSITION_X_FIELD_ID`, and `POSITION_Y_FIELD_ID` of `@thrashplay/wishem-core`, numbers `x` and `y`); `model/state.json` with the entity Player (`Player`, `Badge`) and the entity Coin (`Coin`, `Position` at 200, 120); `scripts/Player.ts` with its sidecar and generated file (the handler `jump` adds 1 to `jumps`); `views/Player.tsx` (text `Jumps <n>` and the button `Jump` that calls `wishem.send('jump')`), `views/Badge.tsx` (the text), `views/Coin.tsx` (a 40 by 40 pixel `div` with `data-coin`), with their sidecars. Copy the pattern of the fixture `input-map` of `sample-product`.
 - The e2e mode `--stage-select` in `scripts/e2e-server.ts`: the server of `--stage-keys` with its own folders `.e2e-stage-select-{model,product,scripts,views}-<id>/`, the fixture as the product, model, scripts, and views. `tests/e2e-urls.ts` and `playwright.config.ts` get the project `stage-select`.
 - `tests/stage-select.guide.spec.ts` (serial): the steps of "The test guide" 1 to 7. AC 2 with no fixed wait: after Alt+click on `Jump`, a click with no key on `Jump` must give `Jumps 1`, not `Jumps 2`, because the inputs of `play` keep their order. AC 7: the box of the coin and the size of the picture (within 0.5 pixel) are the same with the toggle on and off. Each wait has its own limit of 10 s, the sum of the limits is under the test timeout, and the expected time of each wait is under 2 s.
@@ -202,11 +174,9 @@ Stop the server with Ctrl+C.
 - The open change 2140-sound-output edits `src/tools/RunTool.tsx`, `scripts/e2e-server.ts`, and `playwright.config.ts`. The open change 2147-agent-helper-files edits `src/Page.tsx`. Other open changes edit `scripts/e2e-server.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`, and `manual-game-creation-r1.md`. Merge `main` before Task 2 and before Task 3, and report each conflict.
 - The open change 1917-filter-entity-asset-lists: a filter of the entity list can hide the row of a picked entity. The inspector still shows it. This change does not clear the filter.
 - #1673 (Bug, the stage message of a product with no view): no effect. The message state draws no outline layer and no listener.
+- #2174 (Bug, a focus race of `structure.guide.spec.ts`): no effect; the pick moves no focus and does not change the focus code of the entity list.
 
 ## Risks / Trade-offs
 
 - [A window manager of Linux can take Alt+drag to move a window] → Alt+click with no drag reaches the page on the default desktops; the test guide uses a click. The entity list stays the second path.
-- [A view element that a portal puts outside the picture] → it is outside the stage (see "The limits of the closed area"); it gets no pick and no ring.
 - [A ring reads layout at each frame while an entity is selected] → one query and one range for each view of one entity; the loop stops with no selection or with the outline off.
-- [A child of a wrapper with an absolute descendant that is outside its own box] → the range gives the boxes of the children of the wrapper only; the ring is around those boxes.
-- [An Alt press that ends outside the picture] → the press sends no `click`, and the next `pointerdown` resets `swallow`.
