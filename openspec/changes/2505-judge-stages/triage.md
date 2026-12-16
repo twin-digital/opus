@@ -18,3 +18,6 @@ T7-M1 | M | README builtInDefinitions row omits Set judge | deferred | follow-up
 T7-M2 | M | design D9 says partial on stop but Set judge fails the run | deferred | follow-up, logged in the minor log
 T7-M3 | M | 13-picture scenario tested with 4 pictures | deferred | follow-up, logged in the minor log
 T7-M4 | M | fallback name and empty-set text not in spec | deferred | follow-up, logged in the minor log
+T8-M1 | M | design Interfaces says the system texts are sync re-exports | fixed | text-only fix in design.md
+T8-M2 | M | loadJudge test does not test the cache | deferred | follow-up, logged in the minor log
+T8-M3 | M | node.ts holds its own literal of CRITERIA_MARKER | deferred | follow-up, logged in the minor log

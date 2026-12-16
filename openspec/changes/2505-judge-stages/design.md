@@ -177,7 +177,10 @@ export const checkSystemText: (criteria: string) => string
 // image-pipeline: src/node.ts
 export const loadJudge: () => Promise<typeof import('../stages/judge-core.ts')>
 export const judgeFixedTexts: () => Promise<readonly string[]> // the three texts in the marker form, loaded like `loadChecks`
-export { CRITERIA_MARKER, judgeSystemText, setJudgeSystemText, checkSystemText } from '../stages/judge-core.ts'
+export const CRITERIA_MARKER: string
+export const judgeSystemText: () => Promise<string> // loaded like `loadChecks`
+export const setJudgeSystemText: () => Promise<string>
+export const checkSystemText: () => Promise<string>
 ```
 
 `Rgba` and `NamedPicture` are the types of `stages/image-checks.ts` (#2504). The judge gets the criteria mark (`criteriaMark`, the FNV-1a mark of the criteria), not the criteria. The stage gets the mark from `context.model.criteriaMark`. The host computes it with `criteriaMarkOf` of `@thrashplay/wishem-scripts` (a new export, so that `construct-manager` and `image-pipeline` use one function).
