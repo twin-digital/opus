@@ -4,7 +4,9 @@
 // The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
 // It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
 // tasks: each box of tasks.md is checked.
-// changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on one.
+// changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on
+//   one. A package with only changed `.md` files needs one new changeset (an empty one counts), as in `changeset status`.
+//   Each name in a new changeset is a package of the workspace.
 // receipt: `check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui` gives a valid receipt for the whole change.
 // guide: the result file (default .superpowers/guide-run.txt) has `Commit: <sha>` and one line `Step <n>: <result>` for each
 //   numbered step of "The test guide" of design.md. The result is `pass`, `changed`, or `fail`, then fields split by `|`.
@@ -98,16 +100,26 @@ const checkChangesets = (io) => {
     packages,
     io.changed().filter((file) => !file.endsWith('.md')),
   )
-  const named = new Set(
-    io
-      .added()
-      .filter((file) => file.endsWith('.md') && !file.endsWith('README.md'))
-      .flatMap((file) => namesOf(io.read(file) ?? '')),
-  )
+  const docs = changedPackages(packages, io.changed()).filter((name) => !touched.includes(name))
+  const known = new Set([...packages.values()].map((pkg) => pkg.name))
+  const named = new Set()
+  const unknown = []
+  const sets = io.added().filter((entry) => entry.endsWith('.md') && !entry.endsWith('README.md'))
+  for (const file of sets) {
+    const names = namesOf(io.read(file) ?? '')
+    for (const name of names) named.add(name)
+    const bad = names.filter((name) => !known.has(name))
+    if (bad.length > 0) unknown.push(`${file} names ${bad.join(', ')}, not in the workspace`)
+  }
   const missing = withDependents(packages, touched)
     .filter((name) => !named.has(name))
     .map((name) => `${name} (${touched.includes(name) ? 'touched' : 'dependent'})`)
-  return missing.length === 0 ? undefined : `no changeset names ${missing.join(', ')}`
+  const problems = [
+    ...unknown,
+    ...(missing.length === 0 ? [] : [`no changeset names ${missing.join(', ')}`]),
+    ...(docs.length > 0 && sets.length === 0 ? [`no changeset for ${docs.join(', ')} (.md only)`] : []),
+  ]
+  return problems.length === 0 ? undefined : problems.join('; ')
 }
 
 const checkReceipt = (io, receipt) => {

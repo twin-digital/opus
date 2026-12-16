@@ -7,6 +7,7 @@ import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { discoverPackages } from './check-change.mjs'
 import { main } from './ui-run.mjs'
+import { allSpecs } from './ui-select.mjs'
 
 const ROOT = join(import.meta.dirname, '../../../..')
 const APP = '@thrashplay/wishem-workbench-app'
@@ -37,11 +38,29 @@ const world = (files, { status = 0, mergeBase = 'm0' } = {}) => {
 
 const partsOf = (outputs) => JSON.parse(outputs.find((line) => line.startsWith('parts=')).slice('parts='.length))
 
-test('matrix gives no part for a change of product source', () => {
-  const made = world(['nodejs/wishem/workbench-app/src/main.tsx'])
+test('matrix gives no part for a change of a file outside src/ and tests/', () => {
+  const made = world(['nodejs/wishem/workbench-app/README.md'])
   assert.equal(main(['matrix', '--base', 'abc'], made.io), 0)
   assert.deepEqual(partsOf(made.outputs), [])
   assert.ok(made.calls.includes('git diff --name-only --no-renames m0 HEAD'))
+})
+
+test('matrix gives the parts of each spec of the package for a change of product source', () => {
+  const made = world(['nodejs/wishem/pixi-page/src/main.tsx'])
+  assert.equal(main(['matrix', '--base', 'abc'], made.io), 0)
+  const parts = partsOf(made.outputs)
+  const specs = allSpecs(ROOT, 'nodejs/wishem/pixi-page')
+  assert.ok(specs.length > 0)
+  assert.deepEqual(
+    parts
+      .map((part) => part.files)
+      .join(' ')
+      .split(' ')
+      .sort(),
+    specs,
+  )
+  assert.ok(parts.every((part) => part.package === PIXI && part.files.split(' ').length <= 7))
+  assert.ok(made.lines.includes(`UI-RUN ${PIXI}: all (${specs.length} specs)`))
 })
 
 test('matrix gives the changed specs of each package, in parts of at most 7 files', () => {
