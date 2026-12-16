@@ -55,7 +55,7 @@ Escape in the text box SHALL close it with no input, and the focus SHALL go back
 
 ### Requirement: An empty name gives the default name of an entity
 
-When the person clears the text of a named entity and commits, the panel SHALL send `set-entity-name` with the empty text, and the list SHALL show the default name of the entity again.
+When the person clears the text of a named entity and commits, the panel SHALL send `set-entity-name` with the empty text, and the list SHALL show the default name of the entity, which includes the label of the empty `Name` component.
 
 #### Scenario: A clear
 
