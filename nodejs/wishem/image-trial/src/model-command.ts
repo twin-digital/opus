@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { RunError } from './config.js'
@@ -22,6 +23,33 @@ export interface ModelLine {
 
 const PRIVATE = 'private'
 const REFUSED_CODE = 3
+const OPERATOR_FILE = 'operator-token'
+const NOT_CORRECT = 'The operator token is not correct.'
+
+/**
+ * The operator token of a run (`private/operator-token`, 32 hexadecimal characters, mode 0600). Writes a new token when
+ * the file is missing, else keeps it.
+ */
+export const ensureOperatorToken = async (run: string): Promise<string> => {
+  const file = join(run, PRIVATE, OPERATOR_FILE)
+  const kept = (await readFile(file, 'utf8').catch(() => '')).trim()
+  if (kept !== '') {
+    return kept
+  }
+  const token = randomBytes(16).toString('hex')
+  await writeFile(file, token, { mode: 0o600, flag: 'wx' }).catch((error: unknown) => {
+    if ((error as { code?: string }).code !== 'EEXIST') {
+      throw error
+    }
+  })
+  return (await readFile(file, 'utf8')).trim()
+}
+
+const tokenMatches = async (run: string, given: string): Promise<boolean> => {
+  const kept = Buffer.from((await readFile(join(run, PRIVATE, OPERATOR_FILE), 'utf8').catch(() => '')).trim())
+  const offered = Buffer.from(given)
+  return kept.length > 0 && kept.length === offered.length && timingSafeEqual(kept, offered)
+}
 
 /**
  * Reads the record of the model calls of a run.
@@ -127,8 +155,9 @@ const runClaude = (
 
 /**
  * One model call of a run. Refuses with 3 (and a line with the reason) when the run has not started, the time ended, or
- * the safety stop is reached. Else it runs `claude` and ends with its exit code. `claude`, `clock`, `io`, and `stdin` are
- * for tests.
+ * the safety stop is reached. Else it runs `claude` and ends with its exit code. A call with the operator token passes
+ * the three limits and has the phase `operator`; a wrong token gives 3. `claude`, `clock`, `io`, and `stdin` are for
+ * tests.
  */
 export const runModelCommand = async (options: {
   run: string
@@ -138,6 +167,7 @@ export const runModelCommand = async (options: {
   clock?: () => number
   io?: ModelIo
   stdin?: 'inherit' | 'ignore'
+  operator?: string
 }): Promise<number> => {
   const io = options.io ?? processIo
   const clock = options.clock ?? Date.now
@@ -151,8 +181,15 @@ export const runModelCommand = async (options: {
   const model = modelOf(options.args)
   const calls = record.filter(({ phase, status }) => phase === 'run' && status === 'started').length
 
+  const operator = options.operator !== undefined && options.operator !== ''
   let reason: string | undefined
-  if (state?.startedAt === undefined) {
+  if (operator) {
+    if (!(await tokenMatches(options.run, options.operator ?? ''))) {
+      await append({ at: stamp(), phase: 'operator', status: 'refused', refused: NOT_CORRECT })
+      io.err(Buffer.from(`${NOT_CORRECT}\n`))
+      return REFUSED_CODE
+    }
+  } else if (state?.startedAt === undefined) {
     reason = 'The run has not started.'
   } else if (clock() - Date.parse(state.startedAt) > facts.limits.minutes * 60_000) {
     reason = 'The time of the run ended.'
@@ -166,7 +203,7 @@ export const runModelCommand = async (options: {
   }
 
   const images = await countImages(options.cwd)
-  const base = { phase: 'run', ...(model === undefined ? {} : { model }), images } as const
+  const base = { phase: operator ? 'operator' : 'run', ...(model === undefined ? {} : { model }), images } as const
   await append({ at: stamp(), ...base, status: 'started' })
   const ended = await runClaude(
     options.claude ?? [process.env.WISHEM_IMAGE_TRIAL_CLAUDE ?? 'claude'],
@@ -177,7 +214,7 @@ export const runModelCommand = async (options: {
   )
 
   const { result, tokens } = readOutput(ended.stdout.toString('utf8'))
-  const number = calls + 1
+  const number = record.filter(({ status }) => status === 'started').length + 1
   let answer: number | undefined
   if (result !== undefined) {
     await mkdir(join(folder, 'model'), { recursive: true, mode: 0o700 })
@@ -213,7 +250,12 @@ export const runModelBin = async (argv: string[]): Promise<number> => {
     return 1
   }
   try {
-    return await runModelCommand({ run, args: argv, cwd: process.cwd() })
+    return await runModelCommand({
+      run,
+      args: argv,
+      cwd: process.cwd(),
+      operator: process.env.WISHEM_IMAGE_TRIAL_OPERATOR,
+    })
   } catch (error) {
     if (error instanceof RunError) {
       process.stderr.write(`model: ${error.message}\n`)

@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, and `status`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, and `runStatus` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, and `calibrate`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, and `calibrate` do the
 same work for code.
 
 ## The run folder
@@ -204,6 +204,18 @@ same standard input, writes the output of `claude` unchanged, and ends with its 
 a call. `claude` is the program of `WISHEM_IMAGE_TRIAL_CLAUDE` (only for tests) or `claude` of the path. A missing program
 gives a line on stderr and exit code 1. The model command never repeats a call. No dollar limit applies to a model call.
 
+### The operator token
+
+`evaluate` and `calibrate` call the model command with the operator token. `ensureOperatorToken(run)` writes a new
+token of 32 hexadecimal characters to `private/operator-token` (mode 0600) when the file is missing, and keeps it when it
+exists. The caller sets `WISHEM_IMAGE_TRIAL_OPERATOR` to the token. The secret store of the run and the environment of the
+workbench of the run do not hold it.
+
+A call with the token passes the three refusals above (not started, time ended, safety stop). It has the phase `operator`
+in `model.jsonl`, so it does not count as a model call of the run. A call with a wrong token, or with no token file, ends
+with exit code 3 and `The operator token is not correct.`, and appends a line with the phase `operator` and the status
+`refused`. The number of an answer file is the count of the lines `started` of all phases, plus 1.
+
 ### The record
 
 `private/model.jsonl` has one line for each event: `at`, `phase`, `model` (the value of `--model`), `images` (the count of
@@ -218,3 +230,107 @@ it counts. The model host writes the lines of the phase `host` (for example `cri
 The answer is `private/model/<n>.json` with `model`, `images`, and `result` of the output of `claude`; `<n>` is the number
 of the call. The model command reads the arguments only to find `--model`. No line and no answer file holds an argument,
 a system text, the text of an ask, or the criteria.
+
+## measures
+
+```
+wishem-image-trial measures <run>
+```
+
+`measures` writes `private/measures.json` (a list of `name`, `value`, and `source`) and prints one line for each measure:
+the name, the value, and the source. It only reads the run folder and the copy. A value is a number, a text, or a table
+of numbers (printed as `key value, key value`).
+
+| Measure                                                                                   | Source                                                                            |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
+| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
+| `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
+| `judge runs of a slot`, `set judge runs`, `judge runs`, `check runs`                      | the field `run` of the stages of the pipelines                                    |
+| `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
+| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
+| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |
+| `words of the wishes`                                                                     | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
+| `clicks`, `keys`                                                                          | `.wishem/driver/commands.jsonl`                                                   |
+| `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
+| `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
+| `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
+| `refused bundles`                                                                         | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
+
+A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
+count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
+`slots` with `slot` and `pass` for each slot.
+
+## evaluate
+
+```
+wishem-image-trial evaluate <run>
+```
+
+The operator runs `evaluate` after a run. It checks again the frozen set of one submit with new judge calls:
+
+- The passing submit, else the last submit.
+- When the run has no submit, the current slot files, frozen as submit 0 in `private/submits/0/set/`. The copy must be quiet, as for `submit`.
+
+The calls use the model command of the run with the operator token (`private/operator-token`). The time limit and the safety stop of the run do not stop them, and they are not counted against the safety stop. The designer has no command that reads the token.
+
+`evaluate` writes these files in `private/`:
+
+| File                        | Content                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`). |
+| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, the slots, the set scores, and the measures.       |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.          |
+
+The outcome is one of these:
+
+- `pass`: the evaluation passes.
+- `pass from luck`: the submit passed and the evaluation fails.
+- `fail`: the evaluation fails, and the submit did not pass.
+- `no submit`: the run had no submit.
+
+`criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
+
+The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
+
+When a judge call is refused or gives no result, `evaluate` ends with exit code 1 and writes no file. A second `evaluate` moves the earlier `evaluation.json` and `report.md` to `evaluation-<n>.json` and `report-<n>.md`.
+
+## compare
+
+```
+wishem-image-trial compare <run> <run> [<run> ...]
+```
+
+`compare` reads `run.json` and `private/measures.json` of each run. Run `measures` first. It prints a table with one column for each run and one row for each measure. Then it prints `differs:` and the parts of `run.json` that differ: the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, and the agent model. The line is `differs: none` when no part differs.
+
+Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge versions of their submits are equal. When the judge or the criteria differ, the table has no row `picture scores` and no row `set scores`. The last line is then `scores are not compared: the judge version or the criteria differ`.
+
+A run with no `measures.json` gives `compare: <run> has no measures; run measures first` and exit code 1.
+
+## calibrate
+
+```
+wishem-image-trial calibrate <run> --pictures <folder>
+```
+
+`calibrate` scores a folder of pictures to propose the thresholds. Use a run folder of its own, made by `init` with the
+criteria of the trial. Its gateway, its model command, and its tokens are apart from each trial run.
+
+The folder has the subfolders `good`, `middle`, and `bad`. Each one has PNG files named `<slot>.png`. `calibrate` scores
+each picture with the picture judge. It scores each subfolder that has all slots of the run with the set judge. The calls
+use the model command of the run with the operator token.
+
+It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
+picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
+picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
+`middle` set scores. Both have one decimal. The last line ends with `the owner approves the thresholds`.
+
+```
+good    mean 85.1  low 80.0  high 90.3  set 85.0
+middle  mean 62.4  low 55.0  high 70.0  set 60.0
+bad     mean 21.7  low 10.2  high 35.5
+picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
+```
+
+`calibrate` writes no threshold into a configuration. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.

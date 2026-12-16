@@ -95,6 +95,16 @@ Each reply that `wait-reply` prints adds one JSON line (a question adds none, so
 
 `text` is empty when the session has sent no wish. `wishAt` is the time at which the session sent the last wish, and it is absent when the session has sent no wish. Each reply of one wish has the same `wishAt`, so a count of the different `wishAt` values is the count of wishes. `seconds` is the time of work: the time from the return of a question to the next call of `wait-reply` is not in it. `waitedSeconds` is that time.
 
+### The command log
+
+Each command that runs adds one JSON line to `<project>/.wishem/driver/commands.jsonl`, after the command ends:
+
+```json
+{ "at": "<ISO time>", "command": "click", "label": "Run", "exitCode": 0 }
+```
+
+`command` is the name of the command. `label` shows for `click`, `key` for `key`, and `words` (the count of words) for `wish`. The line holds no text of a wish and no token. A command with no open session also adds a line. `open` adds a line when its project folder is there. When the write fails, the command prints one warning line on stderr and keeps its exit code.
+
 ### Click
 
 ```
@@ -183,11 +193,12 @@ wishem-driver state [--project <folder>]
 
 All files are in `<project>/.wishem/driver/`.
 
-| File           | Content                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| `session.json` | The process ids, the control endpoint, and the token of the session. Mode 0600. `close` removes it. |
-| `session.log`  | The output of the workbench and of the driver. `open` prints its last lines when the start fails.   |
-| `wishes.jsonl` | One line for each reply that `wait-reply` printed (see "The wish log").                             |
+| File             | Content                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `session.json`   | The process ids, the control endpoint, and the token of the session. Mode 0600. `close` removes it. |
+| `session.log`    | The output of the workbench and of the driver. `open` prints its last lines when the start fails.   |
+| `wishes.jsonl`   | One line for each reply that `wait-reply` printed (see "The wish log").                             |
+| `commands.jsonl` | One line for each command (see "The command log").                                                  |
 
 ## Start the workbench
 

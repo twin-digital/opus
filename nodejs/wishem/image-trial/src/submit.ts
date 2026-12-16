@@ -48,9 +48,9 @@ export const designerRefusal = (message: string): string =>
     message
   : 'The model command refused the ask.'
 
-const modelBin = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'wishem-image-trial-model.js')
+export const modelBin = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'wishem-image-trial-model.js')
 
-type Clock = Parameters<typeof waitQuiet>[3]
+export type Clock = Parameters<typeof waitQuiet>[3]
 
 /**
  * A submit that ends with exit code 2: the copy is not quiet. No submit is counted.
@@ -82,7 +82,7 @@ interface RunState {
   submits?: number
 }
 
-const realClock: Clock = {
+export const realClock: Clock = {
   now: () => Date.now(),
   sleep: (ms) =>
     new Promise((resolve) => {
@@ -106,7 +106,7 @@ const readText = (file: string): Promise<string | null> =>
 
 const stateFile = (run: string): string => join(run, PRIVATE, 'state.json')
 
-const readState = async (run: string): Promise<RunState> =>
+export const readState = async (run: string): Promise<RunState> =>
   JSON.parse((await readText(stateFile(run))) ?? '{}') as RunState
 
 const writeState = async (run: string, state: RunState): Promise<void> => {

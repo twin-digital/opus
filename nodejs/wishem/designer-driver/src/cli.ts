@@ -8,7 +8,16 @@ import { cleanupSession, removeOrphanContainers } from './cleanup.js'
 import { callSession } from './client.js'
 import type { CallResult, SessionFile } from './index.js'
 import type { PageHostOptions } from './page-host.js'
-import { containerName, findProject, isLive, readSession, sessionFolder, writeSession } from './session-file.js'
+import {
+  appendCommand,
+  containerName,
+  findProject,
+  isLive,
+  readSession,
+  sessionFolder,
+  writeSession,
+  type CommandLine,
+} from './session-file.js'
 
 export interface CliIo {
   out: (text: string) => void
@@ -182,6 +191,23 @@ const runCall = async (
   }
 }
 
+const commandLine = (parsed: ParsedCommand, exitCode: number): CommandLine => ({
+  at: new Date().toISOString(),
+  command: parsed.command,
+  ...(parsed.command === 'click' ? { label: parsed.label } : {}),
+  ...(parsed.command === 'key' ? { key: parsed.key } : {}),
+  ...(parsed.command === 'wish' ? { words: parsed.text.split(/\s+/).filter((word) => word !== '').length } : {}),
+  exitCode,
+})
+
+const logCommand = (parsed: ParsedCommand, project: string, exitCode: number, io: CliIo): void => {
+  try {
+    appendCommand(project, commandLine(parsed, exitCode))
+  } catch (error) {
+    io.err(`wishem-driver: cannot write the command log: ${error instanceof Error ? error.message : String(error)}\n`)
+  }
+}
+
 /**
  * Runs one command and returns its exit code:
  * 0 done, 1 error or refusal, 2 the limit of `wait-reply`, 3 a question of `wait-reply`.
@@ -198,7 +224,13 @@ export const runCli = async (argv: string[], io: CliIo = processIo): Promise<num
     throw error
   }
   if (parsed.command === 'open') {
-    return runOpen(parsed, io)
+    const code = await runOpen(parsed, io)
+    try {
+      logCommand(parsed, realpathSync(resolve(process.cwd(), parsed.project)), code, io)
+    } catch {
+      // The folder is not there: no log.
+    }
+    return code
   }
   let project: string
   try {
@@ -211,5 +243,7 @@ export const runCli = async (argv: string[], io: CliIo = processIo): Promise<num
     io.err(`${parsed.command}: the project folder is not there\n`)
     return 1
   }
-  return parsed.command === 'close' ? runClose(project, io) : runCall(parsed, project, io)
+  const code = await (parsed.command === 'close' ? runClose(project, io) : runCall(parsed, project, io))
+  logCommand(parsed, project, code, io)
+  return code
 }
