@@ -20,7 +20,7 @@ const ASK_MS = 10_000
 const TEST_MS = 30_000
 
 const CRITERIA_FILE_TEXT = 'fake criteria:\n  a red square\tscores high\n'
-const CRITERIA = 'fake criteria: a red square scores high '
+const CRITERIA = 'fake criteria: a red square scores high'
 
 describe('the model service of the workbench', { timeout: TEST_MS }, () => {
   let root = ''
