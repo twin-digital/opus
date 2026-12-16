@@ -247,7 +247,7 @@ A run is not idempotent: each run is new model calls. Only an action of a person
 The results are the results after the change.
 
 1. `pnpm --filter @thrashplay/wishem-image-pipeline test`, `pnpm --filter @thrashplay/wishem-construct-manager test`, and `pnpm --filter @thrashplay/wishem-fake-image-service test` pass.
-2. Write `fake criteria: a red square scores high` to a criteria file. Start the workbench of a new project with `WISHEM_MODEL_COMMAND` = the path of `wishem-fake-claude` and `WISHEM_JUDGE_CRITERIA` = that file. Add an image asset from a file, add a `Judge` stage. Result: the stage shows `costs money` and the button `Judge`; it does not run.
+2. Write `fake criteria: a red square scores high` to a criteria file. Start the workbench of a new project with `WISHEM_MODEL_COMMAND` = the path of `wishem-fake-claude`, `WISHEM_JUDGE_CRITERIA` = that file, and `WISHEM_FAKE_CLAUDE_LOG` = a new log file. Add an image asset from a file, add a `Judge` stage. Result: the stage shows `costs money` and the button `Judge`; it does not run.
 3. Press `Judge`. Result: the output picture has `score` 50 and the notes `fake note`, and the log of the fake has 3 judge lines and 1 leak line, each with the fake criteria in place of the marker (by its sha256).
 4. Stop and start the workbench. Result: the stage is current, and the fake gets no ask.
 5. Start the workbench with no `WISHEM_JUDGE_CRITERIA` and press `Judge`. Result: the task fails with `The model service has no criteria.`
