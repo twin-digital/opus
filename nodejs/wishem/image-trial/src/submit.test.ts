@@ -9,7 +9,7 @@ import { runCli } from './cli.js'
 import { writePipelineCopy } from './made-fixture.js'
 import { lowestPrice } from './price.js'
 import { startRun, type RunFacts } from './run.js'
-import { formatResult, runStatus, submit, type SubmitOptions } from './submit.js'
+import { designerProblem, formatResult, runStatus, submit, type SubmitOptions } from './submit.js'
 import type { SubmitResult } from './final-check.js'
 
 // A submit takes about 2 s (3 model calls of the fake command). Each submit waits at most 90 s, and a test at most 240 s.
@@ -44,6 +44,7 @@ afterAll(() => {
 })
 
 afterEach(async () => {
+  process.env.WISHEM_IMAGE_TRIAL_CLAUDE = fakeClaude
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
 })
 
@@ -431,6 +432,86 @@ describe('the end of a run', () => {
     const next = await cli(world, ['submit'])
     expect(next).toEqual({ code: 1, out: '', err: 'submit: the run ended: model-calls.\n' })
     assertClean(world, result.err + status.out)
+  })
+})
+
+const failingClaude = async (world: World, exit: number, text: string): Promise<void> => {
+  const script = join(world.base, 'failing-claude.sh')
+  await writeFile(script, `#!/bin/sh\ncat >/dev/null\necho '${text}' >&2\nexit ${String(exit)}\n`, { mode: 0o755 })
+  process.env.WISHEM_IMAGE_TRIAL_CLAUDE = script
+}
+
+describe('the output of a judge that cannot run', () => {
+  it(
+    'prints a fixed text for a failed model command and keeps the run open',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      const leak = `${join(world.privateFolder, 'criteria.txt')} ${CRITERIA_TEXT.toUpperCase()} ${String(PICTURE_LIMIT)}`
+      await failingClaude(world, 1, leak)
+
+      const result = await cli(world, ['submit'])
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: 'submit: the judge could not run: 0 of 1 samples are valid. The model command failed.\n',
+      })
+      assertClean(world, result.err)
+      expect(result.err).not.toContain(world.run)
+      expect(result.err.toLowerCase()).not.toContain('criteria')
+      const record = join(world.privateFolder, 'submits', '1')
+      const saved = await readJson(join(record, 'result.json'))
+      expect(saved.result).toBe('no-result')
+      expect(JSON.stringify(saved)).toContain('samples are valid')
+      expect(lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8')).at(-1)).toContain(
+        'submit 1: no-result',
+      )
+      const status = await cli(world, ['status'])
+      expect(lines(status.out)[0]).toBe('open')
+      expect(lines(status.out)).toContain('submits: 1')
+      const next = await cli(world, ['submit'])
+      expect(next.err).not.toContain('the run ended')
+    },
+  )
+
+  it(
+    'prints a fixed text for a refusal of the model command and keeps the run open',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      await failingClaude(world, 3, `${join(world.privateFolder, 'criteria.txt')} leaked`)
+
+      const result = await cli(world, ['submit'])
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: 'submit: the judge could not run: The model command refused the ask.\n',
+      })
+      const state = await readJson(join(world.privateFolder, 'state.json'))
+      expect(state.ended).toBeUndefined()
+      expect((await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))).result).toBe('no-result')
+      const status = await cli(world, ['status'])
+      expect(lines(status.out)[0]).toBe('open')
+    },
+  )
+})
+
+describe('designerProblem', () => {
+  it.each([
+    ['2 of 3 samples are valid.', '2 of 3 samples are valid.'],
+    [
+      '1 of 3 samples are valid. The model command did not answer in 120 seconds.',
+      '1 of 3 samples are valid. The model command did not answer in 120 seconds.',
+    ],
+    [
+      '0 of 3 samples are valid. The model command failed: /x/private/run.json at y',
+      '0 of 3 samples are valid. The model command failed.',
+    ],
+    ['odd /x/private', 'The judge gave no valid result.'],
+  ])('filters %j', (problem, expected) => {
+    expect(designerProblem(problem)).toBe(expected)
   })
 })
 

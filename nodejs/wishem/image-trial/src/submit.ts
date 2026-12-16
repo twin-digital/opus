@@ -19,6 +19,35 @@ const LOCK_WAIT_MS = 60_000
 const LOCK_POLL_MS = 250
 const NAME_WIDTH = 14
 const SAFETY_STOP = /^The safety stop of the model calls is \d+\.$/
+
+const NOT_STARTED = 'The run has not started.'
+const TIME_ENDED = 'The time of the run ended.'
+const NO_ANSWER = 'The model command did not answer in 120 seconds.'
+
+/**
+ * The text of a judge problem for the designer: the counts and one fixed text. The full text stays in the record.
+ */
+export const designerProblem = (problem: string): string => {
+  const match = /^(\d+) of (\d+) samples are valid\.(?: (.*))?$/s.exec(problem)
+  if (match === null) {
+    return 'The judge gave no valid result.'
+  }
+  const rest = match.at(3) ?? ''
+  const head = `${match[1]} of ${match[2]} samples are valid.`
+  if (rest === '') {
+    return head
+  }
+  return rest.startsWith(NO_ANSWER) ? `${head} ${NO_ANSWER}` : `${head} The model command failed.`
+}
+
+/**
+ * The text of a refusal of the model command for the designer.
+ */
+export const designerRefusal = (message: string): string =>
+  message === NOT_STARTED || message === TIME_ENDED || SAFETY_STOP.test(message) ?
+    message
+  : 'The model command refused the ask.'
+
 const modelBin = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'wishem-image-trial-model.js')
 
 type Clock = Parameters<typeof waitQuiet>[3]
@@ -335,7 +364,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     const result: SubmitResult = { n, at, ...done }
     if (problem !== undefined) {
       await writeRecord(run, n, result, `submit ${String(n)}: no-result`, at)
-      throw new RunError(`the judge could not run: ${problem.problem}`)
+      throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
     }
     await writeRecord(run, n, result, `submit ${String(n)}: ${result.result}`, at)
     if (result.result === 'pass') {
@@ -358,7 +387,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     if (SAFETY_STOP.test(error.message)) {
       await writeState(run, { ...(await readState(run)), ended: { why: 'model-calls', at, submit: n } })
     }
-    throw new RunError(`the judge could not run: ${error.message}`)
+    throw new RunError(`the judge could not run: ${designerRefusal(error.message)}`)
   } finally {
     await host.stop()
   }

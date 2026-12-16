@@ -8,7 +8,7 @@ Defines the formal submit of an image trial run: the freeze of the set, the fina
 
 ### Requirement: submit freezes the set and runs the final check
 
-`wishem-image-trial submit <run>` SHALL refuse a run that ended (`submit: the run ended: <why>.`, exit code 1) and a run with no thresholds (`submit: the run has no thresholds.`, exit code 1). Else it SHALL wait for the quiet state of the copy (`waitQuiet` of `change-check`; exit code 2 when the state does not come), copy the PNG file of each slot of the run into `private/submits/<n>/set/`, and then run the final check on these copies only. `<n>` SHALL count from 1.
+`wishem-image-trial submit <run>` SHALL refuse a run that has not started (`submit: the run has not started.`, exit code 1), a run that ended (`submit: the run ended: <why>.`, exit code 1) and a run with no thresholds (`submit: the run has no thresholds.`, exit code 1). Else it SHALL wait for the quiet state of the copy (`waitQuiet` of `change-check`; exit code 2 when the state does not come), copy the PNG file of each slot of the run into `private/submits/<n>/set/`, and then run the final check on these copies only. `<n>` SHALL count from 1.
 
 #### Scenario: A change during the check
 
@@ -40,6 +40,11 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 
 - **WHEN** the model command refuses a judge call with exit code 3 (the safety stop)
 - **THEN** `submit` prints `submit: the judge could not run: <reason>`, ends with exit code 1, records the submit as `no-result`, and ends the run with `model-calls`
+
+#### Scenario: A judge that cannot run
+
+- **WHEN** the model command fails for the judge calls of a slot, so that the judge has too few valid samples
+- **THEN** `submit` prints `submit: the judge could not run: <k> of <n> samples are valid.` with at most one fixed text of the model command, ends with exit code 1, records the submit as `no-result`, and the run stays open
 
 ### Requirement: The made-in-Wishem check
 
@@ -98,7 +103,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The end of a run
 
-A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `startedAt` of `private/state.json` ends (`time`), when the image cost of the run plus the lowest price of a request is more than `runUsd` (`money`), or when the model command refuses a judge call of a submit at the safety stop (`model-calls`). `status <run>` SHALL print `open` or `ended: <why>`, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
+A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `startedAt` of `private/state.json` ends (`time`), when the image cost of the run plus the lowest price of a request is more than `runUsd` (`money`), or when the model command refuses a judge call of a submit at the safety stop (`model-calls`). `status <run>` SHALL print `open`, `ended: pass at submit <n>`, or `ended: <why>` for the other ends, the minutes left, the image money left, the count of submits, and the summary line of the last submit. A message of the designer SHALL NOT end a run.
 
 #### Scenario: The time ends
 
