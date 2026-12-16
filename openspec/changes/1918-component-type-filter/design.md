@@ -95,7 +95,7 @@ No match:
 |   Orphan.ts                   |
 ```
 
-The marks `S`, `V`, and the uses are the row of #1661. This change does not change a row.
+The badges `Script` and `View`, and the uses, are the row of #1661. This change does not change a row.
 
 - States: no type (no box), empty box, text with a match, text with no match, text with the group `No component type`. Light and dark. The specimens are "Component type list, filter" (3 types, text `co`, 1 match) and "Component type list, filter, no match" (text `zzz`, with the group `No component type`). The specimens "List filter, empty" and "List filter, text" of #1917 already show the box alone.
 - Narrow viewport: the section is in the left column, which is one column below 768 pixels. The box and `Clear filter` wrap (`flex flex-wrap` of `ListFilter`). The title row wraps the count below the label when the row is short.
