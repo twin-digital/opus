@@ -89,6 +89,19 @@ const defaults = () => ({
     if (files.length >= COMPARE_LIMIT) throw new Error(`compare ${from}...${to} has too many files to read`)
     return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind }
   },
+  // The lines of the diff of the pull request for one file, with no hunk header and no context.
+  sameDiff: (_pr, from, to, file) => {
+    const diff = (head) => {
+      const path = `repos/twin-digital/opus/compare/main...${head}?per_page=300`
+      const jq = `.files[] | select(.filename == ${JSON.stringify(file)}) | .patch // ""`
+      return readApi([path, '--jq', jq])
+        .split('\n')
+        .filter((line) => /^[+-]/.test(line))
+        .join('\n')
+    }
+    const base = diff(from)
+    return base !== '' && base === diff(to)
+  },
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
     execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {
@@ -187,9 +200,16 @@ const reviewGate = (pr, deps) => {
   if (entry.c + entry.i > 0) return { refused: `review ${reviewed} has C=${entry.c} I=${entry.i}: fix and re-review` }
   if (sha === entry.head) return { note: '' }
   const since = deps.compare(entry.head, sha)
-  const unread = since.files.some(
-    (file) => files.includes(file) && (FLOW_FILE.test(file) || !TEXT_ONLY.some((pattern) => pattern.test(file))),
-  )
+  const needsRead = (file) =>
+    files.includes(file) && (FLOW_FILE.test(file) || !TEXT_ONLY.some((pattern) => pattern.test(file)))
+  const unchanged = (file) => {
+    try {
+      return deps.sameDiff(pr, entry.head, sha, file)
+    } catch {
+      return false
+    }
+  }
+  const unread = since.files.some((file) => needsRead(file) && !unchanged(file))
   if (since.behind > 0 || unread) return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
   return { note: '' }
 }

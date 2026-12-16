@@ -714,6 +714,46 @@ test('merges when a merge of main changed only files that the pull request does 
   assert.equal((await land(['29', '--no-issue'], made.deps)).code, 0)
 })
 
+test('merges when main changed a file of the pull request and the diff of the pull request is the same', async () => {
+  record('32', REVIEWED)
+  const files = [`${FLOW}/land.mjs`]
+  const seen = []
+  const made = reviewed({
+    ...pull(PUSHED, files),
+    compare: () => ({ files, behind: 0 }),
+    sameDiff: (...args) => {
+      seen.push(args)
+      return true
+    },
+  })
+  assert.equal((await land(['32', '--no-issue'], made.deps)).code, 0)
+  assert.deepEqual(seen, [['32', REVIEWED, PUSHED, `${FLOW}/land.mjs`]])
+})
+
+test('refuses when the diff of the pull request for a file changed after the review', async () => {
+  record('33', REVIEWED)
+  const files = [`${FLOW}/land.mjs`, `${FLOW}/scripts.mjs`]
+  const made = reviewed({
+    ...pull(PUSHED, files),
+    compare: () => ({ files, behind: 0 }),
+    sameDiff: (_pr, _from, _to, file) => file === `${FLOW}/land.mjs`,
+  })
+  await refusal('33', made, 'no review read 22222222 (last review 11111111)')
+})
+
+test('refuses when the diff cannot be read', async () => {
+  record('34', REVIEWED)
+  const files = [`${FLOW}/land.mjs`]
+  const made = reviewed({
+    ...pull(PUSHED, files),
+    compare: () => ({ files, behind: 0 }),
+    sameDiff: () => {
+      throw new Error('too many files')
+    },
+  })
+  await refusal('34', made, 'no review read 22222222 (last review 11111111)')
+})
+
 test('refuses when a flow .md file of the pull request changed after the review', async () => {
   record('30', REVIEWED)
   const files = ['nodejs/wishem/docs/flow/x.md']
