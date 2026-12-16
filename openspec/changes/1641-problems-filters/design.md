@@ -232,7 +232,7 @@ Each step is an automated test. The results are the results after the change.
 
 ### Step 3: the filters in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=problem-filters` (new file `tests/problem-filters.guide.spec.ts`, mode `--problem-filters` of `scripts/e2e-server.ts`). The mode is the setup of `--problem-selection` of #1640 (a copy of the sample product), with its own folders `.e2e-problem-filters-{model,product,scripts,views}-<id>/`, its own `tests/fixtures/problem-filters/additions.json` (the entity `e_5f0c2b9a-0d1e-4c3b-9a8f-7e6d5c4b3a21` with no component), and the rows of `tests/fixtures/problem-filters/problems.json` in the key `fixture`. The IDs come from `sample-product/src/ids.ts`.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/problem-filters.guide.spec.ts --project=problem-filters` (new file `tests/problem-filters.guide.spec.ts`, mode `--problem-filters` of `scripts/e2e-server.ts`). The mode is the setup of `--problem-selection` of #1640 (a copy of the sample product), with its own folders `.e2e-problem-filters-{model,product,scripts,views}-<id>/`, its own `tests/fixtures/problem-filters/additions.json` (the entity `e_5f0c2b9a-0d1e-4c3b-9a8f-7e6d5c4b3a21` with no component), and the rows of `tests/fixtures/problem-filters/problems.json` in the key `fixture`. The IDs come from `sample-product/src/ids.ts`.
 
 | #   | Severity | Message                                    | File                     | Line | Thing                                                                           |
 | --- | -------- | ------------------------------------------ | ------------------------ | ---- | ------------------------------------------------------------------------------- |
@@ -257,7 +257,7 @@ Each wait 5 s (expected 1 s); timeout 60 s. Select the tab `Problems` first.
 
 ### Step 4: the style guide
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=style-guide --grep "forms|tables|problems"`: the screenshots match in light and dark, and axe finds no violation.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/style-guide.spec.ts --project=style-guide --grep "forms|tables|problems"`: the screenshots match in light and dark, and axe finds no violation.
 
 ## Risks / Trade-offs
 
