@@ -138,6 +138,7 @@ beforeEach(async () => {
     join(folder, 'asset-slots.json'),
     JSON.stringify({ slots: SLOTS.map((s) => ({ ...s, description: '' })) }),
   )
+  vi.mocked(madeInWishem).mockClear()
   vi.mocked(madeInWishem).mockImplementation((_copy, slots) =>
     Promise.resolve(new Map<string, Made>(slots.map((slot) => [slot, 'ok']))),
   )
@@ -280,10 +281,32 @@ describe('finalCheck', () => {
     expect(result.result).toBe('fail')
   })
 
-  it('runs a check only when the gates of the run have it', async () => {
-    const { result } = await run({ run: runFacts({ gates: { size: {}, series: GATES.series } }) })
-    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size'])
-    expect(result.setGates.map((g) => g.check)).toEqual(['series'])
+  it('refuses a gate set with an unknown check before any model call', async () => {
+    const { margin: _margin, ...rest } = GATES
+    const facts = runFacts({ gates: { ...rest, margn: GATES.margin } })
+    const { call, calls } = fakeCall([], 0)
+    await expect(finalCheck({ run: facts, folder, files: goodFiles(), call, criteriaMark: 'm' })).rejects.toThrow(
+      'the gate set of the run has an unknown check: margn',
+    )
+    expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
+    expect(vi.mocked(madeInWishem)).not.toHaveBeenCalled()
+  })
+
+  it('refuses an empty gate set before any model call', async () => {
+    const { call, calls } = fakeCall([], 0)
+    await expect(
+      finalCheck({ run: runFacts({ gates: {} }), folder, files: goodFiles(), call, criteriaMark: 'm' }),
+    ).rejects.toThrow('the gate set of the run has no check: palette, margin, body, setPalette, pair, series')
+    expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
+  })
+
+  it('runs size and alpha on each slot when the gate set has no entry for them', async () => {
+    const { size: _size, alpha: _alpha, ...gates } = GATES
+    const files = goodFiles()
+    files.set('enemy-a', picture(6, 6, block(6, 6)))
+    const { result } = await run({ run: runFacts({ gates }), files })
+    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'margin', 'body'])
+    expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'size')?.verdict.pass).toBe(false)
   })
 
   it('fails a slot that the made check fails, and gives the outcome', async () => {
@@ -294,7 +317,7 @@ describe('finalCheck', () => {
     expect(slot(result, 'enemy-a')).toMatchObject({ made: 'from a file', pass: false })
     expect(slot(result, 'enemy-a').judge?.score).toBe(80)
     expect(result.result).toBe('fail')
-    expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, NAMES)
+    expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, NAMES, expect.any(Map))
   })
 
   it('treats a slot that the made check does not name as not made by a pipeline', async () => {
@@ -377,7 +400,7 @@ describe('finalCheck', () => {
     ])
     expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
     expect(result.result).toBe('pass')
-    expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, ['enemy-a', 'shield-block'])
+    expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, ['enemy-a', 'shield-block'], expect.any(Map))
   })
 
   it('fails when a set check fails', async () => {

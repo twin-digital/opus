@@ -153,8 +153,13 @@ const sha256Of = (bytes: Uint8Array): string => `sha256-${createHash('sha256').u
 /**
  * The made-in-Wishem outcome of each slot of a copy. The parts `product`, `workbench`, and `files` come from the model
  * folders and the scripts folder of the copy. The parts `tasks` and `update` are empty: the copy is quiet.
+ * With `frozen`, the hash of a slot is the hash of its frozen bytes and the live slot file is not read.
  */
-export const madeInWishem = async (copy: string, slots: readonly string[]): Promise<ReadonlyMap<string, Made>> => {
+export const madeInWishem = async (
+  copy: string,
+  slots: readonly string[],
+  frozen?: ReadonlyMap<string, Uint8Array>,
+): Promise<ReadonlyMap<string, Made>> => {
   const productFolder = join(copy, 'product', 'model')
   const product = await readModel(productFolder)
   const workbench = product === undefined ? undefined : await readModel(join(copy, 'workbench', 'model'), [product])
@@ -178,7 +183,8 @@ export const madeInWishem = async (copy: string, slots: readonly string[]): Prom
     slots.map(async (slot) => {
       const assetPath = slotFile(slot).replace(/^product\/model\//, '')
       const asset = Object.entries(files).find(([, paths]) => paths.includes(assetPath))?.[0]
-      const bytes = await readFile(join(copy, slotFile(slot))).catch(() => undefined)
+      const bytes =
+        frozen === undefined ? await readFile(join(copy, slotFile(slot))).catch(() => undefined) : frozen.get(slot)
       const made =
         asset === undefined || bytes === undefined ? NOT_A_RESULT : madeOfSlot(state, lines, asset, sha256Of(bytes))
       return [slot, made] as const

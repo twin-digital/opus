@@ -87,7 +87,11 @@ export const finalCheck: (o: {
   call: ModelCall
   criteriaMark: string
 }) => Promise<Omit<SubmitResult, 'n' | 'at'>>
-export const madeInWishem: (copy: string, slots: readonly string[]) => Promise<ReadonlyMap<string, Made>>
+export const madeInWishem: (
+  copy: string,
+  slots: readonly string[],
+  frozen?: ReadonlyMap<string, Uint8Array>,
+) => Promise<ReadonlyMap<string, Made>>
 export const scanScripts: (copy: string) => Promise<readonly string[]>
 export const submit: (run: string, o?: { driver?: string; quietMs?: number }) => Promise<SubmitResult>
 export const runStatus: (

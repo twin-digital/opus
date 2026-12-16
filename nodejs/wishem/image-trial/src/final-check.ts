@@ -86,11 +86,26 @@ const slotChecks = (
   if (!NO_BODY.has(slot.name)) {
     entries.push(['body', (p) => checks.body(p, settings('body'))])
   }
-  return entries.filter(([check]) => check in gates)
+  return entries
 }
 
 const sha256Of = (bytes: Uint8Array | undefined): string =>
   bytes === undefined ? '' : createHash('sha256').update(bytes).digest('hex')
+
+const KNOWN_CHECKS = ['size', 'alpha', 'palette', 'margin', 'body', 'setPalette', 'pair', 'series']
+const REQUIRED_CHECKS = ['palette', 'margin', 'body', 'setPalette', 'pair', 'series']
+
+/**
+ * The problem of a gate set: an unknown check name or a missing required check name, or `undefined` when it is fine.
+ */
+export const gateSetProblem = (gates: RunFacts['gates']): string | undefined => {
+  const unknown = Object.keys(gates).filter((name) => !KNOWN_CHECKS.includes(name))
+  if (unknown.length > 0) {
+    return `the gate set of the run has an unknown check: ${unknown.join(', ')}`
+  }
+  const missing = REQUIRED_CHECKS.filter((name) => !(name in gates))
+  return missing.length > 0 ? `the gate set of the run has no check: ${missing.join(', ')}` : undefined
+}
 
 const reaches = (score: number | undefined, threshold: number): boolean => score !== undefined && score >= threshold
 
@@ -110,11 +125,15 @@ export const finalCheck = async (o: {
   if (pictureLimit === null || setLimit === null) {
     throw new Error('the run has no thresholds')
   }
+  const gateProblem = gateSetProblem(run.gates)
+  if (gateProblem !== undefined) {
+    throw new Error(gateProblem)
+  }
   const [checks, judge, manifest] = await Promise.all([loadChecks(), loadJudge(), readAssetSlots(folder)])
   const wanted = run.slots === 'all' ? undefined : new Set(run.slots)
   const slots = manifest.slots.filter(({ name }) => wanted?.has(name) ?? true)
   const names = slots.map(({ name }) => name)
-  const [made, criteriaReachable] = await Promise.all([madeInWishem(folder, names), scanScripts(folder)])
+  const [made, criteriaReachable] = await Promise.all([madeInWishem(folder, names, files), scanScripts(folder)])
 
   const pictures = new Map(slots.map(({ name }) => [name, readPicture(files.get(name))]))
   const judged = slots.flatMap(({ name }) => {
@@ -187,5 +206,5 @@ const setChecks = (
     onSet('pair', PAIR, (set) => checks.pair(set, settings('pair'))),
     onSet('series', SERIES, (set) => checks.series(set, settings('series'))),
   ]
-  return all.filter(({ check }) => check in gates)
+  return all
 }
