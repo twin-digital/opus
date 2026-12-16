@@ -245,15 +245,15 @@ Each step is an automated test. The results are the results after the change.
 
 Each wait 5 s (expected 1 s); timeout 60 s. Select the tab `Problems` first.
 
-1. The buttons are `Errors 2`, `Warnings 3`, and `Messages 1`, each pressed. The table has 6 rows, and no shown line. The tab shows `2 errors` and `3 warnings`.
-2. Press `Warnings` and `Messages`: the table has rows 2 and 1, each `Error`, and the line `2 of 6 shown.` The tab still shows `2 errors` and `3 warnings`.
-3. From the state of step 2, click the header `File` (`aria-sort="ascending"`), type `coin` in `Filter problems` (row 2 only), select the entity `e_5f0c2b9a`, and press `Selected entity only` (`No problem matches the filters.`). Press `Clear filters`: 6 rows, each severity button pressed, the text box empty, `Selected entity only` not pressed, the header `File` still `aria-sort="ascending"`, no shown line, and the focus in the text box. Click the header `Severity`: `aria-sort="ascending"`.
-4. Type `COIN`: rows 2, 3, and 4 only.
-5. Clear the text. Select the entity `Counter, Color` in the entity list, then press `Selected entity only`: rows 2, 3, and 4. Select the entity `e_5f0c2b9a`: row 5 only.
-6. Type `zzz`: `No problem matches the filters.` and `Clear filters`; no text `No problems.`; no table. Press `Clear filters`: 6 rows.
-7. Click the header `File`: it has `aria-sort="ascending"`, and the first file is `CoinDrop.ts`. Click again: `aria-sort="descending"`, the first file is `state.json`, and the last row is row 6.
-8. Keyboard only: Tab to `Errors`, Space: it is not pressed and the errors leave. Tab to the text box and type `json`: rows 3 and 5 only. Tab to the header `Message`, Enter: `aria-sort="ascending"` on `Message`, and the first message is `The entity has no component.`
-9. Press `Messages` (rows 3 and 5 stay), and press `Selected entity only` with the entity `e_5f0c2b9a` selected (row 5 only). Select the tab `Wishes`, then `Problems`: `Errors` and `Messages` not pressed, `Selected entity only` pressed, the text `json`, the sort by `Message`, and row 5 only stay. Reload: each button is pressed, `Selected entity only` is not pressed, the text box is empty, the header `Severity` has `aria-sort="ascending"`, and the table has 6 rows.
+Check 1. The buttons are `Errors 2`, `Warnings 3`, and `Messages 1`, each pressed. The table has 6 rows, and no shown line. The tab shows `2 errors` and `3 warnings`.
+Check 2. Press `Warnings` and `Messages`: the table has rows 2 and 1, each `Error`, and the line `2 of 6 shown.` The tab still shows `2 errors` and `3 warnings`.
+Check 3. From the state of check 2, click the header `File` (`aria-sort="ascending"`), type `coin` in `Filter problems` (row 2 only), select the entity `e_5f0c2b9a`, and press `Selected entity only` (`No problem matches the filters.`). Press `Clear filters`: 6 rows, each severity button pressed, the text box empty, `Selected entity only` not pressed, the header `File` still `aria-sort="ascending"`, no shown line, and the focus in the text box. Click the header `Severity`: `aria-sort="ascending"`.
+Check 4. Type `COIN`: rows 2, 3, and 4 only.
+Check 5. Clear the text. Select the entity `Counter, Color` in the entity list, then press `Selected entity only`: rows 2, 3, and 4. Select the entity `e_5f0c2b9a`: row 5 only.
+Check 6. Type `zzz`: `No problem matches the filters.` and `Clear filters`; no text `No problems.`; no table. Press `Clear filters`: 6 rows.
+Check 7. Click the header `File`: it has `aria-sort="ascending"`, and the first file is `CoinDrop.ts`. Click again: `aria-sort="descending"`, the first file is `state.json`, and the last row is row 6.
+Check 8. Keyboard only: Tab to `Errors`, Space: it is not pressed and the errors leave. Tab to the text box and type `json`: rows 3 and 5 only. Tab to the header `Message`, Enter: `aria-sort="ascending"` on `Message`, and the first message is `The entity has no component.`
+Check 9. Press `Messages` (rows 3 and 5 stay), and press `Selected entity only` with the entity `e_5f0c2b9a` selected (row 5 only). Select the tab `Wishes`, then `Problems`: `Errors` and `Messages` not pressed, `Selected entity only` pressed, the text `json`, the sort by `Message`, and row 5 only stay. Reload: each button is pressed, `Selected entity only` is not pressed, the text box is empty, the header `Severity` has `aria-sort="ascending"`, and the table has 6 rows.
 
 ### Step 4: the style guide
 
