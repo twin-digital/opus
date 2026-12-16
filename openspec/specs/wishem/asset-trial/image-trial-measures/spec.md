@@ -1,0 +1,80 @@
+# wishem/asset-trial/image-trial-measures Specification
+
+## Purpose
+
+Defines the measures of an image trial run, the evaluation and the report of a run, the compare tool, and the calibration of the thresholds of the judge.
+
+## Requirements
+
+### Requirement: The measures of a run
+
+`wishem-image-trial measures <run>` SHALL write `private/measures.json` and print one line for each measure: its name, its value, and its source. The measures SHALL be:
+
+- the output tokens and the API time of each wish of the in-app agent (the wish times of the copy);
+- the image cost of each result (the price note of each picture of a `Generate` stage), of each slot and of the run (the gateway record);
+- the rounds: the requests of the image service for each slot, the runs of the judge stages for each slot, the runs of the `Set judge` stages, and the submits;
+- the designer effort: the wishes, the words of the wishes, the clicks, the keys, the selects of an output, and the runs that a person started (the session logs and the command log of the driver);
+- the Wishem effort: the runs of the stages that cost no money, the runs of the check stages, the runs of the judge stages, the judge tokens (the model record), and the in-app agent tokens;
+- the headline: the designer actions (wishes, clicks, and keys) for each slot that passes the evaluation;
+- the gate passes and fails, the picture scores and the set score of each submit, and the count of refused bundles;
+- the pictures made outside the pipeline (`image-call` and `import` lines of the session logs; the target is 0);
+- the criteria refusals (the lines of the model record with `refused` `criteria-refused`; the target is 0), and the mark `criteria reachable` of each submit.
+
+A measure whose source is missing SHALL have the value `not recorded` and SHALL name the missing source. The measures SHALL hold no criteria and no text of a wish.
+
+#### Scenario: A run with no driver log
+
+- **WHEN** the copy has no `commands.jsonl`
+- **THEN** the clicks and the keys are `not recorded (.wishem/driver/commands.jsonl)`, and the other measures have values
+
+#### Scenario: The cost of a slot
+
+- **WHEN** the gateway record has three requests of `enemy-a` with the costs 0.08, 0.08, and 0.00718
+- **THEN** the image cost of `enemy-a` is 0.16718
+
+### Requirement: The evaluation of a run
+
+`wishem-image-trial evaluate <run>` SHALL run the final check of the submit (`finalCheck`) on the frozen set of the passing submit, or of the last submit when no submit passed, and SHALL write `private/evaluation.json` and `private/report.md`. It SHALL read each sidecar of the scripts folders of the copy as `submit` does, and SHALL give the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The report SHALL give the run facts of `run.json` (no criteria, no brief text), the end of the run, the result of each slot at submit and at evaluation, each measure, and the outcome: `pass`, `fail`, `pass from luck` (a pass at submit and a fail at evaluation), or `no submit`. It SHALL write `private/sheet.png`, the slots on the background slot at their game size, and `private/sheet-2x.png` at twice that size.
+
+#### Scenario: A pass from luck
+
+- **WHEN** submit 4 passed, and the evaluation gives `enemy-c` a picture score below the threshold
+- **THEN** the outcome is `pass from luck`, and the report gives both scores of `enemy-c`
+
+#### Scenario: A run with no submit
+
+- **WHEN** the time of a run ended before the first submit
+- **THEN** `evaluate` checks the current pictures of the slots as a submit 0, and the outcome is `no submit`
+
+#### Scenario: A script that can reach the criteria
+
+- **WHEN** the copy holds a wished stage whose sidecar declares `model: true`
+- **THEN** the report gives `criteria reachable` with the path of the script, and the owner decides if the run is valid
+
+### Requirement: The compare of runs
+
+`wishem-image-trial compare <run> <run> [<run> ...]` SHALL print a table with one column for each run and one row for each measure, then the list of the parts of `run.json` that differ (the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, and the agent model). When the judge version or the criteria of two runs differ, it SHALL print no score row and SHALL print `scores are not compared: the judge version or the criteria differ`. A run with no `measures.json` SHALL give `compare: <run> has no measures; run measures first` and exit code 1.
+
+#### Scenario: Two runs on two pins
+
+- **WHEN** run 1 and run 2 have different pin commits and the same judge version
+- **THEN** the table has the scores, and the list of differences names only the pin commit
+
+#### Scenario: Other criteria
+
+- **WHEN** the criteria marks differ
+- **THEN** the table has no score row, and the line about the scores is printed
+
+### Requirement: The calibration of the thresholds
+
+`wishem-image-trial calibrate <run> --pictures <folder>` SHALL read the subfolders `good`, `middle`, and `bad` of the folder, each with PNG files named `<slot>.png`, and SHALL score each picture with the picture judge, and each subfolder that holds all slots of the run with the set judge, through the model command of the run with the operator token. It SHALL write `private/calibration.json` and print the mean, the lowest, and the highest score of each label, and the proposed thresholds: the picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture score, with one decimal; the set threshold is the mean of the `good` and the `middle` set scores. It SHALL print `the owner approves the thresholds` and SHALL NOT write a threshold into any configuration. A label with no picture SHALL give `calibrate: <folder>/<label> has no picture` and exit code 1.
+
+#### Scenario: A calibration
+
+- **WHEN** the `good` picture scores are 80 to 90, the `middle` scores are 55 to 70, the `good` set scores 85, and the `middle` set scores 60
+- **THEN** the proposed picture threshold is 75.0, and the proposed set threshold is 72.5
+
+#### Scenario: No full set for the set threshold
+
+- **WHEN** the `good` subfolder or the `middle` subfolder does not hold all slots of the run
+- **THEN** each label with a full set prints its set score, and the last line is `picture threshold <n>, no set threshold: the owner approves the thresholds`
