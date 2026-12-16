@@ -720,10 +720,28 @@ test('refuses when a flow .md file of the pull request changed after the review'
   await refusal('30', made, 'no review read 22222222 (last review 11111111)')
 })
 
-test('refuses a head that is behind the reviewed head', async () => {
+test('refuses a head that is behind the reviewed head and has no new commit', async () => {
   record('31', REVIEWED)
-  const made = reviewed({ ...pull(PUSHED), compare: () => ({ files: [], behind: 1 }) })
+  const made = reviewed({ ...pull(PUSHED), compare: () => ({ files: [], behind: 1, ahead: 0 }) })
   await refusal('31', made, 'no review read 22222222 (last review 11111111)')
+})
+
+test('merges a pure merge of main that changed no file of the pull request', async () => {
+  record('32', REVIEWED)
+  const made = reviewed({
+    ...pull(PUSHED, [`${FLOW}/land.mjs`]),
+    compare: () => ({ files: ['nodejs/wishem/hub/src/index.ts'], behind: 3, ahead: 5 }),
+  })
+  assert.equal((await land(['32', '--no-issue'], made.deps)).code, 0)
+})
+
+test('refuses a merge of main that changed a file of the pull request', async () => {
+  record('33', REVIEWED)
+  const made = reviewed({
+    ...pull(PUSHED, [`${FLOW}/land.mjs`]),
+    compare: () => ({ files: [`${FLOW}/land.mjs`], behind: 3, ahead: 5 }),
+  })
+  await refusal('33', made, 'no review read 22222222 (last review 11111111)')
 })
 
 test('refuses a pull request with no entry that changes a flow file or code of Wishem', async () => {

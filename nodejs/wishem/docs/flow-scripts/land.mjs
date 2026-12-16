@@ -18,7 +18,7 @@
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
 // Review record (review-record.mjs): before the merge, it reads the pull request and the newest entry of `reviews/<pr>.log`.
-// It refuses (`NOT merged`, exit 1) an entry with a Critical or Important finding, a head that is behind the reviewed
+// It refuses (`NOT merged`, exit 1) an entry with a Critical or Important finding, a head that is older than the reviewed
 // head, and a head after which a file of the pull request changed that is a flow file, or that is not in openspec/ or
 // .changeset/ and not `.md`. With no entry, it refuses a pull request that
 // changes a flow file or a non-`.md` file of nodejs/wishem/ outside docs/, except Version Packages. Each other pull
@@ -80,11 +80,13 @@ const defaults = () => ({
     return { sha, ref, files: names(readApi(['--paginate', `${path}/files?per_page=100`, '--jq', jq])) }
   },
   compare: (from, to) => {
-    const jq = '{files: .files, behind: .behind_by}'
-    const { files, behind } = JSON.parse(readApi([`repos/twin-digital/opus/compare/${from}...${to}`, '--jq', jq]))
+    const jq = '{files: .files, behind: .behind_by, ahead: .ahead_by}'
+    const { files, behind, ahead } = JSON.parse(
+      readApi([`repos/twin-digital/opus/compare/${from}...${to}`, '--jq', jq]),
+    )
     // GitHub cuts the list of files at this size.
     if (files.length >= COMPARE_LIMIT) throw new Error(`compare ${from}...${to} has too many files to read`)
-    return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind }
+    return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind, ahead }
   },
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
@@ -177,7 +179,9 @@ const reviewGate = (pr, deps) => {
   const unread = since.files.some(
     (file) => files.includes(file) && (FLOW_FILE.test(file) || !TEXT_ONLY.some((pattern) => pattern.test(file))),
   )
-  if (since.behind > 0 || unread) return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
+  // A head with new commits and a merge of main is read when the merge changed no file of the pull request.
+  if ((since.behind > 0 && since.ahead === 0) || unread)
+    return { refused: `no review read ${sha.slice(0, 8)} (last review ${reviewed})` }
   return { note: '' }
 }
 
