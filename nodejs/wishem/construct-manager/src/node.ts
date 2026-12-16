@@ -36,7 +36,14 @@ export type { AttachedScriptHost, AttachScriptHostOptions } from './script-host/
 export { attachTaskStorage } from './task-storage.js'
 export type { TaskStorage, TaskStorageOptions } from './task-storage.js'
 export { SECRET_GUARD_FAILED, SECRET_REFUSAL, serveTasks, startTaskProcess } from './task-process.js'
-export type { FromTaskProcess, SecretReader, TaskProcess, TaskProcessOptions, ToTaskProcess } from './task-process.js'
+export type {
+  FromTaskProcess,
+  SecretReader,
+  TaskModelHost,
+  TaskProcess,
+  TaskProcessOptions,
+  ToTaskProcess,
+} from './task-process.js'
 export { runPlayTest, valuesOf } from './play-test-run.js'
 export type {
   PlayTestConstruct,
@@ -45,3 +52,5 @@ export type {
   PlayTestValue,
   RunPlayTestOptions,
 } from './play-test-run.js'
+export { ModelRefusedError, createModelHost, readCriteriaFile } from './model-host.js'
+export type { ModelHost, ModelHostOptions } from './model-host.js'

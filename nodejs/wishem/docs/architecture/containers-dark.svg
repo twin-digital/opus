@@ -487,10 +487,10 @@
 <text x="1830" y="3298.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
 <path d="M2100 3344 L1710 3344 Q1700 3344 1700 3334 L1700 2415 Q1700 2405 1690 2405 L330 2405 Q320 2405 320 2395 L320 2372 Q320 2362 310 2362 L300 2362" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="290,2362 301,2356.5 301,2367.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="1606.2" y="3195.5" width="187.6" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="1700" y="3212.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the product model</text>
-<text x="1700" y="3227.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">folder of the copy</text>
-<text x="1700" y="3242.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
+<rect x="1500.2" y="2377.5" width="187.6" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="1594" y="2394.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the product model</text>
+<text x="1594" y="2409.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">folder of the copy</text>
+<text x="1594" y="2424.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
 <path d="M290 176 L550 176 Q560 176 560 186 L560 330 Q560 340 550 340 L300 340" fill="none" stroke="#f2a93b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="290,340 301,334.5 301,345.5" fill="#f2a93b" stroke="#f2a93b" stroke-width="1" stroke-linejoin="round"/>
 <rect x="366.2" y="312.5" width="115.6" height="55" rx="12" fill="#1b1b30" stroke="#f2a93b"/>
@@ -958,6 +958,17 @@
 <rect x="356.2" y="2603" width="115.6" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="414" y="2620" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads</text>
 <text x="414" y="2635" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
+<path d="M170 3408 L170 3288 Q170 3278 180 3278 L1750 3278 Q1760 3278 1760 3268 L1760 858 Q1760 848 1750 848 L300 848" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="290,848 301,842.5 301,853.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
+<rect x="1576.6" y="3258" width="122.8" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="1638" y="3275" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Asks the model</text>
+<text x="1638" y="3290" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">service [IPC]</text>
+<path d="M290 860 L1850 860 Q1860 860 1860 870 L1860 2854 Q1860 2864 1870 2864 L2815 2864 Q2825 2864 2825 2854 L2825 2844" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="2825,2834 2830.5,2845 2819.5,2845" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
+<rect x="2474.4" y="2836.5" width="209.2" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="2579" y="2853.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Runs a model ask with the</text>
+<text x="2579" y="2868.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">login of the user</text>
+<text x="2579" y="2883.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[claude -p, child process]</text>
 <path d="M290 3488 L1380 3488" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1390,3488 1379,3493.5 1379,3482.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="424.8" y="3460.5" width="144.4" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>

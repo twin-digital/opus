@@ -279,6 +279,22 @@ describe('image-pipeline', () => {
     }
   })
 
+  it('The judge stage types: names Judge and Set judge, model: true, the notes, and holds no criteria', () => {
+    const body = text('image-pipeline')
+    for (const term of [
+      '`Judge`',
+      '`Set judge`',
+      '`model: true`',
+      '`score`',
+      '`notes`',
+      'only from an action of a person',
+    ]) {
+      expect(body, term).toContain(term)
+    }
+    expect(body).toContain('The host of the workbench holds the criteria')
+    expect(body).not.toMatch(/fake criteria|red square/i)
+  })
+
   it('says that runStage asks the designer before a run that costs money', () => {
     expect(text('image-pipeline')).toContain('`runStage` asks the designer before a run that costs money.')
   })

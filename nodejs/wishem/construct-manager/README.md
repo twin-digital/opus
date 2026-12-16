@@ -649,3 +649,57 @@ import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
 // Give `library` to `createUpdate({ store, library })` of the hub that replays `productRecord`.
 const library = await recordedLibrary({ record: productRecord, code: workbenchRecord, part: 'product-code' })
 ```
+
+## The model host
+
+`createModelHost(options)` (entry `node`) runs the Claude command for the model asks of a stage task. It gives `{ criteriaMark, ask(request, signal?), stop() }`.
+
+For each ask, the host makes a new temporary folder, writes the images as `a.png`, `b.png`, and so on in their order (at most 26), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
+
+```
+-p <text and the line of the files> --model <model> --system-prompt <system> --output-format json
+  --no-session-persistence --tools Read --allowedTools "Read(./**)" --permission-mode dontAsk --restricted
+  --strict-mcp-config --disable-slash-commands --safe-mode
+```
+
+The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The model reads only the files of the temporary folder. The answer text is `result` of the JSON output. The tokens are the sum of `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens` of `usage`.
+
+Options:
+
+- `command`: the program and its fixed arguments. The default is the one program path of `WISHEM_MODEL_COMMAND`, or `claude`.
+- `criteria`, `fixedTexts`: see "The criteria" below.
+- `log`: the file of the model log (the workbench gives it the value of `WISHEM_MODEL_LOG`).
+- `env`: variables for the command, besides the environment of the process.
+- `timeoutMs`: the limit of one ask. The default is 120 seconds.
+
+### The failures
+
+| Failure                                   | Error                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The command is not on the path            | `Error`: `The Claude command is not on the path. Install Claude Code and log in with claude.`          |
+| The ask passes the limit                  | `ModelCommandError` (`@thrashplay/wishem-scripts`): `The model command did not answer in 120 seconds.` |
+| A non-zero exit, an error result, no JSON | `ModelCommandError`: `The model command failed: <the last 300 characters of stderr>`                   |
+| The exit code 3                           | `ModelRefusedError`: the first line of stderr                                                          |
+| A marker outside a fixed text             | `ModelRefusedError`: `The criteria marker is not in a fixed text.` No command runs.                    |
+| A fixed text and no criteria              | `ModelRefusedError`: `The model service has no criteria.` No command runs.                             |
+| A stop (the signal or `stop()`)           | `Error`: `The task was stopped.` The host kills the process group.                                     |
+
+A judge stage treats a `ModelCommandError` as an invalid sample. Each other error ends the run.
+
+### The criteria
+
+`readCriteriaFile(file)` reads a file and replaces each line break and each run of white space with one space. The workbench reads the file of `WISHEM_JUDGE_CRITERIA` (an absolute path) at its start, and gives the text to the host as `criteria`. It gives the fixed texts of the judge as `fixedTexts`, in the marker form.
+
+- A `system` text that is byte-equal to a fixed text gets the criteria in place of each marker `{{criteria}}`.
+- The marker in the `text`, or in a `system` text that is not a fixed text, fails the ask. The host appends a line with `refused` and `criteria-refused` to the model log.
+- An ask with no marker goes to the command unchanged.
+- `criteriaMark` is the mark of the criteria (`criteriaMarkOf`), or `none` with no criteria.
+- The host removes the criteria from the text of each error of the command. No error, log line, or file of the project holds the criteria.
+
+### The model log
+
+`WISHEM_MODEL_LOG` names the file of the model log. For each refusal of a marker, the host appends one JSON line: `time`, `model`, `status` (`refused`), and `reason` (`criteria-refused`). A line holds no text of an ask or of an answer, and no criteria. With no value, the host writes no log.
+
+### The tests
+
+The tests use the fake command `wishem-fake-claude` of `@thrashplay/wishem-fake-image-service`, behind small test programs. No test runs the real Claude command.

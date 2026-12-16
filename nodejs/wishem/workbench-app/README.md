@@ -366,6 +366,16 @@ With `--product`, the script also gives the tool server a reader of the game (th
 
 The test `src/read-game.guide.test.ts` runs the steps of the section "The live game" of `docs/milestones/play-test.md` with a copy of the sample product.
 
+### The model service
+
+A stage whose sidecar has `model: true` asks the model service of the workbench process. The `start` script starts the model host (`createModelHost` of `@thrashplay/wishem-construct-manager/node`, in `scripts/model-service.ts`) before the workbench script process and gives it to the task process. These environment variables set the host:
+
+- `WISHEM_JUDGE_CRITERIA`: the absolute path of the criteria file. The host replaces each line break and each run of white space with one space, and puts the text in place of the marker `{{criteria}}` of a fixed text of the judge (`judgeFixedTexts()` of `@thrashplay/wishem-image-pipeline/node`). With no value, the host has no criteria, and an ask with a fixed text fails with `The model service has no criteria.` A path that is not absolute, or a file that the start cannot read, stops the start. The start prints no criteria text.
+- `WISHEM_MODEL_COMMAND`: the one program path of the model command. The default is `claude`.
+- `WISHEM_MODEL_LOG`: the file of the model log. The host appends one JSON line for each refusal of a marker. With no value, the host writes no log.
+
+A task that costs money, also a task with `model: true`, starts only from an action of a person.
+
 ### The secret store
 
 The `start` script reads the file of the secret store (`secretStoreFile` of `@thrashplay/wishem-host-nodejs/secret-store`) and prints it in the line `wishem: secret store at <file>`. The option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file, and the file must be an absolute path. A relative `WISHEM_SECRETS_FILE` stops the start. With `VITEST` set, a start with no option and no variable throws, so no test reads the store of the user. The setup file `src/test-setup/secrets-file.ts` sets the variable to a temporary file for each test file.

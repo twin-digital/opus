@@ -22,6 +22,7 @@ import {
   FILE_FIELDS,
   FILE_TYPE,
   GENERATE_TYPE as GENERATE_STAGE_TYPE,
+  JUDGE_TYPE,
   PAIR_CHECK_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
@@ -121,6 +122,7 @@ export const stageTypes: readonly StageType[] = [
   stageType(GENERATE_STAGE_TYPE, { action: 'Generate', references: ['references'] }, true),
   stageType(ASSET_TYPE, { references: ['asset'] }),
   stageType(PAIR_CHECK_TYPE, { action: 'Check', state: ['result'], references: ['set'] }),
+  stageType(JUDGE_TYPE, { each: true, action: 'Judge' }, true),
 ]
 
 const typeOf = (componentType: Id): StageType =>
