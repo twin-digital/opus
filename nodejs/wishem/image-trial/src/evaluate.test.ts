@@ -9,7 +9,7 @@ import { evaluateRun } from './evaluate.js'
 import { writePipelineCopy } from './made-fixture.js'
 import { measureRun } from './measures.js'
 import { startRun, type RunFacts } from './run.js'
-import { submit, type SubmitOptions } from './submit.js'
+import { NotQuiet, submit, type SubmitOptions } from './submit.js'
 
 // A submit or an evaluation takes about 2 s. Each one waits at most 90 s, and a test at most 240 s.
 const WAIT_MS = 90_000
@@ -222,6 +222,19 @@ describe('evaluate of a run with a passing submit', () => {
 })
 
 describe('evaluate of a run that failed', () => {
+  it('gives pass when the last submit failed and the evaluation passes', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await raise(world)
+    const first = await doSubmit(world)
+    expect(first.result).toBe('fail')
+    await writeFile(join(world.privateFolder, 'run.json'), JSON.stringify(world.facts))
+
+    const done = await evaluate(world)
+
+    expect(done.outcome).toBe('pass')
+    expect(await readJson(join(world.privateFolder, 'evaluation.json'))).toMatchObject({ n: 1, outcome: 'pass' })
+  })
+
   it('gives fail for the last submit', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     await raise(world)
@@ -247,6 +260,35 @@ describe('evaluate of a run with no submit', () => {
     expect(await readJson(join(world.privateFolder, 'evaluation.json'))).toMatchObject({ n: 0, outcome: 'no submit' })
     expect(done.report).toContain('ended: time')
     expect(await readdir(world.privateFolder)).not.toContain('submits.jsonl')
+  })
+
+  it('ends with NotQuiet for a submit 0 when the copy is not quiet', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await writeFile(world.driver, '#!/bin/sh\necho "agent: busy"\n', { mode: 0o755 })
+    let now = Date.now()
+    const clock = {
+      now: () => now,
+      sleep: (ms: number) => {
+        now += ms
+        return Promise.resolve()
+      },
+    }
+    const busy: SubmitOptions = { driver: world.driver, quietMs: 1, quietLimitMs: 10, pollMs: 5, clock }
+
+    await expect(within(evaluateRun(world.run, busy), WAIT_MS, 'the evaluation')).rejects.toBeInstanceOf(NotQuiet)
+
+    let err = ''
+    const code = await within(
+      runCli(['evaluate', world.run], { io: { out: () => undefined, err: (text) => (err += text) }, submit: busy }),
+      WAIT_MS,
+      'the command evaluate',
+    )
+    expect(code).toBe(2)
+    expect(err).toMatch(/^evaluate: .*busy.*Wait, then run evaluate again\.\n$/)
+    const files = await readdir(world.privateFolder)
+    expect(files).not.toContain('evaluation.json')
+    expect(files).not.toContain('report.md')
+    expect(files).not.toContain('submits')
   })
 
   it('runs after the safety stop of the model calls', { timeout: TEST_TIMEOUT_MS }, async () => {

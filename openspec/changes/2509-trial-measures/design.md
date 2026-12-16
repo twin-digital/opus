@@ -67,7 +67,8 @@ export interface Measure {
 export const measureRun: (run: string) => Promise<readonly Measure[]>
 export const evaluateRun: (
   run: string,
-) => Promise<{ outcome: 'pass' | 'fail' | 'pass from luck' | 'no submit'; report: string }>
+  options?: SubmitOptions,
+) => Promise<{ outcome: 'pass' | 'fail' | 'pass from luck' | 'no submit'; report: string; summary: string }>
 export const compareRuns: (runs: readonly string[]) => Promise<string>
 export const calibrate: (
   run: string,
