@@ -15,7 +15,10 @@ import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { after, test } from 'node:test'
-import { fresh, run } from './control-fixture.mjs'
+import { fresh, mainRepo, run } from './control-fixture.mjs'
+
+// The dispatch check reads origin/main of this empty repository, not of the checkout.
+process.env.GIT_DIR = join(mainRepo(join(fresh(), 'repo')), '.git')
 
 const holders = []
 after(() => holders.forEach((child) => child.kill('SIGKILL')))
@@ -42,6 +45,8 @@ const state = (gates = {}) => {
   holders.push(spawn(process.execPath, [script], { env: { ...process.env, WISHEM_STATE_DIR: dir }, stdio: 'ignore' }))
   return dir
 }
+// dispatch-check.test.mjs tests the stamp of the script.
+const bare = (text) => text?.replace(/ \[script [^\]]*\]/, '')
 /** Runs the hook with one `Agent` call. Returns `{ decision, reason, context, out }`. */
 const hook = (dir, call, extra = {}, env = {}) => {
   const input = JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra })
@@ -50,10 +55,22 @@ const hook = (dir, call, extra = {}, env = {}) => {
   return {
     ...result,
     decision: output.permissionDecision,
-    reason: output.permissionDecisionReason,
-    context: output.additionalContext,
+    rawReason: output.permissionDecisionReason,
+    reason: bare(output.permissionDecisionReason),
+    context: bare(output.additionalContext),
   }
 }
+/** Puts a library of the state folder that counts no running agent. */
+const emptyLib = (dir) => {
+  mkdirSync(join(dir, 'tools'), { recursive: true })
+  writeFileSync(
+    join(dir, 'tools/agents-lib.mjs'),
+    'export const scanAgents = () => ({ agents: [], error: null })\nexport const slotView = () => ({ work: [], fable: [], other: [] })\n',
+  )
+  return dir
+}
+const NO_LIB =
+  / \(no count of the running agents \(tools\/agents-lib\.mjs: [^)]*\); give --implementers and --total in the line\)$/
 const events = (dir) => {
   const file = join(dir, 'work', readdirSync(join(dir, 'work')).find((name) => name.startsWith('events-')) ?? 'none')
   return readFileSync(file, 'utf8')
@@ -71,10 +88,10 @@ const review = (check, fields = {}) => ({
 })
 
 test('the hook runs the check with the Check line of the brief, and permits the dispatch on DISPATCH yes', () => {
-  const dir = state()
+  const dir = emptyLib(state())
   const result = hook(dir, review('--delegation --total 8'))
   assert.equal(result.decision, 'allow')
-  assert.match(result.context, /^dispatch check: DISPATCH yes$/m)
+  assert.match(result.context, /^dispatch check: DISPATCH yes \(counted: implementers 0, total 0/m)
   assert.equal(
     readFileSync(join(dir, 'lead.md'), 'utf8').split('\n').slice(2).join('\n'),
     SHEET.split('\n').slice(2).join('\n'),
@@ -97,6 +114,7 @@ test('it refuses the dispatch on DISPATCH no, with the reasons', () => {
   assert.equal(result.decision, 'deny')
   assert.equal(result.reason, 'flow-hook: dispatch refused: dispatch check: DISPATCH no: total 9 (cap 9)')
   assert.equal(events(dir)[0].ev, 'dispatch-refused')
+  assert.ok(events(dir)[0].why.endsWith(`, limits ${join(dir, 'control', 'limits.json')}]`), events(dir)[0].why)
 })
 
 test('the check uses the limits and the resource log of the state folder', () => {
@@ -104,7 +122,16 @@ test('the check uses the limits and the resource log of the state folder', () =>
   writeFileSync(join(dir, 'resources.csv'), 'time,anon_mb,mem_max_mb,mem_psi_some60\n2026-12-01T00:00:00Z,950,1000,0\n')
   const result = hook(dir, review('--delegation --total 0'))
   assert.equal(result.decision, 'deny')
-  assert.match(result.reason, /DISPATCH no: log is \d+ min old; anon memory 95 %$/)
+  assert.match(result.reason, /DISPATCH no: log is \d+ min old; anon memory 95 %\n/)
+  assert.match(result.reason, /capacity\.mjs` and read the line AGENT START/)
+})
+
+test('a refusal by the cap names no capacity script', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 9'))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: total 9 \(cap 9\)/)
+  assert.doesNotMatch(result.reason, /capacity\.mjs/)
 })
 
 test('the Check line gives the sheet row: the check adds it, and the dispatched event has it as next', () => {
@@ -135,7 +162,7 @@ test('it refuses a dispatch of the lead agent whose brief has no Check line', ()
     lines[0],
     'flow-hook: dispatch refused: dispatch check: the brief has no line Check. Start the brief with these lines:',
   )
-  assert.deepEqual(lines.slice(1), ['Role: re-review', 'Issue: #1805', 'Check: --delegation --total <n> --row "<row>"'])
+  assert.deepEqual(lines.slice(1), ['Role: re-review', 'Issue: #1805', 'Check: --delegation --row "<row>"'])
 })
 test('the text for no Check line shows the delegation form for a review role, and <n> when the brief has no issue', () => {
   const dir = state()
@@ -146,7 +173,7 @@ test('the text for no Check line shows the delegation form for a review role, an
     prompt: 'Role: diagnosis\nFind it.\n',
   }
   const lines = hook(dir, call).reason.split('\n')
-  assert.deepEqual(lines.slice(1), ['Role: diagnosis', 'Issue: #<n>', 'Check: --delegation --total <n> --row "<row>"'])
+  assert.deepEqual(lines.slice(1), ['Role: diagnosis', 'Issue: #<n>', 'Check: --delegation --row "<row>"'])
 })
 
 test('the Check line can be in a brief file that the prompt names', () => {
@@ -177,7 +204,7 @@ test('it refuses a Check line with an option that the hook gives, and a line tha
   const usage = hook(dir, review('--delegation'))
   assert.equal(usage.decision, 'deny')
   assert.equal(
-    usage.reason,
+    usage.reason.replace(NO_LIB, ''),
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --total is missing.\n' +
       'A valid line for the role re-review: Check: --delegation --total <n> --row "<row>"',
   )
@@ -192,7 +219,7 @@ test('a Check line with faults of both kinds names each fault and shows a valid 
   const result = hook(dir, call)
   assert.equal(result.decision, 'deny')
   assert.equal(
-    result.reason,
+    result.reason.replace(NO_LIB, ''),
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: --issue-number is an option that the hook gives or that the line must not have; --implementers is missing; --total needs a number; --stability-running is missing; --stability-ready is missing.\n' +
       'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
   )
@@ -208,7 +235,7 @@ test('with no issue in the brief and the description, the fault shows the line I
   const result = hook(dir, call)
   assert.equal(result.decision, 'deny')
   assert.equal(
-    result.reason,
+    result.reason.replace(NO_LIB, ''),
     'flow-hook: dispatch refused: dispatch check: the line Check is not valid: the brief has no line Issue: add the line "Issue: #<issue>" as the second line of the brief.\n' +
       'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
   )
@@ -223,7 +250,7 @@ test('the valid line of a delegation role is the delegation form', () => {
   }
   const reason = hook(dir, call).reason
   assert.match(reason, /not valid: --total needs a number\.\n/)
-  assert.match(reason, /\nA valid line for the role diagnosis: Check: --delegation --total <n> --row "<row>"$/)
+  assert.match(reason, /\nA valid line for the role diagnosis: Check: --delegation --total <n> --row "<row>"/)
 })
 
 test('the hook gives the agent, the role, the model, the owner rule, and the issue to the check', () => {
@@ -371,12 +398,12 @@ test('a crash of the check refuses the dispatch and writes one line to hook-erro
     mkdirSync(join(dir, 'resources.csv'))
     return dir
   }
-  const dir = broken()
+  const dir = emptyLib(broken())
   const result = hook(dir, review('--delegation --total 0'))
   assert.equal(result.decision, 'deny')
   assert.match(result.reason, /^flow-hook: dispatch refused: gate hookCheck cannot decide: EISDIR/)
   assert.equal(readFileSync(join(dir, 'control/hook-errors.log'), 'utf8').trim().split('\n').length, 1)
-  assert.equal(hook(broken({ hookCheck: false }), review('--delegation --total 0')).decision, 'allow')
+  assert.equal(hook(emptyLib(broken({ hookCheck: false })), review('--delegation --total 0')).decision, 'allow')
 })
 
 // --- fault rows (#1956) ---
@@ -388,7 +415,7 @@ const oneRow = (dir, kind, result) => {
   const found = /^(\d{4}-\d\d-\d\dT[\d:.]+Z),flow-hook,(\w+),"(.*)"$/.exec(lines[1])
   assert.ok(found, lines[1])
   assert.equal(found[2], kind)
-  const text = result.reason.replace(/^flow-hook: \w+ refused: /, '')
+  const text = result.rawReason.replace(/^flow-hook: \w+ refused: /, '')
   assert.equal(found[3], text.replaceAll(/\s+/g, ' ').trim().slice(0, 160).replaceAll('"', '""'))
 }
 const ROWS = [

@@ -199,6 +199,7 @@ const linkModel = (): Model => ({
 const fault = { armed: false }
 const exploding: LoadedScript = {
   name: 'Explode',
+  code: '',
   componentType: COLOR_TYPE,
   props: {},
   get handlers() {
@@ -1467,6 +1468,7 @@ describe('attachConstructManager', () => {
   it('runs a script of the test in the construct', async () => {
     const counter: LoadedScript = {
       name: 'Counter',
+      code: '',
       componentType: COUNTER_TYPE,
       props: { count: COUNT_FIELD },
       handlers: { 'time/advance': ({ count }) => ({ count: Number(count) + 7 }) },
@@ -1481,6 +1483,7 @@ describe('attachConstructManager', () => {
   it('logs one line for a fault of a script, after the text of the construct', async () => {
     const broken: LoadedScript = {
       name: 'Counter',
+      code: '',
       componentType: COUNTER_TYPE,
       props: { count: COUNT_FIELD },
       handlers: {

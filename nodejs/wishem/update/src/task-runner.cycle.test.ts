@@ -60,6 +60,7 @@ describe('the lines of the task runner for a cycle', () => {
     const scripts: LoadedScript[] = [
       {
         name: 'Stage',
+        code: '',
         componentType: STAGE,
         props: { image: IMAGE, round: ROUND, next: NEXT },
         handlers: {
@@ -154,6 +155,7 @@ const rig = (tamper?: (payload: Record<string, unknown>) => Record<string, unkno
   const scripts: LoadedScript[] = [
     {
       name: 'Stage',
+      code: '',
       componentType: STAGE,
       props: { image: IMAGE, round: ROUND, next: NEXT, next2: NEXT2 },
       handlers: {

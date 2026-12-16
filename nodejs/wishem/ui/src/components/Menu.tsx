@@ -1,6 +1,7 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { itemDisabledClass, itemHighlightClass, popupClass } from './popup.js'
+import { createPortal } from 'react-dom'
+import { menuItemClass, menuPopupClass, moveOverEnabled as moveByArrow } from './popup.js'
 import { useThemeScopeElement } from './ThemeScope.js'
 
 export interface MenuItem {
@@ -56,42 +57,7 @@ const isMenuKey = (event: KeyboardEvent) =>
   event.key === 'ContextMenu' ||
   (event.key === 'F10' && event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey)
 
-const itemClass = [
-  'flex cursor-default items-baseline rounded-sm px-2 py-[5px] break-words outline-0 select-none',
-  itemHighlightClass,
-  'not-data-disabled:st-hover:bg-[color-mix(in_srgb,var(--fg)_9%,transparent)]',
-  itemDisabledClass,
-].join(' ')
-
 const TYPE_AHEAD_RESET_MS = 500
-
-/**
- * Moves the focus over the items that are not disabled, as Base UI keeps a disabled item in the arrow order.
- */
-const moveByArrow = (event: KeyboardEvent<HTMLElement>) => {
-  const step = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }[event.key]
-  if (step === undefined) {
-    return
-  }
-  const enabled = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])'),
-  )
-  if (enabled.length === 0) {
-    return
-  }
-  const current = enabled.indexOf(document.activeElement as HTMLElement)
-  const next =
-    event.key === 'Home' ? 0
-    : event.key === 'End' ? enabled.length - 1
-    : current === -1 ?
-      step === 1 ?
-        0
-      : enabled.length - 1
-    : (current + step + enabled.length) % enabled.length
-  event.preventDefault()
-  event.stopPropagation()
-  enabled[next]?.focus()
-}
 
 /**
  * Keeps each key of the open menu from the React ancestors of the menu, except Tab.
@@ -124,11 +90,10 @@ const findTypeAhead = (labels: readonly string[], current: number, typed: string
   return -1
 }
 
-const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
-
 /**
  * A menu of actions for one target, such as a row of a list. A right click, Shift+F10, or the menu key on
- * the target opens it. The caller spreads the `MenuTarget` on its own element, so the menu adds no element.
+ * the target opens it. The caller spreads the `MenuTarget` on its own element, so the menu adds no element
+ * beside the target: the parent of the target can be a list that permits only its items.
  * A caller with its own `onKeyDown` calls `target.onKeyDown(event)` first, and acts only when
  * `event.defaultPrevented` is false. The menu is drawn in the nearest theme scope.
  * A key in the open menu does not reach an ancestor of the menu, except Tab.
@@ -264,49 +229,54 @@ export const Menu = ({ label, items, onSelect, disabled, open: forcedOpen, child
           }
         }}
       >
-        <BaseMenu.Portal container={scope ?? undefined}>
-          <BaseMenu.Positioner
-            anchor={positionerAnchor}
-            side='bottom'
-            align='start'
-            sideOffset={atPoint ? 0 : 4}
-            className='z-10 outline-0'
-          >
-            <BaseMenu.Popup
-              ref={focusFirstItem}
-              aria-label={label}
-              onKeyDownCapture={moveOverEnabled}
-              onKeyDown={keepKeys}
-              className={menuPopupClass}
-              finalFocus={() => {
-                const reason = closeReasonRef.current
-                if (reason === 'escape-key' || reason === 'item-press') {
-                  const back = returnRef.current
-                  return back instanceof HTMLElement && back.isConnected ? back : true
-                }
-                return false
-              }}
-            >
-              {items.map((item) => (
-                <BaseMenu.Item
-                  key={item.id}
-                  label={item.label}
-                  disabled={item.disabled}
-                  aria-keyshortcuts={item.shortcut}
-                  className={itemClass}
-                  onClick={() => {
-                    pendingRef.current = item.id
+        {/* Base UI puts its own elements at the place of the portal: keep them out of the parent of the target. */}
+        {targetElement &&
+          createPortal(
+            <BaseMenu.Portal container={scope ?? undefined}>
+              <BaseMenu.Positioner
+                anchor={positionerAnchor}
+                side='bottom'
+                align='start'
+                sideOffset={atPoint ? 0 : 4}
+                className='z-10 outline-0'
+              >
+                <BaseMenu.Popup
+                  ref={focusFirstItem}
+                  aria-label={label}
+                  onKeyDownCapture={moveOverEnabled}
+                  onKeyDown={keepKeys}
+                  className={menuPopupClass}
+                  finalFocus={() => {
+                    const reason = closeReasonRef.current
+                    if (reason === 'escape-key' || reason === 'item-press') {
+                      const back = returnRef.current
+                      return back instanceof HTMLElement && back.isConnected ? back : true
+                    }
+                    return false
                   }}
                 >
-                  <span className='min-w-0 flex-1'>{item.label}</span>
-                  {item.shortcut === undefined ? null : (
-                    <span className='ml-6 shrink-0 text-fg-muted'>{item.shortcut}</span>
-                  )}
-                </BaseMenu.Item>
-              ))}
-            </BaseMenu.Popup>
-          </BaseMenu.Positioner>
-        </BaseMenu.Portal>
+                  {items.map((item) => (
+                    <BaseMenu.Item
+                      key={item.id}
+                      label={item.label}
+                      disabled={item.disabled}
+                      aria-keyshortcuts={item.shortcut}
+                      className={menuItemClass}
+                      onClick={() => {
+                        pendingRef.current = item.id
+                      }}
+                    >
+                      <span className='min-w-0 flex-1'>{item.label}</span>
+                      {item.shortcut === undefined ? null : (
+                        <span className='ml-6 shrink-0 text-fg-muted'>{item.shortcut}</span>
+                      )}
+                    </BaseMenu.Item>
+                  ))}
+                </BaseMenu.Popup>
+              </BaseMenu.Positioner>
+            </BaseMenu.Portal>,
+            scope ?? targetElement.ownerDocument.body,
+          )}
       </BaseMenu.Root>
     </>
   )

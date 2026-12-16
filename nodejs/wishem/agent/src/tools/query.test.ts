@@ -481,6 +481,7 @@ describe('the assets', () => {
    */
   const named: ByteWriter = {
     put: () => Promise.reject(new Error('no put')),
+    read: () => Promise.resolve(undefined),
     fileOf: (asset, component, field) =>
       asset === RING && component === imageComponent('20', HASH).id && field === BYTES_FIELD ?
         'assets/hero.png'
@@ -628,6 +629,55 @@ describe('the assets', () => {
       const result = await value(context, { target: 'product' })
       expect(Object.keys(result.assets[0])).toEqual(['id', 'name', 'enabled', 'uses', 'components'])
     })
+
+    describe('of an entity', () => {
+      const coinDefinitions: Model['definitions'] = [...nameDefinitions]
+      const coinEntity = (components: Model['entities'][number]['components']) => ({
+        id: 'e_0a1b2c3d-1111-4222-8333-444455556690',
+        enabled: true,
+        components,
+      })
+
+      it('gives the name of an entity with a name', async () => {
+        const context = contextOf(
+          model({
+            definitions: coinDefinitions,
+            entities: [coinEntity([noteComponent('21'), nameComponent('31', 'Gold coin')])],
+          }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(result.entities[0]).toMatchObject({ name: 'Gold coin' })
+      })
+
+      it('gives no key name to an entity with no name', async () => {
+        const context = contextOf(
+          model({ definitions: coinDefinitions, entities: [coinEntity([noteComponent('21')])] }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(result.entities[0]).not.toHaveProperty('name')
+      })
+
+      it('gives the name when componentType hides the Name component', async () => {
+        const context = contextOf(
+          model({
+            definitions: coinDefinitions,
+            entities: [coinEntity([noteComponent('21'), nameComponent('31', 'Gold coin')])],
+          }),
+        )
+        const result = await value(context, { target: 'product', componentType: NOTE })
+        expect(result.entities).toHaveLength(1)
+        expect(result.entities[0]).toMatchObject({ name: 'Gold coin' })
+        expect(result.entities[0].components.map((component) => component.type)).toEqual([NOTE])
+      })
+
+      it('puts the keys of an entity in the order id, name, enabled, components', async () => {
+        const context = contextOf(
+          model({ definitions: coinDefinitions, entities: [coinEntity([nameComponent('31', 'Gold coin')])] }),
+        )
+        const result = await value(context, { target: 'product' })
+        expect(Object.keys(result.entities[0])).toEqual(['id', 'name', 'enabled', 'components'])
+      })
+    })
   })
 })
 
@@ -695,6 +745,41 @@ describe('the warnings of the component references', () => {
     expect(result.warnings[0]).toContain(SPRITE_COMPONENT)
     expect(result.warnings[0]).toContain('"image" of the type "bytes" that accepts "image/*"')
     expect(result.componentTypes[0].fields[0]).toMatchObject({ type: 'component', requires: REQUIRES })
+  })
+
+  it('gives the field of a list of components, its value, and a line for each item that is not valid', async () => {
+    const MISSING_COMPONENT = 'c_00000000-0000-4000-8000-000000000000'
+    const base = workbenchModel()
+    const model: Model = {
+      ...base,
+      definitions: [
+        {
+          id: GENERATOR,
+          label: 'Generator',
+          fields: [{ id: TARGET_FIELD, label: 'stages', type: 'component-list', requires: REQUIRES }],
+        },
+      ],
+      entities: [
+        {
+          id: 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b',
+          enabled: true,
+          components: [
+            {
+              id: 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a',
+              type: GENERATOR,
+              enabled: true,
+              fields: { [TARGET_FIELD]: [SPRITE_COMPONENT, MISSING_COMPONENT] },
+            },
+          ],
+        },
+      ],
+    }
+    const result = await value(contextOf(spriteModel('image'), false, model), { target: 'workbench' })
+    expect(result.componentTypes[0].fields[0]).toMatchObject({ type: 'component-list', requires: REQUIRES })
+    expect(result.entities[0]?.components[0]?.fields[0]).toMatchObject({ value: [SPRITE_COMPONENT, MISSING_COMPONENT] })
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toContain(MISSING_COMPONENT)
+    expect(result.warnings[0]).toContain('at the index 1')
   })
 
   it('gives no line for a valid reference into the product', async () => {

@@ -2,7 +2,7 @@
 
 This guide is the test plan of the milestone `[WSH] Image generation` (milestone 29, marker issue #954). It lists each new feature. It shows each feature in steps that one person does alone, with the real agent and the real image service PixelLab.
 
-A generator is a workbench component that asks an outside image service for images. The agent builds each generator from a wish. The milestone has these features:
+A generator is a workbench component that asks an outside image service for images. The agent builds each generator from a wish. The stage type `Generate` of the image pipeline takes the place of the guide topic `generators`. The milestone has these features:
 
 1. The wish "build me a panel that generates sprites with PixelLab" makes a generator, a select step, and a panel.
 2. The secret `pixellab` is in the secret store of the user.

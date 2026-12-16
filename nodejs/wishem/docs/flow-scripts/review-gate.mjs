@@ -1,8 +1,12 @@
 // Usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]
+//        node review-gate.mjs <change> --fast [--guide <result file>]
+// <change> is the folder name of the OpenSpec change, or <issue>-fix for a fix with no OpenSpec change.
 // The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
 // It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
 // tasks: each box of tasks.md is checked.
-// changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on one.
+// changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on
+//   one. A package with only changed `.md` files needs one new changeset (an empty one counts), as in `changeset status`.
+//   Each name in a new changeset is a package of the workspace.
 // receipt: `check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui` gives a valid receipt for the whole change.
 // guide: the result file (default .superpowers/guide-run.txt) has `Commit: <sha>` and one line `Step <n>: <result>` for each
 //   numbered step of "The test guide" of design.md. The result is `pass`, `changed`, or `fail`, then fields split by `|`.
@@ -13,8 +17,10 @@
 // It writes the result as the gate record `reports/<number of the change>/gate.json` of the state folder: the change, the
 // head commit, `pass` or `fail`, the number of failed checks, the time, and the worktree. The file holds the newest record.
 // The dispatch hook reads it for the gate G1.
+// --fast: the checks that need no receipt (tasks, changesets, guide, git status), to run before the test parts. The last
+// line is `FAST pass` (exit 0) or `FAST fail: <n> checks` (exit 1). It writes no gate record.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isMain } from './main-guard.mjs'
 import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
@@ -22,7 +28,7 @@ import { gateRecordFile } from './gates.mjs'
 
 const NEED = 'build,typecheck,lint,test,ui'
 const DEFAULT_GUIDE = '.superpowers/guide-run.txt'
-const USAGE = 'usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]'
+const USAGE = 'usage: node review-gate.mjs <change> (--receipt <receipt file> | --fast) [--guide <result file>]'
 const TEXT_ONLY = [/^openspec\//, /^\.changeset\//]
 const lines = (text) => text.split('\n').filter((line) => line !== '')
 
@@ -45,6 +51,12 @@ const defaults = () => ({
   now: () => new Date().toISOString(),
   worktree: () => process.cwd(),
   record: writeRecord,
+  changes: () =>
+    existsSync('openspec/changes') ?
+      readdirSync('openspec/changes', { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+    : [],
   read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
   size: fileSize,
   head: () => git('rev-parse', 'HEAD').trim(),
@@ -88,16 +100,26 @@ const checkChangesets = (io) => {
     packages,
     io.changed().filter((file) => !file.endsWith('.md')),
   )
-  const named = new Set(
-    io
-      .added()
-      .filter((file) => file.endsWith('.md') && !file.endsWith('README.md'))
-      .flatMap((file) => namesOf(io.read(file) ?? '')),
-  )
+  const docs = changedPackages(packages, io.changed()).filter((name) => !touched.includes(name))
+  const known = new Set([...packages.values()].map((pkg) => pkg.name))
+  const named = new Set()
+  const unknown = []
+  const sets = io.added().filter((entry) => entry.endsWith('.md') && !entry.endsWith('README.md'))
+  for (const file of sets) {
+    const names = namesOf(io.read(file) ?? '')
+    for (const name of names) named.add(name)
+    const bad = names.filter((name) => !known.has(name))
+    if (bad.length > 0) unknown.push(`${file} names ${bad.join(', ')}, not in the workspace`)
+  }
   const missing = withDependents(packages, touched)
     .filter((name) => !named.has(name))
     .map((name) => `${name} (${touched.includes(name) ? 'touched' : 'dependent'})`)
-  return missing.length === 0 ? undefined : `no changeset names ${missing.join(', ')}`
+  const problems = [
+    ...unknown,
+    ...(missing.length === 0 ? [] : [`no changeset names ${missing.join(', ')}`]),
+    ...(docs.length > 0 && sets.length === 0 ? [`no changeset for ${docs.join(', ')} (.md only)`] : []),
+  ]
+  return problems.length === 0 ? undefined : problems.join('; ')
 }
 
 const checkReceipt = (io, receipt) => {
@@ -164,11 +186,14 @@ const checkGuide = (io, change, path) => {
 
 /** Returns `{ output, code }`. The overrides replace the file reads, git, the packages, the verify call, and the gate record. */
 export const gate = (argv, overrides = {}) => {
-  const [change, ...rest] = argv
+  const [change, ...args] = argv
+  const fast = args.includes('--fast')
+  const rest = fast ? args.toSpliced(args.indexOf('--fast'), 1) : args
   const option = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
   const receipt = option('--receipt')
-  const known = rest.every((arg, index) => ['--receipt', '--guide'].includes(index % 2 === 0 ? arg : rest[index - 1]))
-  if (!change || change.startsWith('--') || !receipt || !known || rest.length % 2 !== 0)
+  const names = fast ? ['--guide'] : ['--receipt', '--guide']
+  const known = rest.every((arg, index) => names.includes(index % 2 === 0 ? arg : rest[index - 1]))
+  if (!change || change.startsWith('--') || (!fast && !receipt) || !known || rest.length % 2 !== 0)
     return { output: USAGE, code: 2 }
   const io = { ...defaults(), ...overrides }
   const out = []
@@ -180,12 +205,28 @@ export const gate = (argv, overrides = {}) => {
     } else if (skip !== undefined) out.push(`SKIP ${name}: ${skip}`)
     else out.push(note === undefined ? `PASS ${name}` : `PASS ${name}: ${note}`)
   }
-  report('tasks', { problem: checkTasks(io, change) })
+  const folders = io.changes()
+  const issue = /^(\d+)-fix$/.exec(change)?.[1]
+  const sibling = issue === undefined ? undefined : folders.find((name) => name.startsWith(`${issue}-`))
+  if (folders.includes(change)) report('tasks', { problem: checkTasks(io, change) })
+  else if (issue !== undefined && sibling === undefined) report('tasks', { skip: 'no OpenSpec change' })
+  else
+    report('tasks', {
+      problem:
+        sibling === undefined ?
+          `no folder openspec/changes/${change}`
+        : `no folder openspec/changes/${change}; the change is ${sibling}`,
+    })
   report('changesets', { problem: checkChangesets(io) })
-  report('receipt', checkReceipt(io, receipt))
+  if (!fast) report('receipt', checkReceipt(io, receipt))
   report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))
   const dirty = lines(io.status())
   report('git status', { problem: dirty.length === 0 ? undefined : `${dirty.length} files not committed` })
+  const verdict = (word) => {
+    out.push(failed === 0 ? `${word} pass` : `${word} fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
+    return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
+  }
+  if (fast) return verdict('FAST')
   try {
     io.record({
       change,
@@ -199,8 +240,7 @@ export const gate = (argv, overrides = {}) => {
     const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
     out.push(`NOTE gate record not written: ${why}`)
   }
-  out.push(failed === 0 ? 'GATE pass' : `GATE fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
-  return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
+  return verdict('GATE')
 }
 
 if (isMain(import.meta.url)) {

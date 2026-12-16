@@ -34,7 +34,7 @@ const KEY = 'fake-key-5f2c'
 const FIXTURES = join(import.meta.dirname, '..', 'tests', 'fixtures', 'task-tools')
 const PACKAGE_ROOT = join(import.meta.dirname, '..')
 const SAMPLE_MODEL = join(PACKAGE_ROOT, '..', 'sample-product', 'model')
-const TASK_ONLY = 'Import only types and the value "task" of "@thrashplay/wishem-scripts".'
+const TASK_ONLY = 'Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".'
 const WORKBENCH_RELOAD = /the scripts are loaded again \(version \d+\)/
 
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {

@@ -16,7 +16,7 @@ import { connect } from 'node:net'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { slotLockNames } from './limits.mjs'
+import { heavyTimeoutMs, slotLockNames } from './limits.mjs'
 
 const heavy = join(import.meta.dirname, 'heavy.mjs')
 const base = mkdtempSync(join(tmpdir(), 'heavy-test-'))
@@ -977,4 +977,184 @@ test('a ticket of a process that ended does not block the queue', async () => {
   writeFileSync(join(lockDir, 'wishem-queue-heavy-000000000000001-00999999'), '')
   const result = await runHeavy(['echo', 'ran'], { WISHEM_LOCK_DIR: lockDir, WISHEM_HEAVY_WAIT_MS: '30000' })
   assert.equal(result.code, 0, result.output)
+})
+
+/** Writes resources.csv in the state folder with one row of the given age and cpu_pct. */
+const writeCpu = (state, cpu, ageMs = 0) => {
+  mkdirSync(state, { recursive: true })
+  writeFileSync(
+    join(state, 'resources.csv'),
+    `time,mem_mb,cpu_pct,node_procs\n${new Date(Date.now() - ageMs).toISOString()},100,${cpu},3\n`,
+  )
+}
+
+/** Runs the command with the fake programs and a CPU row. Gives the exit code and the output. */
+const atCpu = async (words, cpu, ageMs = 0) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeCpu(state, cpu, ageMs)
+  return runHeavy(words, {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '1000',
+    WISHEM_HEAVY_TIMEOUT_MS: '20000',
+    VITEST_MAX_WORKERS: undefined,
+  })
+}
+
+test('a full test suite waits at 90 percent CPU, exits 75, and does not run', async () => {
+  const result = await atCpu(['pnpm', 'test'], 90)
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /CPU of the container is above 85 %/)
+  assert.doesNotMatch(result.output, /limit=/)
+  assert.equal((await atCpu(['pnpm', 'exec', 'vitest', 'run'], 90)).code, 75)
+})
+
+test('a full test suite runs at 85 percent CPU, with an old row, or with no row', async () => {
+  assert.equal((await atCpu(['pnpm', 'test'], 85)).code, 0)
+  assert.equal((await atCpu(['pnpm', 'test'], 99, 600_000)).code, 0)
+  const state = mkdtempSync(join(base, 'state-'))
+  const result = await runHeavy(['pnpm', 'test'], { PATH, WISHEM_STATE_DIR: state })
+  assert.equal(result.code, 0, result.output)
+})
+
+test('a run of one file or of named files starts at 90 percent CPU', async () => {
+  const light = await atCpu(['pnpm', 'exec', 'vitest', 'run', testFile], 90)
+  assert.equal(light.code, 0, light.output)
+  assert.match(light.output, /limit=/)
+  const named = await atCpu(['pnpm', 'exec', 'vitest', 'run', testFile, join(fakeBin, '.test.ts')], 90)
+  assert.equal(named.code, 0, named.output)
+  assert.match(named.output, /limit=/)
+})
+
+test('a command that is no test suite starts at 90 percent CPU', async () => {
+  assert.equal((await atCpu(['pnpm', 'lint'], 90)).code, 0)
+})
+
+test('a waiting full test suite starts when the CPU falls', async () => {
+  const state = mkdtempSync(join(base, 'state-'))
+  const mark = join(state, 'cpu-wait.mark')
+  writeCpu(state, 90)
+  const run = runHeavy(['pnpm', 'test'], {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '10000',
+    WISHEM_HEAVY_TIMEOUT_MS: '20000',
+    WISHEM_HEAVY_CPU_WAIT_MARK: mark,
+  })
+  try {
+    // The hold point: heavy.mjs has read the 90 % row and waits.
+    const end = Date.now() + 5000
+    while (!existsSync(mark) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.ok(existsSync(mark), 'heavy.mjs did not wait at 90 percent CPU')
+  } finally {
+    writeCpu(state, 40)
+  }
+  const result = await run
+  assert.equal(result.code, 0, result.output)
+})
+
+test('a run of a file with a line number or a narrow UI run starts at 90 percent CPU', async () => {
+  for (const words of [
+    ['pnpm', 'exec', 'vitest', 'run', `${testFile}:12`],
+    ['pnpm', 'exec', 'vitest', 'run', 'b.test.ts:3', 'c.test.ts:4'],
+    ['pnpm', 'test:ui', '--', '--grep', 'name'],
+    ['pnpm', 'run', 'test:ui', '--', '--project=style-guide'],
+    ['pnpm', 'exec', 'playwright', 'test', '--grep', 'name'],
+  ]) {
+    const result = await atCpu(words, 90)
+    assert.equal(result.code, 0, `${words.join(' ')}: ${result.output}`)
+  }
+})
+
+test('the CPU stop logs its own slot, and the error line has the CPU value', async () => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeCpu(state, 90)
+  const result = await runHeavy(['pnpm', 'test'], {
+    PATH,
+    WISHEM_STATE_DIR: state,
+    WISHEM_HEAVY_WAIT_MS: '1000',
+  })
+  assert.equal(result.code, 75, result.output)
+  assert.match(result.output, /\(cpu_pct 90\)/)
+  assert.match(readFileSync(join(state, 'heavy-log.csv'), 'utf8'), /,cpu-busy,\d+,0,75,/)
+})
+
+// A unit-test part: WISHEM_HEAVY_UNIT=1. Each run of one test shares a lock folder.
+const holdFile = join(base, 'hold.mjs')
+writeFileSync(
+  holdFile,
+  `${trackPid}import { existsSync, writeFileSync } from 'node:fs'
+const [, , ready, release] = process.argv
+writeFileSync(ready, String(process.pid))
+const end = Date.now() + 30_000
+setInterval(() => { if (existsSync(release) || Date.now() > end) process.exit(0) }, 20)
+`,
+)
+const unitEnv = (locks, extra = {}) => ({
+  WISHEM_LOCK_DIR: locks,
+  WISHEM_HEAVY_UNIT: '1',
+  WISHEM_HEAVY_TIMEOUT_MS: '30000',
+  WISHEM_HEAVY_WAIT_MS: '1000',
+  ...extra,
+})
+/** Starts a unit run that holds until `release` exists. Resolves when its command runs. */
+const startHolder = async () => {
+  const locks = mkdtempSync(join(base, 'locks-'))
+  const ready = join(locks, 'ready')
+  const release = join(locks, 'release')
+  let wrapper
+  const done = runHeavy([process.execPath, holdFile, ready, release], unitEnv(locks), (child) => (wrapper = child))
+  assert.ok(await waitFor(() => existsSync(ready) && readFileSync(ready, 'utf8') !== ''), 'the holder did not start')
+  const pid = Number(readFileSync(ready, 'utf8'))
+  return { locks, release, done, wrapper, pid }
+}
+const quick = [process.execPath, '-e', 'process.stdout.write("ran " + process.env.WISHEM_HEAVY_UNIT)']
+
+test('a second unit-test part waits for the first, and runs after it', async () => {
+  const holder = await startHolder()
+  const blocked = await runHeavy(quick, unitEnv(holder.locks))
+  assert.equal(blocked.code, 75, blocked.output)
+  assert.doesNotMatch(blocked.output, /ran /)
+  assert.match(blocked.output, /wishem-unit\.lock is held/)
+  writeFileSync(holder.release, '')
+  assert.equal((await holder.done).code, 0)
+  const after = await runHeavy(quick, unitEnv(holder.locks))
+  assert.equal(after.code, 0, after.output)
+  // The command and its own heavy.mjs calls are not unit-test parts.
+  assert.match(after.output, /ran undefined/)
+})
+
+test('a waiting unit-test part does not stop a run of another kind', async () => {
+  const holder = await startHolder()
+  const waiter = runHeavy(quick, unitEnv(holder.locks, { WISHEM_HEAVY_WAIT_MS: '15000' }))
+  assert.ok(await waitFor(() => readdirSync(holder.locks).some((name) => name.startsWith('wishem-queue-heavy-'))))
+  const other = await runHeavy(quick, { WISHEM_LOCK_DIR: holder.locks, WISHEM_HEAVY_WAIT_MS: '3000' })
+  assert.equal(other.code, 0, other.output)
+  writeFileSync(holder.release, '')
+  assert.equal((await holder.done).code, 0)
+  const waited = await waiter
+  assert.equal(waited.code, 0, waited.output)
+})
+
+test('the unit-test lock stays with a command whose heavy.mjs was killed, and ends with the command', async () => {
+  const holder = await startHolder()
+  const group = Number(
+    readFileSync(`/proc/${holder.pid}/stat`, 'utf8')
+      .replace(/^.*\) /, '')
+      .split(' ')[2],
+  )
+  holder.wrapper.kill('SIGKILL')
+  await holder.done
+  const held = await runHeavy(quick, unitEnv(holder.locks))
+  assert.equal(held.code, 75, held.output)
+  process.kill(-group, 'SIGKILL')
+  assert.ok(await waitFor(() => !alive(holder.pid)))
+  const after = await runHeavy(quick, unitEnv(holder.locks))
+  assert.equal(after.code, 0, after.output)
+})
+
+test('a unit-test part has 9 minutes, each other command 140 seconds', () => {
+  assert.equal(heavyTimeoutMs({}), 140_000)
+  assert.equal(heavyTimeoutMs({ WISHEM_HEAVY_UNIT: '1' }), 540_000)
+  assert.equal(heavyTimeoutMs({ WISHEM_HEAVY_UNIT: '1', WISHEM_HEAVY_TIMEOUT_MS: '2000' }), 2000)
 })

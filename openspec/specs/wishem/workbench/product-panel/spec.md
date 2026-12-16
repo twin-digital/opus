@@ -911,8 +911,8 @@ When the button of the long list of the assets section goes away while it has th
 
 #### Scenario: A rewind while the button has the focus
 
-- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import images` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
-- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import images`
+- **WHEN** the button `Show the last 8 assets` has the focus, the menu button `Add image` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
+- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the menu button `Add image`
 
 ### Requirement: The inspector shows a waiting script on its component
 
@@ -1524,3 +1524,259 @@ With the model `Workbench (tools)`, the product panel SHALL show at its top a ca
 
 - **WHEN** the product runs, and the designer selects `Workbench (tools)`
 - **THEN** the panel shows the callout of the workbench model and no run mark
+
+### Requirement: The closed asset select shows the short ID of the value
+
+When the closed select of an `asset` field shows the text of an asset option, it SHALL show the label and the short ID as two parts. The label SHALL be cut with an ellipsis when it does not fit, and the short ID SHALL stay fully visible inside the select when the select is 128 pixels wide or more. Nothing SHALL draw over the native arrow or outside the select. The open list, the value, the accessible name, and the accessible value of the select SHALL NOT change.
+
+#### Scenario: A long label in a narrow panel
+
+- **WHEN** the field holds the ID of an asset with the label `portrait-of-the-old-king-of-the-northern-ring`, and the select is 240 pixels wide
+- **THEN** the closed select shows the start of the label, an ellipsis, and the full short ID of the asset inside the select
+
+#### Scenario: A very narrow select
+
+- **WHEN** the field holds the ID of an asset, and the select is 100 pixels wide
+- **THEN** the short ID can be clipped at the edge of the text area, and nothing draws over the native arrow or outside the select
+
+#### Scenario: A short label
+
+- **WHEN** the field holds the ID of an asset with the label `ring`
+- **THEN** the closed select shows `ring` and the short ID, with no ellipsis
+
+#### Scenario: The open list keeps the full text
+
+- **WHEN** the designer opens the select of that field
+- **THEN** each option shows its full text `<label> · <short ID>`, and the accessible value of the select is the full text of the selected option
+
+#### Scenario: A value that a wish sets
+
+- **WHEN** an agent tool or a hand edit of `state.json` sets the field to the ID of a different asset
+- **THEN** the closed select shows the label and the short ID of that asset, with no reload
+
+#### Scenario: A value with no asset text
+
+- **WHEN** the field holds a string that no asset has as its ID, and the row has no text for it
+- **THEN** the closed select shows the short ID of the string as the text of the native select, in one part
+
+### Requirement: The section Component types
+
+The left column of the product panel SHALL have a section with the name `Component types`, below the entity list and above the assets section, with the button `New component type`. With no input port, the button SHALL be disabled.
+
+#### Scenario: The section
+
+- **WHEN** the product panel shows
+- **THEN** the section `Component types` with `New component type` is between the entity list and the section `Assets`
+
+### Requirement: New component type makes a type and opens its panel
+
+`New component type` SHALL open a form with the field `Label` and the buttons `Create` and `Cancel`. `Create` SHALL send one `add-component-type` input to the store of the select `Model`, with a new ID `ct_<UUID>`, the trimmed label, and no field. On success, the component type panel of the new type SHALL open, and the model folder SHALL get `definitions/<ID>.json`. The checks of a label are the checks of the component type panel. Enter SHALL press `Create`.
+
+#### Scenario: Make Player
+
+- **WHEN** a new project shows, and the designer presses `New component type`, types `Player`, and presses `Create`
+- **THEN** the component type panel of `Player` shows with `No fields` and `No entity`, and the model folder of the product has a definition file with the label `Player`
+
+#### Scenario: The workbench model
+
+- **WHEN** the select `Model` is `Workbench`, and the designer makes the type `Note`
+- **THEN** the store `store` gets the input, and the panel of `Note` of the workbench shows
+
+#### Scenario: A label that exists
+
+- **WHEN** the model has the type `Color`, and the designer types `Color` and presses `Create`
+- **THEN** the form shows `A component type has the label Color.`, and the store gets no input
+
+#### Scenario: While the product runs
+
+- **WHEN** the product runs, and the designer makes the type `Player` and adds the field `x`
+- **THEN** the product runs on, and the running product has the type `Player` with the field `x`
+
+### Requirement: The form of a new type closes
+
+Escape and `Cancel` SHALL close the form with no input, and the focus SHALL go to `New component type`. A refusal of the store SHALL show its text in the form, which SHALL stay open. After `Back to the product panel` of a panel that `New component type` opened, the focus SHALL go to `New component type`.
+
+#### Scenario: Back from a new type
+
+- **WHEN** the panel of a type that `New component type` made is open, and the designer presses `Back to the product panel`
+- **THEN** the product panel shows, and the focus is on `New component type`
+
+### Requirement: The inspector of an asset shows a pixel view
+
+The inspector of an asset SHALL show a pixel view directly below the header of the asset and above the check box `Asset enabled`, with no button to open it. The pixel view SHALL have the label `Pixel view` and the size text `<width> × <height> px`. It SHALL draw the image of the thumbnail of the asset: the same hash and the same rule as "A thumbnail shows the image of an asset". The width and the height SHALL come from the entry of that hash in the byte index, as for `Size` of the header.
+
+#### Scenario: A 2 by 2 image
+
+- **WHEN** the selected asset has the image of `hero.png`, 2 by 2 pixels
+- **THEN** the inspector shows, below the header, the label `Pixel view`, the text `2 × 2 px`, and a grid of 2 columns and 2 rows with the column numbers `0` and `1` and the row numbers `0` and `1`
+
+#### Scenario: One screenshot
+
+- **WHEN** the designer selects an asset of 48 by 48 pixels
+- **THEN** the pixel view shows the full grid with its numbers with no click, so one screenshot of the inspector shows it
+
+#### Scenario: The inspector of an entity
+
+- **WHEN** an entity is selected
+- **THEN** the inspector shows no pixel view
+
+### Requirement: The zoom of the pixel view
+
+The pixel view SHALL draw each image pixel as a square of `z` by `z` screen pixels with no smoothing, with `z` an integer. `z` SHALL be the largest integer for which `z × width` fits in the room for the grid and `z × height` is 512 or less, and at most 32. `z` SHALL be at least 4. When `4 × width` does not fit in the room, the grid area SHALL scroll horizontally, and the page SHALL NOT.
+
+#### Scenario: A small image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 2 by 2 pixels
+- **THEN** `z` is 32, and the grid is 64 by 64 pixels
+
+#### Scenario: A 48 by 48 image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 48 by 48 pixels
+- **THEN** `z` is 8, and the grid is 384 by 384 pixels
+
+#### Scenario: A tall image
+
+- **WHEN** the grid area is 400 pixels wide, and the image is 4 by 64 pixels
+- **THEN** `z` is 8, because 8 × 64 is 512
+
+#### Scenario: A width of 390 pixels
+
+- **WHEN** the page is 390 pixels wide, and the selected asset has an image of 48 by 48 pixels
+- **THEN** `z` is 4 or more, the full grid is in the inspector, and the page needs no horizontal scroll
+
+#### Scenario: A narrow grid area
+
+- **WHEN** the grid area is 200 pixels wide, and the image is 64 by 8 pixels
+- **THEN** `z` is 4, the grid is 256 pixels wide, the grid area scrolls horizontally, and the page needs no horizontal scroll
+
+### Requirement: The room for the grid of the pixel view
+
+The room for the grid SHALL be the width of the grid area less 14 pixels, for the border of the grid and the outer numbers.
+
+#### Scenario: The room in a grid area
+
+- **WHEN** the grid area is 400 pixels wide
+- **THEN** the room for the grid is 386 pixels
+
+### Requirement: The numbers and the lines of the pixel view
+
+The pixel view SHALL draw a line between adjacent columns and between adjacent rows. It SHALL number columns above the grid and rows at its start edge, from 0, each number centered on its column or row. The step SHALL be 1 with `z` 20 or more, 4 with `z` 5 to 19, and 8 with `z` 4. The first and the last index SHALL have a number. A multiple of the step other than the first and the last index SHALL have no number when its distance to the last index, times `z`, is less than 20 pixels.
+
+#### Scenario: A 48 by 48 image at zoom 8
+
+- **WHEN** the pixel view shows an image of 48 by 48 pixels with `z` 8
+- **THEN** the column numbers are `0 4 8 12 16 20 24 28 32 36 40 44 47`, and the row numbers are the same
+
+#### Scenario: Each column has a number
+
+- **WHEN** the pixel view shows an image of 3 by 1 pixels with `z` 32
+- **THEN** the column numbers are `0 1 2`, the row number is `0`, and the grid has 2 lines between its columns and no line between rows
+
+#### Scenario: A number near the last index
+
+- **WHEN** the pixel view shows an image of 34 by 34 pixels with `z` 4
+- **THEN** the column numbers are `0 8 16 24 33`, with no number for 32
+
+#### Scenario: A number near the last index at zoom 5
+
+- **WHEN** the pixel view shows an image 47 pixels wide with `z` 5
+- **THEN** the column numbers end with `40 46`, with no number for 44
+
+#### Scenario: The position of a pixel
+
+- **WHEN** the pixel view shows an image of 8 by 8 pixels with `z` 32, and the image has one red pixel at `x` 5 and `y` 7
+- **THEN** the center of the red square has the horizontal position of the center of the column number `5` and the vertical position of the center of the row number `7`
+
+### Requirement: The states of the pixel view
+
+In place of the grid, the pixel view SHALL show `no image` for an asset with no image, `not shown` when the load of the image fails, and `size unknown` when the byte index has no entry or no width for the hash. For an image wider or higher than 64 pixels, it SHALL show the size text and `The pixel view shows images up to 64 × 64 px.` A new link SHALL load a failed image again, as for the thumbnail.
+
+#### Scenario: No image
+
+- **WHEN** the selected asset has no `bytes` value in a field that accepts an image
+- **THEN** the pixel view shows the label `Pixel view` and `no image`, and the page requests no bytes for it
+
+#### Scenario: A large image
+
+- **WHEN** the selected asset has an image of 128 by 64 pixels
+- **THEN** the pixel view shows `128 × 64 px` and `The pixel view shows images up to 64 × 64 px.`, and no grid
+
+#### Scenario: A hash with no entry
+
+- **WHEN** the byte index of the store has no entry for the hash, or the entry has no width
+- **THEN** the pixel view shows `size unknown`, and no grid
+
+#### Scenario: Bytes that the workbench does not have
+
+- **WHEN** the request for the bytes gets status 404
+- **THEN** the pixel view shows `not shown`, and the rest of the inspector works
+
+### Requirement: The pixel view follows the hash of the asset
+
+A new hash of the picture of the asset SHALL change the grid, the numbers, and the size text of the pixel view with no reload. The pixel view SHALL use only the entry of the byte index that the header reads, and a change of a different entry SHALL NOT change it.
+
+#### Scenario: A new hash
+
+- **WHEN** the pixel view shows an image of 48 by 48 pixels, and a person saves an image of 2 by 2 pixels in the asset file
+- **THEN** the pixel view shows `2 × 2 px` and the column numbers `0 1`, with no reload
+
+#### Scenario: A different entry
+
+- **WHEN** the pixel view shows `2 × 2 px`, and a client of the link sends `product-bytes/add` for a different hash
+- **THEN** the pixel view shows the same grid and `2 × 2 px`
+
+### Requirement: A list of components has a read-only list
+
+A row of a `component-list` field SHALL show one line for each item of the value, in order, with the text that the select of a `component` field shows for that component. An item with no target SHALL show `Not found` in `fg-muted`. With no item, the row SHALL show `No components.` The row SHALL have no control that changes the value and no button `Clear`. It SHALL show its first 8 items and the button `Show all <count>`. With all items open, the button SHALL be `Show the first 8`. In the run mode, the row shows the text `Saved value` with no button `Keep live value`.
+
+#### Scenario: Three items
+
+- **WHEN** the selected entity has a `component-list` field that names two components of the model and one ID with no component
+- **THEN** the row shows three lines, in the order of the value, and the third is `Not found`
+
+#### Scenario: Twelve items
+
+- **WHEN** the value holds twelve items
+- **THEN** the row shows eight lines and `Show all 12`
+
+#### Scenario: A live value in the run mode
+
+- **WHEN** the run mode is on, and the live value of a `component-list` field is different from the saved value
+- **THEN** the row shows `Saved value: <n> items` and no button `Keep live value`
+
+#### Scenario: No control
+
+- **WHEN** the designer moves through the inspector with the Tab key
+- **THEN** the row of the `component-list` field takes no focus but for `Show all <count>`
+
+### Requirement: The inspector of an image asset opens its image tab
+
+When the selected asset is an image asset of the product, the inspector SHALL show the button `Edit image` below the header of the asset. The button SHALL open the image tab of the asset and SHALL select it (`wishem/workbench/page-layout`, "The tabs of the open image assets"). A double click on an image asset of the assets section SHALL do the same. For an asset of the workbench model, and for an asset that is not an image asset, the inspector SHALL show no such button.
+
+#### Scenario: An image asset of the product
+
+- **WHEN** the designer selects the image asset `hero` of the product and presses `Edit image`
+- **THEN** the tab `hero` is in the tab list and is selected, and its panel shows the stages of `hero`
+
+#### Scenario: An asset of the workbench
+
+- **WHEN** the designer selects `Workbench (tools)` and an asset with an `Image` component
+- **THEN** the inspector shows no button `Edit image`
+
+### Requirement: The list marks an entity with problems
+
+The item of an entity SHALL show the badge `Error` of the variant `danger` or `Warning` of the variant `warning` for the highest severity of the problems of the problems panel whose thing has its entity (see `wishem/workbench/problem-navigation`). The badge SHALL come after the name and before `Script error`. The name of the item SHALL hold the text of the badge.
+
+#### Scenario: A warning only
+
+- **WHEN** the problems panel holds one warning of a field of the entity `Counter, Color`
+- **THEN** its item shows the badge `WARNING`, and its accessible name holds `Warning`
+
+### Requirement: The inspector has the places of a go-to
+
+Each component of the inspector SHALL have the attribute `data-component` with its ID, and each field row SHALL have the attribute `data-field` with `<component ID>:<field ID>`, so that a go-to finds them.
+
+#### Scenario: A go-to to a field
+
+- **WHEN** a go-to names the field `Count` of the component `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`
+- **THEN** the element with `data-field` `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73:fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` is in view and marked

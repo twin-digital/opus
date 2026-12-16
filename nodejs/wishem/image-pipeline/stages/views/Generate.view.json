@@ -1,0 +1,15 @@
+{
+  "kind": "react",
+  "componentType": "ct_82658058-3bb0-4e83-aa2d-38a5c51fb7b1",
+  "props": {
+    "name": "fld_e80025a8-f7e7-4e49-a2fc-2d823f964424",
+    "prompt": "fld_13ede31a-5326-436a-9a74-99fb3041debf",
+    "width": "fld_9faf592e-b53b-47ba-ab82-0870a0606b08",
+    "height": "fld_9496c3fa-42ab-4b22-b877-0b72f934e49d",
+    "count": "fld_e4551943-50ea-4f84-93aa-dba5bc10620d",
+    "transparent": "fld_011e4bc7-0cb3-4966-a162-c1def491276f",
+    "references": "fld_54dbb654-41fd-42f5-b924-82c094b27d7e",
+    "output": "fld_e77503d3-a8bc-4a46-9dcb-23e3d664542d",
+    "runs": "fld_1a3e823f-f78c-43c3-bf42-b4f320102cfa"
+  }
+}

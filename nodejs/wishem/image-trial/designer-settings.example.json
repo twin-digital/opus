@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wishem-driver *)",
+      "Bash(wishem-image-trial submit /PATH/TO/RUN)",
+      "Bash(wishem-image-trial status /PATH/TO/RUN)"
+    ],
+    "deny": [
+      "Read(//PATH/TO/RUN/private/**)",
+      "Read(//PATH/TO/TRIAL-KIT/**)",
+      "Read(//PATH/TO/SECRET-STORE/**)",
+      "Read(//PATH/TO/PIN/**)",
+      "Bash(*/PATH/TO/RUN/private*)",
+      "Bash(*/PATH/TO/TRIAL-KIT*)",
+      "Bash(*/PATH/TO/SECRET-STORE*)",
+      "Bash(*/PATH/TO/PIN*)"
+    ]
+  }
+}

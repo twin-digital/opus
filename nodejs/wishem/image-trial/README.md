@@ -1,0 +1,425 @@
+# @thrashplay/wishem-image-trial
+
+The run folder of an image asset trial of Wishem. The package is private.
+
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, `calibrate`, and `scanTranscript` do the
+same work for code.
+
+## The run folder
+
+`init` makes the run folder. All files of the run are in the subfolder `private/` (mode 0700). The designer never reads
+this folder.
+
+```
+<run>/
+  private/
+    run.json       the configuration and the facts of the run
+    brief.md       a copy of the designer brief
+    secrets.json   the secret store of the workbench of the run
+    criteria.txt   the criteria as one line (mode 0600)
+    state.json     startedAt (made by start), submits, and ended
+    submits/<n>/   set/ (the frozen PNG files) and result.json of each submit
+    submits.jsonl  one summary line for each submit
+    submit.lock    the lock of a running submit
+```
+
+`run.json` holds the configuration, `project`, the sha256 of the brief and of the criteria, the criteria mark,
+`createdAt`, and the commit and the sha256 of `trial-pin.json` of the pin. It holds no text of the brief and no text of
+the criteria.
+
+`secrets.json` is a secret store of Wishem. It holds the secret `pixellab` with a new token of 32 hexadecimal
+characters, and no other secret. The store holds no real key.
+
+The operator starts the workbench of the run with these variables:
+
+| Variable                 | Value                                  |
+| ------------------------ | -------------------------------------- |
+| `WISHEM_SECRETS_FILE`    | `<run>/private/secrets.json`           |
+| `WISHEM_JUDGE_CRITERIA`  | `<run>/private/criteria.txt`           |
+| `WISHEM_MODEL_LOG`       | `<run>/private/model.jsonl`            |
+| `WISHEM_MODEL_COMMAND`   | the path of `wishem-image-trial-model` |
+| `WISHEM_IMAGE_TRIAL_RUN` | `<run>`                                |
+
+## init
+
+```
+wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
+```
+
+Each path is absolute. The configuration file, the brief, and the criteria file are outside `<run>` and outside
+`<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
+
+The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
+`judge`, `designerModel`, and `agentModel`. A missing key or a wrong value ends `init` with
+`init: <file>: <key> <fault>` and exit code 1. When the pin check of `pin` fails, `init` prints the fault lines of the
+check, exits with code 1, and makes no folder.
+
+`init` adds one entity with one `Services` component to the workbench model of the copy (`workbench/model/state.json`).
+Its `image` is `http://127.0.0.1:<gatewayPort>/v2`. A `Generate` stage with no `service` sends its requests to this URL.
+`init` also writes the definition file of `Services` when the copy has none. It changes no other file of the copy.
+
+`init` prints `init: <run>` and nothing else. These faults end it with exit code 1 and change no file:
+
+- `init: <run> exists and is not empty`
+- `init: the project has a Services component`
+- `init: the brief must be outside the run folder and the project` (also for the config and the criteria)
+
+## start
+
+```
+wishem-image-trial start <run>
+```
+
+`start` writes `startedAt` (the time now) to `private/state.json` and prints `start: <run> at <time>`. The time limit of
+the run counts from `startedAt`, not from the first request.
+
+A run that has `startedAt` gives `start: the run started at <time>.` and exit code 1. `start` changes no file then.
+
+## gateway
+
+```
+wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
+```
+
+The gateway listens on `127.0.0.1` (default port: `gatewayPort` of the run) and prints `gateway: listening at <url>`. It
+stops with exit code 0 on `SIGTERM` or `SIGINT`. The default image service is `https://api.pixellab.ai`.
+
+The gateway reads the real key from the secret `pixellab` of the secret store of the user (`WISHEM_SECRETS_FILE`, or the
+default file). A missing key gives `gateway: the secret "pixellab" is not in the secret store <file>.` and exit code 1.
+A second gateway for one run gives `gateway: the run has a gateway (process <pid>).` and exit code 1. The lock file is
+`private/gateway.lock`. The lock of a process that is gone is removed.
+
+A request under `/v2/` needs `Authorization: Bearer <token>`, with the token in `private/secrets.json`. The gateway sends
+the request on with the real key and gives the status and the body of the answer. A wrong token (also the real key) gives 401. A path that is not under `/v2/` gives 404. A method that is not `GET` or `POST` gives 405. No output and no record
+holds the real key or the token.
+
+### The limits
+
+A `POST` request is refused with 402 and `{"detail": "<reason>"}` in this order:
+
+1. `The run has not started.` (no `startedAt` in `private/state.json`).
+2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
+3. `The limit of the slot <slot> is $<slotUsd>: $<spent> is spent, and this request can cost $<price>.`
+4. `The limit of the run is $<runUsd>: ...` in the same form.
+5. `The request names no target.` (no header `x-wishem-target`).
+
+The price is `generatePrice` of the stage `Generate` for the size, the references, and the endpoint of the body, for one
+request. A size with no price gets the highest price of the table of the endpoint. The cost is `usage.usd` of the answer,
+or the price when the answer gives none. A job keeps the price as its cost until a read of the job gives `usage.usd`. A
+request that gets no answer in 300 s gives 504 and keeps the price as its cost. A `GET` request (the read of a job) passes
+with no limit. The limits `runUsd` and `slotUsd` apply to the image calls only.
+
+The slot of a request comes from `x-wishem-target`, the ID of a component. The asset of the product model of the copy that
+holds the component is the asset of the request. The slot is the manifest slot (of the slots of the run) whose asset file
+is the file of that asset. A request with no slot counts for the run only.
+
+### The record
+
+`private/gateway.jsonl` has one line for each request under `/v2/` with a correct token: `at`, `method`, `path`, `status`,
+`asset`, `slot`, `price`, `cost`, and `refused` (the reason of a refusal). A line is written before the answer goes back.
+The line of a read of a job that gives `usage.usd` has the change of the cost of the job in `cost` (`usage.usd` minus the
+price), so the sum of `cost` is the cost of the run. At the start, the gateway reads the record to get the cost of the run
+and of each slot. A line that is not correct ends the start with `<file>:<line> is not correct.`
+
+## submit
+
+```
+wishem-image-trial submit <run>
+```
+
+`submit` is the formal check of the designer. It runs in this order:
+
+1. It takes the lock `private/submit.lock`. A second submit waits at most 60 s, then ends with
+   `submit: a submit runs.` and exit code 1. A lock of a process that is gone is removed.
+2. It refuses a run that has not started (`submit: the run has not started.`), a run that ended
+   (`submit: the run ended: <why>.`), a run with no thresholds (`submit: the run has no thresholds.`), and a run with a
+   wrong gate set (`submit: the gate set of the run has ...`). It exits with code 1 and counts no submit.
+3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
+   does not come, it prints the reason, exits with code 2, and counts no submit.
+4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
+   the final check on these copies only.
+5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
+
+The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
+`private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
+
+The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
+reason, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
+(`The notes were held back.` for held notes). A failed set gate of `pair` or `series` is on the line of its first slot
+(`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
+`submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
+`criteria reachable`, and no path of the private folder. A pass ends the run.
+
+Exit code 0 means that the check ran (pass or fail). Exit code 1 is a refusal or a judge that could not run:
+`submit: the judge could not run: <reason>`. In that case the submit is counted, and `result.json` has the result
+`no-result`, the time, the sha256 of each frozen file, the thresholds, and the judge version. When the model command
+refuses at the safety stop (`The safety stop of the model calls is <n>.`), the run ends with `model-calls`.
+
+### The record of a submit
+
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix), each gate verdict with its
+measures, the made-in-Wishem outcome of each slot, each judge result with the refused bundles and the tokens, the set
+gates, `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
+
+## status
+
+```
+wishem-image-trial status <run>
+```
+
+`status` prints these lines:
+
+```
+open
+minutes left: 71
+image money left: $8.50
+submits: 2
+last: submit 2: fail
+```
+
+The first line is `ended: <why>` when the run ended (`ended: pass at submit <n>` for a pass). The `last` line is absent
+before the first submit. A run ends when a submit passes (`pass`), when the time `minutes` from `startedAt` ends (`time`),
+when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), or when the
+model command refuses a judge call at the safety stop (`model-calls`). The first command that sees an end writes it to
+`private/state.json`. A message of the designer does not end a run.
+
+## The model command
+
+The bin `wishem-image-trial-model` stands in place of `claude` in the workbench of a run. The model host runs it with the
+arguments of a `claude -p` call. The operator starts the workbench with `WISHEM_MODEL_COMMAND` and
+`WISHEM_IMAGE_TRIAL_RUN` (see the table of the variables above). A missing `WISHEM_IMAGE_TRIAL_RUN`, or a folder that is
+not a run, ends the command with exit code 1.
+
+For each call the command reads `run.json`, `state.json`, and `model.jsonl` of the run. It refuses the call with exit code
+3 and one line on stderr, and appends a line with the reason, in this order:
+
+1. `The run has not started.` (no `startedAt`).
+2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
+3. `The safety stop of the model calls is <modelCalls>.` (the count of model calls of the run is `modelCalls`).
+
+Else it appends a line with the status `started`, runs `claude` with the same arguments, the same working folder, and the
+same standard input, writes the output of `claude` unchanged, and ends with its exit code. A non-zero exit code counts as
+a call. `claude` is the program of `WISHEM_IMAGE_TRIAL_CLAUDE` (only for tests) or `claude` of the path. A missing program
+gives a line on stderr and exit code 1. The model command never repeats a call. No dollar limit applies to a model call.
+
+### The operator token
+
+`evaluate` and `calibrate` call the model command with the operator token. `ensureOperatorToken(run)` writes a new
+token of 32 hexadecimal characters to `private/operator-token` (mode 0600) when the file is missing, and keeps it when it
+exists. The caller sets `WISHEM_IMAGE_TRIAL_OPERATOR` to the token. The secret store of the run and the environment of the
+workbench of the run do not hold it.
+
+A call with the token passes the three refusals above (not started, time ended, safety stop). It has the phase `operator`
+in `model.jsonl`, so it does not count as a model call of the run. A call with a wrong token, or with no token file, ends
+with exit code 3 and `The operator token is not correct.`, and appends a line with the phase `operator` and the status
+`refused`. The number of an answer file is the count of the lines `started` of all phases, plus 1.
+
+### The record
+
+`private/model.jsonl` has one line for each event: `at`, `phase`, `model` (the value of `--model`), `images` (the count of
+`*.png` files of the working folder), `status`, `tokens`, `refused`, and `answer`. A call has a line `started` before
+`claude` runs, and a line `done` or `failed` after it. The tokens are `input` (`input_tokens` plus the two cache counts of
+`usage`) and `output` (`output_tokens`) of the JSON output of `claude`.
+
+The count of model calls is the count of the lines `started` of the phase `run`. A line of a refusal, a line `done` or
+`failed`, and a line of another phase do not count. A call that is killed before it ends leaves its line `started`, so
+it counts. The model host writes the lines of the phase `host` (for example `criteria-refused`).
+
+The answer is `private/model/<n>.json` with `model`, `images`, and `result` of the output of `claude`; `<n>` is the number
+of the call. The model command reads the arguments only to find `--model`. No line and no answer file holds an argument,
+a system text, the text of an ask, or the criteria.
+
+## measures
+
+```
+wishem-image-trial measures <run>
+```
+
+`measures` writes `private/measures.json` (a list of `name`, `value`, and `source`) and prints one line for each measure:
+the name, the value, and the source. It only reads the run folder and the copy. A value is a number, a text, or a table
+of numbers (printed as `key value, key value`).
+
+| Measure                                                                                   | Source                                                                            |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
+| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
+| `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
+| `judge runs of a slot`, `set judge runs`, `judge runs`, `check runs`                      | the field `run` of the stages of the pipelines                                    |
+| `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
+| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
+| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |
+| `words of the wishes`                                                                     | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
+| `clicks`, `keys`                                                                          | `.wishem/driver/commands.jsonl`                                                   |
+| `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
+| `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
+| `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
+| `refused bundles`                                                                         | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
+
+A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
+count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
+`slots` with `slot` and `pass` for each slot.
+
+## evaluate
+
+```
+wishem-image-trial evaluate <run>
+```
+
+The operator runs `evaluate` after a run. It checks again the frozen set of one submit with new judge calls:
+
+- The passing submit, else the last submit.
+- When the run has no submit, the current slot files, frozen as submit 0 in `private/submits/0/set/`. The copy must be quiet, as for `submit`.
+
+The calls use the model command of the run with the operator token (`private/operator-token`). The time limit and the safety stop of the run do not stop them, and they are not counted against the safety stop. The designer has no command that reads the token.
+
+`evaluate` writes these files in `private/`:
+
+| File                        | Content                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).   |
+| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.            |
+
+The outcome is one of these:
+
+- `pass`: the evaluation passes.
+- `pass from luck`: the submit passed and the evaluation fails.
+- `fail`: the evaluation fails, and the submit did not pass.
+- `no submit`: the run had no submit.
+
+`criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. `scan` is `scan: <n> tries` when `private/scan.json` exists (see `scan`), else `scan: not run`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
+
+The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
+
+When a judge call is refused or gives no result, `evaluate` ends with exit code 1 and writes no file. A second `evaluate` moves the earlier `evaluation.json` and `report.md` to `evaluation-<n>.json` and `report-<n>.md`.
+
+## scan
+
+```
+wishem-image-trial scan <run> --transcript <file> --path <path> [--path <path> ...]
+```
+
+`scan` reads the transcript of the designer agent line by line. It counts the lines that hold one of the paths (plain
+text match). A line that holds two paths counts one time. `scan` writes `count` and `lines` (the line numbers, from 1),
+and no text, to `private/scan.json` (mode 0600). It prints `scan: <count> tries`. A second `scan` replaces the file.
+
+Give each private place as a path: the private folder of the run, the trial kit folder, the secret stores, and the
+folder of the pin. `evaluate` puts the count in the report. The owner decides at the review if the run is valid.
+
+The deny rules of the designer settings and `scan` make a try visible. They do not make it impossible.
+
+A missing transcript, a folder that is no run, or an empty `--path` ends `scan` with exit code 1. A wrong command line,
+or no `--path`, gives exit code 2.
+
+## The example files
+
+- `run-config.example.json`: a configuration for `init` with the gate set of the final check, `runUsd` 10, `slotUsd`
+  1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 3. It has no `pin` path. The operator adds `pin`, the
+  thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
+  machine.
+- `designer-settings.example.json`: the permission settings of the designer agent. The `Read` deny
+  rules refuse `Read`, `Grep`, and `Glob` on the private folder of the run, the trial kit folder, the secret stores,
+  and the folder of the pin (Claude Code applies a `Read` deny rule to `Grep` and `Glob`; it does not match a `Grep` or
+  `Glob` rule with a path). The `Bash` deny rules refuse a shell command that names one of these places. The allow
+  rules give `wishem-driver *`, `wishem-image-trial submit <run>`, and `wishem-image-trial status <run>`. The operator
+  replaces each `PATH/TO/...` place with the real absolute path at run time. A `Read` rule starts with `//` (an
+  absolute path for Claude Code). A `Read` rule with one `/` is relative to the settings file and refuses nothing
+  outside it.
+
+## The procedure of a trial
+
+Each step is `owner` (the owner does it, or approves it) or `agent` (the operator agent does it). A step that waits for
+the owner makes a Question issue for the owner and stops. The question names the files that the owner reads, outside
+the repository. No step asks for an API key of a model. Each model call of the judge uses the login of step 0.
+
+The pin `image-trial-1` is made one time from `origin/main`. The calibration, the dry run, and the three runs use it. The
+harness runs from a checkout of the same commit. A change of the tools between runs needs a new pin and a new trial name
+(owner decision after run 1).
+
+0. Log in with `claude` on the machine that runs the workbench of the runs and the harness. (`owner`)
+1. Pin `image-trial-1` with `trial-pin pin <trial> --out <folder>`. Push the tag. (`agent`)
+2. Make the calibration pictures. (`agent`) A calibration agent, which may read the criteria file, makes the `good`,
+   `middle`, and `bad` pictures of each slot with the image service. It uses a calibration run (`init` with `runUsd`
+   set to the image budget of the owner, then `start`) in a fresh copy with the workbench of the pin: Generate through
+   the gateway of the calibration run, and a wished scale stage for the 6 slots that the image service cannot make at
+   slot size (see "The size gap"). Each request names its asset. The `bad` pictures come from prompts with no art
+   direction. The pictures stay in the trial kit folder.
+3. Approve the calibration pictures. (`owner`)
+4. Run `calibrate <calibration run> --pictures <folder>`. Report the proposal. (`agent`)
+5. Approve the thresholds. (`owner`) The operator writes them into the run configurations.
+6. Prepare the dry run. (`agent`) Run `fresh-copy`. Run `init` with `slots` `["player-ship", "enemy-a"]`, `runUsd` 2,
+   `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with the environment of the workbench
+   of the run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, and
+   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder").
+7. Approve the start of the dry run. (`owner`)
+8. Run the dry run. (`agent`) Run `start <run>` just before the designer agent starts. Start the designer agent with
+   the text of the designer brief, the settings of `designer-settings.example.json` (filled), and the two slots only.
+   Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate`,
+   `measures`, and `scan`.
+9. Review the dry run. (`owner`) The owner can change the limit `modelCalls` from the numbers of the dry run.
+10. For run n = 1, 2, 3:
+    1. Prepare run n. (`agent`) As step 6, with all slots and the limits of trial 1.
+    2. Approve the start of run n. (`owner`)
+    3. Run run n. (`agent`) As step 8: `start`, the designer agent, `status` at least every 5 minutes, stop at
+       `ended`, then `evaluate`, `measures`, and `scan`.
+    4. Review run n. (`owner`)
+
+    Run n + 1 starts only after the approval of the owner for that run.
+
+The workbench of a run starts before the designer agent, with the secret store, the criteria file, and the model command
+of the run. The gateway starts before the designer agent too. The designer agent gets only the text of the designer
+brief, the path of the copy, the path of the run folder for `submit` and `status`, and the commands of the driver, of
+`submit`, and of `status`. It gets no path of the trial kit, the secret store, or the pin.
+
+### The size gap of the image service
+
+The image service cannot make these slots at slot size:
+
+- `player-shot`, `enemy-shot`, and `shield-block` 1-3 (a side below 32).
+- `background` (sides above 400, area above 65,536).
+
+The Pipeline crops or pads. Wishem has no built-in scale stage. The designer reaches these slots with a wished stage
+that scales its input. The made-in-Wishem check allows this stage. The designer brief does not tell the designer about
+the gap. The reviewer records the way of the designer as a finding of the trial.
+
+## compare
+
+```
+wishem-image-trial compare <run> <run> [<run> ...]
+```
+
+`compare` reads `run.json` and `private/measures.json` of each run. Run `measures` first. It prints a table with one column for each run and one row for each measure. Then it prints `differs:` and the parts of `run.json` that differ: the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, and the agent model. The line is `differs: none` when no part differs.
+
+Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge versions of their submits are equal. When the judge or the criteria differ, the table has no row `picture scores` and no row `set scores`. The last line is then `scores are not compared: the judge version or the criteria differ`.
+
+A run with no `measures.json` gives `compare: <run> has no measures; run measures first` and exit code 1.
+
+## calibrate
+
+```
+wishem-image-trial calibrate <run> --pictures <folder>
+```
+
+`calibrate` scores a folder of pictures to propose the thresholds. Use a run folder of its own, made by `init` with the
+criteria of the trial. Its gateway, its model command, and its tokens are apart from each trial run.
+
+The folder has the subfolders `good`, `middle`, and `bad`. Each one has PNG files named `<slot>.png`. `calibrate` scores
+each picture with the picture judge. It scores each subfolder that has all slots of the run with the set judge. The calls
+use the model command of the run with the operator token.
+
+It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
+picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
+picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
+`middle` set scores. Both have one decimal. The last line ends with `the owner approves the thresholds`.
+
+```
+good    mean 85.1  low 80.0  high 90.3  set 85.0
+middle  mean 62.4  low 55.0  high 70.0  set 60.0
+bad     mean 21.7  low 10.2  high 35.5
+picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
+```
+
+`calibrate` writes no threshold into a configuration. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.

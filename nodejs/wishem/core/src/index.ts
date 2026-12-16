@@ -30,7 +30,11 @@ export {
 } from './references.js'
 export type { ComponentTarget, ReferenceCheck, ReferenceScope, RequirementResult, ScopeModel } from './references.js'
 export { isEqual } from './equality.js'
+export { duplicateEntity } from './duplicate.js'
+export type { DuplicateIdPrefix } from './duplicate.js'
 export { assetComponent, enabledComponents } from './enabled.js'
+export { POSITION_TYPE_ID, POSITION_X_FIELD_ID, POSITION_Y_FIELD_ID, positionOf } from './position.js'
+export type { EntityPosition } from './position.js'
 export { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
 export { byteIndexInputs, bytesProblems, createByteIndex, modelHashes, normalizeMediaType } from './byte-index.js'
 export type {
@@ -47,11 +51,12 @@ export {
   assetFilesInputs,
   assetFilesProblems,
   createAssetFilesPart,
+  isAssetFilePath,
   readAssetFilesPart,
   setAssetFilesType,
 } from './asset-files-part.js'
 export type { AssetFilesPart, SetAssetFilesPayload } from './asset-files-part.js'
-export { isNameField, nameFieldOf, nameFields, nameOf } from './names.js'
+export { entityNames, isNameField, nameFieldOf, nameFields, nameOf, typeLabels } from './names.js'
 export type { NameFieldPlace } from './names.js'
 export { createStore, storeInputs } from './store.js'
 export type {
@@ -78,8 +83,11 @@ export type {
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetAssetNamePayload,
+  SetEntityNamePayload,
   SetComponentEnabledPayload,
+  SetComponentTypeLabelPayload,
   SetEntityEnabledPayload,
+  SetFieldLabelPayload,
   SetFieldPayload,
   StoreInputs,
   StoreOptions,

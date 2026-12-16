@@ -31,6 +31,7 @@ const model = {
 }
 
 const spec = JSON.parse(await readFile(process.argv[2], 'utf8'))
+const load = (from) => loadScriptSet(from, { builtInScripts: spec.builtInScripts })
 const folder = await mkdtemp(join(tmpdir(), 'wishem-record-'))
 
 const put = async (path, text) => {
@@ -53,7 +54,7 @@ const apply = async (files, extra) => {
 
 try {
   await apply(spec.files, spec.extra)
-  const library = spec.library === 'none' ? undefined : createScriptLibrary(await loadScriptSet(folder))
+  const library = spec.library === 'none' ? undefined : createScriptLibrary(await load(folder))
   const hub = createHub({
     subsystems: [
       createTime(),
@@ -90,7 +91,7 @@ try {
         }
         await apply(step.files, step.extra)
         if (step.load !== false) {
-          const set = await loadScriptSet(folder)
+          const set = await load(folder)
           const version = library.add(set)
           await send({ type: 'update/reload', payload: { version, digest: set.digest } })
         }

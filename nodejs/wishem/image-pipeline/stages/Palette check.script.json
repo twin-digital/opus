@@ -1,0 +1,21 @@
+{
+  "componentType": "ct_68543b28-c48e-402b-8707-0c1bdbe3c83f",
+  "props": {
+    "name": "fld_c8c288df-2629-4bbf-ace9-c87976cddda8",
+    "input": "fld_7635bb4c-708d-4693-b9c7-aa974c074f0f",
+    "output": "fld_ce7a5883-fc26-4fd6-aef0-611b8afaa7b6",
+    "runs": "fld_cc8219b8-5905-4322-b069-ac6feb79cb7d",
+    "run": "fld_7366c911-cf9c-4f0e-a044-cf30f7fdf33f",
+    "made": "fld_c07dca1b-bac7-4421-b65a-28e738bc6b5f",
+    "taken": "fld_beba24cd-4d8e-4bc1-9797-da893de87d58",
+    "problem": "fld_9da8241f-e767-4389-a1a7-852d319deff1",
+    "spent": "fld_c629e77a-7229-476c-8504-a210c038711b",
+    "colours": "fld_a58d69f2-fec4-4a8d-bfdd-021f0e58556d",
+    "result": "fld_9c1dcf50-d4e9-48b6-9b74-0902fdbde1e8"
+  },
+  "stage": {
+    "each": true,
+    "action": "Check",
+    "state": ["result"]
+  }
+}

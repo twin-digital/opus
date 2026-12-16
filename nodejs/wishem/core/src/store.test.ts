@@ -142,7 +142,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and twenty-one input types', () => {
+  it('is a model subsystem with the ID store and twenty-three input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -159,10 +159,13 @@ describe('createStore', () => {
       'store/remove-asset',
       'store/set-asset-enabled',
       'store/set-asset-name',
+      'store/set-entity-name',
       'store/add-component-type',
       'store/remove-component-type',
       'store/add-field',
       'store/remove-field',
+      'store/set-component-type-label',
+      'store/set-field-label',
       'store/add-component',
       'store/remove-component',
       'store/replace-definitions',
@@ -2917,6 +2920,191 @@ describe('the inputs of the component types, fields, and components', () => {
     })
   })
 
+  describe('set-component-type-label', () => {
+    it('gives the type the new label and keeps the fields, the entities, and the assets', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Tint' })
+      expect(next.definitions[0]).toEqual({ ...colorType(), label: 'Tint' })
+      expect(next.definitions[0]?.fields).toEqual(part.definitions[0]?.fields)
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps the part for the same label', () => {
+      const { store, part } = start(sample())
+      expect(send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Color' })).toBe(part)
+    })
+
+    it('applies a label that another type has, and the validation warns', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 'Counter' })
+      expect(next.definitions[0]?.label).toBe('Counter')
+      const result = validateModel(next)
+      expect(result.ok).toBe(true)
+      expect(result.ok ? result.warnings : []).toEqual([
+        {
+          severity: 'warning',
+          message: `Component types ${COLOR} and ${COUNTER} have the same label "Counter"`,
+          path: ['definitions', 1, 'label'],
+        },
+      ])
+    })
+
+    it('refuses an empty label', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: '' })),
+      ).not.toEqual([])
+    })
+
+    it('refuses a type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: FLICKER, label: 'x' })),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('refuses a label that is not a string', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() => send(store, part, 'store/set-component-type-label', { componentType: COLOR, label: 5 })),
+      ).toEqual([{ message: 'The payload has no string "label" key', path: ['payload', 'label'] }])
+    })
+  })
+
+  describe('set-field-label', () => {
+    it('gives the field the new label and keeps the value', () => {
+      const { store, part } = start(sample())
+      const next = send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: 'tint' })
+      expect(next.definitions[0]?.fields).toEqual([{ id: F_COLOR, label: 'tint', type: 'string' }])
+      expect(next.definitions[0]?.label).toBe('Color')
+      expect(next.definitions[1]).toBe(part.definitions[1])
+      expect(next.entities).toBe(part.entities)
+      expect(next.entities[0]?.components[0]?.fields).toEqual({ [F_COLOR]: '#1d4ed8' })
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('keeps the position and the other keys of the field', () => {
+      const { store, part } = start({
+        definitions: [imageType(), colorType()],
+        entities: [],
+        assets: [],
+      })
+      const next = send(store, part, 'store/set-field-label', { componentType: IMAGE, field: F_BYTES, label: 'pixels' })
+      expect(next.definitions[0]?.fields[0]).toEqual({ ...imageType().fields[0], label: 'pixels' })
+      const added = send(store, part, 'store/add-field', {
+        componentType: COLOR,
+        field: { id: F_ALPHA, label: 'alpha', type: 'number' },
+        index: 0,
+      })
+      const renamed = send(store, added, 'store/set-field-label', {
+        componentType: COLOR,
+        field: F_COLOR,
+        label: 'tint',
+      })
+      expect(renamed.definitions[1]?.fields.map((field) => field.id)).toEqual([F_ALPHA, F_COLOR])
+    })
+
+    it('keeps the part for the same label', () => {
+      const { store, part } = start(sample())
+      expect(send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: 'color' })).toBe(
+        part,
+      )
+    })
+
+    it('refuses a field that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_ALPHA, label: 'x' }),
+        ),
+      ).toEqual([
+        { message: `The component type "Color" has no field with the ID "${F_ALPHA}"`, path: ['payload', 'field'] },
+      ])
+    })
+
+    it('refuses a type that does not exist', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: FLICKER, field: F_COLOR, label: 'x' }),
+        ),
+      ).toEqual([{ message: `No component type has the ID "${FLICKER}"`, path: ['payload', 'componentType'] }])
+    })
+
+    it('refuses a label that is not a string', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: null }),
+        ),
+      ).toEqual([{ message: 'The payload has no string "label" key', path: ['payload', 'label'] }])
+    })
+
+    it('refuses an empty label', () => {
+      const { store, part } = start(sample())
+      expect(
+        problemsOf(() =>
+          send(store, part, 'store/set-field-label', { componentType: COLOR, field: F_COLOR, label: '' }),
+        ),
+      ).not.toEqual([])
+    })
+
+    it('applies a label that a requirement names, and the validation warns', () => {
+      const GEN = 'ct_20000000-0000-4000-8000-000000000001'
+      const SPRITE = 'ct_20000000-0000-4000-8000-000000000002'
+      const TARGET = 'fld_20000000-0000-4000-8000-000000000001'
+      const TINT = 'fld_20000000-0000-4000-8000-000000000002'
+      const HOLDER = 'c_20000000-0000-4000-8000-000000000001'
+      const TARGET_C = 'c_20000000-0000-4000-8000-000000000002'
+      const { store, part } = start({
+        definitions: [
+          {
+            id: GEN,
+            label: 'Generator',
+            fields: [{ id: TARGET, label: 'target', type: 'component', requires: [{ name: 'tint', type: 'string' }] }],
+          },
+          { id: SPRITE, label: 'Sprite', fields: [{ id: TINT, label: 'tint', type: 'string' }] },
+        ],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              { id: HOLDER, type: GEN, enabled: true, fields: { [TARGET]: TARGET_C } },
+              { id: TARGET_C, type: SPRITE, enabled: true, fields: {} },
+            ],
+          },
+        ],
+        assets: [],
+      })
+      expect(validateModel(part)).toMatchObject({ ok: true, warnings: [] })
+      const next = send(store, part, 'store/set-field-label', { componentType: SPRITE, field: TINT, label: 'hue' })
+      expect(next.definitions[1]?.fields[0]?.label).toBe('hue')
+      const result = validateModel(next)
+      expect(result.ok).toBe(true)
+      expect(result.ok ? result.warnings.map((warning) => warning.message) : []).toEqual([
+        expect.stringContaining('which has no field'),
+      ])
+    })
+  })
+
+  describe('storeInputs', () => {
+    it('makes the label inputs', () => {
+      const inputs = storeInputs('product')
+      expect(inputs.setComponentTypeLabel({ componentType: COLOR, label: 'Tint' })).toEqual({
+        type: 'product/set-component-type-label',
+        payload: { componentType: COLOR, label: 'Tint' },
+      })
+      expect(inputs.setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' })).toEqual({
+        type: 'product/set-field-label',
+        payload: { componentType: COLOR, field: F_COLOR, label: 'tint' },
+      })
+    })
+  })
+
   describe('storeInputs', () => {
     it('makes the input replace-definitions', () => {
       expect(storeInputs('product').replaceDefinitions({ definitions: [colorType()] })).toEqual({
@@ -4083,6 +4271,170 @@ describe('set-asset-name', () => {
   })
 })
 
+describe('set-entity-name', () => {
+  const IMG = 'ct_31000000-0000-4000-8000-0000000000a1'
+  const LABEL = 'ct_31000000-0000-4000-8000-0000000000a2'
+  const NUM_T = 'ct_31000000-0000-4000-8000-0000000000a4'
+  const F_BYTES = 'fld_31000000-0000-4000-8000-0000000000b1'
+  const F_NAME = 'fld_31000000-0000-4000-8000-0000000000b2'
+  const F_NUM = 'fld_31000000-0000-4000-8000-0000000000b4'
+  const T = 'ct_31000000-0000-4000-8000-0000000000e1'
+  const F = 'fld_31000000-0000-4000-8000-0000000000e2'
+  const C = 'c_31000000-0000-4000-8000-0000000000e3'
+  const COIN = 'e_31000000-0000-4000-8000-0000000000c1'
+  const DOOR = 'e_31000000-0000-4000-8000-0000000000c2'
+  const RING = 'a_31000000-0000-4000-8000-0000000000c3'
+  const CC = 'c_31000000-0000-4000-8000-0000000000d1'
+  const CL = 'c_31000000-0000-4000-8000-0000000000d2'
+  const CD = 'c_31000000-0000-4000-8000-0000000000d3'
+  const CR = 'c_31000000-0000-4000-8000-0000000000d4'
+  const MISSING = 'e_00000000-0000-4000-8000-000000000000'
+  const ALL_IDS = { componentType: T, field: F, component: C }
+
+  const coinDef = { id: IMG, label: 'Coin', fields: [{ id: F_BYTES, label: 'bytes', type: 'string' as const }] }
+  const labelDef = { id: LABEL, label: 'Label', fields: [{ id: F_NAME, label: 'Name', type: 'string' as const }] }
+  const comp = (id: string, type: string, fields: Record<string, string> = {}) => ({
+    id,
+    type,
+    enabled: true,
+    fields,
+  })
+  const build = (
+    coin: ReturnType<typeof comp>[],
+    options: { definitions?: Model['definitions']; enabled?: boolean } = {},
+  ): Model => ({
+    definitions: options.definitions ?? [coinDef, labelDef],
+    entities: [
+      { id: COIN, enabled: options.enabled ?? true, components: coin },
+      { id: DOOR, enabled: true, components: [comp(CD, IMG, { [F_BYTES]: 'd' })] },
+    ],
+    assets: [{ id: RING, enabled: true, components: [comp(CR, IMG, { [F_BYTES]: 'r' })] }],
+  })
+  const labeled = (name: string) => build([comp(CC, IMG), comp(CL, LABEL, { [F_NAME]: name })])
+  const rename = (model: Model, payload: unknown): Model => {
+    const store = createStore({ model })
+    return send(store, store.initial, 'store/set-entity-name', payload)
+  }
+  const refusedBy = (model: Model, payload: unknown) => {
+    const store = createStore({ model })
+    const refused = refusal(() => send(store, store.initial, 'store/set-entity-name', payload))
+    expect(store.initial).toEqual(model)
+    return refused.problems
+  }
+  const coinOf = (part: Model) => part.entities[0]
+
+  it('makes the input with the ID of the store', () => {
+    const payload = { entity: COIN, name: 'Gold coin', ids: ALL_IDS }
+    expect(storeInputs().setEntityName(payload)).toEqual({ type: 'store/set-entity-name', payload })
+    expect(storeInputs('product').setEntityName({ entity: COIN, name: 'x' }).type).toBe('product/set-entity-name')
+  })
+
+  it('renames and keeps the components, the definitions, and the other owners', () => {
+    const store = createStore({ model: labeled('Coin') })
+    const next = send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin' })
+    expect(coinOf(next).components.map((component) => component.id)).toEqual([CC, CL])
+    expect(coinOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold coin' })
+    expect(next.definitions).toBe(store.initial.definitions)
+    expect(next.assets).toBe(store.initial.assets)
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(coinOf(next).components[0]).toBe(store.initial.entities[0]?.components[0])
+  })
+
+  it('trims the spaces at the ends of the name', () => {
+    expect(coinOf(rename(labeled('Coin'), { entity: COIN, name: '  Gold coin  ' })).components[1]?.fields).toEqual({
+      [F_NAME]: 'Gold coin',
+    })
+  })
+
+  it('gives the same part for the same name', () => {
+    const store = createStore({ model: labeled('Gold coin') })
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin' })).toBe(store.initial)
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: ' Gold coin ' })).toBe(
+      store.initial,
+    )
+  })
+
+  it('renames a disabled entity and keeps the flag', () => {
+    const model = build([comp(CC, IMG), comp(CL, LABEL, { [F_NAME]: 'Coin' })], { enabled: false })
+    const next = rename(model, { entity: COIN, name: 'Gold coin' })
+    expect(coinOf(next).enabled).toBe(false)
+    expect(coinOf(next).components[1]?.fields).toEqual({ [F_NAME]: 'Gold coin' })
+  })
+
+  it('adds the type Name and a component when the model has no such type', () => {
+    const store = createStore({ model: build([comp(CC, IMG)], { definitions: [coinDef] }) })
+    const next = send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: 'Gold coin', ids: ALL_IDS })
+    expect(next.definitions).toEqual([
+      coinDef,
+      { id: T, label: 'Name', fields: [{ id: F, label: 'Name', type: 'string' }] },
+    ])
+    expect(coinOf(next).components).toEqual([
+      comp(CC, IMG),
+      { id: C, type: T, enabled: true, fields: { [F]: 'Gold coin' } },
+    ])
+    expect(next.entities[1]).toBe(store.initial.entities[1])
+    expect(next.assets).toBe(store.initial.assets)
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('uses a type Name that an asset made and adds only a component', () => {
+    const store = createStore({ model: build([comp(CC, IMG)], { definitions: [coinDef, labelDef] }) })
+    const named = { ...labelDef, label: 'Name' }
+    const withType = createStore({ model: { ...store.initial, definitions: [coinDef, named] } })
+    const next = send(withType, withType.initial, 'store/set-entity-name', {
+      entity: COIN,
+      name: 'Gold coin',
+      ids: { component: C },
+    })
+    expect(next.definitions).toBe(withType.initial.definitions)
+    expect(coinOf(next).components[1]).toEqual({
+      id: C,
+      type: LABEL,
+      enabled: true,
+      fields: { [F_NAME]: 'Gold coin' },
+    })
+  })
+
+  it('clears the value and keeps the component', () => {
+    const next = rename(labeled('Gold coin'), { entity: COIN, name: '  ' })
+    expect(coinOf(next).components.map((component) => component.id)).toEqual([CC, CL])
+    expect(coinOf(next).components[1]?.fields).toEqual({})
+    expect(next.definitions).toHaveLength(2)
+  })
+
+  it('gives the same part when there is no name to clear', () => {
+    const store = createStore({ model: build([comp(CC, IMG)]) })
+    expect(send(store, store.initial, 'store/set-entity-name', { entity: COIN, name: '' })).toBe(store.initial)
+  })
+
+  it('refuses an entity that does not exist', () => {
+    expect(refusedBy(build([]), { entity: MISSING, name: 'x' })).toEqual([
+      { message: `No entity has the ID "${MISSING}"`, path: ['payload', 'entity'] },
+    ])
+  })
+
+  it('refuses the ID of an asset', () => {
+    expect(refusedBy(build([]), { entity: RING, name: 'x' })).toEqual([
+      { message: `No entity has the ID "${RING}"`, path: ['payload', 'entity'] },
+    ])
+  })
+
+  it('refuses a missing ID for the component type', () => {
+    const model = build([comp(CC, IMG)], { definitions: [coinDef] })
+    expect(refusedBy(model, { entity: COIN, name: 'Gold coin', ids: { component: C } })).toEqual([
+      { message: 'The payload has no string "componentType" key in "ids"', path: ['payload', 'ids', 'componentType'] },
+    ])
+  })
+
+  it('refuses a type Name that has no string Name field', () => {
+    const numeric = { id: NUM_T, label: 'Name', fields: [{ id: F_NUM, label: 'count', type: 'number' as const }] }
+    const model = build([comp(CC, IMG)], { definitions: [coinDef, numeric] })
+    expect(refusedBy(model, { entity: COIN, name: 'x', ids: ALL_IDS })).toEqual([
+      { message: 'The component type "Name" has no string field "Name"', path: ['payload', 'entity'] },
+    ])
+  })
+})
+
 describe('remove-asset with clear', () => {
   const IMG = 'ct_44444444-5555-4666-8777-888888888888'
   const USER = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
@@ -4271,5 +4623,54 @@ describe('remove-asset with clear', () => {
       type: 'product/remove-asset',
       payload: { asset: RING, clear: false },
     })
+  })
+})
+
+describe('the store and a component-list value', () => {
+  const PIPELINE = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+  const STAGES = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
+  const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
+  const CP = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
+  const CA = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  const model = (value: string[]): Model => ({
+    assets: [],
+    definitions: [
+      { id: PIPELINE, label: 'Pipeline', fields: [{ id: STAGES, label: 'stages', type: 'component-list' }] },
+    ],
+    entities: [
+      {
+        id: E,
+        enabled: true,
+        components: [
+          { id: CP, type: PIPELINE, enabled: true, fields: { [STAGES]: value } },
+          { id: CA, type: PIPELINE, enabled: true, fields: {} },
+        ],
+      },
+    ],
+  })
+  const stages = (part: Model) => part.entities[0]?.components[0]?.fields[STAGES]
+
+  it('accepts a correct list in set-field', () => {
+    const store = createStore({ model: model([]) })
+    const next = send(store, store.initial, 'store/set-field', { component: CP, field: STAGES, value: [CA, CP] })
+    expect(stages(next)).toEqual([CA, CP])
+  })
+
+  it('applies a removal of a named component, and keeps the value', () => {
+    const store = createStore({ model: model([CA]) })
+    const next = send(store, store.initial, 'store/remove-component', { component: CA })
+    expect(next.entities[0]?.components.map((component) => component.id)).toEqual([CP])
+    expect(stages(next)).toEqual([CA])
+  })
+
+  it.each([
+    ['one ID two times', [CA, CA]],
+    ['not a list', CA],
+  ])('refuses a set-field with a value that is %s', (_name, value) => {
+    const store = createStore({ model: model([]) })
+    const error = refusal(() => send(store, store.initial, 'store/set-field', { component: CP, field: STAGES, value }))
+    expect(error.problems).toHaveLength(1)
+    expect(error.problems[0]?.message).toContain('"stages"')
   })
 })

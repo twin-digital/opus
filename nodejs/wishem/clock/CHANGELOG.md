@@ -1,5 +1,19 @@
 # @thrashplay/wishem-clock
 
+## 0.1.4
+
+### Patch Changes
+
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 53538e1: Use the new versions of the packages of Wishem.
+- @thrashplay/wishem-hub@0.4.0
+
 ## 0.1.3
 
 ### Patch Changes

@@ -184,7 +184,8 @@ describe('the test guide: the milestone of the tasks', () => {
       const client = connectLink({
         url: linkUrl,
         createSocket: (address) => new WebSocket(address),
-        subsystems: [{ prefix: 'guide-page', kind: 'input' }],
+        // The ID form of the page: a person, so the send starts a task of a script with a secret.
+        subsystems: [{ prefix: 'page', suffix: '-input', kind: 'input' }],
         onLink: ([port]) => {
           resolve(port)
         },

@@ -15,6 +15,8 @@ const groups = [
   'run',
   'tabs',
   'menu',
+  'menu-button',
+  'app-bar',
   'tables',
   'problems',
   'type-panel',
@@ -25,6 +27,12 @@ const groups = [
   'tasks',
   'undo-bar',
   'layout',
+  'stages',
+  'generate',
+  'stage-panel',
+  'image-tab',
+  'add-image',
+  'history',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -110,6 +118,12 @@ const IN_TEST = 'in the test'
 const open = async (page: Page, ...ids: string[]) => {
   await page.goto(ids.length === 0 ? '/style-guide.html' : `/style-guide.html?only=${ids.join(',')}`)
   await page.evaluate(async () => document.fonts.ready)
+  // The driven specimens move the focus and the scroll until their steps end.
+  await page.waitForFunction(
+    () =>
+      (document.getElementById('root')?.childElementCount ?? 0) > 0 &&
+      document.querySelector('[data-drive="running"]') === null,
+  )
 }
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -192,6 +206,39 @@ test('the narrow remove check is 390 pixels wide and needs no horizontal scroll'
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test(
+  'the structure item Duplicate shows a highlight that Remove does not',
+  only('components-structure-light'),
+  async ({ page }) => {
+    const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
+    const limit = { timeout: SPECIMEN_MS }
+    // The specimen then starts at the same whole offset whatever the other specimens hold.
+    await isolate(page, 'entity-list-menu-highlighted')
+    const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+    // The page scrolls to the top at each focus until the first input of a person. A key ends this.
+    await page.keyboard.press('Shift')
+    await duplicate.scrollIntoViewIfNeeded(limit)
+    // Two frames let the page settle after the scroll, so the pointer lands on the item.
+    await page.evaluate(
+      async () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve()
+            })
+          })
+        }),
+    )
+    await duplicate.hover(limit)
+    const background = (item: Locator) =>
+      item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+    const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
+    // Base UI sets the highlight after the pointer move.
+    await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
+    await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
+  },
+)
+
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
   const line = column.getByText('A chain of tasks makes a cycle')
@@ -201,6 +248,39 @@ test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({
   expect(await line.evaluate(lines, undefined, limit)).toBeGreaterThan(1.5)
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
+
+test(
+  'the narrow pixel view shows the first and the last column number and needs no horizontal scroll',
+  only('components-assets-light'),
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const column = page.getByTestId('components-assets-light').getByTestId('pixel-view-narrow')
+    const limit = { timeout: SPECIMEN_MS }
+    await expect(column.locator('[data-pixel-col="0"]')).toHaveText('0', limit)
+    await expect(column.locator('[data-pixel-col="47"]')).toHaveText('47', limit)
+    const boxOf = async (locator: Locator) => {
+      const box = await locator.boundingBox(limit)
+      if (!box) {
+        throw new Error('the element has no box')
+      }
+      return box
+    }
+    // The wrapper of the specimen clips its content.
+    const frame = await boxOf(column.locator('xpath=..'))
+    expect(frame.x + frame.width).toBeLessThanOrEqual(390)
+    for (const part of ['[data-pixel-zoom]', '[data-pixel-col="0"]', '[data-pixel-col="47"]']) {
+      const box = await boxOf(column.locator(part))
+      expect(box.x, part).toBeGreaterThanOrEqual(frame.x)
+      expect(box.y, part).toBeGreaterThanOrEqual(frame.y)
+      expect(box.x + box.width, part).toBeLessThanOrEqual(frame.x + frame.width)
+      expect(box.y + box.height, part).toBeLessThanOrEqual(frame.y + frame.height)
+    }
+    const area = column.locator('[data-pixel-zoom]').locator('xpath=../..')
+    expect(await area.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+    expect(await page.locator('html').evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+  },
+)
 
 test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
   const spinner = page
@@ -370,6 +450,21 @@ test.describe('components section', only(IN_TEST), () => {
       expect(style.color).toBe('rgb(242, 242, 246)')
       expect(await heading.locator('span').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(242, 169, 59)')
       expect(await heading.evaluate((e) => (e as HTMLElement).innerText)).toBe('wishem.')
+    })
+
+    test(`${id}: the product panel specimens of the marks show the badges of the items and the outline of the field`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const items = specimen(page, id, 'Entity list, problem marks').locator('nav li button')
+      await expect(items).toHaveCount(3)
+      await expect(items.nth(0)).toContainText('Error')
+      await expect(items.nth(1)).toContainText('Warning')
+      await expect(items.nth(2)).toContainText(/Error.*Script error|ErrorScript error/)
+      const field = specimen(page, id, 'Inspector, marked field').locator('[data-problem-mark]')
+      await expect(field).toHaveCount(1)
+      await expect(field).toHaveAttribute('data-field', /:/)
+      expect(await field.evaluate((e) => getComputedStyle(e).outlineWidth)).toBe('2px')
     })
 
     test(`${id}: the specimens of the flags show the badge, the groups, and the states of the check box`, async ({
@@ -572,6 +667,50 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimens of the list filter show the box, and the button Clear filter only with text`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const empty = specimen(page, id, 'List filter, empty')
+      await expect(empty.getByRole('searchbox', { name: 'Filter entities' })).toHaveAttribute(
+        'placeholder',
+        'Filter entities',
+      )
+      await expect(empty.getByRole('button', { name: 'Clear filter' })).toHaveCount(0)
+      const text = specimen(page, id, 'List filter, text')
+      await expect(text.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(text.getByRole('button', { name: 'Clear filter' })).toBeVisible()
+      await expect(text.getByRole('status')).toHaveText('3 of 30 entities shown')
+    })
+
+    test(`${id}: the specimens of the rename show a text box named Name of in each state`, async ({ page }) => {
+      await open(page, `components-structure-${theme}`)
+      const labels = [
+        'Entity list, rename empty',
+        'Entity list, rename with name',
+        'Entity list, rename saving',
+        'Entity list, rename refused',
+        'Entity list, rename narrow',
+      ]
+      for (const label of labels) {
+        await expect(specimen(page, id, label).getByRole('textbox', { name: /^Name of/ })).toHaveCount(1)
+      }
+    })
+
+    test(`${id}: the specimens of the entity list filter show the matched rows, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-product-${theme}`)
+      const filtered = specimen(page, id, 'Entity list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter entities' })).toHaveValue('coin')
+      await expect(filtered.locator('li button')).toHaveCount(3)
+      await expect(filtered.getByText('3 of 6', { exact: true })).toBeVisible()
+      await expect(filtered.locator('[aria-current]')).toHaveCount(0)
+      const none = specimen(page, id, 'Entity list, filter, no match')
+      await expect(none.getByText('No entity matches the filter.')).toBeVisible()
+      await expect(none.locator('li')).toHaveCount(0)
+    })
+
     test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
@@ -636,18 +775,18 @@ test.describe('components section', only(IN_TEST), () => {
         name: 'Assets',
         exact: true,
       })
-      await expect(assets).toHaveText('Import imagesAn import adds an asset to the product.AssetsNo assets yet.')
+      await expect(assets).toHaveText('Add image▾An import adds an asset to the product.AssetsNo assets yet.')
     })
 
     test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
       await open(page, `components-assets-${theme}`)
       const idle = specimen(page, id, 'Import, idle')
-      await expect(idle.getByRole('button', { name: 'Import images' })).toBeEnabled()
+      await expect(idle.getByRole('button', { name: 'Add image' })).toBeEnabled()
       await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
       await expect(idle.getByRole('status')).toHaveText('')
       await expect(idle.getByRole('button', { name: 'Clear results' })).toHaveCount(0)
       await expect(idle.locator('input[type="file"]')).toHaveAttribute('tabindex', '-1')
-      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Import images' })).toBeDisabled()
+      await expect(specimen(page, id, 'Import, disabled').getByRole('button', { name: 'Add image' })).toBeDisabled()
       const results = specimen(page, id, 'Import, results')
       await expect(results.getByRole('status').locator('li')).toHaveText([
         'ring.pngImported',
@@ -694,7 +833,7 @@ test.describe('components section', only(IN_TEST), () => {
     test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
       await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
-      const button = assets.getByRole('button', { name: 'Import images' })
+      const button = assets.getByRole('button', { name: 'Add image' })
       await expect(button).toBeEnabled()
       const header = await assets.locator('[data-assets-header]').boundingBox()
       const item = await assets.locator('li').first().boundingBox()
@@ -714,18 +853,35 @@ test.describe('components section', only(IN_TEST), () => {
       const long = select('Field row, asset, long name')
       await expect(long).toHaveCSS('text-overflow', 'ellipsis')
       await expect(long.locator('option:checked')).toHaveText(longText)
-      const wrapper = await specimen(page, id, 'Field row, asset, long name').locator('div.w-48').boundingBox()
+      const row = specimen(page, id, 'Field row, asset, long name')
+      const wrapper = await row.locator('div.w-96').boundingBox()
+      expect(wrapper?.width).toBe(384)
       const box = await long.boundingBox()
       expect(box?.width).toBeLessThanOrEqual(wrapper?.width ?? 0)
-      const cut = await long.evaluate((element: HTMLSelectElement) => {
-        const context = document.createElement('canvas').getContext('2d')
-        if (!context) {
-          return false
-        }
-        context.font = getComputedStyle(element).font
-        return context.measureText(element.selectedOptions[0].text).width > element.clientWidth
-      })
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(240)
+      const layer = row.locator('[data-closed-text]')
+      await expect(layer).toBeVisible()
+      await expect(layer).toHaveAttribute('aria-hidden', 'true')
+      const name = layer.locator(':scope > span').nth(0)
+      const short = layer.locator(':scope > span').nth(1)
+      await expect(name).toContainText('Portrait of the')
+      await expect(short).toHaveText('a_5f0e1d2c')
+      await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+      const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth)
       expect(cut).toBe(true)
+      const shortBox = await short.boundingBox()
+      expect(shortBox?.x ?? 0).toBeGreaterThanOrEqual(box?.x ?? 0)
+      expect((shortBox?.x ?? 0) + (shortBox?.width ?? 0)).toBeLessThanOrEqual((box?.x ?? 0) + (box?.width ?? 0) - 16)
+      await expect(long).toHaveCSS('-webkit-text-fill-color', 'rgba(0, 0, 0, 0)')
+      const colors = await long.evaluate((element: HTMLSelectElement) => ({
+        color: getComputedStyle(element).color,
+        option: getComputedStyle(element.selectedOptions[0]).getPropertyValue('-webkit-text-fill-color'),
+      }))
+      expect(colors.color).not.toBe('rgba(0, 0, 0, 0)')
+      expect(colors.option).not.toBe('rgba(0, 0, 0, 0)')
+      await expect(specimen(page, id, 'Field row, asset').locator('[data-closed-text]')).toBeVisible()
+      await expect(specimen(page, id, 'Field row, asset, no value').locator('[data-closed-text]')).toHaveCount(0)
+      await expect(specimen(page, id, 'Field row, asset, not an option').locator('[data-closed-text]')).toHaveCount(0)
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')
@@ -804,11 +960,26 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, li [tabindex]')).toHaveCount(1)
+      await expect(list.getByRole('searchbox', { name: 'Filter assets' })).toHaveCount(1)
       await expect(list.getByRole('listbox', { name: 'Assets' }).getByRole('option')).toHaveCount(3)
       await expect(list.locator('[tabindex="0"]')).toHaveCount(1)
       await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
+    })
+
+    test(`${id}: the specimens of the asset list filter show the matched option, the count, and the message`, async ({
+      page,
+    }) => {
+      await open(page, `components-assets-${theme}`)
+      const filtered = specimen(page, id, 'Asset list, filter')
+      await expect(filtered.getByRole('searchbox', { name: 'Filter assets' })).toHaveValue('ring.png')
+      await expect(filtered.getByRole('option')).toHaveCount(1)
+      await expect(filtered.locator('[data-asset-label]')).toHaveText('Image')
+      await expect(filtered.locator('[data-assets-header]')).toHaveText('Assets1 of 3')
+      const none = specimen(page, id, 'Asset list, filter, no match')
+      await expect(none.getByText('No asset matches the filter.')).toBeVisible()
+      await expect(none.getByRole('option')).toHaveCount(0)
     })
 
     test(`${id}: the selected asset option has the accent bar, and the forced focus shows a ring on a different option`, async ({
@@ -862,7 +1033,8 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(inspector.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(inspector.locator('fieldset')).toHaveCount(1)
       const none = specimen(page, id, 'Inspector, an asset, no image')
-      await expect(none.getByText('no image', { exact: true })).toBeVisible()
+      // The first is the thumbnail of the header; the pixel view shows the same text.
+      await expect(none.getByText('no image', { exact: true }).first()).toBeVisible()
       await expect(none.locator('dd')).toHaveText(['none', 'none', '0 uses'])
     })
 
@@ -877,7 +1049,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       ).toBe(0)
-      const picture = await box.locator('img').boundingBox()
+      const picture = await box.locator('img').first().boundingBox()
       const list = await box.locator('dl').boundingBox()
       expect(list?.y ?? 0).toBeGreaterThanOrEqual((picture?.y ?? 0) + (picture?.height ?? 0))
     })
@@ -978,6 +1150,29 @@ test.describe('components section', only(IN_TEST), () => {
         clipped: e.scrollWidth > e.clientWidth,
       }))
       expect(cut).toEqual({ overflow: 'ellipsis', clipped: true })
+    })
+
+    test(`${id}: a pressed toggle button has the accent border, and a toggle button not pressed has the control border`, async ({
+      page,
+    }) => {
+      await open(page, `components-forms-${theme}`)
+      const border = (testId: string, token: string) =>
+        specimen(page, id, 'Toggle button')
+          .getByTestId(testId)
+          .getByRole('button')
+          .evaluate((button, name) => {
+            const probe = document.createElement('span')
+            probe.style.color = `var(${name})`
+            button.append(probe)
+            const expected = getComputedStyle(probe).color
+            probe.remove()
+            return { actual: getComputedStyle(button).borderTopColor, expected }
+          }, token)
+      const pressed = await border('toggle-button-on', '--accent')
+      expect(pressed.actual).toBe(pressed.expected)
+      const notPressed = await border('toggle-button-off', '--control-border')
+      expect(notPressed.actual).toBe(notPressed.expected)
+      expect(pressed.actual).not.toBe(notPressed.actual)
     })
 
     test(`${id}: the title field has the display typeface, no lowercase transform, and a maker caret`, async ({
@@ -1578,8 +1773,28 @@ test.describe('prompt box', only('components-forms', 'components-panels'), () =>
   }
 })
 
-test('the page is at the top after it loads, although the open menus take focus', async ({ page }) => {
-  await expect(page.locator('[role="option"]:focus, [role="menu"]:focus')).toHaveCount(1)
+test('the page is at the top after it loads, although the open menus take focus', only(IN_TEST), async ({ page }) => {
+  // The driven specimens give the focus back when their steps end, so the test records the focus events from the start.
+  await page.addInitScript(() => {
+    const seen = { menus: 0, scrolled: 0 }
+    Object.assign(window, { seen })
+    document.addEventListener(
+      'focusin',
+      (event) => {
+        if (event.target instanceof Element && event.target.matches('[role="option"], [role="menu"]')) {
+          seen.menus += 1
+        }
+        setTimeout(() => {
+          seen.scrolled = Math.max(seen.scrolled, window.scrollY)
+        }, 0)
+      },
+      true,
+    )
+  })
+  await open(page)
+  const seen = await page.evaluate(() => (window as unknown as { seen: { menus: number; scrolled: number } }).seen)
+  expect(seen.menus).toBeGreaterThan(0)
+  expect(seen.scrolled).toBe(0)
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const highest = await page.evaluate(
     async () =>
@@ -1680,7 +1895,16 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, long message',
     'Problems, no line and no thing',
     'Problems, views',
+    'Problems, rows of the run',
     'Problems, more than the limit',
+    'Problems, selected row with a place',
+    'Problems, selected row with no place',
+    'Problems, thing not on the page',
+    'Problems, filters at the start',
+    'Problems, a filter on',
+    'Problems, no matching row',
+    'Problems, no selected entity',
+    'Problems, sorted by file',
     'Dock, problems tab',
     'Dock, folded with problems',
     'Dock, narrow',
@@ -1690,7 +1914,7 @@ test.describe('problems specimens', only('components-problems'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -1756,10 +1980,80 @@ test.describe('problems specimens', only('components-problems'), () => {
       await expect(rows.nth(3).getByRole('cell').nth(2)).toHaveText('Leak.tsx')
     })
 
+    test(`${theme}: the rows of the run show the line, the source, and the thing`, async ({ page }) => {
+      const table = specimen(page, 'Problems, rows of the run').getByRole('table', { name: 'Problems' })
+      await expect(table.getByRole('row')).toHaveCount(5)
+      const text = await table.innerText()
+      expect(text).toContain('The script Bomb failed at the event boom: boom')
+      expect(text).toContain('The task of the script Job failed: The task failed on purpose.')
+      expect(text).toContain('The script Wait waits for the field fld_5e6f7a8b')
+      expect(text).toContain('The run stopped')
+      await expect(table.getByRole('cell', { name: '4', exact: true })).toHaveCount(1)
+      await expect(table.getByRole('cell', { name: 'Bomb.ts' })).toHaveCount(1)
+    })
+
+    test(`${theme}: a selected row shows its line and Copy location`, async ({ page }) => {
+      const place = specimen(page, 'Problems, selected row with a place')
+      await expect(place.getByRole('row', { selected: true })).toHaveCount(1)
+      await expect(place.getByRole('status')).toHaveText('Shown in the component type: Entity e_1a2b3c4d · Counter')
+      await expect(place.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const none = specimen(page, 'Problems, selected row with no place')
+      await expect(none.getByRole('status')).toHaveText('This problem has no place on the page.')
+      await expect(none.getByRole('button', { name: 'Copy location' })).toBeVisible()
+      const gone = specimen(page, 'Problems, thing not on the page')
+      await expect(gone.getByRole('status')).toHaveText('Entity e_1a2b3c4d is not on the page now.')
+      await expect(gone.getByRole('button', { name: 'Copy location' })).toHaveCount(0)
+    })
+
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
       const box = specimen(page, 'Problems, more than the limit')
-      await expect(box.getByText('100 of 130 problems shown.')).toBeVisible()
+      await expect(box.getByText('100 of 130 shown.')).toBeVisible()
       await expect(box.getByRole('row')).toHaveCount(101)
+    })
+
+    test(`${theme}: the filter bar at the start has each control, and no shown line`, async ({ page }) => {
+      const box = specimen(page, 'Problems, filters at the start')
+      const bar = box.getByRole('group', { name: 'Filters' })
+      await expect(bar.getByRole('button', { name: 'Errors 2' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Messages 1' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('searchbox', { name: 'Filter problems' })).toBeVisible()
+      await expect(bar.getByRole('button', { name: 'Selected entity only' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('columnheader', { name: 'Severity' })).toHaveAttribute('aria-sort', 'ascending')
+    })
+
+    test(`${theme}: a filter on shows the shown line, and Clear filters brings back each row`, async ({ page }) => {
+      const box = specimen(page, 'Problems, a filter on')
+      await expect(box.getByText('1 of 6 shown.')).toBeVisible()
+      await expect(box.getByRole('row')).toHaveCount(2)
+      await expect(box.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toHaveValue('coin')
+      await box.getByRole('button', { name: 'Clear filters' }).click()
+      await expect(box.getByRole('row')).toHaveCount(7)
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toBeFocused()
+    })
+
+    test(`${theme}: no matching row shows its text, Clear filters, and no table`, async ({ page }) => {
+      const box = specimen(page, 'Problems, no matching row')
+      await expect(box.getByText('No problem matches the filters.')).toBeVisible()
+      await expect(box.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(box.getByRole('table')).toHaveCount(0)
+      const none = specimen(page, 'Problems, no selected entity')
+      await expect(none.getByText('No entity of the product is selected.')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(none.getByRole('table')).toHaveCount(0)
+    })
+
+    test(`${theme}: sorted by file shows the file column ascending, and a click turns it`, async ({ page }) => {
+      const box = specimen(page, 'Problems, sorted by file')
+      const header = box.getByRole('columnheader', { name: 'File' })
+      await expect(header).toHaveAttribute('aria-sort', 'ascending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('Count.ts')
+      await header.getByRole('button').click()
+      await expect(header).toHaveAttribute('aria-sort', 'descending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('tasks/Fetch.ts')
     })
 
     test(`${theme}: the dock has the counts in the tab, and the dock is at most the maximum height`, async ({
@@ -1951,13 +2245,32 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     'Tabs, disabled tab',
     'Tabs, narrow',
     'Tabs, content after a label',
+    'Tabs, fill',
+    'Tabs, more',
+    'Tabs, more open',
+    'Tabs, more with the selected tab from the menu',
   ] as const
+  // Each wait of a test of the menu More (the menu opens or closes in about 100 ms).
+  const MORE_MS = 3000
+  const limit = { timeout: MORE_MS }
+
+  // The open menus of "Tabs, more open" (one for each theme) take the focus and the first press outside them.
+  const closeSpecimenMenus = async (page: Page) => {
+    const menus = page.locator('[role="menu"]')
+    await expect(menus).toHaveCount(themes.length, limit)
+    for (let left = themes.length - 1; left >= 0; left -= 1) {
+      await menus.last().press('Escape', limit)
+      await expect(menus).toHaveCount(left, limit)
+      // The focus goes back to the button of the closed menu.
+      await expect(page.locator('button[aria-haspopup="menu"]:focus')).toHaveCount(1, limit)
+    }
+  }
 
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: each specimen of the tabs shows`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2004,6 +2317,7 @@ test.describe('tabs specimens', only('components-tabs'), () => {
     test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
       const forced = await lookOf(specimen(page, 'Tabs, focus').getByRole('tab').nth(0))
       const real = specimen(page, 'Tabs').getByRole('tab').nth(0)
+      await closeSpecimenMenus(page)
       await specimen(page, 'Tabs').getByRole('tabpanel').click()
       await page.keyboard.press('Shift+Tab')
       await expect(real).toBeFocused()
@@ -2052,11 +2366,137 @@ test.describe('tabs specimens', only('components-tabs'), () => {
       await expect(tabs.nth(0)).toHaveAttribute('aria-controls', /.+/)
       await expect(tabs.nth(1)).toHaveAttribute('aria-controls', /.+/)
     })
+
+    test.describe(`${theme}: the menu More`, () => {
+      const opened = (page: Page) => scope(page).locator('[role="menu"]')
+      const more = (page: Page) => specimen(page, 'Tabs, more').getByRole('button', { name: 'More' })
+      const tab = (page: Page, name: string) => specimen(page, 'Tabs, more').getByRole('tab', { name, exact: true })
+      const item = (page: Page, name: string) => opened(page).getByRole('menuitem', { name, exact: true })
+
+      test('the specimen with the open menu lists the tabs that do not fit', async ({ page }) => {
+        const menu = scope(page).locator('[role="menu"]')
+        await expect(menu).toHaveCount(1, limit)
+        await expect(menu.getByRole('menuitem', { name: 'Six', exact: true })).toBeVisible(limit)
+        await expect(menu.getByRole('menuitem', { name: 'Settings', exact: true })).toHaveCount(0, limit)
+      })
+
+      test.describe('a menu that the test opens', () => {
+        test.beforeEach(async ({ page }) => {
+          await closeSpecimenMenus(page)
+        })
+
+        test('the button has a popup of the type menu, and a choice selects the tab and focuses it', async ({
+          page,
+        }) => {
+          await expect(more(page)).toHaveAttribute('aria-haspopup', 'menu', limit)
+          await expect(more(page)).toHaveAttribute('aria-expanded', 'false', limit)
+          await expect(tab(page, 'Six')).toHaveCount(0, limit)
+          await more(page).click(limit)
+          await expect(more(page)).toHaveAttribute('aria-expanded', 'true', limit)
+          await item(page, 'Six').click(limit)
+          await expect(opened(page)).toHaveCount(0, limit)
+          await expect(tab(page, 'Six')).toHaveAttribute('aria-selected', 'true', limit)
+          await expect(tab(page, 'Six')).toBeFocused(limit)
+          await expect(tab(page, 'Settings')).toBeVisible(limit)
+          await more(page).click(limit)
+          await expect(item(page, 'Five')).toBeVisible(limit)
+          await expect(item(page, 'Six')).toHaveCount(0, limit)
+        })
+
+        test('Escape closes the menu, gives the focus back to the button, and keeps the selection', async ({
+          page,
+        }) => {
+          await more(page).click(limit)
+          await expect(opened(page)).toHaveCount(1, limit)
+          await page.keyboard.press('Escape')
+          await expect(opened(page)).toHaveCount(0, limit)
+          await expect(more(page)).toBeFocused(limit)
+          await expect(tab(page, 'Game')).toHaveAttribute('aria-selected', 'true', limit)
+        })
+
+        for (const key of ['Enter', 'Space', 'ArrowDown']) {
+          test(`${key} on the button after the selected tab opens the menu, and Enter chooses`, async ({ page }) => {
+            await tab(page, 'Game').focus(limit)
+            await page.keyboard.press('Tab')
+            await expect(more(page)).toBeFocused(limit)
+            await page.keyboard.press(key)
+            const items = opened(page).getByRole('menuitem')
+            await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+            // A key reaches the menu only when an item has the focus.
+            await expect(items.nth(0)).toBeFocused(limit)
+            await page.keyboard.press('ArrowDown')
+            await expect(items.nth(1)).toHaveAttribute('data-highlighted', '', limit)
+            await page.keyboard.press('ArrowUp')
+            await expect(items.nth(0)).toHaveAttribute('data-highlighted', '', limit)
+            const name = await items.nth(0).innerText(limit)
+            await page.keyboard.press('Enter')
+            await expect(opened(page)).toHaveCount(0, limit)
+            await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', limit)
+            await expect(tab(page, name)).toBeFocused(limit)
+          })
+        }
+
+        test('Left, Right, Home, and End move only among the tabs in the tab list', async ({ page }) => {
+          const tabs = specimen(page, 'Tabs, more').getByRole('tab')
+          await tab(page, 'Game').focus(limit)
+          await page.keyboard.press('End')
+          await expect(tab(page, 'Settings')).toBeFocused(limit)
+          await page.keyboard.press('ArrowRight')
+          await expect(tab(page, 'Game')).toBeFocused(limit)
+          await page.keyboard.press('ArrowLeft')
+          await expect(tab(page, 'Settings')).toBeFocused(limit)
+          await page.keyboard.press('ArrowLeft')
+          await expect(tabs.nth((await tabs.count()) - 2)).toBeFocused(limit)
+          await page.keyboard.press('Home')
+          await expect(tab(page, 'Game')).toBeFocused(limit)
+        })
+      })
+    })
   }
 })
 
 // Each wait of a menu test (a menu opens or closes in about 100 ms).
 const MENU_MS = 3000
+
+test.describe('menu-button', only('components-menu-button'), () => {
+  for (const theme of themes) {
+    test(`${theme}: Tab, Enter, Down Arrow, and Escape, then Enter on Build, with the keyboard only`, async ({
+      page,
+    }) => {
+      const box = page.getByTestId(`components-${theme}`).getByTestId('menu-button-try')
+      const button = box.getByRole('button', { name: /^Project/ })
+      const limit = { timeout: MENU_MS }
+      // The open specimens are marked at the start, and are not the menu of this test.
+      const specimens = page.getByTestId(`components-${theme}`).locator('[role="menu"]')
+      await expect(specimens).toHaveCount(1, limit)
+      await specimens.evaluate((menu) => {
+        menu.setAttribute('data-specimen', '')
+      })
+      const opened = page.getByTestId(`components-${theme}`).locator('[role="menu"]:not([data-specimen])')
+      const build = opened.getByRole('menuitem', { name: 'Build' })
+      // A click on the line after the button sets the start of the Tab order.
+      await box.getByText(/^Last choice:/).click(limit)
+      await page.keyboard.press('Shift+Tab')
+      await expect(button).toBeFocused(limit)
+      await page.keyboard.press('Enter')
+      await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await expect(build).toBeFocused(limit)
+      await page.keyboard.press('ArrowDown')
+      await expect(opened.getByRole('menuitem', { name: 'Guide' })).toHaveAttribute('data-highlighted', '', limit)
+      await page.keyboard.press('Escape')
+      await expect(opened).toHaveCount(0, limit)
+      await expect(button).toBeFocused(limit)
+      await expect(box.getByText(/^Last choice:/)).toHaveText('Last choice: none', limit)
+      await page.keyboard.press('Enter')
+      await expect(build).toHaveAttribute('data-highlighted', '', limit)
+      await expect(build).toBeFocused(limit)
+      await page.keyboard.press('Enter')
+      await expect(opened).toHaveCount(0, limit)
+      await expect(button).toBeFocused(limit)
+      await expect(box.getByText(/^Last choice:/)).toHaveText('Last choice: Build', limit)
+    })
+  }
+})
 
 test.describe('menu', only('components-menu'), () => {
   const SURFACE = { light: 'rgb(255, 255, 255)', dark: 'rgb(27, 27, 48)' }
@@ -2100,7 +2540,7 @@ test.describe('menu', only('components-menu'), () => {
     }
 
     test.beforeEach(async ({ page }) => {
-      const specimens = scope(page).locator('[role="menu"]')
+      const specimens = scope(page).getByRole('menu', { name: 'Actions of hero.png' })
       await expect(specimens).toHaveCount(3, { timeout: MENU_MS })
       await specimens.evaluateAll((menus) => {
         for (const menu of menus) {
@@ -2119,6 +2559,8 @@ test.describe('menu', only('components-menu'), () => {
     })
 
     test(`${theme}: the page scrolls with the menus open`, only(), async ({ page }) => {
+      // The two open row menus of the asset list.
+      await expect(scope(page).getByRole('menu', { name: 'Asset actions' })).toHaveCount(2, { timeout: MENU_MS })
       await page.evaluate(() => {
         window.scrollTo(0, 200)
       })
@@ -2363,14 +2805,54 @@ test.describe('tables specimens', only('components-tables'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the four specimens show, and the empty one has no table`, async ({ page }) => {
-      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow']) {
+    test(`${theme}: the six specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of [
+        'Table',
+        'Table, empty',
+        'Table, long text',
+        'Table, narrow',
+        'Table, selectable',
+        'Table, sortable',
+      ]) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
       await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
       await expect(specimen(page, 'Table').getByRole('row')).toHaveCount(4)
       await expect(specimen(page, 'Table, empty').getByRole('table')).toHaveCount(0)
       await expect(specimen(page, 'Table, empty').getByText('No problems.')).toBeVisible()
+    })
+
+    test(`${theme}: Down moves the focus between the rows of the selectable table`, async ({ page }) => {
+      const grid = specimen(page, 'Table, selectable').getByRole('grid', { name: 'Sample table, selectable' })
+      const rows = grid.locator('tbody tr')
+      await expect(grid).toHaveAttribute('aria-readonly', 'true')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+      await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'false')
+      await specimen(page, 'Table, narrow').getByRole('region', { name: 'Sample table, narrow' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(rows.nth(0)).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(rows.nth(1)).toBeFocused()
+      await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    test(`${theme}: the sortable tables show the sorted column, and Tab reaches a header button with a focus ring`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Table, sortable')
+      const up = box.getByRole('table', { name: 'Sample table, sorted ascending' })
+      const down = box.getByRole('table', { name: 'Sample table, sorted descending' })
+      await expect(up.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'ascending')
+      await expect(down.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'descending')
+      await expect(up.getByRole('columnheader', { name: /Severity/ })).not.toHaveAttribute('aria-sort')
+      const button = up.getByRole('button', { name: /Severity/ })
+      await specimen(page, 'Table, selectable').getByRole('grid').locator('tbody tr').first().focus()
+      await page.keyboard.press('Tab')
+      await expect(box.getByRole('region', { name: 'Sample table, sorted ascending' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(button).toBeFocused()
+      expect(await button.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
     })
 
     test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
@@ -2410,6 +2892,16 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'Component type panel, wish',
     'Component type panel, wish of the agent',
     'Component type panel, code',
+    'Code, marked line',
+    'Code, line not in the file',
+    'Code, files of a type',
+    'Code editor, no file',
+    'Code editor, a file',
+    'Code editor, problem line',
+    'Code editor, not saved',
+    'Code editor, saved with problems',
+    'Code editor, changed outside',
+    'Code editor, leave check',
     'Component type panel, no script',
     'Component type panel, error',
     'Component type panel, working',
@@ -2425,7 +2917,7 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
     const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
 
-    test(`${theme}: the twelve specimens show`, async ({ page }) => {
+    test(`${theme}: the specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
@@ -2472,6 +2964,63 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(code).toContainText("const COLORS = ['#1d4ed8'")
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(code).toBeFocused()
+    })
+
+    test(`${theme}: the marked lines show in the role of the severity, with the line below the code`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, marked line')
+      const marks = box.locator('mark')
+      await expect(marks).toHaveCount(3)
+      await expect(box.locator('[data-line-note]')).toHaveText([
+        'Line 7: The error of the script Color in the handler.',
+        'Line 7: The warning of the script Color in the handler.',
+        'Line 7: The message of the script Color in the handler.',
+      ])
+      const styles = await marks.evaluateAll((all) =>
+        all.map((e) => {
+          const { borderInlineStartWidth, borderInlineStartColor, backgroundColor } = getComputedStyle(e)
+          const region = getComputedStyle(e.closest('pre')!)
+          return { borderInlineStartWidth, borderInlineStartColor, backgroundColor, ground: region.backgroundColor }
+        }),
+      )
+      expect(styles.map((style) => style.borderInlineStartWidth)).toEqual(['2px', '2px', '2px'])
+      expect(new Set(styles.map((style) => style.borderInlineStartColor)).size).toBe(3)
+      for (const style of styles) {
+        expect(style.backgroundColor).not.toBe(style.ground)
+      }
+      await expect(box.getByRole('tab', { name: 'Code Error' })).toBeVisible()
+      const numbers = box.locator('[data-line="7"] > [aria-hidden="true"]')
+      await expect(numbers).toHaveText(['7', '7', '7'])
+      expect(await numbers.first().evaluate((e) => getComputedStyle(e).userSelect)).toBe('none')
+    })
+
+    test(`${theme}: a line after the end gives no mark`, async ({ page }) => {
+      const box = specimen(page, 'Code, line not in the file')
+      await expect(box.locator('mark')).toHaveCount(0)
+      await expect(box.locator('[data-line-note]')).toHaveText('Line 40 is not in the file now.')
+    })
+
+    test(`${theme}: the select File shows the files of a type, and Tab goes from it to the code region`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Code, files of a type')
+      const select = box.getByRole('combobox', { name: 'File' })
+      await expect(select).toHaveText('scripts/Color.ts')
+      await expect(box.getByRole('tab', { name: 'Code Warning' })).toBeVisible()
+      await select.click()
+      await expect(page.getByRole('option')).toHaveText([
+        'scripts/Color.ts',
+        'scripts/Color.script.json',
+        'views/ClearColor.tsx',
+        'views/ClearColor.view.json',
+      ])
+      await page.getByRole('option', { name: 'views/ClearColor.tsx' }).click()
+      const code = box.getByLabel('Code of views/ClearColor.tsx')
+      await expect(code).toContainText('export const ClearColor')
+      await select.focus()
       await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })
@@ -2610,7 +3159,7 @@ test.describe('package request specimens', only('components-wish-box'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the eight specimens show`, async ({ page }) => {
+    test(`${theme}: the ten specimens show`, async ({ page }) => {
       for (const name of names) {
         await expect(specimen(page, name)).toHaveCount(1)
       }

@@ -49,16 +49,16 @@ const fault = async (promise: Promise<unknown>) => {
 }
 
 describe('readManifest', () => {
-  it('reads the fixture with 10 slots', async () => {
+  it('reads the fixture with 13 slots', async () => {
     const slots = await readManifest(`${fixtures}asset-slots.json`)
-    expect(slots).toHaveLength(10)
+    expect(slots).toHaveLength(13)
     expect(slots[0]).toEqual({
       name: 'player-ship',
-      width: 48,
-      height: 48,
+      width: 64,
+      height: 64,
       description: 'The ship of the player, at the bottom of the stage.',
     })
-    expect(slots.at(-1)).toMatchObject({ name: 'background', width: 448, height: 512 })
+    expect(slots.at(-1)).toMatchObject({ name: 'background', width: 608, height: 688 })
   })
 
   it('names the file and the slot for a slot with no width', async () => {
@@ -105,7 +105,7 @@ describe('readBrief', () => {
     expect(brief.pixelScale).toBe(1)
     expect(brief.outline.rule).toBe('required')
     expect(brief.light).toBe('top-left')
-    expect(Object.keys(brief.slots)).toHaveLength(10)
+    expect(Object.keys(brief.slots)).toHaveLength(13)
   })
 
   it('names the file for a brief with no palette colour', async () => {

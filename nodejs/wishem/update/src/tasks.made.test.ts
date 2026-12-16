@@ -83,6 +83,7 @@ const open = (options: { mirror?: boolean } = {}) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { image: IMAGE, prompt: PROMPT, service: SERVICE },
       handlers: {

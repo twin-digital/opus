@@ -67,33 +67,34 @@ describe('the location of a problem in a large state file', () => {
   }
 
   it(`locates the problem in no more than ${LIMIT} times the time of the read`, { timeout: 20_000 }, async () => {
+    // Time the read and the location apart: the read is not measured twice, so its noise does not enter the ratio.
+    const first = await read()
     let located: Problem[] = []
     const timeRead = async () => {
       const start = performance.now()
       await read()
       return performance.now() - start
     }
-    const timeLocated = async () => {
+    const timeLocation = () => {
       const start = performance.now()
-      const { result, problems } = await read()
-      located = locateProblems(problems, result)
+      located = locateProblems(first.problems, first.result)
       return performance.now() - start
     }
 
     for (let i = 0; i < WARM_UPS; i += 1) {
       await timeRead()
-      await timeLocated()
+      timeLocation()
     }
     let shortestRead = Infinity
-    let shortestLocated = Infinity
+    let shortestLocation = Infinity
     for (let i = 0; i < RUNS; i += 1) {
       shortestRead = Math.min(shortestRead, await timeRead())
-      shortestLocated = Math.min(shortestLocated, await timeLocated())
+      shortestLocation = Math.min(shortestLocation, timeLocation())
     }
 
-    const ratio = shortestLocated / shortestRead
+    const ratio = (shortestRead + shortestLocation) / shortestRead
     console.info(
-      `timing: read ${shortestRead.toFixed(1)} ms, read with location ${shortestLocated.toFixed(1)} ms, ratio ${ratio.toFixed(2)}`,
+      `timing: read ${shortestRead.toFixed(1)} ms, location ${shortestLocation.toFixed(1)} ms, ratio ${ratio.toFixed(2)}`,
     )
     expect(located).toHaveLength(1)
     expect(located[0]).toMatchObject({ source: 'state.json', line: tenLine, column: tenColumn })

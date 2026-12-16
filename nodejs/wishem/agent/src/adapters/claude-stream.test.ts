@@ -44,9 +44,84 @@ const NO_SERVER = 'The agent could not connect to the tool server of the workben
 const notAllowed = (names: string) =>
   `The Claude command gave the agent the tools ${names}, which are not tools of Wishem, so the wish did not start.`
 
+describe('createClaudeStream: turns and totals', () => {
+  it('gives the turn and usage steps of success.ndjson', () => {
+    const { steps } = play(fixture('success'))
+    expect(steps.filter((step) => step.type !== 'tool')).toEqual([{ type: 'usage', turns: 2 }])
+  })
+
+  it('gives a turn step for each assistant line of real-success.ndjson, and the usage of the result line', () => {
+    const { steps } = play(fixture('real-success'))
+    expect(steps.filter((step) => step.type === 'turn')).toEqual([
+      { type: 'turn', id: 'msg_fake01', outputTokens: 24 },
+      { type: 'turn', id: 'msg_fake01', outputTokens: 24 },
+      { type: 'turn', id: 'msg_fake02', outputTokens: 8 },
+      { type: 'turn', id: 'msg_fake02', outputTokens: 8 },
+      { type: 'turn', id: 'msg_fake03', outputTokens: 8 },
+      { type: 'turn', id: 'msg_fake03', outputTokens: 8 },
+      { type: 'turn', id: 'msg_fake04', outputTokens: 242 },
+    ])
+    expect(steps.filter((step) => step.type === 'usage')).toEqual([
+      { type: 'usage', apiMs: 9420, turns: 5, outputTokens: 734 },
+    ])
+  })
+
+  it('gives the turn steps before the tool step of the same line, and the totals of turns.ndjson', () => {
+    const { steps, result: outcome } = play(fixture('turns'))
+    expect(steps).toEqual([
+      { type: 'turn', id: 'msg_1' },
+      { type: 'turn', id: 'msg_1', outputTokens: 120 },
+      { type: 'turn', id: 'msg_2' },
+      { type: 'tool', name: 'readScript' },
+      { type: 'usage', apiMs: 301200, turns: 31, outputTokens: 48210 },
+    ])
+    expect(outcome).toEqual({ ok: true, reply: 'Done.' })
+  })
+
+  it('leaves out a value of the result line that is not a whole number of 0 or more', () => {
+    const { steps } = play(fixture('usage-bad'))
+    expect(steps.at(-1)).toEqual({ type: 'usage', turns: 2 })
+  })
+
+  it('gives no turn for an assistant line with no message ID, and still gives its tools', () => {
+    const { steps } = play([
+      INIT,
+      JSON.stringify({
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', name: 'mcp__wishem__query', input: {} }] },
+      }),
+    ])
+    expect(steps).toEqual([{ type: 'tool', name: 'query' }])
+  })
+
+  it.each([[-1], [1.5], ['3']])('leaves out the output tokens %j of a line', (tokens) => {
+    const { steps } = play([
+      INIT,
+      JSON.stringify({ type: 'assistant', message: { id: 'm', content: [], usage: { output_tokens: tokens } } }),
+    ])
+    expect(steps).toEqual([{ type: 'turn', id: 'm' }])
+  })
+
+  it('gives no usage step for a result line before init', () => {
+    const { steps } = play([result('Not logged in', true)])
+    expect(steps.some((step) => step.type === 'usage')).toBe(false)
+  })
+
+  it('gives no step after a stop', () => {
+    const { steps } = play([
+      INIT,
+      JSON.stringify({ type: 'assistant', message: { id: 'a', content: [{ type: 'tool_use', name: 'Bash' }] } }),
+      JSON.stringify({ type: 'assistant', message: { id: 'b', content: [] } }),
+      JSON.stringify({ type: 'result', is_error: false, result: 'x', num_turns: 1 }),
+    ])
+    expect(steps.map((step) => step.type)).toEqual(['turn', 'stop'])
+  })
+})
+
 describe('createClaudeStream: a recorded stream', () => {
   it('gives a tool event for each wishem tool, skips a line that is not JSON and an unknown type, and gives the reply', () => {
-    const { steps, result: outcome } = play(fixture('success'))
+    const { steps: all, result: outcome } = play(fixture('success'))
+    const steps = all.filter((step) => step.type === 'tool')
     expect(steps).toEqual([
       { type: 'tool', name: 'query' },
       { type: 'tool', name: 'writeScript' },
@@ -56,7 +131,8 @@ describe('createClaudeStream: a recorded stream', () => {
 
   it('plays the real stream of one run of claude 2.1.334: four tools, the reply, and no usage limit for allowed_warning', () => {
     const lines = fixture('real-success')
-    const { steps, result: outcome } = play(lines)
+    const { steps: all, result: outcome } = play(lines)
+    const steps = all.filter((step) => step.type === 'tool')
     expect(steps).toEqual([
       { type: 'tool', name: 'guide' },
       { type: 'tool', name: 'query' },
@@ -82,7 +158,7 @@ describe('createClaudeStream: a recorded stream', () => {
       '{"type":"mystery"}',
       result('Done.', false),
     ])
-    expect(steps).toEqual([])
+    expect(steps).toEqual([{ type: 'usage' }])
     expect(outcome).toEqual({ ok: true, reply: 'Done.' })
   })
 
@@ -148,7 +224,7 @@ describe('createClaudeStream: the init guard', () => {
 
   it('accepts the status pending of wishem', () => {
     const { steps, result: outcome } = play(fixture('no-tool-server-pending'))
-    expect(steps).toEqual([])
+    expect(steps).toEqual([{ type: 'usage', turns: 2 }])
     expect(outcome).toEqual({ ok: true, reply: 'The reply.' })
   })
 

@@ -116,6 +116,11 @@ The tool SHALL send no input, and SHALL give an error result, when the target ha
 - **WHEN** the state has `scripts/Count.ts`, and a client calls `writeScript` with the name `count`
 - **THEN** the result is an error result with the text `The name count differs only in case from the script Count. Use the name Count, or a different name.`
 
+#### Scenario: A file whose suffix differs only in case
+
+- **WHEN** the state has `scripts/Count.SCRIPT.json` and no `scripts/Count.script.json`, and a client calls `writeScript` with the name `Count`
+- **THEN** the result is an error result with the text `The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.`, and the record has no new input
+
 #### Scenario: A file on the disk that is not state
 
 - **WHEN** `Leak.ts` of the scripts folder of the product is a link, the code storage synced and did not take it, and a client calls `writeScript` with the name `Leak` and a `sidecar`
@@ -241,3 +246,211 @@ With `sidecar.secrets`, `writeScript` SHALL write a sidecar whose key `secrets` 
 
 - **WHEN** a client calls `writeScript` with `sidecar.secrets` set to `["fake-image", "fake-image"]`
 - **THEN** the result holds the problem `Fetcher.script.json: the secret "fake-image" is in the list two times`, and the state does not change
+
+### Requirement: editScript and editView change named parts of the code of the state
+
+`editScript` and `editView` SHALL take `target`, `name`, `edits` (1 to 50 pairs `{ old, new }`, each `old` not empty), and the optional `sidecar`; `editScript` also takes the optional `wish`. The tool SHALL apply the edits in order to the code file of the state. Each edit SHALL replace the one occurrence of its `old` in the code that the edits before it gave. The tool SHALL then do what `writeScript` or `writeView` does with that code.
+
+#### Scenario: One edit of a script
+
+- **WHEN** the state has the `Count.ts` of the sample product, which holds `{ count: count + 1 }` one time, and a wish calls `editScript` with the name `Count` and `edits: [{ "old": "count + 1", "new": "count + 5" }]`
+- **THEN** the wish sends one input with the source of the wish, `Count.ts` holds `{ count: count + 5 }`, each other line of `Count.ts` stays, and the result is `{ ok, seq, files, props, warnings }`
+
+#### Scenario: Two edits in order
+
+- **WHEN** a wish calls `editView` for `AppBar` with `edits: [{ "old": "<p>", "new": "<h1>" }, { "old": "</p>", "new": "</h1>" }]`, and the code of `AppBar.tsx` is `const AppBarView = ({ title }: Props) => <p>{title}</p>`, with `<p>` and `</p>` one time each
+- **THEN** `AppBar.tsx` holds `<h1>{title}</h1>`, and the input holds the code file and no other change of the view
+
+#### Scenario: A hand edit outside the edit stays
+
+- **WHEN** a person added the line `// hand edit` to the end of `Count.ts` by hand, and the wish then calls `editScript` with the edit `{ "old": "count + 1", "new": "count + 5" }`
+- **THEN** the written `Count.ts` holds the line `// hand edit` and `count + 5`
+
+#### Scenario: A hand edit inside the text of old
+
+- **WHEN** a person changed the line of `Count.ts` that holds `count + 1` by hand after the last read of the agent, and a wish calls `editScript` with the `old` text `count + 1`
+- **THEN** the result is an error result with the text that starts `Edit 1: the text of old is not in the code`, the record holds no input of the wish, and the part keeps the hand edit
+
+#### Scenario: Edits that give the code of the state
+
+- **WHEN** a wish calls `editScript` for `Count` with `edits: [{ "old": "count + 1", "new": "count + 1" }]`, and the sidecar does not change
+- **THEN** the result is `{ ok, unchanged: true, props, warnings }`, and the tool sends no input
+
+### Requirement: A small edit has a small call
+
+The arguments of `editScript` and `editView` SHALL hold the edits only. No argument SHALL hold the lines of the file that the edits do not name.
+
+#### Scenario: One line in a script of 300 lines
+
+- **WHEN** a script of 300 lines is in the state, and a wish calls `editScript` with one edit that changes one line
+- **THEN** the arguments of the call, as JSON, are smaller than 1 KB (1024 bytes), and the result is ok
+
+### Requirement: An edit is one change of the wish
+
+A successful `editScript` or `editView` SHALL be one input of the wish, and one change in the change list of the wish, as a successful write is. The undo of the wish SHALL restore the code that the state had before the edit.
+
+#### Scenario: Undo of a wish with an edit
+
+- **WHEN** a wish changes `Count.ts` with `editScript`, and the designer undoes the wish
+- **THEN** `Count.ts` holds the code that it had before the wish, and a hand edit made before the wish stays
+
+#### Scenario: The change list shows an edit
+
+- **WHEN** a wish makes one successful `editScript` call
+- **THEN** the entry of the wish in the wish list has the tool `editScript` and `changes: 1`, as an entry with one `writeScript` has
+
+### Requirement: An edit that does not name one part of the code is refused
+
+The tool SHALL send no input and SHALL give an error result when the state has no code file of the name, when the `old` of an edit is not in the code, or when it occurs more than one time. The text of the result SHALL name the tool to use for a new file, or the number of the edit, counted from 1.
+
+#### Scenario: A new script
+
+- **WHEN** the state has no `Flame.ts`, and a wish calls `editScript` with the name `Flame`
+- **THEN** the result is an error result with the text `The script Flame has no code in the state, so it was not changed. Use writeScript for a new script.`, and the record holds no new input
+
+#### Scenario: Text that is not in the code
+
+- **WHEN** a wish calls `editView` for `AppBar` with a first edit that matches and a second edit whose `old` is `<span>`, which `AppBar.tsx` does not have
+- **THEN** the result is an error result with the text `Edit 2: the text of old is not in the code of the view AppBar, so the view AppBar was not written. Read it again.`, and the record holds no new input
+
+#### Scenario: Text that occurs two times
+
+- **WHEN** the `Count.ts` of the sample product has `count` in four places, and a wish calls `editScript` for `Count` with `edits: [{ "old": "count", "new": "total" }]`
+- **THEN** the result is an error result with the text `Edit 1: the text of old occurs more than one time in the code of the script Count, so the script Count was not written. Give more text around it.`, and the record holds no new input
+
+#### Scenario: Text that an earlier edit removed
+
+- **WHEN** a wish calls `editScript` with `edits: [{ "old": "count + 1", "new": "count + 5" }, { "old": "count + 1", "new": "count + 2" }]`, and `Count.ts` has `count + 1` one time
+- **THEN** the result is an error result with the text that starts `Edit 2: the text of old is not in the code`, and the record holds no new input
+
+### Requirement: An edit has the refusals, the check, and the stored wish rules of a write
+
+Each refusal of a write before the check, the check, the problems result, the sidecar rules, the stored wish rules of `writeScript`, the result of the hub, and the stop when a hand edit occurs while the check runs SHALL apply to `editScript` and `editView` with the same texts. The tool SHALL find the code to edit in the same read of the code part that the stop compares with.
+
+#### Scenario: Edited code that does not pass the check
+
+- **WHEN** a wish calls `editScript` for `Count` with the edit `{ "old": "count + 1", "new": "count + 'a'" }`, which gives a type error
+- **THEN** the result is the error result of a write with the text `The check found problems, so the script Count was not written.` and the problems, and the record holds no new input
+
+#### Scenario: A hand edit while the check runs
+
+- **WHEN** a call of `editScript` for `Count` is held after its check and before its input, and the storage takes a hand edit of `Count.ts` as an input
+- **THEN** the result is an error result with the text `The script Count changed while the check ran, so it was not written. Read it again, and keep each hand edit.`, the record holds no input of the wish, and the part holds the hand edit
+
+#### Scenario: A stored wish of the agent
+
+- **WHEN** the stored wish of `Count` has `by: "agent"`, and a wish from the wish box calls `editScript` for `Count` with an edit that changes the code and no argument `wish`
+- **THEN** the result is an error result with the text `The code of the script Count changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script Count was not written.`
+
+#### Scenario: A view of the installed workbench
+
+- **WHEN** a wish calls `editView` with the target `workbench` and the views of the installed workbench
+- **THEN** the result is the error result of `writeView` for a folder that is only read, and the record holds no new input
+
+### Requirement: removeScript and removeView remove a code file as one input of the wish
+
+`removeScript` and `removeView` SHALL take `target` and `name`, and SHALL send one `set-files` input of the code part of the target, with the source of the wish session, that sets to `null` the code file and the sidecar of the name that the state has. They SHALL send no input for each refusal of a write, a name that the state does not have, a code file that a file of its folder imports, and a hand edit before the input.
+
+#### Scenario: Remove a test view of the workbench
+
+- **WHEN** a wish writes the view `TryCompare` of the target `workbench` with `writeView`, and then calls `removeView` for the target `workbench` with the name `TryCompare`
+- **THEN** the result holds `ok: true`, the `seq` of the input, and `files: ["views/TryCompare.tsx", "views/TryCompare.view.json"]`, the record holds one `code/set-files` input with the source of the wish whose `files` sets both paths to `null`, and the part `code` has neither file
+
+#### Scenario: The change list shows a removal
+
+- **WHEN** a wish makes one successful `removeScript` call and no other change
+- **THEN** the entry of the wish in the wish list has the tool `removeScript` and `changes: 1`
+
+#### Scenario: Undo of the wish
+
+- **WHEN** the product has the script `Count`, a wish removes it with `removeScript`, and the designer undoes the wish
+- **THEN** `scripts/Count.ts` and `scripts/Count.script.json` hold the texts that they had before the wish
+
+#### Scenario: A file that another file imports
+
+- **WHEN** the views folder of the product has the view `Badge` and the view `Panel`, `Panel.tsx` imports `./Badge.tsx`, and a client calls `removeView` for the target `product` with the name `Badge`
+- **THEN** the result is the error result `The view Badge was not removed, because these files import it: Panel.tsx.`, and the record holds no new input
+
+#### Scenario: A name that is not state
+
+- **WHEN** the state has no `scripts/Nope.ts` and no `scripts/Nope.script.json`, the disk has no entry with these names, and a client calls `removeScript` for the target `product` with the name `Nope`
+- **THEN** the result is the error result `The product has no script Nope.`, and the record holds no new input
+
+#### Scenario: A view of the installed workbench
+
+- **WHEN** the views folder of the workbench is only read, and a client calls `removeView` for the target `workbench` with the name `AppBar`
+- **THEN** the result is the error result `The views folder of the workbench is only read (the views of the installed workbench), so the view AppBar was not removed.`, and no file changes
+
+#### Scenario: A name that differs only in case
+
+- **WHEN** the state has `scripts/Count.ts`, and a client calls `removeScript` with the name `count`
+- **THEN** the result is the error result `The name count differs only in case from the script Count. Use the name Count.`, and the record holds no new input
+
+#### Scenario: A file on the disk that is not state
+
+- **WHEN** `Leak.ts` of the scripts folder of the product is a link, the code storage synced and did not take it, and a client calls `removeScript` for the target `product` with the name `Leak`
+- **THEN** the result is the error result `The file scripts/Leak.ts of the product is not in the state (for example a link, or a file that is not text or is too large), so the script Leak was not removed. Ask the designer to remove or rename the file.`, the record holds no new input, and the link does not change
+
+#### Scenario: A helper file
+
+- **WHEN** the state has `scripts/Util.ts` and no `scripts/Util.script.json`, and a client calls `removeScript` with the name `Util`
+- **THEN** the result is the error result `The file Util.ts is a helper file (it has no sidecar), so the script Util was not removed.`, and the record holds no new input
+
+#### Scenario: A hand edit before the input
+
+- **WHEN** a call of `removeScript` for `Count` is held before its input, the storage takes a hand edit of `Count.ts` as an input, and the call continues
+- **THEN** the result is the error result `The script Count changed while the removal ran, so it was not removed. Read it again.`, the record holds no input of the wish, and the part holds the hand edit
+
+### Requirement: saveCode writes the code of a person with its problems
+
+The tool server SHALL have `saveCode({ target, path, code, base })`, the save of a person, for the code file of a script (`scripts/<name>.ts`) or a view (`views/<name>.tsx`) with its sidecar in the code part. It SHALL run `checkCode` with the sidecar of the state, write the code file as one input `code/setFiles` also when the check finds problems, and give `{ status: "saved", seq, problems, more }`.
+
+#### Scenario: A save with a type error
+
+- **WHEN** a client calls `saveCode` for `scripts/Count.ts` with code that has a type error on line 4, and the base is the text of the state
+- **THEN** the part `product-code` holds the new code, the record holds one input of the source `code-editor`, and the result holds `status: "saved"` and the problem of line 4
+
+### Requirement: saveCode writes only the code file
+
+`saveCode` SHALL write only the code file, never the sidecar, and SHALL apply no rule of the stored wish. When the code is the text of the state, it SHALL send no input and give `{ status: "unchanged", problems, more }`.
+
+#### Scenario: The same text
+
+- **WHEN** a client calls `saveCode` for `scripts/Count.ts` with the text of the state
+- **THEN** the result has `status: "unchanged"`, and the record holds no new input
+
+### Requirement: saveCode writes only on the text that the person changed
+
+`saveCode` SHALL compare the text of the file in the state with `base` before the check and after it. When they differ, it SHALL send no input and SHALL give `{ status: "changed", text: "<path> changed outside the editor." }`.
+
+#### Scenario: A hand edit during the check
+
+- **WHEN** a text editor changes `scripts/Count.ts` while the check of a save runs
+- **THEN** the result has `status: "changed"`, and the part holds the text of the text editor
+
+### Requirement: saveCode refuses a save that it cannot do
+
+`saveCode` SHALL send no input and SHALL give `{ status: "refused", text }` for: a path that is not the code file of a script or a view with a sidecar; a target with no code part, or with a folder that is only read; code above the size limit of `checkSizes`; a tool server that closes; and a refusal of the hub or of the store.
+
+#### Scenario: A sidecar path
+
+- **WHEN** a client calls `saveCode` for `scripts/Count.script.json`
+- **THEN** the result has `status: "refused"`, and the record holds no new input
+
+### Requirement: A save writes when the check cannot run
+
+When the check cannot run for a reason other than the size or a close (time, memory, busy, files, failed), `saveCode` SHALL write the code, and the result SHALL have `checkNote` set to the text of the check error and no problems.
+
+#### Scenario: The check does not end in time
+
+- **WHEN** the check of a save stops at its time limit
+- **THEN** the code is written, and the result has `status: "saved"`, no problems, and the `checkNote` of the time limit
+
+### Requirement: A save of a person is a hand edit for the agent
+
+Each input of `saveCode` SHALL have the source `code-editor`. `readScript` and `readView` SHALL give `changedBy: "person"` after it, and the undo of a wish SHALL count it as a later change.
+
+#### Scenario: readScript after a save
+
+- **WHEN** a person saves `scripts/Count.ts` as the input 21, and the agent calls `readScript` for `Count`
+- **THEN** the result holds `changedBy: "person"` and the warning `The script Count has a hand edit (input 21). Keep each hand edit that the wish does not change.`

@@ -25,6 +25,13 @@ describe('task', () => {
     expect(taskOptions(task(() => Promise.resolve(undefined), { timeLimit: 1 }))).toEqual({ timeLimit: 1 })
   })
 
+  it('keeps the option partial in the mark only when it is true', () => {
+    const run = () => Promise.resolve(undefined)
+    expect(taskOptions(task(run, { partial: true }))).toStrictEqual({ timeLimit: 120, partial: true })
+    expect(taskOptions(task(run, { partial: false }))).toStrictEqual({ timeLimit: 120 })
+    expect(taskOptions(task(run))).toStrictEqual({ timeLimit: 120 })
+  })
+
   it.each([0, 3601, 1.5, Number.NaN, -1])('throws a TypeError for the time limit %s', (timeLimit) => {
     expect(() => task(() => Promise.resolve(undefined), { timeLimit })).toThrow(new TypeError(LIMIT_MESSAGE))
   })

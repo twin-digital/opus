@@ -1,8 +1,21 @@
-import { createStore } from '@thrashplay/wishem-core'
+import { codeInputs, createStore } from '@thrashplay/wishem-core'
 import { createHub, REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
-import { connect, sampleProductModel, SET_COUNT, startFixture, toolContext } from '../test-support.js'
+import {
+  addTryType,
+  connect,
+  COUNT_TEN,
+  heldAt,
+  holdingUpdate,
+  sampleProductModel,
+  SET_COUNT,
+  startFixture,
+  TRY_TYPE,
+  TRY_VIEW,
+  toolContext,
+  within,
+} from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
 import { isWishAnswer, TAG_OF } from '../wishes/answer.js'
 import type { WishAnswer } from '../wishes/answer.js'
@@ -11,9 +24,12 @@ import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import { SESSION_CLOSED } from './change.js'
 import { addComponentType } from './definitions.js'
 import { setField } from './entities.js'
+import { removeScript, removeView } from './remove-code.js'
 import { reply } from './reply.js'
 import { replySchema } from './schemas.js'
 import type { ToolContext } from './types.js'
+import { rig } from './write-code-test-support.js'
+import { writeScript, writeView } from './write-code.js'
 
 let fixture: Fixture | undefined
 const connections: Connection[] = []
@@ -192,6 +208,29 @@ describe('reply', () => {
       text: SESSION_CLOSED,
     })
     expect(answers).toEqual([])
+  })
+})
+
+describe('the result of reply with a held fault', () => {
+  const heldFault = { ...heldAt(1), script: 'ArtGenerator' }
+
+  it('holds the answer and the fault, and keeps the answer', async () => {
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      subsystems: [{ ...holdingUpdate(), initial: { fault: { ...heldFault, reference: 'target' } } }],
+    })
+    const { context, answers } = withAnswers(fixture.hub)
+    await setCount(context)
+    const answer = answerOf()
+    expect(await send(context, answer)).toStrictEqual({ ok: true, value: { answer, fault: heldFault } })
+    expect(answers).toEqual([answer])
+  })
+
+  it('holds no key fault when the part update holds no fault', async () => {
+    fixture = await startFixture({ product: await sampleProductModel(), subsystems: [holdingUpdate()] })
+    const { context } = withAnswers(fixture.hub)
+    const answer = { text: 'Nothing to change.', changes: [], assumptions: [] }
+    expect(await send(context, answer)).toStrictEqual({ ok: true, value: { answer } })
   })
 })
 
@@ -459,4 +498,103 @@ describe('the package inputs in the check of a reply', () => {
     expect(session.answer()).toEqual(NONE)
     await registry.closeAll()
   })
+})
+
+describe('a try file in the check of a reply', () => {
+  const CALL_MS = 30_000
+  const TRY_TEST_MS = 150_000
+  const OLD = { ...TRY_VIEW, name: 'Old', code: 'const Old = () => <p>old</p>\n\nexport default Old\n' } as const
+  const NO_CHANGE = { text: 'x', changes: [], assumptions: [] }
+  const WORKBENCH_NOT_TAGGED = {
+    ok: false,
+    text: 'The wish changed the target workbench, but the reply tags no change "workbench".',
+  }
+
+  const prepare = async (before: Record<string, string> = {}) => {
+    const r = await rig()
+    const page = r.hub.attach({ id: 'page', kind: 'input' })
+    await addTryType(page)
+    if (Object.keys(before).length > 0) {
+      expect(await page.submit(codeInputs('code').setFiles(before))).toMatchObject({ ok: true })
+    }
+    return r
+  }
+
+  const oldView = {
+    'views/Old.tsx': OLD.code,
+    'views/Old.view.json': JSON.stringify({ kind: 'react', componentType: TRY_TYPE, props: {} }),
+  }
+
+  const ok = async (call: Promise<unknown>) => {
+    expect(await within(call, CALL_MS)).toMatchObject({ ok: true })
+  }
+
+  it(
+    'counts no change of the workbench for a view that the wish wrote and removed',
+    async () => {
+      const r = await prepare()
+      await ok(writeView(r.context, TRY_VIEW))
+      await ok(removeView(r.context, { target: 'workbench', name: 'TryCompare' }))
+      await ok(writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN }))
+      expect(await send(r.context, answerOf())).toMatchObject({ ok: true })
+      expect(await send(r.context, answerOf([PRODUCT_CHANGE, WORKBENCH_CHANGE]))).toEqual({
+        ok: false,
+        text: 'The reply tags a change "workbench", but the wish made no change of the target workbench.',
+      })
+    },
+    TRY_TEST_MS,
+  )
+
+  it(
+    'counts the removal of a view that was there before the wish',
+    async () => {
+      const r = await prepare(oldView)
+      await ok(removeView(r.context, { target: 'workbench', name: 'Old' }))
+      expect(await send(r.context, NO_CHANGE)).toEqual(WORKBENCH_NOT_TAGGED)
+    },
+    TRY_TEST_MS,
+  )
+
+  it(
+    'counts a view that was there before the wish and was removed two times',
+    async () => {
+      const r = await prepare(oldView)
+      await ok(removeView(r.context, { target: 'workbench', name: 'Old' }))
+      await ok(writeView(r.context, OLD))
+      await ok(removeView(r.context, { target: 'workbench', name: 'Old' }))
+      expect(await send(r.context, NO_CHANGE)).toEqual(WORKBENCH_NOT_TAGGED)
+    },
+    TRY_TEST_MS,
+  )
+
+  it(
+    'counts a script that was there before the wish, was written, and was removed',
+    async () => {
+      const r = await prepare()
+      const before = r.productCode()
+      await ok(writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN, wish: 'Count by ten.' }))
+      // The write sets both files, so the removal input holds only paths that the session set before.
+      for (const path of ['scripts/Count.ts', 'scripts/Count.script.json']) {
+        expect(r.productCode()[path]).not.toBe(before[path])
+      }
+      await ok(removeScript(r.context, { target: 'product', name: 'Count' }))
+      expect(await send(r.context, NO_CHANGE)).toEqual({
+        ok: false,
+        text: 'The wish changed the target product, but the reply tags no change "game".',
+      })
+    },
+    TRY_TEST_MS,
+  )
+
+  it(
+    'counts a try view that the wish wrote again after the removal',
+    async () => {
+      const r = await prepare()
+      await ok(writeView(r.context, TRY_VIEW))
+      await ok(removeView(r.context, { target: 'workbench', name: 'TryCompare' }))
+      await ok(writeView(r.context, TRY_VIEW))
+      expect(await send(r.context, NO_CHANGE)).toEqual(WORKBENCH_NOT_TAGGED)
+    },
+    TRY_TEST_MS,
+  )
 })

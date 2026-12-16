@@ -94,6 +94,46 @@ describe('scriptProcessOptions environment', () => {
   })
 })
 
+describe('scriptProcessOptions with builtInScripts', () => {
+  let root = ''
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  const packageAt = async (folder: string, dependencies: string[]) => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(
+      join(folder, 'package.json'),
+      JSON.stringify({ dependencies: Object.fromEntries(dependencies.map((name) => [name, '1.0.0'])) }),
+    )
+  }
+
+  it('adds the folder and the package folders of the closure of the package above it', async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-built-in-')))
+    const pack = join(root, 'pack')
+    await packageAt(pack, ['dep'])
+    await packageAt(join(pack, 'node_modules/dep'), [])
+    await mkdir(join(pack, 'stages'))
+    const before = readPaths(scriptProcessOptions(undefined, { link: false }).execArgv)
+    const builtInScripts = join(pack, 'stages')
+    const { execArgv } = scriptProcessOptions(undefined, { link: false, builtInScripts })
+    expect(
+      readPaths(execArgv)
+        .filter((path) => !before.includes(path))
+        .sort(),
+    ).toEqual([join(pack, 'node_modules/dep'), pack, builtInScripts].sort())
+    expect(withoutPath(execArgv)).toEqual(['--permission'])
+  })
+
+  it('adds only the folder when no package.json is above it', async () => {
+    root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-built-in-')))
+    const before = readPaths(scriptProcessOptions(undefined, { link: false }).execArgv)
+    const after = readPaths(scriptProcessOptions(undefined, { link: false, builtInScripts: root }).execArgv)
+    expect(after.filter((path) => !before.includes(path))).toEqual([root])
+  })
+})
+
 describe('scriptProcessOptions read paths', () => {
   it('holds the folder of the scripts one time', () => {
     const paths = readPaths(scriptProcessOptions(SAMPLE_SCRIPTS, { link: true }).execArgv)
@@ -164,6 +204,27 @@ describe('scriptProcessOptions installed layout', () => {
     expect(paths).not.toContain(join(root, 'install'))
     expect(paths).not.toContain(root)
     expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual([packageFolder, nodeModules].sort())
+  })
+
+  it('holds each enclosing node_modules folder of a nested package with no dependencies field, so a hoisted dependency is readable', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-nested-')))
+    roots.push(root)
+    const outer = join(root, 'install', 'node_modules')
+    const inner = join(outer, '@thrashplay', 'wishem', 'node_modules')
+    const packageFolder = join(inner, '@thrashplay', 'wishem-construct-manager')
+    await mkdir(packageFolder, { recursive: true })
+    await mkdir(join(outer, 'ws'), { recursive: true })
+    await writeFile(
+      join(packageFolder, 'package.json'),
+      JSON.stringify({ name: '@thrashplay/wishem-construct-manager', version: '1.0.0' }),
+    )
+    const paths = readPaths(
+      scriptProcessOptions(SAMPLE_SCRIPTS, { link: true, packageJson: join(packageFolder, 'package.json') }).execArgv,
+    )
+    expect(paths).toContain(inner)
+    expect(paths).toContain(outer)
+    expect(paths).not.toContain(join(root, 'install'))
+    expect(paths.filter((path) => path.startsWith(root)).sort()).toEqual([packageFolder, inner, outer].sort())
   })
 
   it('holds no node_modules folder for a package of the checkout', () => {

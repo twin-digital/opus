@@ -1,8 +1,14 @@
+export { MAX_CALL_ROWS } from './sessions.js'
+export { timedChecker } from './check/timed.js'
 export { startToolServer, WishSessionError } from './tool-server.js'
 export type { ToolServer, ToolServerOptions, WishSession } from './tool-server.js'
+export { CODE_EDITOR_SOURCE } from './tools/save-code.js'
+export type { SaveCodeArgs, SaveCodeOutcome } from './tools/save-code.js'
 export { newWishId } from './wish-id.js'
 export { attachAgent } from './runner/attach.js'
 export type { AgentOptions, AgentRunner } from './runner/attach.js'
+export { wishTimes } from './runner/times.js'
+export type { CallTime, TurnTime, WishTimes } from './runner/times.js'
 export { wishPrompt } from './adapters/prompt.js'
 export { createClaudeAdapter } from './adapters/claude.js'
 export type { ClaudeAdapterOptions } from './adapters/claude.js'
@@ -17,6 +23,7 @@ export type {
   ReadGameFault,
   ReadGameResult,
   ReadGameWaiting,
+  ImageCall,
   PutBytesOptions,
   PackageView,
   PlayTestConstruct,
@@ -25,6 +32,7 @@ export type {
   PlayTestResult,
   PlayTestValue,
   PutBytesResult,
+  CallRow,
   Target,
   TargetFolders,
   ToolContext,

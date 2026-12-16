@@ -50,6 +50,7 @@ const open = (record?: HubRecord) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { image: IMAGE, prompt: PROMPT },
       handlers: { generate: asTask(() => Promise.resolve(undefined)) },

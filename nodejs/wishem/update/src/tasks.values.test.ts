@@ -53,6 +53,7 @@ const open = (carry: (request: TaskRequest) => TaskRequest) => {
   }) as unknown as Handler<Record<string, PropValue>>
   const script: LoadedScript = {
     name: 'Generator',
+    code: '',
     componentType: GEN,
     props: { prompt: PROMPT },
     handlers: { generate },

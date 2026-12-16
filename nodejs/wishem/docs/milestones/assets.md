@@ -69,11 +69,11 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
 ## 1. Import a PNG
 
-1. Drag `/tmp/assets/gem.png` from your file manager, and drop it on the page. As an alternative, select **Import images** and select the file.
+1. Drag `/tmp/assets/gem.png` from your file manager, and drop it on the page. As an alternative, select **Add image** > **Add image from file...** and select the file.
 
    Result: the section `Assets` shows `gem.png Imported`, a red thumbnail, the label `Image`, a short ID, and `0 uses`. The file `/tmp/assets/game/product/model/assets/gem.png` exists.
 
-2. Select **Import images**, and select `/tmp/assets/notes.png`.
+2. Select **Add image** > **Add image from file...**, and select `/tmp/assets/notes.png`.
 
    Result: `notes.png The product imports only image/png, image/jpeg, and image/webp files.` The section still has one asset.
 

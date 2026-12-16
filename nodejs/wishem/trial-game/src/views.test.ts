@@ -83,12 +83,17 @@ const drawFirst = (name: string, values: Record<string, unknown> = {}, from: Mod
 /**
  * The markup of each entity of the model that has a view, by the ID of the entity. The game gets no nested picture.
  */
-const drawAll = (from: Model): Partial<Record<string, string>> =>
+const drawAll = (from: Model, extra: Record<string, unknown> = {}): Partial<Record<string, string>> =>
   Object.fromEntries(
     NAMES.flatMap((name) =>
       componentsOfType(from, sidecars[name]?.componentType ?? '').map(({ entity, component }) => [
         entity.id,
-        draw(name, component, from, name === 'Game' ? { sprites: [] } : { alive: true, active: true, timer: 1 }),
+        draw(
+          name,
+          component,
+          from,
+          name === 'Game' ? { sprites: [] } : { alive: true, active: true, timer: 1, ...extra },
+        ),
       ]),
     ),
   )
@@ -155,9 +160,9 @@ describe('The sidecars of the views', () => {
 
 describe('Each piece draws the image of its slot', () => {
   it.each([
-    ['Player', 'player-ship', 200, 448],
-    ['Enemy', 'enemy-a', 32, 48],
-    ['ShieldBlock', 'shield-block', 76, 376],
+    ['Player', 'player-ship', 272, 604],
+    ['Enemy', 'enemy-a', 44, 64],
+    ['ShieldBlock', 'shield-block', 106, 516],
   ])('%s draws %s at its place, at 1 screen pixel for each pixel', (name, slot, x, y) => {
     expect(drawFirst(name)).toBe(imageOf(slotOf(slot), x, y))
   })
@@ -168,6 +173,40 @@ describe('Each piece draws the image of its slot', () => {
     ['Explosion', 'explosion', { timer: 3, x: 80, y: 64 }],
   ])('%s draws %s while it is on the stage', (name, slot, values) => {
     expect(drawFirst(name, values)).toBe(imageOf(slotOf(slot), values.x, values.y))
+  })
+
+  it('the enemies of the top row draw enemy-a-2 at the odd step of the formation, and enemy-a at the even step', () => {
+    const top = componentsOfType(model, sidecars.Enemy?.componentType ?? '').at(0)
+    if (top === undefined) {
+      throw new Error('No enemy.')
+    }
+    expect(draw('Enemy', top.component, model, { frame: 0 })).toBe(imageOf(slotOf('enemy-a'), 44, 64))
+    expect(draw('Enemy', top.component, model, { frame: 1 })).toBe(imageOf(slotOf('enemy-a-2'), 44, 64))
+  })
+
+  it('the enemies of the other rows draw the same picture at each step', () => {
+    const type = sidecars.Enemy?.componentType ?? ''
+    const [middle, bottom] = [componentsOfType(model, type).at(7), componentsOfType(model, type).at(14)]
+    for (const [enemy, slot] of [
+      [middle, 'enemy-b'],
+      [bottom, 'enemy-c'],
+    ] as const) {
+      if (enemy === undefined) {
+        throw new Error('No enemy.')
+      }
+      expect(draw('Enemy', enemy.component, model, { frame: 1 }), slot).toBe(
+        draw('Enemy', enemy.component, model, { frame: 0 }),
+      )
+      expect(draw('Enemy', enemy.component, model, { frame: 1 }), slot).toContain(hashOf(model, slotOf(slot).asset))
+    }
+  })
+
+  it.each([
+    [0, 'shield-block'],
+    [1, 'shield-block-2'],
+    [2, 'shield-block-3'],
+  ])('a shield block with %i hits draws %s', (hits, slot) => {
+    expect(drawFirst('ShieldBlock', { hits })).toBe(imageOf(slotOf(slot), 106, 516))
   })
 
   it('each row of the formation draws the enemy of its row', () => {
@@ -198,9 +237,9 @@ describe('Each piece draws the image of its slot', () => {
 describe('The view of the game', () => {
   const nested: ReactNode[] = [createElement('i', { key: 'a' }, 'first'), createElement('i', { key: 'b' }, 'second')]
 
-  it('draws the stage at 448 by 512 screen pixels with the background, and then the pieces in their order', () => {
+  it('draws the stage at 608 by 688 screen pixels with the background, and then the pieces in their order', () => {
     const markup = drawFirst('Game', { sprites: nested })
-    expect(markup).toContain('width:448px;height:512px')
+    expect(markup).toContain('width:608px;height:688px')
     const background = markup.indexOf(imageOf(slotOf('background'), 0, 0))
     expect(background).toBeGreaterThan(-1)
     expect(markup.indexOf('<i>first</i><i>second</i>')).toBeGreaterThan(background)
@@ -210,8 +249,8 @@ describe('The view of the game', () => {
     const markup = drawFirst('Game', { sprites: [], score: 120, wave: 3, lives: 2 })
     expect(markup).toContain('SCORE 00120')
     expect(markup).toContain('WAVE 3')
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 408, 4))
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 376, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 560, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 520, 4))
     expect(markup.split(`/bytes/${hashOf(model, slotOf('lives-icon').asset)}"`)).toHaveLength(3)
   })
 
@@ -252,6 +291,30 @@ describe('A new image of one slot', () => {
       }
     },
   )
+
+  it.each([
+    ['enemy-a-2', { frame: 1 }],
+    ['shield-block-2', { hits: 1 }],
+    ['shield-block-3', { hits: 2 }],
+  ])('%s changes each piece that shows it, and no other piece', (name, shown) => {
+    const slot = slotOf(name)
+    const before = drawAll(model, shown)
+    const after = drawAll(withNewArt(slot.asset, NEW_HASH), shown)
+    const users = model.entities
+      .filter((entity) => entity.components.some((component) => Object.values(component.fields).includes(slot.asset)))
+      .map((entity) => entity.id)
+
+    const changed = Object.keys(before).filter((entity) => before[entity] !== after[entity])
+
+    expect(users.length).toBeGreaterThan(0)
+    expect(changed.sort()).toEqual(users.sort())
+  })
+
+  it('enemy-a-2 changes no piece while the formation shows the first picture', () => {
+    const slot = slotOf('enemy-a-2')
+
+    expect(drawAll(withNewArt(slot.asset, NEW_HASH), { frame: 0 })).toEqual(drawAll(model, { frame: 0 }))
+  })
 
   it.each(['background', 'lives-icon'])('%s changes only that image of the view of the game', (name) => {
     const slot = slotOf(name)

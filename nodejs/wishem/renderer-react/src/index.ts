@@ -1,5 +1,6 @@
 export { Renderer } from './Renderer.js'
 export type { PortReader, RendererProps } from './Renderer.js'
+export { drawnEntities } from './drawn-entities.js'
 export { browserFrames } from './frames.js'
 export type { FrameSource } from './frames.js'
 export { collectViews, ViewCollectionError } from './collect-views.js'
@@ -24,14 +25,34 @@ export type {
 } from './view-tools.js'
 export {
   actionValues,
+  axisValue,
   collectInputMaps,
+  DEFAULT_DEAD_ZONE,
+  GAMEPAD_BUTTONS,
+  GAMEPAD_VALUE,
   INPUT_MAP_SUFFIX,
   inputMapProblems,
   KEY_NAMES,
   releasedValues,
+  STICK_STEP,
+  stickSteps,
+  stickValue,
+  usesGamepad,
   valueNames,
 } from './input-map.js'
-export type { InputAction, InputMap, InputMapProblem, InputMapTable, InputState, NamedInputMap } from './input-map.js'
+export type {
+  GamepadAxisSources,
+  GamepadButtonSources,
+  GamepadDirectionSources,
+  GamepadSnapshot,
+  InputAction,
+  InputMap,
+  InputMapProblem,
+  InputMapTable,
+  InputState,
+  NamedInputMap,
+  StickSteps,
+} from './input-map.js'
 export { attachPlayerInput } from './player-input.js'
 export type { PlayerInputOptions } from './player-input.js'
 export { usePlayerInput } from './use-player-input.js'

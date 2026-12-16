@@ -250,7 +250,8 @@ describe('the test guide: the command with the assets of a product', () => {
     expect(lines.slice(0, 4)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 1 component type, 1 entity',
+      // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
     ])
     expect(lines).toHaveLength(5)

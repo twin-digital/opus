@@ -31,25 +31,27 @@ RUN arch="$(dpkg --print-architecture)" \
   && rm -rf /tmp/aws /tmp/awscli.zip
 
 # yq (mikefarah).
-ARG YQ_VERSION=4.53.3
+ARG YQ_VERSION=4.55.1
 RUN arch="$(dpkg --print-architecture)" \
   && wget -q "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_${arch}" -O /usr/local/bin/yq \
   && chmod 0755 /usr/local/bin/yq
 
 # Terraform.
-ARG TERRAFORM_VERSION=1.10.5
+ARG TERRAFORM_VERSION=1.17.3
 RUN arch="$(dpkg --print-architecture)" \
   && curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${arch}.zip" -o /tmp/tf.zip \
   && unzip -q /tmp/tf.zip -d /usr/local/bin && rm -f /tmp/tf.zip && chmod 0755 /usr/local/bin/terraform
 
 # GitHub CLI. Install the real binary to /usr/bin/gh — the rootfs ships a devcred wrapper at
 # /usr/local/bin/gh (earlier on PATH) that injects the vended token and execs this one.
-ARG GH_VERSION=2.63.2
+ARG GH_VERSION=2.107.0
 RUN arch="$(dpkg --print-architecture)" \
   && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.tar.gz" -o /tmp/gh.tgz \
   && tar -xzf /tmp/gh.tgz -C /tmp \
   && install -m 0755 "/tmp/gh_${GH_VERSION}_linux_${arch}/bin/gh" /usr/bin/gh \
   && rm -rf /tmp/gh.tgz "/tmp/gh_${GH_VERSION}_linux_${arch}"
+# Turn off the telemetry of GitHub CLI.
+ENV GH_TELEMETRY=false
 
 # node via nvm, so extra versions can be managed at runtime. NVM_DIR is shared and owned by
 # the unprivileged user so `nvm install <other>` works at runtime; the default
@@ -57,7 +59,7 @@ RUN arch="$(dpkg --print-architecture)" \
 # interactive shells. corepack provides the pnpm/yarn shims the monorepo uses.
 ENV NVM_DIR=/usr/local/share/nvm
 ENV PATH=${NVM_DIR}/current/bin:${PATH}
-ARG NVM_VERSION=0.40.1
+ARG NVM_VERSION=0.42.0
 ARG NODE_VERSION=26
 RUN mkdir -p "$NVM_DIR" \
   && curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh" | PROFILE=/dev/null bash \
@@ -65,7 +67,7 @@ RUN mkdir -p "$NVM_DIR" \
   && nvm install "$NODE_VERSION" \
   && nvm alias default "$NODE_VERSION" \
   && ln -s "$NVM_DIR/versions/node/$(nvm version default)" "$NVM_DIR/current" \
-  && npm install -g corepack@0.36.0 && corepack enable \
+  && npm install -g corepack@0.37.0 && corepack enable \
   && nvm cache clear \
   && printf '\nexport NVM_DIR=%s\n[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"\n' "$NVM_DIR" >> /etc/bash.bashrc \
   && chown -R vscode:vscode "$NVM_DIR"

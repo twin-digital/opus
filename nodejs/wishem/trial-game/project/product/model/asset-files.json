@@ -13,6 +13,12 @@
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {
+      "path": "assets/enemy-a-2.png",
+      "asset": "a_643f03e4-28fd-4b20-9134-6875b6c9579a",
+      "component": "c_26a57f50-a8ed-424b-bc05-99df1b19a8b1",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
       "path": "assets/enemy-b.png",
       "asset": "a_648462d2-9d3a-4b30-85c4-e98f5f9bac51",
       "component": "c_dbb0f4d9-48b1-4332-8390-82da294318be",
@@ -46,6 +52,18 @@
       "path": "assets/shield-block.png",
       "asset": "a_4f16c74a-1613-486b-84f2-3e6b1dfb34ac",
       "component": "c_c73d0c1a-e47b-4a2e-8fba-86bee7c66bb2",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/shield-block-2.png",
+      "asset": "a_ac2b134a-e329-40d5-b2ff-7cd5e2d45881",
+      "component": "c_d492666c-2d36-48fb-a15f-dd9454837808",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/shield-block-3.png",
+      "asset": "a_79d0b09d-29d3-49dc-93c6-a4dab455efaa",
+      "component": "c_91c5993b-e97d-411c-83d4-d9f24e7a6723",
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {

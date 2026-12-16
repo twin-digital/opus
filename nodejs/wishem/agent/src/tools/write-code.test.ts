@@ -1,207 +1,124 @@
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { codeInputs, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
-import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
-import { createHub } from '@thrashplay/wishem-hub'
+import { codeInputs } from '@thrashplay/wishem-core'
+import type { Model } from '@thrashplay/wishem-core'
+import { FILE_TYPE, PIPELINE_TYPE, stageTypesOf } from '@thrashplay/wishem-image-pipeline'
 import { wishCodeMark } from '@thrashplay/wishem-scripts'
-import type { Hub } from '@thrashplay/wishem-hub'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
-import type { CodeChecker } from '../check/checker.js'
 import { UNION } from '../check/limit-cases.js'
-import { agentInputs, createWishList } from '../wishes/wish-list.js'
-import type { WishPlace } from '../wishes/wish-list.js'
-import { CT, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { CT, heldAt, holdingUpdate, wishemPath } from '../test-support.js'
 import { SESSION_CLOSED } from './change.js'
+import { checkScript } from './check-code.js'
+import { addComponentType } from './definitions.js'
+import { setField } from './entities.js'
 import { FolderError } from './folders.js'
-import type { ToolContext, ToolResult } from './types.js'
-import { writeScript, writeView } from './write-code.js'
+import { writeScriptSchema } from './schemas.js'
+import { addStageType } from './stage-types.js'
+import type { ToolContext } from './types.js'
+import { editScript, editView, writeScript, writeView } from './write-code.js'
+import {
+  TEST_TIMEOUT,
+  HOLD_LIMIT_MS,
+  LIMIT_TEST_TIMEOUT,
+  within,
+  SCRIPTS,
+  VIEWS,
+  WB_VIEWS,
+  WB_SCRIPTS,
+  COUNTER,
+  COUNT_FIELD,
+  COUNT_COMPONENT,
+  SPRITE,
+  IMAGE,
+  BYTES_FIELD,
+  IMAGE_FIELD,
+  COUNT_TEN,
+  COLOR_WRONG,
+  HOLD,
+  PULSE,
+  PULSE_IMAGE,
+  COUNT_VIEW_WRONG,
+  checkers,
+  shared,
+  load,
+  tempDir,
+  rig,
+  recording,
+  failing,
+  errorText,
+  WISH_SOURCE,
+  wishInputs,
+  NO_SET_FILES,
+} from './write-code-test-support.js'
+import type { Setup, Rig } from './write-code-test-support.js'
 
-const TEST_TIMEOUT = 60_000
-const HOLD_LIMIT_MS = 20_000
-// The check waits 5 s for its limit; 18 times 5.5 s is below 120 s.
-const LIMIT_TEST_TIMEOUT = 120_000
-
-/**
- * A wait with its own limit, below the timeout of the test.
- */
-const within = <T>(promise: Promise<T>, ms: number): Promise<T> =>
-  new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error('timeout: the call did not reach the hold'))
-    }, ms)
-    promise.then(resolve, reject).finally(() => {
-      clearTimeout(timer)
-    })
+describe('No tool changes a type of Wishem', () => {
+  const refusal = (argument: string, label: string) => ({
+    ok: false,
+    text: `${argument}: The stage type ${label} comes with Wishem and cannot be changed. Make a derived stage type.`,
   })
-const SCRIPTS = wishemPath('sample-product/scripts')
-const VIEWS = wishemPath('sample-product/views/react')
-const WB_VIEWS = wishemPath('workbench-app/src/views')
-const WB_SCRIPTS = wishemPath('workbench/scripts')
-const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
-const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
-const SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
-const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
-const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
-const IMAGE_FIELD = 'fld_f2d89e57-4d4d-40a1-83b6-872b605cb182'
+  const pipelineRefusal = (argument: string) => ({
+    ok: false,
+    text: `${argument}: The type Pipeline comes with Wishem and cannot be changed.`,
+  })
+  const code = 'export default {}\n'
+  const edits = [{ old: 'a', new: 'b' }]
 
-const COUNT_TEN =
-  "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
-const COLOR_WRONG =
-  "import type { Handlers } from './Color.script.gen.js'\nexport default { 'time/advance': () => ({ color: 1 }) } satisfies Handlers\n"
-const HOLD =
-  "import type { Handlers } from './Hold.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n"
-const PULSE =
-  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Props {\n  count: number | undefined\n  wishem: ViewTools\n}\n\nconst Pulse = ({ count }: Props) => (count === undefined ? null : <p>Pulse {count}</p>)\n\nexport default Pulse\n"
-const PULSE_IMAGE =
-  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Props {\n  bytes: string | undefined\n  wishem: ViewTools\n}\n\nconst Pulse = ({ bytes }: Props) => <p>Pulse {bytes === undefined ? 'none' : 'image'}</p>\n\nexport default Pulse\n"
-const COUNT_VIEW_WRONG =
-  "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport type { Values } from './Count.view.gen.ts'\n\nconst Count = ({ wishem }: { count: number | undefined; wishem: ViewTools<Values> }) => (\n  <button onClick={() => void wishem.setField('count', 'ten')} />\n)\n\nexport default Count\n"
-
-const hubs: Hub[] = []
-const checkers: CodeChecker[] = []
-const dirs: string[] = []
-
-afterEach(async () => {
-  for (const hub of hubs.splice(0)) {
-    if (hub.status === 'running') {
-      hub.stop()
-    }
-  }
-  for (const checker of checkers.splice(0)) {
-    await checker.close()
-  }
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
-
-const load = async (folder: string, role: CodeRole): Promise<Record<string, string>> => {
-  const files: Record<string, string> = {}
-  for (const name of (await readdir(folder)).sort()) {
-    if (isCodeFileName(role, name)) {
-      files[`${role}/${name}`] = await readFile(join(folder, name), 'utf8')
-    }
-  }
-  return files
-}
-
-const tempDir = async (): Promise<string> => {
-  const dir = await mkdtemp(join(tmpdir(), 'wishem-write-code-'))
-  dirs.push(dir)
-  return dir
-}
-
-interface Setup {
-  /**
-   * Replaces or removes (null) files of the part `product-code`.
-   */
-  productFiles?: Record<string, string | null>
-  folders?: ToolContext['folders']
-  checker?: CodeChecker
-  noProduct?: boolean
-  isOpen?: () => boolean
-  holdBeforeSubmit?: (tool: string) => Promise<void>
-  /**
-   * Adds the part `agent` with an entry of the wish of the session at this place.
-   */
-  place?: WishPlace
-  wishText?: string
-}
-
-interface Rig {
-  hub: Hub
-  context: ToolContext
-  productCode: () => CodePart
-}
-
-const rig = async (setup: Setup = {}): Promise<Rig> => {
-  const product = await load(SCRIPTS, 'scripts')
-  Object.assign(product, await load(VIEWS, 'views'))
-  for (const [path, text] of Object.entries(setup.productFiles ?? {})) {
-    if (text === null) {
-      Reflect.deleteProperty(product, path)
-    } else {
-      product[path] = text
-    }
-  }
-  const workbench = { ...(await load(WB_SCRIPTS, 'scripts')), ...(await load(WB_VIEWS, 'views')) }
-  const productModel: Model = await sampleProductModel()
-  const hub = createHub({
-    subsystems: [
-      createStore({ model: MODEL }),
-      ...(setup.noProduct === true ? [] : [createStore({ id: 'product', model: productModel })]),
-      createCode({ id: 'code', files: workbench }),
-      createCode({ id: 'product-code', files: product }),
-      ...(setup.place === undefined ? [] : [createWishList()]),
+  it.each([
+    [
+      'writeScript with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeScript(context, { target: 'workbench', name: 'File', code }),
     ],
-  })
-  hub.start()
-  hubs.push(hub)
-  let checker = setup.checker
-  if (checker === undefined) {
-    checker = createCodeChecker()
-    checkers.push(checker)
-  }
-  const base = toolContext(
-    hub,
-    setup.folders ?? {
-      workbench: { views: WB_VIEWS, scripts: WB_SCRIPTS },
-      product: { views: VIEWS, scripts: SCRIPTS },
+    [
+      'editScript with the name Pipeline',
+      pipelineRefusal('name'),
+      (context: ToolContext) => editScript(context, { target: 'workbench', name: 'Pipeline', edits }),
+    ],
+    [
+      'writeView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => writeView(context, { target: 'workbench', name: 'File', code }),
+    ],
+    [
+      'editView with the name File',
+      refusal('name', 'File'),
+      (context: ToolContext) => editView(context, { target: 'workbench', name: 'File', edits }),
+    ],
+    [
+      'writeScript with the component type of File',
+      refusal('sidecar', 'File'),
+      (context: ToolContext) =>
+        writeScript(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: FILE_TYPE } }),
+    ],
+    [
+      'writeView with the component type of Pipeline',
+      pipelineRefusal('sidecar'),
+      (context: ToolContext) =>
+        writeView(context, { target: 'workbench', name: 'Copy', code, sidecar: { componentType: PIPELINE_TYPE } }),
+    ],
+  ])(
+    '%s is refused, and no file changes',
+    async (_case, expected, call) => {
+      const r = await rig()
+      expect(await call(r.context)).toEqual(expected)
+      expect(r.hub.record()).toEqual([])
     },
-    checker,
+    TEST_TIMEOUT,
   )
-  const context: ToolContext = {
-    ...base,
-    ...(setup.isOpen === undefined ? {} : { isOpen: setup.isOpen }),
-    ...(setup.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: setup.holdBeforeSubmit }),
-  }
-  if (setup.place !== undefined) {
-    const page = hub.attach({ id: 'page', kind: 'input' })
-    const sent = await page.submit(
-      agentInputs.wish({ wish: context.wish, text: setup.wishText ?? 'A wish.', place: setup.place }),
-    )
-    expect(sent.ok).toBe(true)
-  }
-  return { hub, context, productCode: () => hub.read()['product-code'] as CodePart }
-}
 
-/**
- * A checker that records its calls and uses the real checker.
- */
-const recording = () => {
-  const real = createCodeChecker()
-  checkers.push(real)
-  const calls: Parameters<CodeChecker['checkCode']>[] = []
-  const checker: CodeChecker = {
-    checkCode: (...args) => {
-      calls.push(args)
-      return real.checkCode(...args)
+  it(
+    'does not refuse a script of the product with the name Pipeline',
+    async () => {
+      const r = await rig()
+      const result = await writeScript(r.context, { target: 'product', name: 'Pipeline', code })
+      expect(result.ok ? '' : result.text).not.toContain('comes with Wishem')
     },
-    resolvePackage: (...args) => real.resolvePackage(...args),
-    close: () => real.close(),
-  }
-  return { checker, calls }
-}
-
-const failing = (error: Error): CodeChecker => ({
-  checkCode: () => Promise.reject(error),
-  resolvePackage: () => Promise.resolve([]),
-  close: () => Promise.resolve(),
+    TEST_TIMEOUT,
+  )
 })
-
-const errorText = (result: ToolResult): string => {
-  expect(result.ok).toBe(false)
-  return result.ok ? '' : result.text
-}
-
-const WISH_SOURCE = /^wish-[0-9a-f-]{36}$/
-
-const wishInputs = (r: Rig) => r.hub.record().filter((input) => WISH_SOURCE.test(input.source))
-
-const NO_SET_FILES = (r: Rig) => r.hub.record().filter((input) => input.type.endsWith('/set-files'))
 
 describe('writeScript', () => {
   it(
@@ -229,6 +146,23 @@ describe('writeScript', () => {
       expect(inputs[0]?.source).toMatch(WISH_SOURCE)
       expect(Object.keys((inputs[0]?.payload as { files: object }).files)).toEqual(['scripts/Count.ts'])
       expect(r.productCode()['scripts/Count.ts']).toBe(COUNT_TEN)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the fault that the part update holds from an earlier input',
+    async () => {
+      const r = await rig({ subsystems: [holdingUpdate()] })
+      const set = await setField(r.context, {
+        target: 'product',
+        component: COUNT_COMPONENT,
+        field: COUNT_FIELD,
+        value: 3,
+      })
+      expect(set).toMatchObject({ ok: true, value: { seq: 1 } })
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(result).toMatchObject({ ok: true, value: { ok: true, seq: 2, fault: heldAt(1) } })
     },
     TEST_TIMEOUT,
   )
@@ -312,11 +246,11 @@ describe('writeScript', () => {
   it(
     'ends at the limit of the check with its text, and sends no input',
     async () => {
-      const checker = createCodeChecker({ timeoutMs: 5000 })
+      const checker = createCodeChecker({ timeoutMs: 2000 })
       checkers.push(checker)
       const r = await rig({ checker })
       const result = await writeScript(r.context, { target: 'product', name: 'Color', code: UNION })
-      expect(errorText(result)).toMatch(/^The check did not end in 5 seconds, so it was stopped\./)
+      expect(errorText(result)).toMatch(/^The check did not end in 2 seconds, so it was stopped\./)
       expect(r.hub.record()).toEqual([])
     },
     LIMIT_TEST_TIMEOUT,
@@ -541,6 +475,20 @@ describe('writeScript', () => {
       })
       expect(errorText(result)).toBe(
         'The name count differs only in case from the script Count. Use the name Count, or a different name.',
+      )
+      expect(r.hub.record()).toEqual([])
+    })
+
+    it('names the file and tells the designer to rename it when its suffix differs in case', async () => {
+      const r = await rig({ productFiles: { 'scripts/Count.script.json': null, 'scripts/Count.SCRIPT.json': '{}' } })
+      const result = await writeScript(r.context, {
+        target: 'product',
+        name: 'Count',
+        code: HOLD,
+        sidecar: { componentType: COUNTER },
+      })
+      expect(errorText(result)).toBe(
+        'The file scripts/Count.SCRIPT.json differs only in case from scripts/Count.script.json. Rename the file scripts/Count.SCRIPT.json to Count.script.json, or use a different name.',
       )
       expect(r.hub.record()).toEqual([])
     })
@@ -1462,4 +1410,222 @@ describe('writeScript with sidecar.secrets', () => {
     },
     TEST_TIMEOUT,
   )
+})
+
+describe('the check process of the file', () => {
+  it(
+    'is one process for the checks of two tests',
+    async () => {
+      const first = await rig()
+      const second = await rig()
+      expect(second.context.checker).toBe(first.context.checker)
+      for (const r of [first, second]) {
+        const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+        expect(result).toMatchObject({ ok: true })
+      }
+      expect(new Set(shared.started).size).toBe(1)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+const FLIP = `import { stage } from '@thrashplay/wishem-scripts'
+import type { Settings } from './Flip.script.gen.js'
+
+export default stage<Settings>(async ({ input }, { bytes, png }) => {
+  const pictures = []
+  for (const picture of input) {
+    const data = await bytes.get(picture.image)
+    if (data === undefined) {
+      throw new Error(\`The bytes of the picture \${picture.label ?? picture.image} are not in the store.\`)
+    }
+    const image = png.decode(data)
+    const flipped = new Uint8Array(image.data.length)
+    for (let y = 0; y < image.height; y += 1) {
+      for (let x = 0; x < image.width; x += 1) {
+        const from = (y * image.width + x) * 4
+        const to = (y * image.width + (image.width - 1 - x)) * 4
+        flipped.set(image.data.subarray(from, from + 4), to)
+      }
+    }
+    pictures.push({ image: png.encode({ ...image, data: flipped }) })
+  }
+  return { pictures }
+})
+`
+
+const CHANGED_ONLY = 'export default { changed: () => undefined }\n'
+const NOT_STAGE = 'the script of a stage type is made with stage()'
+
+describe('writeScript accepts the key stage of the sidecar', () => {
+  const flipType = async (r: Rig) => {
+    const result = await addStageType(r.context, { label: 'Flip', each: true, settings: [] })
+    if (!result.ok) {
+      throw new Error(result.text)
+    }
+    const { componentType, sidecar } = result.value as unknown as {
+      componentType: string
+      sidecar: { componentType: string; stage: Record<string, unknown> }
+    }
+    return { componentType, sidecar }
+  }
+
+  const sidecarOfFlip = (r: Rig): Record<string, unknown> =>
+    JSON.parse((r.hub.read().code as Record<string, string>)['scripts/Flip.script.json'] ?? '{}') as Record<
+      string,
+      unknown
+    >
+
+  const write = (r: Rig, code: string, sidecar?: Parameters<typeof writeScript>[1]['sidecar']) =>
+    writeScript(r.context, {
+      target: 'workbench',
+      name: 'Flip',
+      code,
+      wish: 'Flip each picture.',
+      ...(sidecar === undefined ? {} : { sidecar }),
+    })
+
+  it(
+    'writes a stage script of addStageType, and the type is then offered',
+    async () => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+
+      expect(await write(r, FLIP, sidecar)).toMatchObject({ ok: true, value: { ok: true, warnings: [] } })
+
+      expect(sidecarOfFlip(r)).toMatchObject({ componentType, stage: { each: true } })
+      const files = Object.fromEntries(
+        Object.entries(r.hub.read().code as Record<string, string>).flatMap(([path, text]) =>
+          path.startsWith('scripts/') ? [[path.slice('scripts/'.length), text]] : [],
+        ),
+      )
+      const types = stageTypesOf(files, (r.hub.read().store as Model).definitions, false)
+      expect(types.find((type) => type.componentType === componentType)).toMatchObject({
+        label: 'Flip',
+        offered: true,
+        cost: false,
+        stage: { each: true },
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['only a handler changed', CHANGED_ONLY],
+    ['a plain handler run', 'export default { run: () => undefined }\n'],
+    [
+      'a plain handler run in a typed variable',
+      "import type { Script } from '@thrashplay/wishem-scripts'\n\nconst code: Script<object, 'run'> = { run: () => undefined }\n\nexport default code\n",
+    ],
+  ])(
+    'refuses a stage script with %s, and writes nothing',
+    async (_case, code) => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+
+      const result = await write(r, code, sidecar)
+
+      expect(errorText(result)).toContain(NOT_STAGE)
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'accepts a task as the handler run',
+    async () => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Flip.script.gen.js'\n\nexport default { run: task(async () => undefined) } satisfies Handlers<'run'>\n"
+
+      const result = await write(r, code, sidecar)
+
+      expect(result.ok ? '' : result.text).toBe('')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the same problem in checkScript',
+    async () => {
+      const r = await rig()
+      const { sidecar } = await flipType(r)
+
+      const result = await checkScript(r.context, { target: 'workbench', name: 'Flip', code: CHANGED_ONLY, sidecar })
+
+      expect(result).toMatchObject({ ok: true, value: { passes: false } })
+      expect(JSON.stringify(result.value)).toContain(NOT_STAGE)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses the entry stage.run, also with no prop map',
+    async () => {
+      const r = await rig()
+      const { componentType } = await flipType(r)
+
+      const result = await write(r, FLIP, { componentType, stage: { run: 'run' } })
+
+      expect(errorText(result)).toContain('the entry "stage.run" is not an entry of "stage"')
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a component type with no standard field',
+    async () => {
+      const r = await rig()
+      const bare = await addComponentType(r.context, { target: 'workbench', label: 'Bare', fields: [] })
+      const { componentType } = (bare as unknown as { value: { componentType: string } }).value
+
+      const result = await write(r, FLIP, { componentType, stage: {} })
+
+      const text = errorText(result)
+      expect(text).toContain('the component type has no field "name" of the type string')
+      expect(text).toContain('the component type has no field "runs" of the type image-list')
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['no argument sidecar', false],
+    ['a sidecar with no key stage', true],
+  ])(
+    'keeps the key stage in a later write with %s',
+    async (_case, hasSidecar) => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+      await write(r, FLIP, sidecar)
+
+      const result = await write(r, `${FLIP}\n// changed\n`, hasSidecar ? { componentType } : undefined)
+
+      expect(result).toMatchObject({ ok: true })
+      expect(sidecarOfFlip(r).stage).toEqual({ each: true })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'replaces the key stage with the key of the argument',
+    async () => {
+      const r = await rig()
+      const { componentType, sidecar } = await flipType(r)
+      await write(r, FLIP, sidecar)
+
+      await write(r, FLIP, { componentType, stage: { cost: 0.5 } })
+
+      expect(sidecarOfFlip(r).stage).toEqual({ cost: 0.5 })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('keeps the key stage through the schema of the argument', () => {
+    const args = { target: 'workbench', name: 'Flip', code: '', sidecar: { componentType: CT, stage: { run: 1 } } }
+
+    expect(writeScriptSchema.parse(args).sidecar).toEqual(args.sidecar)
+  })
 })

@@ -23,10 +23,39 @@ describe('SYSTEM_PROMPT_FILE', () => {
   })
 })
 
+describe('the earlier pictures of an image asset', () => {
+  it('names listPipelineStates for a wish that asks for an earlier picture', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('`listPipelineStates`')
+    expect(prompt).toMatch(/earlier picture[^.]*`listPipelineStates`/)
+    expect(prompt).toMatch(/`collectGarbage`[^.]*`confirm`/)
+  })
+})
+
 describe('the line of removeAsset', () => {
   it('The system prompt names clear', async () => {
     const line = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n').find((l) => l.startsWith('- `removeAsset`'))
     expect(line).toContain('`clear: true`')
+  })
+})
+
+describe('the line of setAssetName', () => {
+  it('The tool list names setAssetName and the empty name', async () => {
+    const line = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n').find((l) => l.startsWith('- `setAssetName`'))
+    expect(line).toContain('An empty name clears it.')
+  })
+})
+
+describe('the prompt of duplicateEntity', () => {
+  it('duplicateEntity has its line directly after removeEntity, and a rule against addEntity with the values', async () => {
+    const lines = (await readFile(SYSTEM_PROMPT_FILE, 'utf8')).split('\n')
+    const at = lines.findIndex((l) => l.startsWith('- `removeEntity`'))
+    expect(lines[at + 1]).toBe(
+      '- `duplicateEntity`: adds a copy of an entity directly after it, with new IDs; a component field that names a component of the same entity names the copy.',
+    )
+    expect(lines.join('\n')).toContain(
+      'To copy an entity, call `duplicateEntity`. Do not call `addEntity` with the values of the original.',
+    )
   })
 })
 
@@ -68,10 +97,24 @@ describe('the system prompt', () => {
     expect(line('readGame')).toContain('the game that the designer plays now')
     expect(line('readGame')).toContain('`waiting`')
     expect(prompt).toContain(
-      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, and `readGame` needs the argument `target`.',
+      'Each tool except `guide`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, `addStageType`, `deriveStageType`, and the tools of the image pipeline needs the argument `target`.',
     )
     expect(line('runPlayTests')).toContain('the kept play-tests of the product')
     expect(line('runPlayTests')).toContain('notRun')
+  })
+
+  it('gives the two project file tools and the rule to read a named file', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('listProjectFiles')).toContain('the files of the project folder')
+    expect(line('listProjectFiles')).toContain('It changes nothing')
+    expect(line('readProjectFile')).toContain('one text file of the project folder')
+    expect(line('readProjectFile')).toContain('It changes nothing')
+    expect(prompt.indexOf('- `listProjectFiles`')).toBeGreaterThan(prompt.indexOf('- `readGame`'))
+    expect(prompt.indexOf('- `readProjectFile`')).toBeLessThan(prompt.indexOf('- `reply`'))
+    expect(prompt).toContain(
+      'When the wish names a file of the project, read it with `readProjectFile` before you use its content. Do not guess the content. Use `listProjectFiles` to find the file.',
+    )
   })
 
   it('names each tool of the tool server in backticks', async () => {
@@ -79,6 +122,27 @@ describe('the system prompt', () => {
     for (const name of TOOL_NAMES) {
       expect(prompt, name).toContain(`\`${name}\``)
     }
+  })
+
+  it('gives the line of each remove tool after the line of editView', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const editView = lines.findIndex((line) => line.startsWith('- `editView`: '))
+    expect(editView).toBeGreaterThan(-1)
+    expect(lines.slice(editView + 1, editView + 3)).toEqual([
+      '- `removeScript`: removes the code and the sidecar of a script. The undo of the wish brings the files back.',
+      '- `removeView`: removes the code and the sidecar of a view. The undo of the wish brings the files back.',
+    ])
+  })
+
+  it('gives the rule for code of a try in the section Rules', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const lines = rules.split('\n')
+    const problems = lines.findIndex((line) => line.startsWith('- Correct each problem of a check, and check again.'))
+    expect(problems).toBeGreaterThan(-1)
+    expect(lines[problems + 1]).toBe(
+      '- Try code with `checkScript`, `checkView`, and `playTest`. When you write a script or a view only for a try, remove it with `removeScript` or `removeView` before you call `reply`. The reply names only the files that stay.',
+    )
   })
 
   it('names no tool that the tool server does not have', async () => {
@@ -114,13 +178,24 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/change after the call of `reply` needs a new call/)
   })
 
+  it('tells the agent to use editScript or editView for a small change, and names them in the rule of wish', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain(
+      'For a small change of a file that the state has, use `editScript` or `editView`: give only the text that changes, with enough text around it to occur one time. Use `writeScript` or `writeView` for a new file or a large change.',
+    )
+    expect(prompt).toContain('An edit also checks the code first, and writes nothing when the check finds a problem.')
+    expect(prompt).toMatch(
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit/,
+    )
+  })
+
   it('gives the rules of a wish from the panel of a component type', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toMatch(/A wish from the panel of a component type is the stored wish of that type/)
     expect(prompt).toMatch(/Call `writeScript` for that script also when the code does not change/)
     expect(prompt).toMatch(/For a type with no script, write a new script/)
     expect(prompt).toMatch(
-      /give the argument `wish` of `writeScript` for each script that you write for a type that has no stored wish of the designer/,
+      /give the argument `wish` of `writeScript` or `editScript` for each script that you write or edit for a type that has no stored wish of the designer/,
     )
   })
 
@@ -142,10 +217,21 @@ describe('the system prompt', () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
 
-  it('tells the agent to read the topic generators before it builds a generator', async () => {
+  it('The prompt: says that an image asset is a pipeline, and names readPipeline and the topic image-pipeline', async () => {
     const prompt = await readSystemPrompt()
-    expect(prompt).toContain('Read the topic `generators` before you build a generator.')
-    expect(prompt).toContain('A generator is a component of the workbench')
+    expect(prompt).toContain('An image asset is a pipeline')
+    expect(prompt).toContain('`readPipeline`')
+    expect(prompt).toContain('Read the topic `image-pipeline` before you change the picture of an image asset.')
+  })
+
+  it('says what setResult and keepOutput do, and names no result stage', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('setResult')).toContain('the size')
+    expect(line('keepOutput')).toContain('with no run')
+    for (const term of [/result stage/i, /automatic/i, /manual/i]) {
+      expect(prompt).not.toMatch(term)
+    }
   })
 
   it('tells the agent to write a workbench view with the toolkit', async () => {
@@ -190,13 +276,20 @@ describe('the system prompt', () => {
     )
   })
 
-  it('tells the agent to read the topic image-filters after the line of the topic tasks', async () => {
-    const lines = (await readSystemPrompt()).split('\n')
-    const tasks = lines.findIndex((line) => line.startsWith('- Read the topic `tasks` before you write a task.'))
-    expect(tasks).toBeGreaterThan(-1)
-    expect(lines[tasks + 1]).toBe(
-      '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
-    )
+  it('names no topic generators and no topic image-filters in a rule', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).not.toContain('generators')
+    expect(prompt).not.toContain('image-filters')
+  })
+
+  it('says that a step of an image asset is a stage type, and not a chain of targets', async () => {
+    const prompt = await readSystemPrompt()
+    const rules = prompt.slice(prompt.indexOf('\n## Rules\n'), prompt.indexOf('\n## Your reply\n'))
+    const rule = rules.split('\n').find((line) => line.startsWith('- A wish for a step, a filter, or a stage')) ?? ''
+    expect(rule).toContain('a step, a filter, or a stage of an image makes a stage type')
+    expect(rule).toContain('`stage-types`')
+    expect(rule).toContain('`addStageType`')
+    expect(rule).toContain('Do not build a chain of targets for an image asset')
   })
 
   it('gives the rules of the package tools', async () => {

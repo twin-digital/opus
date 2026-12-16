@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { selectTab } from './select-tab.js'
 
 // The page leaves the first socket of the link with no answer. The fake clock of Playwright moves the handshake limit
 // (10 s) of the page in steps of 1 s, so the page connects again and the panel Settings draws.
@@ -16,14 +17,17 @@ test('the page connects the link again when the first handshake stalls', async (
     }
   })
   await page.goto('/')
-  const heading = page.getByRole('heading', { name: 'Settings', level: 2 })
+  // The tabs show after the link is up.
+  const tab = page.getByRole('tab', { name: 'Settings', exact: true })
   await expect
     .poll(
       async () => {
         await page.clock.runFor(STEP_MS)
-        return sockets >= 2 && (await heading.isVisible())
+        return sockets >= 2 && (await tab.isVisible())
       },
       { timeout: RETRY_MS, intervals: [0] },
     )
     .toBe(true)
+  await selectTab(page, 'Settings', STEP_MS * 3)
+  await expect(page.getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible({ timeout: STEP_MS * 3 })
 })

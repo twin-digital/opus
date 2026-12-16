@@ -528,6 +528,47 @@ describe('startConstruct gives each store a byte index', () => {
       expect(started.hub.read()['product-bytes']).toEqual({ [RING2_HASH]: describeBytes(RING2) })
     })
 
+    it.each([
+      ['distinct', [H4, BAD_HASH]],
+      ['equal', [H4, H4]],
+    ])('takes in two distinct changed files with %s old hashes and no earlier bytes', async (_name, olds) => {
+      await makeProduct(
+        [
+          [A1, olds[0]],
+          [A2, olds[1]],
+        ],
+        [mapEntry(A1, 'assets/one.png'), mapEntry(A2, 'assets/two.png')],
+      )
+      await put('assets/one.png', RING)
+      await put('assets/two.png', RING2)
+
+      const started = await start()
+      await until(
+        () => hashOf(productPart(started), A1) === RING_HASH && hashOf(productPart(started), A2) === RING2_HASH,
+        'the new hashes',
+      )
+      await writeAfter(0)
+
+      expect(lines).toContain(
+        `wishem: ${p('assets/one.png')} changed while no construct ran, so its new bytes are sent`,
+      )
+      expect(lines).toContain(
+        `wishem: ${p('assets/two.png')} changed while no construct ran, so its new bytes are sent`,
+      )
+      expect(started.hub.read()['product-bytes']).toEqual({
+        [RING_HASH]: describeBytes(RING),
+        [RING2_HASH]: describeBytes(RING2),
+      })
+      const state = JSON.parse(await readFile(p('state.json'), 'utf8')) as { assets: Model['assets'] }
+      expect(state.assets.map((item) => item.components[0].fields[FLD_BYTES])).toEqual([RING_HASH, RING2_HASH])
+      await started.close()
+
+      lines = []
+      const again = await start()
+      expect(hashOf(productPart(again), A2)).toBe(RING2_HASH)
+      expect(lines.filter((line) => line.includes('changed while no construct ran'))).toEqual([])
+    })
+
     it('writes a missing asset file again from the hidden store', async () => {
       await makeProduct([[A1, RING_HASH]], [mapEntry(A1, 'assets/ring.png')])
       await blob(RING)
@@ -556,6 +597,38 @@ describe('startConstruct gives each store a byte index', () => {
         files: [mapEntry(A1, 'assets/ring.png')],
       })
       expect(await readdir(p('assets'))).toEqual(['ring.png'])
+    })
+
+    it('sends a save of the file of a project with no map that comes before the first write job', async () => {
+      await makeProduct([[A1, RING_HASH]])
+      await put('assets/ring.png', RING)
+
+      // The save is before the watch, so the first scan reads it before each write job.
+      const started = await start({ onStart: () => saveInOneStep('assets/ring.png', RING2) })
+      const scan = await scanAfter(0)
+
+      expect(scan.submitted.map((input) => input.type)).toEqual(['product-bytes/add', 'product/set-field'])
+      await until(() => hashOf(productPart(started), A1) === RING2_HASH, 'the new hash')
+    })
+
+    it('keeps the path of a changed file with no earlier bytes when a write job comes before the first scan', async () => {
+      await makeProduct([[A1, RING_HASH]], [mapEntry(A1, 'assets/ring.png')])
+      await put('assets/ring.png', RING2)
+
+      const started = await start({
+        onStart: async (hub) => {
+          const port = hub.attach({ id: 'page-input', kind: 'input' })
+          await port.submit(storeInputs().setField({ component: cid(E1, CT_TXT), field: FLD_TITLE, value: 'Bye' }))
+          port.close()
+          await writeAfter(0)
+        },
+      })
+      await until(() => hashOf(productPart(started), A1) === RING2_HASH, 'the new hash')
+
+      expect(await readdir(p('assets'))).toEqual(['ring.png'])
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png')],
+      })
     })
 
     it('keeps the asset file of the model folder in the hidden store before it returns', async () => {
@@ -593,7 +666,47 @@ describe('startConstruct gives each store a byte index', () => {
       expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toHaveLength(1)
     })
 
-    it('shares one file between two values with the same hash', async () => {
+    it('leaves out an entry with a path that is not valid and keeps each other entry', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING2_HASH],
+        ],
+        [mapEntry(A1, 'assets/a\\b.png'), mapEntry(A2, 'assets/ring-two.png')],
+      )
+      await put('assets/ring.png', RING)
+      await blob(RING2)
+
+      const started = await start()
+      await writeAfter(0)
+
+      expect(lines.filter((line) => line.includes('is not a path'))).toEqual([
+        `wishem: warning in ${path.resolve(product, 'asset-files.json')}: the path "assets/a\\b.png" is not a path "assets/<name>", so its entry is ignored`,
+      ])
+      expect(lines.filter((line) => line.includes('is not valid'))).toEqual([])
+      expect(lines).toContain(
+        `wishem: ${p('assets/ring-two.png')} does not exist, so it is written again from the hidden store`,
+      )
+      expect(new Uint8Array(await readFile(p('assets/ring-two.png')))).toEqual(RING2)
+      expect(hashOf(productPart(started), A2)).toBe(RING2_HASH)
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-two.png')],
+      })
+    })
+
+    it('prints the warning of a map that is not valid for an entry with a field that is not a string', async () => {
+      await makeProduct([[A1, RING_HASH]], [{ ...mapEntry(A1, 'assets/ring.png'), path: 3 }])
+      await put('assets/ring.png', RING)
+
+      await start()
+
+      expect(lines.filter((line) => line.includes('the map of the asset files is not valid'))).toEqual([
+        `wishem: warning in ${path.resolve(product, 'asset-files.json')}: the map of the asset files is not valid, so it is ignored`,
+      ])
+      expect(lines.filter((line) => line.includes('is not a path'))).toEqual([])
+    })
+
+    it('gives a second file to the second of two values with the same hash', async () => {
       await makeProduct([
         [A1, RING_HASH],
         [A2, RING_HASH],
@@ -603,10 +716,54 @@ describe('startConstruct gives each store a byte index', () => {
       const started = await start()
       await writeAfter(0)
 
-      expect(await readdir(p('assets'))).toEqual(['ring.png'])
+      const names = (await readdir(p('assets'))).filter((name) => name !== 'ring.png')
+      expect(names).toHaveLength(1)
+      expect(new Uint8Array(await readFile(p(`assets/${names[0]}`)))).toEqual(RING)
       expect(hashOf(productPart(started), A2)).toBe(RING_HASH)
       expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
-        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, `assets/${names[0]}`)],
+      })
+    })
+
+    it('keeps both asset files of two files with the same bytes', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING_HASH],
+        ],
+        [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-copy.png')],
+      )
+      await put('assets/ring.png', RING)
+      await put('assets/ring-copy.png', RING)
+
+      const started = await start()
+      const write = await writeAfter(0)
+
+      expect(write.removed).toEqual([])
+      expect(await readdir(p('assets'))).toEqual(['ring-copy.png', 'ring.png'])
+      expect(hashOf(productPart(started), A2)).toBe(RING_HASH)
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-copy.png')],
+      })
+      expect(new Uint8Array(await readFile(p(`.wishem/blobs/${RING_HASH}`)))).toEqual(RING)
+    })
+
+    it('gives a new file to the second entry of a map with one path in two entries', async () => {
+      await makeProduct(
+        [
+          [A1, RING_HASH],
+          [A2, RING_HASH],
+        ],
+        [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring.png')],
+      )
+      await put('assets/ring.png', RING)
+
+      await start()
+      await writeAfter(0)
+
+      expect(await readdir(p('assets'))).toEqual(['ring-2.png', 'ring.png'])
+      expect(JSON.parse(await readFile(p('asset-files.json'), 'utf8'))).toEqual({
+        files: [mapEntry(A1, 'assets/ring.png'), mapEntry(A2, 'assets/ring-2.png')],
       })
     })
   })

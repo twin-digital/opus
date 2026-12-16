@@ -1,5 +1,73 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.6
+
+### Patch Changes
+
+- aacfb41: Take the new versions of the Wishem dependencies.
+
+## 0.1.5
+
+### Patch Changes
+
+- 21665a1: Depend on `construct-manager`, whose task process shows each string of `util.inspect` in full.
+- 21665a1: Depend on `host-nodejs` and `construct-manager`, which share one rule of a secret value.
+- 3ffd5d5: Dependents of `@thrashplay/wishem-core` take the change of the requirement name of a field label (#1436).
+- 3f55d84: Add the gamepad sources to the input map: button names, the rules of the sources, the value of a stick, the order of the sources, and the value `gamepad`.
+- 3f55d84: Read the gamepad in the player input subsystem at each animation frame.
+- 3f55d84: Add the gamepad sources, the field `pad`, and `PAD_FIELD` to the fixture `input-map`.
+- 3f55d84: Add the fake gamepad script `test-support/fake-gamepad.js` for browser tests.
+- 85b12a8: Take the change of `@thrashplay/wishem-update`: a task that these packages run clears a field with `undefined`.
+- 10db05b: Depend on `core` and `workbench-app`, which give the inputs `set-component-type-label` and `set-field-label` and the editor of a component type.
+- 269a6d7: Add tests of JPEG and WebP bytes: the bytes URL of a build and the image loader of PixiJS.
+- f51b7eb: Rebuild after the line and the column in the problems of the model files.
+- 9f7ff4d: Depend on a package that now reads and draws the `Position` component of an entity.
+- 37a3a57: A start and a read of the asset files leave out only a map entry with a refused path (#1690).
+- a6e3b89: Update the version of the dependency `@thrashplay/wishem-scripts` or `@thrashplay/wishem-construct-manager`.
+- 5e9c780: Update the dependency on the construct manager, which now finds the end of a construct process also after a disconnect of its IPC channel.
+- 16be692: Depend on `update`, which exports `TASK_STOPPED`.
+- e3cccd2: Depend on `core` and `agent`, which give the input `set-asset-name`, the option `clear` of `remove-asset`, and the field `name` of an asset in the tool `query`.
+- c66e2a6: Remove the script `test:ui:update`. The baselines of the screenshot tests come from the images of a run of the pull request checks (`ci-baselines.mjs`).
+- c66e2a6: A UI test run with no `CI` variable compares no screenshot and skips each `: screenshot` test.
+- 2910ae0: Update the dependency on the construct manager, which now finds the end of a task process and of a workbench script process also after a disconnect of its IPC channel.
+- 42e177d: Depend on `core`, which gives `set-asset-name` a rename and a clear with no model check and one problem for a type ID that exists.
+- 3cf4751: Update the dependencies for the session log of the workbench.
+- 58547a9: Update the dependency on the browser server, which has the option `container`.
+- cb8cf61: This package uses the storage subsystem that gives each image value its own asset file.
+- 92ee6c7: Take the tabs of the workbench and the changes of its toolkit, renderer, and agent guide.
+- 53538e1: Use the new versions of the packages of Wishem.
+- c8cc722: Take the new versions of `@thrashplay/wishem-renderer-react` and `@thrashplay/wishem-workbench-app`.
+- 78e8c20: Update the dependency on the construct manager, which now reports an earlier process that ends after `thaw` in a failed restart.
+- d044b71: Take the change of `@thrashplay/wishem-scripts` and `@thrashplay/wishem-construct-manager` that records the base version of a package added after the start of the workbench scripts.
+- 07aaafb: Update to the session action record with the pictures and the image calls.
+- 303b53c: Take in two or more asset files that changed while no construct ran, in one input, at the first open.
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [3ffd5d5]
+- Updated dependencies [10db05b]
+- Updated dependencies [10db05b]
+- Updated dependencies [269a6d7]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [f51b7eb]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [9f7ff4d]
+- Updated dependencies [37a3a57]
+- Updated dependencies [37a3a57]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [e3cccd2]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [42e177d]
+- Updated dependencies [53538e1]
+- Updated dependencies [53538e1]
+  - @thrashplay/wishem-core@0.5.0
+  - @thrashplay/wishem-clock@0.1.4
+  - @thrashplay/wishem-renderer-pixi@0.3.2
+  - @thrashplay/wishem-hub@0.4.0
+
 ## 0.1.4
 
 ### Patch Changes

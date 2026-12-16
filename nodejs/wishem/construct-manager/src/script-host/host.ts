@@ -13,7 +13,7 @@ import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
 import { startTaskProcess } from '../task-process.js'
-import type { SecretReader, TaskProcess } from '../task-process.js'
+import type { SecretReader, TaskModelHost, TaskProcess } from '../task-process.js'
 import { startBridge } from './call-sync.js'
 import type { Bridge } from './call-sync.js'
 import { changedDigests } from './digests.js'
@@ -31,6 +31,11 @@ export interface ScriptHostOptions {
    * The absolute path of the scripts folder.
    */
   folder: string
+  /**
+   * The absolute path of a second scripts folder, which the script process and the task process load with `folder`.
+   * The watch does not watch it.
+   */
+  builtInScripts?: string | undefined
   /**
    * Default 5000.
    */
@@ -52,6 +57,10 @@ export interface ScriptHostOptions {
    */
   holdStart?: Promise<void>
   /**
+   * For tests: the `killAfterMs` of the bridge of each script process.
+   */
+  closeKillMs?: number
+  /**
    * The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash.
    */
   byteIndex?: string
@@ -59,6 +68,11 @@ export interface ScriptHostOptions {
    * The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none.
    */
   targets?: readonly string[]
+  /**
+   * The option `isPerson` of the update subsystem. The host calls it, and the script process gets the result with
+   * each input. Default: none, so each input starts the tasks.
+   */
+  isPerson?: (source: string) => boolean
   /**
    * The byte services of the tasks. A task process calls it at each put and get, so it can resolve after the start
    * of the host. Default: a put or a get of a task rejects.
@@ -68,6 +82,10 @@ export interface ScriptHostOptions {
    * Reads the values of the declared secrets of a task. Default: a task that declares a secret fails as missing.
    */
   readSecrets?: SecretReader
+  /**
+   * The model service of the tasks. Default: none, so an ask of a task fails with `This host has no model service.`
+   */
+  model?: TaskModelHost
   /**
    * The options of `watchProductScripts`.
    */
@@ -229,6 +247,8 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       console.log(line)
     })
 
+  const builtIn = options.builtInScripts === undefined ? {} : { builtInScripts: options.builtInScripts }
+
   const scanListeners = new Set<(scan: HostScanMessage) => void>()
   const watchListeners = new Set<(line: string) => void>()
   const scanBacklog: HostScanMessage[] = []
@@ -302,13 +322,19 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     const { execArgv, env, readPaths } = scriptProcessOptions(options.folder, {
       link: false,
       slots: true,
+      ...builtIn,
       ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
       ...(options.platform === undefined ? {} : { platform: options.platform }),
       ...(links === undefined ? {} : { links }),
       ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
     })
     const versions = sideVersions(options.folder)
-    const bridge = startBridge<HostRequest, HostReply>({ modulePath: PROCESS_FILE, execArgv, env })
+    const bridge = startBridge<HostRequest, HostReply>({
+      modulePath: PROCESS_FILE,
+      execArgv,
+      env,
+      ...(options.closeKillMs === undefined ? {} : { killAfterMs: options.closeKillMs }),
+    })
     bridges.add(bridge)
     if (readPaths?.warning !== undefined) {
       onWarning(readPaths.warning)
@@ -339,8 +365,10 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     child.bridge.post({
       type: 'start',
       folder: options.folder,
+      ...builtIn,
       targets: options.targets ?? [],
       ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+      ...(options.isPerson === undefined ? {} : { gated: true }),
       ...(options.quietMs === undefined ? {} : { quietMs: options.quietMs }),
       ...(options.warnEvery === undefined ? {} : { warnEvery: options.warnEvery }),
       ...restart,
@@ -398,12 +426,14 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   const makeTasks = (links: readonly PackageLink[] | undefined): TaskProcess =>
     startTaskProcess({
       folder: options.folder,
+      ...builtIn,
       slots: true,
       ...(links === undefined ? {} : { links }),
       targets: options.targets ?? [],
       bytes: options.taskBytes ?? (() => Promise.reject(new Error(NO_TASK_BYTES))),
       onLine,
       ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
+      ...(options.model === undefined ? {} : { model: options.model }),
     })
   let taskProcess = makeTasks(options.links)
   const taskProcesses = new Set([taskProcess])
@@ -427,6 +457,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     call: (request, limitMs) => initialChild.bridge.callSync(request, limitMs),
     callTimeoutMs,
     ...(options.byteIndex === undefined ? {} : { byteIndex: options.byteIndex }),
+    ...(options.isPerson === undefined ? {} : { isPerson: options.isPerson }),
     ...(options.targets === undefined ? {} : { targets: options.targets }),
     onRefused: (input, problems) => {
       for (const listener of [...refusedListeners]) {

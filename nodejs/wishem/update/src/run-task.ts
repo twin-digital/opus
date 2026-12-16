@@ -1,4 +1,4 @@
-import type { Component, ComponentTypeDefinition, Id, Model, ReferenceScope } from '@thrashplay/wishem-core'
+import type { Component, ComponentTypeDefinition, Id, Model, PropMap, ReferenceScope } from '@thrashplay/wishem-core'
 import type { JoinedState } from '@thrashplay/wishem-hub'
 import {
   createLookups,
@@ -11,6 +11,7 @@ import {
   type TaskBytes,
   type TaskContext,
   type TaskFetch,
+  type TaskModel,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
 import { createEachImage, type ImageCache, type ImageCounts } from './each-image.js'
@@ -54,6 +55,11 @@ export interface TaskServices {
   signal: TaskSignal
   progress: (message: string) => void
   /**
+   * The model service of the host. Default: none, so an ask of a script with `model: true` fails with
+   * `NO_MODEL_SERVICE`.
+   */
+  model?: TaskModel
+  /**
    * The values of the declared secrets, by name. Default: none.
    */
   secrets?: Readonly<Record<string, string>>
@@ -69,6 +75,16 @@ export interface TaskServices {
 export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
 
 /**
+ * The error text of an ask of a script with `model: true` when the host has no model service.
+ */
+export const NO_MODEL_SERVICE = 'This host has no model service.'
+
+const NO_MODEL: TaskModel = {
+  criteriaMark: 'none',
+  ask: () => Promise.reject(new Error(NO_MODEL_SERVICE)),
+}
+
+/**
  * The error text of a `fetch` of a context whose task ended.
  */
 export const TASK_ENDED = 'The task ended, so it cannot use the network.'
@@ -82,6 +98,11 @@ export interface RunTaskOptions {
    * Runs the code of a script. Default: `(script, body) => body()`.
    */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
+  /**
+   * Gives the prop map of the script of a component type, or no value for a type with no script. Default: the prop map
+   * of the script of the task only.
+   */
+  propMapOf?: (componentType: Id) => PropMap | undefined
 }
 
 const NOT_JSON = 'The task gives a value that is not JSON data.'
@@ -199,7 +220,7 @@ const imageKeyOf = (
  * Runs the handler of one task. The context reads the joined state of the request, takes `bytes`, `signal`, and
  * `progress` from the services, and makes random IDs with `newId`. The context has no `random`, no handle on the hub,
  * and no lookup `bytes(hash)`. `eachImage` uses the cache of `services.images`. The outcome of a successful run that
- * called it has the counts in `images`.
+ * called it has the counts in `images`. `sidecar` of the context holds the prop names, the key `stage`, and the code hash of `script`.
  *
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
@@ -246,7 +267,8 @@ export const runTask = async (
     ...(owner === undefined ? [] : [{ store: owner[0], model }]),
     ...targets.flatMap((id) => (isModel(state[id]) ? [{ store: id, model: state[id] }] : [])),
   ]
-  const propMapOf = (componentType: Id) => (componentType === script.componentType ? script.props : undefined)
+  const propMapOf =
+    options.propMapOf ?? ((componentType: Id) => (componentType === script.componentType ? script.props : undefined))
   const lookups = createLookups(model, propMapOf)
 
   const current: Component | undefined = model.entities
@@ -285,10 +307,16 @@ export const runTask = async (
     // A process boundary loses the null prototype and the freeze of the values.
     event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,
+    sidecar: Object.freeze({
+      props: Object.keys(script.props),
+      ...(script.stage === undefined ? {} : { stage: script.stage }),
+      code: script.code,
+    }),
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
     eachImage,
     secrets: Object.freeze(secrets),
+    ...(script.model === true ? { model: services.model ?? NO_MODEL } : {}),
     fetch,
     signal: services.signal,
     progress: services.progress,

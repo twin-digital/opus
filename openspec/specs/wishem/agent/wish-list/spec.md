@@ -277,3 +277,31 @@ The part SHALL refuse `agent/approve` with `The package request <seq> does not w
 
 - **WHEN** a request waits, and the agent subsystem reports the running wish with one more tool
 - **THEN** the request still waits
+
+### Requirement: The entry holds the time totals of the wish
+
+A wish report MAY hold `times`: whole numbers of 0 or more for `totalMs`, `modelMs`, `toolMs`, `checkMs`, `calls`, and `turns`, and the optional `apiMs` and `outputTokens`. The part SHALL refuse a report whose `times` does not have that form. A report SHALL set or remove `times` of the entry, like each other field of the full state.
+
+#### Scenario: A report with totals
+
+- **WHEN** the agent subsystem reports the status `done` with `times` `{ totalMs: 446000, modelMs: 301200, toolMs: 144800, checkMs: 92300, calls: 22, turns: 31 }`
+- **THEN** the entry holds that `times`
+
+#### Scenario: A report with totals that are not correct
+
+- **WHEN** the agent subsystem reports `times` with `totalMs` -1
+- **THEN** the part refuses the report, and the entry does not change
+
+#### Scenario: An undo keeps the totals
+
+- **WHEN** an undo of a wish with `times` is done
+- **THEN** the entry of the wish still holds the same `times`
+
+### Requirement: agent/ask can ask for a run
+
+`agent/ask` with `kind` `run` SHALL add a run request with `stage`, `file`, `price` (a number or `null`), the status `waiting`, and its `seq` to `requests` of the running wish. The source, the waiting request, the answer, the expiry, and the stop SHALL follow the rules of a package request. The part SHALL refuse a stage, a file, or a price that is not correct with `The stage is not correct.`, `The file is not correct.`, or `The price is not correct.` The limit of 20 requests SHALL count both kinds, and a run request over the limit SHALL get `A wish can ask the designer at most 20 questions.`
+
+#### Scenario: A run request
+
+- **WHEN** the running wish sends `agent/ask` with `kind` `run`, `stage` `Generate`, `file` `assets/ship.png`, and `price` 0.02
+- **THEN** the entry has one run request with these values and the status `waiting`

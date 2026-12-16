@@ -53,6 +53,7 @@ const model: Model = {
 
 const scriptOf = (handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Image',
+  code: '',
   componentType: IMAGE,
   props: { picture: PICTURE, width: WIDTH },
   handlers,

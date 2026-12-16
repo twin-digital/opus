@@ -22,6 +22,7 @@ const model = (): Model => ({
 const open = (result: unknown, record?: HubRecord) => {
   const script: LoadedScript = {
     name: 'Thing',
+    code: '',
     componentType: THING,
     props: { count: COUNT },
     handlers: { 'time/advance': () => result as never },

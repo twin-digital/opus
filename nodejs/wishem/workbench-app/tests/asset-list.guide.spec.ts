@@ -202,7 +202,7 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
         },
       )
       .toBe(3)
-    await expect(addSelect(page).locator('option')).toHaveText(['first · a_3fffffff'], { timeout: WAIT })
+    await expect(addSelect(page).locator('option')).toHaveText(['third · a_3fffffff'], { timeout: WAIT })
     const uses = (short: string) => section.locator('li', { hasText: short }).locator('[data-asset-uses]')
     await expect(uses('a_1fffffff')).toHaveText('1 use', { timeout: WAIT })
     await expect(uses('a_2fffffff')).toHaveText('1 use', { timeout: WAIT })

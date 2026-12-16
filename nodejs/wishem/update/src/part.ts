@@ -18,6 +18,11 @@ export interface ScriptFault {
    */
   readonly reference?: string
   /**
+   * The line of the first frame of the stack in `<script>.ts`, from 1 (for `throw new Error(...)`, the line of the throw).
+   * No value when the stack names no frame of the code file.
+   */
+  readonly line?: number
+  /**
    * The sequence number of the input of the fault.
    */
   readonly seq: number
@@ -207,6 +212,10 @@ export interface TaskMark {
    */
   readonly timeLimit: number
   /**
+   * The task has the option `partial`. No key: it has not.
+   */
+  readonly partial?: boolean
+  /**
    * The sequence number of the input of the mark.
    */
   readonly seq: number
@@ -228,6 +237,10 @@ export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
  */
 export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly status: TaskStatus
+  /**
+   * `true` while a working task with `partial` can still give a result after a stop or its time limit. Else no key.
+   */
+  readonly stopping?: boolean
   /**
    * The event of the task. `null` for an entry of a target with no task, and for an entry that a restore made.
    */

@@ -54,6 +54,10 @@ export interface ModelBytes {
    */
   map: AssetFileEntry[]
   /**
+   * The file that each `bytes` value of an asset holds, in model order. Also a missing file that a restore writes.
+   */
+  held: AssetFileEntry[]
+  /**
    * The asset files that changed while no construct ran.
    */
   edits: AssetFileEdit[]
@@ -138,7 +142,14 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   let map: AssetFileEntry[] = []
   let rawList: Partial<AssetFileEntry>[] = []
   if (mapText !== undefined) {
-    const parsed = parseAssetFileMap(mapText, assetValues(model))
+    const parsed = parseAssetFileMap(mapText, assetValues(model), (refused) => {
+      warnings.push({
+        severity: 'warning',
+        message: `the path "${refused}" is not a path "assets/<name>", so its entry is ignored`,
+        path: [],
+        source: MAP_FILE,
+      })
+    })
     if (parsed === undefined) {
       warnings.push({
         severity: 'warning',
@@ -157,6 +168,7 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   const edits: AssetFileEdit[] = []
   const missing: MissingFile[] = []
   const withEntry = new Set<Value>()
+  const holds = new Map<Value, string>()
   // The values of an asset file that changed: a hash with no bytes gives no problem.
   const exempt = new Set<Value>()
 
@@ -167,12 +179,25 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     }
   }
 
+  // The entries in the order of the values of the model.
+  const paired: { entry: AssetFileEntry; value: Value }[] = []
+  const matched = new Set<Value>()
   for (const entry of map) {
-    const value = assets.find((candidate) => isValueOf(candidate, entry) && !withEntry.has(candidate))
-    if (value === undefined) {
+    const value = assets.find((candidate) => isValueOf(candidate, entry) && !matched.has(candidate))
+    if (value !== undefined) {
+      matched.add(value)
+      paired.push({ entry, value })
+    }
+  }
+  paired.sort((left, right) => assets.indexOf(left.value) - assets.indexOf(right.value))
+  const entryOf = new Map<Value, AssetFileEntry>()
+  for (const { entry, value } of paired) {
+    // A path that an earlier value holds is no entry of this value.
+    if (files.has(entry.path)) {
       continue
     }
     withEntry.add(value)
+    entryOf.set(value, entry)
     const file = await readAsset(entry.path)
     if (file === undefined) {
       const index = rawList.findIndex(
@@ -185,17 +210,18 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
       missing.push({ entry, value, index })
     } else if (file.hash === value.hash) {
       claim(entry.path, value.hash, file.data)
-    } else if (!files.has(entry.path)) {
+      holds.set(value, entry.path)
+    } else {
+      holds.set(value, entry.path)
       edits.push({ path: entry.path, hash: file.hash })
       files.set(entry.path, value.hash)
       exempt.add(value)
     }
   }
-  const editPaths = new Set(edits.map((edit) => edit.path))
 
   // Step 2: the search by hash, for a value with no entry and for the file of a missing entry.
   const entryPaths = new Set(map.map((entry) => entry.path))
-  let searched: Map<string, string> | undefined
+  let searched: Map<string, string[]> | undefined
   const search = async () => {
     if (searched === undefined) {
       searched = new Map()
@@ -203,35 +229,41 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
       for (const name of names) {
         const file = `${ASSETS_FOLDER}/${name}`
         const read = entryPaths.has(file) ? undefined : await readAsset(file)
-        if (read !== undefined && !searched.has(read.hash)) {
-          searched.set(read.hash, file)
+        if (read !== undefined) {
+          searched.set(read.hash, [...(searched.get(read.hash) ?? []), file])
         }
       }
     }
     return searched
   }
   /**
-   * Finds the file of a hash, and keeps it as a file of a value.
+   * Claims the first file of a hash that no value claimed, and returns its path.
    */
   const findFile = async (hash: string) => {
-    const known = [...files].find(([file, held]) => held === hash && !editPaths.has(file))
-    const file = known?.[0] ?? (await search()).get(hash)
+    const file = (await search()).get(hash)?.find((candidate) => !files.has(candidate))
     const read = file === undefined ? undefined : await readAsset(file)
     if (file === undefined || read === undefined) {
-      return false
+      return undefined
     }
     claim(file, hash, read.data)
-    return true
-  }
-  for (const value of assets) {
-    if (!withEntry.has(value)) {
-      await findFile(value.hash)
-    }
+    return file
   }
   const unresolved: MissingFile[] = []
   for (const item of missing) {
-    if (!(await findFile(item.value.hash))) {
+    const moved = await findFile(item.value.hash)
+    if (moved === undefined) {
       unresolved.push(item)
+    } else {
+      map = map.map((entry) => (entry === item.entry ? { ...entry, path: moved } : entry))
+      holds.set(item.value, moved)
+    }
+  }
+  for (const value of assets) {
+    if (!withEntry.has(value)) {
+      const found = await findFile(value.hash)
+      if (found !== undefined) {
+        holds.set(value, found)
+      }
     }
   }
 
@@ -267,9 +299,10 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   // Step 4: the entries, the restores, and the problems.
   const restores: AssetFileEntry[] = []
   const reported = new Set<Value>()
-  for (const { entry, value, index } of unresolved) {
+  for (const { entry, value, index } of unresolved.toSorted((left, right) => left.index - right.index)) {
     if (Object.hasOwn(entries, value.hash)) {
       restores.push(entry)
+      holds.set(value, entry.path)
       continue
     }
     reported.add(value)
@@ -320,5 +353,11 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   }
 
   const existing = new Set(assetNames.map((name) => `${ASSETS_FOLDER}/${name}`))
-  return { entries, files, existing, byteFiles, map, edits, restores, problems, warnings }
+  const held = assets.flatMap((value) => {
+    const file = holds.get(value)
+    return file === undefined ?
+        []
+      : [{ path: file, asset: value.ownerId, component: value.componentId, field: value.fieldId }]
+  })
+  return { entries, files, existing, byteFiles, map, held, edits, restores, problems, warnings }
 }

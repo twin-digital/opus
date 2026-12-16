@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, and `readGame` have the annotation `readOnlyHint` `true`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `editScript`, `editView`, `removeScript`, `removeView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `keepPlayTest`, `listPlayTests`, `readPlayTest`, `removePlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, `readProjectFile`, and `reply` in that order, and no other tool, and `playTest`, `listPlayTests`, `readPlayTest`, `runPlayTests`, `readGame`, `listProjectFiles`, and `readProjectFile` have the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 
@@ -119,7 +119,7 @@ Each call of a change tool SHALL send at most one input to the hub. When the hub
 
 ### Requirement: Each tool names the workbench or the product as its target
 
-Each tool other than `guide` SHALL have the required argument `target`, with the value `workbench` or `product`. The target `workbench` SHALL be the store `store` of the workbench construct. The target `product` SHALL be the store `product`. When no product is mounted, a call with the target `product` SHALL give an error result and SHALL send no input.
+Each tool other than `guide`, `listProjectFiles`, and `readProjectFile` SHALL have the required argument `target`, with the value `workbench` or `product`. The target `workbench` SHALL be the store `store` of the workbench construct. The target `product` SHALL be the store `product`. When no product is mounted, a call with the target `product` SHALL give an error result and SHALL send no input.
 
 #### Scenario: The workbench
 
@@ -566,7 +566,7 @@ The tool `reply` SHALL take `text` (1 to 4000 characters), `changes` (at most 50
 
 ### Requirement: The tool reply checks the targets against the changes of the wish
 
-The check SHALL use the live inputs whose source is the wish. A change with a target on which the wish made no change SHALL give the error `The reply tags a change "<tag>", but the wish made no change of the target <target>.` A target on which the wish made a change and that no change of the answer names SHALL give the error `The wish changed the target <target>, but the reply tags no change "<tag>".` The tag of `product` is `game`, and the tag of `workbench` is `workbench`.
+The check SHALL use the live inputs whose source is the wish, except try inputs. A change with a target on which the wish made no change SHALL give the error `The reply tags a change "<tag>", but the wish made no change of the target <target>.` A target on which the wish made a change and that no change of the answer names SHALL give the error `The wish changed the target <target>, but the reply tags no change "<tag>".` The tag of `product` is `game`, and the tag of `workbench` is `workbench`.
 
 #### Scenario: A tag with no change
 
@@ -710,3 +710,453 @@ Each asset in the result of `query` SHALL have `name`, the name of the asset by 
 
 - **WHEN** the asset `ring` has an `Image` component and a `Name` component that holds `Gold ring`, and a client calls `query` with `componentType` set to the ID of `Image`
 - **THEN** the asset `ring` in the result has only its `Image` component and `name: "Gold ring"`
+
+### Requirement: The tool server times each tool call
+
+The tool server SHALL record one row for each tool call of an open wish session: the tool name, the start time, the duration in ms, the time of the code checks of the call in ms, and whether the result is an error. The session SHALL keep at most 2000 rows and count the rows that it drops. A call that throws SHALL also get a row, as an error. A call that the MCP layer refuses before the handler runs, because its arguments do not fit the schema, gets no row.
+
+#### Scenario: A read and a write
+
+- **WHEN** the agent calls `readScript` and then `writeScript` in one wish session
+- **THEN** the session gives two rows in that order: `readScript` with a check time of 0, and `writeScript` with a check time of more than 0 and not more than its duration
+
+#### Scenario: A refused write
+
+- **WHEN** a call of `writeScript` gives problems and writes nothing
+- **THEN** its row is an error and has the time of its check
+
+#### Scenario: Arguments that fail the schema
+
+- **WHEN** a call of `readScript` has an argument that does not fit the schema of the tool
+- **THEN** the MCP layer refuses it, and the session gets no row for it
+
+#### Scenario: More than 2000 calls
+
+- **WHEN** a session gets 2003 tool calls
+- **THEN** it gives the first 2000 rows and the count 3 of dropped rows
+
+### Requirement: The check time of a call counts each code check of the call
+
+The check time of a tool call SHALL be the sum of the durations of each code check that the call starts, from its request to the checker to its result or its error, also the time in the queue of the checker. A call that starts no code check SHALL have a check time of 0.
+
+#### Scenario: A check that waits in the queue
+
+- **WHEN** a call of `checkView` waits 200 ms in the queue of the checker, and its check then takes 300 ms
+- **THEN** the check time of its row is at least 500 ms
+
+#### Scenario: A check that fails
+
+- **WHEN** a code check of a call of `writeScript` ends with a `CodeCheckError` after 100 ms
+- **THEN** the check time of its row is at least 100 ms
+
+### Requirement: A script or a view that the wish added and removed is no change of its target
+
+For the check of the targets of the tool `reply`, an input of a code part of the wish SHALL count as no change of its target when each path that it sets is a try path. Such an input is a try input. A try path is a path that the code part did not have before the first accepted input of the wish session that set it, and that the last live input of the wish that sets it sets to `null`.
+
+#### Scenario: A try view of the workbench
+
+- **WHEN** a wish writes the view `TryCompare` of the workbench, removes it with `removeView`, and writes the script `Count` of the product, and the agent calls `reply` with one change of the target `product`
+- **THEN** the result is not an error, and a `reply` with a change of the target `workbench` gives the error `The reply tags a change "workbench", but the wish made no change of the target workbench.`
+
+#### Scenario: The removal of a view that was there before the wish
+
+- **WHEN** the workbench has the view `Old` before the wish, a wish removes it with `removeView` and changes nothing else, and the agent calls `reply` with no change
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+#### Scenario: A view that was there before the wish is removed two times
+
+- **WHEN** the workbench has the view `Old` before the wish, the wish removes `Old`, writes `Old` again, and removes it again, and the agent calls `reply` with no change
+- **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+### Requirement: A tool result gives the held fault
+
+When the hub accepts the input of a tool call, and the part `update` holds a fault after the input, the result SHALL hold `fault`: the `script`, the `event`, the `entity`, the `component`, the `message`, and the `seq` of that fault. The `seq` of the fault SHALL be the input that caused it. The rule SHALL apply to each change tool, to `writeScript`, to `writeView`, and to each other tool that sends one input.
+
+#### Scenario: The input stops a script
+
+- **WHEN** the hub accepts the input of a change tool, and a handler of a script faults at that input
+- **THEN** the result holds `fault` with the keys `script`, `event`, `entity`, `component`, `message`, and `seq`, and `seq` of `fault` is the `seq` of the result
+
+#### Scenario: A reload keeps an earlier fault
+
+- **WHEN** the part `update` holds a fault of the input 88, and the agent calls `writeScript`, which the hub accepts as the input 95
+- **THEN** the result holds `seq` 95 and `fault` with `seq` 88
+
+#### Scenario: No fault
+
+- **WHEN** the part `update` holds no fault after the input
+- **THEN** the result has no key `fault`
+
+### Requirement: putImage for the workbench also keeps the bytes in the product
+
+With the target `workbench`, when the tool server also has the byte storage of the product, `putImage` SHALL keep the bytes in the byte storage of the workbench and then in the byte storage of the product, with the same media type and name. When the second put refuses or throws, the result SHALL be the error result of that put. When the two puts give different hashes, the result SHALL be the error result `The byte storages gave different hashes for the same image.`
+
+#### Scenario: A workbench image is in the byte index of the product
+
+- **WHEN** a workbench with a product runs, and a client calls `putImage` for `workbench` with `pixels`
+- **THEN** the part `bytes` and the part `product-bytes` each hold an entry for the hash of the result
+
+#### Scenario: A pure handler writes a workbench image into the product
+
+- **WHEN** a client calls `putImage` for `workbench`, and a pure handler of a workbench script then writes the hash through a reference into a `bytes` field of a product asset
+- **THEN** the store `product` applies the write, the part `update` holds no fault, and the product asset holds the hash
+
+#### Scenario: The product put fails
+
+- **WHEN** a client calls `putImage` for `workbench`, the workbench put keeps the bytes, and the product put refuses them
+- **THEN** the result is the error result of the product put
+
+#### Scenario: A workbench with no product
+
+- **WHEN** the tool server has no byte storage for the product, and a client calls `putImage` for `workbench`
+- **THEN** the bytes go only into the byte storage of the workbench, and the result is not an error
+
+### Requirement: The result of reply gives the held fault
+
+When the part `update` holds a fault, the result of a `reply` that keeps the answer SHALL hold `fault` with the keys of a tool result. The result SHALL NOT be an error result, and the session SHALL keep the answer. The tool description of `reply` SHALL tell the agent to name the fault and the button Resume in the text of its reply.
+
+#### Scenario: A reply while a script is stopped
+
+- **WHEN** the part `update` holds a fault of the script `ArtGenerator`, and the agent calls `reply` with a correct answer
+- **THEN** the result is not an error, it holds the answer and `fault` with the script `ArtGenerator`, and the session keeps the answer
+
+#### Scenario: A reply with no fault
+
+- **WHEN** the part `update` holds no fault, and the agent calls `reply` with a correct answer
+- **THEN** the result holds the answer and no key `fault`
+
+### Requirement: The tool readPipeline gives the pipeline of an image asset
+
+The tool `readPipeline` SHALL take the optional arguments `asset`, `wait`, and `timeout`. With `asset`, it SHALL give the `PipelineView` of that asset of the product, with the settings of each stage by name, and with the label, the hash, the size, and the notes of each picture of `output` and of `runs`. With no `asset`, it SHALL give one line for each image asset: the asset, its file, its size, the number of stages, and `settled`. It SHALL send no input. It is read only.
+
+#### Scenario: An imported image
+
+- **WHEN** a client calls `readPipeline` for an imported image asset
+- **THEN** the result has the one stage `File`, `result` with one picture in `output`, and the record holds no new input of the wish
+
+#### Scenario: The list
+
+- **WHEN** the product has two image assets and one sound asset, and a client calls `readPipeline` with no argument
+- **THEN** the result has two lines
+
+#### Scenario: An asset that is not an image
+
+- **WHEN** a client calls `readPipeline` for an asset with no picture
+- **THEN** the result is an error result that names the argument `asset`
+
+### Requirement: readPipeline can wait for a settled pipeline
+
+With `asset` and `wait` `true`, `readPipeline` SHALL give its result when `settled` of the pipeline is `true`, and at the latest after `timeout` seconds, with the pipeline of that time. `timeout` SHALL be a number from 1 to 900, with the default 60. With `wait`, the tool SHALL also wait for the pipeline entity of an image asset that has none yet. It SHALL send no input.
+
+#### Scenario: A read after a change
+
+- **WHEN** a client calls `setResult` with a new size, and then `readPipeline` with `wait` `true`
+- **THEN** the result has `settled` `true`, and the active picture has the new size
+
+#### Scenario: A pipeline that does not settle
+
+- **WHEN** the task of a stage works for longer than `timeout`
+- **THEN** the result comes after `timeout` seconds and has `settled` `false`
+
+#### Scenario: A new asset of addAsset
+
+- **WHEN** a client calls `addAsset` with a component of an image type, and then `readPipeline` for the new asset with `wait` `true`
+- **THEN** the result holds the pipeline that the reconciler made
+
+### Requirement: The tool addImageAsset makes an image asset with its pipeline
+
+The tool `addImageAsset` SHALL take `source` (`empty` or `file`), `file` (a hash, only with `file`), and the optional `name`. It SHALL run the plan of the action `newImageAsset` with the source of the wish, and SHALL give the IDs of the asset and of the pipeline entity. The undo of the wish SHALL remove the asset and the pipeline.
+
+#### Scenario: From a picture of putImage
+
+- **WHEN** a client calls `putImage` and then `addImageAsset` with `source` `file` and the hash
+- **THEN** the product has a new image asset with that picture, and the workbench has its pipeline with the one stage `File`
+
+#### Scenario: A file with no bytes
+
+- **WHEN** `file` is a hash that no byte storage holds
+- **THEN** the result is an error result that names the argument `file`, and the record holds no new input
+
+### Requirement: The tools of the stages
+
+The tools `addStage`, `removeStage`, `moveStage`, `setStage`, `stopStage`, and `selectOutput` SHALL each take `asset` and the arguments of the action of the same name. Each tool SHALL run the plan of its action with the source of the wish, and SHALL give the result of the last input, or the problem of the plan as an error result that names the argument.
+
+#### Scenario: A problem of the plan
+
+- **WHEN** a client calls `moveStage` with `position` 9 for a pipeline of two stages
+- **THEN** the result is an error result that names the argument `position`, and the record holds no new input
+
+### Requirement: The tool keepOutput keeps the output of a stage
+
+The tool `keepOutput` SHALL take `asset` and `stage`, and SHALL run the plan of the action `keepOutput` with the source of the wish. It SHALL send no event `run`, and SHALL ask the designer no question. A problem of the plan SHALL be an error result that names the argument `stage`.
+
+#### Scenario: A stage that costs money
+
+- **WHEN** a stage whose script has a secret is out of date and has an output, and a client calls `keepOutput` for it
+- **THEN** the record holds one `store/write-fields` input of the wish and no `update/send` input, the tool asks no question, and `readPipeline` gives `outOfDate` `false` for the stage
+
+#### Scenario: A stage that is not out of date
+
+- **WHEN** a client calls `keepOutput` for a current `File` stage
+- **THEN** the result is an error result that names the argument `stage`, and the record holds no new input
+
+### Requirement: The arguments of the tools of the stages
+
+`stage` SHALL be the name or the component ID of a stage. `stage` of `runStage` and of `stopStage` SHALL be optional: with no `stage`, the tool SHALL act on the pipeline component. `type` of `addStage` SHALL be the label or the ID of a stage type. `settings` of `setStage` SHALL map the name of a setting to its value, and `null` SHALL clear the setting.
+
+#### Scenario: A stage by its name
+
+- **WHEN** a client calls `setStage` with `stage` `Flip 2`
+- **THEN** the tool changes the stage with that name
+
+### Requirement: The tool setResult sets the result of the pipeline
+
+The tool `setResult` SHALL take `asset` and the optional `width`, `height`, `blank`, and `pick`, each a value or `null`, and SHALL run the plan of the action `setResult` with the source of the wish. `pick` SHALL be a label or a hash of a picture of the input of the pipeline component.
+
+#### Scenario: The size
+
+- **WHEN** a client calls `setResult` with `width` 16 and `height` 16
+- **THEN** the size of the pipeline is 16 by 16, and the active picture has that size after the pipeline is settled
+
+#### Scenario: A pick by a label
+
+- **WHEN** the last stage `Generate` has three pictures in its output, and a client calls `setResult` with `pick` `Generate 1.3`
+- **THEN** `pick` of the pipeline component is the hash of that picture
+
+### Requirement: The tools of the stages change the pipeline
+
+The tools of the stages SHALL change only the pipeline of `asset`, and one undo of the wish SHALL remove each change of them.
+
+#### Scenario: A step and a setting
+
+- **WHEN** a client calls `addStage` with the type `Flip`, and then `setStage` with `stage` `Flip` and `settings` `{ "axis": "vertical" }`
+- **THEN** the pipeline has the stage `Flip` as its last stage, and its setting `axis` is `vertical`
+
+#### Scenario: The last stage is removed
+
+- **WHEN** a client calls `removeStage` for the one stage of a pipeline
+- **THEN** the pipeline has no stage, and after the pipeline is settled the active picture is the blank picture
+
+#### Scenario: The undo of the wish
+
+- **WHEN** a wish added a stage to the pipeline of `hero`, and the designer undoes the wish
+- **THEN** the pipeline of `hero` has its stages from before the wish, and the asset has the picture from before the wish
+
+### Requirement: The tool runStage runs a stage and waits
+
+The tool `runStage` SHALL take `asset`, the optional `stage`, the optional `values`, and the optional `wait` (default `true`). It SHALL send the event `run` with the values. With `wait`, it SHALL give its result when the pipeline is settled or a task of the pipeline failed, with the pipeline as `readPipeline` gives it, and at the latest after the time limit of the task of the stage and 30 seconds. It SHALL refuse a component whose task works.
+
+#### Scenario: A run of a stage that failed
+
+- **WHEN** the last run of a stage failed, and a client calls `runStage` for it
+- **THEN** the result holds the pipeline with `settled` `true`, the stage is not out of date, and each stage after it that does not cost money ran
+
+#### Scenario: A failed run
+
+- **WHEN** the run fails with `The file is not a PNG.`
+- **THEN** the result holds the pipeline, and the stage has the status `failed` with that error
+
+### Requirement: runStage asks the designer before a run that costs money
+
+For a stage whose stage type has a secret, `runStage` SHALL ask the designer before it sends the event: `Run <stage> of <file of the asset>? This stage costs money.`, and with a price sentence: for a `Generate` stage, `The price is about $<price>.` with the estimate of `generatePrice`, or `The price is not known.` for a size with no row in the price table; for each other stage type, `The price is about $<price>.` with `cost` of the sidecar, and no price sentence when the stage type has no `cost`. With no approval, the result SHALL be an error result with `The designer did not approve the run.`, and the tool SHALL send no input. Each run SHALL ask. No other tool SHALL send the event `run`.
+
+#### Scenario: An approval
+
+- **WHEN** a client calls `runStage` for a stage whose script has the secret `pixellab`, and the designer approves
+- **THEN** the record holds one `update/send` input of the wish, and the task of the stage starts
+
+#### Scenario: A refusal
+
+- **WHEN** the designer does not approve
+- **THEN** the result is the error result, and the record holds no new input
+
+#### Scenario: A stage that does not cost money
+
+- **WHEN** a client calls `runStage` for a `File` stage
+- **THEN** the tool asks no question
+
+### Requirement: The question of runStage is a run request
+
+The question of `runStage` before a run that costs money SHALL be a run request of `agent/ask` (spec `wishem/agent/wish-list`). When the call ends while the request waits, the result SHALL be pending, not an error, and a call with the same `asset` and `stage` SHALL join the wait with no second request.
+
+#### Scenario: A call that ends while the request waits
+
+- **WHEN** a call of `runStage` ends while its run request waits
+- **THEN** the result is pending and not an error, and a call with the same `asset` and `stage` sends no second request
+
+### Requirement: An approval applies only to the run of its question
+
+An approval of a question of `runStage` SHALL apply only to the run of its question: the component, the stage, the file, the price, the source hash of the component, and the `values` of the call. A question about an asset with no file path gives the asset ID as the file; a path that appears later SHALL NOT make the file different. When one of them is different directly before `runStage` sends the run, the tool SHALL send no input, SHALL NOT use the approval again, and SHALL give the error result `The run changed after the question to the designer. Call runStage again to ask again.`
+
+#### Scenario: A run that changed after the question
+
+- **WHEN** a call of `runStage` asks for `Generate` and ends pending, the agent changes a setting of the stage, the designer approves, and the agent calls `runStage` again with the same `asset` and `stage`
+- **THEN** the result is the error result `The run changed after the question to the designer. Call runStage again to ask again.`, the record holds no `update/send` of the wish, and the next call sends a second `agent/ask`
+
+#### Scenario: The file path appears after the question
+
+- **WHEN** a call of `runStage` asks for `Generate` before the asset has a file path, the path appears, and the designer approves
+- **THEN** the tool sends the run, and it sends no second `agent/ask`
+
+### Requirement: No tool changes a type of Wishem
+
+`writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` SHALL refuse a component type of a stage type of Wishem, and a script or a view with its name, with `The stage type <label> comes with Wishem and cannot be changed. Make a derived stage type.` They SHALL refuse the type `Pipeline` with `The type Pipeline comes with Wishem and cannot be changed.` `readScript` and `readView` SHALL give the code of a type of Wishem.
+
+#### Scenario: A write of the script File
+
+- **WHEN** a client calls `writeScript` with the target `workbench` and the name `File`
+- **THEN** the result is an error result with the text of the refusal, and no file changes
+
+#### Scenario: A read of the script Pipeline
+
+- **WHEN** a client calls `readScript` with the target `workbench` and the name `Pipeline`
+- **THEN** the result holds the code of the package
+
+### Requirement: The field tools take a list of components
+
+The tools that add a field and that set a field SHALL take the field type `component-list`. `requires` of such a field SHALL be a list of requirement items, as for a `component` field. A value SHALL be a list of component IDs.
+
+#### Scenario: A field of the type component-list
+
+- **WHEN** a client calls `addField` with the type `component-list` and `requires` `[{ "name": "output", "type": "image-list" }]`
+- **THEN** the component type has the field with that requirement
+
+### Requirement: The tool addStageType adds a stage type
+
+The tool `addStageType` SHALL take `label`, the optional `each` and `cost` (a number), and `settings`. It SHALL take no argument `run`. It SHALL send one `store/add-component-type` input of the wish with the standard fields of a stage and then the settings. The result SHALL give the ID of the type, the field IDs by label, and the sidecar argument for `writeScript` with the key `stage`.
+
+#### Scenario: A stage type with one setting
+
+- **WHEN** a client calls `addStageType` with the label `Scale`, `each` `true`, and the setting `factor` of the type `number`
+- **THEN** the workbench has the component type `Scale` with ten fields, and the result holds `sidecar` with `stage` `{ "each": true }`
+
+#### Scenario: A price
+
+- **WHEN** a client calls `addStageType` with `cost` `0.02`
+- **THEN** the result holds `sidecar` with `stage` `{ "cost": 0.02 }`, and the stage type costs money only when its script has a secret
+
+### Requirement: The refusals of addStageType
+
+`addStageType` SHALL refuse, with no input: a setting with the label of a standard field, a label that a component type of the workbench has, and the label `Result`. The error result SHALL name the argument.
+
+#### Scenario: A standard field as a setting
+
+- **WHEN** a client gives a setting with the label `input`
+- **THEN** the result is an error result with `settings.0.label: "input" is a standard field of a stage.`
+
+#### Scenario: The label Result
+
+- **WHEN** a client gives the label `Result`
+- **THEN** the result is an error result that names the argument `label`
+
+### Requirement: writeScript accepts the key stage of the sidecar
+
+The argument `sidecar` of `writeScript` SHALL accept the key `stage`. A write with no `stage` SHALL keep the key of the sidecar. The check before the write SHALL give the problems of a stage script, and with a problem nothing SHALL be written.
+
+#### Scenario: A stage script with a handler changed
+
+- **WHEN** a client calls `writeScript` with a sidecar with the key `stage` and code whose default export has only a handler `changed`
+- **THEN** the result is an error result with `the script of a stage type is made with stage()`, and no file changes
+
+#### Scenario: A later write
+
+- **WHEN** a client writes the script `Flip` again with no argument `sidecar`
+- **THEN** the sidecar keeps `"stage": { "each": true }`
+
+### Requirement: The tool deriveStageType copies a stage type of Wishem
+
+The tool `deriveStageType` SHALL take `from` and `label`. It SHALL add the component type, the script, and the view of the copy as inputs of the wish, through the checks of `writeScript` and `writeView`. It SHALL refuse a `from` that is not a stage type of Wishem, also `Pipeline`, and a `label` that exists, with no input.
+
+#### Scenario: A copy of File
+
+- **WHEN** a client calls `deriveStageType` with `from` `File` and `label` `My file`
+- **THEN** the record holds the type input and the code writes with the source of the wish, and the undo of the wish removes each of them
+
+#### Scenario: The type Pipeline
+
+- **WHEN** a client calls `deriveStageType` with `from` `Pipeline`
+- **THEN** the result is an error result with `from: Pipeline is not a stage type that comes with Wishem.`
+
+### Requirement: removeComponentType keeps a stage type that a pipeline uses
+
+`removeComponentType` SHALL refuse a stage type that a stage of a pipeline has. The error result SHALL name the files of the assets of these pipelines.
+
+#### Scenario: A used stage type
+
+- **WHEN** the pipeline of `hero` has a stage of the type `Flip`, and a client calls `removeComponentType` for `Flip`
+- **THEN** the result is an error result with `The stage type Flip is used by the pipelines of: assets/hero.png. Remove these stages first.`
+
+### Requirement: The tool setReferences sets the reference pictures of a stage
+
+The tool `setReferences` SHALL take `asset`, `stage`, the optional `setting`, and `references`, a list of `{ name, asset }`, `{ name, asset, stage }`, `{ name, picture }`, or `{ name, keep }`, which replaces the list of the setting. It SHALL run the plan of the action `setReferences` with the source of the wish. A problem of the plan SHALL be an error result that names the argument.
+
+#### Scenario: Two references
+
+- **WHEN** a client calls `setReferences` with the asset `hero` and the picture `Generate 1.2`
+- **THEN** the hub applies one `store/write-fields` input with the source of the wish, and `readPipeline` gives the two references of the stage
+
+#### Scenario: A loop
+
+- **WHEN** the reference would make a loop
+- **THEN** the result is an error result that names `references.0.asset` and gives the loop, and the record holds no new input
+
+### Requirement: The question of runStage gives the price of a Generate stage
+
+For a `Generate` stage, the question of `runStage` before a run that costs money SHALL give the estimate of `generatePrice` for the settings and the values of the run: `Run <stage> of <file of the asset>? This stage costs money. The price is about $<price>.` For a size with no row in the price table, it SHALL say `The price is not known.` in the place of the price.
+
+#### Scenario: An approved run
+
+- **WHEN** a client calls `runStage` for a `Generate` stage, and the designer approves
+- **THEN** the hub applies `update/send` with the event `run`, and the result holds the pipeline after the run
+
+#### Scenario: A refused run
+
+- **WHEN** the designer does not approve
+- **THEN** the result is the error result, and the service gets no request
+
+### Requirement: readPipeline gives the costs and the references
+
+The result of `readPipeline` for an asset SHALL hold `cost`, `spent` of each stage, the references of each reference setting with their names and kinds, and the note `price` of each picture. The result with no `asset` SHALL hold `cost` of each line and the total of the project.
+
+#### Scenario: The total
+
+- **WHEN** two pipelines have the costs `0.40` and `1.52`, and a client calls `readPipeline` with no argument
+- **THEN** the result holds `total` `1.92`
+
+### Requirement: The tools of the earlier states
+
+The tool `listPipelineStates` SHALL take `asset` and SHALL give the result of `listStates`, with no input. The tool `restorePipelineState` SHALL take `asset` and `state` (a key of the list) and SHALL run the plan of `restoreState` with the source of the wish. A refusal of the plan, and a key that the list does not hold, SHALL be an error result that names the argument `state`, with no input.
+
+#### Scenario: A restore by the agent
+
+- **WHEN** a client calls `listPipelineStates` for `hero` and then `restorePipelineState` with the key of the second state
+- **THEN** the picture of `hero` is the active picture of that state, and each input has the source of the wish
+
+#### Scenario: The undo of the wish
+
+- **WHEN** the designer undoes the wish
+- **THEN** the pipeline and the picture of `hero` are those from before the wish
+
+#### Scenario: A key that is not in the list
+
+- **WHEN** a client calls `restorePipelineState` with a key that the list does not hold
+- **THEN** the result is an error result with `state: This key is not a state of the asset. Call listPipelineStates.`
+
+### Requirement: The tools of the results
+
+The tools `removePictures` and `promotePicture` SHALL take the arguments of the actions of the same names and SHALL run their plans with the source of the wish. The tool `collectGarbage` SHALL take the optional `asset` and `confirm`. With no `confirm`, it SHALL give the count and the labels of the plan and SHALL send no input. With `confirm` `true`, it SHALL run the plan of `collectGarbage`.
+
+#### Scenario: A dry run
+
+- **WHEN** a client calls `collectGarbage` for an asset with 23 pictures that nothing needs
+- **THEN** the result holds `count` 23 and `removed` `false`, and the record holds no new input
+
+#### Scenario: A confirmed collect
+
+- **WHEN** the client calls the tool again with `confirm` `true`
+- **THEN** the result holds `removed` `true`, and the pictures are gone
+
+#### Scenario: A picked picture
+
+- **WHEN** a client calls `removePictures` for a picked picture with no `force`
+- **THEN** the result is an error result that names `pictures.0`

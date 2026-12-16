@@ -1,6 +1,7 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import {
+  assetImageField,
   assetImageHash,
   assetItems,
   assetLabel,
@@ -251,6 +252,57 @@ describe('assetImageHash', () => {
   })
 })
 
+describe('assetImageField', () => {
+  const TWO = 'ct_two'
+  const LEFT = 'fld_left'
+  const RIGHT = 'fld_right'
+  const twoFields: ComponentTypeDefinition[] = [
+    {
+      id: TWO,
+      label: 'Two',
+      fields: [
+        { id: LEFT, label: 'left', type: 'bytes', accept: ['image/png'] },
+        { id: RIGHT, label: 'right', type: 'bytes', accept: ['image/jpeg', 'image/png'] },
+      ],
+    },
+  ]
+  const two = (fields: Record<string, string>) => asset('a_1', [{ id: 'c_two', type: TWO, enabled: true, fields }])
+
+  it('gives the field of the hash that the header shows', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_A }), twoFields)).toEqual({
+      component: 'c_two',
+      field: RIGHT,
+      accept: ['image/jpeg', 'image/png'],
+    })
+  })
+
+  it('gives the second field when the first has no value and the second has a hash', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_B }), twoFields)?.field).toBe(RIGHT)
+  })
+
+  it('gives the first image field with no hash', () => {
+    expect(assetImageField(two({}), twoFields)).toEqual({ component: 'c_two', field: LEFT, accept: ['image/png'] })
+  })
+
+  it('gives the field of the first hash of two components', () => {
+    const value = asset('a_1', [
+      { id: 'c_0', type: IMAGE, enabled: true, fields: {} },
+      { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+    ])
+    expect(assetImageField(value, definitions)?.component).toBe('c_1')
+  })
+
+  it('gives nothing for an asset with no image field', () => {
+    expect(assetImageField(asset('a_1'), definitions)).toBeUndefined()
+    expect(
+      assetImageField(
+        asset('a_1', [{ id: 'c_s', type: SOUND, enabled: true, fields: { [SAMPLE]: HASH_A } }]),
+        definitions,
+      ),
+    ).toBeUndefined()
+  })
+})
+
 describe('assetItems', () => {
   it('gives one item for each asset in the order of the model', () => {
     const items = assetItems(
@@ -263,10 +315,36 @@ describe('assetItems', () => {
       }),
     )
     expect(items).toEqual([
-      { id: 'a_5f0e1d2c-aaaa', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: HASH_A },
-      { id: 'a_77aa12bc-bbbb', label: 'Asset', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+      {
+        id: 'a_5f0e1d2c-aaaa',
+        label: 'Image',
+        shortId: 'a_5f0e1d2c',
+        enabled: true,
+        uses: 1,
+        hash: HASH_A,
+        terms: ['Image', 'Image', 'a_5f0e1d2c-aaaa'],
+      },
+      {
+        id: 'a_77aa12bc-bbbb',
+        label: 'Asset',
+        shortId: 'a_77aa12bc',
+        enabled: false,
+        uses: 0,
+        terms: ['Asset', 'a_77aa12bc-bbbb'],
+      },
     ])
     expect('hash' in (items[1] ?? {})).toBe(false)
+  })
+
+  it('gives each item the terms of the asset, with the file names of its paths', () => {
+    const items = assetItems(
+      model({
+        assets: [asset('a_5f0e1d2c-aaaa', [{ id: 'c_0', type: IMAGE, enabled: true, fields: {} }]), asset('a_2')],
+      }),
+      { 'a_5f0e1d2c-aaaa': ['art/rings/ring.png'] },
+    )
+    expect(items[0]?.terms).toEqual(['ring', 'Image', 'a_5f0e1d2c-aaaa', 'ring.png'])
+    expect(items[1]?.terms).toEqual(['Asset', 'a_2'])
   })
 
   it('gives no item for a model with no asset', () => {

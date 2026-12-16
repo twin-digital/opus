@@ -100,11 +100,12 @@ const open = (
   const scripts: LoadedScript[] = [
     {
       name: 'Stage',
+      code: '',
       componentType: STAGE,
       props: { image: IMAGE, round: ROUND, seen: SEEN, next: NEXT, next2: NEXT2 },
       handlers: { generate: asTask(() => Promise.resolve(undefined)), ...handlers },
     },
-    { name: 'Leaf', componentType: LEAF, props: { image: LEAF_IMAGE }, handlers: { changed: leafChanged } },
+    { name: 'Leaf', code: '', componentType: LEAF, props: { image: LEAF_IMAGE }, handlers: { changed: leafChanged } },
   ]
   const update = createUpdateSubsystem({
     store,

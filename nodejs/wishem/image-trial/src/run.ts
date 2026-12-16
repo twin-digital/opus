@@ -1,0 +1,236 @@
+import { execFile } from 'node:child_process'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { builtInDefinitions, SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { checkPin, readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { parseConfig, RunError, type RunConfig } from './config.js'
+
+export { RunError, type RunConfig } from './config.js'
+
+/**
+ * The facts of a run: its configuration and what `init` found.
+ */
+export interface RunFacts extends RunConfig {
+  project: string
+  briefSha256: string
+  criteriaSha256: string
+  criteriaMark: string
+  pinCommit: string
+  pinSha256: string
+  createdAt: string
+}
+
+const PRIVATE = 'private'
+const MODEL_FOLDER = ['workbench', 'model']
+
+const sha256Of = (data: Uint8Array | string): string => createHash('sha256').update(data).digest('hex')
+
+/**
+ * The FNV-1a mark of 64 bits of a text, as 12 hexadecimal digits.
+ */
+const markOf = (text: string): string => {
+  const mask = (1n << 64n) - 1n
+  let hash = 0xcbf29ce484222325n
+  for (const byte of Buffer.from(text, 'utf8')) {
+    hash = ((hash ^ BigInt(byte)) * 0x100000001b3n) & mask
+  }
+  return hash.toString(16).padStart(16, '0').slice(0, 12)
+}
+
+const isInside = (folder: string, path: string): boolean => {
+  const from = relative(folder, path)
+  return from === '' || (!from.startsWith('..') && !isAbsolute(from))
+}
+
+const missing = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+
+const readOrNull = async (file: string): Promise<string | null> =>
+  readFile(file, 'utf8').catch((error: unknown) => {
+    if (missing(error)) {
+      return null
+    }
+    throw error
+  })
+
+const repoRoot = async (): Promise<string> => {
+  const { stdout } = await promisify(execFile)('git', ['rev-parse', '--show-toplevel'], {
+    cwd: dirname(fileURLToPath(import.meta.url)),
+  })
+  return stdout.trim()
+}
+
+interface StateFile {
+  entities: {
+    id?: string
+    enabled?: boolean
+    components?: { id?: string; type?: unknown; enabled?: boolean; fields?: Record<string, unknown> }[]
+  }[]
+}
+
+const hasServices = async (file: string): Promise<boolean> => {
+  const text = await readOrNull(file)
+  if (text === null) {
+    return false
+  }
+  const state = JSON.parse(text) as StateFile
+  return state.entities.some(({ components }) => (components ?? []).some(({ type }) => type === SERVICES_TYPE))
+}
+
+/**
+ * The options of `initRun`. The paths are absolute. `repo` is for tests: the repository that holds the tag of the pin.
+ */
+export interface InitOptions {
+  run: string
+  project: string
+  config: string
+  brief: string
+  criteria: string
+  repo?: string
+}
+
+const PATH_NAMES = ['run', 'project', 'config', 'brief', 'criteria'] as const
+
+const read = async (name: string, file: string): Promise<string> => {
+  const text = await readOrNull(file)
+  if (text === null) {
+    throw new RunError(`the ${name} does not exist`)
+  }
+  return text
+}
+
+/**
+ * Makes the run folder, writes the private part, and adds the component `Services` to the copy. It checks everything
+ * before it makes a folder or changes a file.
+ */
+export const initRun = async (options: InitOptions): Promise<RunFacts> => {
+  for (const name of PATH_NAMES) {
+    if (!isAbsolute(options[name])) {
+      throw new RunError(`the ${name} must be an absolute path`)
+    }
+  }
+  const { run, project } = options
+  for (const name of ['config', 'brief', 'criteria'] as const) {
+    if (isInside(run, options[name]) || isInside(project, options[name])) {
+      throw new RunError(`the ${name} must be outside the run folder and the project`)
+    }
+  }
+  const configText = await read('config', options.config)
+  const briefText = await read('brief', options.brief)
+  const criteriaText = await read('criteria', options.criteria)
+  const { config, checkSlots } = parseConfig(configText, options.config, async () =>
+    (await readAssetSlots(project)).slots.map(({ name }) => name),
+  )
+  await checkSlots()
+
+  const entries = await readdir(run).catch((error: unknown) => {
+    if (missing(error)) {
+      return []
+    }
+    throw error
+  })
+  if (entries.length > 0) {
+    throw new RunError(`${run} exists and is not empty`)
+  }
+  const modelFolder = join(project, ...MODEL_FOLDER)
+  const stateFile = join(modelFolder, 'state.json')
+  if ((await hasServices(stateFile)) || (await hasServices(join(project, 'product', 'model', 'state.json')))) {
+    throw new RunError('the project has a Services component')
+  }
+  const checked = await checkPin(config.pin, { repo: options.repo ?? (await repoRoot()) })
+  if (!checked.ok) {
+    throw new RunError(checked.faults.join('\n'), true)
+  }
+
+  const criteria = criteriaText.replace(/\s+/g, ' ').trim()
+  const facts: RunFacts = {
+    ...config,
+    project,
+    briefSha256: sha256Of(briefText),
+    criteriaSha256: sha256Of(criteriaText),
+    criteriaMark: markOf(criteria),
+    pinCommit: checked.pin.commit,
+    pinSha256: checked.pinSha256,
+    createdAt: new Date().toISOString(),
+  }
+  const token = randomBytes(16).toString('hex')
+
+  await mkdir(run, { recursive: true })
+  const folder = join(run, PRIVATE)
+  await mkdir(folder, { mode: 0o700 })
+  await chmod(folder, 0o700)
+  const put = async (name: string, text: string): Promise<void> => {
+    await writeFile(join(folder, name), text, { mode: 0o600 })
+    await chmod(join(folder, name), 0o600)
+  }
+  await put('run.json', `${JSON.stringify(facts, null, 2)}\n`)
+  await put('brief.md', briefText)
+  await put('secrets.json', `${JSON.stringify({ version: 1, secrets: { pixellab: token } }, null, 2)}\n`)
+  await put('criteria.txt', criteria)
+
+  await addServices(project, `http://127.0.0.1:${String(config.gatewayPort)}/v2`)
+  return facts
+}
+
+/**
+ * Adds one entity with a `Services` component to the workbench model of the copy, and the definition file of the type
+ * when the copy has none.
+ */
+const addServices = async (project: string, image: string): Promise<void> => {
+  const modelFolder = join(project, ...MODEL_FOLDER)
+  const definitionFile = join(modelFolder, 'definitions', `${SERVICES_TYPE}.json`)
+  if ((await readOrNull(definitionFile)) === null) {
+    const definition = builtInDefinitions.find(({ id }) => id === SERVICES_TYPE)
+    await mkdir(dirname(definitionFile), { recursive: true })
+    await writeFile(definitionFile, `${JSON.stringify(definition, null, 2)}\n`)
+  }
+  const stateFile = join(modelFolder, 'state.json')
+  const state = JSON.parse((await readOrNull(stateFile)) ?? '{"entities":[]}') as StateFile
+  state.entities.push({
+    id: `e_${randomUUID()}`,
+    enabled: true,
+    components: [
+      {
+        id: `c_${randomUUID()}`,
+        type: SERVICES_TYPE,
+        enabled: true,
+        fields: { [SERVICES_FIELDS.image]: image },
+      },
+    ],
+  })
+  await writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`)
+}
+
+/**
+ * Reads the facts of a run.
+ */
+export const readRun = async (run: string): Promise<RunFacts> => {
+  const text = await readOrNull(join(run, PRIVATE, 'run.json'))
+  if (text === null) {
+    throw new RunError(`${run} is not a run folder`)
+  }
+  return JSON.parse(text) as RunFacts
+}
+
+/**
+ * Writes `startedAt` to the state of the run and gives it. Rejects when the run has started.
+ */
+export const startRun = async (run: string, options: { clock?: () => number } = {}): Promise<string> => {
+  await readRun(run)
+  const file = join(run, PRIVATE, 'state.json')
+  const state = JSON.parse((await readOrNull(file)) ?? '{}') as { startedAt?: string }
+  if (state.startedAt !== undefined) {
+    throw new RunError(`the run started at ${state.startedAt}.`)
+  }
+  const startedAt = new Date((options.clock ?? Date.now)()).toISOString()
+  const temporary = `${file}.${randomUUID()}.tmp`
+  await writeFile(temporary, `${JSON.stringify({ ...state, startedAt }, null, 2)}\n`, { mode: 0o600 })
+  await rename(temporary, file)
+  return startedAt
+}

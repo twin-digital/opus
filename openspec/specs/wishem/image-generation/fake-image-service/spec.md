@@ -36,12 +36,17 @@ The service SHALL accept a request only with the header `Authorization: Bearer <
 
 ### Requirement: A valid request gives the known PNG
 
-For `POST /v2/create-image-pixen` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of a known PNG.
+For `POST /v2/create-image-pixen`, `POST /v2/generate-image-v2`, and `POST /v2/edit-images-v2` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0.08},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of a known PNG. In the mode `plain`, `image` SHALL be `{"type":"base64","base64":"<data>","format":"png"}`. In the mode `job`, the answer SHALL be the status 202 with `background_job_id`, and the completed job SHALL hold `usage` and `last_response` with `images`: a list with one picture `{"type":"base64","width":32,"height":32,"base64":"<data>"}` with plain base64 and no `format`, as the real service gives it.
 
 #### Scenario: The known PNG
 
 - **WHEN** a client sends a valid request with the key, `image_size` `{"width":64,"height":64}`, and `no_background` `true`
 - **THEN** the status is 200, the decoded data equals the exported known PNG, its hash is the exported hash, and its size is 32 by 32 pixels
+
+#### Scenario: The fixed price
+
+- **WHEN** a client sends a valid request with the key to `generate-image-v2`
+- **THEN** the status is 200, and `usage` is `{"type":"usd","usd":0.08}`
 
 ### Requirement: The mode of the images selects the known PNG
 
@@ -54,7 +59,7 @@ With `images` `same` (the default), the data SHALL be `FAKE_PNG`, the same bytes
 
 ### Requirement: The fake image service checks the body like PixelLab
 
-A valid body SHALL be a JSON object with `description` (a string that is not empty) and `image_size` (`width` and `height`: integers from 16 to 768 and multiples of 4, an area of at most 512 by 512, and `width` equal to `height` when a side is below 32). The service SHALL also accept the optional keys `no_background` (boolean; `true` needs an area of at most 65,536 pixels) and `seed` (integer or null), and no other key. A different body SHALL give 422.
+A valid body of `POST /v2/create-image-pixen` SHALL be a JSON object with `description` (a string that is not empty) and `image_size` (`width` and `height`: integers from 16 to 768 and multiples of 4, an area of at most 512 by 512, and `width` equal to `height` when a side is below 32). The service SHALL also accept the optional keys `no_background` (boolean; `true` needs an area of at most 65,536 pixels) and `seed` (integer or null), and no other key. A different body to `create-image-pixen` SHALL give 422. The service SHALL NOT check the body of `generate-image-v2` and `edit-images-v2`.
 
 #### Scenario: A body that is not valid
 
@@ -72,7 +77,7 @@ The body of a 422 SHALL be `{"detail":[{"loc":[...],"msg":"<text>","type":"<type
 
 ### Requirement: The fake image service refuses other paths and methods
 
-The service SHALL give 404 for each path other than `/v2/create-image-pixen`, and 405 for a method other than `POST` on that path. A body larger than 1 MiB SHALL give 413 with `{"detail":"Request too large"}`. For that body the service SHALL read and discard the rest of the body and SHALL send `connection: close`, so that the client gets the status. Each of these SHALL be logged.
+The service SHALL give 404 for each path other than `/v2/create-image-pixen`, `/v2/generate-image-v2`, `/v2/edit-images-v2`, and `/v2/background-jobs/<id>`, and for a job ID that it did not give. It SHALL give 405 for a method other than `POST` on the three image paths, and for a method other than `GET` on a job path. A body larger than 1 MiB SHALL give 413 with `{"detail":"Request too large"}`. For that body the service SHALL read and discard the rest of the body and SHALL send `connection: close`, so that the client gets the status. Each of these SHALL be logged.
 
 #### Scenario: Another path or method
 
@@ -83,6 +88,11 @@ The service SHALL give 404 for each path other than `/v2/create-image-pixen`, an
 
 - **WHEN** a client sends with the key a body of 1 MiB and one byte
 - **THEN** the client gets the status 413 and the body `{"detail":"Request too large"}` with no network error, and the log entry has `body` `null` and the status 413
+
+#### Scenario: A job that the service did not give
+
+- **WHEN** a client sends `GET /v2/background-jobs/fake-job-99` with the key
+- **THEN** the status is 404, and the log holds the entry
 
 ### Requirement: The fake image service logs each request
 
@@ -143,3 +153,45 @@ The bin `wishem-fake-image-service` SHALL read the key from the variable `WISHEM
 
 - **WHEN** a test starts the bin with no `WISHEM_FAKE_IMAGE_KEY`
 - **THEN** the bin prints `fake-image-service: set WISHEM_FAKE_IMAGE_KEY to the key.` on stderr and ends with code 2, and opens no port
+
+### Requirement: The fake image service answers the endpoints of the generate stage
+
+The fake image service SHALL answer `POST /v2/generate-image-v2` and `POST /v2/edit-images-v2` as it answers `create-image-pixen`: it needs the key, gives the next known PNG picture, and logs the request with its endpoint and its body. An answer SHALL hold `usage` with `type` `usd` and a fixed `usd`.
+
+#### Scenario: A request with a reference
+
+- **WHEN** a client sends `generate-image-v2` with one reference picture
+- **THEN** the answer is `200` with one picture, and the log entry holds the endpoint and the usage description of the reference
+
+### Requirement: The modes of the fake image service for the generate stage
+
+The service SHALL have these modes, each by an option of `startFakeImageService` and of the bin: `plain` (the picture is plain base64 with `format`), `job` (the answer is `202` with `background_job_id`, and `GET /v2/background-jobs/<id>` gives `processing` a set number of times and then `completed` with the picture), `fail-at` (the request with that number gets `500`), and `hold` (a request waits until the test releases it). The option `pictures` of the mode `job` SHALL set the number of pictures of a completed job (default 1).
+
+#### Scenario: A background job
+
+- **WHEN** the mode is `job` with two reads of `processing`, and a client sends a request and reads the job three times
+- **THEN** the third read gives `completed` with one picture
+
+#### Scenario: A job with many pictures
+
+- **WHEN** the mode is `job` and the option `pictures` is 16, and a client reads the completed job
+- **THEN** `last_response.images` holds 16 pictures
+
+#### Scenario: The third request fails
+
+- **WHEN** the mode is `fail-at` 3
+- **THEN** the first two requests get `200`, and the third gets `500`
+
+### Requirement: The fake model command
+
+The package SHALL have the bin `wishem-fake-claude`. It SHALL take the arguments of the model host (`wishem/update/task-model`), count the files `*.png` of its working folder, and print one JSON result `{"type": "result", "is_error": false, "result": <text>, "usage": {"input_tokens": <1000 for each image plus 100>, "output_tokens": 50, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}}`. The text SHALL come from the first entry of the queue file that `WISHEM_FAKE_CLAUDE_QUEUE` names (one JSON string for each line; the fake removes the line), or else from the default: for a system text that holds `answer form: leak`, `{"leak": false, "reason": ""}`; else `{"score": <s>, "notes": ["fake note"]}`, where `s` is 40 plus the count of images times 10, at most 100. A queue entry `{"exit": <code>, "stderr": <text>}` SHALL make the fake write the text to stderr and end with the code. When `WISHEM_FAKE_CLAUDE_LOG` names a file, the fake SHALL append one JSON line for each run with the model, the count of images, and the sha256 of the system text, and with no image data and no system text.
+
+#### Scenario: A queue of answers
+
+- **WHEN** a test puts `not json` and `{"score": 80, "notes": []}` in the queue, and runs the fake three times with one image each
+- **THEN** the texts are `not json`, `{"score": 80, "notes": []}`, and `{"score": 50, "notes": ["fake note"]}`
+
+#### Scenario: An exit of the queue
+
+- **WHEN** the queue holds `{"exit": 3, "stderr": "The time of the run ended."}`
+- **THEN** the fake writes the text to stderr and ends with exit code 3

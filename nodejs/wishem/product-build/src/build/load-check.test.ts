@@ -11,7 +11,7 @@ import { checkLoad, loadCheckLine } from './load-check.js'
 
 const TEST_MS = 30_000
 const END_LIMIT_MS = 15_000
-const HELD_LIMIT_MS = 2000
+const HELD_LIMIT_MS = 1500
 // The reaper ends up to 500 ms after the child. Each wait has its own limit of at least 3 times that time.
 const REAPER_WAIT_MS = 5000
 const GONE_WAIT_MS = 15_000

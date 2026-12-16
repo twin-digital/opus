@@ -7,15 +7,22 @@
 //   - the role does not permit the model. A line `Owner-rule: <YYYY-MM-DD>` of the brief names an owner rule that permits it;
 //   - gate G1: the role is `final-review`, and the gate record of the change (`reports/<change>/gate.json`, which
 //     review-gate.mjs writes) is not `pass` for the head commit of its worktree;
-//   - gate G2: the role is `fixer`, the brief names a Critical or Important finding, and the change has no rulings file.
-//     A line `No-ruling: <reason>` of the brief permits the dispatch and writes one row to `control/ruling-skips.csv`.
+//   - gate G2: the role is `fixer`, `implementer`, or `plan-fix`, the brief names a Critical or Important finding, and the brief has no line
+//     `Ruling-report: <file name>` that names a rulings file of the change (`reports/<change>/<change>-<step>-rulings.txt`)
+//     that a ruling agent of the change wrote (the work events: a `ruling` dispatch before the file, its return not before it).
 // The change of G1 and G2 is the first `#<number>` of the description of the call. The brief of G2 is the prompt and each
 // file of the folder `briefs/` of the state folder that the prompt names.
+// The path rule: it refuses a write of a subagent (an input with `agent_id`) unless the real path of the file is in a linked
+// worktree of the repository of the `cwd` of the input, or in the folder `reports/` or `tools/` of the state folder.
+// A call that the rule cannot decide passes, and the fault goes to `control/hook-errors.log`.
 // The dispatch check: for a dispatch of the lead agent that no rule above refuses, it runs the check of dispatch-check.mjs.
 // The brief (the prompt, then each brief file that the prompt names) gives the counts in one line:
-//   Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> [--row "<row>"]
+//   Check: --stability-running <n> --stability-ready <n> [--row "<row>"]
+// The hook counts the running agents itself (`runningCounts` of lead-slot-hook.mjs, with `tools/agents-lib.mjs` of the state folder).
+// It sets --implementers, --total, --fable-running, and --milestone-slot from that count and ignores the values of the line.
+// The answer names the count. When the library gives no count, the hook uses the values of the line.
 // The line holds the options of dispatch-check.mjs. In a row, write `\"` for a `"`. The hook gives --role, --model, --owner-rule,
-// --issue-number, and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
+// --issue-number, --repo (the `cwd` of the input), and, with --row, --issue. It refuses the dispatch with the reasons on `DISPATCH no`, with a brief that has no
 // such line, and with a line that is not valid. On `DISPATCH yes` the check adds the sheet row and writes the hand-off file.
 // Each refusal adds one row to `hook-faults.csv` of the state folder, with the class `usage`, `correct`, `gate`, or `crash` (hook-faults.mjs).
 // A subagent that starts an agent gets no check. `gates.hookCheck` of `control/limits.json` turns the check off with the value `false`.
@@ -23,6 +30,7 @@
 // and returns `additionalContext`: the answer of the dispatch check, the IDs of the rules, and, for the lead agent, the due lines and the mail line.
 // Gate G4: it refuses a call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in the control folder.
 // `gates.G1`, `gates.G2`, and `gates.G4` of `control/limits.json` turn one gate off with the value `false`.
+// It refuses the role `break-test` while `breakTest.enabled` of `control/limits.json` is not `true` (a missing key is off).
 // Work events (work-events.mjs): after an allowed or refused dispatch it writes `dispatched` or `dispatch-refused`.
 // A `PostToolUse` input for `Agent` writes `dispatched` again, with the agent id. The issue is the line `Issue: #<n>` of the brief,
 // else the first `#<number>` of the description that is not after `PR`. A brief with no `Issue:` line gets a warning in `additionalContext`.
@@ -39,8 +47,9 @@
 // The file `control/hook-off` makes it do nothing. On a crash it writes one line to `control/hook-errors.log`. It then
 // permits the call, with one exception: a gate or a dispatch check that did not decide refuses the call.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
 import { briefHead, checkLine } from './brief-head.mjs'
 import { appendFault } from './hook-faults.mjs'
@@ -50,7 +59,7 @@ const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
 const TOOLS = ['Agent', 'Task']
 const WRITE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
-const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2' }
+const GATE_ROLES = { 'final-review': 'G1', fixer: 'G2', implementer: 'G2', 'plan-fix': 'G2' }
 const PROC = process.env.WISHEM_PROC_DIR ?? '/proc'
 
 const answer = (fields) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', ...fields } })
@@ -76,6 +85,12 @@ const realPath = (path) => {
   return join(realpathSync(head), ...rest)
 }
 
+/** Tells whether `file` is `folder` or is in it. */
+const within = (folder, file) => {
+  const rest = relative(folder, file)
+  return rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest)
+}
+
 /** Gate G4. Returns the answer for a call of a write tool, or `null` when the file is not in the control folder. */
 const guardWrite = async (input) => {
   const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path
@@ -84,16 +99,53 @@ const guardWrite = async (input) => {
   const inside = [
     [CONTROL, target],
     [realPath(CONTROL), realPath(target)],
-  ].some(([folder, file]) => {
-    const rest = relative(folder, file)
-    return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
-  })
+  ].some(([folder, file]) => within(folder, file))
   if (!inside || !(await import('./limits.mjs')).gateOn('G4')) return null
   return refuse(
     'gate',
     `gate G4: ${target} is in the control folder. The owner and the concierge write it. Send a \`request\` mail to the concierge. Use mail.mjs for mail and due.mjs for a due item.`,
     'write',
   )
+}
+
+/** Returns `{ top, common, linked }` of the git checkout that holds `path`, or `null`. */
+const checkoutOf = (path) => {
+  for (let top = path; ; top = dirname(top)) {
+    const dot = join(top, '.git')
+    if (existsSync(dot)) {
+      if (statSync(dot).isDirectory()) return { top, common: dot, linked: false }
+      const gitDir = resolve(top, /^gitdir: (.+)$/m.exec(readFileSync(dot, 'utf8'))[1])
+      const pointer = join(gitDir, 'commondir')
+      if (!existsSync(pointer)) return { top, common: gitDir, linked: false }
+      return { top, common: resolve(gitDir, readFileSync(pointer, 'utf8').trim()), linked: true }
+    }
+    if (dirname(top) === top) return null
+  }
+}
+
+/** The path rule of a subagent. Returns the answer of a refusal, or `null`. A call that it cannot decide passes. */
+const guardSubagentWrite = (input) => {
+  try {
+    const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path
+    if (typeof input.agent_id !== 'string' || input.agent_id === '' || typeof path !== 'string' || path === '')
+      return null
+    const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd()
+    const target = realPath(resolve(cwd, path))
+    const reports = join(STATE, 'reports')
+    const tools = join(STATE, 'tools')
+    if ([reports, tools].some((folder) => within(realPath(folder), target))) return null
+    const checkout = checkoutOf(target)
+    const home = checkoutOf(realPath(cwd))
+    if (checkout?.linked && (home === null || home.common === checkout.common)) return null
+    return refuse(
+      'correct',
+      `${target} is not permitted to a subagent. Write in a linked worktree of the repository, in ${reports}/, or in ${tools}/.`,
+      'write',
+    )
+  } catch (error) {
+    logFault(error)
+    return null
+  }
 }
 
 const NO_CHANGE =
@@ -126,7 +178,6 @@ const FINDING_WORDS = [
   [/\bImportant findings?\b/, 'an Important finding'],
 ]
 const escape = (text) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const cell = (text) => (/[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text)
 
 /** Returns the prompt and the text of each file of the folder `briefs/` that the prompt names. */
 const briefText = (prompt) => {
@@ -135,7 +186,7 @@ const briefText = (prompt) => {
   return [prompt, ...files.map((file) => readFileSync(file, 'utf8'))].join('\n')
 }
 
-/** Gate G2. Returns the reason that a fixer dispatch is refused, or `null`. */
+/** Gate G2. Returns the reason that a dispatch of a fixer, an implementer, or a plan-fix agent is refused, or `null`. */
 const fixerFault = (call, input, gates) => {
   const brief = briefText(call.prompt)
   const findings = [
@@ -145,25 +196,23 @@ const fixerFault = (call, input, gates) => {
   if (findings.length === 0) return null
   const change = gates.changeNumber(call.description)
   if (change === undefined) return `gate G2 cannot decide: ${NO_CHANGE}`
-  if (gates.rulingsFiles(change).length > 0) return null
-  const reason = /^No-ruling:[ \t]*(\S.*?)[ \t]*$/m.exec(brief)?.[1]
-  if (reason === undefined)
-    return `gate G2: the brief names ${findings.join(', ')}, and #${change} has no rulings file (${join(gates.reportFolder(change), `${change}-<step>-rulings.txt`)}). Ask for a ruling (flow/rulings.md). When no finding needs a ruling, add the line \`No-ruling: <reason>\` to the brief.`
-  mkdirSync(CONTROL, { recursive: true })
-  const ids = findings.filter((name) => !name.includes(' '))
-  const row = [
-    new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-    change,
-    input.agent_id === undefined ? 'lead' : 'subagent',
-    (ids.length > 0 ? ids : findings).join(' '),
-    reason,
-  ]
-  const header = existsSync(gates.SKIPS_FILE) ? '' : `${gates.SKIPS_HEADER}\n`
-  appendFileSync(gates.SKIPS_FILE, `${header}${row.map(cell).join(',')}\n`)
-  return null
+  const id = /^Ruling-report:[ \t]*(\S+)[ \t]*$/m.exec(brief)?.[1]
+  if (id !== undefined && gates.rulingsFiles(change).includes(id)) return gates.rulingFileFault(change, id)
+  const why =
+    id === undefined ? 'gives no ruling report' : `gives the ruling report ${id}, which does not exist for #${change}`
+  return `gate G2: the brief names ${findings.join(', ')}, and ${why}. Ask for a ruling (flow/rulings.md). Add the line \`Ruling-report: <file name>\` of the report of the ruling agent (${join(gates.reportFolder(change), `${change}-<step>-rulings.txt`)}) to the brief.`
 }
 
-const HOOK_OPTIONS = ['--agent', '--role', '--model', '--owner-rule', '--issue-number', '--issue']
+const HOOK_OPTIONS = [
+  '--agent',
+  '--role',
+  '--model',
+  '--owner-rule',
+  '--issue-number',
+  '--issue',
+  '--change-line',
+  '--repo',
+]
 
 /** Returns the words of a `Check:` line. A word in `"` can have spaces, and `\"` in it is a `"`. Throws on a `"` with no end. */
 const checkWords = (text) => {
@@ -189,6 +238,11 @@ const checkWords = (text) => {
 // The milestone that the issue read of the dispatch check gave, or undefined.
 let checkedMilestone
 
+// The text that a refusal by the resource log gets.
+const RESOURCE_REASON = /anon memory|memory pressure|log is \d+ min old|resource log/
+const CAPACITY_HINT =
+  '\nRun `node nodejs/wishem/docs/flow-scripts/capacity.mjs` and read the line AGENT START. Start the agent only when that line says yes. That line does not check the free disk of /tmp; dispatch-check.mjs does.'
+
 /** The dispatch check. Returns `{ refused }` with the reason that the dispatch is refused, or `{ line }` with the answer of the check. */
 const dispatchCheck = async (call, role, models, input = {}) => {
   const brief = briefText(call.prompt)
@@ -213,7 +267,28 @@ const dispatchCheck = async (call, role, models, input = {}) => {
       if (words[at + 1] !== undefined && !words[at + 1].startsWith('--')) at += 1
     } else kept.push(words[at])
   }
-  const added = await outgoingAdded(input)
+  if (words.includes('--for-token-use') && issue !== 1072)
+    return {
+      kind: 'usage',
+      refused: `dispatch check: the line Check is not valid: --for-token-use is only for the issue #1072 (the brief has ${issue === undefined ? 'no issue' : `#${issue}`}).`,
+    }
+  const { counts: counted, reason: missing } = await runningAgents()
+  const missingText =
+    missing === undefined ? '' : (
+      ` (no count of the running agents (tools/agents-lib.mjs: ${missing}); give --implementers and --total in the line)`
+    )
+  const added = missing !== undefined ? await outgoingAdded(input) : { implementation: 0, fable: 0, total: 0 }
+  for (const [name, value] of [
+    ['--implementers', counted?.implementation],
+    ['--total', counted?.total],
+    ['--fable-running', counted?.fable],
+    ['--milestone-slot', counted?.milestone],
+  ]) {
+    const at = kept.indexOf(name)
+    if (value === undefined) continue
+    if (at === -1) kept.push(name, String(value))
+    else kept[at + 1] = String(value)
+  }
   for (const [name, value] of [
     ['--implementers', added.implementation],
     ['--total', added.total],
@@ -230,6 +305,8 @@ const dispatchCheck = async (call, role, models, input = {}) => {
     call.model === undefined ? models[0] : String(call.model),
     ...(ownerRule === undefined || ownerRule === null ? [] : ['--owner-rule', ownerRule]),
     ...(issue === undefined ? [] : ['--issue-number', String(issue)]),
+    ...(/^[ \t]*Change:[ \t]*\S/m.test(brief) ? ['--change-line'] : []),
+    ...(typeof input.cwd === 'string' ? ['--repo', input.cwd] : []),
     ...(issue !== undefined && words.includes('--row') ? ['--issue', String(issue)] : []),
   ]
   const { argvFaults, dispatch } = await import('./dispatch-check.mjs')
@@ -248,18 +325,19 @@ const dispatchCheck = async (call, role, models, input = {}) => {
   if (faults.length > 0)
     return {
       kind: 'usage',
-      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role)}`,
+      refused: `dispatch check: the line Check is not valid: ${faults.join('; ')}.\nA valid line for the role ${role}: ${checkLine(role, { counts: missing !== undefined })}${missingText}`,
     }
   const { output, code, milestone } = dispatch(argv, { shadowLog: true })
   checkedMilestone = milestone
   const drainLine = added.line === undefined ? [] : [added.line]
-  if (code === 0) return { line: `dispatch check: ${output}`, drainLine }
+  const countedLine = counted === undefined ? '' : ` (${countedText(counted)})`
+  if (code === 0) return { line: `dispatch check: ${output}${countedLine}`, drainLine }
   return {
     kind: code === 2 ? 'usage' : 'correct',
     refused:
       code === 2 ?
         `dispatch check: the line Check is not valid. ${output.replace(/\s*\n\s*/g, ' ')}`
-      : `dispatch check: ${output}`,
+      : `dispatch check: ${output}${countedLine}${RESOURCE_REASON.test(output) ? CAPACITY_HINT : ''}`,
   }
 }
 
@@ -273,7 +351,9 @@ const gateOf = (input) => {
   const role =
     Object.hasOwn(GATE_ROLES, call.subagent_type ?? '') ?
       call.subagent_type
-    : /^\s*Role:[ \t]*(final-review|fixer)\b/.exec(typeof call.prompt === 'string' ? call.prompt : '')?.[1]
+    : /^\s*Role:[ \t]*(final-review|fixer|implementer|plan-fix)\b/.exec(
+        typeof call.prompt === 'string' ? call.prompt : '',
+      )?.[1]
   return role === undefined ? null : GATE_ROLES[role]
 }
 
@@ -326,6 +406,27 @@ const recordLead = async (input) => {
   }
 }
 
+/** Returns the "counted: ..." text of the hook answer. */
+const countedText = (counts) =>
+  `counted: implementers ${counts.implementation}, total ${counts.total}, fable ${counts.fable}, milestone slot ${counts.milestone}; the counts of the line Check are ignored`
+
+/**
+ * Returns the counts of the running agents from `tools/agents-lib.mjs` of the state folder (`runningCounts` of lead-slot-hook.mjs),
+ * or `{ reason }` when the library gives no count. Each fault is logged.
+ */
+const runningAgents = async () => {
+  try {
+    const { runningCounts } = await import('./lead-slot-hook.mjs')
+    const { scanAgents, slotView } = await import(pathToFileURL(join(STATE, 'tools', 'agents-lib.mjs')).href)
+    const { agents, error } = scanAgents()
+    if (error) throw new Error(error)
+    return { counts: runningCounts({ agents, slotView }) }
+  } catch (error) {
+    logFault(error)
+    return { reason: oneLine(error) }
+  }
+}
+
 /**
  * The counts of the live agents of the outgoing lead for a dispatch of a different session during a drain that applies (D6).
  * Returns `{ implementation, fable, total, line }`. The counts are 0 and `line` is `undefined` in each other case.
@@ -354,8 +455,9 @@ const decide = async (input) => {
   if (input.hook_event_name === 'PostToolUse') return null
   pending = gateOf(input)
   if (WRITE_TOOLS.includes(input.tool_name)) {
-    const result = await guardWrite(input)
+    const gate = await guardWrite(input)
     pending = null
+    const result = gate ?? guardSubagentWrite(input)
     return result
   }
   if (!TOOLS.includes(input.tool_name)) return null
@@ -385,6 +487,11 @@ const decide = async (input) => {
     const wrong = modelFault(role, String(call.model), briefOwnerRule(call.prompt), roleSource(who))
     if (wrong !== null) return refuse('usage', wrong)
   }
+  if (role === 'break-test' && !(await import('./limits.mjs')).breakTestOn())
+    return refuse(
+      'correct',
+      'the role break-test is off. Start no break-test until the owner sets `breakTest.enabled` of control/limits.json to true.',
+    )
   pending = GATE_ROLES[role] ?? null
   if (pending !== null && (await import('./limits.mjs')).gateOn(pending)) {
     const gates = await import('./gates.mjs')
@@ -403,7 +510,9 @@ const decide = async (input) => {
     if (result.refused !== undefined)
       return refuse(
         result.kind,
-        logger === '' ? result.refused : `${result.refused}. ${logger} Dispatch again in about 10 s.`,
+        logger === '' ?
+          result.refused
+        : `${result.refused}. ${logger}${logger.startsWith('RESOURCE LOG started') ? ' Dispatch again in about 10 s.' : ''}`,
       )
     checked = result.line
     drainLines = result.drainLine

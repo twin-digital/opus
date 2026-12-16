@@ -447,25 +447,6 @@ With `--product`, the `start` script SHALL give the tool server the launcher of 
 - **WHEN** a person runs `call-tools.ts` with no `--product` and a call of `playTest`
 - **THEN** the line of the call is `wishem: call 1 playTest: error: This workbench cannot run a play-test.`
 
-### Requirement: The script call-tools sends the calls of a guide topic
-
-The script `call-tools.ts` SHALL take `--topic <name>` with `--service <url>` in place of `--calls`. It SHALL send the calls of the section `The calls` of that guide topic, with each value from an earlier result as a reference, each code block of the topic in place of the placeholder that names its section, and the address of the fake image service replaced by `--service`.
-
-#### Scenario: The calls of a topic
-
-- **WHEN** a person runs `call-tools.ts --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen` with a product that has no image type
-- **THEN** the command prints 10 result lines, each with `: ok `, the workbench shows the generator and the select step `Latest`, and the `service` field of the generator holds the URL of the option
-
-#### Scenario: A topic with no calls
-
-- **WHEN** a person runs `call-tools.ts --topic assets`, or gives `--topic` and `--calls` together, or `--topic` with no `--service`
-- **THEN** the command prints one line that names the problem, starts no workbench, and stops with exit code 1
-
-#### Scenario: A placeholder of a section with no block
-
-- **WHEN** a placeholder of the calls names a section that the topic does not have, or a section with no block of that language
-- **THEN** the command prints one line that names the placeholder, starts no workbench, and stops with exit code 1
-
 ### Requirement: The tool server of the start script reads the game
 
 With `--product`, the `start` script SHALL give the tool server a reader of the state of the product construct `play`, from the construct manager. The reader SHALL give the state only while the construct manager has `play` live. Without `--product`, the tool server SHALL have no reader.
@@ -516,3 +497,40 @@ For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that inp
 
 - **WHEN** an item `constructs/send` holds an input that `play` refuses
 - **THEN** the line of the item starts with `wishem: call <n> input: error:` and holds the problem, and the next items are sent
+
+### Requirement: The start script keeps the time record of each wish
+
+The start script SHALL write the time record of each wish to `.wishem/wish-times/<wish>.json` of the workbench model folder, as JSON with `version` 1. It SHALL write a temporary file and rename it. After each write, it SHALL remove the oldest files by modification time until the folder holds at most 200 record files.
+
+#### Scenario: A wish ends
+
+- **WHEN** a wish of the scripted adapter ends with 3 tool calls
+- **THEN** the file `.wishem/wish-times/<wish>.json` of the model folder holds `version` 1, the wish ID, the totals, and 3 call rows
+
+#### Scenario: The folder holds 200 records
+
+- **WHEN** the folder holds 200 record files, and one more wish ends
+- **THEN** the folder holds 200 record files, and the oldest file is gone
+
+### Requirement: A failed write of a time record does not stop the workbench
+
+When the write of a time record fails, the start script SHALL write the line `wishem: .wishem/wish-times/<wish>.json cannot be written: <message>`, and the workbench SHALL go on. The next wish SHALL try to write again.
+
+#### Scenario: The folder cannot be made
+
+- **WHEN** `.wishem/wish-times` of the model folder is a file and not a folder, and a wish ends
+- **THEN** the terminal gets the line `wishem: .wishem/wish-times/<wish>.json cannot be written: <message>`, and the wish entry has its end status
+
+### Requirement: The option --project names the project root
+
+The start script SHALL take the option `--project <folder>` (`project: { root }` of `WorkbenchOptions`). The option SHALL need `--product`. With it, the start script SHALL add the part `build` with the name of the folder, and SHALL attach the build runner. Without it, the start script SHALL add no part `build` and no build runner.
+
+#### Scenario: A project
+
+- **WHEN** the start script runs with `--product my-game/product/model --project my-game`
+- **THEN** the part `build` has the project `my-game`
+
+#### Scenario: A project with no product
+
+- **WHEN** the start script runs with `--project my-game` and no `--product`
+- **THEN** it prints `wishem: --project needs --product`, serves no page, and stops with a non-zero exit code

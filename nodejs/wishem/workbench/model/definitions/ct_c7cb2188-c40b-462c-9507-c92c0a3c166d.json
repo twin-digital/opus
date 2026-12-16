@@ -1,0 +1,71 @@
+{
+  "id": "ct_c7cb2188-c40b-462c-9507-c92c0a3c166d",
+  "label": "Margin check",
+  "fields": [
+    {
+      "id": "fld_f766a257-a876-447a-ac87-66c46ffa1259",
+      "label": "name",
+      "type": "string"
+    },
+    {
+      "id": "fld_6ce64162-e8cd-419b-88cc-ac07762c8685",
+      "label": "input",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_309d28f6-d16f-47b5-b77c-02939c737166",
+      "label": "output",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_2e0d86cf-66d7-41d8-b14d-6ae1a1dfb704",
+      "label": "runs",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_9f6cf154-df06-44c3-9e55-8e47e2ca3d04",
+      "label": "run",
+      "type": "number"
+    },
+    {
+      "id": "fld_b85670fa-2377-4962-9530-fa14eb2e3be2",
+      "label": "made",
+      "type": "string"
+    },
+    {
+      "id": "fld_9e480b9b-24ff-4d32-8086-5e35412f6334",
+      "label": "taken",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_119190fb-c83c-4709-a397-6ad0dbe98504",
+      "label": "problem",
+      "type": "string"
+    },
+    {
+      "id": "fld_115f449e-2611-4ad8-83ee-909b5cad96a0",
+      "label": "spent",
+      "type": "number"
+    },
+    {
+      "id": "fld_d2b410bc-a757-4cb6-a0e5-2eccfe771b8c",
+      "label": "margin",
+      "type": "number"
+    },
+    {
+      "id": "fld_823250f0-e663-4da8-a777-6583f1edfc50",
+      "label": "min",
+      "type": "number"
+    },
+    {
+      "id": "fld_8da15f6c-b188-494b-81ca-b7e0d0698002",
+      "label": "max",
+      "type": "number"
+    },
+    {
+      "id": "fld_ba32a4df-1670-4cf4-948f-a4bdde676a9a",
+      "label": "result",
+      "type": "string"
+    }
+  ]
+}

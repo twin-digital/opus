@@ -1,9 +1,18 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import type { EditorState } from '@codemirror/state'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { CodeProblem } from '@thrashplay/wishem-agent'
+import type { Id, FieldType, ProblemSeverity } from '@thrashplay/wishem-core'
+import { Button, Badge, Callout, Field, Select, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import type { CodeDraft } from '../tools/code-drafts.js'
+import { CodeEditor } from './CodeEditor.js'
+import { FieldEditor, type RunSend } from './FieldEditor.js'
+import { TypeHeader } from './TypeHeader.js'
 import { PromptBox } from './PromptBox.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
+import type { MarkSeverity } from './problem-place.js'
 import type { ScriptInfo } from './script-status.js'
+import type { FieldDraft, OwnerCount } from './type-edit.js'
 
 /**
  * The state of the secret store, as the page reads it. It holds names, never a value.
@@ -19,10 +28,78 @@ export interface StoredSecrets {
 
 export type SaveKeyOutcome = { ok: true } | { ok: false; error: string }
 
-export interface ComponentTypePanelProps {
+export type EditOutcome = { ok: true } | { ok: false; reason: string }
+
+export interface TypeEditProps {
+  fields: readonly { id: Id; label: string; type: FieldType }[]
+  /**
+   * The component types of the model, for the select `Asset type`.
+   */
+  assetTypes: readonly { id: Id; label: string }[]
+  /**
+   * With no value, each edit control is disabled.
+   */
+  edit?: {
+    rename: (label: string) => Promise<EditOutcome>
+    remove: () => Promise<EditOutcome>
+    /**
+     * The check of a type label against the other types of the model.
+     */
+    labelError: (label: string) => string | undefined
+    /**
+     * The entities and assets with a component of the type, from the model of the target.
+     */
+    uses: OwnerCount
+    addField: (draft: FieldDraft) => Promise<EditOutcome>
+    renameField: (field: Id, label: string) => Promise<EditOutcome>
+    removeField: (field: Id) => Promise<EditOutcome>
+    /**
+     * The check of a field label against the fields of the type. `self` is the field that gets the label.
+     */
+    fieldLabelError: (label: string, self?: Id) => string | undefined
+    /**
+     * The entities and assets with a value for the field, from the model of the target.
+     */
+    values: (field: Id) => OwnerCount
+  }
+}
+
+/**
+ * The edit of the tab `Code`. With no value, each file shows read-only.
+ */
+export interface CodeEditProps {
+  /**
+   * With a value, the shown file shows in the editor.
+   */
+  draft?: CodeDraft
+  /**
+   * The paths with text that is not saved.
+   */
+  dirty: readonly string[]
+  saving: boolean
+  /**
+   * The status line of the last save.
+   */
+  status?: string
+  /**
+   * The path of the message of a change outside the editor.
+   */
+  outside?: string
+  onChange: (state: EditorState) => void
+  onSave: () => void
+  onKeep: () => void
+  onLoad: () => void
+  /**
+   * The paths that the check before a close names. With a value, the panel shows the check.
+   */
+  leaveCheck?: readonly string[]
+  onLeave: () => void
+  onStay: () => void
+}
+
+export interface ComponentTypePanelProps extends TypeEditProps {
   label: string
   target: 'product' | 'workbench'
-  fields: readonly { label: string; type: string }[]
   info: ScriptInfo
   /**
    * The text of the fault. The panel shows it when the status is `error`.
@@ -38,6 +115,32 @@ export interface ComponentTypePanelProps {
    * Sends the key of a secret. The panel never keeps the text after the outcome.
    */
   onSaveKey: (name: string, value: string) => Promise<SaveKeyOutcome>
+  /**
+   * The code files of the type, path to text, in the order of the select `File`. The tab `Code` reads them.
+   */
+  files: readonly { path: string; text: string }[]
+  /**
+   * The path of the shown file. A path that is not in `files` shows the first file.
+   */
+  file: string | undefined
+  onFile: (path: string) => void
+  codeEdit?: CodeEditProps
+  /**
+   * The line to mark in the shown file, with the text `Line <n>: <message>` below the code.
+   */
+  markedLine?: {
+    line: number
+    severity: ProblemSeverity
+    message: string
+    /**
+     * With `false`, the line does not scroll into view. The style guide uses it, so the page does not jump.
+     */
+    scroll?: boolean
+  }
+  /**
+   * The badge in the tab `Code`.
+   */
+  codeMark?: MarkSeverity
   tab: 'wish' | 'code'
   onTab: (tab: 'wish' | 'code') => void
   /**
@@ -62,10 +165,186 @@ export interface ComponentTypePanelProps {
   onBack: () => void
 }
 
-const TABS: readonly TabItem[] = [
-  { id: 'wish', label: 'Wish' },
-  { id: 'code', label: 'Code' },
-]
+const WISH_TAB: TabItem = { id: 'wish', label: 'Wish' }
+
+const codeTab = (mark: MarkSeverity | undefined): TabItem => ({
+  id: 'code',
+  label: 'Code',
+  ...(mark !== undefined && {
+    after: <Badge variant={mark === 'error' ? 'danger' : 'warning'}>{mark === 'error' ? 'Error' : 'Warning'}</Badge>,
+  }),
+})
+
+const LINE_BORDER: Readonly<Record<ProblemSeverity, string>> = {
+  error: 'border-danger-text',
+  warning: 'border-warning-text',
+  message: 'border-info-text',
+}
+
+/**
+ * The lines of a text. A final newline ends the last line and starts none.
+ */
+const linesOf = (text: string): string[] => {
+  const lines = text.split('\n')
+  return lines.length > 1 && lines.at(-1) === '' ? lines.slice(0, -1) : lines
+}
+
+interface CodeFileProps {
+  files: readonly { path: string; text: string }[]
+  file: string | undefined
+  onFile: (path: string) => void
+  markedLine: ComponentTypePanelProps['markedLine']
+  codeEdit: CodeEditProps | undefined
+}
+
+const problemText = (problem: CodeProblem): string => {
+  const place =
+    problem.line === undefined ? ''
+    : problem.column === undefined ? `Line ${problem.line}: `
+    : `Line ${problem.line}, column ${problem.column}: `
+  return `${place}${problem.code === undefined ? '' : `${problem.code} `}${problem.message}`
+}
+
+const moreText = (count: number): string => `${count} more problem${count === 1 ? '' : 's'}`
+
+const NOT_SAVED = ' (not saved)'
+
+const CodeFile = ({ files, file, onFile, markedLine, codeEdit }: CodeFileProps) => {
+  const shown = files.find((candidate) => candidate.path === file) ?? files[0]
+  const lines = linesOf(shown.text)
+  const marked = markedLine !== undefined && markedLine.line >= 1 && markedLine.line <= lines.length
+  const markRef = useRef<HTMLElement>(null)
+  const draft = codeEdit?.draft
+  const dirty = codeEdit?.dirty ?? []
+  const editing = codeEdit !== undefined && draft !== undefined
+
+  // The marked line scrolls into view when the mark, or the shown file, changes.
+  useLayoutEffect(() => {
+    const mark = markRef.current
+    if (mark && markedLine?.scroll !== false && 'scrollIntoView' in mark) {
+      mark.scrollIntoView({ block: 'center' })
+    }
+  }, [markedLine, shown.path, marked])
+
+  // Ctrl+S or Cmd+S never opens the save dialog of the browser; the editor handles its own key.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') {
+      return
+    }
+    const handled = event.defaultPrevented
+    event.preventDefault()
+    if (!handled && editing && !codeEdit.saving) {
+      codeEdit.onSave()
+    }
+  }
+
+  const pathLine = (
+    <p className='flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-small break-words text-fg-muted'>
+      {shown.path}
+      {dirty.includes(shown.path) && <Badge variant='warning'>Not saved</Badge>}
+    </p>
+  )
+
+  return (
+    <div className='flex min-h-0 flex-1 flex-col gap-2' onKeyDown={onKeyDown}>
+      {files.length >= 2 && (
+        <Field label='File'>
+          <Select
+            options={files.map(({ path }) => ({
+              value: path,
+              label: dirty.includes(path) ? `${path}${NOT_SAVED}` : path,
+            }))}
+            value={shown.path}
+            onChange={onFile}
+          />
+        </Field>
+      )}
+      {(files.length < 2 || editing) && pathLine}
+      {editing ?
+        <div className='min-h-[calc(15*1.225rem+1rem)] flex-1 overflow-hidden rounded-md border border-line'>
+          <CodeEditor
+            path={shown.path}
+            state={draft.state}
+            onChange={codeEdit.onChange}
+            onSave={codeEdit.onSave}
+            {...(draft.problems !== undefined && { problems: draft.problems })}
+            {...(marked && { markedLine: { line: markedLine.line, severity: markedLine.severity } })}
+          />
+        </div>
+      : <pre
+          tabIndex={0}
+          aria-label={`Code of ${shown.path}`}
+          className='max-h-80 overflow-auto rounded-md border border-line bg-ground py-3 font-mono text-small text-fg'
+        >
+          <span className='block w-max min-w-full'>
+            {lines.map((text, index) => {
+              const number = index + 1
+              const isMarked = marked && markedLine.line === number
+              const Line = isMarked ? 'mark' : 'span'
+              return (
+                <Line
+                  key={number}
+                  data-line={number}
+                  {...(isMarked && { ref: markRef })}
+                  className={
+                    isMarked ?
+                      `flex border-s-2 bg-surface text-fg ${LINE_BORDER[markedLine.severity]}`
+                    : 'flex border-s-2 border-transparent'
+                  }
+                >
+                  <span aria-hidden='true' className='w-12 shrink-0 pe-3 text-end text-fg-muted select-none'>
+                    {number}
+                  </span>
+                  <span className='pe-3 whitespace-pre'>{text}</span>
+                </Line>
+              )
+            })}
+          </span>
+        </pre>
+      }
+      {markedLine !== undefined && (
+        <p data-line-note='' className='text-small break-words text-fg'>
+          {marked ?
+            `Line ${markedLine.line}: ${markedLine.message}`
+          : `Line ${markedLine.line} is not in the file now.`}
+        </p>
+      )}
+      {editing && (
+        <>
+          <p className='text-small text-fg-muted'>Ctrl+S saves. Esc, then Tab, leaves the editor.</p>
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
+            <Button variant='maker' disabled={codeEdit.saving} onClick={codeEdit.onSave}>
+              Save
+            </Button>
+            <p role='status' data-code-status='' className='text-small break-words text-fg'>
+              {codeEdit.status}
+            </p>
+          </div>
+          {draft.problems !== undefined && (draft.problems.length > 0 || (draft.more ?? 0) > 0) && (
+            <div className='grid gap-1'>
+              <p className='text-small font-medium text-fg'>Problems of the last save</p>
+              <ul data-code-problems='' className='grid gap-1 text-small break-words text-fg'>
+                {draft.problems.map((problem, index) => (
+                  <li key={index}>{problemText(problem)}</li>
+                ))}
+                {(draft.more ?? 0) > 0 && <li>{moreText(draft.more ?? 0)}</li>}
+              </ul>
+            </div>
+          )}
+          {codeEdit.outside !== undefined && (
+            <Callout variant='warning'>
+              <p className='break-words'>{codeEdit.outside} changed outside the editor.</p>
+              <div className='mt-2 flex flex-wrap gap-2'>
+                <Button onClick={codeEdit.onKeep}>Keep my text</Button>
+                <Button onClick={codeEdit.onLoad}>Load the file</Button>
+              </div>
+            </Callout>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
 
 const PLACEHOLDER = 'Describe what this component type does.'
 
@@ -74,7 +353,7 @@ const entityText = (count: number): string =>
   : count === 1 ? '1 entity'
   : `${count} entities`
 
-const sectionClass = 'grid gap-3 bg-surface p-4'
+const sectionClass = 'flex min-h-0 flex-1 flex-col gap-3 bg-surface p-4'
 
 interface RowProps {
   name: string
@@ -196,16 +475,54 @@ const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) =>
   )
 }
 
-const BackButton = ({ onBack }: { onBack: () => void }) => (
-  <div>
-    <Button variant='quiet' onClick={onBack}>
-      <span aria-hidden='true' className='mr-1'>
-        ‹
-      </span>
-      Back to the product panel
-    </Button>
-  </div>
-)
+const BackButton = ({ onBack, codeEdit }: { onBack: () => void; codeEdit: CodeEditProps | undefined }) => {
+  const root = useRef<HTMLDivElement>(null)
+  const checking = codeEdit?.leaveCheck !== undefined
+  const wasChecking = useRef(false)
+
+  // The check takes the focus when it shows. At its end, the focus goes back to `Back`.
+  useLayoutEffect(() => {
+    if (checking && !wasChecking.current) {
+      root.current?.querySelector<HTMLElement>('[data-leave-stay]')?.focus()
+    } else if (!checking && wasChecking.current) {
+      root.current?.querySelector<HTMLElement>('[data-back]')?.focus()
+    }
+    wasChecking.current = checking
+  }, [checking])
+
+  return (
+    <div ref={root} className='grid gap-2'>
+      <div>
+        <Button variant='quiet' data-back='' onClick={onBack}>
+          <span aria-hidden='true' className='mr-1'>
+            ‹
+          </span>
+          Back to the product panel
+        </Button>
+      </div>
+      {codeEdit?.leaveCheck !== undefined && (
+        <div data-leave-check=''>
+          <Callout variant='warning' title='Leave with text that is not saved?'>
+            <div className='mt-1 grid gap-2'>
+              <p className='text-small break-words'>
+                {codeEdit.leaveCheck.join(', ')} {codeEdit.leaveCheck.length === 1 ? 'has' : 'have'} text that is not
+                saved.
+              </p>
+              <div className='flex flex-wrap justify-end gap-2'>
+                <Button variant='danger' onClick={codeEdit.onLeave}>
+                  Leave
+                </Button>
+                <Button data-leave-stay='' onClick={codeEdit.onStay}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          </Callout>
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
  * The panel of a component type: its fields, script, views, and entities, and the tabs for its stored wish and its
@@ -215,12 +532,20 @@ export const ComponentTypePanel = ({
   label,
   target,
   fields,
+  assetTypes,
+  edit,
   info,
   faultText,
   entityCount,
   secrets,
   storedSecrets,
   onSaveKey,
+  files,
+  file,
+  onFile,
+  codeEdit,
+  markedLine,
+  codeMark,
   tab,
   onTab,
   box,
@@ -235,6 +560,8 @@ export const ComponentTypePanel = ({
   const boxRef = useRef<HTMLDivElement>(null)
   const boxHadFocus = useRef(false)
   const previousKey = useRef(box.key)
+  const [sending, setSending] = useState<string>()
+  const sendLock = useRef(false)
   const needsKey = storedSecrets.status === 'ready' && secrets.some((name) => !storedSecrets.names.includes(name))
 
   // The text keeps the focus through a remount of the box.
@@ -248,10 +575,25 @@ export const ComponentTypePanel = ({
     }
   }, [box.key])
 
+  // One send runs at a time. `done` and the end of the send share one render.
+  const run: RunSend = (key, send, done) => {
+    if (sendLock.current) {
+      return false
+    }
+    sendLock.current = true
+    setSending(key)
+    void send().then((outcome) => {
+      sendLock.current = false
+      done(outcome)
+      setSending(undefined)
+    })
+    return true
+  }
+
   if (gone) {
     return (
       <section aria-label={`Component type ${label}`} className={sectionClass}>
-        <BackButton onBack={onBack} />
+        <BackButton onBack={onBack} codeEdit={codeEdit} />
         <ZeroState label='Component type' message={`This component type is not in the ${target}.`} />
       </section>
     )
@@ -259,19 +601,23 @@ export const ComponentTypePanel = ({
 
   return (
     <section aria-label={`Component type ${label}`} className={sectionClass}>
-      <BackButton onBack={onBack} />
-      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-        <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
-          {label}
-        </h2>
-        <span className='flex flex-wrap items-center gap-1.5'>
-          <Badge>Component type</Badge>
-          {needsKey && <Badge variant='warning'>Needs a key</Badge>}
-        </span>
-      </div>
-      <dl className='@container grid gap-2'>
+      <BackButton onBack={onBack} codeEdit={codeEdit} />
+      <TypeHeader
+        label={label}
+        codePath={info.codePath}
+        edit={edit}
+        sending={sending}
+        run={run}
+        badges={
+          <>
+            <Badge>Component type</Badge>
+            {needsKey && <Badge variant='warning'>Needs a key</Badge>}
+          </>
+        }
+      />
+      <dl className='@container grid shrink-0 gap-2'>
         <Row name='Fields'>
-          {fields.length === 0 ? 'No fields' : <List items={fields.map((field) => `${field.label} · ${field.type}`)} />}
+          <FieldEditor fields={fields} assetTypes={assetTypes} edit={edit} sending={sending} run={run} />
         </Row>
         <Row name='Script'>
           <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
@@ -296,65 +642,61 @@ export const ComponentTypePanel = ({
       )}
       <Tabs
         label='Component type views'
-        items={TABS}
+        items={[WISH_TAB, codeTab(codeMark)]}
         selected={tab}
+        fill
         onSelect={(id) => {
           onTab(id as 'wish' | 'code')
         }}
-      >
-        {tab === 'wish' ?
-          <div
-            ref={boxRef}
-            className='grid gap-2'
-            onFocus={() => {
-              boxHadFocus.current = true
-            }}
-            onBlur={(event) => {
-              // A removed element gives no real blur.
-              if (event.target.isConnected) {
-                boxHadFocus.current = false
-              }
-            }}
-          >
-            <PromptBox
-              key={box.key}
-              label='Stored wish'
-              placeholder={PLACEHOLDER}
-              minLines={2}
-              maxLines={8}
-              defaultValue={box.draft}
-              working={working}
-              disabled={disabledReason !== undefined}
-              disabledReason={disabledReason}
-              onSend={onSend}
-              onStop={onStop}
-            />
-            {info.stored?.by === 'agent' && <p className='text-small text-fg-muted'>The agent wrote this wish.</p>}
-            {info.storedProblem !== undefined && (
-              <p data-shown-error='' className='text-small break-words text-danger-text'>
-                {info.storedProblem}
-              </p>
-            )}
-            {sendLine !== undefined && (
-              <p data-shown-error='' className='text-small break-words text-danger-text'>
-                {sendLine}
-              </p>
-            )}
-          </div>
-        : info.codePath === undefined ?
-          <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
-        : <div className='grid gap-2'>
-            <p className='font-mono text-small break-words text-fg-muted'>{info.codePath}</p>
-            <pre
-              tabIndex={0}
-              aria-label={`Code of ${info.codePath}`}
-              className='max-h-80 overflow-auto rounded-md border border-line bg-ground p-3 font-mono text-small whitespace-pre text-fg'
-            >
-              {info.code ?? ''}
-            </pre>
-          </div>
-        }
-      </Tabs>
+        panels={{
+          wish:
+            tab === 'wish' ?
+              <div
+                ref={boxRef}
+                className='grid gap-2'
+                onFocus={() => {
+                  boxHadFocus.current = true
+                }}
+                onBlur={(event) => {
+                  // A removed element gives no real blur.
+                  if (event.target.isConnected) {
+                    boxHadFocus.current = false
+                  }
+                }}
+              >
+                <PromptBox
+                  key={box.key}
+                  label='Stored wish'
+                  placeholder={PLACEHOLDER}
+                  minLines={2}
+                  maxLines={8}
+                  defaultValue={box.draft}
+                  working={working}
+                  disabled={disabledReason !== undefined}
+                  disabledReason={disabledReason}
+                  onSend={onSend}
+                  onStop={onStop}
+                />
+                {info.stored?.by === 'agent' && <p className='text-small text-fg-muted'>The agent wrote this wish.</p>}
+                {info.storedProblem !== undefined && (
+                  <p data-shown-error='' className='text-small break-words text-danger-text'>
+                    {info.storedProblem}
+                  </p>
+                )}
+                {sendLine !== undefined && (
+                  <p data-shown-error='' className='text-small break-words text-danger-text'>
+                    {sendLine}
+                  </p>
+                )}
+              </div>
+            : null,
+          code:
+            tab !== 'code' ? null
+            : files.length === 0 ?
+              <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
+            : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} codeEdit={codeEdit} />,
+        }}
+      />
     </section>
   )
 }

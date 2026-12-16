@@ -157,7 +157,7 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await openPanel(page, /Counter, Color/, 'Color')
   const color = panel(page, 'Color')
   await expect(color.getByRole('heading', { name: 'Color' })).toBeVisible()
-  await expect(rowOf(page, 'Color', 'Fields')).toHaveText('color · string')
+  await expect(rowOf(page, 'Color', 'Fields')).toContainText('color · string')
   await expect(scriptRow(page, 'Color')).toHaveText('scripts/Color.tsFrom wish')
   await expect(rowOf(page, 'Color', 'Secrets')).toHaveText('None')
   await expect(rowOf(page, 'Color', 'Views')).toHaveText('ClearColor · react')
@@ -170,8 +170,8 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await page.keyboard.press('ArrowRight')
   await expect(tab(page, 'Color', 'Code')).toHaveAttribute('aria-selected', 'true')
   await expect(
-    panel(page, 'Color').getByRole('tabpanel', { name: 'Code' }).getByText('scripts/Color.ts', { exact: true }),
-  ).toBeVisible()
+    panel(page, 'Color').getByRole('tabpanel', { name: 'Code' }).getByRole('combobox', { name: 'File' }),
+  ).toHaveText('scripts/Color.ts')
   await expect(codeRegion(page, 'Color', 'scripts/Color.ts')).toContainText('COLORS')
 
   // Step 3: an edit sends nothing. Make a wish sends the stored wish.
@@ -261,7 +261,9 @@ test('steps 7 to 9: a type with no script, a stored wish of the agent, and one w
   await openPanel(page, /^Sprite/, 'Sprite')
   await expect(scriptRow(page, 'Sprite')).toHaveText('No script')
   await tab(page, 'Sprite', 'Code').click()
-  await expect(panel(page, 'Sprite')).toContainText('This type has no script. Make a wish in the tab Wish to make one.')
+  // The type has a view and no script: the tab shows the view file, with the select File.
+  await expect(panel(page, 'Sprite').getByRole('combobox', { name: 'File' })).toHaveText('views/Sprite.tsx')
+  await expect(codeRegion(page, 'Sprite', 'views/Sprite.tsx')).toContainText('const Sprite')
   await tab(page, 'Sprite', 'Wish').click()
   await storedBox(page, 'Sprite').fill('Hold still.')
   await storedBox(page, 'Sprite').press('Enter')

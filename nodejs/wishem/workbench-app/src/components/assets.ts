@@ -9,6 +9,7 @@ import {
   type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
+import { componentLabels } from './list-filter.js'
 import { fileStem, nameOf, shortId, typeLabels } from './entity-name.js'
 
 /**
@@ -30,6 +31,10 @@ export interface AssetItem {
    * True for an asset of the live model that the saved model does not have.
    */
   runOnly?: true
+  /**
+   * The texts that the filter looks in. Default: the label and the ID.
+   */
+  terms?: readonly string[]
 }
 
 /**
@@ -169,16 +174,49 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
   return undefined
 }
 
+export interface AssetImageField {
+  component: Id
+  field: Id
+  accept: readonly string[]
+}
+
+/**
+ * The `bytes` field whose hash `assetImageHash` shows, else the first `bytes` field that accepts an image, else `undefined`.
+ */
+export const assetImageField = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+): AssetImageField | undefined => {
+  let first: AssetImageField | undefined
+  for (const component of asset.components) {
+    const definition = definitions.find(({ id }) => id === component.type)
+    for (const field of definition?.fields ?? []) {
+      const accept = field.accept ?? []
+      if (field.type !== 'bytes' || !accept.some(acceptsImage)) {
+        continue
+      }
+      const found = { component: component.id, field: field.id, accept }
+      if (isBytesHash(component.fields[field.id])) {
+        return found
+      }
+      first ??= found
+    }
+  }
+  return first
+}
+
 const itemsOf = (model: Model, assets: readonly Asset[], files?: AssetFilesPart): AssetItem[] => {
   const uses = assetUses(model)
   return assets.map((asset) => {
     const hash = assetImageHash(asset, model.definitions)
+    const paths = pathsOf(files, asset.id)
     return {
       id: asset.id,
-      label: assetLabel(asset, model.definitions, pathsOf(files, asset.id)),
+      label: assetLabel(asset, model.definitions, paths),
       shortId: shortId(asset.id),
       enabled: asset.enabled,
       uses: uses.get(asset.id) ?? 0,
+      terms: assetTerms(asset, model.definitions, paths),
       ...(hash === undefined ? {} : { hash }),
     }
   })
@@ -201,3 +239,17 @@ export const runOnlyItems = (saved: Model, live: Model, files?: AssetFilesPart):
     files,
   ).map((item) => ({ ...item, runOnly: true as const }))
 }
+
+/**
+ * The label of the asset, the label of each of its component types, its ID, and the file name of each path.
+ */
+export const assetTerms = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): readonly string[] => [
+  assetLabel(asset, definitions, paths),
+  ...componentLabels(asset, definitions),
+  asset.id,
+  ...(paths ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1)),
+]

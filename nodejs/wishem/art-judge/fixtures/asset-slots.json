@@ -2,62 +2,80 @@
   "slots": [
     {
       "name": "player-ship",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "The ship of the player, at the bottom of the stage."
     },
     {
       "name": "enemy-a",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "The enemy of the top row of the formation."
     },
     {
+      "name": "enemy-a-2",
+      "width": 64,
+      "height": 64,
+      "description": "The second picture of the enemy of the top row. It shows at each other step of the formation."
+    },
+    {
       "name": "enemy-b",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "The enemy of the middle row of the formation."
     },
     {
       "name": "enemy-c",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "The enemy of the bottom row of the formation."
     },
     {
       "name": "player-shot",
-      "width": 4,
-      "height": 16,
+      "width": 6,
+      "height": 20,
       "description": "The shot of the player. It moves up."
     },
     {
       "name": "enemy-shot",
-      "width": 8,
-      "height": 16,
+      "width": 10,
+      "height": 20,
       "description": "The shot of an enemy. It moves down."
     },
     {
       "name": "explosion",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "One frame that shows where a shot removed an enemy or hit the player."
     },
     {
       "name": "shield-block",
-      "width": 16,
-      "height": 16,
+      "width": 20,
+      "height": 20,
       "description": "One block of a shield. Each shield has six blocks."
     },
     {
+      "name": "shield-block-2",
+      "width": 20,
+      "height": 20,
+      "description": "The shield block after one hit."
+    },
+    {
+      "name": "shield-block-3",
+      "width": 20,
+      "height": 20,
+      "description": "The shield block after two hits."
+    },
+    {
       "name": "lives-icon",
-      "width": 24,
-      "height": 24,
+      "width": 32,
+      "height": 32,
       "description": "The icon of one life, at the top right of the stage."
     },
     {
       "name": "background",
-      "width": 448,
-      "height": 512,
+      "width": 608,
+      "height": 688,
       "description": "The background of the whole stage: a dark field for stars."
     }
   ]

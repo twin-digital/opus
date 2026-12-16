@@ -309,6 +309,7 @@ The read paths are computed at each call:
 - The real folder of `@thrashplay/wishem-construct-manager`, and the real folder of each package of the closure of its `dependencies`. The walk follows `dependencies` only.
 - The folder of the product scripts.
 - For a package in the closure that is in a `node_modules` folder and has no `dependencies` field in its `package.json`, the nearest enclosing `node_modules` folder. In the installed workbench, this is the `node_modules` folder of the installed workbench, which holds only the code of the workbench. In the checkout, this is the folder `node_modules/.pnpm/<package>/node_modules` of a third-party package with no dependencies (for example `ws`).
+- With the option `builtInScripts`, the real path of that folder, and the package folders of the dependency closure of the nearest `package.json` at or above it. The folder gets no write path.
 - For a scripts folder `<root>/<side>/scripts` of a project (`scriptPackages` of `@thrashplay/wishem-scripts/node`), the paths of `packageReadPaths`, which the result also gives as `readPaths`. A script imports only the packages of its side. With `slots: true` (each product construct process of `childProcessLauncher`, its task process, each check, the workbench script process, and its task process), the paths are the real path of `<root>/<side>/node_modules` and the slot folder `node_modules/.pnpm/<slot>/node_modules` of each package of the closure of the side. Such a process cannot read other packages by their paths, or a package that an install adds after its start. When the flags of the slot folders have more than 24000 characters, `node_modules/.pnpm` replaces them. Then `startScriptHost` gives a warning to `onWarning` at its start, and `childProcessLauncher` gives it to `onLine` at each start of a construct. With no `slots`, the paths are the real paths of `<root>/<side>/node_modules` and `<root>/node_modules/.pnpm`. A link out of the project (`outsideLinks`) removes all package read paths of its side (`<side>/node_modules` and `node_modules/.pnpm`, or each slot folder), or of both sides when the link is in `.pnpm`. `<side>/node_modules` or `node_modules/.pnpm` that is itself a link counts as a link out of the project, at any target. `projectLinks(folder)` makes the walk once for a start. The option `links` of `scriptProcessOptions`, `childProcessLauncher`, `checkProductScripts`, and `startScriptHost` reuses it. A path that leads to the root, to `product/model`, or to `workbench/` is never a read path. A scripts folder of the checkout adds none.
 
 The model folder, the home folder, and the root of the repository are no read paths. A script cannot write a file, start a process, or start a worker thread. Each attempt gives `ERR_ACCESS_DENIED: <message>`.
@@ -408,13 +409,14 @@ if (parsed.ok) {
 
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, builtInScripts, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, isPerson, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 At each scan of the current process, the host records the linked versions (`recordLinkedVersions`).
 
 The parts:
 
-- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts of the request, watches the folder (`watchProductScripts`), and answers one request for each call.
+- With `builtInScripts`, the script process and the task process load that folder with `folder` (see "The built-in scripts folder" of `@thrashplay/wishem-scripts`). The watch does not watch it. The script process writes one line for each problem of a load, through `onLine`.
+- The script process (`dist/script-host/process.js`) is a child process of the process that calls `startScriptHost`. It loads the folder, runs the update subsystem of `update` with the parts of the request, watches the folder (`watchProductScripts`), and answers one request for each call. With the option `isPerson` (see `update`), the host calls it for the source of each input and sends the result with the request, so the gate of a script with a secret is in the update subsystem of the script process, also after a restart.
 - The script bridge (`dist/script-host/worker.js`) is a worker thread that forks the script process, starts a reaper for it, and relays each request and its answer over the IPC channel.
 - The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store`, `bytes`, `product`, `product-bytes`, and `time` of the joined state when they exist, and no other part. The part `bytes` needs the option `byteIndex`. The parts `product` and `product-bytes` need the option `targets`.
 
@@ -563,13 +565,13 @@ await tasks.close()
 ```
 
 - `execute` is a `TaskExecutor` of `@thrashplay/wishem-update`. It starts the process at its first call and never rejects. The outcome is `{ result }` or `{ error }`. A `{ result }` of a run that called `eachImage` also holds `images: { run, cached }`. The parent keeps `images` only when `run` and `cached` are integers of 0 or more.
-- The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true })` (the task processes of the script host and of `childProcessLauncher` add `slots: true`): the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
+- The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true, builtInScripts })` (the task processes of the script host and of `childProcessLauncher` add `slots: true`): the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
 - The option `targets` lists the IDs of the target stores of the construct. The parent sends them to the process in the message `init` before the first task, and `serveTasks` gives them to `runTask`, so `context.ref` gives the same result as in the construct.
 - The messages on the IPC channel are `ToTaskProcess` (`init`, `run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. A put of more than 32 MiB gives the error `The bytes are larger than 32 MiB.` The child side is `serveTasks(load)`.
 - `serveTasks` keeps each loaded `ScriptSet` by its digest. For a digest that it does not hold, it calls `load`. When the set has another digest, the task fails with `The code of the script <name> changed before the task ran.`
 - A task uses the network with `context.fetch`. `serveTasks` gives `runTask` the `fetch` of the process.
 - A task process keeps the cache of `eachImage` in its memory (4096 values, 64 MiB). `serveTasks` gives `runTask` the cache and the digest of the script. A new process starts with an empty cache. The task process of a build has no cache, because its script set has no digests.
-- A `stop` aborts the signal of the task, and with it each request of `context.fetch`. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
+- A `stop` aborts the signal of the task, and with it each request of `context.fetch`. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`. For a task with `partial`, this time is at least 12 000 ms, which is more than the 10 s wait of the task runner. From the stop of such a task, its process gets no new task: the next task starts a new process. The earlier process ends after its last task.
 - When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.
 - `running` is the number of tasks that run now. `closeWhenIdle` closes the process when no task runs.
 - The parent drops the `ExperimentalWarning` line of `--allow-net` and the line after it from the standard error of the process, and passes each other line to `onLine`.
@@ -632,7 +634,7 @@ watch.close()
 
 ## The replay of a record with code
 
-`recordedLibrary({ record, code?, part })` (entry `node`) makes the `ScriptLibrary` for the replay of `record` in a process that has no scripts folder. `code` is the record of the workbench that holds the code. The default is `record`. `part` is the code part: `code` for a record of the workbench, and `product-code` for the record of a product construct.
+`recordedLibrary({ record, code?, part, builtInScripts? })` (entry `node`) makes the `ScriptLibrary` for the replay of `record` in a process that has no scripts folder. `code` is the record of the workbench that holds the code. The default is `record`. `part` is the code part: `code` for a record of the workbench, and `product-code` for the record of a product construct. Give `builtInScripts` for a record of a process that had this folder.
 
 - `codeVersions(record, part)` gives each different code part of a record, in the order of the sequence numbers. It covers the part of the start, each `set-files` of the part, and the target of each `hub/rewind`.
 - For each version that the record needs (the part `update` of its start and each `update/reload`), the function takes the first code with the digest of that version. It writes the `scripts/` files of that code to a new temporary folder, loads them with `loadScriptSet`, compares the digest again, and removes the folder.
@@ -647,3 +649,57 @@ import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
 // Give `library` to `createUpdate({ store, library })` of the hub that replays `productRecord`.
 const library = await recordedLibrary({ record: productRecord, code: workbenchRecord, part: 'product-code' })
 ```
+
+## The model host
+
+`createModelHost(options)` (entry `node`) runs the Claude command for the model asks of a stage task. It gives `{ criteriaMark, ask(request, signal?), stop() }`.
+
+For each ask, the host makes a new temporary folder, writes the images as `a.png`, `b.png`, and so on in their order (at most 26), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
+
+```
+-p <text and the line of the files> --model <model> --system-prompt <system> --output-format json
+  --no-session-persistence --tools Read --allowedTools "Read(./**)" --permission-mode dontAsk --restricted
+  --strict-mcp-config --disable-slash-commands --safe-mode
+```
+
+The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The model reads only the files of the temporary folder. The answer text is `result` of the JSON output. The tokens are the sum of `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `output_tokens` of `usage`.
+
+Options:
+
+- `command`: the program and its fixed arguments. The default is the one program path of `WISHEM_MODEL_COMMAND`, or `claude`.
+- `criteria`, `fixedTexts`: see "The criteria" below.
+- `log`: the file of the model log (the workbench gives it the value of `WISHEM_MODEL_LOG`).
+- `env`: variables for the command, besides the environment of the process.
+- `timeoutMs`: the limit of one ask. The default is 120 seconds.
+
+### The failures
+
+| Failure                                   | Error                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| The command is not on the path            | `Error`: `The Claude command is not on the path. Install Claude Code and log in with claude.`          |
+| The ask passes the limit                  | `ModelCommandError` (`@thrashplay/wishem-scripts`): `The model command did not answer in 120 seconds.` |
+| A non-zero exit, an error result, no JSON | `ModelCommandError`: `The model command failed: <the last 300 characters of stderr>`                   |
+| The exit code 3                           | `ModelRefusedError`: the first line of stderr                                                          |
+| A marker outside a fixed text             | `ModelRefusedError`: `The criteria marker is not in a fixed text.` No command runs.                    |
+| A fixed text and no criteria              | `ModelRefusedError`: `The model service has no criteria.` No command runs.                             |
+| A stop (the signal or `stop()`)           | `Error`: `The task was stopped.` The host kills the process group.                                     |
+
+A judge stage treats a `ModelCommandError` as an invalid sample. Each other error ends the run.
+
+### The criteria
+
+`readCriteriaFile(file)` reads a file and replaces each line break and each run of white space with one space. The workbench reads the file of `WISHEM_JUDGE_CRITERIA` (an absolute path) at its start, and gives the text to the host as `criteria`. It gives the fixed texts of the judge as `fixedTexts`, in the marker form.
+
+- A `system` text that is byte-equal to a fixed text gets the criteria in place of each marker `{{criteria}}`.
+- The marker in the `text`, or in a `system` text that is not a fixed text, fails the ask. The host appends a line with `refused` and `criteria-refused` to the model log.
+- An ask with no marker goes to the command unchanged.
+- `criteriaMark` is the mark of the criteria (`criteriaMarkOf`), or `none` with no criteria.
+- The host removes the criteria from the text of each error of the command. No error, log line, or file of the project holds the criteria.
+
+### The model log
+
+`WISHEM_MODEL_LOG` names the file of the model log. For each refusal of a marker, the host appends one JSON line: `time`, `model`, `status` (`refused`), and `reason` (`criteria-refused`). A line holds no text of an ask or of an answer, and no criteria. With no value, the host writes no log.
+
+### The tests
+
+The tests use the fake command `wishem-fake-claude` of `@thrashplay/wishem-fake-image-service`, behind small test programs. No test runs the real Claude command.

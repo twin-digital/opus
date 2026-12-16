@@ -1,4 +1,5 @@
 import type { RecordedInput } from '@thrashplay/wishem-hub'
+import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
 import { isWishId } from '../wishes/ids.js'
 import { isLaterType, itemsOf } from '../runner/undo.js'
 import { isPageSource } from './ids.js'
@@ -21,14 +22,18 @@ export interface ChangeStep {
 
 const CHANGE_PREFIXES = ['store/', 'product/', 'code/', 'product-code/']
 
-const isChangeInput = (input: RecordedInput): boolean => CHANGE_PREFIXES.some((prefix) => input.type.startsWith(prefix))
+const isChangeInput = (input: RecordedInput): boolean =>
+  input.source !== RECONCILER_SOURCE && CHANGE_PREFIXES.some((prefix) => input.type.startsWith(prefix))
 
 const isBlockingInput = (input: RecordedInput): boolean =>
-  !isChangeInput(input) && !input.type.startsWith('bytes/') && isLaterType(input.type)
+  input.source !== RECONCILER_SOURCE &&
+  !isChangeInput(input) &&
+  !input.type.startsWith('bytes/') &&
+  isLaterType(input.type)
 
 /**
  * The last change step of the live inputs, or `undefined` when a rewind cannot remove it alone. `startSeq` is the
- * `seq` of the start of the record.
+ * `seq` of the start of the record. An input of the source `reconciler` is not part of a step, and the walk skips it.
  */
 export const lastStep = (live: readonly RecordedInput[], startSeq: number): ChangeStep | undefined => {
   let end = live.length - 1
