@@ -364,6 +364,46 @@ describe('the output of a judge', () => {
     expect(notesOf(result, image)).not.toHaveProperty('score')
   })
 
+  it('a second press with other samples gives the new notes', async () => {
+    const first = JSON.stringify({ score: 40, notes: ['Old note.'] })
+    const second = JSON.stringify({ score: 90, notes: ['New note.'] })
+    const ok = JSON.stringify({ leak: false, reason: '' })
+    const { host } = await startHost({ queue: [first, ok, second, ok, second, ok] })
+    const store = storage()
+    const image = store.png(solid(34))
+    const { run } = execute(store, host)
+    const props = { input: [item(image)] }
+
+    const one = await within(run({ ...props, samples: 1 }))
+    const two = await within(run({ ...props, ...one, samples: 2 }))
+
+    expect(notesOf(one, image)).toMatchObject({ score: 40 })
+    expect(notesOf(two, image)).toMatchObject({
+      score: 90,
+      notes: 'New note.',
+      judge: `j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
+      run: 1,
+      number: 1,
+    })
+    expect(outputOf(two)).toEqual([image])
+    expect((two.output as readonly ImageItem[])[0].notes).toMatchObject({ score: 90 })
+  })
+
+  it('a press after a bad answer judges the picture again', async () => {
+    const { host } = await startHost({ queue: ['not json', 'not json'] })
+    const store = storage()
+    const image = store.png(solid(35))
+    const { run } = execute(store, host)
+    const props = { input: [item(image)], samples: 1 }
+
+    const one = await within(run(props))
+    expect(notesOf(one, image)).toMatchObject({ problem: '0 of 1 samples are valid.' })
+    const two = await within(run({ ...props, ...one }))
+
+    expect(notesOf(two, image)).toMatchObject({ score: 50 })
+    expect(notesOf(two, image)).not.toHaveProperty('problem')
+  })
+
   it('drops a picture that is not a PNG file, and judges the others', async () => {
     const { host } = await startHost()
     const store = storage()

@@ -486,6 +486,29 @@ describe('a dropped picture', () => {
     expect(result.runs).toStrictEqual([passed])
   })
 
+  it('replaces the notes of make of an item in runs when the outcome has renote, and keeps its reserved notes', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50, spread: 2, problem: 'old' })
+    const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { score: 80 } }], renote: true }), {
+      input,
+      runs: [held],
+      run: 1,
+    })
+    const renoted = item('a', { run: 1, number: 7, name: 'hero', score: 80 })
+    expect(result.output).toStrictEqual([renoted])
+    expect(result.runs).toStrictEqual([renoted])
+  })
+
+  it('keeps the old notes with no renote', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50 })
+    const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { score: 80 } }] }), {
+      input,
+      runs: [held],
+      run: 1,
+    })
+    expect(result.output).toStrictEqual([held])
+    expect(result.runs).toStrictEqual([held])
+  })
+
   it('gets the notes of make when it passes in a later run, and keeps its label', async () => {
     const held = item('a', { run: 1, number: 7, name: 'hero', dropped: 'too small' })
     const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { check: 'pass' } }] }), {

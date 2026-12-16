@@ -49,6 +49,7 @@ export default stage<JudgeSettings>(
     }
     const pictures: { image: string; notes: PictureNotes }[] = []
     const dropped: { image: string; reason: string }[] = []
+    const failed: string[] = []
     let stopped = false
     for (const { image } of input) {
       if (aborted()) {
@@ -74,6 +75,9 @@ export default stage<JudgeSettings>(
             encode: (p) => png.encode(p),
           })
           pictures.push({ image, notes: notesOf(result) })
+          if (result.problem !== undefined) {
+            failed.push(image)
+          }
         } catch (error) {
           if (!aborted()) {
             throw error
@@ -95,6 +99,8 @@ export default stage<JudgeSettings>(
     return {
       pictures,
       dropped,
+      failed,
+      renote: true,
       ...(stopped ? { problem: `${pictures.length} of ${input.length} pictures were judged: ${stopText}` } : {}),
     }
   },

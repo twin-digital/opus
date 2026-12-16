@@ -87,6 +87,10 @@ export interface StageOutcome<S, R extends object = ScriptRefs> {
   readonly failed?: readonly string[]
   readonly problem?: string
   /**
+   * The notes of make replace the notes of a picture that `runs` already holds. The reserved notes stay.
+   */
+  readonly renote?: boolean
+  /**
    * The price of this run in US dollars.
    */
   readonly spent?: number
@@ -309,15 +313,30 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
         runs.set(image, { ...item, notes: { ...item.notes, dropped: reason } })
         dropped.add(image)
       }
+      const renoted = new Set<string>()
       const passed = [...new Set(made)].filter((image) => !dropped.has(image))
       for (const image of passed) {
         const item = runs.get(image) as ImageItem
         const { dropped: _reason, ...notes } = item.notes
         const wasDropped = 'dropped' in item.notes
+        const replaced = outcome.renote === true && given.has(image)
+        if (replaced) {
+          const kept = Object.fromEntries(
+            Object.entries(notes).filter(([name]) => name !== 'dropped' && RESERVED_NOTES.includes(name)),
+          )
+          renoted.add(image)
+          runs.set(image, { ...item, notes: { ...kept, ...given.get(image) } })
+          continue
+        }
         // A held item that a run dropped gets the notes of make.
         runs.set(image, { ...item, notes: wasDropped ? { ...notes, ...given.get(image) } : notes })
       }
-      const old = request.add ? itemsOf(props.output).filter((item) => !dropped.has(item.image)) : []
+      const old =
+        request.add ?
+          itemsOf(props.output)
+            .filter((item) => !dropped.has(item.image))
+            .map((item) => (renoted.has(item.image) ? (runs.get(item.image) as ImageItem) : item))
+        : []
       const kept = new Set(old.map((item) => item.image))
       const added = passed.filter((image) => !kept.has(image)).map((image) => runs.get(image) as ImageItem)
 
