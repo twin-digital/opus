@@ -1,4 +1,5 @@
 import type { ImageItem } from '@thrashplay/wishem-core'
+import type { TaskModel } from './model.js'
 import { png, type PngImage } from './png.js'
 import { codeMark } from './stored-wish.js'
 import { task, type TaskBytes, type TaskContext, type TaskFetch, type TaskOptions, type TaskSignal } from './task.js'
@@ -107,6 +108,10 @@ export interface StageContext<R extends object = ScriptRefs, Secrets extends str
   readonly bytes: TaskBytes
   readonly fetch: TaskFetch
   readonly secrets: Readonly<Record<Secrets, string>>
+  /**
+   * The model service of the host. Only a stage whose sidecar has `model: true` has it.
+   */
+  readonly model?: TaskModel
   readonly signal: TaskSignal
   progress(message: string): void
   ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
@@ -189,6 +194,7 @@ const contextOf = <R extends object, Secrets extends string>(
     bytes: context.bytes,
     fetch: context.fetch,
     secrets: context.secrets,
+    ...(context.model === undefined ? {} : { model: context.model }),
     signal: context.signal,
     progress: (message: string) => {
       context.progress(message)

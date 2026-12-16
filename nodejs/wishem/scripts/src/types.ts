@@ -227,6 +227,10 @@ export interface ScriptSidecar {
    */
   readonly secrets?: readonly string[]
   /**
+   * `true`: the script asks the model service of its host, and its task costs money. No value: it does not.
+   */
+  readonly model?: true
+  /**
    * No value: the component type is not a stage type.
    */
   readonly stage?: StageSidecar
@@ -278,6 +282,10 @@ export interface LoadedScript {
    * The names of the declared secrets, in the order of the sidecar. No value: none.
    */
   readonly secrets?: readonly string[]
+  /**
+   * The key `model` of the sidecar. No value: the script has no model service.
+   */
+  readonly model?: true
   /**
    * The key `stage` of the sidecar. No value: the script is not the script of a stage type.
    */

@@ -9,6 +9,7 @@ import {
   type SendPayload,
 } from '@thrashplay/wishem-scripts'
 import { frozenValues } from './event-values.js'
+import { needsPerson } from './needs-person.js'
 import type { ComponentEvent } from './events.js'
 import type { TaskEntry, TasksPart } from './part.js'
 
@@ -64,7 +65,7 @@ export const sendEvent = (
   if (!Object.hasOwn(script.handlers, name)) {
     throw refuse(`The script ${script.name} has no handler "${name}".`, ['payload', 'name'])
   }
-  if (!person && isTask(script.handlers[name]) && (script.secrets?.length ?? 0) > 0) {
+  if (!person && isTask(script.handlers[name]) && needsPerson(script)) {
     throw refuse(`The script ${script.name} uses a secret. Only an action of a person starts its task.`, [
       'payload',
       'component',

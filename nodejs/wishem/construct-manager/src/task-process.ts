@@ -3,9 +3,15 @@ import type { ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { secretValueProblem } from '@thrashplay/wishem-host-nodejs/secret-store'
-import { errorText, type TaskBytes } from '@thrashplay/wishem-scripts'
+import {
+  ModelCommandError,
+  errorText,
+  type ModelAnswer,
+  type ModelRequest,
+  type TaskBytes,
+} from '@thrashplay/wishem-scripts'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
-import { SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
+import { NO_MODEL_SERVICE, SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
 import type { TaskExecutor, TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { childEnded } from './child-ended.js'
 import { startReaper } from './reaper.js'
@@ -45,9 +51,19 @@ export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record
  */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
-  | { t: 'run'; task: number; request: TaskRequest; secrets: Readonly<Record<string, string>> }
+  | {
+      t: 'run'
+      task: number
+      request: TaskRequest
+      secrets: Readonly<Record<string, string>>
+      /**
+       * The mark of the criteria of the model host. No value: `none`.
+       */
+      criteriaMark?: string
+    }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
+  | { t: 'model-answer'; request: number; text?: string; tokens?: number; error?: string; kind?: 'command' }
 
 /**
  * The messages of the task process to the parent.
@@ -56,6 +72,7 @@ export type FromTaskProcess =
   | { t: 'progress'; task: number; message: string }
   | { t: 'bytes-put'; task: number; request: number; base64: string; mediaType: string }
   | { t: 'bytes-get'; task: number; request: number; hash: string }
+  | { t: 'model-ask'; task: number; request: number; model: string; system: string; text: string; images: string[] }
   | { t: 'done'; task: number; outcome: TaskOutcome }
 
 export interface TaskProcessOptions {
@@ -106,6 +123,18 @@ export interface TaskProcessOptions {
    * the option `partial` has at least 12 000.
    */
   stopMs?: number
+  /**
+   * The model service of the tasks. Default: none, so an ask of a task fails with `This host has no model service.`
+   */
+  model?: TaskModelHost
+}
+
+/**
+ * The model service that the parent gives to the tasks: the model host of the workbench process.
+ */
+export interface TaskModelHost {
+  readonly criteriaMark: string
+  ask(request: ModelRequest, signal?: AbortSignal): Promise<ModelAnswer>
 }
 
 /**
@@ -131,6 +160,7 @@ export interface TaskProcess {
 }
 
 interface OpenTask {
+  signal: AbortSignal
   resolve: (outcome: TaskOutcome) => void
   progress: (message: string) => void
   stopTimer: NodeJS.Timeout | undefined
@@ -328,6 +358,39 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
+  const answerModel = async (
+    target: ChildProcess,
+    open: OpenTask,
+    message: Record<string, unknown>,
+    request: number,
+  ): Promise<void> => {
+    try {
+      const { model, system, text, images } = message
+      if (
+        options.model === undefined ||
+        typeof model !== 'string' ||
+        typeof system !== 'string' ||
+        typeof text !== 'string' ||
+        !Array.isArray(images) ||
+        !images.every((image): image is string => typeof image === 'string')
+      ) {
+        throw new Error(options.model === undefined ? NO_MODEL_SERVICE : 'The ask message is not valid.')
+      }
+      const answer = await options.model.ask(
+        { model, system, text, images: images.map((image) => new Uint8Array(Buffer.from(image, 'base64'))) },
+        open.signal,
+      )
+      send(target, { t: 'model-answer', request, text: answer.text, tokens: answer.tokens })
+    } catch (error) {
+      send(target, {
+        t: 'model-answer',
+        request,
+        error: errorText(error),
+        ...(error instanceof ModelCommandError ? { kind: 'command' as const } : {}),
+      })
+    }
+  }
+
   const openTasksOf = (target: ChildProcess): OpenTask[] => [...tasks.values()].filter((open) => open.target === target)
 
   /**
@@ -357,6 +420,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           }
           break
         }
+        case 'model-ask':
+          if (typeof message.request === 'number') {
+            void answerModel(target, open, message, message.request)
+          }
+          break
         case 'bytes-put':
         case 'bytes-get':
           if (typeof message.request === 'number') {
@@ -525,7 +593,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
     const id = ++counter
     return new Promise<TaskOutcome>((resolve) => {
-      const open: OpenTask = { resolve, progress, stopTimer: undefined, target, partialStopping: false }
+      const open: OpenTask = { signal, resolve, progress, stopTimer: undefined, target, partialStopping: false }
       tasks.set(id, open)
       const wait = isPartial(request) ? Math.max(stopMs, PARTIAL_STOP_MS) : stopMs
       const stop = (): void => {
@@ -538,7 +606,13 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           kill(target)
         }, wait)
       }
-      send(target, { t: 'run', task: id, request, secrets })
+      send(target, {
+        t: 'run',
+        task: id,
+        request,
+        secrets,
+        ...(options.model === undefined ? {} : { criteriaMark: options.model.criteriaMark }),
+      })
       if (signal.aborted) {
         stop()
       } else {

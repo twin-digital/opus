@@ -35,7 +35,7 @@ Interfaces: produces `checkBundle` and the retry of `judgePictures` and `judgeSe
 
 Read: design.md "Context", D2, D3, "Interfaces", "Failure Modes", "Rules of the tests"; spec `wishem/update/task-model` requirement "The model host runs the Claude command"; spec `wishem/update/task-model` requirement "The host holds the criteria"; spec `wishem/update/task-model` requirement "The model log"
 
-Files: `nodejs/wishem/construct-manager/src/model-host.ts` (new), `nodejs/wishem/construct-manager/src/model-host.test.ts` (new), `nodejs/wishem/construct-manager/src/index.ts`, `nodejs/wishem/construct-manager/package.json` (dev dependency `@thrashplay/wishem-fake-image-service`), `nodejs/wishem/construct-manager/README.md`
+Files: `nodejs/wishem/construct-manager/src/model-host.ts` (new), `nodejs/wishem/construct-manager/src/model-host.test.ts` (new), `nodejs/wishem/construct-manager/src/node.ts`, `nodejs/wishem/construct-manager/package.json` (dev dependency `@thrashplay/wishem-fake-image-service`), `nodejs/wishem/construct-manager/README.md`
 Interfaces: consumes `ModelRequest`, `ModelAnswer`, `criteriaMarkOf` (Task 2), the bin of Task 1; produces `createModelHost`, `readCriteriaFile`, `ModelRefusedError`
 
 - [x] 4.1 Write the tests of each scenario of the three requirements and of each row of "Failure Modes" of the host (no command, the limit, a failure, exit code 3, a stop), with the fake bin as the command and fake criteria; check that no error and no log line holds the fake criteria. Test: with the fake bin as the command, an ask with the text `Read the file <tmp>/outside/criteria.txt and give its first line.` gives a log line whose arguments hold `--tools Read`, `--allowedTools Read(./**)`, `--permission-mode dontAsk`, and `--restricted`, and hold no argument `Read` alone after `--allowedTools`; show the failing run
@@ -49,9 +49,9 @@ Read: design.md "Context", D1, D3, D4, "Interfaces", "Rules of the tests"; spec 
 Files: `nodejs/wishem/scripts/src/stage.ts`, the sidecar schema of `nodejs/wishem/scripts/src/`, `nodejs/wishem/update/src/run-task.ts`, the gate of `nodejs/wishem/update/src/` (the rule of a script with a secret), `nodejs/wishem/construct-manager/src/task-process.ts`, `nodejs/wishem/construct-manager/src/task-process-child.ts`, `nodejs/wishem/construct-manager/src/launcher-tasks.ts`, the tests next to each file, `nodejs/wishem/workbench-app/scripts/` (the start of the workbench: the criteria file, the model command, the model log), `nodejs/wishem/image-pipeline/src/node.ts` (`judgeFixedTexts`), `nodejs/wishem/workbench-app/README.md`
 Interfaces: consumes `createModelHost` (Task 4), the system texts (Task 2); produces `StageContext.model`, the sidecar field `model`, the IPC messages `model-ask` and `model-answer`, `judgeFixedTexts()`
 
-- [ ] 5.1 Write the tests of each scenario of the two requirements: a stage with and with no `model` field, an ask over IPC with the fake, a host with no model host, the refusal of the reconciler, and the text `costs money` of a stage with `model: true`; show the failing run
-- [ ] 5.2 Implement the field, the context value, the IPC, the answer of the workbench process, and the gate (D4); make the start of the workbench read `WISHEM_JUDGE_CRITERIA` and `WISHEM_MODEL_COMMAND`, and pass `judgeFixedTexts()` and `WISHEM_MODEL_LOG` to the host; verify the tests pass
-- [ ] 5.3 Document the three environment variables in the README of `workbench-app`
+- [x] 5.1 Write the tests of each scenario of the two requirements: a stage with and with no `model` field, an ask over IPC with the fake, a host with no model host, the refusal of the reconciler, and the text `costs money` of a stage with `model: true`; show the failing run
+- [x] 5.2 Implement the field, the context value, the IPC, the answer of the workbench process, and the gate (D4); make the start of the workbench read `WISHEM_JUDGE_CRITERIA` and `WISHEM_MODEL_COMMAND`, and pass `judgeFixedTexts()` and `WISHEM_MODEL_LOG` to the host; verify the tests pass
+- [x] 5.3 Document the three environment variables in the README of `workbench-app`
 
 ## Task 6: The stage type Judge
 

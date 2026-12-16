@@ -85,6 +85,8 @@ The three system texts and `CRITERIA_MARKER` (`{{criteria}}`) are exports of `im
 
 A picture that is not a PNG file: `Judge` drops it with `The picture is not a PNG file.`; `Set judge` fails the run with `The picture <name> is not a PNG file.`
 
+A picture whose bundle the judge holds back has the score and `notes` `The notes were held back.` (`held` is true, and the bundle has no note of its own).
+
 Progress: `Sample <i> of <n>, picture <j> of <m>`.
 
 `Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model ask has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge asks, plus 5 leak asks = 15 asks x 120 s = 1800 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 asks of 30 s for each picture) about 30 pictures.
@@ -174,7 +176,7 @@ export const checkSystemText: (criteria: string) => string
 
 // image-pipeline: src/node.ts
 export const loadJudge: () => Promise<typeof import('../stages/judge-core.ts')>
-export const judgeFixedTexts: () => readonly string[] // the three texts in the marker form
+export const judgeFixedTexts: () => Promise<readonly string[]> // the three texts in the marker form, loaded like `loadChecks`
 export { CRITERIA_MARKER, judgeSystemText, setJudgeSystemText, checkSystemText } from '../stages/judge-core.ts'
 ```
 

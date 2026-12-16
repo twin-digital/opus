@@ -11,6 +11,7 @@ import {
   type TaskBytes,
   type TaskContext,
   type TaskFetch,
+  type TaskModel,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
 import { createEachImage, type ImageCache, type ImageCounts } from './each-image.js'
@@ -54,6 +55,11 @@ export interface TaskServices {
   signal: TaskSignal
   progress: (message: string) => void
   /**
+   * The model service of the host. Default: none, so an ask of a script with `model: true` fails with
+   * `NO_MODEL_SERVICE`.
+   */
+  model?: TaskModel
+  /**
    * The values of the declared secrets, by name. Default: none.
    */
   secrets?: Readonly<Record<string, string>>
@@ -67,6 +73,16 @@ export interface TaskServices {
  * The error text of a declared secret that the secret store does not hold.
  */
 export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
+
+/**
+ * The error text of an ask of a script with `model: true` when the host has no model service.
+ */
+export const NO_MODEL_SERVICE = 'This host has no model service.'
+
+const NO_MODEL: TaskModel = {
+  criteriaMark: 'none',
+  ask: () => Promise.reject(new Error(NO_MODEL_SERVICE)),
+}
 
 /**
  * The error text of a `fetch` of a context whose task ended.
@@ -300,6 +316,7 @@ export const runTask = async (
     bytes: services.bytes,
     eachImage,
     secrets: Object.freeze(secrets),
+    ...(script.model === true ? { model: services.model ?? NO_MODEL } : {}),
     fetch,
     signal: services.signal,
     progress: services.progress,

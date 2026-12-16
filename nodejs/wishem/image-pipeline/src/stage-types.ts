@@ -13,7 +13,7 @@ export interface StageType {
   readonly stage: StageSidecar
   readonly props: PropMap
   /**
-   * The script has one secret or more: the stage costs money.
+   * The script has one secret or more, or the sidecar has `model: true`: the stage costs money.
    */
   readonly cost: boolean
   /**
@@ -76,11 +76,21 @@ export const stageTypesOf = (
       if (sidecar === undefined || label === undefined) {
         return []
       }
-      const { componentType, stage, props, secrets } = sidecar
+      const { componentType, stage, props, secrets, model } = sidecar
       const code = codeHash(files, file.slice(0, -SIDECAR_SUFFIX.length))
       const offered = stage !== undefined
-      const cost = secrets !== undefined
+      const cost = secrets !== undefined || model === true
       return [
-        { componentType, label, builtIn, stage: stage ?? {}, props, cost, ...(cost && { secrets }), code, offered },
+        {
+          componentType,
+          label,
+          builtIn,
+          stage: stage ?? {},
+          props,
+          cost,
+          ...(secrets !== undefined && { secrets }),
+          code,
+          offered,
+        },
       ]
     })

@@ -1,3 +1,4 @@
+import type { TaskModel } from './model.js'
 import type {
   CustomEvent,
   LoadedScript,
@@ -158,6 +159,10 @@ export interface TaskContext<
    * The values of the secrets that the sidecar of the script declares, by name. A pure handler has no `secrets`.
    */
   readonly secrets: Readonly<Record<S, string>>
+  /**
+   * The model service of the host. Only a script whose sidecar has `model: true` has it.
+   */
+  readonly model?: TaskModel
   /**
    * Sends an HTTP request. A stop, the time limit, and a rewind abort it. Rejects after the task ends.
    */

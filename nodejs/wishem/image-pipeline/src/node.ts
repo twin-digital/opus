@@ -112,5 +112,22 @@ export const loadChecks = async (): Promise<Checks> => {
   return loaded.checks
 }
 
+/**
+ * The three fixed system texts of the judge in the marker form: the judge of a picture, the judge of a set, and the
+ * leak check. The model host puts the criteria in place of the marker of each one.
+ */
+export const judgeFixedTexts = async (): Promise<readonly string[]> => {
+  registerVersionHook()
+  const url = `${new URL('../stages/judge-core.ts', import.meta.url).href}?load=0`
+  const loaded = (await import(/* @vite-ignore */ url)) as {
+    CRITERIA_MARKER: string
+    judgeSystemText: (criteria: string) => string
+    setJudgeSystemText: (criteria: string) => string
+    checkSystemText: (criteria: string) => string
+  }
+  const { CRITERIA_MARKER: marker } = loaded
+  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker), loaded.checkSystemText(marker)]
+}
+
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'
 export type { ListedState, PipelineHistory, PipelineHistoryFile, PipelineHistoryOptions } from './history.js'

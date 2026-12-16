@@ -221,6 +221,24 @@ describe('stage', () => {
     })
   })
 
+  it('gives make the model of the task context, and no model with none', async () => {
+    const model = { criteriaMark: 'none', ask: () => Promise.resolve({ text: '', tokens: 0 }) }
+    let seen: StageContext | undefined
+    await start((_request, stageContext) => {
+      seen = stageContext
+      return { pictures: [] }
+    }, {})
+    expect(seen !== undefined && 'model' in seen).toBe(false)
+
+    const fake = fakeContext({}, sidecarOf({}))
+    const run = stage((_request, stageContext) => {
+      seen = stageContext
+      return { pictures: [] }
+    }).run as unknown as (props: Props, context: unknown) => Promise<unknown>
+    await run({}, { ...fake.context, model })
+    expect(seen?.model).toBe(model)
+  })
+
   it('gives make the context of a stage', async () => {
     let seen: StageContext | undefined
     const { context, progressed } = await start((_request, stageContext) => {

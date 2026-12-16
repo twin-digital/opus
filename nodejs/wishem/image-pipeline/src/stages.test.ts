@@ -191,6 +191,7 @@ describe('the loader and a reader of the stages folder', () => {
       'generate-price.ts',
       'generate-requests.ts',
       'image-checks.ts',
+      'judge-core.ts',
       'result-picture.ts',
     ])
   })

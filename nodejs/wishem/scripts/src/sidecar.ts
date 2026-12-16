@@ -84,11 +84,15 @@ export const parseScriptSidecar = (file: string, value: unknown): ScriptSidecar 
   if (problem !== undefined) {
     throw new ScriptError(problem)
   }
+  if (value.model !== undefined && typeof value.model !== 'boolean') {
+    throw new ScriptError(`${file}: the entry "model" is not true or false`)
+  }
   const stage = value.stage === undefined ? undefined : parseStage(file, value.stage, value.props)
   return {
     componentType: value.componentType,
     props: { ...value.props },
     ...(names.length === 0 ? {} : { secrets: names }),
+    ...(value.model === true ? { model: true as const } : {}),
     ...(stage === undefined ? {} : { stage }),
   }
 }

@@ -9,12 +9,14 @@ import {
   type PropValue,
   type TaskContext,
   type TaskFetch,
+  type TaskModel,
   type TaskResponse,
 } from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
 import { createImageCache, type ImageCache } from './each-image.js'
 import type { TaskEntry } from './part.js'
 import {
+  NO_MODEL_SERVICE,
   SECRET_MISSING,
   TASK_ENDED,
   runTask,
@@ -209,6 +211,45 @@ describe('runTask and the sidecar of the script', () => {
       props: ['image', 'prompt', 'target'],
       code: 'fnv1a64-0123456789abcdef',
     })
+  })
+})
+
+describe('runTask and the model service', () => {
+  const answer = { text: 'ok', tokens: 7 }
+  const modelOf = (ask: TaskModel['ask'] = () => Promise.resolve(answer)): TaskModel => ({ criteriaMark: 'abc', ask })
+  const seenModel = async (script: Partial<LoadedScript>, services: TaskServices) => {
+    let seen: TaskModel | undefined | 'none'
+    const handler = asTask((_props, context) => {
+      seen = 'model' in context ? context.model : 'none'
+      return Promise.resolve(undefined)
+    })
+    await runTask({ ...scriptOf(handler), ...script }, request, services)
+    return seen
+  }
+
+  it('gives a script with model true the model of the services', async () => {
+    const model = modelOf()
+    expect(await seenModel({ model: true }, { ...servicesOf(), model })).toBe(model)
+  })
+
+  it('gives a script with no model field no model, also with a model service', async () => {
+    expect(await seenModel({}, { ...servicesOf(), model: modelOf() })).toBe('none')
+  })
+
+  it('gives a script with model true and no model service a model that fails the ask', async () => {
+    let failure: unknown
+    let mark: string | undefined
+    const handler = asTask(async (_props, context) => {
+      mark = context.model?.criteriaMark
+      try {
+        await context.model?.ask({ model: 'm', system: 's', text: 't', images: [] })
+      } catch (error) {
+        failure = error
+      }
+    })
+    await runTask({ ...scriptOf(handler), model: true }, request, servicesOf())
+    expect(mark).toBe('none')
+    expect((failure as Error).message).toBe(NO_MODEL_SERVICE)
   })
 })
 

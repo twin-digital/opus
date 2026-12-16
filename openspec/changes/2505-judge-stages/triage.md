@@ -6,3 +6,6 @@ T3-M1 | M | a failed new sample drops its command problem text | deferred | foll
 T4-M1 | M | scrub removes only the exact criteria string from errors | deferred | follow-up, logged in the minor log
 T4-M2 | M | model log has a line only for criteria-refused | deferred | follow-up, logged in the minor log
 T4-M3 | M | tasks.md and D2 name index.ts, code uses node.ts | deferred | follow-up, logged in the minor log
+T5-I1 | I | stages.test.ts file list lacks judge-core.ts | fixed | one line added; the test passes (40 tests)
+T5-M1 | M | model service not stopped if startScriptHost throws | deferred | follow-up, logged in the minor log
+T5-M2 | M | agent sidecar schema and deriveStageType lack model key | deferred | follow-up, logged in the minor log
