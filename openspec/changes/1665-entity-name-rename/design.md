@@ -230,13 +230,14 @@ No breaking change. The gate runner checks the list against `check-change.mjs`.
 
 Task 4 adds the section "Give an entity a name" to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md` with steps 1, 2, 7, and 8. Task 6 adds steps 3 to 6. The automated tests are `command/src/cli.entity-name.guide.test.ts` (steps 1 and 2), `workbench-app/tests/structure.guide.spec.ts` (steps 3, 4, and 6), `workbench-app/src/components/ProductPanel.test.tsx` (step 5), and `agent/src/tools/query.test.ts` (step 8). The step for the owner is by hand. The results of steps 1 to 6 are the results after the change.
 
+<!-- prettier-ignore -->
 1. Copy the sample product and add two entities with one `Counter` component each (the command of the section "Make and change a component type", step 5, with `label==='Counter'` and `label==='count'` in place of `Player` and `x`, and the values 1 and 2). Start the workbench. Result: the entity list shows `Counter, Color`, `Counter`, and `Counter 2` (after the change).
 2. Stop the workbench. Result: `state.json` has no `Name` component. The older model loaded with no problem.
 3. Start the workbench again. Select `Counter`, press F2, type `Gold coin`, and press Enter. Result: the list shows `Gold coin`, and the other added entity now shows `Counter` (it is the first entity with no name and the text `Counter`). `state.json` holds a `Name` component with `Gold coin` in the entity. `definitions/` holds a type with the label `Name`.
 4. Double-click `Counter`, type `Silver coin`, and press Escape. Result: the list still shows `Counter`. `state.json` did not change.
 5. Select the entity of `Color` (`Counter, Color`). Add a `reference` field to a type, and open its select. Result: the options show `Counter, Color · <short ID>`, `Gold coin · <short ID>`, and `Counter · <short ID>`.
 6. Press F2 on `Gold coin`, clear the text, and press Enter. Result: the list shows `Counter, Name` for it (the `Name` component stays, with no value, and keeps its type label), and the other unnamed entity shows `Counter`.
-7. The agent tool `query` gives `name: "Bronze coin"` for an entity with the name `Bronze coin` (the test `agent/src/tools/query.test.ts`).
+8. The agent tool `query` gives `name: "Bronze coin"` for an entity with the name `Bronze coin` (the test `agent/src/tools/query.test.ts`).
 
 For the owner (no agent runs this step; it needs the real model): with the folders of step 3, wish `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`, and `query` gives `name: "Bronze coin"` for that entity.
 
