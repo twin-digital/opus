@@ -44,7 +44,7 @@ test.afterEach(async () => {
 })
 
 // goto 4, 2 saves of 5, rows 5, run 3, status 3, tabs 3 + 3, title 3 + 3, entity 3 + 3, count 3, beforeEach 11, afterEach 11: 72 seconds.
-test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a correct file clears the panel', async ({
+test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a correct file and Run clear the panel', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -83,16 +83,18 @@ test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a corr
     await entity.click({ timeout: WAIT.timeout })
     await expect(entity).toHaveAttribute('aria-current', 'true')
 
-    // Step 3: a correct file clears the panel, with no reload.
+    // Step 3: a correct file removes the row of the file, with no reload; Run removes the row of the run state.
     await page.evaluate(() => {
       ;(window as unknown as { MARK: string }).MARK = 'kept'
     })
     await writeOnce(COUNT_PATH, original)
-    await expect(panel(page).getByText('No problems.')).toBeVisible()
-    await expect(tab(page, 'Problems')).toContainText('0 errors')
+    await expect(rows(page)).toHaveCount(1, WAIT)
+    await expect(cells(rows(page).nth(0)).nth(2)).toHaveText('', WAIT)
     expect(await page.evaluate(() => (window as unknown as { MARK?: string }).MARK)).toBe('kept')
     await control('Run').click()
     await expect(status).toHaveText('Running', WAIT)
+    await expect(panel(page).getByText('No problems.')).toBeVisible(WAIT)
+    await expect(tab(page, 'Problems')).toContainText('0 errors')
     await expect.poll(() => countOf(stage), WAIT).toBeGreaterThanOrEqual(2)
     const seen = await countOf(stage)
     await expect.poll(() => countOf(stage), WAIT).toBeGreaterThan(seen)

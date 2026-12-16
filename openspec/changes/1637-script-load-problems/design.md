@@ -282,7 +282,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 1. The product does not run. Save a syntax error into `Count.ts`. Select `Problems`: a row `Error`, `Count.ts`, `Script Count · Counter`, and the tab shows `1 error`, before a click on Run.
 2. Press Run: the run tool shows `Failed` and the message. Select `Wishes`, then `Problems`: each tab works; the app bar and the product panel take a click.
-3. Save the correct `Count.ts`: in 5 s the panel shows `No problems.`, with no reload. Press Run: the count advances.
+3. Save the correct `Count.ts`: in 5 s the row of `Count.ts` leaves, with no reload, and the panel shows one row: the run state `Failed`, with no file (spec `run-problems`). Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances.
 4. The product runs. Save a syntax error into `Count.ts`: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded:`.
 5. No text of the panel holds the folder `.e2e-run-scripts` as an absolute path.
 
