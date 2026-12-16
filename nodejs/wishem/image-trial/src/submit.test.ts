@@ -659,7 +659,9 @@ describe('submit of a copy with a broken model file', () => {
     const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
     expect(saved.result).toBe('no-result')
     expect(
-      lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8')).map((line) => JSON.parse(line)),
+      lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8')).map(
+        (line) => JSON.parse(line) as unknown,
+      ),
     ).toEqual([expect.objectContaining({ n: 1, result: 'no-result', line: 'submit 1: no-result' })])
   })
 })
