@@ -135,7 +135,7 @@ export const addProps: (context: SaveCodeContext, args: AddPropsArgs) => Promise
 
 // src/tools/code-templates.ts (new)
 export const scriptTemplate: (name: string) => string
-export const viewTemplate: (label: string, props: readonly { name: string; label: string; type: FieldType }[]) => string
+export const viewTemplate: (label: string, name: string, props: readonly { name: string; label: string; type: FieldType }[]) => string
 export const addPropNames: (
   map: Readonly<Record<string, Id>>,
   fields: readonly FieldDefinition[],

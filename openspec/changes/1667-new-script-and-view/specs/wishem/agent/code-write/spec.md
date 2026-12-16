@@ -4,12 +4,12 @@
 
 ### Requirement: newCode writes a new script or view of a product type
 
-The tool server SHALL have `newCode({ kind, componentType, name })` for the product. It SHALL make the code of the template of `kind` and a sidecar with `componentType` and a prop map of each field of the type, run `checkCode` with that sidecar, and write the code file and the sidecar as one input `code/setFiles` of the source `code-editor`, also when the check finds problems. It SHALL give `{ status: "made", seq, path, problems, more }`.
+The tool server SHALL have `newCode({ kind, componentType, name })` for the product. It SHALL make the code of the template of `kind` and a sidecar with `componentType` and a prop map of each field of the type, run `checkCode` with that sidecar, and write the code file and the sidecar as one input `code/setFiles` of the source `code-new`, also when the check finds problems. It SHALL give `{ status: "made", seq, path, problems, more }`.
 
 #### Scenario: A script of Player
 
 - **WHEN** a client calls `newCode` with `kind: "script"`, the ID of `Player` (fields `x` and `score`), and the name `Player`
-- **THEN** the part `product-code` holds `scripts/Player.ts` and `scripts/Player.script.json`, the record holds one input of the source `code-editor`, and the result has `status: "made"`, `path: "scripts/Player.ts"`, and no problem
+- **THEN** the part `product-code` holds `scripts/Player.ts` and `scripts/Player.script.json`, the record holds one input of the source `code-new`, and the result has `status: "made"`, `path: "scripts/Player.ts"`, and no problem
 
 ### Requirement: newCode writes when the check cannot run
 
@@ -49,12 +49,12 @@ When the check cannot run for a reason other than the size or a close, `newCode`
 
 ### Requirement: addProps adds the props of fields to a sidecar
 
-The tool server SHALL have `addProps({ path, fields })` for the sidecar of a script or a view of the product. It SHALL add one prop for each field of `fields` that the type has and that the prop map does not name, keep each other entry of the sidecar and its order, and write the sidecar as one input `code/setFiles` of the source `code-editor`. It SHALL give `{ status: "added", seq, names }`, or `{ status: "unchanged" }` when no field needs a prop.
+The tool server SHALL have `addProps({ path, fields })` for the sidecar of a script or a view of the product. It SHALL add one prop for each field of `fields` that the type has and that the prop map does not name, keep each other entry of the sidecar and its order, and write the sidecar as one input `code/setFiles` of the source `code-new`. It SHALL give `{ status: "added", seq, names }`, or `{ status: "unchanged" }` when no field needs a prop.
 
 #### Scenario: Add lives
 
 - **WHEN** a client calls `addProps` for `views/Player.view.json` with the ID of the field `lives`
-- **THEN** the sidecar maps `lives` to the ID, keeps `kind`, `componentType`, `x`, and `score`, and the record holds one input of the source `code-editor`
+- **THEN** the sidecar maps `lives` to the ID, keeps `kind`, `componentType`, `x`, and `score`, and the record holds one input of the source `code-new`
 
 ### Requirement: addProps refuses a write that it cannot do
 
