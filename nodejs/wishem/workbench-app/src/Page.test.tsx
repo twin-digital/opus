@@ -18,6 +18,7 @@ import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sam
 import { act, use, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { START_VIEW, type ProblemScope, type ProblemView } from './components/problem-view.js'
 import { LAYOUT_KEY } from './layout-store.js'
 import { Page, type PageProps } from './Page.js'
 import { PagePartsContext } from './tools/page-parts.js'
@@ -1015,7 +1016,7 @@ describe('Page', () => {
         thing: { kind: 'entity' as const, entity: 'e_gone0000', label: 'Entity e_gone0000' },
       },
     }
-    const goHub = () => {
+    const goHub = (options: { second?: boolean; agent?: boolean } = {}) => {
       const hub = createHub({
         subsystems: [
           createStore({ model: { definitions: [definition], entities: state.entities } }),
@@ -1031,6 +1032,15 @@ describe('Page', () => {
                   enabled: true,
                   components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
                 },
+                ...(options.second ?
+                  [
+                    {
+                      id: 'e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d',
+                      enabled: true,
+                      components: [comp('e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d', COUNTER_TYPE, { [COUNT_FIELD]: 1 })],
+                    },
+                  ]
+                : []),
               ],
             },
           }),
@@ -1042,13 +1052,14 @@ describe('Page', () => {
             },
           }),
           createProblems(),
+          ...(options.agent ? [createWishList()] : []),
         ],
       })
       hub.start()
       return hub
     }
-    const setup = async () => {
-      const hub = goHub()
+    const setup = async (options: { second?: boolean; agent?: boolean } = {}) => {
+      const hub = goHub(options)
       const list = attachProblemList(hub)
       seen.panel.length = 0
       seen.product.length = 0
@@ -1089,6 +1100,72 @@ describe('Page', () => {
         (b) => b.textContent === 'Counter',
       )
     const back = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back'))
+
+    describe('the view of the panel', () => {
+      const lastProps = () => seen.panel.at(-1) as { view: ProblemView; scope: ProblemScope }
+      const dockTab = (name: string) =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]')).find(
+          (each) => each.textContent.startsWith(name),
+        )
+      const toggle = (name: string) =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Filters"] button')).find(
+          (each) => each.textContent.includes(name),
+        )
+      const other = {
+        severity: 'error' as const,
+        source: 'model' as const,
+        message: 'bad count of the other',
+        thing: {
+          kind: 'entity' as const,
+          entity: 'e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d',
+          label: 'Entity e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d',
+        },
+      }
+
+      it('gives the panel START_VIEW at the load', async () => {
+        await setup()
+        expect(lastProps().view).toEqual(START_VIEW)
+      })
+
+      it('keeps a change of the view after a change of the dock tab and after a new list', async () => {
+        const list = await setup({ agent: true })
+        press(dockTab('Problems'))
+        press(toggle('Errors'))
+        press(container.querySelector('th button:not([aria-pressed])') ?? undefined)
+        const changed = lastProps().view
+        expect(changed.severities.error).toBe(false)
+        expect(changed.sort.direction).toBe('descending')
+        press(dockTab('Wishes'))
+        press(dockTab('Problems'))
+        expect(lastProps().view).toEqual(changed)
+        expect(toggle('Errors')?.getAttribute('aria-pressed')).toBe('false')
+        await act(async () => {
+          await list.set('model', [rows.type, other])
+        })
+        expect(lastProps().view).toEqual(changed)
+        expect(toggle('Errors')?.getAttribute('aria-pressed')).toBe('false')
+      })
+
+      it('follows the selection with the scope', async () => {
+        await setup({ second: true })
+        expect(lastProps().scope).toBeUndefined()
+        press(container.querySelectorAll('nav li button')[0])
+        expect(lastProps().scope?.(rows.entity)).toBe(true)
+        expect(lastProps().scope?.(other)).toBe(false)
+        press(container.querySelectorAll('nav li button')[1])
+        expect(lastProps().scope?.(rows.entity)).toBe(false)
+        expect(lastProps().scope?.(other)).toBe(true)
+      })
+
+      it('does not change the counts of the tab with a filter', async () => {
+        await setup()
+        const before = dockTab('Problems')?.textContent
+        expect(before).toBe('Problems3 errors1 warning')
+        press(toggle('Errors'))
+        expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
+        expect(dockTab('Problems')?.textContent).toBe(before)
+      })
+    })
 
     it('gives the dock, ProductTool, and ComponentTypeTool the same list object', async () => {
       await setup()

@@ -898,7 +898,7 @@ Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4
 
 8. Press `Back to the product panel`. Remove the entity `e_1a2b3c4d` through the link of the server (the line `wishem: link at ws://…/link` of the terminal): send the input `product/remove-entity` with the payload `{ "entity": "e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" }`. Result: the item `Color` leaves the entity list. Click the row `The removed entity has a fault.` Result: the line below the table says `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
 
-9. Use the keyboard only. Press Tab until a row has the focus. Result: the row that you clicked last (`The removed entity has a fault.`) has the focus and is selected. Press Home, then press Down until the row `The field Count is odd.` has the focus, and press Enter. Result: the same result as step 3 for the field `count`, the row stays selected, and the focus stays on the row. Press Tab. Result: the focus is on `Copy location`. Press Tab again. Result: the focus leaves the panel.
+9. Use the keyboard only. Press Tab until a row has the focus. The Tab passes the filter bar and the 5 sort buttons of the header first. Result: the row that you clicked last (`The removed entity has a fault.`) has the focus and is selected. Press Home, then press Down until the row `The field Count is odd.` has the focus, and press Enter. Result: the same result as step 3 for the field `count`, the row stays selected, and the focus stays on the row. Press Tab. Result: the focus is on `Copy location`. Press Tab again. Result: the focus leaves the panel.
 
 10. Set the rows to none. The path `/__problem-selection-clear` of the server does it:
 
@@ -919,6 +919,50 @@ Stop the server with Ctrl+C.
     ```
 
     Result: `1 passed`. The test does steps 1 to 10, with the keys of step 9 and a read of the clipboard in step 7.
+
+## Filters and sort of the problems panel
+
+The tab `Problems` has a filter bar above the table: the buttons `Errors`, `Warnings`, and `Messages` (each shows the number of its problems), the box `Filter problems`, and the button `Selected entity only`. A click on a column header sorts the table. The counts of the tab and of the buttons count each problem, also while a filter hides rows.
+
+Start the e2e server on a free port. The server mounts a copy of the sample product, adds the entity `e_5f0c2b9a` with no component, and sets six rows of problems (`tests/fixtures/problem-filters/problems.json`). It removes its folders when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --problem-filters --port 4799
+```
+
+Result: the terminal shows `wishem: product: 4 component types, 2 entities` and `wishem: workbench at http://127.0.0.1:4799/`.
+
+Open `http://127.0.0.1:4799/`, and select the tab `Problems` of the dock. Port 4799 is an example. Use a free port. The six rows, in the order of the load, are: the errors `Count failed in tick: no coin left` (`Count.ts`, line 3) and `the text is not valid JSON` (`state.json`, 3:12), the warnings `the value is not used` (`CoinDrop.ts`), `Two component types have the label Color` (`definitions/coin.json`, 2:5), and `The entity has no component.` (`state.json`, line 9), and the message `The last correct model stays.`
+
+1. Read the bar and the tab. Result: the buttons are `Errors 2`, `Warnings 3`, and `Messages 1`, each pressed. The table has 6 rows and no line `shown`. The tab shows `2 errors` and `3 warnings`.
+
+2. Press `Warnings` and `Messages`. Result: the table has the two errors only, and the line `2 of 6 shown.` shows above it. The tab still shows `2 errors` and `3 warnings`.
+
+3. Click the header `File`, type `coin` in `Filter problems`, select the entity `e_5f0c2b9a`, and press `Selected entity only`. Result: the sort of `File` is `ascending`, and the panel shows `No problem matches the filters.` Press `Clear filters`. Result: the table has 6 rows, each severity button is pressed, the box is empty, `Selected entity only` is not pressed, the header `File` still has the sort `ascending`, the line `shown` leaves, and the focus is in the box `Filter problems`. Click the header `Severity`. Result: its sort is `ascending`.
+
+4. Type `COIN` in `Filter problems`. Result: the table has three rows: `Count failed in tick: no coin left` (the message), `Two component types have the label Color` (the file `definitions/coin.json`), and `the value is not used` (the label of the thing, `Script CoinDrop · Counter`).
+
+5. Clear the box. Select the entity `Counter, Color` in the entity list, and press `Selected entity only`. Result: the table has the three rows of step 4. Select the entity `e_5f0c2b9a`. Result: the table has the one row `The entity has no component.`
+
+6. Type `zzz`. Result: the panel shows `No problem matches the filters.` and the button `Clear filters`. It shows no text `No problems.` and no table. Press `Clear filters`. Result: the table has 6 rows, and `Selected entity only` is not pressed.
+
+7. Click the header `File`. Result: the header has the sort `ascending`, and the first file is `CoinDrop.ts`. Click the header again. Result: the sort is `descending`, the first file is `state.json`, and the last row is `The last correct model stays.` (a row with no file is last in both orders).
+
+8. Use the keyboard only. Press Tab until `Errors` has the focus, and press Space. Result: `Errors` is not pressed, and the errors leave the table. Press Tab until the box has the focus, and type `json`. Result: the table has the rows `Two component types have the label Color` and `The entity has no component.` Press Tab until the header button `Message` has the focus, and press Enter. Result: the header `Message` has the sort `ascending`, and the first message is `The entity has no component.`
+
+9. Press `Messages`, and press `Selected entity only` with the entity `e_5f0c2b9a` selected. Result: the table has the one row `The entity has no component.` Select the tab `Wishes`, then the tab `Problems`. Result: the buttons `Errors` and `Messages` are not pressed, `Selected entity only` is pressed, the box holds `json`, the sort is by `Message`, and the one row stays. Reload the page and select the tab `Problems`. Result: each button is pressed, `Selected entity only` is not pressed, the box is empty, the header `Severity` has the sort `ascending`, and the table has 6 rows.
+
+Stop the server with Ctrl+C.
+
+### The filters as a program
+
+10. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
+    ```
+
+    Result: `1 passed`. The test does steps 1 to 9.
 
 ## Duplicate an entity, the menu, and the keys
 
