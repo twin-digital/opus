@@ -1,4 +1,6 @@
 import { parseArgs } from 'node:util'
+import { calibrate, formatCalibration } from './calibrate.js'
+import { compareRuns } from './compare.js'
 import { RunError } from './config.js'
 import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
@@ -19,6 +21,8 @@ export const USAGE = `usage:
   wishem-image-trial status <run>
   wishem-image-trial measures <run>
   wishem-image-trial evaluate <run>
+  wishem-image-trial compare <run> <run> [<run> ...]
+  wishem-image-trial calibrate <run> --pictures <folder>
 `
 
 const processIo: CliIo = {
@@ -63,6 +67,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         criteria: { type: 'string' },
         port: { type: 'string' },
         'image-service': { type: 'string' },
+        pictures: { type: 'string' },
       },
     })
   } catch {
@@ -124,6 +129,14 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
     }
     if (command === 'evaluate' && count === 2) {
       io.out(`${(await evaluateRun(run, options.submit)).summary}\n`)
+      return 0
+    }
+    if (command === 'compare' && count >= 3) {
+      io.out(await compareRuns(parsed.positionals.slice(1)))
+      return 0
+    }
+    if (command === 'calibrate' && count === 2 && parsed.values.pictures !== undefined) {
+      io.out(`${formatCalibration(await calibrate(run, parsed.values.pictures)).join('\n')}\n`)
       return 0
     }
     if (command === 'status' && count === 2) {

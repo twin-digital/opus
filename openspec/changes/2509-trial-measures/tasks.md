@@ -40,5 +40,5 @@ Read: design.md D4, D5, "Interfaces", "Examples", "Rules of the tests"; spec `wi
 Files: `nodejs/wishem/image-trial/src/compare.ts` (new), `nodejs/wishem/image-trial/src/compare.test.ts` (new), `nodejs/wishem/image-trial/src/calibrate.ts` (new), `nodejs/wishem/image-trial/src/calibrate.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `readRun`, `measureRun`, `loadJudge`; produces `compareRuns`, `calibrate`
 
-- [ ] 4.1 Write the tests of each scenario of the two requirements; show the failing run
-- [ ] 4.2 Implement `compareRuns` and `calibrate` and their commands; verify the tests pass; write the README sections "compare" and "calibrate"
+- [x] 4.1 Write the tests of each scenario of the two requirements; show the failing run
+- [x] 4.2 Implement `compareRuns` and `calibrate` and their commands; verify the tests pass; write the README sections "compare" and "calibrate"

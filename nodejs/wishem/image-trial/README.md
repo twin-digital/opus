@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, and `evaluate`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, and `evaluateRun` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, and `calibrate`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, and `calibrate` do the
 same work for code.
 
 ## The run folder
@@ -295,3 +295,42 @@ The outcome is one of these:
 The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
 
 When a judge call is refused or gives no result, `evaluate` ends with exit code 1 and writes no file. A second `evaluate` moves the earlier `evaluation.json` and `report.md` to `evaluation-<n>.json` and `report-<n>.md`.
+
+## compare
+
+```
+wishem-image-trial compare <run> <run> [<run> ...]
+```
+
+`compare` reads `run.json` and `private/measures.json` of each run. Run `measures` first. It prints a table with one column for each run and one row for each measure. Then it prints `differs:` and the parts of `run.json` that differ: the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, and the agent model. The line is `differs: none` when no part differs.
+
+Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge versions of their submits are equal. When the judge or the criteria differ, the table has no row `picture scores` and no row `set scores`. The last line is then `scores are not compared: the judge version or the criteria differ`.
+
+A run with no `measures.json` gives `compare: <run> has no measures; run measures first` and exit code 1.
+
+## calibrate
+
+```
+wishem-image-trial calibrate <run> --pictures <folder>
+```
+
+`calibrate` scores a folder of pictures to propose the thresholds. Use a run folder of its own, made by `init` with the
+criteria of the trial. Its gateway, its model command, and its tokens are apart from each trial run.
+
+The folder has the subfolders `good`, `middle`, and `bad`. Each one has PNG files named `<slot>.png`. `calibrate` scores
+each picture with the picture judge. It scores each subfolder that has all slots of the run with the set judge. The calls
+use the model command of the run with the operator token.
+
+It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
+picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
+picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
+`middle` set scores. Both have one decimal. The last line ends with `the owner approves the thresholds`.
+
+```
+good    mean 85.1  low 80.0  high 90.3  set 85.0
+middle  mean 62.4  low 55.0  high 70.0  set 60.0
+bad     mean 21.7  low 10.2  high 35.5
+picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
+```
+
+`calibrate` writes no threshold into a configuration. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.
