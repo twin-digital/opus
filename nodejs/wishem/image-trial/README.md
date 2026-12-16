@@ -243,7 +243,7 @@ of numbers (printed as `key value, key value`).
 
 | Measure                                                                                   | Source                                                                            |
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `.wishem/wish-times/*.json` (of `workbench/model/` or of the copy)                |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
 | `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
 | `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
 | `judge runs of a slot`, `set judge runs`, `judge runs`, `check runs`                      | the field `run` of the stages of the pipelines                                    |

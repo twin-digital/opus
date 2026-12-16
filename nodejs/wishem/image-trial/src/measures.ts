@@ -30,9 +30,8 @@ const EVALUATION = `${PRIVATE}/evaluation.json`
 const SESSIONS = '.wishem/sessions'
 const COMMANDS = '.wishem/driver/commands.jsonl'
 const WISHES = '.wishem/driver/wishes.jsonl'
-const WISH_TIMES = '.wishem/wish-times'
+const WISH_TIMES = 'workbench/model/.wishem/wish-times'
 const PIPELINES = 'product/model, workbench/model'
-const WISH_TIME_FOLDERS = [join('workbench', 'model', WISH_TIMES), WISH_TIMES]
 const CHECK_END = ' check'
 const DECIMALS = 1_000_000
 
@@ -133,30 +132,27 @@ interface WishTime {
 
 const readWishTimes = async (copy: string): Promise<{ times: WishTime[]; skipped: number } | undefined> => {
   const found = new Map<string, WishTime>()
-  let seen = false
   let skipped = 0
-  for (const folder of WISH_TIME_FOLDERS) {
-    const names = await readdir(join(copy, folder)).catch(() => undefined)
-    if (names === undefined) {
+  const folder = join(copy, WISH_TIMES)
+  const names = await readdir(folder).catch(() => undefined)
+  if (names === undefined) {
+    return undefined
+  }
+  for (const name of names.filter((one) => one.endsWith('.json')).sort()) {
+    const record = await readJson(join(folder, name))
+    if (record === undefined) {
+      skipped += 1
       continue
     }
-    seen = true
-    for (const name of names.filter((one) => one.endsWith('.json')).sort()) {
-      const record = await readJson(join(copy, folder, name))
-      if (record === undefined) {
-        skipped += 1
-        continue
-      }
-      const totals = tableOf(record.totals)
-      const wish = name.slice(0, -'.json'.length)
-      found.set(wish, {
-        wish,
-        tokens: typeof totals.outputTokens === 'number' ? totals.outputTokens : undefined,
-        apiMs: typeof totals.apiMs === 'number' ? totals.apiMs : undefined,
-      })
-    }
+    const totals = tableOf(record.totals)
+    const wish = name.slice(0, -'.json'.length)
+    found.set(wish, {
+      wish,
+      tokens: typeof totals.outputTokens === 'number' ? totals.outputTokens : undefined,
+      apiMs: typeof totals.apiMs === 'number' ? totals.apiMs : undefined,
+    })
   }
-  return seen ? { times: [...found.values()], skipped } : undefined
+  return { times: [...found.values()], skipped }
 }
 
 const slotNames = async (facts: RunFacts): Promise<readonly string[]> =>

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { GENERATE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE, SIZE_CHECK_TYPE } from '@thrashplay/wishem-image-pipeline'
@@ -330,16 +330,124 @@ describe('measureRun', () => {
     expect(valueOf(measures, 'wishes')).toBe(3)
   })
 
-  it('skips a broken line and names the count in the source', async () => {
+  it('skips a broken line and names the count in the source of each file', async () => {
     const { run, copy } = await makeWorld()
+    const privateFolder = join(run, 'private')
+    for (const name of ['gateway.jsonl', 'model.jsonl', 'submits.jsonl']) {
+      await appendFile(join(privateFolder, name), 'broken\n')
+    }
+    await appendFile(join(copy, '.wishem', 'driver', 'wishes.jsonl'), 'broken\n')
+    await put(join(copy, 'workbench', 'model', '.wishem', 'wish-times', 'w4.json'), 'not json')
 
     const measures = await measureRun(run)
 
     const source = (name: string) => measures.find((measure) => measure.name === name)?.source
-    expect(source('clicks')).toBe('.wishem/driver/commands.jsonl (1 line skipped)')
-    expect(source('wishes')).toBe('.wishem/sessions (1 line skipped)')
+    const skipped = (path: string) => `${path} (1 line skipped)`
+    expect(source('image cost of the run')).toBe(skipped('private/gateway.jsonl'))
+    expect(source('judge tokens')).toBe(skipped('private/model.jsonl'))
+    expect(source('criteria refusals')).toBe(skipped('private/model.jsonl'))
+    expect(source('gate passes')).toBe(skipped('private/submits.jsonl, private/submits/<n>/result.json'))
+    expect(source('clicks')).toBe(skipped('.wishem/driver/commands.jsonl'))
+    expect(source('words of the wishes')).toBe(skipped('.wishem/driver/wishes.jsonl'))
+    expect(source('wishes')).toBe(skipped('.wishem/sessions'))
+    expect(source('wish output tokens')).toBe(skipped('workbench/model/.wishem/wish-times'))
+  })
+
+  it('names no skipped line for a source with no broken line', async () => {
+    const { run } = await makeWorld()
+
+    const measures = await measureRun(run)
+
+    const source = (name: string) => measures.find((measure) => measure.name === name)?.source
     expect(source('image cost of the run')).toBe('private/gateway.jsonl')
-    expect(copy).not.toBe('')
+    expect(source('judge tokens')).toBe('private/model.jsonl')
+    expect(source('words of the wishes')).toBe('.wishem/driver/wishes.jsonl')
+    expect(source('wish output tokens')).toBe('workbench/model/.wishem/wish-times')
+  })
+
+  it('gives no slot passes when no slot of the evaluation passes', async () => {
+    const { run } = await makeWorld()
+    await writeFile(
+      join(run, 'private', 'evaluation.json'),
+      JSON.stringify({ slots: [{ slot: 'enemy-a', pass: false }], criteriaReachable: [] }),
+    )
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, 'designer actions per passing slot')).toBe('no slot passes')
+  })
+
+  it('names the evaluation file when it is missing and the other sources exist', async () => {
+    const { run } = await makeWorld()
+    await rm(join(run, 'private', 'evaluation.json'))
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, 'designer actions per passing slot')).toBe('not recorded (private/evaluation.json)')
+    expect(valueOf(measures, 'wishes')).toBe(3)
+    expect(valueOf(measures, 'clicks')).toBe(3)
+  })
+
+  it('counts the refused bundles of a Set judge of a submit', async () => {
+    const { run } = await makeWorld()
+    for (const n of [1, 2]) {
+      await writeFile(
+        join(run, 'private', 'submits', String(n), 'result.json'),
+        JSON.stringify({ n, slots: [slotResult('enemy-a', 50, 0, true)], set: { score: 50, refused: 7 } }),
+      )
+    }
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, 'refused bundles')).toEqual({ 'judged pictures': 3, submits: 14 })
+  })
+
+  it('reads the slots of the project for a run with all slots', async () => {
+    const { run, copy } = await makeWorld()
+    await writeFile(join(run, 'private', 'run.json'), JSON.stringify({ ...FACTS, slots: 'all', project: copy }))
+    await writeFile(
+      join(run, 'private', 'gateway.jsonl'),
+      lines([{ at: 'a', method: 'POST', path: '/v2/x', status: 200, slot: 'enemy-a', price: 0.08, cost: 0.08 }]),
+    )
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, 'image cost of a slot')).toEqual({ 'enemy-a': 0.08, 'enemy-b': 0 })
+    expect(valueOf(measures, 'image requests of a slot')).toEqual({ 'enemy-a': 1, 'enemy-b': 0 })
+    expect(valueOf(measures, 'judge runs of a slot')).toEqual({ 'enemy-a': 2, 'enemy-b': 1 })
+  })
+
+  it('counts the words of a wish one time and counts a line with no wishAt by itself', async () => {
+    const { run, copy } = await makeWorld()
+    await writeFile(
+      join(copy, '.wishem', 'driver', 'wishes.jsonl'),
+      lines([
+        { at: 'a', text: 'one two three', wishAt: 'w1' },
+        { at: 'b', text: 'one two three', wishAt: 'w1' },
+        { at: 'c', text: 'four five' },
+        { at: 'd', text: 'six seven' },
+      ]),
+    )
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, 'words of the wishes')).toBe(7)
+  })
+
+  it('reads the wish times only from the model folder of the workbench of the copy', async () => {
+    const { run, copy } = await makeWorld()
+    await rm(join(copy, 'workbench', 'model', '.wishem'), { recursive: true })
+    await put(
+      join(copy, '.wishem', 'wish-times', 'w1.json'),
+      JSON.stringify({ wish: 'w1', totals: { outputTokens: 100, apiMs: 2000 } }),
+    )
+
+    const measures = await measureRun(run)
+
+    const missing = 'not recorded (workbench/model/.wishem/wish-times)'
+    expect(valueOf(measures, 'wish output tokens')).toBe(missing)
+    expect(valueOf(measures, 'wish api time ms')).toBe(missing)
+    expect(valueOf(measures, 'in-app agent tokens')).toBe(missing)
   })
 
   it('holds no criteria and no text of a wish', async () => {
@@ -353,6 +461,25 @@ describe('measureRun', () => {
     expect(text).not.toContain(SECRET_CRITERIA)
     expect(text).not.toContain('glow')
     expect(text).not.toContain('two words')
+  })
+})
+
+describe('formatMeasures', () => {
+  it('prints no source column and no trailing space for a value that is not recorded', () => {
+    const measures: Measure[] = [
+      {
+        name: 'clicks',
+        value: 'not recorded (.wishem/driver/commands.jsonl)',
+        source: '.wishem/driver/commands.jsonl',
+      },
+      { name: 'keys', value: 12, source: 'a.jsonl' },
+      { name: 'wishes', value: { w1: 1 }, source: 'b' },
+    ]
+
+    const [missing, keys, wishes] = formatMeasures(measures)
+    expect(missing).toBe('clicks  not recorded (.wishem/driver/commands.jsonl)')
+    expect(keys).toMatch(/^keys {4}12 +a\.jsonl$/)
+    expect(wishes).toMatch(/^wishes {2}w1 1 +b$/)
   })
 })
 

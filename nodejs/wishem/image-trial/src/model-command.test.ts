@@ -500,6 +500,27 @@ describe('the operator token of the model command', () => {
     expect(await phases(world)).toEqual(['operator started', 'operator done'])
   })
 
+  it('passes the start check and records the phase operator', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({}, false)
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+
+    const result = await callOperator(world, OPERATOR)
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('the answer')
+    expect(await phases(world)).toEqual(['operator started', 'operator done'])
+  })
+
+  it('refuses a call of the run that has not started when it has no token', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({}, false)
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+
+    const result = await callOperator(world, undefined)
+
+    expect(result.code).toBe(3)
+    expect(result.stderr.trim()).toBe('The run has not started.')
+  })
+
   it('refuses a call of the run after the time when it has no token', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     await endTime(world)

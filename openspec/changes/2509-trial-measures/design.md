@@ -16,7 +16,7 @@ Non-goals: the list of the gaps of Wishem (the designer log and the reviewer giv
 
 | Measure                                     | Source                                                                                                    |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Wish tokens and API time                    | `.wishem/wish-times/*.json` of the copy                                                                   |
+| Wish tokens and API time                    | `workbench/model/.wishem/wish-times/*.json` of the copy (the model folder of the workbench)               |
 | Image cost of a result                      | the note `price` of each picture of each `Generate` stage (pipelines of the copy)                         |
 | Image cost of a slot and of the run         | `private/gateway.jsonl`, service `image`, `cost`                                                          |
 | Requests of the image service for each slot | `gateway.jsonl`, the lines that start a job                                                               |
