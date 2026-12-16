@@ -114,7 +114,7 @@ describe('freshCopy with an art folder', () => {
   const slotPath = (name: string) => join('product', 'model', 'assets', `${name}.png`)
 
   it('puts each PNG file of the folder over the art of its slot, and changes no other file', async () => {
-    const art = await artFolder({ 'enemy-a-2.png': picture(48, 48), 'shield-block-3.png': picture(16, 16) })
+    const art = await artFolder({ 'enemy-a-2.png': picture(64, 64), 'shield-block-3.png': picture(20, 20) })
     const target = join(await temporary(), 'run')
 
     await freshCopy(target, undefined, art)
@@ -123,12 +123,12 @@ describe('freshCopy with an art folder', () => {
     const original = await filesOf(projectFolder)
     const changed = Object.keys(copied).filter((file) => copied[file] !== original[file])
     expect(changed.sort()).toEqual([slotPath('enemy-a-2'), slotPath('shield-block-3')])
-    expect(await readFile(join(target, slotPath('enemy-a-2')))).toEqual(Buffer.from(picture(48, 48)))
-    expect(await readFile(join(target, slotPath('shield-block-3')))).toEqual(Buffer.from(picture(16, 16)))
+    expect(await readFile(join(target, slotPath('enemy-a-2')))).toEqual(Buffer.from(picture(64, 64)))
+    expect(await readFile(join(target, slotPath('shield-block-3')))).toEqual(Buffer.from(picture(20, 20)))
   })
 
   it('refuses a file that is not a slot, and makes no copy', async () => {
-    const art = await artFolder({ 'enemy-a-2.png': picture(48, 48), 'enemy-z.png': picture(48, 48) })
+    const art = await artFolder({ 'enemy-a-2.png': picture(64, 64), 'enemy-z.png': picture(64, 64) })
     const target = join(await temporary(), 'run')
 
     await expect(freshCopy(target, undefined, art)).rejects.toThrow('enemy-z.png is not an art slot')
@@ -136,7 +136,7 @@ describe('freshCopy with an art folder', () => {
   })
 
   it('refuses a file that has the name of a slot but not the extension .png', async () => {
-    const art = await artFolder({ 'enemy-a.jpg': picture(48, 48) })
+    const art = await artFolder({ 'enemy-a.jpg': picture(64, 64) })
 
     await expect(freshCopy(join(await temporary(), 'run'), undefined, art)).rejects.toThrow(
       'enemy-a.jpg is not an art slot',
@@ -144,11 +144,11 @@ describe('freshCopy with an art folder', () => {
   })
 
   it('refuses a file of the wrong size, and makes no copy', async () => {
-    const art = await artFolder({ 'shield-block-2.png': picture(16, 15) })
+    const art = await artFolder({ 'shield-block-2.png': picture(20, 19) })
     const target = join(await temporary(), 'run')
 
     await expect(freshCopy(target, undefined, art)).rejects.toThrow(
-      'shield-block-2.png is 16 x 15 pixels, and the slot shield-block-2 is 16 x 16 pixels',
+      'shield-block-2.png is 20 x 19 pixels, and the slot shield-block-2 is 20 x 20 pixels',
     )
     await expect(readdir(target)).rejects.toMatchObject({ code: 'ENOENT' })
   })
@@ -179,7 +179,7 @@ describe('freshCopy with an art folder', () => {
   it('keeps the files of the source for a target that is not empty', async () => {
     const target = await temporary()
     await writeFile(join(target, 'keep.txt'), 'keep')
-    const art = await artFolder({ 'enemy-a.png': picture(48, 48) })
+    const art = await artFolder({ 'enemy-a.png': picture(64, 64) })
 
     await expect(freshCopy(target, undefined, art)).rejects.toThrow(`${target} exists and is not empty`)
     expect(await readdir(target)).toEqual(['keep.txt'])
@@ -206,19 +206,19 @@ describe('The script fresh-copy', () => {
   })
 
   it('puts the art of the folder after --art over the art of the copy', async () => {
-    const art = await artFolder({ 'enemy-a-2.png': picture(48, 48) })
+    const art = await artFolder({ 'enemy-a-2.png': picture(64, 64) })
     const target = join(await temporary(), 'run-1')
 
     const { stdout } = await run(process.execPath, [SCRIPT, target, '--art', art])
 
     expect(stdout).toBe(`${target}\n`)
     expect(await readFile(join(target, 'product', 'model', 'assets', 'enemy-a-2.png'))).toEqual(
-      Buffer.from(picture(48, 48)),
+      Buffer.from(picture(64, 64)),
     )
   })
 
   it('takes --art before the folder of the copy', async () => {
-    const art = await artFolder({ 'enemy-a-2.png': picture(48, 48) })
+    const art = await artFolder({ 'enemy-a-2.png': picture(64, 64) })
     const target = join(await temporary(), 'run-1')
 
     const { stdout } = await run(process.execPath, [SCRIPT, '--art', art, target])
@@ -227,7 +227,7 @@ describe('The script fresh-copy', () => {
   })
 
   it('prints one line and ends with exit code 1 for a file that is not a slot', async () => {
-    const art = await artFolder({ 'enemy-z.png': picture(48, 48) })
+    const art = await artFolder({ 'enemy-z.png': picture(64, 64) })
     const target = join(await temporary(), 'run-1')
 
     const failed = await run(process.execPath, [SCRIPT, target, '--art', art]).catch((error: unknown) => error)

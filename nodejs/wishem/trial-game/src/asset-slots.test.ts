@@ -6,25 +6,30 @@ import { projectFolder, readAssetSlots, slotFile } from './index.js'
 import { IMAGE_BYTES_FIELD, IMAGE_TYPE, modelFolderOf, readProductModel, readSlotAssets } from './test-support.js'
 import type { SlotAsset } from './test-support.js'
 import type { Model } from '@thrashplay/wishem-core'
+import { BLOCK, ENEMY, FORMATION, PLAYER, STAGE } from '../project/product/scripts/rules.ts'
 
 /**
  * The slots of the issue, with the size of each one in pixels.
  */
 const SLOTS: Record<string, [number, number]> = {
-  'player-ship': [48, 48],
-  'enemy-a': [48, 48],
-  'enemy-a-2': [48, 48],
-  'enemy-b': [48, 48],
-  'enemy-c': [48, 48],
-  'player-shot': [4, 16],
-  'enemy-shot': [8, 16],
-  explosion: [48, 48],
-  'shield-block': [16, 16],
-  'shield-block-2': [16, 16],
-  'shield-block-3': [16, 16],
-  'lives-icon': [24, 24],
-  background: [448, 512],
+  'player-ship': [64, 64],
+  'enemy-a': [64, 64],
+  'enemy-a-2': [64, 64],
+  'enemy-b': [64, 64],
+  'enemy-c': [64, 64],
+  'player-shot': [6, 20],
+  'enemy-shot': [10, 20],
+  explosion: [64, 64],
+  'shield-block': [20, 20],
+  'shield-block-2': [20, 20],
+  'shield-block-3': [20, 20],
+  'lives-icon': [32, 32],
+  background: [608, 688],
 }
+
+const SHIELD_BLOCK_TYPE = 'ct_769bf195-d6f1-4b83-8a4a-572c095bf941'
+const BLOCK_X = 'fld_efbcfd81-bacf-4bcd-85ec-362c49926766'
+const BLOCK_Y = 'fld_e8698964-eda4-4f12-869b-a2d1e0579b45'
 
 /**
  * The slots that start as a copy of the art of another slot.
@@ -138,5 +143,46 @@ describe('The assets of the product model', () => {
     for (const slot of manifest.slots) {
       expect(used.has(slot.asset), slot.name).toBe(true)
     }
+  })
+})
+
+describe('The stage', () => {
+  it('is the size of the background slot', () => {
+    expect([STAGE.width, STAGE.height]).toEqual(SLOTS.background)
+  })
+
+  it('holds the 3 rows of 7 enemies, with a gap between enemies, at each edge of the formation', () => {
+    expect(ENEMY.spacing).toBeGreaterThan(ENEMY.width)
+    const width = 6 * ENEMY.spacing + ENEMY.width
+    // The formation turns when the next step passes the limit, so the last position that it reaches is inside it.
+    const lastRight =
+      FORMATION.startX +
+      width +
+      Math.floor((FORMATION.maxX - FORMATION.startX - width) / FORMATION.step) * FORMATION.step
+    const lastLeft =
+      FORMATION.startX - Math.floor((FORMATION.startX - FORMATION.minX) / FORMATION.step) * FORMATION.step
+    expect(FORMATION.minX).toBeGreaterThanOrEqual(0)
+    expect(FORMATION.maxX).toBeLessThanOrEqual(STAGE.width)
+    expect(lastLeft).toBeGreaterThanOrEqual(0)
+    expect(lastRight).toBeLessThanOrEqual(STAGE.width)
+    // A step to the right of the last position turns the formation, so it does not leave the stage.
+    expect(lastRight + FORMATION.step).toBeGreaterThan(FORMATION.maxX)
+  })
+
+  it('keeps the player and each shield block inside the stage', () => {
+    expect(PLAYER.minX).toBeGreaterThanOrEqual(0)
+    expect(PLAYER.maxX + PLAYER.width).toBeLessThanOrEqual(STAGE.width)
+    const blocks = model.entities.flatMap((entity) =>
+      entity.components.filter((component) => component.type === SHIELD_BLOCK_TYPE),
+    )
+    expect(blocks).toHaveLength(18)
+    for (const { fields } of blocks) {
+      const x = fields[BLOCK_X] as number
+      const y = fields[BLOCK_Y] as number
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x + BLOCK.width).toBeLessThanOrEqual(STAGE.width)
+      expect(y + BLOCK.height).toBeLessThanOrEqual(STAGE.height)
+    }
+    expect(BLOCK.width).toBe(SLOTS['shield-block']?.[0])
   })
 })
