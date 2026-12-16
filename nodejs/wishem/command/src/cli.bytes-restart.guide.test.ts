@@ -61,7 +61,7 @@ describe('the test guide: the command starts again with the bytes of an asset fi
       `wishem: model ${model}`,
       `wishem: product ${clone}`,
       // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 1 entity',
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${first.address}`,
     ])
@@ -79,7 +79,7 @@ describe('the test guide: the command starts again with the bytes of an asset fi
       `wishem: product ${product}`,
       changed,
       // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 1 entity',
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])

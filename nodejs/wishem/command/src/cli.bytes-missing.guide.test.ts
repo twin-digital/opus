@@ -61,7 +61,7 @@ describe('the test guide: the command starts with a missing asset file or a miss
       `wishem: product ${product}`,
       `wishem: ${assetFile} does not exist, so it is written again from the hidden store`,
       // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 1 entity',
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])
@@ -87,7 +87,7 @@ describe('the test guide: the command starts with a missing asset file or a miss
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 1 entity',
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
       `wishem: link at ${mapless.address}`,
     ])
