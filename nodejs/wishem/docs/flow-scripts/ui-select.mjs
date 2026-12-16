@@ -46,6 +46,9 @@ const importers = (root, dir, target) => {
   return files.filter((file) => SPEC.test(file) && reached.has(file) && file !== target)
 }
 
+/** Gives each spec file of the `tests/` folder of a package. */
+const allSpecs = (root, dir) => walk(join(root, dir), 'tests', []).filter((file) => SPEC.test(file))
+
 const ownerOf = (packages, file) => {
   let best
   for (const pkg of packages.values()) {
@@ -56,7 +59,8 @@ const ownerOf = (packages, file) => {
 
 /**
  * Selects the UI specs of a change for each package with `test:ui`: each added or changed spec file,
- * and each spec that imports a changed file of `tests/`. No other file selects a spec.
+ * each spec that imports a changed file of `tests/`, and each spec of a package for a changed file of its `src/`
+ * (a unit test file of `src/` excepted). No other file selects a spec.
  * `files` are the changed paths from the repository root.
  * @returns {Map<string, UiSelection>}
  */
@@ -68,6 +72,10 @@ export const selectUi = (packages, files, root) => {
     const specs = owner && chosen.get(owner.name)
     if (specs === undefined) continue
     const rel = file.slice(owner.dir.length + 1)
+    if (rel.startsWith('src/') && !/\.test\.[cm]?[jt]sx?$/.test(rel)) {
+      for (const spec of allSpecs(root, owner.dir)) specs.add(spec)
+      continue
+    }
     if (!rel.startsWith('tests/') || rel.includes('__screenshots__/') || rel.endsWith('.md')) continue
     if (!SPEC.test(rel)) for (const spec of importers(root, owner.dir, rel)) specs.add(spec)
     else if (existsSync(join(root, file))) specs.add(rel)

@@ -76,24 +76,37 @@ const select = (files) => {
   return selectUi(packages, files, root)
 }
 
+const ALL_APP = [
+  'tests/a.spec.ts',
+  'tests/b.spec.ts',
+  'tests/c.spec.ts',
+  'tests/d.guide.spec.ts',
+  'tests/style-guide.spec.ts',
+]
+const ALL_LEVEL = ['tests/local-registry.test.ts', 'tests/x.ui.test.ts', 'tests/y.guide.test.ts']
+
 const NONE = new Map([
   [APP, 'none'],
   [PIXI, 'none'],
   [LEVEL, 'none'],
 ])
 
-test('product source, config, text, screenshot, and unit test files select no spec', () => {
+test('config, text, screenshot, and unit test files select no spec', () => {
   const files = [
-    'pk/app/src/page.ts',
     'pk/app/playwright.config.ts',
     'pk/app/README.md',
     'pk/app/src/hot.test.ts',
     'pk/app/tests/__screenshots__/a.png',
-    'pk/level/src/index.ts',
     'pk/lib/src/lib.ts',
     'nodejs/wishem/sample-product/model/x.json',
   ]
   assert.deepEqual(select(files), NONE)
+})
+
+test('a changed file of src/ selects each spec of its package, also the style guide spec', () => {
+  assert.deepEqual(select(['pk/app/src/page.ts']), new Map([...NONE, [APP, ALL_APP]]))
+  assert.deepEqual(select(['pk/level/src/index.ts']).get(LEVEL), ALL_LEVEL)
+  assert.deepEqual(select(['pk/app/src/page.ts', 'pk/level/src/index.ts']).get(LEVEL), ALL_LEVEL)
 })
 
 test('a changed spec file selects itself and each other package has none', () => {

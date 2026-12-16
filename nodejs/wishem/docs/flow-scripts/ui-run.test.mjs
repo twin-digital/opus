@@ -37,11 +37,17 @@ const world = (files, { status = 0, mergeBase = 'm0' } = {}) => {
 
 const partsOf = (outputs) => JSON.parse(outputs.find((line) => line.startsWith('parts=')).slice('parts='.length))
 
-test('matrix gives no part for a change of product source', () => {
-  const made = world(['nodejs/wishem/workbench-app/src/main.tsx'])
+test('matrix gives no part for a change of a file outside src/ and tests/', () => {
+  const made = world(['nodejs/wishem/workbench-app/README.md'])
   assert.equal(main(['matrix', '--base', 'abc'], made.io), 0)
   assert.deepEqual(partsOf(made.outputs), [])
   assert.ok(made.calls.includes('git diff --name-only --no-renames m0 HEAD'))
+})
+
+test('matrix gives parts for a change of product source', () => {
+  const made = world(['nodejs/wishem/workbench-app/src/main.tsx'])
+  assert.equal(main(['matrix', '--base', 'abc'], made.io), 0)
+  assert.ok(partsOf(made.outputs).length > 0)
 })
 
 test('matrix gives the changed specs of each package, in parts of at most 7 files', () => {
