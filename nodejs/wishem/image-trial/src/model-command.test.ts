@@ -1,14 +1,14 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { freshCopy } from '@thrashplay/wishem-trial-game'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startGateway } from './gateway.js'
-import { readModelRecord, runModelCommand } from './model-command.js'
+import { ensureOperatorToken, readModelRecord, runModelCommand } from './model-command.js'
 import { startRun, type RunFacts } from './run.js'
 
 // A call of the bin takes about 1 s (two starts of Node.js); each wait has 5 times that or more.
@@ -456,6 +456,102 @@ describe('the records of the model calls', () => {
     const world = await makeWorld()
 
     expect(await readModelRecord(world.run)).toEqual([])
+  })
+})
+
+const OPERATOR = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+const NOT_CORRECT = 'The operator token is not correct.'
+
+/**
+ * Runs the bin with the operator variable.
+ */
+const callOperator = async (world: World, token: string | undefined, behavior: unknown = {}) => {
+  const child = spawnBin(
+    ['-p', 'x'],
+    {
+      WISHEM_IMAGE_TRIAL_RUN: world.run,
+      WISHEM_IMAGE_TRIAL_CLAUDE: world.fake,
+      WISHEM_IMAGE_TRIAL_OPERATOR: token,
+      FAKE_CLAUDE_BEHAVIOR: JSON.stringify(behavior),
+    },
+    world.work,
+  )
+  const code = await within(child.exit, EXIT_MS, 'the exit of the model command')
+  return { code, stdout: child.stdout(), stderr: child.stderr() }
+}
+
+// The run started in 2020: the time of the run has ended.
+const endTime = (world: World) =>
+  writeFile(join(world.privateFolder, 'state.json'), JSON.stringify({ startedAt: '2020-01-01T00:00:00.000Z' }))
+
+const phases = async (world: World) =>
+  (await readModelRecord(world.run)).map(({ phase, status }) => `${phase} ${status}`)
+
+describe('the operator token of the model command', () => {
+  it('passes the time limit and records the phase operator', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await endTime(world)
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+
+    const result = await callOperator(world, OPERATOR)
+
+    expect(result.code).toBe(0)
+    expect(result.stdout).toContain('the answer')
+    expect(await phases(world)).toEqual(['operator started', 'operator done'])
+  })
+
+  it('refuses a call of the run after the time when it has no token', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await endTime(world)
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+
+    const result = await callOperator(world, undefined)
+
+    expect(result.code).toBe(3)
+    expect(result.stderr.trim()).toBe('The time of the run ended.')
+  })
+
+  it('does not count against the safety stop', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ modelCalls: 3 })
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+    await writeModelRecord(world, [startedLine, startedLine, startedLine])
+
+    const result = await callOperator(world, OPERATOR)
+
+    expect(result.code).toBe(0)
+    const record = await readModelRecord(world.run)
+    expect(record.filter(({ phase, status }) => phase === 'run' && status === 'started')).toHaveLength(3)
+    expect(record.filter(({ phase }) => phase === 'operator')).toHaveLength(2)
+    expect((await callOnce(world, ['-p', 'x'])).code).toBe(3)
+  })
+
+  it('refuses a wrong token and a missing token file with 3', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const marker = join(world.base, 'ran.json')
+
+    const missing = await callOperator(world, OPERATOR, { record: marker })
+    await writeFile(join(world.privateFolder, 'operator-token'), OPERATOR)
+    const wrong = await callOperator(world, `${OPERATOR.slice(0, -1)}1`, { record: marker })
+
+    expect([missing.code, wrong.code]).toEqual([3, 3])
+    expect([missing.stderr.trim(), wrong.stderr.trim()]).toEqual([NOT_CORRECT, NOT_CORRECT])
+    await expect(readFile(marker, 'utf8')).rejects.toThrow()
+    expect(await phases(world)).toEqual(['operator refused', 'operator refused'])
+  })
+
+  it('writes a token of 32 hexadecimal characters once, with mode 0600', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const secrets = await readFile(join(world.privateFolder, 'secrets.json'), 'utf8')
+
+    const first = await ensureOperatorToken(world.run)
+    const second = await ensureOperatorToken(world.run)
+
+    expect(first).toMatch(/^[0-9a-f]{32}$/)
+    expect(second).toBe(first)
+    expect(await readFile(join(world.privateFolder, 'operator-token'), 'utf8')).toBe(first)
+    expect((await stat(join(world.privateFolder, 'operator-token'))).mode & 0o777).toBe(0o600)
+    expect(await readFile(join(world.privateFolder, 'secrets.json'), 'utf8')).toBe(secrets)
+    expect(secrets).not.toContain(first)
   })
 })
 

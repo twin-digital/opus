@@ -18,9 +18,9 @@ Read: design.md "Context", D1, D2, "Interfaces", "Examples", "Failure Modes", "R
 Files: `nodejs/wishem/image-trial/src/model-command.ts`, `nodejs/wishem/image-trial/src/model-command.test.ts`, `nodejs/wishem/image-trial/src/measures.ts` (new), `nodejs/wishem/image-trial/src/measures.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `readGatewayRecord`, `readModelRecord`, `runModelCommand`, `readRun` (#2506), the records of #2508, `commands.jsonl` (Task 1); produces `measureRun`, `Measure`, the operator token
 
-- [ ] 2.1 Write the tests of the operator token (each scenario, a kept token, a wrong token, no count against `modelCalls`); show the failing run; implement it; verify the tests pass
-- [ ] 2.2 Write the tests of each scenario of "The measures of a run" and of each source of D1 (also the count of `criteria-refused` lines), with a recorded run folder and copy; show the failing run
-- [ ] 2.3 Implement `measureRun` and the command `measures`; verify the tests pass; write the README section "measures"
+- [x] 2.1 Write the tests of the operator token (each scenario, a kept token, a wrong token, no count against `modelCalls`); show the failing run; implement it; verify the tests pass
+- [x] 2.2 Write the tests of each scenario of "The measures of a run" and of each source of D1 (also the count of `criteria-refused` lines), with a recorded run folder and copy; show the failing run
+- [x] 2.3 Implement `measureRun` and the command `measures`; verify the tests pass; write the README section "measures"
 
 ## Task 3: The evaluation and the report
 

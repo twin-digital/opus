@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { RunError } from './config.js'
 import { startGateway } from './gateway.js'
+import { formatMeasures, measureRun, writeMeasures } from './measures.js'
 import { initRun, startRun } from './run.js'
 import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
 
@@ -15,6 +16,7 @@ export const USAGE = `usage:
   wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
+  wishem-image-trial measures <run>
 `
 
 const processIo: CliIo = {
@@ -110,6 +112,12 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
     }
     if (command === 'submit' && count === 2) {
       io.out(`${formatResult(await submit(run, options.submit)).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'measures' && count === 2) {
+      const measures = await measureRun(run)
+      await writeMeasures(run, measures)
+      io.out(`${formatMeasures(measures).join('\n')}\n`)
       return 0
     }
     if (command === 'status' && count === 2) {

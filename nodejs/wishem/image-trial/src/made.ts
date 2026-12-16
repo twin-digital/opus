@@ -151,20 +151,18 @@ const readAssetFiles = async (folder: string): Promise<AssetFilesPart> => {
 const sha256Of = (bytes: Uint8Array): string => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
 
 /**
- * The made-in-Wishem outcome of each slot of a copy. The parts `product`, `workbench`, and `files` come from the model
- * folders and the scripts folder of the copy. The parts `tasks` and `update` are empty: the copy is quiet.
- * With `frozen`, the hash of a slot is the hash of its frozen bytes and the live slot file is not read.
+ * The pipelines of a copy: the state that `readPipelines` reads, the session lines, and the asset files of the product.
+ * Gives no value when a model folder of the copy is not correct. The parts `tasks` and `update` are empty: the copy is
+ * quiet.
  */
-export const madeInWishem = async (
+export const readCopy = async (
   copy: string,
-  slots: readonly string[],
-  frozen?: ReadonlyMap<string, Uint8Array>,
-): Promise<ReadonlyMap<string, Made>> => {
+): Promise<{ state: PipelineState; lines: readonly SessionLine[]; files: AssetFilesPart } | undefined> => {
   const productFolder = join(copy, 'product', 'model')
   const product = await readModel(productFolder)
   const workbench = product === undefined ? undefined : await readModel(join(copy, 'workbench', 'model'), [product])
   if (product === undefined || workbench === undefined) {
-    return new Map(slots.map((slot) => [slot, NOT_A_RESULT]))
+    return undefined
   }
   const [files, scripts, lines, builtIn] = await Promise.all([
     readAssetFiles(productFolder),
@@ -178,11 +176,34 @@ export const madeInWishem = async (
     ...builtInTypes,
     ...stageTypesOf(scripts, workbench.definitions, false).filter(({ componentType }) => !known.has(componentType)),
   ]
-  const state: PipelineState = { product, workbench, tasks: {}, digest: '', files, stageTypes }
+  return { state: { product, workbench, tasks: {}, digest: '', files, stageTypes }, lines, files }
+}
+
+/**
+ * The asset of a slot: the asset that holds the slot file.
+ */
+export const assetOfSlot = (files: AssetFilesPart, slot: string): Id | undefined => {
+  const assetPath = slotFile(slot).replace(/^product\/model\//, '')
+  return Object.entries(files).find(([, paths]) => paths.includes(assetPath))?.[0]
+}
+
+/**
+ * The made-in-Wishem outcome of each slot of a copy.
+ * With `frozen`, the hash of a slot is the hash of its frozen bytes and the live slot file is not read.
+ */
+export const madeInWishem = async (
+  copy: string,
+  slots: readonly string[],
+  frozen?: ReadonlyMap<string, Uint8Array>,
+): Promise<ReadonlyMap<string, Made>> => {
+  const read = await readCopy(copy)
+  if (read === undefined) {
+    return new Map(slots.map((slot) => [slot, NOT_A_RESULT]))
+  }
+  const { state, lines, files } = read
   const entries = await Promise.all(
     slots.map(async (slot) => {
-      const assetPath = slotFile(slot).replace(/^product\/model\//, '')
-      const asset = Object.entries(files).find(([, paths]) => paths.includes(assetPath))?.[0]
+      const asset = assetOfSlot(files, slot)
       const bytes =
         frozen === undefined ? await readFile(join(copy, slotFile(slot))).catch(() => undefined) : frozen.get(slot)
       const made =

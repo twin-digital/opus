@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, and `status`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, and `runStatus` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, and `measures`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, and `measureRun` do the
 same work for code.
 
 ## The run folder
@@ -204,6 +204,18 @@ same standard input, writes the output of `claude` unchanged, and ends with its 
 a call. `claude` is the program of `WISHEM_IMAGE_TRIAL_CLAUDE` (only for tests) or `claude` of the path. A missing program
 gives a line on stderr and exit code 1. The model command never repeats a call. No dollar limit applies to a model call.
 
+### The operator token
+
+`evaluate` and `calibrate` call the model command with the operator token. `ensureOperatorToken(run)` writes a new
+token of 32 hexadecimal characters to `private/operator-token` (mode 0600) when the file is missing, and keeps it when it
+exists. The caller sets `WISHEM_IMAGE_TRIAL_OPERATOR` to the token. The secret store of the run and the environment of the
+workbench of the run do not hold it.
+
+A call with the token passes the three refusals above (not started, time ended, safety stop). It has the phase `operator`
+in `model.jsonl`, so it does not count as a model call of the run. A call with a wrong token, or with no token file, ends
+with exit code 3 and `The operator token is not correct.`, and appends a line with the phase `operator` and the status
+`refused`. The number of an answer file is the count of the lines `started` of all phases, plus 1.
+
 ### The record
 
 `private/model.jsonl` has one line for each event: `at`, `phase`, `model` (the value of `--model`), `images` (the count of
@@ -218,3 +230,34 @@ it counts. The model host writes the lines of the phase `host` (for example `cri
 The answer is `private/model/<n>.json` with `model`, `images`, and `result` of the output of `claude`; `<n>` is the number
 of the call. The model command reads the arguments only to find `--model`. No line and no answer file holds an argument,
 a system text, the text of an ask, or the criteria.
+
+## measures
+
+```
+wishem-image-trial measures <run>
+```
+
+`measures` writes `private/measures.json` (a list of `name`, `value`, and `source`) and prints one line for each measure:
+the name, the value, and the source. It only reads the run folder and the copy. A value is a number, a text, or a table
+of numbers (printed as `key value, key value`).
+
+| Measure                                                                                   | Source                                                                            |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `.wishem/wish-times/*.json` (of `workbench/model/` or of the copy)                |
+| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
+| `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
+| `judge runs of a slot`, `set judge runs`, `judge runs`, `check runs`                      | the field `run` of the stages of the pipelines                                    |
+| `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
+| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
+| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |
+| `words of the wishes`                                                                     | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
+| `clicks`, `keys`                                                                          | `.wishem/driver/commands.jsonl`                                                   |
+| `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
+| `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
+| `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
+| `refused bundles`                                                                         | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
+
+A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
+count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
+`slots` with `slot` and `pass` for each slot.
