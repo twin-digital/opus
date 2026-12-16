@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
+import type { ModelAnswer, ModelRequest, PictureNotes } from '@thrashplay/wishem-scripts'
 import { registerVersionHook } from '@thrashplay/wishem-scripts/version-hook'
 import { readStageFrom, type BuiltInStage } from './built-in-stage.js'
 import { builtInDefinitions } from './definitions.js'
@@ -115,7 +116,54 @@ export const loadChecks = async (): Promise<Checks> => {
 /**
  * `judge-core` of the stages folder: the file that the stage scripts of the judge import.
  */
-export type Judge = typeof import('../stages/judge-core.ts')
+export interface Judge {
+  CRITERIA_MARKER: typeof CRITERIA_MARKER
+  judgeSystemText(criteria: string): string
+  setJudgeSystemText(criteria: string): string
+  checkSystemText(criteria: string): string
+  scaleUp(p: Rgba): Rgba
+  samplesOf(settings: JudgeSettings): number
+  judgeVersion(settings: JudgeSettings, criteriaMark: string): string
+  checkBundle(
+    notes: readonly string[],
+    limit: number,
+    o: { call: ModelCall; checkModel: string },
+  ): Promise<{ ok: boolean; reason: string; tokens: number }>
+  judgePictures(pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]>
+  judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
+  contactSheet(set: readonly NamedPicture[]): Rgba
+  notesOfResult(result: JudgeResult): PictureNotes
+}
+
+export type ModelCall = (request: ModelRequest) => Promise<ModelAnswer>
+
+export interface JudgeSettings {
+  samples?: number
+  model?: string
+  checkModel?: string
+}
+
+export interface Bundle {
+  score?: number
+  spread?: number
+  notes: readonly string[]
+  held: boolean
+  refused: number
+  tokens: number
+  judge: string
+  problem?: string
+}
+
+export interface JudgeResult extends Bundle {
+  rawRefused: readonly (readonly string[])[]
+}
+
+export interface JudgeOptions {
+  call: ModelCall
+  criteriaMark: string
+  settings: JudgeSettings
+  encode: (p: Rgba) => Uint8Array
+}
 
 const loadJudgeFile = async (): Promise<Judge> => {
   registerVersionHook()

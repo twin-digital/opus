@@ -15,6 +15,11 @@ import {
   type NamedPicture,
   type Rgba,
 } from '../stages/judge-core.js'
+import * as judgeCore from '../stages/judge-core.js'
+import type { Judge } from './node.js'
+
+// Compile-time check: the `Judge` type of `./node` describes the module.
+const _judgeShape: Judge = judgeCore
 
 const picture = (width: number, height: number, fill = 7): Rgba => ({
   width,
