@@ -349,6 +349,23 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     expect(await readFile(logFile, 'utf8').catch(() => '')).not.toContain(CRITERIA)
   })
 
+  it('replaces the criteria in the answer with [criteria]', async () => {
+    const criteria = 'fake "criteria" here'
+    const body = JSON.stringify(criteria).slice(1, -1)
+    const result = `{"notes":["${criteria}","${body}"]}`
+    const host = createModelHost({
+      command: [sayWrapper],
+      criteria,
+      fixedTexts: [FIXED],
+      env: { SAY_STDOUT: JSON.stringify({ result }) },
+    })
+    const answer = await host.ask(request({ system: FIXED }))
+    expect(answer.text.split('[criteria]')).toHaveLength(3)
+    expect(answer.text).not.toContain(criteria)
+    expect(answer.text).not.toContain(body)
+    expect(JSON.parse(answer.text)).toEqual({ notes: ['[criteria]', '[criteria]'] })
+  })
+
   it('fails at once when the command is not on the path', async () => {
     const host = createModelHost({ command: [join(root, 'missing-command')] })
     const failure = await host.ask(request()).catch((e: unknown) => e)
@@ -487,6 +504,15 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
       const file = join(root, 'criteria.txt')
       await writeFile(file, 'a red\nsquare\r\n\n  scores\t\thigh')
       expect(await readCriteriaFile(file)).toBe('a red square scores high')
+    })
+
+    it('gives the same text with and with no final line break', async () => {
+      const one = join(root, 'one.txt')
+      const two = join(root, 'two.txt')
+      await writeFile(one, 'a\nb')
+      await writeFile(two, '  a\n b\n')
+      expect(await readCriteriaFile(one)).toBe('a b')
+      expect(await readCriteriaFile(two)).toBe('a b')
     })
 
     it('rejects a file that does not exist', async () => {

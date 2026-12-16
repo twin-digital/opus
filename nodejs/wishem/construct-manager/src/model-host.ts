@@ -102,7 +102,7 @@ const promptOf = (text: string, count: number): string => {
  * Reads the file of the criteria and replaces each line break and each run of white space with one space.
  */
 export const readCriteriaFile = async (file: string): Promise<string> =>
-  (await readFile(file, 'utf8')).replace(/\s+/g, ' ')
+  (await readFile(file, 'utf8')).replace(/\s+/g, ' ').trim()
 
 /**
  * Makes the model host: it runs the Claude command for each ask, in a new temporary folder that holds the
@@ -125,7 +125,10 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
   }
 
   // Removes the criteria from a text that comes from the command.
-  const scrub = (text: string): string => (hasCriteria ? text.split(criteria).join('[criteria]') : text)
+  const scrub = (text: string): string =>
+    hasCriteria ?
+      [criteria, JSON.stringify(criteria).slice(1, -1)].reduce((out, form) => out.split(form).join('[criteria]'), text)
+    : text
 
   const writeLog = async (model: string, reason: string): Promise<void> => {
     if (log === undefined || log === '') {
@@ -238,7 +241,7 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
       count('cache_creation_input_tokens') +
       count('cache_read_input_tokens') +
       count('output_tokens')
-    return { text: result, tokens }
+    return { text: scrub(result), tokens }
   }
 
   const run = async (request: ModelRequest, signal: AbortSignal | undefined): Promise<ModelAnswer> => {
