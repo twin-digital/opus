@@ -82,6 +82,6 @@ Read: design.md D1, D3, D8, "Interfaces"; spec `wishem/image-pipeline/judge-stag
 Files: `nodejs/wishem/image-pipeline/src/node.ts`, `nodejs/wishem/image-pipeline/src/judge-core.test.ts`, `nodejs/wishem/image-pipeline/README.md`, `nodejs/wishem/agent/guide/image-pipeline.md`, the guide test of `nodejs/wishem/agent`, `nodejs/wishem/docs/architecture/render.mjs`, `nodejs/wishem/docs/architecture/README.md`, the SVG files of the container diagram
 Interfaces: produces `loadJudge()` and the exports of the marker and the three system texts for #2508 and #2509
 
-- [ ] 8.1 Write the test of "The same result" (with `createModelHost` and the fake) and a guide test that the topic names the two types and the field `model: true`; show the failing run
-- [ ] 8.2 Implement `loadJudge()` like `loadChecks()`, and export the three system texts and the marker; write the section of the judge in `image-pipeline.md` with no criteria; verify the tests pass
-- [ ] 8.3 Add the two relationships and the rows of the container diagram to `render.mjs` and the README; run `render.mjs`; look at the diagram in each theme (the `diagrams` skill); verify `render.mjs --check` passes
+- [x] 8.1 Write the test of "The same result" (with `createModelHost` and the fake) and a guide test that the topic names the two types and the field `model: true`; show the failing run
+- [x] 8.2 Implement `loadJudge()` like `loadChecks()`, and export the three system texts and the marker; write the section of the judge in `image-pipeline.md` with no criteria; verify the tests pass
+- [x] 8.3 Add the two relationships and the rows of the container diagram to `render.mjs` and the README; run `render.mjs`; look at the diagram in each theme (the `diagrams` skill); verify `render.mjs --check` passes

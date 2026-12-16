@@ -113,19 +113,54 @@ export const loadChecks = async (): Promise<Checks> => {
 }
 
 /**
+ * `judge-core` of the stages folder: the file that the stage scripts of the judge import.
+ */
+export type Judge = typeof import('../stages/judge-core.ts')
+
+const loadJudgeFile = async (): Promise<Judge> => {
+  registerVersionHook()
+  const url = `${new URL('../stages/judge-core.ts', import.meta.url).href}?load=0`
+  return (await import(/* @vite-ignore */ url)) as Judge
+}
+
+let judge: Promise<Judge> | undefined
+
+/**
+ * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, `checkBundle`, and
+ * `notesOfResult`. The caller gives a model call, the criteria mark, the settings, and a PNG encoder.
+ */
+export const loadJudge = (): Promise<Judge> => (judge ??= loadJudgeFile())
+
+/**
+ * The place of the criteria in a fixed text. The host puts the criteria in place of it.
+ */
+export const CRITERIA_MARKER = '{{criteria}}' as const
+
+/**
+ * The fixed system text of the judge of a picture.
+ */
+export const judgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).judgeSystemText(criteria)
+
+/**
+ * The fixed system text of the judge of a set.
+ */
+export const setJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).setJudgeSystemText(criteria)
+
+/**
+ * The fixed system text of the leak check.
+ */
+export const checkSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).checkSystemText(criteria)
+
+/**
  * The three fixed system texts of the judge in the marker form: the judge of a picture, the judge of a set, and the
  * leak check. The model host puts the criteria in place of the marker of each one.
  */
 export const judgeFixedTexts = async (): Promise<readonly string[]> => {
-  registerVersionHook()
-  const url = `${new URL('../stages/judge-core.ts', import.meta.url).href}?load=0`
-  const loaded = (await import(/* @vite-ignore */ url)) as {
-    CRITERIA_MARKER: string
-    judgeSystemText: (criteria: string) => string
-    setJudgeSystemText: (criteria: string) => string
-    checkSystemText: (criteria: string) => string
-  }
-  const { CRITERIA_MARKER: marker } = loaded
+  const loaded = await loadJudge()
+  const marker = loaded.CRITERIA_MARKER
   return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker), loaded.checkSystemText(marker)]
 }
 

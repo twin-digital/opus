@@ -28,7 +28,16 @@ import {
 } from '../stages/judge-core.js'
 import { builtInDefinitions } from './definitions.js'
 import { FILE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE } from './ids.js'
-import { judgeFixedTexts, readStageFiles, stagesFolder } from './node.js'
+import {
+  CRITERIA_MARKER as NODE_MARKER,
+  checkSystemText as nodeCheckText,
+  judgeFixedTexts,
+  judgeSystemText as nodeJudgeText,
+  loadJudge,
+  readStageFiles,
+  setJudgeSystemText as nodeSetText,
+  stagesFolder,
+} from './node.js'
 import { stageTypesOf } from './stage-types.js'
 import { createTestHub, pipelineComponent, shipIds, stageComponent, stageTypes, type Execute } from './test/hub.js'
 
@@ -301,6 +310,45 @@ describe('a judge calls the model service of the task', () => {
     const { run } = execute(store, undefined)
 
     await expect(run({ input: [item(store.png(solid(13)))] })).rejects.toThrow('The task has no model service.')
+  })
+})
+
+describe('loadJudge', () => {
+  it(
+    'gives the same notes and the same judge version as a Judge stage with the same answers',
+    async () => {
+      const { host } = await startHost()
+      const store = storage()
+      const picture = solid(31)
+      const image = store.png(picture)
+      const { run } = execute(store, host)
+      const staged = await within(run({ samples: 2, input: [item(image)] }))
+
+      const judging = await loadJudge()
+      const [result] = await within(
+        judging.judgePictures([picture], {
+          call: (request) => host.ask(request),
+          criteriaMark: host.criteriaMark,
+          settings: { samples: 2 },
+          encode: (p) => png.encode({ width: p.width, height: p.height, data: p.data }),
+        }),
+      )
+
+      // The stage adds the numbers of the run and of the picture.
+      const { run: _run, number: _number, ...stagedNotes } = notesOf(staged, image) ?? {}
+      expect(judging.notesOfResult(result)).toEqual(stagedNotes)
+      expect(result.judge).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`)
+      expect(result.rawRefused).toEqual([])
+      expect(await loadJudge()).toBe(judging)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it('exports the marker and the three system texts of the stage files', async () => {
+    expect(NODE_MARKER).toBe(CRITERIA_MARKER)
+    expect(await nodeJudgeText(CRITERIA)).toBe(judgeSystemText(CRITERIA))
+    expect(await nodeSetText(CRITERIA)).toBe(setJudgeSystemText(CRITERIA))
+    expect(await nodeCheckText(CRITERIA)).toBe(checkSystemText(CRITERIA))
   })
 })
 
