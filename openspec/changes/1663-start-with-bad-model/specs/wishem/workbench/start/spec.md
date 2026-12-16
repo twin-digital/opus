@@ -64,3 +64,8 @@ While the part `product-load` is `{ "loaded": false }`, a tool call of the agent
 
 - **WHEN** a person runs `call-tools.ts` with a product whose `state.json` is not valid JSON and a file with one call of `addEntity` with the target `product`
 - **THEN** the line of the result starts with `wishem: call 1 addEntity: error: The store refused the change.` and holds that text, and the bytes of each file of the product model folder are the same as before the start
+
+#### Scenario: A play test of a held product
+
+- **WHEN** the part `product-load` is `{ "loaded": false }` and the agent calls `playTest`, `keepPlayTest`, or `runPlayTests`
+- **THEN** the result is an error with the text `The model of the product on the disk is not correct. Repair the file, then press Run.`, no construct starts, and no file of the product model folder changes

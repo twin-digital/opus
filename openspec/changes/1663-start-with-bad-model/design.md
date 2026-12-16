@@ -12,13 +12,13 @@ The current state:
 - A rewind (`hub/rewind`) restores each part of the record, also the store and the byte index. The undo of a change (`agent/src/changes/attach.ts`) sends a rewind.
 - `createConstructList` (`construct-manager/src/construct-list.ts`) applies `constructs/start` with no condition. The construct manager starts `play` from the part `product`.
 - `wishem start --product` and `wishem build` (`command/src/cli.ts`) call `startConstruct` and `buildProduct` with no new option, so they keep their behavior.
-- The test fixture `workbench-app/tests/fixtures/problems/model` has two component types and two entities. Line 18 of its `state.json` is `    },` after the first entity.
+- The test fixture `workbench-app/tests/fixtures/problems/model` has two component types and two entities. Line 17 of its `state.json` is `    },` after the first entity. With its comma removed, the problem is at 18:5.
 
 ## Goals / Non-Goals
 
 Goals: acceptance criteria 1 to 8 of #1663.
 
-Non-goals: a model of the workbench that is not correct (it still stops the start); a product folder that does not exist (it still stops the start); a repair of a file by the workbench; a change of `wishem start` and `wishem build`; the refusal of the agent tool `playTest` while the product is held (reported as a finding, see "Risks / Trade-offs").
+Non-goals: a model of the workbench that is not correct (it still stops the start); a product folder that does not exist (it still stops the start); a repair of a file by the workbench; a change of `wishem start` and `wishem build`.
 
 ## Decisions
 
@@ -81,9 +81,11 @@ The rows are `modelProblemRows({ problems, data, stays: false })` and then one r
 
 `createConstructList({ load?: string })`. With `load`, `constructs/start` is refused while `isModelLoaded(context.read()[load])` is `false`. The construct list comes after `product-load` in the order of the hub, because the start script gives it in `subsystems`.
 
+The agent tools `playTest`, `keepPlayTest`, and `runPlayTests` start their own construct, so they read `product-load` too and give `RUN_HELD_MESSAGE` while it is `{ loaded: false }`.
+
 ### D10: The start script
 
-`startWorkbench` sets `holdProduct: true` when it has a product, and gives `createConstructList({ load: PRODUCT_LOAD_ID })`. When `construct.productHeld` is `true`, it prints `wishem: product: the model is not correct, so the product is empty until its files are correct` and `wishem: the workbench starts with this problem; the problems panel shows it` in place of the line of the counts. `SESSION_ROLES.isProductStorage` also accepts `product-loader`.
+`startWorkbench` sets `holdProduct: true` when it has a product, and gives `createConstructList({ load: PRODUCT_LOAD_ID })`. When `construct.productHeld` is `true`, it prints `wishem: product: the model is not correct, so the product is empty until its files are correct` and `wishem: the workbench starts with this problem; the problems panel shows it` in place of the line of the counts. `SESSION_ROLES.isProductStorage` also accepts `product-loader`. The line `wishem: the workbench starts with this problem; the problems panel shows it` prints one time, also when the check of the product scripts failed too.
 
 ### D11: The page reads the part
 
@@ -172,6 +174,8 @@ export interface ProductLoaderOptions {
   onWatchError?: (error: Error) => void
   /** For tests: called when each read ends, with its result. */
   onRead?: (result: 'held' | 'loaded' | 'refused') => void
+  /** For tests: called inside each read, after the files are read and before the result is applied. The read waits for the promise. */
+  beforeApply?: () => Promise<void>
 }
 export interface ProductLoader {
   watch(): void
@@ -338,7 +342,7 @@ An error case: the workbench model is not correct. The start stops as before, wi
 
 ## UI
 
-The look is an open question for the owner (`questions.md` of the report folder). This plan uses the recommended option A: the message takes the place of the lists. Options B (a neutral zero state) and C (a callout above empty lists) are in `design-record.md`.
+The look is option A: the message takes the place of the lists. The issue proposes a message in the place of the lists, and an empty entity list with `New entity` invites a change that the store refuses. The callout and the button are catalog components, so no token is new. Options B (a neutral zero state) and C (a callout above empty lists) are in `design-record.md`. The owner sees the look in the review issue of the milestone.
 
 The product panel with `Game` and a held product:
 
@@ -377,6 +381,7 @@ Run is not available: the model of the product on the disk is not correct.
 | `@thrashplay/wishem-host-nodejs`       | private   | minor | `holdProduct`, `productHeld`, the product loader, `held`           |
 | `@thrashplay/wishem-workbench-app`     | private   | minor | the start with a held product, the message, the reason of Run      |
 | `@thrashplay/wishem`                   | private   | patch | `wishem workbench` starts with a product model that is not correct |
+| `@thrashplay/wishem-agent`             | private   | minor | the play tests refuse a held product with `RUN_HELD_MESSAGE`       |
 | Each dependent that the gate finds     | private   | patch | a dependency bump                                                  |
 
 No breaking change. Each default stays.
@@ -385,18 +390,18 @@ No breaking change. Each default stays.
 
 - Each time limit is at least 3 times the expected time. Each wait has its own limit, less than the timeout of the test. A test with real processes kills each process that it starts, also on a failure, and removes its folders in `finally`.
 - A test of a rewind across the load uses a history in which the restored part differs from the current part: the part `{ loaded: false }` and the empty store, against `{ loaded: true }` and two entities.
-- A test of a save during a read of the loader holds the read with the option `onRead` (the test waits for the event), saves, and then checks that exactly one more read ran. No delay is a hold point.
+- A test of a save during a read of the loader holds the read with the option `beforeApply` (the test resolves the promise after the save), and then checks with `onRead` that exactly one more read ran. No delay is a hold point.
 - A test of "no file changes" compares the SHA-256 of each file of the folder (with `.wishem/`) and the list of the names, before the start and after the step.
 - Each new or changed test with real processes or a browser runs 5 times: 3 plain, 2 with `under-load.mjs`. The report gives each result line.
 - A test that was written after its code is broken once on purpose, and the report gives the failing run.
 
 ## The test guide
 
-Each step is an automated test. The results are the results after the change; on `main`, step 1 stops with `wishem: the model is not correct, so the workbench did not start`.
+Each step is an automated test. The results are the results after the change; on `main`, step 1 throws `ModelError` from `startConstruct`, and step 2 stops with `wishem: the model is not correct, so the workbench did not start`.
 
 ### Step 1: the held product in a real construct
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.hold.test.ts` (new). A copy of `workbench-app/tests/fixtures/problems/model` with the comma of line 18 of `state.json` removed. `startConstruct` with `holdProduct`, `problems`, and port 0. Each wait 5 s (expected under 1 s); timeout 60 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-host-nodejs exec vitest run src/start-construct.hold.test.ts` (new). A copy of `workbench-app/tests/fixtures/problems/model` with the comma of line 17 of `state.json` removed (the problem is at 18:5). `startConstruct` with `holdProduct`, `problems`, and port 0. Each wait 5 s (expected under 1 s); timeout 60 s.
 
 1. The construct starts. `product-load` is `{ loaded: false }`; `product` is empty; the key `model` holds the error at `18:5` and the message row of D6.
 2. Send `product/add-entity` and `store/add-entity` through a link client: the first is refused with `HELD_STORE_MESSAGE`; the second is applied. `constructs/start` is not tested here (Task 1).
@@ -413,8 +418,8 @@ Each step is an automated test. The results are the results after the change; on
 1. The output has the problem line with `state.json:18:5`, then the two lines of D10, then `wishem: workbench at`.
 2. A link client reads `product-load` `{ loaded: false }` and the rows of the key `model`. `constructs/start` with `play` is refused with `RUN_HELD_MESSAGE`.
 3. The hashes of the product folder equal those before the start.
-4. Restore the file: in 5 s the part is loaded, and `constructs/start` gives `running` for `play` in 10 s.
-5. A start with a broken `definitions/coin.json` gives the same lines with that file.
+4. Restore the file: in 5 s (expected under 1 s) the part is loaded, and `constructs/start` gives `running` for `play` in 10 s (expected 2 s).
+5. A start with a broken `definitions/coin.json` gives the same lines with that file, the row of `definitions/coin.json` under the key `model`, `product-load` `{ loaded: false }`, and the same folder hashes.
 6. A start with a broken workbench `state.json` and a correct product stops with exit code 1 and the line `wishem: the model is not correct, so the workbench did not start`.
 7. A start with `--product` of a folder that does not exist stops with exit code 1.
 
@@ -424,7 +429,7 @@ Each step is an automated test. The results are the results after the change; on
 
 ### Step 4: the page
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=bad-model` (new spec `tests/bad-model.guide.spec.ts`, new e2e server `--bad-model`: the fixture of `--problems` with the comma of line 18 removed, in `.e2e-bad-model-product-<id>/`; the route `/__bad-model-folders` gives the folder). One test, steps in order; each wait 5 s (expected 2 s); timeout 90 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=bad-model` (new spec `tests/bad-model.guide.spec.ts`, new e2e server `--bad-model`: the fixture of `--problems` with the comma of line 17 of `state.json` removed (the problem is at 18:5), in `.e2e-bad-model-product-<id>/`; the route `/__bad-model-folders` gives the folder). One test, steps in order; Each wait 10 s (expected 2 s), except the load after the repair (5.): 5 s, the limit of AC4 (expected under 1 s: the quiet time of 50 ms and one read). Timeout 90 s.
 
 1. The product panel shows the select `Model` at `Game`, the callout `The model on the disk is not correct`, and `Show problems`; no `nav` `Entities`.
 2. `Run` is disabled, and its accessible description is the reason line.
@@ -441,7 +446,7 @@ Each step is an automated test. The results are the results after the change; on
 
 - [A rewind across the load] → The part is in the record (D1), the storage is held (D7), and the loader loads again. Step 1.7 tests it.
 - [The workbench model is checked with no product targets while the product is held] → A component reference of the workbench to the product gives warnings in the terminal only. They go at the next read of the workbench folder after the load.
-- [The agent tool `playTest` reads the empty product while held] → Not in the scope of the issue. Report it as a finding with a follow-up issue.
+- Open Bug #1647 touches `scripts/start.ts` (the stop message of the workbench scripts). This change does not touch it.
 - [Many byte entries at a load send many inputs] → The same as `addEntries` of the storage today.
 - [Two sources write the key `model`] → Only one at a time: the loader while held, the storage after the load; the loader sets the warning rows at the load (D5 step 5), so no row of the loader stays.
 
