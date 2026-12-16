@@ -49,7 +49,7 @@ the `ask` of `createModelHost({ command: [<path of wishem-image-trial-model>], c
 
 ### D4: The run state
 
-`private/state.json`: `{ startedAt, ended?: { why: 'pass' | 'time' | 'money' | 'model-calls'; at; submit? }, submits: n }`. `start` of #2506 writes `startedAt`. `submit` and `status` compute the time end from `startedAt` and `minutes`, and the money end from `readGatewayRecord` and `limits`; the first command that sees an end writes it. A refusal of the safety stop (`modelCalls`) by the model command at a submit (a `ModelRefusedError` with `The safety stop of the model calls is <n>.`) ends the run with `model-calls`. A lock file `private/submit.lock` makes two submits run one at a time (the second one waits at most 60 s, then ends with `submit: a submit runs.` and exit code 1). The lock wait takes the clock of the test (a hold point), not 60 real seconds.
+`private/state.json`: `{ startedAt, ended?: { why: 'pass' | 'time' | 'money' | 'model-calls'; at; submit? }, submits: n }`. `start` of #2506 writes `startedAt`. `submit` and `status` compute the time end from `startedAt` and `minutes`, and the money end from `readGatewayRecord` and `limits`. The money end comes when the image cost plus `lowestPrice()` of `price.ts` (the lowest positive `generatePrice` over the endpoints of the gateway and the square sizes 4 to 512) is more than `runUsd`; the first command that sees an end writes it. A refusal of the safety stop (`modelCalls`) by the model command at a submit (a `ModelRefusedError` with `The safety stop of the model calls is <n>.`) ends the run with `model-calls`. A lock file `private/submit.lock` makes two submits run one at a time (the second one waits at most 60 s, then ends with `submit: a submit runs.` and exit code 1). The lock wait takes the clock of the test (a hold point), not 60 real seconds.
 
 ### D5: The text for the designer
 
@@ -87,7 +87,11 @@ export const finalCheck: (o: {
   call: ModelCall
   criteriaMark: string
 }) => Promise<Omit<SubmitResult, 'n' | 'at'>>
-export const madeInWishem: (copy: string, slots: readonly string[]) => Promise<ReadonlyMap<string, Made>>
+export const madeInWishem: (
+  copy: string,
+  slots: readonly string[],
+  frozen?: ReadonlyMap<string, Uint8Array>,
+) => Promise<ReadonlyMap<string, Made>>
 export const scanScripts: (copy: string) => Promise<readonly string[]>
 export const submit: (run: string, o?: { driver?: string; quietMs?: number }) => Promise<SubmitResult>
 export const runStatus: (
@@ -159,7 +163,8 @@ A submit is not idempotent: it pays for judge calls and counts as a round. Each 
 | Package                           | Published | Bump  | Why                               |
 | --------------------------------- | --------- | ----- | --------------------------------- |
 | `@thrashplay/wishem-image-trial`  | private   | minor | `submit`, `status`, `finalCheck`. |
-| `@thrashplay/wishem-change-check` | private   | patch | Export `waitQuiet`.               |
+| `@thrashplay/wishem-change-check` | private   | minor | Export `waitQuiet` and `Quiet`.   |
+| `@thrashplay/wishem-docs-check`   | private   | patch | The dependency on `change-check`. |
 
 ## Rules of the tests
 

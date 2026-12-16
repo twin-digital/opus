@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { RunError } from './config.js'
 import { startGateway } from './gateway.js'
 import { initRun, startRun } from './run.js'
+import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
 
 export interface CliIo {
   out: (text: string) => void
@@ -12,6 +13,8 @@ export const USAGE = `usage:
   wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
   wishem-image-trial start <run>
   wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
+  wishem-image-trial submit <run>
+  wishem-image-trial status <run>
 `
 
 const processIo: CliIo = {
@@ -26,6 +29,7 @@ export interface CliOptions {
   io?: CliIo
   repo?: string
   clock?: () => number
+  submit?: SubmitOptions
   /**
    * Ends the command `gateway`. The default is `SIGTERM` or `SIGINT`.
    */
@@ -104,7 +108,21 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
       io.out(`start: ${run} at ${startedAt}\n`)
       return 0
     }
+    if (command === 'submit' && count === 2) {
+      io.out(`${formatResult(await submit(run, options.submit)).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'status' && count === 2) {
+      io.out(
+        `${formatStatus(await runStatus(run, options.submit?.clock === undefined ? {} : { clock: options.submit.clock })).join('\n')}\n`,
+      )
+      return 0
+    }
   } catch (error) {
+    if (error instanceof NotQuiet) {
+      io.err(`${command}: ${error.message}\n`)
+      return 2
+    }
     if (error instanceof RunError) {
       io.err(error.raw ? `${error.message}\n` : `${command}: ${error.message}\n`)
       return 1
