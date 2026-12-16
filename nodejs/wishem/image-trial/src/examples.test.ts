@@ -56,21 +56,33 @@ describe('run-config.example.json', () => {
 
 describe('designer-settings.example.json', () => {
   const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/SECRET-STORE', '/PATH/TO/PIN']
-  const TOOLS = ['Read', 'Grep', 'Glob', 'Bash']
 
   const read = async (): Promise<{ permissions: { allow: string[]; deny: string[] } }> =>
     JSON.parse(await readExample('designer-settings.example.json')) as {
       permissions: { allow: string[]; deny: string[] }
     }
 
-  it('denies each tool on each private place', async () => {
+  it('denies Read and Bash on each private place', async () => {
     const { deny } = (await read()).permissions
 
-    for (const tool of TOOLS) {
-      for (const place of PLACES) {
-        expect(deny.some((rule) => rule.startsWith(`${tool}(`) && rule.includes(place))).toBe(true)
-      }
+    for (const place of PLACES) {
+      expect(deny).toContain(`Read(/${place}/**)`)
+      expect(deny.some((rule) => rule.startsWith('Bash(') && rule.includes(place))).toBe(true)
     }
+  })
+
+  it('writes each Read deny rule with an absolute path', async () => {
+    const { deny } = (await read()).permissions
+
+    for (const rule of deny.filter((r) => r.startsWith('Read('))) {
+      expect(rule.startsWith('Read(//')).toBe(true)
+    }
+  })
+
+  it('has no Grep or Glob rule', async () => {
+    const { deny } = (await read()).permissions
+
+    expect(deny.filter((rule) => rule.startsWith('Grep(') || rule.startsWith('Glob('))).toEqual([])
   })
 
   it('allows only the driver, submit, and status', async () => {

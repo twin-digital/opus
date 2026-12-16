@@ -311,8 +311,8 @@ folder of the pin. `evaluate` puts the count in the report. The owner decides at
 
 The deny rules of the designer settings and `scan` make a try visible. They do not make it impossible.
 
-A missing transcript, a folder that is no run, or no `--path` ends `scan` with exit code 1 (a wrong command line gives
-exit code 2).
+A missing transcript, a folder that is no run, or an empty `--path` ends `scan` with exit code 1. A wrong command line,
+or no `--path`, gives exit code 2.
 
 ## The example files
 
@@ -320,10 +320,14 @@ exit code 2).
   1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 3. It has no `pin` path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
-- `designer-settings.example.json`: the permission settings of the designer agent. The deny rules refuse `Read`,
-  `Grep`, `Glob`, and `Bash` on the private folder of the run, the trial kit folder, the secret stores, and the folder
-  of the pin. The allow rules give `wishem-driver *`, `wishem-image-trial submit <run>`, and
-  `wishem-image-trial status <run>`. The operator replaces each `/PATH/TO/...` place with the real path at run time.
+- `designer-settings.example.json`: the permission settings of the designer agent. The `Read` deny
+  rules refuse `Read`, `Grep`, and `Glob` on the private folder of the run, the trial kit folder, the secret stores,
+  and the folder of the pin (Claude Code applies a `Read` deny rule to `Grep` and `Glob`; it does not match a `Grep` or
+  `Glob` rule with a path). The `Bash` deny rules refuse a shell command that names one of these places. The allow
+  rules give `wishem-driver *`, `wishem-image-trial submit <run>`, and `wishem-image-trial status <run>`. The operator
+  replaces each `PATH/TO/...` place with the real absolute path at run time. A `Read` rule starts with `//` (an
+  absolute path for Claude Code). A `Read` rule with one `/` is relative to the settings file and refuses nothing
+  outside it.
 
 ## The procedure of a trial
 
@@ -348,7 +352,8 @@ harness runs from a checkout of the same commit. A change of the tools between r
 5. Approve the thresholds. (`owner`) The operator writes them into the run configurations.
 6. Prepare the dry run. (`agent`) Run `fresh-copy`. Run `init` with `slots` `["player-ship", "enemy-a"]`, `runUsd` 2,
    `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with the environment of the workbench
-   of the run (see "The run folder").
+   of the run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, and
+   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder").
 7. Approve the start of the dry run. (`owner`)
 8. Run the dry run. (`agent`) Run `start <run>` just before the designer agent starts. Start the designer agent with
    the text of the designer brief, the settings of `designer-settings.example.json` (filled), and the two slots only.

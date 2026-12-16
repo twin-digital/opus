@@ -22,7 +22,7 @@ The README of `@thrashplay/wishem-image-trial` SHALL hold the section "The proce
 #### Scenario: A check of the example
 
 - **WHEN** a test reads `run-config.example.json` with the schema of `init`
-- **THEN** the only faults are the missing `pin` path and the `null` thresholds
+- **THEN** the only fault is the missing `pin` path, and the `null` thresholds stop the final check until the operator writes the thresholds that the owner approved
 
 ### Requirement: The designer agent sees only what it may see
 
