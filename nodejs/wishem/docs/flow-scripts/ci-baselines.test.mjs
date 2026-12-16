@@ -1,6 +1,7 @@
 // Usage: node --test ci-baselines.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -146,7 +147,7 @@ test('main exits 1 with the usage line for a bad run ID and calls no download', 
     const s = setup([LIGHT])
     try {
       assert.equal(await main(argv, s.deps), 1)
-      assert.deepEqual(s.lines, ['usage: ci-baselines.mjs <run-id> [--dry-run]'])
+      assert.deepEqual(s.lines, ['usage: ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]'])
       assert.equal(s.calls.length, 0)
     } finally {
       s.cleanup()
@@ -179,7 +180,7 @@ test('main with a doubled --dry-run gives exit code 1 and the usage', async () =
   const s = setup([LIGHT])
   try {
     assert.equal(await main(['--dry-run', '--dry-run', '5'], s.deps), 1)
-    assert.deepEqual(s.lines, ['usage: ci-baselines.mjs <run-id> [--dry-run]'])
+    assert.deepEqual(s.lines, ['usage: ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]'])
     assert.equal(s.calls.length, 0)
   } finally {
     s.cleanup()
@@ -197,4 +198,68 @@ test('downloadArgs gives the exact arguments of gh', () => {
     '--dir',
     '/d',
   ])
+})
+
+const gitRepo = () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ci-baselines-git-')))
+  execFileSync('git', ['init', '-q', dir])
+  mkdirSync(join(dir, 'sub/deeper'), { recursive: true })
+  return dir
+}
+const withGit = async (run) => {
+  const repo = gitRepo()
+  const s = setup([LIGHT])
+  delete s.deps.root
+  try {
+    await run(repo, s)
+  } finally {
+    s.cleanup()
+    rmSync(repo, { recursive: true, force: true })
+  }
+}
+const BASELINE = 'nodejs/wishem/workbench-app/tests/__screenshots__/components-menu-light.png'
+
+test('main writes into the git work tree of the current directory', async () => {
+  await withGit(async (repo, s) => {
+    s.deps.cwd = join(repo, 'sub/deeper')
+    assert.equal(await main(['3'], s.deps), 0)
+    assert.ok(existsSync(join(repo, BASELINE)))
+    assert.equal(s.calls[0].dir, join(repo, '.superpowers/ci-baselines/3'))
+  })
+})
+test('main with --root writes into that folder and not into the work tree', async () => {
+  await withGit(async (repo, s) => {
+    const other = mkdtempSync(join(tmpdir(), 'ci-baselines-root-'))
+    try {
+      s.deps.cwd = repo
+      assert.equal(await main(['--root', other, '3'], s.deps), 0)
+      assert.ok(existsSync(join(other, BASELINE)))
+      assert.equal(existsSync(join(repo, BASELINE)), false)
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
+  })
+})
+test('main exits 1 when the current directory has no git work tree and there is no --root', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ci-baselines-nogit-'))
+  const s = setup([LIGHT])
+  delete s.deps.root
+  try {
+    s.deps.cwd = dir
+    assert.equal(await main(['3'], s.deps), 1)
+    assert.ok(s.lines[0].includes('no git work tree'))
+    assert.equal(s.calls.length, 0)
+  } finally {
+    s.cleanup()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+test('main exits 1 with the usage for --root with no folder', async () => {
+  const s = setup([LIGHT])
+  try {
+    assert.equal(await main(['3', '--root'], s.deps), 1)
+    assert.equal(s.lines[0], 'usage: ci-baselines.mjs <run-id> [--dry-run] [--root <folder>]')
+  } finally {
+    s.cleanup()
+  }
 })
