@@ -4,3 +4,8 @@ T2-I1 | I | measures tests written after code, 79% branch coverage, paths untest
 T2-M1 | M | judge tokens measure also sums operator lines | deferred | follow-up in minor log
 T2-M2 | M | ensureOperatorToken keeps a non-hex token file | deferred | follow-up in minor log
 T2-M3 | M | empty assertion in the skipped-line test, 3 of 7 sources | fixed | each of 7 sources checked
+T2-M4 | M | formatMeasures padding gap | deferred | follow-up in minor log
+T3-I1 | I | entity diagram not viewed in light and dark, no rasterizer | escalated | needs a ruling or a human look; sublead has no ruling agent
+T3-M1 | M | failed last submit with passing evaluation gives pass, no test | deferred | follow-up in minor log
+T3-M2 | M | NotQuiet path of evaluate has no test | deferred | follow-up in minor log
+T3-M3 | M | no own failing run shown for sheet.test.ts | deferred | follow-up in minor log
