@@ -386,7 +386,8 @@ test('G2: a fixer dispatch that names a Critical or Important finding needs the 
   assert.ok(!existsSync(join(dir, 'control/ruling-skips.csv')))
 })
 test('G2 needs a ruling agent of the change that wrote the file before it returned (work events)', () => {
-  const REASON = /gate G2: 9-t3-rulings\.txt was not written by a ruling agent of #9 before it returned \(work events\)/
+  const REASON =
+    /gate G2: 9-t3-rulings\.txt was not written by a ruling agent of #9 before it returned \(work events\)\. The mtime of the file must be inside the run of the ruling agent: the ruling agent writes the file during its run, and a copy fails \(flow\/rulings\.md\)/
   const brief = { ...FIXER, prompt: 'Fix T3-I1.\nRuling-report: 9-t3-rulings.txt\n' }
   const text = 'Ruling R1: fix it\n'
   // A file with no ruling dispatch.
