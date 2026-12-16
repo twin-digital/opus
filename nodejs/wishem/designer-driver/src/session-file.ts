@@ -1,4 +1,13 @@
-import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import type { SessionFile } from './index.js'
@@ -59,4 +68,25 @@ export interface FindProjectOptions {
 export const findProject = ({ project, env, cwd }: FindProjectOptions): string => {
   const given = project ?? (env.WISHEM_DRIVER_PROJECT === '' ? undefined : env.WISHEM_DRIVER_PROJECT)
   return realpathSync(resolve(cwd, given ?? '.'))
+}
+
+/**
+ * One line of `commands.jsonl`. It holds no text of a wish and no token.
+ */
+export interface CommandLine {
+  at: string
+  command: string
+  label?: string
+  key?: string
+  words?: number
+  exitCode: number
+}
+
+/**
+ * Adds one line to `<project>/.wishem/driver/commands.jsonl`.
+ */
+export const appendCommand = (project: string, line: CommandLine): void => {
+  const folder = sessionFolder(project)
+  mkdirSync(folder, { recursive: true, mode: 0o700 })
+  appendFileSync(join(folder, 'commands.jsonl'), `${JSON.stringify(line)}\n`)
 }

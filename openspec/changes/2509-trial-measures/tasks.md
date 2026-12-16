@@ -7,9 +7,9 @@ Read: design.md "Context", D6, "Rules of the tests"; spec `wishem/asset-trial/de
 Files: `nodejs/wishem/designer-driver/src/session-file.ts`, `nodejs/wishem/designer-driver/src/cli.ts`, `nodejs/wishem/designer-driver/src/cli.test.ts`, `nodejs/wishem/designer-driver/README.md`, `nodejs/wishem/docs/architecture/README.md`
 Interfaces: produces `.wishem/driver/commands.jsonl` and `appendCommand`
 
-- [ ] 1.1 Write the test of the scenario, of a failed command (its exit code), and of a write that fails; show the failing run
-- [ ] 1.2 Implement `appendCommand` and the call after each command (D6); verify the tests pass; document the file in the README
-- [ ] 1.3 Add `commands.jsonl` to the row "Driver session files" of the architecture README and to the long alt text of the container diagram; verify `render.mjs --check` passes
+- [x] 1.1 Write the test of the scenario, of a failed command (its exit code), and of a write that fails; show the failing run
+- [x] 1.2 Implement `appendCommand` and the call after each command (D6); verify the tests pass; document the file in the README
+- [x] 1.3 Add `commands.jsonl` to the row "Driver session files" of the architecture README and to the long alt text of the container diagram; verify `render.mjs --check` passes
 
 ## Task 2: The operator token and the measures
 

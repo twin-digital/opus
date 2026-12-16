@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createEndpoint, type Endpoint, type PageActions } from './page-host.js'
 import { writeSession } from './session-file.js'
 import { runCli } from './cli.js'
 
@@ -20,6 +21,7 @@ const run = async (argv: string[]) => {
 }
 
 const folders: string[] = []
+let endpoint: Endpoint | undefined
 
 const tempFolder = () => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'driver-cli-')))
@@ -27,7 +29,9 @@ const tempFolder = () => {
   return folder
 }
 
-afterEach(() => {
+afterEach(async () => {
+  await endpoint?.stop()
+  endpoint = undefined
   for (const folder of folders.splice(0)) {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -97,5 +101,86 @@ describe('runCli', () => {
     const result = await run(['state', '--project', folder])
     expect(result.code).toBe(1)
     expect(result.err).toBe('state: the session failed: the workbench ended with exit code 3\n')
+  })
+})
+
+describe('the command log', () => {
+  const TOKEN = 'b'.repeat(64)
+
+  const open = async (actions: PageActions) => {
+    const folder = tempFolder()
+    endpoint = await createEndpoint({
+      token: TOKEN,
+      page: {} as never,
+      actions,
+      failure: () => undefined,
+      close: () => Promise.resolve(),
+    })
+    writeSession({
+      version: 1,
+      state: 'open',
+      project: folder,
+      endpoint: endpoint.url,
+      token: TOKEN,
+      sessionPid: process.pid,
+      container: 'c',
+      startedAt: '2026-12-11T00:00:00.000Z',
+    })
+    return folder
+  }
+
+  const logPath = (folder: string) => join(folder, '.wishem', 'driver', 'commands.jsonl')
+  const lines = (folder: string) =>
+    readFileSync(logPath(folder), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+
+  it('adds a line for a click and a line for a wish, with no text of the wish', async () => {
+    const folder = await open({
+      click: () => Promise.resolve({ exitCode: 0, out: 'click: Run\n' }),
+      wish: () => Promise.resolve({ exitCode: 0, out: 'wish: sent\n' }),
+    })
+    expect((await run(['click', 'Run', '--project', folder])).code).toBe(0)
+    expect((await run(['wish', 'make the ship red', '--project', folder])).code).toBe(0)
+    const [click, wish] = lines(folder)
+    expect(click).toMatchObject({ command: 'click', label: 'Run', exitCode: 0 })
+    expect(wish).toMatchObject({ command: 'wish', words: 4, exitCode: 0 })
+    expect(typeof click.at).toBe('string')
+    expect(readFileSync(logPath(folder), 'utf8')).not.toContain('make the ship red')
+  })
+
+  it('adds the key of a key command', async () => {
+    const folder = await open({ key: () => Promise.resolve({ exitCode: 0, out: 'key: a\n' }) })
+    await run(['key', 'ArrowLeft', '--project', folder])
+    expect(lines(folder)[0]).toMatchObject({ command: 'key', key: 'ArrowLeft', exitCode: 0 })
+  })
+
+  it('adds the exit code of a failed command', async () => {
+    const folder = await open({
+      click: () => Promise.resolve({ exitCode: 1, out: '', err: 'click: no control has the name "X"' }),
+      'wait-reply': () => Promise.resolve({ exitCode: 2, out: 'text\n' }),
+    })
+    expect((await run(['click', 'X', '--project', folder])).code).toBe(1)
+    expect((await run(['wait-reply', '--project', folder])).code).toBe(2)
+    expect(lines(folder).map((line) => [line.command, line.exitCode])).toEqual([
+      ['click', 1],
+      ['wait-reply', 2],
+    ])
+  })
+
+  it('adds a line for a command with no open session', async () => {
+    const folder = tempFolder()
+    expect((await run(['state', '--project', folder])).code).toBe(1)
+    expect(lines(folder)).toMatchObject([{ command: 'state', exitCode: 1 }])
+  })
+
+  it('prints one warning and keeps the exit code when the write fails', async () => {
+    const folder = await open({ click: () => Promise.resolve({ exitCode: 0, out: 'click: Run\n' }) })
+    mkdirSync(logPath(folder))
+    const result = await run(['click', 'Run', '--project', folder])
+    expect(result.code).toBe(0)
+    expect(result.err.trimEnd().split('\n')).toHaveLength(1)
+    expect(result.err).toContain('wishem-driver: cannot write the command log')
   })
 })
