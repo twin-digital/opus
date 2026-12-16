@@ -66,6 +66,21 @@ const readApi = (args) =>
     maxBuffer: 64 * 1024 * 1024,
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim()
+/**
+ * True when the patch of the file in compare main...<head> is the same at both heads, with hunk line numbers removed.
+ */
+export const samePatch = (read, from, to, file) => {
+  const patch = (head) => {
+    const path = `repos/twin-digital/opus/compare/main...${head}?per_page=300`
+    const jq = `.files[] | select(.filename == ${JSON.stringify(file)}) | .patch // ""`
+    return read([path, '--jq', jq])
+      .split('\n')
+      .map((line) => line.replace(/^@@ [^@]*@@.*$/, '@@'))
+      .join('\n')
+  }
+  const base = patch(from)
+  return base !== '' && base === patch(to)
+}
 const names = (text) => text.split('\n').filter((line) => line !== '')
 
 const defaults = () => ({
@@ -89,19 +104,7 @@ const defaults = () => ({
     if (files.length >= COMPARE_LIMIT) throw new Error(`compare ${from}...${to} has too many files to read`)
     return { files: files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)), behind }
   },
-  // The lines of the diff of the pull request for one file, with no hunk header and no context.
-  sameDiff: (_pr, from, to, file) => {
-    const diff = (head) => {
-      const path = `repos/twin-digital/opus/compare/main...${head}?per_page=300`
-      const jq = `.files[] | select(.filename == ${JSON.stringify(file)}) | .patch // ""`
-      return readApi([path, '--jq', jq])
-        .split('\n')
-        .filter((line) => /^[+-]/.test(line))
-        .join('\n')
-    }
-    const base = diff(from)
-    return base !== '' && base === diff(to)
-  },
+  sameDiff: (_pr, from, to, file) => samePatch(readApi, from, to, file),
   gateOn: () => gateOn('G3'),
   milestone: (issue) =>
     execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '.milestone.title // ""'], {

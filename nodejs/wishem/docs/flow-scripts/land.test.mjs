@@ -21,7 +21,7 @@ import { fresh } from './control-fixture.mjs'
 // land.mjs reads the state folder at its import, so the test sets it first.
 const STATE = fresh()
 process.env.WISHEM_STATE_DIR = STATE
-const { land } = await import('./land.mjs')
+const { land, samePatch } = await import('./land.mjs')
 const { reviewRecord } = await import('./review-record.mjs')
 const REVIEWED = '1'.repeat(40)
 const PUSHED = '2'.repeat(40)
@@ -123,6 +123,8 @@ const make = (over = {}) => {
     selfRefresh: async () => ({}),
     prInfo: () => ({ sha: REVIEWED, ref: 'feature', files: [] }),
     compare: () => ({ files: [], behind: 0 }),
+    sameDiff: () => false,
+
     readRecord: () => ({ head: REVIEWED, c: 0, i: 0 }),
     ...over,
   }
@@ -1078,4 +1080,71 @@ test('refuses when the second issue has an open change folder', async () => {
   assert.equal(result.code, 1)
   assert.match(result.output, /^LAND 7 NOT merged: change 13-y is not archived; log /)
   assert.deepEqual(calls, [])
+})
+
+const patchOf = (byHead) => (args) => {
+  const head = /compare\/main\.\.\.(\w+)\?/.exec(args[0])[1]
+  const value = byHead[head]
+  if (value instanceof Error) throw value
+  return value
+}
+const HUNK = (n) => `@@ -${n},3 +${n},4 @@ function a() {`
+const BODY = ' ctx\n+added\n-removed\n ctx2'
+
+test('samePatch: equal patches at both heads are the same', () => {
+  const read = patchOf({ a: `${HUNK(1)}\n${BODY}`, b: `${HUNK(1)}\n${BODY}` })
+  assert.equal(samePatch(read, 'a', 'b', 'f.mjs'), true)
+})
+
+test('samePatch: a changed + or - line is not the same', () => {
+  const read = patchOf({ a: `${HUNK(1)}\n${BODY}`, b: `${HUNK(1)}\n${BODY.replace('+added', '+other')}` })
+  assert.equal(samePatch(read, 'a', 'b', 'f.mjs'), false)
+})
+
+test('samePatch: an empty patch at both heads is not the same', () => {
+  assert.equal(samePatch(patchOf({ a: '', b: '' }), 'a', 'b', 'f.mjs'), false)
+})
+
+test('samePatch: a missing file at the reviewed head is not the same', () => {
+  assert.equal(samePatch(patchOf({ a: '', b: `${HUNK(1)}\n${BODY}` }), 'a', 'b', 'f.mjs'), false)
+})
+
+test('samePatch: a failed read throws', () => {
+  const read = patchOf({ a: `${HUNK(1)}\n${BODY}`, b: new Error('gh failed') })
+  assert.throws(() => samePatch(read, 'a', 'b', 'f.mjs'), /gh failed/)
+})
+
+test('samePatch: a different hunk line number or heading is the same', () => {
+  const read = patchOf({ a: `${HUNK(1)}\n${BODY}`, b: `@@ -40,3 +41,4 @@ const b = 2\n${BODY}` })
+  assert.equal(samePatch(read, 'a', 'b', 'f.mjs'), true)
+})
+
+test('samePatch: the same + and - lines with a different context are not the same', () => {
+  const read = patchOf({ a: `${HUNK(1)}\n${BODY}`, b: `${HUNK(1)}\n${BODY.replace('ctx2', 'ctx3')}` })
+  assert.equal(samePatch(read, 'a', 'b', 'f.mjs'), false)
+})
+
+test('samePatch: reads the patch of the file in compare main...<head> with the file name in the filter', () => {
+  const seen = []
+  samePatch(
+    (args) => {
+      seen.push(args)
+      return 'x'
+    },
+    'a',
+    'b',
+    'f"g.mjs',
+  )
+  assert.deepEqual(seen, [
+    [
+      'repos/twin-digital/opus/compare/main...a?per_page=300',
+      '--jq',
+      '.files[] | select(.filename == "f\\"g.mjs") | .patch // ""',
+    ],
+    [
+      'repos/twin-digital/opus/compare/main...b?per_page=300',
+      '--jq',
+      '.files[] | select(.filename == "f\\"g.mjs") | .patch // ""',
+    ],
+  ])
 })
