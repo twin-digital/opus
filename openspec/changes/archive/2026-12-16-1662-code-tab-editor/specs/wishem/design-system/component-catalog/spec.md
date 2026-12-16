@@ -4,7 +4,7 @@
 
 ### Requirement: The look of the code editor
 
-The code editor SHALL use the mono typeface and only these tokens: the text `fg`, the surface `ground`, the line numbers and comments `fg-muted`, the border `line`, the focus outline `accent`, keywords `accent-text`, strings `spirit-text`, and numbers and literals `info-text`. The editor SHALL add no token.
+The code editor SHALL use the mono typeface and only these tokens: the text `fg`, the surface `ground`, the marked line and the tooltip `surface`, the line numbers and comments `fg-muted`, the border and the selection `line`, the focus outline `accent`, keywords `accent-text`, strings `spirit-text`, numbers and literals `info-text`, and the problem marks `danger-text`, `warning-text`, and `info-text`. The editor SHALL add no token.
 
 #### Scenario: The colors in dark mode
 

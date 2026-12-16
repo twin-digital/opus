@@ -20,6 +20,7 @@ export const E2E_SERVERS = [
   'image-list',
   'stage-fit',
   'type-edit',
+  'code-edit',
   'input-map',
   'run-keys',
   'stage-keys',

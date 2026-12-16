@@ -1,5 +1,5 @@
 // Runs the steps 1 to 10 of step 3 of the test guide of the change 1640-go-to-problem on the server `--problem-selection`.
-import { expect as baseExpect, test, type Page } from '@playwright/test'
+import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { webSocketChannel } from '@thrashplay/wishem-hub'
@@ -53,6 +53,12 @@ const openType = async (page: Page, entity: RegExp, type: string) => {
   await page.getByRole('button', { name: type, exact: true }).click()
   await expect(typePanel(page, type)).toBeVisible()
 }
+
+/**
+ * The number of a line of the editor: its place among the lines of the editor.
+ */
+const lineNumberOf = (line: Locator) =>
+  line.evaluate((element) => [...(element.parentElement?.children ?? [])].indexOf(element) + 1)
 
 /**
  * The text of the status line, with no folder of the test in it.
@@ -117,9 +123,9 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   await expect(typePanel(page, 'Counter')).toBeVisible()
   await expect(typePanel(page, 'Counter').getByRole('tab', { name: /Code/ })).toHaveAttribute('aria-selected', 'true')
   await expect(codeOf(page, 'scripts/Count.ts')).toBeVisible()
-  const scriptMark = codeOf(page, 'scripts/Count.ts').locator('mark')
+  const scriptMark = typePanel(page, 'Counter').locator('.cm-marked-line')
   await expect(scriptMark).toHaveCount(1)
-  await expect(scriptMark).toHaveAttribute('data-line', '3')
+  expect(await lineNumberOf(scriptMark)).toBe(3)
   await expect(scriptMark).toContainText('export default {')
   await expect(scriptMark).toBeInViewport()
   await lineOf(page, `Shown in the component type: Entity ${SAMPLE_ENTITY_SHORT} · Counter`)
@@ -127,9 +133,9 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   // Step 5: a view file with a line and no thing.
   await rowOf(page, VIEW_FAULT).click()
   await expect(typePanel(page, 'Counter').getByRole('combobox', { name: 'File' })).toHaveText('views/Count.tsx')
-  const viewMark = codeOf(page, 'views/Count.tsx').locator('mark')
+  const viewMark = typePanel(page, 'Counter').locator('.cm-marked-line')
   await expect(viewMark).toHaveCount(1)
-  await expect(viewMark).toHaveAttribute('data-line', '2')
+  expect(await lineNumberOf(viewMark)).toBe(2)
   await expect(viewMark).toBeInViewport()
 
   // A close of the panel of the type clears the mark of the line.
@@ -137,7 +143,7 @@ test('steps 1 to 10: a row of the tab Problems goes to its thing', async ({ page
   await openType(page, counterItem, 'Counter')
   await typePanel(page, 'Counter').getByRole('tab', { name: /Code/ }).click()
   await expect(codeOf(page, 'scripts/Count.ts')).toBeVisible()
-  await expect(typePanel(page, 'Counter').locator('mark')).toHaveCount(0)
+  await expect(typePanel(page, 'Counter').locator('.cm-marked-line')).toHaveCount(0)
 
   // Step 6: a type that no entity uses.
   await rowOf(page, UNUSED).click()

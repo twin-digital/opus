@@ -5,6 +5,7 @@ import { HistorySpecimens } from './components/HistorySpecimens.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
 import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
+import { CodeEditorSpecimens } from './components/CodeEditorSpecimens.js'
 import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
 import { GenerateSpecimens } from './components/GenerateSpecimens.js'
@@ -89,6 +90,7 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='type-panel'>
       <ComponentTypePanelSpecimens />
+      <CodeEditorSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='packages'>
       <PackagesSpecimens />

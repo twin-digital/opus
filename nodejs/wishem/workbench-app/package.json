@@ -21,6 +21,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-javascript": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@lezer/highlight": "catalog:",
     "@tailwindcss/vite": "^4.3.3",
     "@thrashplay/wishem-agent": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",

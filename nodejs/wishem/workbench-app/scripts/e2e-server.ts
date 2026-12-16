@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -65,6 +65,7 @@
 // `.e2e-tool-tabs-wb-views/`. It has the same two routes.
 // With `--type-edit`, the server is `--wish-box` with its own folders `.e2e-type-edit-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes.
+// With `--code-edit`, the server is `--type-edit` with its own folders `.e2e-code-edit-{model,product,scripts,views}-<id>/`.
 // With `--input-map`, the server is `--wish-box` with its own folders `.e2e-input-map-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/input-map/scripts.json`. The product is a copy of the fixture `input-map` of the
 // sample product, with no `Runner.input.json`. It has the same two routes.
@@ -136,7 +137,7 @@
 // `/__run-problems-folders` answers the four folders.
 // Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -176,6 +177,7 @@ const { values } = parseArgs({
     'image-list': { type: 'boolean' },
     'stage-fit': { type: 'boolean' },
     'type-edit': { type: 'boolean' },
+    'code-edit': { type: 'boolean' },
     'tool-tabs': { type: 'boolean' },
     'input-map': { type: 'boolean' },
     'run-keys': { type: 'boolean' },
@@ -216,6 +218,7 @@ const withAssetList = values['asset-list'] === true
 const withImageList = values['image-list'] === true
 const withStageFit = values['stage-fit'] === true
 const withTypeEdit = values['type-edit'] === true
+const withCodeEdit = values['code-edit'] === true
 const withToolTabs = values['tool-tabs'] === true
 const withInputMap = values['input-map'] === true
 const withRunKeys = values['run-keys'] === true
@@ -259,7 +262,7 @@ const withPackageProject = withPackages || withAgentPackages
 /**
  * The modes that run the adapter of the wish box on the sample product and its code.
  */
-const withProductAdapter = withWishBox || withTypePanel || withStageFit || withTypeEdit || withToolTabs
+const withProductAdapter = withWishBox || withTypePanel || withStageFit || withTypeEdit || withCodeEdit || withToolTabs
 /**
  * The modes that run the adapter of the wish box with its routes.
  */
@@ -444,6 +447,12 @@ const typeEditFolders = {
   scripts: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-scripts-'))) : '',
   views: withTypeEdit ? owned(await mkdtemp(resolve(root, '.e2e-type-edit-views-'))) : '',
 }
+const codeEditFolders = {
+  model: withCodeEdit ? owned(await mkdtemp(resolve(root, '.e2e-code-edit-model-'))) : '',
+  product: withCodeEdit ? owned(await mkdtemp(resolve(root, '.e2e-code-edit-product-'))) : '',
+  scripts: withCodeEdit ? owned(await mkdtemp(resolve(root, '.e2e-code-edit-scripts-'))) : '',
+  views: withCodeEdit ? owned(await mkdtemp(resolve(root, '.e2e-code-edit-views-'))) : '',
+}
 const toolTabsFolders = {
   model: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-model-'))) : '',
   product: withToolTabs ? owned(await mkdtemp(resolve(root, '.e2e-tool-tabs-product-'))) : '',
@@ -498,6 +507,7 @@ const adapterFolders =
   withTaskWish ? taskWishFolders
   : withStageFit ? stageFitFolders
   : withTypeEdit ? typeEditFolders
+  : withCodeEdit ? codeEditFolders
   : withToolTabs ? toolTabsFolders
   : withInputMap ? inputMapFolders
   : withRunKeys ? runKeysFolders
@@ -613,6 +623,7 @@ const modeName =
   : withImageList ? 'image-list'
   : withStageFit ? 'stage-fit'
   : withTypeEdit ? 'type-edit'
+  : withCodeEdit ? 'code-edit'
   : withToolTabs ? 'tool-tabs'
   : withInputMap ? 'input-map'
   : withRunKeys ? 'run-keys'

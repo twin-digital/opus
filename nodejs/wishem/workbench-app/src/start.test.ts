@@ -2076,6 +2076,7 @@ describe('the start script of the workbench', () => {
     expect(attached).toEqual([
       'change-runner:input',
       'change-runner-reader:output',
+      'code-editor:input',
       'agent-runner:input',
       'agent-runner-reader:output',
       'view-types:output',
@@ -2086,6 +2087,7 @@ describe('the start script of the workbench', () => {
       'view-types',
       'agent-runner',
       'agent-runner-reader',
+      'code-editor',
       'change-runner',
       'change-runner-reader',
     ])
