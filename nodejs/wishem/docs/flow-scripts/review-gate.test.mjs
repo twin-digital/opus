@@ -148,12 +148,39 @@ test('fails when no changeset names a touched package or a dependent', () => {
   assert.equal(line(none, 'changesets'), 'FAIL changesets: no changeset names @t/core (touched)')
 })
 
-test('a change of only .md files of a package needs no changeset for it', () => {
-  const result = make({
+const MD_ONLY = ['nodejs/wishem/core/README.md', 'openspec/changes/9-x/tasks.md']
+
+test('a package with only changed .md files needs one added changeset', () => {
+  const none = make({
     files: { '.changeset/9-01-core.md': undefined, '.changeset/9-02-dependents.md': undefined },
-    io: { changed: () => ['nodejs/wishem/core/README.md', 'openspec/changes/9-x/tasks.md'], added: () => [] },
+    io: { changed: () => MD_ONLY, added: () => [] },
   })
-  assert.equal(line(result, 'changesets'), 'PASS changesets')
+  assert.equal(line(none, 'changesets'), 'FAIL changesets: no changeset for @t/core (.md only)')
+})
+
+test('one added changeset, even an empty one, covers a package with only changed .md files', () => {
+  const some = make({
+    files: { '.changeset/9-01-core.md': '---\n---\n\nDocs.\n', '.changeset/9-02-dependents.md': undefined },
+    io: { changed: () => MD_ONLY, added: () => ['.changeset/9-01-core.md'] },
+  })
+  assert.equal(line(some, 'changesets'), 'PASS changesets')
+})
+
+test('fails when a changeset names a package that is not in the workspace', () => {
+  const result = make({ files: { '.changeset/9-03-typo.md': changeset('@t/cor', '@t/cre', '@t/core') } })
+  assert.equal(
+    line(result, 'changesets'),
+    'FAIL changesets: .changeset/9-03-typo.md names @t/cor, @t/cre, not in the workspace',
+  )
+  assert.equal(result.code, 1)
+})
+
+test('reports a name that is not in the workspace with a missing package', () => {
+  const result = make({ files: { '.changeset/9-01-core.md': changeset('@t/cor') } })
+  assert.equal(
+    line(result, 'changesets'),
+    'FAIL changesets: .changeset/9-01-core.md names @t/cor, not in the workspace; no changeset names @t/core (touched)',
+  )
 })
 
 test('reads a changeset with double quotes and no quotes', () => {
