@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 import { discoverPackages } from './check-change.mjs'
-import { directSteps, isDirect, selectUi } from './ui-select.mjs'
+import { allSpecs, directSteps, isDirect, selectUi } from './ui-select.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const APP = '@thrashplay/wishem-workbench-app'
@@ -82,18 +82,54 @@ const NONE = new Map([
   [LEVEL, 'none'],
 ])
 
-test('product source, config, text, screenshot, and unit test files select no spec', () => {
+test('config, text, screenshot, and unit test files select no spec', () => {
   const files = [
-    'pk/app/src/page.ts',
     'pk/app/playwright.config.ts',
     'pk/app/README.md',
     'pk/app/src/hot.test.ts',
     'pk/app/tests/__screenshots__/a.png',
-    'pk/level/src/index.ts',
     'pk/lib/src/lib.ts',
     'nodejs/wishem/sample-product/model/x.json',
   ]
   assert.deepEqual(select(files), NONE)
+})
+
+test('a changed file of src/ selects all specs of its package', () => {
+  assert.deepEqual(select(['pk/app/src/page.ts']), new Map([...NONE, [APP, 'all']]))
+  assert.equal(select(['pk/level/src/index.ts']).get(LEVEL), 'all')
+  assert.equal(select(['pk/app/src/page.ts', 'pk/level/src/index.ts']).get(LEVEL), 'all')
+})
+
+test('a deleted file of src/ selects all specs of its package', () => {
+  assert.equal(select(['pk/app/src/gone.ts']).get(APP), 'all')
+})
+
+test('a .d.ts file or a unit test file of src/ selects no spec', () => {
+  assert.deepEqual(select(['pk/app/src/types.d.ts', 'pk/app/src/x.test.tsx']), NONE)
+})
+
+test('a changed file of src/ of a package that the style guide imports selects the style guide spec', () => {
+  const root = write(mkdtempSync(join(TMP, 'ui-select-')), {
+    'pnpm-workspace.yaml': "packages:\n  - 'pk/*'\n",
+    'pk/ui/package.json': pkg('@t/ui', false),
+    'pk/ui/src/Button.tsx': '',
+    'pk/ui/src/Button.test.tsx': '',
+    'pk/ui/src/types.d.ts': '',
+    'pk/core/package.json': pkg('@t/core', false),
+    'pk/core/src/names.ts': '',
+    'pk/app/package.json': pkg('@t/app', true),
+    'pk/app/src/style-guide/x.tsx': "import { Button } from '@t/ui/button'\nimport { y } from './y.js'\n",
+    'pk/app/tests/style-guide.spec.ts': '',
+    'pk/app/tests/other.spec.ts': '',
+  })
+  made.push(root)
+  const packages = discoverPackages(root)
+  const app = (files) => selectUi(packages, files, root).get('@t/app')
+  assert.deepEqual(app(['pk/ui/src/Button.tsx']), ['tests/style-guide.spec.ts'])
+  assert.deepEqual(app(['pk/ui/src/gone.ts']), ['tests/style-guide.spec.ts'])
+  assert.equal(app(['pk/core/src/names.ts']), 'none')
+  assert.equal(app(['pk/ui/src/Button.test.tsx', 'pk/ui/src/types.d.ts']), 'none')
+  assert.equal(app(['pk/ui/src/Button.tsx', 'pk/app/src/x.ts']), 'all')
 })
 
 test('a changed spec file selects itself and each other package has none', () => {
@@ -166,4 +202,13 @@ test('directSteps gives the files of no node step to the Playwright step', () =>
 
 test('directSteps refuses a file that no step can run', () => {
   assert.throws(() => directSteps('node --test tests/a.test.ts', ['tests/b.test.ts']), /tests\/b\.test\.ts/)
+})
+
+test('allSpecs gives each spec file of the package, sorted', () => {
+  const { root } = makeRepo()
+  assert.deepEqual(allSpecs(root, 'pk/level'), [
+    'tests/local-registry.test.ts',
+    'tests/x.ui.test.ts',
+    'tests/y.guide.test.ts',
+  ])
 })
