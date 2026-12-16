@@ -254,9 +254,17 @@ describe('the container diagram', () => {
       'Reads and writes',
       'Reads the product model',
       'Reads the secrets and',
+      'Copies the slot',
+      'Reads the model',
+      'Scans the product',
+      'Reads the workbench',
+      'Reads the session',
     ]) {
       expect(svg).toContain(`>${line}`)
     }
+    expect(svg).toContain(
+      'The image trial command reads the product model folder, the model folder, the product scripts folder, the workbench scripts folder, and the session log of the copy of a run.',
+    )
   })
 
   it('has an entity diagram of the image trial run folder', () => {

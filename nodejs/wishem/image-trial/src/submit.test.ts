@@ -648,3 +648,18 @@ describe('the text of a result', () => {
     )
   })
 })
+
+describe('submit of a copy with a broken model file', () => {
+  it('writes a no-result record for the counted submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await writeFile(join(world.copy, 'product', 'model', 'asset-files.json'), '{')
+
+    await expect(within(submit(world.run, submitOptions(world)), SUBMIT_WAIT_MS, 'the submit')).rejects.toThrow()
+
+    const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
+    expect(saved.result).toBe('no-result')
+    expect(
+      lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8')).map((line) => JSON.parse(line)),
+    ).toEqual([expect.objectContaining({ n: 1, result: 'no-result', line: 'submit 1: no-result' })])
+  })
+})

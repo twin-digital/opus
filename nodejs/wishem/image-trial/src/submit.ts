@@ -319,6 +319,9 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     throw new NotQuiet(`${quiet.reason}. No submit is counted. Wait, then run submit again.`)
   }
 
+  const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
+    throw new RunError('the criteria file cannot be read.')
+  })
   const n = (state.submits ?? 0) + 1
   await writeState(run, { ...state, submits: n })
   const setFolder = join(run, PRIVATE, 'submits', String(n), 'set')
@@ -341,9 +344,6 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   }
   await options.hold?.('frozen')
 
-  const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
-    throw new RunError('the criteria file cannot be read.')
-  })
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
@@ -372,7 +372,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     }
     return result
   } catch (error) {
-    if (!(error instanceof ModelRefusedError)) {
+    if (error instanceof RunError) {
       throw error
     }
     const record = {
@@ -384,6 +384,9 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       judge: (await loadJudge()).judgeVersion(facts.judge, host.criteriaMark),
     }
     await writeRecord(run, n, record, `submit ${String(n)}: no-result`, at)
+    if (!(error instanceof ModelRefusedError)) {
+      throw error
+    }
     if (SAFETY_STOP.test(error.message)) {
       await writeState(run, { ...(await readState(run)), ended: { why: 'model-calls', at, submit: n } })
     }

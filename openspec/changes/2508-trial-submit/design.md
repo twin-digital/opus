@@ -163,7 +163,8 @@ A submit is not idempotent: it pays for judge calls and counts as a round. Each 
 | Package                           | Published | Bump  | Why                               |
 | --------------------------------- | --------- | ----- | --------------------------------- |
 | `@thrashplay/wishem-image-trial`  | private   | minor | `submit`, `status`, `finalCheck`. |
-| `@thrashplay/wishem-change-check` | private   | patch | Export `waitQuiet`.               |
+| `@thrashplay/wishem-change-check` | private   | minor | Export `waitQuiet` and `Quiet`.   |
+| `@thrashplay/wishem-docs-check`   | private   | patch | The dependency on `change-check`. |
 
 ## Rules of the tests
 
