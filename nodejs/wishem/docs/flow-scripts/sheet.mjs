@@ -1,5 +1,6 @@
 // Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...
 // `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines in that block.
+// It writes no line for a milestone in `paused` of control/milestones.json beside the sheet. The block has one line `Paused (control/milestones.json): M<n>, ...` for them.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
 // `add` appends a row to the first table, or makes a table under `## Running agents`. It adds no row that the sheet holds, and it prints that fact. Each command sets the `Updated:` stamp (UTC) and prints the changed lines.
@@ -11,8 +12,8 @@
 // `wait` needs `--on <issue>` (the event field `on` is `#<issue>`). `block` can have it. `--by` is `lead` by default.
 // Each verb but `resume` needs a reason. A call that is not valid gives exit 2 and writes no event.
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { noStartBlock, writeNoStart } from './sheet-lib.mjs'
+import { dirname, join } from 'node:path'
+import { noStartBlock, pausedLine, writeNoStart } from './sheet-lib.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 import { appendEvent } from './work-events.mjs'
 
@@ -86,7 +87,22 @@ const noStartEntries = (args) => {
   }
   return entries.length > 0 ? entries : undefined
 }
-const entries = command === 'no-start' ? noStartEntries(process.argv.slice(3)) : undefined
+const allEntries = command === 'no-start' ? noStartEntries(process.argv.slice(3)) : undefined
+
+// The paused milestones of control/milestones.json beside the sheet. A missing or bad file gives none.
+const pausedMilestones = () => {
+  try {
+    const { paused } = JSON.parse(readFileSync(join(dirname(file), 'control', 'milestones.json'), 'utf8'))
+    return Object.keys(paused ?? {})
+      .map(Number)
+      .filter(Number.isInteger)
+      .sort((a, b) => a - b)
+  } catch {
+    return []
+  }
+}
+const paused = allEntries ? pausedMilestones() : []
+const entries = allEntries?.filter(([number]) => !paused.includes(number))
 class SheetError extends Error {}
 const fail = (message) => {
   throw new SheetError(message)
@@ -96,7 +112,7 @@ const isSeparator = (line) => /^\|[\s|:-]+\|?$/.test(line)
 const asRow = (text) => (text.startsWith('|') ? text : `| ${text} |`)
 
 if (
-  command === 'no-start' ? !entries : (
+  command === 'no-start' ? !allEntries : (
     !['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)
   )
 ) {
@@ -129,11 +145,11 @@ const addRow = (lines, row) => {
 
 const change = (lines) => {
   if (command === 'no-start') {
-    const text = writeNoStart(lines.join('\n'), entries, new Date())
+    const text = writeNoStart(lines.join('\n'), entries, new Date(), paused)
     const numbers = new Set(entries.map(([number]) => `- M${number}:`))
     const changed = noStartBlock(text)
       .split('\n')
-      .filter((line) => numbers.has(line.split(' ', 2).join(' ')))
+      .filter((line) => numbers.has(line.split(' ', 2).join(' ')) || (paused.length > 0 && line === pausedLine(paused)))
     return { text: stamped(text), changed: changed.join('\n') }
   }
   const isHeader = (index) => isSeparator(lines[index + 1] ?? '')

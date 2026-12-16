@@ -1,7 +1,16 @@
 // Usage: node --test sheet.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -48,6 +57,37 @@ test('no-start writes the lines of the milestones and replaces the earlier ones'
       ['- M45: wait', '- M51: other', '- M45: second'],
     )
     assert.doesNotMatch(readFileSync(file, 'utf8'), /2026-01-01/)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+test('no-start writes no line for a paused milestone and shows the paused ones in one line', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'sheet-paused-test-'))
+  try {
+    const file = join(folder, 'lead.md')
+    mkdirSync(join(folder, 'control'))
+    writeFileSync(
+      join(folder, 'control', 'milestones.json'),
+      JSON.stringify({ released: [10, 23, 45], paused: { 23: {}, 10: {} } }),
+    )
+    writeFileSync(file, `${sheet}\n## Slot lines (no start)\n\n- M10: 09:00Z old\n`)
+    const call = (...args) =>
+      spawnSync(process.execPath, [script, 'no-start', ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, WISHEM_LEAD_SHEET: file },
+        timeout: 10_000,
+      })
+    for (let round = 0; round < 2; round += 1) {
+      const result = call('10', 'paused by R-047', '23', 'paused by R-047', '45', 'held')
+      assert.equal(result.status, 0, result.stderr)
+      const lines = readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((line) => /^- M|^Paused/.test(line))
+      assert.deepEqual(
+        lines.map((line) => line.replace(/ \d\d:\d\dZ/, '')),
+        ['- M45: held', 'Paused (control/milestones.json): M10, M23'],
+      )
+    }
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
