@@ -183,6 +183,6 @@ describe('The stage', () => {
       expect(x + BLOCK.width).toBeLessThanOrEqual(STAGE.width)
       expect(y + BLOCK.height).toBeLessThanOrEqual(STAGE.height)
     }
-    expect(BLOCK.width).toBe(SLOTS['shield-block']?.[0])
+    expect(BLOCK.width).toBe(SLOTS['shield-block'][0])
   })
 })
