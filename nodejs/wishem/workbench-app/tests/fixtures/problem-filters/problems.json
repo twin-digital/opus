@@ -1,0 +1,59 @@
+[
+  {
+    "severity": "error",
+    "message": "the text is not valid JSON",
+    "source": "model",
+    "file": "state.json",
+    "line": 3,
+    "column": 12
+  },
+  {
+    "severity": "error",
+    "message": "Count failed in tick: no coin left",
+    "source": "run",
+    "file": "Count.ts",
+    "line": 3,
+    "thing": {
+      "kind": "component",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "component": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "label": "Entity e_99969ed3 · Counter"
+    }
+  },
+  {
+    "severity": "warning",
+    "message": "Two component types have the label Color",
+    "source": "model",
+    "file": "definitions/coin.json",
+    "line": 2,
+    "column": 5,
+    "thing": { "kind": "component-type", "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512", "label": "Color" }
+  },
+  {
+    "severity": "warning",
+    "message": "the value is not used",
+    "source": "script",
+    "file": "CoinDrop.ts",
+    "line": 1,
+    "thing": {
+      "kind": "script",
+      "script": "CoinDrop",
+      "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "label": "Script CoinDrop · Counter"
+    }
+  },
+  {
+    "severity": "warning",
+    "message": "The entity has no component.",
+    "source": "model",
+    "file": "state.json",
+    "line": 9,
+    "thing": { "kind": "entity", "entity": "e_5f0c2b9a-0d1e-4c3b-9a8f-7e6d5c4b3a21", "label": "Entity e_5f0c2b9a" }
+  },
+  {
+    "severity": "message",
+    "message": "The last correct model stays.",
+    "source": "model"
+  }
+]

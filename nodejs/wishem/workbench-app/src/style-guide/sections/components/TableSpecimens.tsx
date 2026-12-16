@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, Table, type TableColumn, type TableRow } from '@thrashplay/wishem-ui'
+import { Badge, Table, type TableColumn, type TableRow, type TableSort } from '@thrashplay/wishem-ui'
 import { Specimen } from '../../Specimen.js'
 
 const columns: TableColumn[] = [
@@ -8,6 +8,11 @@ const columns: TableColumn[] = [
   { id: 'file', header: 'File', width: '12rem' },
   { id: 'line', header: 'Line', width: '7rem' },
 ]
+
+const sortColumns: TableColumn[] = columns.map((column) => ({
+  ...column,
+  sortable: column.id !== 'message',
+}))
 
 const rows: TableRow[] = [
   {
@@ -77,7 +82,39 @@ const SelectableTable = () => {
 }
 
 /**
- * The table in five cases: with rows, with no row, with a long text, in a box of 320 pixels, and with selectable rows (a selected row and a row with the forced focus look).
+ * Forces the focus look on the header button of the column `File` of the table inside.
+ */
+const ForcedHeader = ({ children }: { children: ReactNode }) => {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    box.current?.querySelectorAll<HTMLElement>('th button')[1]?.setAttribute('data-force', 'focus')
+  }, [])
+  return <div ref={box}>{children}</div>
+}
+
+const SortableTable = ({ label, direction }: { label: string; direction: TableSort['direction'] }) => {
+  const [sort, setSort] = useState<TableSort['direction']>(direction)
+  const [column, setColumn] = useState('file')
+  return (
+    <Table
+      label={label}
+      columns={sortColumns}
+      rows={rows}
+      empty={empty}
+      sort={{
+        column,
+        direction: sort,
+        onSort: (next) => {
+          setSort(next === column && sort === 'ascending' ? 'descending' : 'ascending')
+          setColumn(next)
+        },
+      }}
+    />
+  )
+}
+
+/**
+ * The table in six cases: with rows, with no row, with a long text, in a box of 320 pixels, with selectable rows (a selected row and a row with the forced focus look), and with sortable columns.
  */
 export const TableSpecimens = () => (
   <div className='grid gap-4'>
@@ -106,6 +143,14 @@ export const TableSpecimens = () => (
         <ForcedRow>
           <SelectableTable />
         </ForcedRow>
+      </div>
+    </Specimen>
+    <Specimen label='Table, sortable'>
+      <div className='grid gap-4 bg-surface p-4' data-testid='table-sortable'>
+        <ForcedHeader>
+          <SortableTable label='Sample table, sorted ascending' direction='ascending' />
+        </ForcedHeader>
+        <SortableTable label='Sample table, sorted descending' direction='descending' />
       </div>
     </Specimen>
   </div>
