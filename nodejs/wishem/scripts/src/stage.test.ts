@@ -498,6 +498,18 @@ describe('a dropped picture', () => {
     expect(result.runs).toStrictEqual([renoted])
   })
 
+  it('refreshes the old output item of a run that adds when the outcome has renote', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50, spread: 2 })
+    const { result } = await start(
+      () => ({ pictures: [{ image: 'a', notes: { score: 80 } }], renote: true }),
+      { input, output: [held], runs: [held], run: 1 },
+      { add: true },
+    )
+    const renoted = item('a', { run: 1, number: 7, name: 'hero', score: 80 })
+    expect(result.output).toStrictEqual([renoted])
+    expect(result.runs).toStrictEqual([renoted])
+  })
+
   it('keeps the old notes with no renote', async () => {
     const held = item('a', { run: 1, number: 7, name: 'hero', score: 50 })
     const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { score: 80 } }] }), {
