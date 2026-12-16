@@ -7,9 +7,9 @@ Read: design.md "Context", D2, D10, "Rules of the tests"; spec `wishem/image-gen
 Files: `nodejs/wishem/fake-image-service/package.json`, `nodejs/wishem/fake-image-service/bin/wishem-fake-claude.js` (new), `nodejs/wishem/fake-image-service/src/fake-claude.ts` (new), `nodejs/wishem/fake-image-service/src/fake-claude.test.ts` (new), `nodejs/wishem/fake-image-service/README.md`
 Interfaces: produces the bin `wishem-fake-claude`, `WISHEM_FAKE_CLAUDE_QUEUE`, `WISHEM_FAKE_CLAUDE_LOG`
 
-- [ ] 1.1 Write the tests of each scenario of the requirement (also the default leak answer, the tokens, and a log line with no system text); show the failing run
-- [ ] 1.2 Implement the bin after the pattern of `art-judge/fake/fake-claude.mjs`; verify the tests and the existing tests pass
-- [ ] 1.3 Document the bin, the queue, and the log in the README
+- [x] 1.1 Write the tests of each scenario of the requirement (also the default leak answer, the tokens, and a log line with no system text); show the failing run
+- [x] 1.2 Implement the bin after the pattern of `art-judge/fake/fake-claude.mjs`; verify the tests and the existing tests pass
+- [x] 1.3 Document the bin, the queue, and the log in the README
 
 ## Task 2: The scale and the samples
 
