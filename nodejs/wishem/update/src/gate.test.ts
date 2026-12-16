@@ -73,12 +73,23 @@ interface OpenOptions {
    */
   plainStart?: true
   record?: HubRecord
+  /**
+   * The script with the secret has `model: true` and no secret.
+   */
+  modelOnly?: true
 }
 
-const open = ({ handlers = { run: aTask() }, gate, plainStart, record }: OpenOptions = {}) => {
+const open = ({ handlers = { run: aTask() }, gate, plainStart, record, modelOnly }: OpenOptions = {}) => {
   const calls: string[] = []
   const scripts: LoadedScript[] = [
-    { name: 'Generate', code: '', componentType: GEN, props: { note: NOTE }, secrets: ['pixellab'], handlers },
+    {
+      name: 'Generate',
+      code: '',
+      componentType: GEN,
+      props: { note: NOTE },
+      ...(modelOnly === true ? { model: true as const } : { secrets: ['pixellab'] }),
+      handlers,
+    },
     {
       name: 'Plain',
       code: '',
@@ -146,6 +157,40 @@ describe('a script with a secret gets a task only from an action of a person', (
     await o.begin()
     expect(await o.send(o.reconciler, C1, 'reset')).toMatchObject({ ok: true })
     expect(o.part().writes).toHaveLength(1)
+  })
+})
+
+describe('a script with model true gets a task only from an action of a person', () => {
+  const MODEL_REFUSAL = 'The script Generate uses a secret. Only an action of a person starts its task.'
+
+  it('accepts the send of a person and holds one mark with no secret names', async () => {
+    const o = open({ modelOnly: true })
+    await o.begin()
+    expect(await o.send(o.person, C1)).toMatchObject({ ok: true })
+    const [mark] = o.part().marks
+    expect(mark).toMatchObject({ component: C1, script: 'Generate' })
+    expect('secrets' in mark).toBe(false)
+  })
+
+  it('refuses the send of the reconciler, and makes no mark', async () => {
+    const o = open({ modelOnly: true })
+    await o.begin()
+    expect(await o.send(o.reconciler, C1)).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: MODEL_REFUSAL }],
+    })
+    expect(o.part().marks).toEqual([])
+    expect(o.marked()).not.toContain(C1)
+  })
+
+  it('makes no mark at changed', async () => {
+    const o = open({ modelOnly: true, handlers: { changed: aTask() } })
+    await o.begin()
+    const sent = await o.person.submit(storeInputs().setField({ component: C1, field: NOTE, value: 'new' }))
+    expect(sent).toMatchObject({ ok: true })
+    expect(o.part().marks).toEqual([])
+    expect(o.marked()).not.toContain(C1)
   })
 })
 

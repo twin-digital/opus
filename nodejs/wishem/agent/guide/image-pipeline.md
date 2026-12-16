@@ -26,6 +26,7 @@ The designer opens an image asset with `Edit image` (or a double click) and gets
 - The stage type `Asset`: its output is the picture of the image asset that its setting `asset` follows, or no picture. It does not cost money and does not use its input.
 - The stage type `Generate`: it asks PixelLab for pictures. See "The stage Generate".
 - The check stage types: `Size check`, `Alpha check`, `Palette check`, `Margin check`, `Body check`, `Set palette check`, `Pair check`, and `Series check`. See "The check stage types".
+- The judge stage types: `Judge` and `Set judge`. See "The judge stage types".
 - The type `Pipeline`, the type of the pipeline component: it gives the picture of its setting `pick`, or the first picture of its input. With no input, it gives the blank picture, which is magenta when `blank` has no value. It crops or pads the picture to the size. It scales no picture.
 
 No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
@@ -73,6 +74,19 @@ The settings of the set checks:
 - `keep3Min` and `keep3Max` (`Series check`): the range of the opaque pixels of the third picture, in percent of the opaque pixels of the first picture.
 
 `Series check` reads the pictures in the order of `set`. The second picture must have no opaque pixel that the first picture does not have at the same position with the same colour. The third picture has the same rule against the second picture. The pictures of `Pair check` and of `Series check` must have the same size.
+
+## The judge stage types
+
+`Judge` and `Set judge` ask a model for a score and notes. Their sidecars have the field `model: true`, so the script gets the model service of its task. They have no secret and cost money. Each has the action label `Judge`, and the settings `samples` (1 to 5, default 3), `model`, and `checkModel`. An empty setting uses the default.
+
+A judge runs only from an action of a person: the person presses `Judge`, or the agent runs the stage with `runStage` after the person approved the cost. A change to the pipeline makes the stage out of date, and it does not start a run.
+
+The host of the workbench holds the criteria. The stage, the agent, and this topic never see them. The designer sets the criteria file of the host when the workbench starts.
+
+- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes` (at most 3 notes, or `The notes were held back.`), `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
+- `Set judge` scores a set of pictures together. It has the reference setting `set`. See "References". Its output is one picture, the contact sheet of the set, with the same notes. `readPipeline` gives the notes with each picture.
+
+A run can take minutes. A stop keeps the pictures that are judged so far.
 
 ## The stage Generate
 

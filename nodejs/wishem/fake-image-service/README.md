@@ -75,6 +75,32 @@ WISHEM_FAKE_IMAGE_KEY=<key> wishem-fake-image-service [--port <n>] [--log <file>
 
 The bin prints `fake-image-service: listening at <URL>`, appends one JSON line (a log entry) to the log file for each request, and stops with code 0 on `SIGTERM` or `SIGINT`. The option `--sequence` sets `images` to `sequence`. With no key it prints `fake-image-service: set WISHEM_FAKE_IMAGE_KEY to the key.` on stderr and exits with 2. With a port that is not an integer from 0 to 65535 it exits with 2. It also exits with 2 for a `--job` value that is not an integer of 0 or more, and for a `--fail-at` value that is not an integer of 1 or more. A failed start exits with 1. Build the package first (`pnpm build`).
 
+## The fake model command
+
+The bin `wishem-fake-claude` stands in for the model command (`claude -p`) of the model host in the tests of Wishem. It takes the arguments of the host, counts the files `*.png` of its working folder, and prints one JSON result on stdout:
+
+```json
+{"type":"result","is_error":false,"result":"<text>","usage":{"input_tokens":<1000 for each image plus 100>,"output_tokens":50,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}
+```
+
+The tokens of a host are the sum of the four `usage` fields. Set `WISHEM_MODEL_COMMAND` (or the option `command` of the host) to the path of the bin. Build the package first (`pnpm build`).
+
+### The queue: `WISHEM_FAKE_CLAUDE_QUEUE`
+
+The variable names a file with one JSON value for each line. Each run removes the first line and uses it:
+
+- A JSON string is the text of the result, for example `"not json"`.
+- An object `{"exit": <code>, "stderr": <text>}` makes the fake write the text and a new line to stderr, print nothing on stdout, and end with the code.
+
+With no variable, a missing file, or an empty file, the text is the default:
+
+- The system text (`--system-prompt`) holds `answer form: leak`: `{"leak": false, "reason": ""}`.
+- Else `{"score": <s>, "notes": ["fake note"]}`, where `s` is 40 plus 10 for each image, at most 100.
+
+### The log: `WISHEM_FAKE_CLAUDE_LOG`
+
+The variable names a file. For each run the fake appends one JSON line: `{"model": <the value of --model>, "images": <count>, "system": <sha256 of the system text>}`. The line holds no image data and no system text. The fake also logs a run that ends with an exit entry.
+
 ## Example
 
 ```text

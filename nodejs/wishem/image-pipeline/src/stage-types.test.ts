@@ -45,6 +45,26 @@ describe('stageTypesOf', () => {
     ])
   })
 
+  it('gives cost true and no secret names for a script with model true', () => {
+    const files = {
+      'Judge.script.json': sidecar('ct_note', { model: true, stage: { each: true } }),
+      'Judge.ts': 'export default {}\n',
+    }
+
+    expect(stageTypesOf(files, DEFINITIONS, false)).toStrictEqual([
+      {
+        componentType: 'ct_note',
+        label: 'Note',
+        builtIn: false,
+        stage: { each: true },
+        props: { name: 'fld_1' },
+        cost: true,
+        code: codeHash(files, 'Judge'),
+        offered: true,
+      },
+    ])
+  })
+
   it('marks each type as built in for the files of Wishem', () => {
     expect(stageTypesOf(FILES, DEFINITIONS, true).map(({ builtIn }) => builtIn)).toEqual([true, true])
   })

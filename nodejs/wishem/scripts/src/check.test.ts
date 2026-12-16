@@ -67,6 +67,15 @@ describe('checkScripts', () => {
     expect(scripts[1].handlers).toEqual({ 'time/advance': handler })
   })
 
+  it('gives model true for a sidecar with model true, and no member for none', () => {
+    const scripts = checkScripts([
+      source('Judge', { sidecar: { componentType: TYPE_B, props: {}, model: true } }),
+      source('Count'),
+    ])
+    expect(scripts[0].model).toBe(true)
+    expect('model' in scripts[1]).toBe(false)
+  })
+
   it('gives the declared secrets in the order of the sidecar, and no member for none', () => {
     const scripts = checkScripts([
       source('Generator', {

@@ -307,9 +307,10 @@ A stage type has the standard fields (`STAGE_FIELDS`): `name`, `input`, `output`
 - `pictures`: new bytes (with `mediaType`, default `image/png`), or the hash of a picture of `input` or `runs`. Another hash fails the run: `The picture <hash> is not a picture of this stage.`
 - `dropped`: input pictures that stay out of the output, each with a `reason`. `runs` holds each one with the note `dropped`.
 - `failed`: the hashes of the input pictures that this run did not handle. `taken` leaves them out, and thus the next run of a stage with `each` `true` gives them to `make` again. A hash that is not in `input` of the request fails the run: `The picture <hash> is not a picture of this stage.`
+- `renote`: when `true`, the notes of `make` replace the notes of a picture that `runs` holds. The reserved notes stay.
 - `problem`, `spent` (US dollars), `write` (settings and state), and `through`. A value `null` in `write` or `through` clears the field.
 
-The run writes `output`, `runs`, `run`, `made`, `taken` (the full input, less `failed`), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label. Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
+The run writes `output`, `runs`, `run`, `made`, `taken` (the full input, less `failed`), and `problem` (cleared with no problem). It adds `spent` to the field `spent`. A hash that `runs` holds keeps its item and its label (with `renote`, it gets the notes of `make` and keeps its reserved notes). Each other picture gets the notes of `make`, `run`, and `number`. `output` holds each hash one time, at its first place. The run clears the note `dropped` of an item that it puts into `output`.
 
 The handler reads the prop names, the key `stage`, and the code hash from `context.sidecar`. With no key `stage`, the handler reads the key as `{}`. A run with no `context.sidecar` fails: `The script has no key stage in its sidecar.`
 

@@ -221,6 +221,24 @@ describe('stage', () => {
     })
   })
 
+  it('gives make the model of the task context, and no model with none', async () => {
+    const model = { criteriaMark: 'none', ask: () => Promise.resolve({ text: '', tokens: 0 }) }
+    let seen: StageContext | undefined
+    await start((_request, stageContext) => {
+      seen = stageContext
+      return { pictures: [] }
+    }, {})
+    expect(seen !== undefined && 'model' in seen).toBe(false)
+
+    const fake = fakeContext({}, sidecarOf({}))
+    const run = stage((_request, stageContext) => {
+      seen = stageContext
+      return { pictures: [] }
+    }).run as unknown as (props: Props, context: unknown) => Promise<unknown>
+    await run({}, { ...fake.context, model })
+    expect(seen?.model).toBe(model)
+  })
+
   it('gives make the context of a stage', async () => {
     let seen: StageContext | undefined
     const { context, progressed } = await start((_request, stageContext) => {
@@ -466,6 +484,41 @@ describe('a dropped picture', () => {
     const passed = item('a', { run: 1, number: 7 })
     expect(result.output).toStrictEqual([passed])
     expect(result.runs).toStrictEqual([passed])
+  })
+
+  it('replaces the notes of make of an item in runs when the outcome has renote, and keeps its reserved notes', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50, spread: 2, problem: 'old' })
+    const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { score: 80 } }], renote: true }), {
+      input,
+      runs: [held],
+      run: 1,
+    })
+    const renoted = item('a', { run: 1, number: 7, name: 'hero', score: 80 })
+    expect(result.output).toStrictEqual([renoted])
+    expect(result.runs).toStrictEqual([renoted])
+  })
+
+  it('refreshes the old output item of a run that adds when the outcome has renote', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50, spread: 2 })
+    const { result } = await start(
+      () => ({ pictures: [{ image: 'a', notes: { score: 80 } }], renote: true }),
+      { input, output: [held], runs: [held], run: 1 },
+      { add: true },
+    )
+    const renoted = item('a', { run: 1, number: 7, name: 'hero', score: 80 })
+    expect(result.output).toStrictEqual([renoted])
+    expect(result.runs).toStrictEqual([renoted])
+  })
+
+  it('keeps the old notes with no renote', async () => {
+    const held = item('a', { run: 1, number: 7, name: 'hero', score: 50 })
+    const { result } = await start(() => ({ pictures: [{ image: 'a', notes: { score: 80 } }] }), {
+      input,
+      runs: [held],
+      run: 1,
+    })
+    expect(result.output).toStrictEqual([held])
+    expect(result.runs).toStrictEqual([held])
   })
 
   it('gets the notes of make when it passes in a later run, and keeps its label', async () => {

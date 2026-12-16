@@ -55,6 +55,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",

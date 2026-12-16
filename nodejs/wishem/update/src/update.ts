@@ -17,6 +17,7 @@ import {
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
 import { errorLine } from './error-line.js'
 import { frozenValues } from './event-values.js'
+import { needsPerson } from './needs-person.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
 import {
   SET_RUNNING,
@@ -345,7 +346,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       if (settings !== undefined) {
         const gated =
           options.isPerson !== undefined &&
-          (script.secrets?.length ?? 0) > 0 &&
+          needsPerson(script) &&
           (input.type !== UPDATE_SEND || !options.isPerson(input.source))
         if (
           !gated &&
