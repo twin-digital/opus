@@ -122,10 +122,10 @@ export const lastBlock = (csv) => {
   }
 }
 
-/** The released milestones with no line that is not before the minute of the block, in the order of released. */
-export const missingLines = ({ released, times, block }) => {
+/** The released milestones that are not paused and have no line that is not before the minute of the block, in the order of released. */
+export const missingLines = ({ released, times, block, paused = [] }) => {
   const from = Math.floor(block.getTime() / 60_000) * 60_000
-  return released.filter((number) => !(times.get(number)?.getTime() >= from))
+  return released.filter((number) => !paused.includes(number) && !(times.get(number)?.getTime() >= from))
 }
 
 /** True when the last pace check is above pace.slotDownAbove: the lead throttles on purpose. */
@@ -153,7 +153,7 @@ export const decide = (input, slots, lines = null) => {
       `${slots.free} implementation slot(s) are free (${slots.used} of ${slots.limit} in use; soft cap of pace-log.csv). ` +
       'Dispatch work into each free slot now. The dispatch hook runs the check with the line `Check:` of the brief. ' +
       'Choose the work by R-037. If no work can start, ' +
-      `run \`node ${SHEET_SCRIPT} no-start <number> "<reason>" [<number> "<reason>"]...\` with each released milestone, ` +
+      `run \`node ${SHEET_SCRIPT} no-start <number> "<reason>" [<number> "<reason>"]...\` with each released milestone that is not paused, ` +
       'in the order of control/milestones.json; then end the turn. Do not edit these lines by hand.' +
       `\nA valid brief head:\n${briefHead()}`,
   }
@@ -178,7 +178,7 @@ const NO_START_STATE = 'lead-no-start.json'
 const releasedWork = (state) => {
   const { released, paused } = JSON.parse(readFileSync(join(state, 'control', 'milestones.json'), 'utf8'))
   if (!Array.isArray(released)) throw new Error('control/milestones.json has no array released')
-  return { released, paused: Object.keys(paused ?? {}) }
+  return { released, paused: Object.keys(paused ?? {}).map(Number) }
 }
 
 /** The text that changes with the slot count or the released work. */
@@ -206,6 +206,7 @@ const checkLines = (state, now) => {
     if (!block) throw new Error('lead-stops.csv has no blocked row')
     const missing = missingLines({
       released: work.released,
+      paused: work.paused,
       times: lineTimes(noStartBlock(text), now),
       block: block.time,
     })

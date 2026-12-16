@@ -8,6 +8,11 @@ export const NO_START_HEADING = '## Slot lines (no start)'
 export const NO_START_LINE =
   /^- M(\d+): (?:(\d{2}):(\d{2})Z|(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z))(?=\s|$)/
 
+const PAUSED_PREFIX = 'Paused (control/milestones.json):'
+
+/** The one line of the paused milestones. */
+export const pausedLine = (paused) => `${PAUSED_PREFIX} ${paused.map((number) => `M${number}`).join(', ')}`
+
 /** The most bytes of the sheet in the resume text. */
 export const RESUME_SHEET_BYTES = 20 * 1024
 
@@ -27,10 +32,11 @@ export const noStartBlock = (text) => {
 
 /**
  * The sheet with one no-start line for each entry `[milestone, reason]`, in the no-start block.
- * Each earlier no-start line of these milestones in the block is removed. The block is added when the sheet has none.
+ * Each earlier no-start line of these milestones and of the paused ones in the block is removed.
+ * The paused milestones (numbers) show in one line. The block is added when the sheet has none.
  */
-export const writeNoStart = (text, entries, now) => {
-  const numbers = new Set(entries.map(([number]) => number))
+export const writeNoStart = (text, entries, now, paused = []) => {
+  const numbers = new Set([...entries.map(([number]) => number), ...paused])
   const lines = text.split('\n')
   if (!blockRange(lines)) {
     while (lines.at(-1) === '') lines.pop()
@@ -40,8 +46,12 @@ export const writeNoStart = (text, entries, now) => {
   const time = now.toISOString().slice(11, 16)
   const kept = lines
     .slice(start + 1, end)
-    .filter((line) => line.trim() !== '' && !numbers.has(Number(NO_START_LINE.exec(line)?.[1])))
+    .filter(
+      (line) =>
+        line.trim() !== '' && !line.startsWith(PAUSED_PREFIX) && !numbers.has(Number(NO_START_LINE.exec(line)?.[1])),
+    )
   const added = entries.map(([number, reason]) => `- M${number}: ${time}Z ${reason}`)
+  if (paused.length > 0) added.push(pausedLine(paused))
   lines.splice(start + 1, end - start - 1, '', ...kept, ...added, '')
   return lines.join('\n')
 }
