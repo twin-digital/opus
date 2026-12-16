@@ -530,7 +530,16 @@ describe('runOnlyItems', () => {
   it('gives one item with runOnly for an asset of the live model only, with the uses of the live model', () => {
     const live = model({ assets: [ring, glow], entities: [entity('e_1', [sprite({ [FIRST]: glow.id })])] })
     expect(runOnlyItems(model({ assets: [ring] }), live)).toEqual([
-      { id: glow.id, label: 'Image', shortId: 'a_9c8b7a6d', enabled: true, uses: 1, hash: HASH_B, runOnly: true },
+      {
+        id: glow.id,
+        label: 'Image',
+        shortId: 'a_9c8b7a6d',
+        enabled: true,
+        uses: 1,
+        hash: HASH_B,
+        terms: ['Image', 'Image', glow.id],
+        runOnly: true,
+      },
     ])
   })
 
