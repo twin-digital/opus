@@ -262,15 +262,15 @@ Each step is an automated test. The results are the results after the change. Th
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.script-problems.guide.test.ts` (new). A copy of `sample-product` (model and scripts) in a temporary folder; `Count.ts` has the text `export default {` (a syntax error). The start runs as a child process with `--port 0 --hub-port 0`. Each wait for the part has a limit of 5 s (expected 1 s); timeout 90 s.
 
-1. The output has `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: `, then `wishem: the workbench starts with this problem; the problems panel shows it`, then `wishem: workbench at`. A link client reads `scripts` with one row: `error`, `Count.ts`, the thing `Script Count · Counter`.
-2. Save the correct `Count.ts`: in 5 s, the part has no key `scripts`.
-3. With no Run, save the syntax error again: in 5 s, the row is back.
-4. Save `Count.script.json` with the text `{`: the row has the file `Count.script.json` and the message `the text is not valid JSON`. Restore it.
-5. Add `Extra.script.json` with no `Extra.ts`: the row has the file `Extra.script.json` and the message `the script has no code file Extra.ts`. Remove it.
-6. Save a `Count.ts` that imports `./missing.js`: the row has the file `Count.ts`.
-7. Run (`constructs/start` of the product through the link): the entry of the construct has the status `failed`. Restore `Count.ts`.
-8. No text of the part holds the temporary folder in each step.
-9. Stop the workbench (SIGINT) during a check that the test holds with a script that loops at load: no check child stays. The looping script is `console.log('pid ' + process.pid); for (;;) {}`. The test sends SIGINT after the line `wishem: check: pid <pid>`, then asserts that `<pid>` is gone (`untilGone` of `src/test/process-gone.ts`) and that the exit code is 0.
+1) The output has `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: `, then `wishem: the workbench starts with this problem; the problems panel shows it`, then `wishem: workbench at`. A link client reads `scripts` with one row: `error`, `Count.ts`, the thing `Script Count · Counter`.
+2) Save the correct `Count.ts`: in 5 s, the part has no key `scripts`.
+3) With no Run, save the syntax error again: in 5 s, the row is back.
+4) Save `Count.script.json` with the text `{`: the row has the file `Count.script.json` and the message `the text is not valid JSON`. Restore it.
+5) Add `Extra.script.json` with no `Extra.ts`: the row has the file `Extra.script.json` and the message `the script has no code file Extra.ts`. Remove it.
+6) Save a `Count.ts` that imports `./missing.js`: the row has the file `Count.ts`.
+7) Run (`constructs/start` of the product through the link): the entry of the construct has the status `failed`. Restore `Count.ts`.
+8) No text of the part holds the temporary folder in each step.
+9) Stop the workbench (SIGINT) during a check that the test holds with a script that loops at load: no check child stays. The looping script is `console.log('pid ' + process.pid); for (;;) {}`. The test sends SIGINT after the line `wishem: check: pid <pid>`, then asserts that `<pid>` is gone (`untilGone` of `src/test/process-gone.ts`) and that the exit code is 0.
 
 ### Step 2: a start with a check that does not end
 
@@ -280,11 +280,11 @@ Each step is an automated test. The results are the results after the change. Th
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=script-problems` (new file `tests/script-problems.guide.spec.ts`, the server `run`, the folder `.e2e-run-scripts`). Each save waits 5 s for the panel (expected 2 s); timeout 60 s. Each test restores `Count.ts` at its end, also on a failure. `reset` of `tests/reload-support.ts` waits until the part `problems` holds no row of the key `scripts`.
 
-1. The product does not run. Save a syntax error into `Count.ts`. Select `Problems`: a row `Error`, `Count.ts`, `Script Count · Counter`, and the tab shows `1 error`, before a click on Run.
-2. Press Run: the run tool shows `Failed` and the message. Select `Wishes`, then `Problems`: each tab works; the app bar and the product panel take a click.
-3. Save the correct `Count.ts`: in 5 s the row of `Count.ts` leaves, with no reload, and the panel shows one row: the run state `Failed`, with no file (spec `run-problems`). Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances.
-4. The product runs. Save a syntax error into `Count.ts`: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded:`.
-5. No text of the panel holds the folder `.e2e-run-scripts` as an absolute path.
+1) The product does not run. Save a syntax error into `Count.ts`. Select `Problems`: a row `Error`, `Count.ts`, `Script Count · Counter`, and the tab shows `1 error`, before a click on Run.
+2) Press Run: the run tool shows `Failed` and the message. Select `Wishes`, then `Problems`: each tab works; the app bar and the product panel take a click.
+3) Save the correct `Count.ts`: in 5 s the row of `Count.ts` leaves, with no reload, and the panel shows one row: the run state `Failed`, with no file (spec `run-problems`). Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances.
+4) The product runs. Save a syntax error into `Count.ts`: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded:`.
+5) No text of the panel holds the folder `.e2e-run-scripts` as an absolute path.
 
 ### Step 4: `wishem workbench`, `wishem start`, and `wishem build`
 
