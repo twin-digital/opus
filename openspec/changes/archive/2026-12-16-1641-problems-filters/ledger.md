@@ -30,3 +30,10 @@ Plan of #1641.
 - Ruling: R10, reject Minor 10. The unit test of Task 2.1 covers a match on the label of the thing only.
 - Ruling: R11, accept Minor 11. The specimen "Table, sortable" shows an ascending and a descending column.
 - Note: the MODIFIED requirements of `problem-navigation` copy the text of the branch `1640-go-to-problem` (18cd6996e), because #1640 is not on `main`. The finisher reads the main spec again before the archive.
+
+## Apply progress
+
+- Task 1: done. T1-I1 fixed (5 UI runs, all 16 passed). Baselines of the groups forms and tables wait for the CI run of PR 2527 (ci-baselines.mjs; the lead takes them later).
+- Task 2: done (f91d4f2d5), review T2-review.txt, 2 Minor deferred.
+- Task 3: done (7b18b81d6), review T3-review.txt, 2 Minor deferred. Baselines of the group problems wait for the CI run of PR 2527. start.test.ts fails in the worktree (no dist of wishem-agent).
+- Task 4: done (72e610939). T4-I1 rejected as Minor class (ruling R1), T4-I2 fixed and re-reviewed (T4-re-review.txt), T4-M2 deferred. origin/main merged (c6f146549). Baselines of forms, tables, problems wait for the CI run of PR 2527 (the lead takes them later). The ship of 72e610939 used --wip: lint of @thrashplay/wishem and designer-driver fails with no change of those packages (no-unsafe on dist import). All 4 tasks done.

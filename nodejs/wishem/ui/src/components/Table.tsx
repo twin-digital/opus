@@ -7,6 +7,10 @@ export interface TableColumn {
    * A CSS length, for example `7rem`. No value: the column takes the rest.
    */
   width?: string
+  /**
+   * With `TableProps.sort`, the header is a sort button.
+   */
+  sortable?: boolean
 }
 
 export interface TableRow {
@@ -25,6 +29,20 @@ export interface TableSelection {
   onActivate: (key: string) => void
 }
 
+export type SortDirection = 'ascending' | 'descending'
+
+export interface TableSort {
+  /**
+   * The ID of the sorted column.
+   */
+  column: string
+  direction: SortDirection
+  /**
+   * A click, Enter, or Space on the header button of a sortable column.
+   */
+  onSort: (column: string) => void
+}
+
 export interface TableProps {
   /**
    * The name of the region and of the table.
@@ -40,6 +58,10 @@ export interface TableProps {
    * With a value, the rows are selectable: the table is a grid, and the rows take the focus in place of the region.
    */
   selection?: TableSelection
+  /**
+   * With a value, the header of each sortable column is a button. The table does not change the order of `rows`.
+   */
+  sort?: TableSort
 }
 
 const regionClass = [
@@ -49,6 +71,11 @@ const regionClass = [
 
 const headerClass =
   'border-b border-line py-1.5 pr-3 text-left font-mono text-label font-medium text-fg-muted uppercase'
+
+const sortButtonClass = [
+  'inline-flex cursor-pointer items-center gap-1 font-mono text-label font-medium text-fg-muted uppercase',
+  'st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text',
+].join(' ')
 
 const SCROLL_STEP = 40
 
@@ -68,8 +95,12 @@ const cellClass = 'border-b border-line py-1.5 pr-3 align-top text-ui text-fg'
  * row with the focus, else the selected row, else the first). Up, Down, Home, and End move the focus and do not select.
  * Enter, Space, and a click call `onActivate`, but a click that ends a text selection does not. Left and Right scroll
  * the region by 40 pixels. The region is then out of the focus order.
+ *
+ * With `sort`, the header cell of each sortable column holds a button that calls `onSort` with the column ID. The
+ * header cell of the sorted column has `aria-sort` and shows the arrow of the direction. The header buttons come
+ * before the rows in the focus order. The table keeps the order of `rows`.
  */
-export const Table = ({ label, columns, rows, empty, selection }: TableProps): ReactElement => {
+export const Table = ({ label, columns, rows, empty, selection, sort }: TableProps): ReactElement => {
   const [focused, setFocused] = useState<string>()
   const body = useRef<HTMLTableSectionElement>(null)
   const region = useRef<HTMLDivElement>(null)
@@ -164,8 +195,26 @@ export const Table = ({ label, columns, rows, empty, selection }: TableProps): R
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.id} scope='col' className={headerClass}>
-                {column.header}
+              <th
+                key={column.id}
+                scope='col'
+                aria-sort={sort?.column === column.id ? sort.direction : undefined}
+                className={headerClass}
+              >
+                {sort !== undefined && column.sortable === true ?
+                  <button
+                    type='button'
+                    className={sortButtonClass}
+                    onClick={() => {
+                      sort.onSort(column.id)
+                    }}
+                  >
+                    {column.header}
+                    {sort.column === column.id && (
+                      <span aria-hidden='true'>{sort.direction === 'ascending' ? '▲' : '▼'}</span>
+                    )}
+                  </button>
+                : column.header}
               </th>
             ))}
           </tr>

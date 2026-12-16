@@ -13,6 +13,7 @@ import {
 import { Dock, type DockTab } from './components/Dock.js'
 import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
+import { entityScope, START_VIEW, type ProblemScope, type ProblemView } from './components/problem-view.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
 import { problemPlace, type PlaceResult } from './components/problem-place.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
@@ -363,6 +364,12 @@ interface BottomDockProps {
   problems: readonly ProductProblem[]
   onGoTo: (problem: ProductProblem) => PlaceResult
   /**
+   * The filters and the sort of the problems panel. The page keeps them.
+   */
+  problemView: ProblemView
+  onProblemView: (view: ProblemView) => void
+  scope: ProblemScope
+  /**
    * Pixels. No value: the maximum height `--dock-max-height`.
    */
   height: number | undefined
@@ -446,6 +453,9 @@ const BottomDock = ({
   selection,
   problems,
   onGoTo,
+  problemView,
+  onProblemView,
+  scope,
   height,
   folded,
   onHeight,
@@ -476,7 +486,15 @@ const BottomDock = ({
           id: 'problems',
           label: 'Problems',
           after: <ProblemCounts {...countProblems(problems)} />,
-          panel: <ProblemsPanel problems={problems} onGoTo={onGoTo} />,
+          panel: (
+            <ProblemsPanel
+              problems={problems}
+              onGoTo={onGoTo}
+              view={problemView}
+              onView={onProblemView}
+              scope={scope}
+            />
+          ),
         },
       ]
     : []),
@@ -630,6 +648,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   }
 
   const [selection, setSelection] = useState<readonly string[]>([])
+  const [problemView, setProblemView] = useState<ProblemView>(START_VIEW)
   const [open, setOpen] = useState<OpenType>()
   const [reveal, setReveal] = useState<Reveal>()
   const closeGuard = useRef<(next: () => void) => void>(undefined)
@@ -642,6 +661,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   )
   const problems = useMemo(() => withRunFailure(joined, failure), [joined, failure])
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
+  const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
@@ -757,6 +777,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             selection={selection}
             problems={problems}
             onGoTo={goTo}
+            problemView={problemView}
+            onProblemView={setProblemView}
+            scope={scope}
             height={layout.dockHeight}
             folded={layout.dockFolded}
             onHeight={(dockHeight) => {

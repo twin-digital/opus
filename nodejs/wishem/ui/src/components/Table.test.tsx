@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
-import { Table, type TableColumn, type TableRow } from './Table.js'
+import { Table, type TableColumn, type TableRow, type TableSort } from './Table.js'
 
 const columns: TableColumn[] = [
   { id: 'name', header: 'Name', width: '7rem' },
@@ -209,6 +209,116 @@ describe('Table', () => {
       press(document.activeElement ?? undefined, 'ArrowUp')
       press(document.activeElement ?? undefined, 'Enter')
       expect(onActivate.mock.calls).toEqual([['b']])
+    })
+  })
+
+  describe('with sort', () => {
+    const sortable: TableColumn[] = [
+      { id: 'name', header: 'Name', width: '7rem', sortable: true },
+      { id: 'note', header: 'Note' },
+      { id: 'size', header: 'Size', width: '5rem', sortable: true },
+    ]
+    const three: TableRow[] = [
+      { key: 'c', cells: { name: 'Gamma', note: 'Third', size: '3' } },
+      { key: 'a', cells: { name: 'Alpha', note: 'First', size: '1' } },
+      { key: 'b', cells: { name: 'Beta', note: 'Second', size: '2' } },
+    ]
+    const headers = () => Array.from(view.container.querySelectorAll<HTMLElement>('th'))
+    const drawSorted = (sort: TableSort, selection?: { selected?: string; onActivate: (key: string) => void }) => {
+      view.draw(<Table label='Items' columns={sortable} rows={three} empty='None.' sort={sort} selection={selection} />)
+    }
+    const press = (element: Element | undefined, key: string) => {
+      act(() => {
+        element?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      })
+    }
+
+    it('puts a button in each sortable header and none in the other headers', () => {
+      drawSorted({ column: 'name', direction: 'ascending', onSort: () => undefined })
+      expect(headers().map((header) => header.querySelectorAll('button').length)).toEqual([1, 0, 1])
+      expect(headers()[0]?.querySelector('button')?.type).toBe('button')
+      expect(headers()[1]?.textContent).toBe('Note')
+    })
+
+    it('puts no button in a header when there is no sort', () => {
+      view.draw(<Table label='Items' columns={sortable} rows={three} empty='None.' />)
+      expect(view.container.querySelectorAll('th button')).toHaveLength(0)
+      expect(headers().some((header) => header.hasAttribute('aria-sort'))).toBe(false)
+    })
+
+    it('calls onSort with the column ID on a click', () => {
+      const onSort = vi.fn()
+      drawSorted({ column: 'name', direction: 'ascending', onSort })
+      act(() => headers()[2]?.querySelector('button')?.click())
+      expect(onSort.mock.calls).toEqual([['size']])
+    })
+
+    it('uses a native button, so that Enter and Space act as a click', () => {
+      const onSort = vi.fn()
+      drawSorted({ column: 'name', direction: 'ascending', onSort })
+      const target = headers()[0]?.querySelector('button')
+      expect(target?.tagName).toBe('BUTTON')
+      expect(target?.disabled).toBe(false)
+      act(() => target?.click())
+      expect(onSort.mock.calls).toEqual([['name']])
+    })
+
+    it('sets aria-sort on the sorted header only, with the direction', () => {
+      drawSorted({ column: 'size', direction: 'descending', onSort: () => undefined })
+      expect(headers().map((header) => header.getAttribute('aria-sort'))).toEqual([null, null, 'descending'])
+      drawSorted({ column: 'name', direction: 'ascending', onSort: () => undefined })
+      expect(headers().map((header) => header.getAttribute('aria-sort'))).toEqual(['ascending', null, null])
+    })
+
+    it('shows the arrow of the direction in a hidden span on the sorted header only', () => {
+      drawSorted({ column: 'name', direction: 'ascending', onSort: () => undefined })
+      const arrows = Array.from(view.container.querySelectorAll('th span[aria-hidden="true"]'))
+      expect(arrows.map((arrow) => arrow.textContent)).toEqual(['▲'])
+      drawSorted({ column: 'name', direction: 'descending', onSort: () => undefined })
+      expect(view.container.querySelector('th span[aria-hidden="true"]')?.textContent).toBe('▼')
+      expect(headers()[0]?.querySelector('button')?.textContent).toContain('Name')
+    })
+
+    it('keeps the order of the rows of the caller', () => {
+      drawSorted({ column: 'name', direction: 'ascending', onSort: () => undefined })
+      const names = Array.from(view.container.querySelectorAll('tbody tr')).map(
+        (row) => row.querySelector('td')?.textContent,
+      )
+      expect(names).toEqual(['Gamma', 'Alpha', 'Beta'])
+    })
+
+    it('puts the header buttons before the focused row in the Tab order', () => {
+      drawSorted({ column: 'name', direction: 'ascending', onSort: () => undefined }, { onActivate: () => undefined })
+      const tabbable = Array.from(view.container.querySelectorAll<HTMLElement>('button, [tabindex]')).filter(
+        (element) => element.tabIndex >= 0,
+      )
+      expect(tabbable.map((element) => element.textContent.slice(0, 5))).toEqual(['Name▲', 'Size', 'Gamma'])
+    })
+
+    it('gives the focus order 0 to the first row when the focused key leaves the rows', () => {
+      const onSort = () => undefined
+      const draw = (keys: string[]) => {
+        view.draw(
+          <Table
+            label='Items'
+            columns={sortable}
+            rows={three.filter((row) => keys.includes(row.key))}
+            empty='None.'
+            sort={{ column: 'name', direction: 'ascending', onSort }}
+            selection={{ onActivate: () => undefined }}
+          />,
+        )
+      }
+      draw(['c', 'a', 'b'])
+      const body = () => Array.from(view.container.querySelectorAll<HTMLElement>('tbody tr'))
+      act(() => {
+        body()[2]?.focus()
+      })
+      expect(body().map((row) => row.tabIndex)).toEqual([-1, -1, 0])
+      draw(['c', 'a'])
+      expect(body().map((row) => row.tabIndex)).toEqual([0, -1])
+      press(body()[0], 'ArrowDown')
+      expect(document.activeElement).toBe(body()[1])
     })
   })
 })

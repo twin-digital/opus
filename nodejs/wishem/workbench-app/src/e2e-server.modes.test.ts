@@ -134,6 +134,18 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-selection'),")
   })
 
+  it('has a mode for the filters of the problems with its folders, its fixtures, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withProblemFilters')?.name).toBe('problem-filters')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-problem-filters-${name}-'))`)
+      expect(ignored).toContain(`.e2e-problem-filters-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'problem-filters', 'additions.json'")
+    expect(source).toContain("'fixtures', 'problem-filters', 'problems.json'")
+    expect(playwrightConfig).toContain("server('problem-filters'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-filters'),")
+  })
+
   it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
     expect(modes.find((mode) => mode.flag === 'withToolTabs')?.name).toBe('tool-tabs')
     for (const name of ['model', 'product', 'scripts', 'views']) {

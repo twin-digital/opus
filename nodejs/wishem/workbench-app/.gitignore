@@ -141,6 +141,11 @@
 .e2e-problem-selection-scripts-*/
 .e2e-problem-selection-views-*/
 .e2e-problem-selection-wb-views/
+.e2e-problem-filters-model-*/
+.e2e-problem-filters-product-*/
+.e2e-problem-filters-scripts-*/
+.e2e-problem-filters-views-*/
+.e2e-problem-filters-wb-views/
 .e2e-view-problems-model/
 .e2e-view-problems-product/
 .e2e-view-problems-scripts/

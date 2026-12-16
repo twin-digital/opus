@@ -9,7 +9,7 @@ A click on a row, or Enter or Space on a row that has the focus, SHALL select th
 #### Scenario: A row of an entity
 
 - **WHEN** the panel has a row with the thing of the kind `entity` of the entity `Counter, Color`, and a person clicks the row
-- **THEN** the select Model shows `Product`, the entity list has `Counter, Color` as the current item, and the inspector shows it
+- **THEN** the select Model shows `Game`, the entity list has `Counter, Color` as the current item, and the inspector shows it
 
 #### Scenario: The row leaves
 

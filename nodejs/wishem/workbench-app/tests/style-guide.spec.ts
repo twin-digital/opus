@@ -206,32 +206,38 @@ test('the narrow remove check is 390 pixels wide and needs no horizontal scroll'
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
-test('the structure item Duplicate shows a highlight that Remove does not', async ({ page }) => {
-  const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
-  const limit = { timeout: SPECIMEN_MS }
-  const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
-  // The page scrolls to the top at each focus until the first input of a person. A key ends this.
-  await page.keyboard.press('Shift')
-  await duplicate.scrollIntoViewIfNeeded(limit)
-  // Two frames let the page settle after the scroll, so the pointer lands on the item.
-  await page.evaluate(
-    async () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
+test(
+  'the structure item Duplicate shows a highlight that Remove does not',
+  only('components-structure-light'),
+  async ({ page }) => {
+    const specimen = page.getByTestId('components-structure-light').getByTestId('entity-list-menu-highlighted')
+    const limit = { timeout: SPECIMEN_MS }
+    // The specimen then starts at the same whole offset whatever the other specimens hold.
+    await isolate(page, 'entity-list-menu-highlighted')
+    const duplicate = specimen.getByRole('menuitem', { name: /^Duplicate/ })
+    // The page scrolls to the top at each focus until the first input of a person. A key ends this.
+    await page.keyboard.press('Shift')
+    await duplicate.scrollIntoViewIfNeeded(limit)
+    // Two frames let the page settle after the scroll, so the pointer lands on the item.
+    await page.evaluate(
+      async () =>
+        new Promise<void>((resolve) => {
           requestAnimationFrame(() => {
-            resolve()
+            requestAnimationFrame(() => {
+              resolve()
+            })
           })
-        })
-      }),
-  )
-  await duplicate.hover(limit)
-  const background = (item: Locator) =>
-    item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
-  const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
-  // Base UI sets the highlight after the pointer move.
-  await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
-  await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
-})
+        }),
+    )
+    await duplicate.hover(limit)
+    const background = (item: Locator) =>
+      item.evaluate((element) => getComputedStyle(element).backgroundColor, undefined, limit)
+    const remove = await background(specimen.getByRole('menuitem', { name: /^Remove/ }))
+    // Base UI sets the highlight after the pointer move.
+    await expect.poll(async () => background(duplicate), { timeout: SPECIMEN_MS }).not.toBe(remove)
+    await expect(specimen).toHaveScreenshot('entity-list-menu-highlighted.png', limit)
+  },
+)
 
 test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
@@ -1146,6 +1152,29 @@ test.describe('components section', only(IN_TEST), () => {
       expect(cut).toEqual({ overflow: 'ellipsis', clipped: true })
     })
 
+    test(`${id}: a pressed toggle button has the accent border, and a toggle button not pressed has the control border`, async ({
+      page,
+    }) => {
+      await open(page, `components-forms-${theme}`)
+      const border = (testId: string, token: string) =>
+        specimen(page, id, 'Toggle button')
+          .getByTestId(testId)
+          .getByRole('button')
+          .evaluate((button, name) => {
+            const probe = document.createElement('span')
+            probe.style.color = `var(${name})`
+            button.append(probe)
+            const expected = getComputedStyle(probe).color
+            probe.remove()
+            return { actual: getComputedStyle(button).borderTopColor, expected }
+          }, token)
+      const pressed = await border('toggle-button-on', '--accent')
+      expect(pressed.actual).toBe(pressed.expected)
+      const notPressed = await border('toggle-button-off', '--control-border')
+      expect(notPressed.actual).toBe(notPressed.expected)
+      expect(pressed.actual).not.toBe(notPressed.actual)
+    })
+
     test(`${id}: the title field has the display typeface, no lowercase transform, and a maker caret`, async ({
       page,
     }) => {
@@ -1871,6 +1900,11 @@ test.describe('problems specimens', only('components-problems'), () => {
     'Problems, selected row with a place',
     'Problems, selected row with no place',
     'Problems, thing not on the page',
+    'Problems, filters at the start',
+    'Problems, a filter on',
+    'Problems, no matching row',
+    'Problems, no selected entity',
+    'Problems, sorted by file',
     'Dock, problems tab',
     'Dock, folded with problems',
     'Dock, narrow',
@@ -1973,8 +2007,53 @@ test.describe('problems specimens', only('components-problems'), () => {
 
     test(`${theme}: more than the limit shows 100 rows and the limit line`, async ({ page }) => {
       const box = specimen(page, 'Problems, more than the limit')
-      await expect(box.getByText('100 of 130 problems shown.')).toBeVisible()
+      await expect(box.getByText('100 of 130 shown.')).toBeVisible()
       await expect(box.getByRole('row')).toHaveCount(101)
+    })
+
+    test(`${theme}: the filter bar at the start has each control, and no shown line`, async ({ page }) => {
+      const box = specimen(page, 'Problems, filters at the start')
+      const bar = box.getByRole('group', { name: 'Filters' })
+      await expect(bar.getByRole('button', { name: 'Errors 2' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('button', { name: 'Messages 1' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(bar.getByRole('searchbox', { name: 'Filter problems' })).toBeVisible()
+      await expect(bar.getByRole('button', { name: 'Selected entity only' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('columnheader', { name: 'Severity' })).toHaveAttribute('aria-sort', 'ascending')
+    })
+
+    test(`${theme}: a filter on shows the shown line, and Clear filters brings back each row`, async ({ page }) => {
+      const box = specimen(page, 'Problems, a filter on')
+      await expect(box.getByText('1 of 6 shown.')).toBeVisible()
+      await expect(box.getByRole('row')).toHaveCount(2)
+      await expect(box.getByRole('button', { name: 'Warnings 3' })).toHaveAttribute('aria-pressed', 'false')
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toHaveValue('coin')
+      await box.getByRole('button', { name: 'Clear filters' }).click()
+      await expect(box.getByRole('row')).toHaveCount(7)
+      await expect(box.getByText('shown.')).toHaveCount(0)
+      await expect(box.getByRole('searchbox', { name: 'Filter problems' })).toBeFocused()
+    })
+
+    test(`${theme}: no matching row shows its text, Clear filters, and no table`, async ({ page }) => {
+      const box = specimen(page, 'Problems, no matching row')
+      await expect(box.getByText('No problem matches the filters.')).toBeVisible()
+      await expect(box.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(box.getByRole('table')).toHaveCount(0)
+      const none = specimen(page, 'Problems, no selected entity')
+      await expect(none.getByText('No entity of the product is selected.')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'Clear filters' })).toBeVisible()
+      await expect(none.getByRole('table')).toHaveCount(0)
+    })
+
+    test(`${theme}: sorted by file shows the file column ascending, and a click turns it`, async ({ page }) => {
+      const box = specimen(page, 'Problems, sorted by file')
+      const header = box.getByRole('columnheader', { name: 'File' })
+      await expect(header).toHaveAttribute('aria-sort', 'ascending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('Count.ts')
+      await header.getByRole('button').click()
+      await expect(header).toHaveAttribute('aria-sort', 'descending')
+      await expect(box.getByRole('row').nth(1).getByRole('cell').nth(2)).toHaveText('tasks/Fetch.ts')
     })
 
     test(`${theme}: the dock has the counts in the tab, and the dock is at most the maximum height`, async ({
@@ -2726,8 +2805,15 @@ test.describe('tables specimens', only('components-tables'), () => {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
 
-    test(`${theme}: the five specimens show, and the empty one has no table`, async ({ page }) => {
-      for (const name of ['Table', 'Table, empty', 'Table, long text', 'Table, narrow', 'Table, selectable']) {
+    test(`${theme}: the six specimens show, and the empty one has no table`, async ({ page }) => {
+      for (const name of [
+        'Table',
+        'Table, empty',
+        'Table, long text',
+        'Table, narrow',
+        'Table, selectable',
+        'Table, sortable',
+      ]) {
         await expect(specimen(page, name)).toHaveCount(1)
       }
       await expect(specimen(page, 'Table').getByRole('table', { name: 'Sample table' })).toBeVisible()
@@ -2749,6 +2835,24 @@ test.describe('tables specimens', only('components-tables'), () => {
       await page.keyboard.press('ArrowDown')
       await expect(rows.nth(1)).toBeFocused()
       await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    test(`${theme}: the sortable tables show the sorted column, and Tab reaches a header button with a focus ring`, async ({
+      page,
+    }) => {
+      const box = specimen(page, 'Table, sortable')
+      const up = box.getByRole('table', { name: 'Sample table, sorted ascending' })
+      const down = box.getByRole('table', { name: 'Sample table, sorted descending' })
+      await expect(up.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'ascending')
+      await expect(down.getByRole('columnheader', { name: /File/ })).toHaveAttribute('aria-sort', 'descending')
+      await expect(up.getByRole('columnheader', { name: /Severity/ })).not.toHaveAttribute('aria-sort')
+      const button = up.getByRole('button', { name: /Severity/ })
+      await specimen(page, 'Table, selectable').getByRole('grid').locator('tbody tr').first().focus()
+      await page.keyboard.press('Tab')
+      await expect(box.getByRole('region', { name: 'Sample table, sorted ascending' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(button).toBeFocused()
+      expect(await button.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid')
     })
 
     test(`${theme}: Right in the region of the narrow table scrolls it`, async ({ page }) => {
