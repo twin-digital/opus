@@ -81,9 +81,11 @@ const PARTS: readonly Part[] = [
 const valueText = (value: Measure['value'] | undefined): string =>
   value === undefined ? '-'
   : typeof value === 'object' ?
-    Object.entries(value)
-      .map(([key, one]) => `${key} ${String(one)}`)
-      .join(', ')
+    Object.keys(value).length === 0 ?
+      'none'
+    : Object.entries(value)
+        .map(([key, one]) => `${key} ${String(one)}`)
+        .join(', ')
   : String(value)
 
 const table = (rows: readonly (readonly string[])[]): string[] => {

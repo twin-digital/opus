@@ -12,3 +12,10 @@ T3-M3 | M | no own failing run shown for sheet.test.ts | deferred | follow-up in
 T3-M4 | M | crow's foot crosses the title divider of Submit in the entity diagram | deferred | cosmetic; follow-up in minor log
 T4-I1 | I | five-run result of calibrate tests only summarized in the report | fixed | 10 result lines in T4-implementer.txt
 T4-M1 | M | run with no submit has empty judge version, scores not compared with no hint | deferred | follow-up in minor log
+F-I1 | I | container diagram and table lack the reads of measures and calibrate | fixed | arrow and rows in render.mjs and README.md; viewed in light and dark
+F-I2 | I | architecture text names only init, start, submit, status and the old run files | fixed | README.md lines 67, 150, 151
+F-M1 | M | passing submits.jsonl row with no result.json gives fail | deferred | damaged run folder; follow-up in minor log
+F-M2 | M | designer actions per passing slot stays when scores are not compared | deferred | spec question for a later change; follow-up in minor log
+F-M3 | M | empty record prints an empty cell | fixed | tests in measures.test.ts and compare.test.ts
+F-M4 | M | two changesets hold two changes each | fixed | four changesets
+F-M5 | M | CLAUDE.md lacks compare, calibrate, commands.jsonl | fixed | two lines in nodejs/wishem/CLAUDE.md

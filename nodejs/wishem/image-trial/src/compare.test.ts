@@ -69,6 +69,20 @@ const makeRun = async (name: string, options: Options = {}): Promise<string> => 
 const diffLine = (text: string): string => text.split('\n').find((line) => line.startsWith('differs:')) ?? ''
 
 describe('compareRuns', () => {
+  it('prints none for a record with no key', async () => {
+    const empty = (cost: number): Measure[] => [
+      { name: 'image cost of a result', value: {}, source: 'private/gateway.jsonl' },
+      ...measuresOf(cost, 61, 66),
+    ]
+    const one = await makeRun('one', { measures: empty(1) })
+    const two = await makeRun('two', { measures: empty(2) })
+
+    const text = await compareRuns([one, two])
+
+    const row = text.split('\n').find((line) => line.startsWith('image cost of a result')) ?? ''
+    expect(row.split(/\s{2,}/)).toEqual(['image cost of a result', 'none', 'none'])
+  })
+
   it('prints one column for each run and one row for each measure', async () => {
     const one = await makeRun('one', { measures: measuresOf(1.5, 61, 66) })
     const two = await makeRun('two', { measures: measuresOf(2.25, 72, 77) })

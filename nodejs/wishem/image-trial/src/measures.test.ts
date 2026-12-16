@@ -481,6 +481,12 @@ describe('formatMeasures', () => {
     expect(keys).toMatch(/^keys {4}12 +a\.jsonl$/)
     expect(wishes).toMatch(/^wishes {2}w1 1 +b$/)
   })
+
+  it('prints none for a record with no key', () => {
+    const [line] = formatMeasures([{ name: 'image cost of a result', value: {}, source: 'private/gateway.jsonl' }])
+
+    expect(line).toBe('image cost of a result  none  private/gateway.jsonl')
+  })
 })
 
 describe('the command measures', () => {

@@ -497,9 +497,11 @@ export const writeMeasures = async (run: string, measures: readonly Measure[]): 
 
 const valueText = (value: Measure['value']): string =>
   typeof value === 'object' ?
-    Object.entries(value)
-      .map(([key, one]) => `${key} ${String(one)}`)
-      .join(', ')
+    Object.keys(value).length === 0 ?
+      'none'
+    : Object.entries(value)
+        .map(([key, one]) => `${key} ${String(one)}`)
+        .join(', ')
   : String(value)
 
 /**
