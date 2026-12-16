@@ -67,3 +67,5 @@ export {
 export { packageImports } from './imports.js'
 export { packageNameOf } from './package-name.js'
 export { deniedPackage } from './denied-package.js'
+export { ModelCommandError, criteriaMarkOf } from './model.js'
+export type { ModelAnswer, ModelRequest, TaskModel } from './model.js'

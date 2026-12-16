@@ -18,8 +18,8 @@ Read: design.md D5, D6, D7, "Interfaces", "Rules of the tests"; spec `wishem/ima
 Files: `nodejs/wishem/image-pipeline/stages/judge-core.ts` (new), `nodejs/wishem/image-pipeline/src/judge-core.test.ts` (new), `nodejs/wishem/scripts/src/model.ts` (new: `ModelRequest`, `ModelAnswer`, `TaskModel`, `criteriaMarkOf`), `nodejs/wishem/scripts/src/model.test.ts` (new), `nodejs/wishem/scripts/src/index.ts`
 Interfaces: consumes `Rgba`, `NamedPicture` (#2504); produces `ModelRequest`, `ModelAnswer`, `TaskModel`, `criteriaMarkOf`, `ModelCall`, `scaleUp`, `judgeVersion`, the three system texts, `CRITERIA_MARKER`, and the sample logic of `judgePictures` and `judgeSet` (no leak check yet)
 
-- [ ] 2.1 Write the tests of each scenario of the two requirements and of `criteriaMarkOf`, with a fake `ModelCall` of the test, and with `encode` as an option of `judgePictures` and `judgeSet`; show the failing run
-- [ ] 2.2 Implement the types and `criteriaMarkOf` in `scripts`; implement `scaleUp` (D6), the system texts in the marker form (D5), the samples, the mean, the spread, and the choice of the notes (D7), and `judgeVersion`; verify the tests pass
+- [x] 2.1 Write the tests of each scenario of the two requirements and of `criteriaMarkOf`, with a fake `ModelCall` of the test, and with `encode` as an option of `judgePictures` and `judgeSet`; show the failing run
+- [x] 2.2 Implement the types and `criteriaMarkOf` in `scripts`; implement `scaleUp` (D6), the system texts in the marker form (D5), the samples, the mean, the spread, and the choice of the notes (D7), and `judgeVersion`; verify the tests pass
 
 ## Task 3: The leak check
 

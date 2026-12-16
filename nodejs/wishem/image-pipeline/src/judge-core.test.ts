@@ -1,0 +1,299 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { ModelCommandError, type ModelAnswer, type ModelRequest } from '@thrashplay/wishem-scripts'
+import {
+  CRITERIA_MARKER,
+  checkSystemText,
+  judgePictures,
+  judgeSet,
+  judgeSystemText,
+  judgeVersion,
+  scaleUp,
+  setJudgeSystemText,
+  type ModelCall,
+  type NamedPicture,
+  type Rgba,
+} from '../stages/judge-core.js'
+
+const picture = (width: number, height: number, fill = 7): Rgba => ({
+  width,
+  height,
+  data: new Uint8Array(width * height * 4).fill(fill),
+})
+
+/**
+ * A fake encoder: the bytes are the size, so a test sees what the judge encoded.
+ */
+const encode = (p: Rgba): Uint8Array => new TextEncoder().encode(`${p.width}x${p.height}:${p.data[0]}`)
+const decodeBytes = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
+
+const answer = (score: number, notes: string[] = [`note ${score}`], tokens = 100): ModelAnswer => ({
+  text: JSON.stringify({ score, notes }),
+  tokens,
+})
+
+/**
+ * A model call that gives the answers of a list in order and keeps each request.
+ */
+const fake = (answers: (ModelAnswer | Error)[]): { call: ModelCall; requests: ModelRequest[] } => {
+  const requests: ModelRequest[] = []
+  const call: ModelCall = (request) => {
+    requests.push(request)
+    if (requests.length > answers.length) {
+      return Promise.reject(new Error('The fake has no more answers.'))
+    }
+    const next = answers[requests.length - 1]
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next)
+  }
+  return { call, requests }
+}
+
+const MARK = '9f2c4a10b7e1'
+
+describe('scaleUp', () => {
+  it('uses the largest whole factor from 1 to 16 at which the longest side is at most 512', () => {
+    expect(scaleUp(picture(64, 32)).width).toBe(512)
+    expect(scaleUp(picture(64, 32)).height).toBe(256)
+    expect(scaleUp(picture(100, 20)).width).toBe(500)
+    expect(scaleUp(picture(20, 100)).height).toBe(500)
+    expect(scaleUp(picture(5, 5)).width).toBe(80)
+  })
+
+  it('caps the factor at 16', () => {
+    expect(scaleUp(picture(2, 2)).width).toBe(32)
+  })
+
+  it('keeps a picture that is larger than 512', () => {
+    const big = picture(600, 10)
+    expect(scaleUp(big)).toBe(big)
+    const edge = picture(513, 10)
+    expect(scaleUp(edge)).toBe(edge)
+    expect(scaleUp(picture(512, 4)).width).toBe(512)
+  })
+
+  it('repeats each pixel with nearest-neighbour', () => {
+    const p: Rgba = { width: 2, height: 1, data: Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8) }
+    const scaled = scaleUp(p)
+    expect(scaled.width).toBe(32)
+    expect(scaled.height).toBe(16)
+    expect([...scaled.data.slice(0, 4)]).toEqual([1, 2, 3, 4])
+    expect([...scaled.data.slice(15 * 4, 16 * 4)]).toEqual([1, 2, 3, 4])
+    expect([...scaled.data.slice(16 * 4, 17 * 4)]).toEqual([5, 6, 7, 8])
+    const lastRow = 15 * 32 * 4
+    expect([...scaled.data.slice(lastRow + 31 * 4, lastRow + 32 * 4)]).toEqual([5, 6, 7, 8])
+  })
+})
+
+describe('the system texts', () => {
+  it('end with Criteria: and the criteria, and hold no other criteria', () => {
+    for (const make of [judgeSystemText, setJudgeSystemText, checkSystemText]) {
+      expect(make(CRITERIA_MARKER).endsWith(`Criteria: ${CRITERIA_MARKER}`)).toBe(true)
+      expect(make(CRITERIA_MARKER).split(CRITERIA_MARKER)).toHaveLength(2)
+      expect(make('some criteria').endsWith('Criteria: some criteria')).toBe(true)
+    }
+  })
+
+  it('are three different texts, and the check text names the leak answer form', () => {
+    const texts = [judgeSystemText, setJudgeSystemText, checkSystemText].map((make) => make(CRITERIA_MARKER))
+    expect(new Set(texts).size).toBe(3)
+    expect(texts[2]).toContain('answer form: leak')
+    expect(CRITERIA_MARKER).toBe('{{criteria}}')
+  })
+})
+
+describe('judgeVersion', () => {
+  it('is j1, the models, the samples, and the criteria mark', () => {
+    expect(judgeVersion({ samples: 3, model: 'm1', checkModel: 'm2' }, MARK)).toBe(`j1/m1/m2/3/${MARK}`)
+  })
+
+  it('uses the defaults', () => {
+    expect(judgeVersion({}, MARK)).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/3/${MARK}`)
+  })
+})
+
+describe('judgePictures', () => {
+  const opts = (call: ModelCall, settings = {}) => ({ call, criteriaMark: MARK, settings, encode })
+
+  it('asks once for one picture with one sample, and counts the tokens', async () => {
+    const { call, requests } = fake([answer(72, ['Good outline.'], 1280)])
+    const [result] = await judgePictures([picture(64, 64)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(1)
+    expect(requests[0].system).toBe(judgeSystemText(CRITERIA_MARKER))
+    expect(requests[0].model).toBe('claude-opus-5-5')
+    expect(requests[0].images.map(decodeBytes)).toEqual(['512x512:7'])
+    expect(requests[0].text).toContain('"score"')
+    expect(result).toMatchObject({
+      score: 72,
+      spread: 0,
+      notes: ['Good outline.'],
+      held: false,
+      refused: 0,
+      tokens: 1280,
+      judge: `j1/claude-opus-5-5/claude-haiku-5-5/1/${MARK}`,
+      rawRefused: [],
+    })
+    expect(result.problem).toBeUndefined()
+  })
+
+  it('uses the model of the settings', async () => {
+    const { call, requests } = fake([answer(50)])
+    await judgePictures([picture(8, 8)], opts(call, { samples: 1, model: 'other-model' }))
+    expect(requests[0].model).toBe('other-model')
+  })
+
+  it('gives the mean, the spread, and the notes of the second sample for 60, 70, 80', async () => {
+    const { call } = fake([answer(60, ['first']), answer(70, ['second']), answer(80, ['third'])])
+    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    expect(result).toMatchObject({ score: 70, spread: 8.2, notes: ['second'], tokens: 300 })
+  })
+
+  it('takes the notes of the first of two equal samples', async () => {
+    const { call } = fake([answer(10, ['low']), answer(40, ['mid a']), answer(40, ['mid b'])])
+    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    expect(result.notes).toEqual(['mid a'])
+    expect(result.score).toBe(30)
+  })
+
+  it('rounds the mean to one decimal, and picks the notes by the unrounded mean', async () => {
+    const { call } = fake([answer(10, ['a']), answer(11, ['b']), answer(11, ['c'])])
+    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    expect(result.score).toBe(10.7)
+    expect(result.notes).toEqual(['b'])
+  })
+
+  it('tries a bad answer one more time', async () => {
+    const { call, requests } = fake([{ text: 'not json', tokens: 5 }, answer(60, ['x'], 10)])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(2)
+    expect(result).toMatchObject({ score: 60, tokens: 15 })
+  })
+
+  it('has no score and the problem when a sample answers not json two times', async () => {
+    const bad = { text: 'not json', tokens: 1 }
+    const { call, requests } = fake([bad, bad, answer(60), answer(70)])
+    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    expect(requests).toHaveLength(4)
+    expect(result.score).toBeUndefined()
+    expect(result.spread).toBeUndefined()
+    expect(result.problem).toBe('2 of 3 samples are valid.')
+    expect(result.notes).toEqual([])
+    expect(result.tokens).toBe(2 + 200)
+    expect(result.judge).toBe(judgeVersion({}, MARK))
+  })
+
+  it.each([
+    ['a text that is not JSON', 'nope'],
+    ['a JSON array', '[1]'],
+    ['no score', '{"notes":[]}'],
+    ['a score as text', '{"score":"60","notes":[]}'],
+    ['a score over 100', '{"score":101,"notes":[]}'],
+    ['a score under 0', '{"score":-1,"notes":[]}'],
+    ['no notes', '{"score":60}'],
+    ['notes that are not text', '{"score":60,"notes":[1]}'],
+    ['notes that are not a list', '{"score":60,"notes":"x"}'],
+  ])('refuses %s', async (_name, text) => {
+    const { call, requests } = fake([
+      { text, tokens: 0 },
+      { text, tokens: 0 },
+    ])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(2)
+    expect(result.problem).toBe('0 of 1 samples are valid.')
+  })
+
+  it('accepts the scores 0 and 100', async () => {
+    const { call } = fake([answer(0, []), answer(100, [])])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 2 }))
+    expect(result).toMatchObject({ score: 50, spread: 50, notes: [] })
+  })
+
+  it('runs the asks one after the other, picture by picture', async () => {
+    const order: string[] = []
+    let active = 0
+    const call: ModelCall = async (request) => {
+      active += 1
+      expect(active).toBe(1)
+      order.push(decodeBytes(request.images[0] ?? new Uint8Array()))
+      await Promise.resolve()
+      active -= 1
+      return answer(50)
+    }
+    const results = await judgePictures([picture(8, 8, 1), picture(8, 8, 2)], opts(call, { samples: 2 }))
+    expect(results).toHaveLength(2)
+    expect(order).toEqual(['128x128:1', '128x128:1', '128x128:2', '128x128:2'])
+  })
+
+  it('gives one picture one image in each ask', async () => {
+    const { call, requests } = fake([answer(1), answer(2), answer(3), answer(4), answer(5), answer(6)])
+    await judgePictures([picture(8, 8), picture(8, 8)], opts(call))
+    expect(requests).toHaveLength(6)
+    expect(requests.every((request) => request.images.length === 1)).toBe(true)
+  })
+
+  it('gives an invalid sample with the message for a ModelCommandError, and tries it one more time', async () => {
+    const { call, requests } = fake([
+      new ModelCommandError('The command timed out: claude -p'),
+      new ModelCommandError('The command timed out: claude -p'),
+    ])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(2)
+    expect(result.score).toBeUndefined()
+    expect(result.problem).toContain('0 of 1 samples are valid.')
+    expect(result.problem).toContain('The command timed out: claude -p')
+  })
+
+  it('uses the answer of the second try after a ModelCommandError', async () => {
+    const { call } = fake([new ModelCommandError('The command failed.'), answer(40)])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(result.score).toBe(40)
+    expect(result.problem).toBeUndefined()
+  })
+
+  it('ends the run for another error of the call', async () => {
+    const { call } = fake([new Error('The model service has no criteria.')])
+    await expect(judgePictures([picture(8, 8)], opts(call))).rejects.toThrow('The model service has no criteria.')
+  })
+
+  it('reads samples as a whole number from 1 to 5 and uses 3 for another value', async () => {
+    for (const [samples, asks] of [
+      [5, 5],
+      [1, 1],
+      [6, 3],
+      [0, 3],
+      [2.5, 3],
+    ] as const) {
+      const { call, requests } = fake(Array.from({ length: 10 }, () => answer(50)))
+      const [result] = await judgePictures([picture(8, 8)], opts(call, { samples }))
+      expect(requests).toHaveLength(asks)
+      expect(result.judge).toBe(judgeVersion({ samples: asks }, MARK))
+    }
+  })
+})
+
+describe('judgeSet', () => {
+  const set: NamedPicture[] = [
+    { name: 'player-ship', picture: picture(16, 16, 1) },
+    { name: 'enemy', picture: picture(8, 4, 2) },
+  ]
+
+  it('gives each picture of the set in the ask, with its file name, and one result', async () => {
+    const { call, requests } = fake([answer(60, ['a']), answer(70, ['b']), answer(80, ['c'])])
+    const result = await judgeSet(set, { call, criteriaMark: MARK, settings: {}, encode })
+    expect(requests).toHaveLength(3)
+    expect(requests[0].system).toBe(setJudgeSystemText(CRITERIA_MARKER))
+    expect(requests[0].images.map(decodeBytes)).toEqual(['256x256:1', '128x64:2'])
+    expect(requests[0].text).toContain('a.png: player-ship')
+    expect(requests[0].text).toContain('b.png: enemy')
+    expect(requests[0].text).toContain('"score"')
+    expect(result).toMatchObject({ score: 70, spread: 8.2, notes: ['b'], held: false, refused: 0, tokens: 300 })
+    expect(result.judge).toBe(judgeVersion({}, MARK))
+  })
+
+  it('has no score when a sample stays invalid', async () => {
+    const bad = { text: '{}', tokens: 0 }
+    const { call } = fake([bad, bad, answer(60), answer(70)])
+    const result = await judgeSet(set, { call, criteriaMark: MARK, settings: {}, encode })
+    expect(result.score).toBeUndefined()
+    expect(result.problem).toBe('2 of 3 samples are valid.')
+  })
+})

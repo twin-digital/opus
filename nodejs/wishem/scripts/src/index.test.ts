@@ -8,6 +8,7 @@ describe('the root entry', () => {
       [
         'EVENT_VALUE_LIMITS',
         'MAX_SECRETS',
+        'ModelCommandError',
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
         'SEND_INPUT',
@@ -20,6 +21,7 @@ describe('the root entry', () => {
         'codeHash',
         'codeMark',
         'createRandom',
+        'criteriaMarkOf',
         'deniedPackage',
         'errorText',
         'eventValuesProblem',
