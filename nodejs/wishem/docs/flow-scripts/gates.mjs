@@ -81,7 +81,7 @@ export const rulingFileFault = (change, name) => {
     (event) => event.ev === 'returned' && agents.has(event.agent) && m <= Date.parse(event.t) + 2000,
   )
   return returned ? null : (
-      `gate G2: ${name} was not written by a ruling agent of #${number} before it returned (work events)`
+      `gate G2: ${name} was not written by a ruling agent of #${number} before it returned (work events). The mtime of the file must be inside the run of the ruling agent: the ruling agent writes the file during its run, and a copy fails (flow/rulings.md)`
     )
 }
 
