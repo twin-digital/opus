@@ -41,14 +41,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@thrashplay/wishem-art-judge": "workspace:*",
+    "@thrashplay/wishem-change-check": "workspace:*",
+    "@thrashplay/wishem-construct-manager": "workspace:*",
+    "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-image-pipeline": "workspace:*",
     "@thrashplay/wishem-trial-game": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
-    "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
+    "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",

@@ -1,0 +1,188 @@
+import { createHash } from 'node:crypto'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { validateModel, type AssetFilesPart, type Id, type Model } from '@thrashplay/wishem-core'
+import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
+import { parseSessionLine, type SessionLine } from '@thrashplay/wishem-host-nodejs/session-log'
+import {
+  ASSET_TYPE,
+  FILE_TYPE,
+  GENERATE_TYPE,
+  readPipelines,
+  stageTypesOf,
+  type PipelineState,
+  type PipelineView,
+  type StageType,
+} from '@thrashplay/wishem-image-pipeline'
+import { readStageFiles } from '@thrashplay/wishem-image-pipeline/node'
+import { slotFile } from '@thrashplay/wishem-trial-game'
+
+export type Made = 'ok' | 'drawn by code' | 'from a file' | 'from outside the pipeline' | 'not the result of a pipeline'
+
+const NOT_A_RESULT: Made = 'not the result of a pipeline'
+
+interface Walk {
+  made: Made
+  /**
+   * The hashes of the path of the result.
+   */
+  path: ReadonlySet<string>
+}
+
+const hashesOf = (items: readonly { image: string }[]): string[] => items.map(({ image }) => image)
+
+/**
+ * The outcome of the path of a pipeline, from its last enabled stage back to its source.
+ */
+const walkPipeline = (
+  view: PipelineView,
+  byAsset: ReadonlyMap<Id, PipelineView>,
+  assetOf: ReadonlyMap<Id, Id>,
+  visited: ReadonlySet<Id>,
+): Walk => {
+  const path = new Set<string>()
+  const fail = (made: Made): Walk => ({ made, path })
+  if (visited.has(view.asset) || !view.settled) {
+    return fail(NOT_A_RESULT)
+  }
+  const seen = new Set(visited).add(view.asset)
+  for (const stage of view.stages.filter(({ enabled }) => enabled).reverse()) {
+    if (stage.output.length === 0) {
+      continue
+    }
+    hashesOf(stage.output).forEach((hash) => path.add(hash))
+    if (stage.type === GENERATE_TYPE) {
+      for (const { items } of stage.references) {
+        hashesOf(items).forEach((hash) => path.add(hash))
+      }
+      return { made: 'ok', path }
+    }
+    if (stage.type === FILE_TYPE) {
+      return fail('from a file')
+    }
+    if (stage.type === ASSET_TYPE) {
+      const follows = stage.references.flatMap(({ items }) => items).at(0)?.notes.follows
+      const followed = typeof follows === 'string' ? byAsset.get(assetOf.get(follows) ?? '') : undefined
+      if (followed === undefined) {
+        return fail(NOT_A_RESULT)
+      }
+      const inner = walkPipeline(followed, byAsset, assetOf, seen)
+      inner.path.forEach((hash) => path.add(hash))
+      return { made: inner.made, path }
+    }
+    if (stage.input.length === 0) {
+      return fail('drawn by code')
+    }
+  }
+  return fail(NOT_A_RESULT)
+}
+
+/**
+ * The hashes that the session lines name in an `image-call` line, and in the `picture` lines of an `import` line.
+ */
+const outsideHashes = (lines: readonly SessionLine[]): ReadonlySet<string> => {
+  const imports = new Set(lines.flatMap((line) => (line.kind === 'import' ? [line.seq] : [])))
+  return new Set(
+    lines.flatMap((line) =>
+      line.kind === 'image-call' || (line.kind === 'picture' && imports.has(line.seq)) ? [line.hash] : [],
+    ),
+  )
+}
+
+/**
+ * The outcome of the made-in-Wishem check for the asset with the frozen picture `frozen`.
+ */
+export const madeOfSlot = (state: PipelineState, lines: readonly SessionLine[], asset: Id, frozen: string): Made => {
+  const views = readPipelines(state)
+  const byAsset = new Map(views.map((view) => [view.asset, view]))
+  const assetOf = new Map(
+    views.flatMap((view) =>
+      [view.result.component, ...view.stages.map(({ component }) => component)].map((id) => [id, view.asset] as const),
+    ),
+  )
+  const view = byAsset.get(asset)
+  if (!view?.result.output.some(({ image }) => image === frozen)) {
+    return NOT_A_RESULT
+  }
+  const { made, path } = walkPipeline(view, byAsset, assetOf, new Set())
+  if (made !== 'ok') {
+    return made
+  }
+  const outside = outsideHashes(lines)
+  return outside.has(frozen) || [...path].some((hash) => outside.has(hash)) ? 'from outside the pipeline' : 'ok'
+}
+
+const readModel = async (folder: string, targets: readonly Model[] = []): Promise<Model | undefined> => {
+  const read = await readModelFolder(folder)
+  const checked = read.data === undefined ? undefined : validateModel(read.data, { targets })
+  return checked?.ok === true ? checked.model : undefined
+}
+
+const readFolderTexts = async (folder: string): Promise<Record<string, string>> => {
+  const names = await readdir(folder).catch(() => [] as string[])
+  const entries = await Promise.all(
+    names.map(async (name) => [name, await readFile(join(folder, name), 'utf8').catch(() => undefined)] as const),
+  )
+  return Object.fromEntries(entries.flatMap(([name, text]) => (text === undefined ? [] : [[name, text] as const])))
+}
+
+const readSessions = async (copy: string): Promise<SessionLine[]> => {
+  const folder = join(copy, '.wishem', 'sessions')
+  const names = (await readdir(folder).catch(() => [] as string[])).filter((name) => name.endsWith('.jsonl'))
+  const texts = await Promise.all(names.map((name) => readFile(join(folder, name), 'utf8')))
+  return texts.flatMap((text) =>
+    text.split('\n').flatMap((line) => {
+      const parsed = line === '' ? undefined : parseSessionLine(line)
+      return parsed === undefined ? [] : [parsed]
+    }),
+  )
+}
+
+const readAssetFiles = async (folder: string): Promise<AssetFilesPart> => {
+  const text = await readFile(join(folder, 'asset-files.json'), 'utf8').catch(() => '{}')
+  const { files = [] } = JSON.parse(text) as { files?: { path: string; asset: Id }[] }
+  const paths: Record<Id, string[]> = {}
+  for (const { path, asset } of files) {
+    paths[asset] = [...(paths[asset] ?? []), path]
+  }
+  return paths
+}
+
+const sha256Of = (bytes: Uint8Array): string => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+
+/**
+ * The made-in-Wishem outcome of each slot of a copy. The parts `product`, `workbench`, and `files` come from the model
+ * folders and the scripts folder of the copy. The parts `tasks` and `update` are empty: the copy is quiet.
+ */
+export const madeInWishem = async (copy: string, slots: readonly string[]): Promise<ReadonlyMap<string, Made>> => {
+  const productFolder = join(copy, 'product', 'model')
+  const product = await readModel(productFolder)
+  const workbench = product === undefined ? undefined : await readModel(join(copy, 'workbench', 'model'), [product])
+  if (product === undefined || workbench === undefined) {
+    return new Map(slots.map((slot) => [slot, NOT_A_RESULT]))
+  }
+  const [files, scripts, lines, builtIn] = await Promise.all([
+    readAssetFiles(productFolder),
+    readFolderTexts(join(copy, 'workbench', 'scripts')),
+    readSessions(copy),
+    readStageFiles(),
+  ])
+  const builtInTypes = stageTypesOf(builtIn, workbench.definitions, true)
+  const known = new Set(builtInTypes.map(({ componentType }) => componentType))
+  const stageTypes: readonly StageType[] = [
+    ...builtInTypes,
+    ...stageTypesOf(scripts, workbench.definitions, false).filter(({ componentType }) => !known.has(componentType)),
+  ]
+  const state: PipelineState = { product, workbench, tasks: {}, digest: '', files, stageTypes }
+  const entries = await Promise.all(
+    slots.map(async (slot) => {
+      const assetPath = slotFile(slot).replace(/^product\/model\//, '')
+      const asset = Object.entries(files).find(([, paths]) => paths.includes(assetPath))?.[0]
+      const bytes = await readFile(join(copy, slotFile(slot))).catch(() => undefined)
+      const made =
+        asset === undefined || bytes === undefined ? NOT_A_RESULT : madeOfSlot(state, lines, asset, sha256Of(bytes))
+      return [slot, made] as const
+    }),
+  )
+  return new Map(entries)
+}

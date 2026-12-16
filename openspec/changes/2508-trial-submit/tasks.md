@@ -7,9 +7,9 @@ Read: design.md "Context", D2, "Interfaces", "Rules of the tests"; spec `wishem/
 Files: `nodejs/wishem/image-trial/src/made.ts` (new), `nodejs/wishem/image-trial/src/made.test.ts` (new), `nodejs/wishem/image-trial/package.json`, `pnpm-lock.yaml`, `nodejs/wishem/docs/architecture/packages-*.svg`
 Interfaces: consumes `readPipelines`, `stageTypesOf` (`image-pipeline`), `readModelFolder` (`host-nodejs`); produces `madeInWishem`, `Made`
 
-- [ ] 1.1 Write the tests of each scenario of the requirement and of each outcome of D2 (an `Asset` chain, a loop, an `image-call` hash, an `import` hash in the references of `Generate`); show the failing run
-- [ ] 1.2 Implement `madeInWishem` (D2); verify the tests pass
-- [ ] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, `art-judge`, `construct-manager`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
+- [x] 1.1 Write the tests of each scenario of the requirement and of each outcome of D2 (an `Asset` chain, a loop, an `image-call` hash, an `import` hash in the references of `Generate`); show the failing run
+- [x] 1.2 Implement `madeInWishem` (D2); verify the tests pass
+- [x] 1.3 Add the new dependencies of `image-trial` (`host-nodejs`, `change-check`, `art-judge`, `construct-manager`, and each other new one) to `package.json`; run the render script of the package dependency view; verify `render.mjs --check` passes
 
 ## Task 2: The final check
 
