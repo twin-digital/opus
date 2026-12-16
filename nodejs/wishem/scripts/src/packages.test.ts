@@ -26,6 +26,7 @@ import {
   packageNameOf,
   packageReadPaths,
   packagesForNewProcess,
+  recordLinkedVersions,
   packagesStamp,
   packageFolderOf,
   READ_PATHS_LIMIT,
@@ -1089,6 +1090,27 @@ describe('the slot read paths of a side', () => {
       expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
       install('crc', '2.0.0')
 
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['crc'])
+    })
+
+    it('names a package that a record saw at 1.0.0 and an install changed to 2.0.0', () => {
+      const { packages, granted, atStart } = start(true)
+      install('crc', '1.0.0')
+      recordLinkedVersions(packages, atStart)
+      install('crc', '2.0.0')
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['crc'])
+    })
+
+    it('keeps the base of a record for each atStart object', () => {
+      const { packages, granted, atStart } = start(true)
+      install('crc', '1.0.0')
+      recordLinkedVersions(packages, atStart)
+      install('crc', '2.0.0')
+      const next = linkedVersions(packages)
+      recordLinkedVersions(packages, next)
+
+      expect(packagesForNewProcess(packages, granted, next)).toEqual([])
       expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['crc'])
     })
 

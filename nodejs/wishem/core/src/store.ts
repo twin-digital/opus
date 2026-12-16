@@ -4,6 +4,7 @@ import { bytesProblems } from './byte-index.js'
 import type { ByteIndexPart } from './byte-index.js'
 import { ModelError } from './errors.js'
 import { deepFreeze, isEqual } from './equality.js'
+import { isNameField, nameFieldOf, nameFields } from './names.js'
 import type {
   Component,
   ComponentOwner,
@@ -12,6 +13,7 @@ import type {
   FieldType,
   FieldValue,
   Id,
+  ImageItem,
   Model,
   Problem,
 } from './model.js'
@@ -74,6 +76,32 @@ export interface RemoveAssetPayload {
    * The ID of the asset.
    */
   asset: Id
+  /**
+   * With `true`, the input clears each use of the asset. Default: `false`.
+   */
+  clear?: boolean
+}
+
+export interface RemoveAssetOptions {
+  clear?: boolean
+}
+
+export interface SetAssetNamePayload {
+  asset: Id
+  name: string
+  /**
+   * The IDs of the things that the input adds. The store reads only the IDs that it needs.
+   */
+  ids?: { componentType?: Id; field?: Id; component?: Id }
+}
+
+export interface SetEntityNamePayload {
+  entity: Id
+  name: string
+  /**
+   * The IDs of the things that the input adds. The store reads only the IDs that it needs.
+   */
+  ids?: { componentType?: Id; field?: Id; component?: Id }
 }
 
 export interface SetAssetEnabledPayload {
@@ -177,6 +205,26 @@ export interface AddFieldPayload {
   index?: number
 }
 
+export interface SetComponentTypeLabelPayload {
+  /**
+   * The ID of the component type.
+   */
+  componentType: Id
+  label: string
+}
+
+export interface SetFieldLabelPayload {
+  /**
+   * The ID of the component type.
+   */
+  componentType: Id
+  /**
+   * The ID of the field.
+   */
+  field: Id
+  label: string
+}
+
 export interface RemoveFieldPayload {
   /**
    * The ID of the component type.
@@ -237,12 +285,16 @@ export interface StoreInputs {
   setEntityEnabled(payload: SetEntityEnabledPayload): Input
   setComponentEnabled(payload: SetComponentEnabledPayload): Input
   addAsset(asset: NewAsset, index?: number): Input
-  removeAsset(asset: Id): Input
+  removeAsset(asset: Id, options?: RemoveAssetOptions): Input
   setAssetEnabled(payload: SetAssetEnabledPayload): Input
+  setAssetName(payload: SetAssetNamePayload): Input
+  setEntityName(payload: SetEntityNamePayload): Input
   addComponentType(payload: AddComponentTypePayload): Input
   removeComponentType(payload: RemoveComponentTypePayload): Input
   addField(payload: AddFieldPayload): Input
   removeField(payload: RemoveFieldPayload): Input
+  setComponentTypeLabel(payload: SetComponentTypeLabelPayload): Input
+  setFieldLabel(payload: SetFieldLabelPayload): Input
   addComponent(payload: AddComponentPayload): Input
   removeComponent(payload: RemoveComponentPayload): Input
   replaceDefinitions(payload: ReplaceDefinitionsPayload): Input
@@ -382,16 +434,70 @@ const removeEntity = (part: Model, payload: unknown): Model => {
   return deepFreeze(next)
 }
 
+/**
+ * Gives the owner with each use of the asset `id` cleared, or the same owner when it has no use.
+ */
+const clearUses = (owner: ComponentOwner, definitions: Model['definitions'], id: Id): ComponentOwner => {
+  const components = owner.components.map((component) => {
+    const fieldDefinitions = definitions.find((type) => type.id === component.type)?.fields ?? []
+    let fields = component.fields
+    let touched = false
+    for (const definition of fieldDefinitions) {
+      const value = component.fields[definition.id]
+      let replacement: FieldValue | undefined
+      let changed = false
+      if (definition.type === 'asset' && value === id) {
+        changed = true
+      } else if (definition.type === 'asset-list' && Array.isArray(value) && value.includes(id)) {
+        replacement = (value as readonly Id[]).filter((item) => item !== id)
+        changed = true
+      } else if (
+        definition.type === 'image-list' &&
+        Array.isArray(value) &&
+        (value as readonly ImageItem[]).some((item) => item.candidate === id)
+      ) {
+        replacement = (value as readonly ImageItem[]).map((item) => {
+          if (item.candidate !== id) {
+            return item
+          }
+          const { candidate: _candidate, ...rest } = item
+          return rest
+        })
+        changed = true
+      }
+      if (changed) {
+        touched = true
+        const { [definition.id]: _removed, ...others } = fields
+        fields = replacement === undefined ? others : { ...others, [definition.id]: replacement }
+      }
+    }
+    if (!touched) {
+      return component
+    }
+    return { ...component, fields }
+  })
+  return components.some((component, index) => component !== owner.components[index]) ? { ...owner, components } : owner
+}
+
 const removeAsset = (part: Model, payload: unknown): Model => {
-  const id = requireString(requirePayload(payload), 'asset')
+  const fields = requirePayload(payload)
+  const { clear } = fields
+  if (clear !== undefined && typeof clear !== 'boolean') {
+    return refuse('The payload has no boolean "clear" key', ['payload', 'clear'])
+  }
+  const id = requireString(fields, 'asset')
   if (!part.assets.some((asset) => asset.id === id)) {
     return refuse(`No asset has the ID "${id}"`, ['payload', 'asset'])
   }
-  const next = {
-    definitions: part.definitions,
-    entities: part.entities,
-    assets: part.assets.filter((asset) => asset.id !== id),
-  }
+  const remaining = part.assets.filter((asset) => asset.id !== id)
+  const next =
+    clear === true ?
+      {
+        definitions: part.definitions,
+        entities: part.entities.map((entity) => clearUses(entity, part.definitions, id)),
+        assets: remaining.map((asset) => clearUses(asset, part.definitions, id)),
+      }
+    : { definitions: part.definitions, entities: part.entities, assets: remaining }
   check(next)
   return deepFreeze(next)
 }
@@ -477,6 +583,104 @@ const withOwner = (part: Model, list: OwnerList, index: number, owner: Component
   entities: list === 'entities' ? part.entities.map((existing, i) => (i === index ? owner : existing)) : part.entities,
   assets: list === 'assets' ? part.assets.map((existing, i) => (i === index ? owner : existing)) : part.assets,
 })
+
+/**
+ * The ID that `ids` holds for `key`, or a refusal.
+ */
+const requireId = (ids: Record<string, unknown>, key: string): Id => {
+  const value = ids[key]
+  if (typeof value !== 'string') {
+    return refuse(`The payload has no string "${key}" key in "ids"`, ['payload', 'ids', key])
+  }
+  return value
+}
+
+/**
+ * Gives the asset with the value of each place changed in its components, or the same asset when no value changes.
+ */
+const setNameValues = (
+  asset: ComponentOwner,
+  places: readonly { component: number; field: Id }[],
+  value: string | undefined,
+): ComponentOwner => {
+  const components = asset.components.map((component, index) => {
+    const fields = places
+      .filter((place) => place.component === index)
+      .reduce<Record<Id, FieldValue>>((current, { field }) => {
+        if (value === undefined) {
+          return Object.fromEntries(Object.entries(current).filter(([key]) => key !== field))
+        }
+        return { ...current, [field]: value }
+      }, component.fields)
+    return fields === component.fields ? component : { ...component, fields }
+  })
+  return { ...asset, components }
+}
+
+/**
+ * Gives the handler of a name input for the owners of `list`, with the owner ID under `key` in the payload.
+ */
+const setOwnerName =
+  (list: 'entities' | 'assets', key: 'entity' | 'asset') =>
+  (part: Model, payload: unknown): Model => {
+    const fields = requirePayload(payload)
+    const id = requireString(fields, key)
+    const owner = part[list].find((candidate) => candidate.id === id)
+    if (owner === undefined) {
+      return refuse(`No ${key} has the ID "${id}"`, ['payload', key])
+    }
+    const index = part[list].indexOf(owner)
+    const name = requireString(fields, 'name')
+    const { ids } = fields
+    if (ids !== undefined && !isRecord(ids)) {
+      return refuse('The payload has an "ids" key that is not an object', ['payload', 'ids'])
+    }
+    const trimmed = name.trim()
+    const places = nameFields(owner, part.definitions)
+    const commit = (next: Model): Model => {
+      check(next)
+      return deepFreeze(next)
+    }
+
+    if (trimmed === '') {
+      const held = places.filter(({ value }) => typeof value === 'string')
+      return held.length === 0 ? part : deepFreeze(withOwner(part, list, index, setNameValues(owner, held, undefined)))
+    }
+    if (places.length > 0) {
+      const target = nameFieldOf(owner, part.definitions) ?? places[0]
+      if (target.value === trimmed) {
+        return part
+      }
+      return deepFreeze(withOwner(part, list, index, setNameValues(owner, [target], trimmed)))
+    }
+
+    const nameType = part.definitions.find((definition) => definition.label.trim().toLowerCase() === 'name')
+    const nameIds = ids ?? {}
+    const existing = nameType?.fields.find(isNameField)
+    if (nameType !== undefined && existing === undefined) {
+      return refuse(`The component type "${nameType.label}" has no string field "Name"`, ['payload', key])
+    }
+    const typeId = nameType?.id ?? requireId(nameIds, 'componentType')
+    const fieldId = existing?.id ?? requireId(nameIds, 'field')
+    const type: ComponentTypeDefinition = nameType ?? {
+      id: typeId,
+      label: 'Name',
+      fields: [{ id: fieldId, label: 'Name', type: 'string' }],
+    }
+    const component = requireId(nameIds, 'component')
+    if (nameType === undefined && part.definitions.some((definition) => definition.id === typeId)) {
+      return refuse(`A component type has the ID "${typeId}"`, ['payload', 'ids', 'componentType'])
+    }
+    if (takenComponentIds(part).has(component)) {
+      return refuse(`A component has the ID "${component}"`, ['payload', 'ids', 'component'])
+    }
+    const added: Component = { id: component, type: type.id, enabled: true, fields: { [fieldId]: trimmed } }
+    const named = withOwner(part, list, index, { ...owner, components: [...owner.components, added] })
+    return commit(nameType === undefined ? { ...named, definitions: [...part.definitions, type] } : named)
+  }
+
+const setAssetName = /* @__PURE__ */ setOwnerName('assets', 'asset')
+const setEntityName = /* @__PURE__ */ setOwnerName('entities', 'entity')
 
 /**
  * Gives the component of the target with `fields`, after the check of the whole model.
@@ -878,6 +1082,61 @@ const removeField = (part: Model, payload: unknown): Model => {
   return deepFreeze({ definitions, entities, assets })
 }
 
+const setComponentTypeLabel = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const label = requireString(fields, 'label')
+  const type = part.definitions[typeIndex]
+  if (type.label === label) {
+    return part
+  }
+  const checked = withDefinitions(
+    part,
+    part.definitions.map((definition, index) => (index === typeIndex ? { ...definition, label } : definition)),
+  )
+  return deepFreeze({
+    definitions: part.definitions.map((definition, index) =>
+      index === typeIndex ? checked.definitions[typeIndex] : definition,
+    ),
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
+const setFieldLabel = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const typeIndex = requireType(part, fields, 'componentType')
+  const type = part.definitions[typeIndex]
+  const id = requireString(fields, 'field')
+  const label = requireString(fields, 'label')
+  const field = type.fields.find((candidate) => candidate.id === id)
+  if (field === undefined) {
+    return refuse(`The component type "${type.label}" has no field with the ID "${id}"`, ['payload', 'field'])
+  }
+  if (field.label === label) {
+    return part
+  }
+  const changed = (replace: (candidate: FieldDefinition) => unknown) =>
+    part.definitions.map((definition, index) =>
+      index === typeIndex ?
+        {
+          ...definition,
+          fields: definition.fields.map((candidate) => (candidate.id === id ? replace(candidate) : candidate)),
+        }
+      : definition,
+    )
+  const checked = withDefinitions(
+    part,
+    changed((candidate) => ({ ...candidate, label })),
+  )
+  const checkedField = checked.definitions[typeIndex]?.fields.find((candidate) => candidate.id === id)
+  return deepFreeze({
+    definitions: changed(() => checkedField) as Model['definitions'],
+    entities: part.entities,
+    assets: part.assets,
+  })
+}
+
 const addComponent = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   if ('entity' in fields && 'asset' in fields) {
@@ -995,10 +1254,14 @@ const OPERATIONS = [
   'add-asset',
   'remove-asset',
   'set-asset-enabled',
+  'set-asset-name',
+  'set-entity-name',
   'add-component-type',
   'remove-component-type',
   'add-field',
   'remove-field',
+  'set-component-type-label',
+  'set-field-label',
   'add-component',
   'remove-component',
   'replace-definitions',
@@ -1021,10 +1284,14 @@ const handlers: Record<(typeof OPERATIONS)[number], Handler> = {
   'add-asset': addAsset,
   'remove-asset': removeAsset,
   'set-asset-enabled': setAssetEnabled,
+  'set-asset-name': setAssetName,
+  'set-entity-name': setEntityName,
   'add-component-type': addComponentType,
   'remove-component-type': removeComponentType,
   'add-field': addField,
   'remove-field': removeField,
+  'set-component-type-label': setComponentTypeLabel,
+  'set-field-label': setFieldLabel,
   'add-component': addComponent,
   'remove-component': removeComponent,
   'replace-definitions': replaceDefinitions,
@@ -1102,12 +1369,19 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
     type: `${id}/add-asset`,
     payload: index === undefined ? { asset } : { asset, index },
   }),
-  removeAsset: (asset) => ({ type: `${id}/remove-asset`, payload: { asset } }),
+  removeAsset: (asset, options) => ({
+    type: `${id}/remove-asset`,
+    payload: options?.clear === undefined ? { asset } : { asset, clear: options.clear },
+  }),
   setAssetEnabled: (payload) => ({ type: `${id}/set-asset-enabled`, payload }),
+  setAssetName: (payload) => ({ type: `${id}/set-asset-name`, payload }),
+  setEntityName: (payload) => ({ type: `${id}/set-entity-name`, payload }),
   addComponentType: (payload) => ({ type: `${id}/add-component-type`, payload }),
   removeComponentType: (payload) => ({ type: `${id}/remove-component-type`, payload }),
   addField: (payload) => ({ type: `${id}/add-field`, payload }),
   removeField: (payload) => ({ type: `${id}/remove-field`, payload }),
+  setComponentTypeLabel: (payload) => ({ type: `${id}/set-component-type-label`, payload }),
+  setFieldLabel: (payload) => ({ type: `${id}/set-field-label`, payload }),
   addComponent: (payload) => ({ type: `${id}/add-component`, payload }),
   removeComponent: (payload) => ({ type: `${id}/remove-component`, payload }),
   replaceDefinitions: (payload) => ({ type: `${id}/replace-definitions`, payload }),

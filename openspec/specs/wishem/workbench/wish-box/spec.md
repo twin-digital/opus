@@ -46,12 +46,17 @@ Enter in the prompt box SHALL send one `agent/wish` with a new wish ID (`wish-` 
 
 ### Requirement: The dock has a maximum height
 
-The region `Wishes` SHALL have a maximum height that comes from one design token, and its conversation SHALL scroll inside that height. While the undo check is open, the check SHALL replace the conversation, and its items SHALL scroll, with the title, `Cancel`, and `Undo all` in view. At 1280 by 720 pixels, the region SHALL take at most 50 percent of the height, and the product panel and the stage SHALL stay in view.
+With no set height, the region `Wishes` SHALL have a maximum height from one design token. With a set height, the region SHALL take that height. The conversation SHALL scroll inside the region. An open undo check SHALL replace the conversation, and its items SHALL scroll, with the title, `Cancel`, and `Undo all` in view. At 1280 by 720 pixels with no set height, the region SHALL take at most 50 percent of the height, and the product panel and the stage SHALL stay in view.
 
 #### Scenario: A long conversation at 1280 by 720
 
-- **WHEN** the conversation holds more turns than fit, and the undo check names 30 items
+- **WHEN** the dock has no set height, the conversation holds more turns than fit, and the undo check names 30 items
 - **THEN** the region `Wishes` is at most 360 pixels high, the check shows its title, `Cancel`, and `Undo all` in full, the list of the check scrolls, the conversation is hidden, and the product panel and the stage are in the viewport
+
+#### Scenario: A set height
+
+- **WHEN** the person sets the height of the dock to 200 pixels with the handle `Dock height`, and the conversation holds more turns than fit
+- **THEN** the dock is 200 pixels high, and the conversation scrolls inside it
 
 ### Requirement: A refused wish keeps its text
 
@@ -290,3 +295,21 @@ The package request SHALL NOT move focus when it shows. **Allow** SHALL come bef
 
 - **WHEN** a request shows, and the designer presses Tab to **Allow** and presses Enter
 - **THEN** the page sends `allow`, and focus is on the prompt box when the request leaves
+
+### Requirement: A waiting question shows that Wishem waits
+
+While a running wish has a package request that waits, the prompt box SHALL show `Wishem waits for your answer` with no spinner, and not `Wishem is working`. The tab `Wishes` of the dock SHALL show the badge `Question waits`, also when the dock is folded or shows a different tab. The title of the browser tab SHALL start with `Question waits - `. Each of the three signals SHALL end when no request waits.
+
+#### Scenario: A folded dock
+
+- **WHEN** a package request waits and the dock is folded
+- **THEN** the tab `Wishes` shows `Question waits`, and the title of the browser tab starts with `Question waits - `
+
+### Requirement: The wish box shows a run request
+
+A waiting run request SHALL show the warning card with the title `Run <stage> of <file>?`, the text `This stage costs money.`, the text `The price is about $<price>.` when the price is not `null`, and the buttons `Allow` and `Deny`. An answered run request SHALL show the line `<answer>: run <stage> of <file>.` with the answer texts of a package request.
+
+#### Scenario: A run request with a price
+
+- **WHEN** a run request of `Generate` of `assets/ship.png` with the price 0.02 waits
+- **THEN** the card has the title `Run Generate of assets/ship.png?` and the text `This stage costs money. The price is about $0.02.`

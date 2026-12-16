@@ -1,5 +1,6 @@
 // The `wishem` command of an installed workbench. Runs when the module loads. `bin/wishem.js` checks the Node.js version first.
 import { parseArgs } from 'node:util'
+import { runActions } from './actions.js'
 import { newProject, quote } from './new-project.js'
 import { ProjectError, projectPaths } from './project-paths.js'
 import { USAGE } from './usage.js'
@@ -51,7 +52,7 @@ const runTest = (args: readonly string[]) => {
 }
 
 const subcommand = process.argv[2]
-if (subcommand === 'start' || subcommand === 'build') {
+if (subcommand === 'start' || subcommand === 'build' || subcommand === 'export') {
   // The command reads process.argv itself.
   await import('@thrashplay/wishem-command/cli')
 } else if (subcommand === 'test') {
@@ -61,6 +62,8 @@ if (subcommand === 'start' || subcommand === 'build') {
   await runNew(process.argv.slice(3))
 } else if (subcommand === 'workbench') {
   await runWorkbenchCommand(process.argv.slice(3))
+} else if (subcommand === 'actions') {
+  process.exitCode = runActions(process.argv.slice(3))
 } else {
   console.error(USAGE)
   process.exit(2)

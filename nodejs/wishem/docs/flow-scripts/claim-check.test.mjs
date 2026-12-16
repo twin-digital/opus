@@ -42,6 +42,18 @@ test('verdict D3.3: a different session releases the claim', () => {
   assert.equal(verdict(claim({ session: 'S1' }), facts(), { current: undefined }).verdict, 'live')
 })
 
+test('verdict D3.3: a list of current sessions releases only a claim that is in none', () => {
+  const current = ['S2', 'S1']
+  assert.equal(verdict(claim({ session: 'S1' }), facts(), { current }).verdict, 'live')
+  assert.equal(verdict(claim({ session: 'S2' }), facts(), { current }).verdict, 'live')
+  assert.equal(verdict(claim(), facts({ session: 'S1' }), { current }).verdict, 'live')
+  assert.deepEqual(verdict(claim({ session: 'S3' }), facts(), { current }), {
+    verdict: 'release',
+    why: 'other session',
+  })
+  assert.equal(verdict(claim({ session: 'S3' }), facts(), { current: [] }).verdict, 'live')
+})
+
 test('verdict D3.4: a claim with no agent id and no open parent releases after the grace time', () => {
   assert.deepEqual(verdict(claim({ id: null }), undefined), { verdict: 'release', why: 'no log' })
   assert.deepEqual(verdict(claim({ id: null, parent: 'P' }), undefined, { openClaims: [] }), {

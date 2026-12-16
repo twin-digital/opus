@@ -48,7 +48,7 @@
   --info: #7c9cf5;
   --success-text: light-dark(#44700c, var(--success));
   --warning-text: light-dark(#735f00, var(--warning));
-  --danger-text: light-dark(#c62828, #f2666a);
+  --danger-text: light-dark(#c62828, #f47377);
   --info-text: light-dark(#2f52c4, var(--info));
 
   --radius-sm: 4px;

@@ -47,16 +47,17 @@ const model: Model = {
   ],
 }
 
-const open = (ran: string[], record?: HubRecord) => {
+const open = (ran: string[], record?: HubRecord, give: Record<string, string | undefined> = { image: H2 }) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { image: IMAGE, prompt: PROMPT },
       handlers: {
         generate: asTask(() => {
           ran.push('generate')
-          return Promise.resolve({ image: H2 })
+          return Promise.resolve(give)
         }),
       },
     },
@@ -130,6 +131,30 @@ describe('the replay of a task', () => {
     )
     expect(replayRan).toEqual([])
   })
+
+  it('rewinds a clear to the value before it, and a replay gives no value, with no task run', async () => {
+    const ran: string[] = []
+    const first = open(ran)
+    await first.input.submit({ type: UPDATE_START })
+    const sent = await first.input.submit({ type: UPDATE_SEND, payload: { component: C1, name: 'generate' } })
+    const seq = sent.ok ? sent.seq : -1
+    await first.input.submit({ type: TASKS_RESULT, payload: { component: C1, seq, result: { image: null } } })
+    expect(image(first.hub)).toBeUndefined()
+    expect(await first.input.submit(hubInputs.rewind(seq))).toMatchObject({ ok: true })
+    expect(image(first.hub)).toBe(H1)
+
+    const done = await first.input.submit({
+      type: TASKS_RESULT,
+      payload: { component: C1, seq, result: { image: null } },
+    })
+    expect(done.ok).toBe(true)
+    const replayRan: string[] = []
+    const replay = open(replayRan, recordOf(first.hub))
+    expect(image(replay.hub)).toBeUndefined()
+    expect(replay.hub.read().store).toEqual(first.hub.read().store)
+    expect(ran).toEqual([])
+    expect(replayRan).toEqual([])
+  })
 })
 
 describe('the replay of a task that called eachImage', () => {
@@ -183,6 +208,7 @@ describe('the replay of a task that called eachImage', () => {
     }
     const script: LoadedScript = {
       name: 'Snap',
+      code: '',
       componentType: SNAP,
       props: { images: LIST, target: TARGET },
       handlers: {

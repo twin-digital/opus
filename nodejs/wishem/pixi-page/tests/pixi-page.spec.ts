@@ -20,12 +20,16 @@ test('the page draws the ticks of the construct and sends the keys through the l
   await expect(canvas).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Connected (link 1)')
 
-  // The construct starts paused at tick 0.
+  // The picture of tick 0 is stable when two screenshots give the same bytes.
+  await expect
+    .poll(async () => Buffer.compare(await canvas.screenshot(), await canvas.screenshot()), { timeout: 5000 })
+    .toBe(0)
   await expect(canvas).toHaveScreenshot('tick-0.png')
   const tick0 = await canvas.screenshot()
 
   // The period key goes through the link to the hub, and the color comes back.
   await page.keyboard.press('.')
+  await expect.poll(async () => Buffer.compare(tick0, await canvas.screenshot()), { timeout: 5000 }).not.toBe(0)
   await expect(canvas).toHaveScreenshot('tick-1.png')
   const tick1 = await canvas.screenshot()
   expect(Buffer.compare(tick0, tick1)).not.toBe(0)
@@ -34,6 +38,7 @@ test('the page draws the ticks of the construct and sends the keys through the l
   // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1500)
   await expect(canvas).toHaveScreenshot('tick-1.png')
+  expect(Buffer.compare(tick1, await canvas.screenshot())).toBe(0)
 
   // The space key runs the time again, and the picture changes.
   await page.keyboard.press('Space')

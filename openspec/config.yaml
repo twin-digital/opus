@@ -139,9 +139,10 @@ rules:
   tasks:
     - >-
       Each task that adds or changes a UI component or design token also updates the product's
-      in-app style guide (the component in every state the design lists) and its screenshot
-      baselines in the same task, verified by the style guide's screenshot and accessibility
-      tests passing. Never defer style-guide work to a later task.
+      in-app style guide (the component in every state the design lists) in the same task,
+      verified by the style guide's accessibility tests passing. Only CI compares screenshots. The
+      task takes its screenshot baselines from the CI run of its pull request. Never defer
+      style-guide work to a later task.
     - >-
       Each task that alters the C4 context or container level, or adds, removes, or renames an
       entity or a relationship in a store of persisted data, also updates the affected diagrams

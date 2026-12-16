@@ -34,11 +34,19 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `WishSession.close()` removes the token and closes the port. The server refuses the token of a closed session with `401`. `ToolServer.close()` closes each session, ends the open connections, stops to listen, and releases the port.
 
+### The rows of the calls
+
+The tool server times each tool call of an open wish session. `register` of `mcp.ts` gives a `CallRow` to `ToolContext.onCall` when the call ends, also when the tool throws (`ok: false`). A row has `tool`, `start` (`performance.now()` at the start), `ms` (the duration), `checkMs`, and `ok` (the result is not an error).
+
+`checkMs` is the sum of the durations of the code checks of the call, from the request to the checker to its result or its error, with the wait in the queue of the checker. `timedChecker(checker, add)` wraps a `CodeChecker` for each call, so two calls at one time have separate check times. A call that starts no check has `checkMs` 0. A call that the MCP layer refuses because its arguments do not fit the schema gets no row.
+
+`WishSession.calls()` gives `{ rows, dropped }`. The session keeps at most `MAX_CALL_ROWS` (2000) rows, the first ones, and `dropped` counts the other rows. A row after the close of the session is dropped with no count. `calls()` also works after the close.
+
 ## The wish list
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
 
-The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the package requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
 
 The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
 
@@ -48,18 +56,21 @@ The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`.
 | `agent/stop`    | `wish`                                                                              | Sets the status of the running wish to `stopping`.                                                                                                                                |
 | `agent/undo`    | optional `wish`, optional `includeLater` (at most 100 `seq`s)                       | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
 | `agent/ask`     | `wish`, `name`, `range`, `side`, `version`, `size`, `dependencies`, `installScript` | Adds a package request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                    |
+| `agent/ask`     | `wish`, `kind` (`run`), `stage`, `file`, `price`                                    | Adds a run request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                        |
 | `agent/approve` | `wish`, `seq`, `answer` (`allow`, `deny`, or `expired`)                             | Sets the waiting request `seq` to `allowed`, `denied`, or `expired`.                                                                                                              |
 | `agent/report`  | a `WishReport` or an `UndoReport`                                                   | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
 
-### The package requests
+### The requests
 
-A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests (`MAX_REQUESTS`).
+A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests of both kinds (`MAX_REQUESTS`).
+
+A run request (`RunRequest`) asks to run a stage that costs money. It has `seq`, `kind` (`run`), `stage` (1 to 200 characters), `file` (1 to 500 characters), `price` (a number of 0 or more, or `null`), and the same statuses. The rules of a package request apply to it, with the same texts. A wrong field gives `The stage is not correct.`, `The file is not correct.`, or `The price is not correct.`
 
 Source rules of `agent/ask`:
 
 - Only the running wish can send it, with its own wish ID. Else the problem is `Only the running wish can ask for a package.` The same problem applies while the wish is `stopping`.
 - While a request of the wish waits, the problem is `A package request waits for the designer. Wait for its answer.`
-- The 21st request gives `A wish can ask for at most 20 packages.`
+- A 21st package request gives `A wish can ask for at most 20 packages.` A 21st run request gives `A wish can ask the designer at most 20 questions.`
 - The name, the range, and the side use `packageNameProblem`, `rangeProblem`, and `sideProblem` of `@thrashplay/wishem-core`.
 
 Source rules of `agent/approve`:
@@ -93,6 +104,26 @@ A report with an `answer` that is not a `WishAnswer` gives the problem `The repo
 
 The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gives the reason `invalid` and the problem `A wish runs. Stop it or wait for its reply.` After the end, the entry has the status `done`, the tool names, `changes`, and the `reply`.
 
+## The change list and the change runner
+
+`createChangeList()` makes the model subsystem `changes`. The part holds `last` (the last change step that no wish made: `seq`, `first`, `source`, and `items`) and `undo` (the pending or last undo: `seq`, `step`, `status`, and optional `problem` and `rewind`). `lastStep` (see `src/changes/last-step.ts`) finds the step in the live inputs. The part `changes` is separate from the part `agent`.
+
+| Input            | Payload                                                                               | Effect                                                                                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes/undo`   | `seq` (the `seq` of `last`)                                                           | Sets `undo` to `{ seq, step, status: 'pending' }`. The input is refused when `seq` is not an integer, when the part has no `last`, when `seq` is not the `seq` of `last`, or when an undo is pending. |
+| `changes/report` | `{ kind: 'last', last? }` or `{ kind: 'undo', seq, step, status, problem?, rewind? }` | Sets `last`, or sets `undo` with no check against the current `undo`. Only the source `change-runner` can send it.                                                                                    |
+
+`changesInputs` makes each input. A refused input changes nothing.
+
+`attachChangeUndo({ hub, log })` attaches the input `change-runner` and the output `change-runner-reader`. After each applied input, it computes `lastStep` and sends `changes/report` when the step differs from `last`. It does the same one time at the attach. For a pending `changes/undo`, it checks the wish list and the step again, sends `hub/rewind` to `first - 1`, and reports `done` with `step` and `rewind`. It reports `refused` with these problems:
+
+- `Stop the wish before you undo a change.` An entry of the part `agent` runs or stops.
+- `The last change is not the same now.` The step differs from `undo.step`.
+- The problems of the hub, when the hub refuses the rewind.
+- `The workbench restarted.` The part holds a pending undo at the attach.
+
+`close()` ends the chain, and the runner sends no input after it. The terminal line is `wishem: changes: undid the change <seq>`.
+
 ## The agent subsystem
 
 `attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes), `approvalLimitMs` (default `APPROVAL_LIMIT_MS`, 10 minutes), and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
@@ -102,9 +133,24 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
 2. It opens a wish session of the tool server. For the place `component-type`, it calls `session.storeWish(place, text)` first (see "The start of a wish of a component type"). It gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
 3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
-4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
+4. It reads `session.calls()` and the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+### The time record
+
+For each wish that reaches the adapter, the subsystem makes one time record (`WishTimes`, `runner/times.ts`). It keeps `startedAt` and `performance.now()` before `adapter.run`. It adds one turn row (`{ id, atMs, outputTokens? }`) at the first `turn` event of an ID (at most 2000 rows), sets its `outputTokens` from each later event of the ID that gives them, and keeps the last `usage` event. After the adapter returns, for a `done`, `stopped`, or `failed` end, and before the session closes, `wishTimes()` makes the record from these and from `session.calls()`. A wish that fails before the adapter, or that a stop ends before the adapter starts, has no record.
+
+The end report carries the totals as `times` (`WishTimeTotals`). A report of a running wish has no `times`. The totals are whole numbers in ms, except the counts:
+
+- `totalMs`: the time from the start of the adapter to its end.
+- `toolMs`: the sum of the durations of the tool calls. Calls can overlap, so this is a sum and can be more than `totalMs`.
+- `checkMs`: the sum of the code check times of the calls.
+- `modelMs`: `totalMs - toolMs`, and not less than 0. It is the time outside tool calls: the model, the Claude command, and the transport.
+- `calls`: the number of call rows plus the dropped rows. `turns`: `usage.turns`, or else the number of turn rows.
+- `apiMs` and `outputTokens`: from the `usage` event when it has them. `outputTokens` else is the sum of the tokens of the turn rows, when a row has them.
+
+After the end line, the subsystem writes `wishem: agent: wish <id> times: total <s> s, model <s> s, tools <s> s, checks <s> s, <n> calls, <n> turns` (seconds with one decimal). Then it calls the option `onTimes(record)` and waits for it. A throw or a rejection gives the line `wishem: agent: the time record of wish <id> was not kept: <message>`, and the wish keeps its status.
 
 ### Limits of a package request
 
@@ -138,7 +184,7 @@ A live input is an input that the current position of the hub holds. An accepted
 
 For a pending undo, the subsystem finds the first live input of the wish (`F`). It refuses the undo with `The record no longer holds the start of the wish, so the wish cannot be undone.` when the `agent/wish` input is not after the start of the record, or when the wish has no live input.
 
-The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`, `packages/add`, `packages/remove`, or `packages/set-files`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`. A `packages/add` or `packages/remove` gives `the packages of the <side>`. A `packages/set-files` gives one item for each file that it sets (`workbench/package.json`, `product/package.json`, or `pnpm-lock.yaml`). A package file item is a path item, so it shows each time. `packages/lock`, `packages/report`, and `packages/install` are not later changes.
+The later changes are the live inputs after `F` of another source than the wish and than `reconciler` (`RECONCILER_SOURCE` of `@thrashplay/wishem-image-pipeline`) whose type starts with `store/`, `product/`, `code/`, `product-code/`, or is `constructs/start`, `packages/add`, `packages/remove`, or `packages/set-files`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, or `the product constructs`. A `bytes/` input is not a later change. A `packages/add` or `packages/remove` gives `the packages of the <side>`. A `packages/set-files` gives one item for each file that it sets (`workbench/package.json`, `product/package.json`, or `pnpm-lock.yaml`). A package file item is a path item, so it shows each time. `packages/lock`, `packages/report`, and `packages/install` are not later changes.
 
 - With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with the notes of `copyNotes`.
 - With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.
@@ -146,7 +192,13 @@ The later changes are the live inputs after `F` of another source whose type sta
 
 ## The adapters
 
-An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It calls `onEvent({ type: 'tool', name })` for each tool call. It resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
+An adapter is an `AgentAdapter`: `name` and `run(request, { signal, onEvent })`. The request holds `wish`, `text`, `place`, `selection`, `turns`, `tools` (`url` and `token`), and `systemPromptFile`. The adapter calls the tools of the tool server itself through MCP. It reports these events with `onEvent`:
+
+- `{ type: 'tool', name }` for each tool call. Only this event counts as a tool of the wish.
+- `{ type: 'turn', id, outputTokens? }` for each assistant line of the model that has a message ID. Lines with the same `id` are parts of one turn. `outputTokens` is present when the line gives a whole number of 0 or more.
+- `{ type: 'usage', apiMs?, turns?, outputTokens? }` one time, for the result line of the run (`duration_api_ms`, `num_turns`, `usage.output_tokens`). A value that is not a whole number of 0 or more is left out.
+
+The adapter resolves with `{ ok: true, reply }`, with `{ ok: false, problem }`, or, after an abort of the signal, with `{ ok: false, stopped: true }`.
 
 `wishPrompt(request)` makes the text for the standard input of an adapter. It has the lines `The place of the wish:`, `The selection:`, `The last turns:` (with `- Wish: ...` and `  Reply: ...` for each turn), and `The wish:` followed by the text. A line with no value is not written.
 
@@ -218,7 +270,7 @@ The sources of a file have this order: the arguments `code` and `sidecar`, then 
 
 A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
 
-A script imports the types and the value `task` of `@thrashplay/wishem-scripts`. The value import has one form: `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+A script imports the types and the values `task` and `stage` of `@thrashplay/wishem-scripts`. A value import is an import with named items, for example `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the values "task" and "stage" of "@thrashplay/wishem-scripts".`
 
 The check of a script declares `console` and the web globals of a task: `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `fetch`, `process`, `Buffer`, `setTimeout`, and `document` are unknown names.
 
@@ -269,8 +321,7 @@ The guide has twelve topics:
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
-| `generators`            | The pattern of a generator, and a complete image generator.               |
-| `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
+| `image-pipeline`        | The pipeline of an image asset, its terms, its tools, and its rules.      |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
 | `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |
@@ -306,9 +357,9 @@ The file `prompt/system.md` is the system prompt of the agent. `SYSTEM_PROMPT_FI
 
 ## The read tools
 
-Each read tool has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` says which folders a target has. The tools read the code from the code part of the target (`codeParts`), not from the files. The target `product` with no product gives the error `The workbench has no product.`
+Each read tool, except `listProjectFiles` and `readProjectFile`, has the argument `target`: `workbench` or `product`. The option `folders` of `startToolServer` says which folders a target has. The tools read the code from the code part of the target (`codeParts`), not from the files. The target `product` with no product gives the error `The workbench has no product.`
 
-- `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each asset has `uses`: the number of `asset` field values and of `asset-list` items of the entities and of the other assets that name it, and of the `image-list` items that name it as `candidate`. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. `componentTypes` shows the scripts and the views of the sidecars in the code part of the target. A sidecar that does not parse is not in the result, and `warnings` gives the line `The sidecar <file> is skipped: <reason>`. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
+- `query` gives `componentTypes`, `entities`, and `assets` of the target. Each component type has its ID, label, fields (with `accept` or `requires` when the field has one), scripts, views, and number of components. The number of components counts the entities and the assets. Each entity and each asset has `name` when it has a name (the key is not there else). Each asset has `uses`: the number of `asset` field values and of `asset-list` items of the entities and of the other assets that name it, and of the `image-list` items that name it as `candidate`. Each value of a `bytes` field has `bytes`: the entry of the byte index of the target (`mediaType`, `size`, and `width` and `height` of an image with a size), or `null` when the byte index has no entry. The argument `componentType` limits the entities, the assets, and their components to that component type, but not the `name`: the name comes from all the components of the entity or of the asset. The keys of an entity are `id`, `name`, `enabled`, `components`. The keys of an asset are `id`, `name`, `enabled`, `uses`, `components`. The component types are in the order of the model. A component whose type has no definition shows the ID of the type as its `typeLabel`. `componentTypes` shows the scripts and the views of the sidecars in the code part of the target. A sidecar that does not parse is not in the result, and `warnings` gives the line `The sidecar <file> is skipped: <reason>`. After the lines of the sidecars, `warnings` has one line for each component reference of the target that is not valid, with the text of the warning of the validation. The target `workbench` is checked with the product as a target model, and the target `product` with no other model. The argument `componentType` limits these lines to the components of that type.
 - `readScript` gives `name`, `code` (`<name>.ts`), `sidecar` (`<name>.script.json`), `changedBy`, and `warnings` of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), `sidecar` (`<name>.view.json`), `changedBy`, and `warnings` of a view.
 
@@ -316,7 +367,16 @@ Each read tool has the argument `target`: `workbench` or `product`. The option `
 
 A script with `changedBy` equal to `start` gets the line `The script <name> has a hand edit. Keep each hand edit that the wish does not change.` when its sidecar has `wishCode`, the last input of the sidecar (if any) is not from a wish, and `wishCode` is not the code mark of the stored wish and the code.
 
-A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk, except `listProjectFiles` and `readProjectFile`. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
+
+## The project file tools
+
+`listProjectFiles` and `readProjectFile` read the files of the project folder of an installed workbench from the disk. They take no `target`, write nothing, and have `readOnlyHint: true`. They need the option `project` of `startToolServer` (`ProjectFolder`: `root` and `hidden`, the absolute paths of files that the tools never read, for example the secret store). With no `project`, each tool gives the error `The workbench has no project folder.`
+
+- `listProjectFiles({ folder? })` gives `{ folder, entries, truncated }`. `folder` is relative to the project folder (default: the project folder). Each entry has `path` (relative, with `/`; a folder ends with `/`) and, for a file, `bytes`. The entries are at each depth, in the order of the paths. A link to a file in the project is a file. The walk follows no link to a folder. The list stops at 1000 entries and sets `truncated: true`.
+- `readProjectFile({ path })` gives `{ path, text, bytes }` from the disk at each call. A file with more than 262144 bytes gives an error with no read. A file that is not UTF-8, or that has a NUL byte, gives `The file <path> is not a text file.` A path that is not a regular file gives `The file <path> is not a regular file.`
+
+Both tools use `resolveProjectPath`. They leave out of the list, and refuse to read, a path that is outside the project folder, a link out of the project folder, a name that can hold a secret (`.env`, key files), a file in `.git/`, `node_modules/`, or `.wishem/`, a file that a `.gitignore` of the project ignores, and each file of `hidden`. The list leaves them out with no error.
 
 ## The check tools
 
@@ -334,6 +394,13 @@ The sidecar of a write always has a prop map:
 - With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
 - `secrets` (script only): `sidecar.secrets` of `checkScript` and `writeScript` is a list of secret names. A list gives the key `secrets` after `props`. `[]` removes the key. With no `secrets`, the key of the state stays. The check gives each problem of a name (a bad name, a name two times, 0 or more than 16 names) for the sidecar file, and a refused list writes nothing. `checkView` and `writeView` take no `secrets`.
 - A sidecar that is equal in value to the sidecar of the state keeps its text.
+- `stage` (script only): `sidecar.stage` of `checkScript` and `writeScript` is the key `stage` of a stage script. An argument with no `stage` keeps the key of the state.
+
+For a script sidecar with the key `stage`, the check also gives these problems:
+
+- `<name>.ts: the script of a stage type is made with stage()`, when the handler `run` of the default export is not a task.
+- `<name>.script.json: <problem of the key stage>`, for example `the entry "stage.run" is not an entry of "stage"`.
+- `<name>.script.json: the component type has no field "<field>" of the type <type>`, for each standard field of a stage that the component type does not have.
 
 A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:
 
@@ -379,9 +446,76 @@ Example of a write:
 }
 ```
 
+## The edit tools
+
+`editScript` and `editView` change named parts of the code that the state has. They take `target`, `name`, `edits` (1 to 50 pairs `{ old, new }`, each `old` not empty), and the optional `sidecar`. `editScript` also takes the optional `wish` and the `secrets` of the sidecar. They take no `code`, so the call holds only the text of the edits.
+
+```json
+{ "target": "product", "name": "Count", "edits": [{ "old": "count + 1", "new": "count + 5" }] }
+```
+
+- The tool applies the edits in order. Edit `n` works on the text that the edits 1 to `n - 1` gave.
+- `old` is a plain text. The match is exact, with no change of the line ends or the white space. `old` occurs one time in that text. `new` is put in as it is, so a `$` in `new` has no special meaning.
+- The tool takes the code from the same read of the code part that the stop for a hand edit compares with. A hand edit before the read stays in the code. A hand edit during the check stops the write.
+- After the edits, the tool does what `writeScript` or `writeView` does with the new code: the refusals, the check, the stored wish rules, the sidecar rules, and the one input of the wish. The result has the same form. The name of the tool in the record of the input is `editScript` or `editView`.
+
+An edit sends no input, and gives an error result, in three more cases:
+
+- The state has no code file of the name: `The script <name> has no code in the state, so it was not changed. Use writeScript for a new script.` (`writeView` and `view` for a view).
+- The `old` of edit `n` is not in the code: `Edit <n>: the text of old is not in the code of the script <name>, so the script <name> was not written. Read it again.`
+- The `old` of edit `n` occurs more than one time: `Edit <n>: the text of old occurs more than one time in the code of the script <name>, so the script <name> was not written. Give more text around it.`
+
+An edit is not idempotent: a second call with the same edits finds no `old` when `new` does not hold it.
+
+## The save of a person
+
+`ToolServer.saveCode({ target, path, code, base })` writes the code file of a script (`scripts/<name>.ts`) or a view (`views/<name>.tsx`) for a person. The tool server attaches the hub port `code-editor` (kind `input`) at its start, and closes it in `close()`. Each input of a save has the source `code-editor`, so `readScript` and `readView` give `changedBy: "person"`, and the undo of a wish counts the save as a later change.
+
+The outcome is one of these:
+
+- `{ status: "saved", seq, problems, more, checkNote? }`: the code file is written as one input `code/setFiles`. A save with problems writes. When the check cannot run for a reason other than the size or a close (time, memory, busy, files, failed), the code is written, `problems` is empty, and `checkNote` is the text of the check error.
+- `{ status: "unchanged", problems, more, checkNote? }`: the code is the text of the state. No input is sent.
+- `{ status: "changed", text }`: the text of the file in the state differs from `base` before the check, after the check, or at the time of the input. The text is `<path> changed outside the editor.` No input is sent.
+- `{ status: "refused", text }`: no input is sent. The causes are a path that is not the code file of a script or a view with a sidecar (`<path> is not a script or a view of a component type.`), a target with no code part or with a folder that is only read, a helper file, a case clash, code above the size limit (the text of the check), a tool server that closes (`The workbench is stopping, so the code was not saved.`), and a refusal of the hub or of the store (the texts of the write tools).
+
+A save writes only the code file, never the sidecar, and applies no rule of the stored wish.
+
+## The remove tools
+
+`removeScript` and `removeView` remove a script or a view of the target. Each has the arguments `target` and `name`.
+
+```json
+{ "target": "workbench", "name": "TryCompare" }
+```
+
+```json
+{ "ok": true, "seq": 412, "files": ["views/TryCompare.tsx", "views/TryCompare.view.json"] }
+```
+
+A removal is one `set-files` input of the code part of the target, with the wish ID as the source. The input sets to `null` the code file and the sidecar that the state has. A sidecar with no code file is removed alone. `files` holds the paths that the input removes.
+
+A removal sends no input, and gives an error result, in these cases:
+
+- The name is not correct: `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`
+- The workbench has no product: `The workbench has no product.`
+- The target has no folder: `The <target> has no <scripts or views> folder.`
+- The folder is only read: `The <scripts or views> folder of the <target> is only read, so the <script or view> <name> was not removed.` For the views of the installed workbench, the text has `(the views of the installed workbench)` after `only read`.
+- The target has no code part: `The <target> has no code part, so the <script or view> <name> was not removed.`
+- A name of the state differs only in case: `The name <name> differs only in case from the <script or view> <other name>. Use the name <other name>.` For a file whose suffix differs only in case: `The file <role>/<other> differs only in case from <role>/<file>. Rename the file <role>/<other> to <file>.`
+- The disk has an entry at a path that the state does not have: `The file <role>/<file> of the <target> is not in the state (for example a link, or a file that is not text or is too large), so the <script or view> <name> was not removed. Ask the designer to remove or rename the file.`
+- The name is a helper file (a code file with no sidecar): `The file <file> is a helper file (it has no sidecar), so the <script or view> <name> was not removed.`
+- The state has no file of the name: `The <target> has no <script or view> <name>.`
+- Files import the code file: `The <script or view> <name> was not removed, because these files import it: <list>.`
+- A hand edit changes the code file or the sidecar before the input: `The <script or view> <name> changed while the removal ran, so it was not removed. Read it again.`
+- The session closes before the input: `The wish session is closed.`
+
+The importer rule: a removal reads each code file of the same folder of the state. A file is an importer when a relative import of it (an `import`, an `export from`, or a dynamic import) resolves to the code file. The list is in code-point order. The rule does not read the disk, and it does not read other folders.
+
+The undo of the wish brings the removed files back. Each remove tool has `destructiveHint: true`.
+
 ## The input map tools
 
-An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
+An input map says which keys and gamepad sources of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`. The check knows the gamepad sources.
 
 | Tool            | Arguments                    | Result                           |
 | --------------- | ---------------------------- | -------------------------------- |
@@ -408,7 +542,7 @@ The check gives each problem with a `message` and a `path`. It stops after the f
 Before the check, `writeInputMap` gives an error result and sends no input in these cases, in this order:
 
 - The views folder is only read.
-- The name differs only in case from an input map of the code part.
+- The name differs only in case from an input map of the code part. When the file has a suffix that differs only in case, for example `Runner.INPUT.json`, the result names the file and tells the designer to rename it.
 - The disk has an entry at `views/<name>.input.json` that the code part does not have, for example a link.
 
 `writeInputMap` then makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. At the time of the input, the tool reads the code part again. When the text of the map file changed while the check ran, the result is the error `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` The tool then checks for a second map. A map with problems gives an error result. The text of that result ends with `- <more> more problems` when `more` is more than 0. It has `destructiveHint: false` and `idempotentHint: true`.
@@ -444,19 +578,59 @@ Each call sends at most one input to the hub, through the port of the wish sessi
 | `removeField`         | `componentType`, `field`                                           | `warnings?`                                        |
 | `addEntity`           | `components?`, `enabled?`, `index?`                                | `entity`, `components` (the IDs in their order)    |
 | `removeEntity`        | `entity`                                                           |                                                    |
+| `duplicateEntity`     | `entity`                                                           | `entity`, `components` (the IDs in their order)    |
 | `addComponent`        | `entity?`, `asset?`, `type`, `fields?`, `enabled?`, `index?`       | `component`                                        |
 | `removeComponent`     | `component`                                                        |                                                    |
 | `setField`            | `component`, `field`, `value`                                      |                                                    |
 | `clearField`          | `component`, `field`                                               |                                                    |
 | `setEnabled`          | `id` (`e_`, `a_`, or `c_`), `enabled`                              |                                                    |
+| `setEntityName`       | `entity`, `name` (an empty name clears the name)                   |                                                    |
 | `addAsset`            | `components?`, `enabled?`, `index?`                                | `asset`, `components` (the IDs in their order)     |
-| `removeAsset`         | `asset`                                                            |                                                    |
+| `setAssetName`        | `asset`, `name`                                                    | `asset`, `name`                                    |
+| `removeAsset`         | `asset`, `clear?`                                                  |                                                    |
 
 A field is `{ label, type, accept?, requires? }`. `type` is one of the ten field types. `accept` is for `bytes` only. `requires` is the ID of a component type for an `asset` field and for an `asset-list` field, and a list of `{ name, type, accept? }` for a `component` field (`accept` of an item is one media type). A component of `addEntity` is `{ type, fields?, enabled? }`. `fields` maps field IDs to values. The value of an `image-list` field is a list of items `{ image, candidate?, notes }`: `image` is a content hash, `candidate` is the optional ID of an asset of the same model, and `notes` is an object of strings, numbers, and booleans (`{}` is correct).
 
 `setEnabled` sends `set-entity-enabled` for an ID that starts with `e_`, `set-asset-enabled` for an ID that starts with `a_`, and `set-component-enabled` for an ID that starts with `c_`. Another ID gives an error that names the argument `id`.
 
+`setEntityName` sends one `set-entity-name` input with a new ID for a component type, a field, and a component. The store uses only the IDs that it needs.
+
 Each result that the hub accepts is `{ "ok": true, "seq": <n>, ...the new IDs }`. After `removeComponentType` and `removeField`, `warnings` has one line for each script or view sidecar of the target that names the removed component type (`The script Color names the removed component type.`) or maps a prop to the removed field (`The view Count maps the prop count to the removed field.`). A removal changes no sidecar.
+
+`removeComponentType` of the target `workbench` refuses a type that a stage of a pipeline has: `The stage type <label> is used by the pipelines of: <files of the assets>. Remove these stages first.`
+
+### The tool addStageType
+
+`addStageType` adds a stage type: one component type of the workbench with the standard fields of a stage and then the settings. It takes `label` (1 to 64 characters), the optional `cost` (the price of one run in US dollars) and `each`, and `settings` (at most 32 fields, each as in `addComponentType`). It takes no `target`. The result is `{ ok, seq, componentType, fields, sidecar }`. `fields` maps each label to its field ID. `sidecar` is `{ componentType, stage: { each?, cost? } }`, the argument `sidecar` of `writeScript`. A stage type costs money when its script has a secret.
+
+The tool refuses these arguments, and sends no input:
+
+- `settings.<n>.label: "<label>" is a standard field of a stage.`
+- `label: The name Result is the name of the result of the pipeline.`
+- `label: The workbench has a component type with the label <label>.`
+
+### The tool deriveStageType
+
+`deriveStageType` makes a stage type of the project from a stage type of Wishem. It takes `from` (the label of a stage type of Wishem) and `label` (1 to 64 characters). The name of the new script and view is the words of `label`, each with a capital first letter (`My file` gives `MyFile`). The words are the runs of ASCII letters and digits.
+
+The tool sends these inputs of the wish:
+
+1. The component type, with the fields of the original and new IDs.
+2. The script, with `stage.from` (the label of the original), the `secrets` of the original, and the stored wish `A copy of the stage type <from>.` with `by: "agent"`.
+3. The view, when the original has one, with each helper file of its folder that the workbench does not have.
+
+The script and the view pass the check of `writeScript` and `writeView`. The result is `{ ok, seq, componentType, script, view? }`, where `script` and `view` are names. When the second or third write fails, the error result names what the call added.
+
+The tool refuses these arguments, and sends no input:
+
+- `from: <from> is not a stage type that comes with Wishem.` (also for `Pipeline`)
+- `label: The name Result is the name of the result of the pipeline.`
+- `label: The workbench has a component type with the label <label>.`
+- `label: The label "<label>" gives no name for a script. A name starts with a letter.`
+- `label: The name <name> comes with Wishem.`
+- `label: The workbench has a script or a view with the name <name>.`
+
+While the part `update` holds a fault, an accepted result also holds `fault`. The keys of `fault` are `script`, `event`, `entity`, `component`, `message`, and `seq`. `seq` is the input that caused the fault, so it can be earlier than the `seq` of the result. A fault with no entity or no component holds the empty string there. The rule applies to each tool that sends one input, for example `writeScript` and `writeView`.
 
 A refused change is an error result. Its text is `The store refused the change.` and one line for each problem: `- <message> (at <path>)`. `structuredContent` is `{ "ok": false, "reason": "invalid", "problems": [...] }`. The store refuses a change that makes the model not correct, for example `removeComponentType` of a type that a component has, or `addField` of a `bytes` field with no `accept`. A refused change is not in the record.
 
@@ -472,7 +646,7 @@ Each removal has `destructiveHint: true`.
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It has the arguments `target`, `name?`, and exactly one of `pixels` and `svg`. `pixels` is `{ palette, rows, scale? }`: `palette` maps one character to a color, `rows` is a list of strings, and `scale` repeats each pixel (1 to 16). `pixels` gives a PNG. `svg` is SVG text, which the tool checks against an allow list. `name` is the name of the asset file of the first asset that uses the image.
 
-The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. `putImage` sends no input of the wish. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
+The tool calls `put` of the `ByteWriter` of the target, which is the option `bytes` of `startToolServer`. With the target `workbench`, when `bytes` also has a writer for the product, the tool then calls `put` of the product writer with the same data, media type, and name. So a workbench script can write the hash into a product asset. The result gives the hash and the entry of the workbench `put`. `putImage` sends no input of the wish. After a kept image it calls the option `onImageCall` of `startToolServer` with `{ wish, tool: 'putImage', hash }`. The result is `{ ok, hash, mediaType, size, width?, height? }`. The option `byteIndexes` names the part of the byte index of each target. The default is `{ workbench: 'bytes', product: 'product-bytes' }`.
 
 Error results:
 
@@ -480,9 +654,58 @@ Error results:
 - `The call needs exactly one of the arguments "pixels" and "svg".`
 - A text that names the argument (and for a pixel, its row and column) for an image that is not correct.
 - `The byte storage could not keep the image: <message>` when `put` throws.
+- The error result of the product `put` when that `put` refuses the image or throws. The bytes of the workbench `put` stay.
+- `The byte storages gave different hashes for the same image.` when the two `put` calls give different hashes.
 - `The wish session is closed.` when the session closes before `put`.
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
+
+## The pipeline tools
+
+The tools of the image pipeline read and change the pipeline of an image asset of the product. They take no `target`. They use the actions of `@thrashplay/wishem-image-pipeline`, and each input has the wish ID as its source. The option `stageTypes` of `startToolServer` gives the stage types of the workbench at the time of a call. With no option, the workbench has no stage type.
+
+| Tool            | Arguments                                          | Result                               |
+| --------------- | -------------------------------------------------- | ------------------------------------ |
+| `readPipeline`  | `asset?`, `wait?`, `timeout?`                      | The pipeline, or `assets`            |
+| `addImageAsset` | `source`, `file?`, `name?`, `width?`, `height?`    | `seq`, `asset`, `pipeline`           |
+| `setResult`     | `asset`, `width?`, `height?`, `blank?`, `pick?`    | `seq`                                |
+| `addStage`      | `asset`, `type`, `position?`                       | `seq`, `component`                   |
+| `removeStage`   | `asset`, `stage`                                   | `seq`                                |
+| `moveStage`     | `asset`, `stage`, `position`                       | `seq`                                |
+| `setStage`      | `asset`, `stage`, `enabled?`, `name?`, `settings?` | `seq`                                |
+| `runStage`      | `asset`, `stage?`, `values?`, `wait?`              | `seq`, `pipeline` (not with no wait) |
+| `stopStage`     | `asset`, `stage?`                                  | `seq`                                |
+| `selectOutput`  | `asset`, `stage`, `pictures`                       | `seq`                                |
+| `keepOutput`    | `asset`, `stage`                                   | `seq`                                |
+| `setReferences` | `asset`, `stage`, `setting?`, `references`         | `seq`                                |
+
+The tools of the earlier states use the option `history` of `startToolServer`, a `PipelineHistory` of `@thrashplay/wishem-image-pipeline/node`. With no option, `listPipelineStates` and `restorePipelineState` give an error.
+
+| Tool                   | Arguments                              | Result                                                           |
+| ---------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `listPipelineStates`   | `asset`                                | `states`, newest first                                           |
+| `restorePipelineState` | `asset`, `state`                       | `seq`                                                            |
+| `removePictures`       | `asset`, `stage`, `pictures`, `force?` | `seq`                                                            |
+| `collectGarbage`       | `asset?`, `confirm?`                   | `count`, `entities`, `removed`, `pictures` (no `confirm`), `seq` |
+| `promotePicture`       | `asset`, `stage`, `picture`, `name?`   | `seq`, `asset`, `pipeline`                                       |
+
+`state` is a `key` that `listPipelineStates` gave. `restorePipelineState` runs the plan of `restoreState`: it also makes the byte storages hold the bytes of the state. A key that the list does not hold gives `state: This key is not a state of the asset. Call listPipelineStates.`. `removePictures` names the first picture that the plan refuses, for example `pictures.0`. `collectGarbage` with no `confirm` sends no input.
+
+The pipeline of `readPipeline` is the `PipelineView` of the package, with the settings of each stage by name and each picture with the width and the height of the byte index. With no `asset`, the result has one line for each image asset. With `asset` and `wait`, `readPipeline` gives the pipeline when it is settled, or after `timeout` seconds (1 to 900, default 60). It also waits for the pipeline of an image asset that has none yet.
+
+`stage` is the name or the component ID of a stage. `runStage` and `stopStage` with no `stage` act on the pipeline component, which gives the result. `addStage` takes the label or the ID of a stage type that is offered. `pick` of `setResult` is the label or the hash of a picture of the input of the pipeline component, and `null` clears a value. `keepOutput` makes a stage that is out of date current with no run. `setReferences` replaces the references of a stage. Each reference is `{ name, asset }`, `{ name, asset, stage }`, `{ name, picture }`, or `{ name, keep }`. `keep` is the name of a reference of the setting, which stays as it is with the name `name`.
+
+`readPipeline` gives `cost` of each pipeline, `spent` and `references` of each stage, and with no `asset` the `total` of the project.
+
+A problem of a plan is an error result that starts with the name of the argument, for example `position: The position is not from 0 to 1.`. The tool then sends no input.
+
+Before the inputs of a plan, a tool copies each picture of the plan into the workbench byte storage with `read` and `put` of the `ByteWriter`. The picture can be in the product byte storage or in the workbench byte storage.
+
+Before each run of a stage that costs money, `runStage` sends a run request (`agent/ask`) and waits for the answer of the designer. `file` is the first path of the asset, or the asset ID. `price` is the estimate of `generatePrice` for a `Generate` stage, or `unknown` for a size with no price. For each other stage type it is `cost` of the sidecar, or null. After `allow`, the tool sends the event `run`. After `deny`, `expired`, or a stop, it sends no input and gives the error `The designer did not approve the run.` A call that ends while the request waits (`callLimitMs`) gives the pending result `{ ok: false, pending: true, stage: "waiting", seq }`. It is not an error. A call with the same `asset` and `stage` joins the open request.
+
+With `wait` (the default), `runStage` ends when the pipeline is settled, when a task of the pipeline fails, or at the time limit of the task and 30 seconds.
+
+The stage type `File` and the type `Pipeline` are in the package of Wishem. In the target `workbench`, `writeScript`, `editScript`, `writeView`, `editView`, `removeComponentType`, `addField`, and `removeField` refuse them. `readScript` gives their code from the package.
 
 ## The package tools
 
@@ -504,7 +727,7 @@ One call ends after about 240 seconds (`callLimitMs`). When the designer has not
 
 ## The tool playTest
 
-`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, and `stepWaitMs` are for tests.
+`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, `stepWaitMs`, and `runAllLimitMs` are for tests.
 
 The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
 
@@ -586,7 +809,7 @@ A kept play-test is the file `tests/<name>.playtest.json` of the code part of th
 - `removePlayTest { name }` sends one input with the value `null` and gives `{ name, removed: true }`. A name that is not kept gives an error that names it.
 - `listPlayTests {}` gives `{ tests: [{ name, rule }] }` in the order of the names. A file that is not correct gives `{ name, problem }`. It has `readOnlyHint: true`.
 - `readPlayTest { name }` gives `{ name, rule, steps, expect }`, or an error with the problems of the file. It has `readOnlyHint: true`.
-- `runPlayTests { names? }` runs each kept play-test, or each named one, one after the other in the order of the names, with the runner of `playTest` (the same busy error). It gives `{ results: [{ name, pass, failures }] }`. A name that is not kept gives `pass` `false` and the failure `No kept play-test has this name.` A file that is not correct gives `pass` `false` and its problems, and the others run. It has `readOnlyHint: true`.
+- `runPlayTests { names? }` runs each kept play-test, or each named one, one after the other in the order of the names, with the runner of `playTest` (the same busy error). It gives `{ results: [{ name, pass, failures }], notRun }`. One call has a total limit of 240 seconds (`RUN_PLAY_TESTS_LIMIT_MS`). The call always handles the first name. Before each next name, when the limit is reached, it starts no more runs, and `notRun` holds the names that it did not handle, in the order of the names. `notRun` is `[]` when the call handled each name. The agent calls again with `names` set to `notRun`. `runAllLimitMs` of `PlayTestOptions` sets the limit for tests. A name that is not kept gives `pass` `false` and the failure `No kept play-test has this name.` A file that is not correct gives `pass` `false` and its problems, and the others run. It has `readOnlyHint: true`.
 
 One undo of the wish restores the files of `tests/` that the wish changed.
 
@@ -635,7 +858,7 @@ Error results:
 
 ## The tool reply
 
-`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
+`reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`. While the part `update` holds a fault, the result is `{ answer, fault }`, with the keys of `fault` in "The change tools". The result is not an error, and the session keeps the answer.
 
 ```json
 {
@@ -649,6 +872,13 @@ The tool checks the targets against the live inputs of the wish (`liveInputs`, w
 
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`
+
+A try input is not a change of its target. An input of a code part is a try input when each path that it sets is a try path. A try path is a path that meets both of these conditions:
+
+- The code part did not have the path before the first accepted input of the session that set it.
+- The last live input of the wish that sets the path sets `null`.
+
+For example, a wish writes a view only for a try and then calls `removeView`. The reply tags no change for that view.
 
 A call on a closed session gives `The wish session is closed.` and keeps no answer.
 

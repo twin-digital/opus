@@ -7,7 +7,7 @@ const WORKBENCH = /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)(?:w
 const CONSTRUCT_MANAGER =
   /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)construct-manager\/(?:src|dist)\/(.+)$/
 const ALLOWED_CONSTRUCT_MANAGER =
-  /^(?:product-construct|ids|reaper|task-process|task-process-child|script-process|process-bytes|secret-guard)\.(?:ts|js)$/
+  /^(?:product-construct|ids|child-ended|reaper|task-process|task-process-child|script-process|process-bytes|secret-guard)\.(?:ts|js)$/
 
 /**
  * Removes the plugin mark of a module ID: a leading NUL and a query.
@@ -37,30 +37,91 @@ const real = (path: string): string => {
   }
 }
 
-const SCRIPTS_PACKAGE = /^(.*\/node_modules\/@thrashplay\/wishem-scripts)\/(.+)$/
+const SCRIPTS_PACKAGE = /^(.*\/node_modules\/@thrashplay\/wishem-scripts)\//
 
-const rootEntry = (folder: string): string | undefined => {
+interface Manifest {
+  exports?: Record<string, { import?: { import?: unknown } } | null>
+  dependencies?: Record<string, string>
+}
+
+const manifestOf = (folder: string): Manifest | undefined => {
   try {
-    const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as {
-      exports?: Record<string, { import?: { import?: unknown } } | null>
-    }
-    const entry = manifest.exports?.['.']?.import?.import
-    return typeof entry === 'string' ? entry.replace(/^\.\//, '') : undefined
+    return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Manifest
   } catch {
     return undefined
   }
 }
 
+const rootEntry = (folder: string): string | undefined => {
+  const entry = manifestOf(folder)?.exports?.['.']?.import?.import
+  return typeof entry === 'string' ? entry : undefined
+}
+
+const RELATIVE_IMPORT = /^\s*(?:import|export)\b[^'"]*['"](\.{1,2}\/[^'"]+)['"]/gm
+
 /**
- * True for the root entry of the scripts package of the builder, below the `node_modules` of the project root.
- * A copy of the package in another `node_modules` folder is not the package of the builder.
+ * The files that a file of a built package imports or re-exports by a relative specifier.
  */
-const isScriptsRootEntry = (path: string, root: string): boolean => {
-  const match = SCRIPTS_PACKAGE.exec(path)
-  if (match === null || !isBelow(match[1], join(root, 'node_modules'))) {
-    return false
+const relativeImports = (file: string): string[] => {
+  try {
+    const text = readFileSync(file, 'utf8')
+    return [...text.matchAll(RELATIVE_IMPORT)].map((match) => join(dirname(file), match[1]))
+  } catch {
+    return []
   }
-  return rootEntry(match[1]) === match[2]
+}
+
+/**
+ * The real folder of the package `name` as Node.js finds it from `folder`.
+ */
+const dependencyFolder = (name: string, folder: string): string | undefined => {
+  for (let current = folder; ; current = dirname(current)) {
+    const found = join(current, 'node_modules', name)
+    if (existsSync(join(found, 'package.json'))) {
+      return real(found)
+    }
+    if (dirname(current) === current) {
+      return undefined
+    }
+  }
+}
+
+/**
+ * The dependency closure of the root entry of a scripts package: the files of the package that the root entry reaches,
+ * and the folders of the packages of the closure of its `dependencies`.
+ */
+interface Closure {
+  files: ReadonlySet<string>
+  packages: ReadonlySet<string>
+}
+
+const scriptsClosure = (folder: string): Closure => {
+  const entry = rootEntry(folder)
+  // A Set also gives the items that the loop adds.
+  const files = new Set(entry === undefined ? [] : [join(folder, entry)])
+  for (const file of files) {
+    relativeImports(file).forEach((imported) => files.add(imported))
+  }
+  const packages = new Set([folder])
+  for (const from of packages) {
+    for (const name of Object.keys(manifestOf(from)?.dependencies ?? {})) {
+      const found = dependencyFolder(name, from)
+      if (found !== undefined) {
+        packages.add(found)
+      }
+    }
+  }
+  packages.delete(folder)
+  return { files, packages }
+}
+
+/**
+ * The closures of the scripts packages of the builder: each package of a path below the `node_modules` of the project
+ * root. A copy of the package in another `node_modules` folder is not the package of the builder.
+ */
+const scriptsClosures = (paths: readonly string[], root: string): Closure[] => {
+  const folders = new Set(paths.flatMap((path) => SCRIPTS_PACKAGE.exec(path)?.[1] ?? []))
+  return [...folders].filter((folder) => isBelow(folder, join(root, 'node_modules'))).map(scriptsClosure)
 }
 
 /**
@@ -101,7 +162,7 @@ export interface ProjectModuleOptions {
 
 /**
  * Gives the first module ID whose real path is below `<root>/product`, `<root>/workbench`, or `<root>/node_modules/.pnpm`
- * and that is not a script, the root entry of `@thrashplay/wishem-scripts`, a file of the views folder, or (not for the page bundle) a file of a product package.
+ * and that is not a script, a module of the dependency closure of the root entry of `@thrashplay/wishem-scripts`, a file of the views folder, or (not for the page bundle) a file of a product package.
  * For the page bundle, also gives an absolute ID that is below neither the project nor Wishem.
  */
 export const findProjectModule = (
@@ -117,7 +178,9 @@ export const findProjectModule = (
     join(sources.root, 'workbench'),
     join(sources.root, 'node_modules', '.pnpm'),
   ]
-  return ids.map(cleanModuleId).find((id) => {
+  const cleaned = ids.map(cleanModuleId)
+  const closures = scriptsClosures(cleaned.map(real), sources.root)
+  return cleaned.find((id) => {
     const path = real(id)
     if (page && isAbsolute(id) && !isBelow(path, sources.root) && !isBelow(path, wishem)) {
       return true
@@ -125,7 +188,7 @@ export const findProjectModule = (
     if (!guarded.some((folder) => isBelow(path, folder))) {
       return false
     }
-    if (isScriptsRootEntry(path, sources.root)) {
+    if (closures.some(({ files, packages }) => files.has(path) || [...packages].some((f) => isBelow(path, f)))) {
       return false
     }
     if (isBelow(path, sources.scripts) || (views !== undefined && isBelow(path, views))) {

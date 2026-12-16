@@ -55,6 +55,7 @@ const model: Model = {
 
 const painter: LoadedScript = {
   name: 'Painter',
+  code: '',
   componentType: PAINTER,
   props: { target: TARGET },
   handlers: {

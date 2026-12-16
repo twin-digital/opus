@@ -4,8 +4,9 @@ import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
-import { addAsset, removeAsset } from './assets.js'
+import { addAsset, removeAsset, setAssetName } from './assets.js'
 import { addComponent, clearField, removeComponent, setEnabled, setField } from './entities.js'
+import { query } from './query.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 const IMAGE = 'ct_aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
@@ -142,12 +143,127 @@ describe('removeAsset', () => {
     expect(productOf(f).assets).toHaveLength(1)
   })
 
+  it('A removal with clear of a used asset', async () => {
+    const f = await start()
+    const result = await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: true })
+    expect(result.ok).toBe(true)
+    const record = f.hub.record()
+    expect(record.map((input) => input.type)).toEqual(['product/remove-asset'])
+    expect(record[0]?.payload).toEqual({ asset: USED, clear: true })
+    expect(record[0]?.source).toBe(WISH)
+    expect(productOf(f).assets).toEqual([])
+    expect(productOf(f).entities[0]?.components[0]?.fields[SHEET]).toBeUndefined()
+  })
+
+  it('A removal with no clear', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    const added = values(await addAsset(context, { target: 'product' }))
+    values(await removeAsset(context, { target: 'product', asset: added.asset as string }))
+    const payload = f.hub.record()[1]?.payload as Record<string, unknown>
+    expect(payload).toEqual({ asset: added.asset })
+    expect(Object.keys(payload)).not.toContain('clear')
+  })
+
+  it('A removal with clear false of a used asset', async () => {
+    const f = await start()
+    const result = await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: false })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(HOLDER_ENTITY)
+    }
+    expect(f.hub.record()).toEqual([])
+    expect(productOf(f).assets).toHaveLength(1)
+  })
+
+  it('A rewind restores the cleared uses', async () => {
+    const f = await start()
+    const removed = values(await removeAsset(wishContext(f), { target: 'product', asset: USED, clear: true }))
+    const field = () => productOf(f).entities[0]?.components[0]?.fields[SHEET]
+    expect(productOf(f).assets).toEqual([])
+    expect(field()).toBeUndefined()
+    const keyboard = f.hub.attach({ id: 'keyboard', kind: 'input' })
+    const rewound = await keyboard.submit(hubInputs.rewind((removed.seq as number) - 1))
+    expect(rewound.ok).toBe(true)
+    expect(productOf(f).assets.map((asset) => asset.id)).toEqual([USED])
+    expect(field()).toBe(USED)
+  })
+
   it('gives The workbench has no product. when no product is mounted', async () => {
     fixture = await startFixture()
     expect(await removeAsset(toolContext(fixture.hub), { target: 'product', asset: USED })).toEqual({
       ok: false,
       text: 'The workbench has no product.',
     })
+  })
+})
+
+describe('setAssetName', () => {
+  const nameOf = async (f: Fixture): Promise<unknown> => {
+    const result = values(await query(toolContext(f.hub), { target: 'product' }))
+    const assets = result.assets as { id: string; name?: string }[]
+    return assets.find((asset) => asset.id === USED)?.name
+  }
+
+  it('Name an asset with no Name field', async () => {
+    const f = await start()
+    const result = values(await setAssetName(wishContext(f), { target: 'product', asset: USED, name: ' Gold ring ' }))
+    expect(result).toMatchObject({ asset: USED, name: 'Gold ring' })
+    const record = f.hub.record()
+    expect(record.map((input) => input.type)).toEqual(['product/set-asset-name'])
+    expect(record[0]?.source).toBe(WISH)
+    const payload = record[0]?.payload as { asset: string; name: string; ids: Record<string, string> }
+    expect(payload.asset).toBe(USED)
+    expect(payload.ids.componentType).toMatch(ID_RULE('ct'))
+    expect(payload.ids.field).toMatch(ID_RULE('fld'))
+    expect(payload.ids.component).toMatch(ID_RULE('c'))
+    expect(await nameOf(f)).toBe('Gold ring')
+  })
+
+  it('A rename', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    values(await setAssetName(context, { target: 'product', asset: USED, name: 'Gold ring' }))
+    values(await setAssetName(context, { target: 'product', asset: USED, name: 'Iron ring' }))
+    expect(await nameOf(f)).toBe('Iron ring')
+    const names = productOf(f).definitions.filter((definition) => definition.label === 'Name')
+    expect(names).toHaveLength(1)
+    const components = productOf(f).assets[0]?.components.filter((component) => component.type === names[0]?.id)
+    expect(components).toHaveLength(1)
+  })
+
+  it('An empty name', async () => {
+    const f = await start()
+    const context = wishContext(f)
+    values(await setAssetName(context, { target: 'product', asset: USED, name: 'Gold ring' }))
+    values(await setAssetName(context, { target: 'product', asset: USED, name: '' }))
+    expect(await nameOf(f)).toBeUndefined()
+  })
+
+  it('An asset that is not there', async () => {
+    const f = await start()
+    const result = await setAssetName(wishContext(f), {
+      target: 'product',
+      asset: 'a_00000000-0000-4000-8000-000000000000',
+      name: 'Gold ring',
+    })
+    expect(result.ok).toBe(false)
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('One undo removes the name', async () => {
+    const f = await start()
+    const named = values(await setAssetName(wishContext(f), { target: 'product', asset: USED, name: 'Gold ring' }))
+    expect(productOf(f).definitions.some((definition) => definition.label === 'Name')).toBe(true)
+    const keyboard = f.hub.attach({ id: 'keyboard', kind: 'input' })
+    const rewound = await keyboard.submit(hubInputs.rewind((named.seq as number) - 1))
+    expect(rewound.ok).toBe(true)
+    expect(productOf(f).definitions.map((definition) => definition.id)).toEqual([IMAGE, HOLDER])
+    expect(productOf(f).assets[0]?.components.map((component) => component.id)).toEqual([
+      USED_COMPONENT,
+      SPARE_COMPONENT,
+    ])
+    expect(await nameOf(f)).toBeUndefined()
   })
 })
 

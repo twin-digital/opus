@@ -1,7 +1,7 @@
 import type { FieldValue, NewComponent } from '@thrashplay/wishem-core'
 import { submit } from './change.js'
 import { newId } from './new-id.js'
-import type { AddAssetArgs, RemoveAssetArgs } from './schemas.js'
+import type { AddAssetArgs, RemoveAssetArgs, SetAssetNameArgs } from './schemas.js'
 import type { Tool } from './types.js'
 
 interface NewComponentArgs {
@@ -31,4 +31,20 @@ export const addAsset: Tool<AddAssetArgs> = (context, args) => {
 }
 
 export const removeAsset: Tool<RemoveAssetArgs> = (context, args) =>
-  submit(context, 'removeAsset', args.target, (inputs) => inputs.removeAsset(args.asset))
+  submit(context, 'removeAsset', args.target, (inputs) =>
+    inputs.removeAsset(args.asset, args.clear === undefined ? undefined : { clear: args.clear }),
+  )
+
+export const setAssetName: Tool<SetAssetNameArgs> = (context, args) =>
+  submit(
+    context,
+    'setAssetName',
+    args.target,
+    (inputs) =>
+      inputs.setAssetName({
+        asset: args.asset,
+        name: args.name,
+        ids: { componentType: newId('ct'), field: newId('fld'), component: newId('c') },
+      }),
+    { asset: args.asset, name: args.name.trim() },
+  )

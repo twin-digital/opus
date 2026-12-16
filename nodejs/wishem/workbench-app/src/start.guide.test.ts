@@ -185,6 +185,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       'agent',
       'asset-files',
       'bytes',
+      'changes',
       'code',
       'constructs',
       'problems',

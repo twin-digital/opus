@@ -20,6 +20,10 @@ export interface ScriptsScan {
    * The submit of the input of the scan. Not set when the scan sent no input.
    */
   submitted?: Promise<unknown>
+  /**
+   * The digest of the scripts that the scan read. Not set when the scan could not read it.
+   */
+  digest?: string
 }
 
 export interface WatchProductScriptsOptions {
@@ -45,6 +49,10 @@ export interface WatchProductScriptsOptions {
    */
   firstVersion?: number
   /**
+   * The built-in scripts folder of `current`. Each load holds it. The watch does not watch it.
+   */
+  builtInScripts?: string | undefined
+  /**
    * Sends a scan also when a save gives the digest of the last good load: it calls `unchanged` of the port.
    */
   reportUnchanged?: boolean
@@ -66,6 +74,7 @@ export const watchProductScripts = (
   options: WatchProductScriptsOptions = {},
 ): Promise<ScriptsWatch> => {
   const warnEvery = options.warnEvery ?? DEFAULT_WARN_EVERY
+  const { builtInScripts } = options
   const log = (line: string) => {
     if (options.onLine === undefined) {
       console.log(line)
@@ -107,20 +116,21 @@ export const watchProductScripts = (
     }
   }
 
-  const fail = async (message: string): Promise<void> => {
+  const fail = async (message: string, digest?: string): Promise<void> => {
     failed = true
     const submitted = port.reloadFailed(message)
-    options.onScan?.({ changed: [], error: message, submitted })
+    options.onScan?.({ changed: [], error: message, submitted, digest })
     logError(`the scripts cannot be loaded again: ${message}`)
     await done(submitted)
   }
 
   const scan = async (saved: boolean): Promise<void> => {
     let set: ScriptSet
+    let digest: string | undefined
     try {
-      const { digest } = await readScriptDigests(folder)
+      digest = (await readScriptDigests(folder, { builtInScripts })).digest
       if (digest === loaded.digest && !failed) {
-        options.onScan?.({ changed: [] })
+        options.onScan?.({ changed: [], digest })
         if (saved && options.reportUnchanged === true && port.unchanged !== undefined) {
           await done(port.unchanged())
         }
@@ -130,15 +140,16 @@ export const watchProductScripts = (
       if (imports % warnEvery === 0) {
         log(`the scripts are loaded ${String(imports)} times; each load stays in memory; press Stop and Run to free it`)
       }
-      set = await loadScriptSet(folder)
+      set = await loadScriptSet(folder, { builtInScripts })
     } catch (error) {
-      await fail(errorText(error))
+      await fail(errorText(error), digest)
       return
     }
     const changed = changedScripts(versioned, set)
-    const next = changed.length === 0 ? version : version + 1
+    const differs = set.digest !== versioned.digest
+    const next = differs ? version + 1 : version
     const submitted = port.reload(set)
-    options.onScan?.({ version: next, changed, submitted })
+    options.onScan?.({ version: next, changed, submitted, digest })
     const result = await submitted.then(
       (value) => value,
       (error: unknown) => ({ ok: false as const, message: errorText(error) }),
@@ -151,7 +162,7 @@ export const watchProductScripts = (
     failed = false
     loaded = set
     version = result.version
-    if (changed.length > 0) {
+    if (differs) {
       versioned = set
     }
     log(

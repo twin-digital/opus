@@ -22,7 +22,7 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 
 - Give the runner the shared lock at `init`: `--lock-file /tmp/wishem-heavy.lock`. Each run of the tests then takes the lock for that run only.
 - If the runner stops with exit code 4 and says that the wait for the lock ended, call the same range again, at most 40 times. Then stop and report it with the output of `lslocks`.
-- Each other heavy command, such as the final check, has the form `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`, with at most 40 tries when both slots are busy.
+- Each other heavy command, such as the final check, has the form `node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>`, with at most 40 tries on exit code 75 (no slot after the queue wait).
 - Give the runner a test command that runs only the test files that cover the mutated files, where that is sufficient. Never run a command for the whole repository.
 
 ## No background work
@@ -57,7 +57,7 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 The owner decided on 2026-12-01 that excess tokens stop new break-tests. The lead agent chose these limits. The start, the order, the cap, and the pace limit are in [Break-tests](flow/break-tests.md#the-order-and-the-start).
 
 - Before each dispatch, run `node <state>/bt-guard.mjs` from a worktree. The script prints GO or HALT. These limits give HALT:
-  - 75 weighted units in 24 hours (about 50 is expected for one agent all day).
-  - 4 units for each agent hour over the last three break-test agents (about 2 is expected).
-  - 10 units for one agent.
+  - 25.5 weighted units in 24 hours (about 17 is expected for one agent all day).
+  - 1.4 units for each agent hour over the last three break-test agents (about 0.7 is expected).
+  - 3.4 units for one agent.
 - At a HALT, the lead agent starts no break-test, tells the owner, and adds a note to **Process notes**. A HALT stops new break-tests only.

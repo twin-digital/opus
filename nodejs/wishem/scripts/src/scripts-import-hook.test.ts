@@ -12,6 +12,8 @@ const SOURCES = fileURLToPath(new URL('.', import.meta.url))
 const PACKAGE = fileURLToPath(new URL('..', import.meta.url))
 const CORE = fileURLToPath(new URL('../../core', import.meta.url))
 const HUB = fileURLToPath(new URL('../../hub', import.meta.url))
+// The root entry imports `fast-png`, which pnpm keeps here with its dependencies.
+const STORE = fileURLToPath(new URL('../../../../node_modules/.pnpm', import.meta.url))
 
 interface Report {
   names?: string[]
@@ -37,6 +39,7 @@ describe('the import of the scripts package from a script under the permission m
           `--allow-fs-read=${join(PACKAGE, 'node_modules')}`,
           `--allow-fs-read=${CORE}`,
           `--allow-fs-read=${HUB}`,
+          `--allow-fs-read=${STORE}`,
           `--allow-fs-read=${folder}`,
         ],
         env: {},

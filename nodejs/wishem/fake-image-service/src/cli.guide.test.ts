@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNGS } from './fake-png.js'
 import { createHash } from 'node:crypto'
@@ -20,6 +21,7 @@ const TEST_TIMEOUT = 40_000
 const START_MS = 6000
 const REQUEST_MS = 3000
 const EXIT_MS = 3000
+const HELD_MS = 6000
 
 interface Run {
   readonly child: ChildProcess
@@ -248,5 +250,84 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
         })
       })
     }
+  })
+
+  const valid = { description: 'a green slime', image_size: { width: 64, height: 64 } }
+  const plainImage = { type: 'base64', base64: Buffer.from(FAKE_PNG).toString('base64'), format: 'png' }
+
+  const stop = async (process_: Run) => {
+    process_.child.kill('SIGTERM')
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 0, signal: null })
+  }
+
+  const readJob = (url: string, id: string) =>
+    within(
+      fetch(`${url}/v2/background-jobs/${id}`, {
+        headers: { authorization: `Bearer ${KEY}` },
+        signal: AbortSignal.timeout(REQUEST_MS),
+      }),
+      REQUEST_MS,
+      'the job read',
+    )
+
+  it('gives a job with a plain picture with --job and --plain', async () => {
+    const process_ = run(['--job', '1', '--plain'], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const response = await request(url, valid, `Bearer ${KEY}`)
+    expect(response.status).toBe(202)
+    const { background_job_id: id } = (await response.json()) as { background_job_id: string }
+    expect(await (await readJob(url, id)).json()).toEqual({ status: 'processing' })
+    expect(await (await readJob(url, id)).json()).toMatchObject({
+      status: 'completed',
+      last_response: { images: [{ type: 'base64', width: 32, height: 32, base64: plainImage.base64 }] },
+    })
+    await stop(process_)
+  })
+
+  it('gives 500 to the request of --fail-at', async () => {
+    const process_ = run(['--fail-at', '2'], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const statuses: number[] = []
+    for (let index = 0; index < 3; index++) {
+      statuses.push((await request(url, valid, `Bearer ${KEY}`)).status)
+    }
+    expect(statuses).toEqual([200, 500, 200])
+    await stop(process_)
+  })
+
+  it('gives no answer with --hold, and stops with 0 while a request waits', async () => {
+    const logFile = path.join(root, 'hold.log')
+    const process_ = run(['--hold', '--log', logFile], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const outcome = fetch(`${url}/v2/create-image-pixen`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+      body: JSON.stringify(valid),
+      signal: AbortSignal.timeout(HELD_MS),
+    }).then(
+      () => 'answered',
+      (error: unknown) => (error as Error).message,
+    )
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: an answer takes some milliseconds, and none shows that the request waits
+    expect(await Promise.race([outcome, delay(1000, 'waits')])).toBe('waits')
+    await stop(process_)
+    // The service ends the request, not the time limit of the client.
+    expect(await within(outcome, REQUEST_MS, 'the end of the request')).toBe('fetch failed')
+    const lines = (await readFile(logFile, 'utf8')).split('\n').filter(Boolean)
+    expect(lines.map((line) => (JSON.parse(line) as { status: unknown }).status)).toEqual(['aborted'])
+  })
+
+  it.each([
+    ['--job', 'abc'],
+    ['--job', '-1'],
+    ['--job', '1.5'],
+    ['--job', ''],
+    ['--fail-at', '0'],
+    ['--fail-at', 'abc'],
+  ])('exits with 2 for %s %j', async (option, value) => {
+    const process_ = run([`${option}=${value}`], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 2, signal: null })
+    expect(process_.stderr()).toBe(`fake-image-service: the value of ${option} is not correct: ${value}.\n`)
+    expect(process_.stdout()).toBe('')
   })
 })

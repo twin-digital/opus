@@ -146,4 +146,44 @@ describe('Thumbnail', () => {
     expect(square?.classList.contains('bg-ground')).toBe(true)
     expect(square?.classList.contains('border-line')).toBe(true)
   })
+
+  const square = () => container.firstElementChild
+
+  it('is a square of 128 pixels with size large, and not of 48 pixels', () => {
+    draw({ size: 'large' })
+    expect(square()?.classList.contains('size-32')).toBe(true)
+    expect(square()?.classList.contains('size-12')).toBe(false)
+  })
+
+  it('is a square of 48 pixels with size small', () => {
+    draw({ size: 'small' })
+    expect(square()?.classList.contains('size-12')).toBe(true)
+    expect(square()?.classList.contains('size-32')).toBe(false)
+  })
+
+  it('is large in the state loading', () => {
+    draw({ size: 'large', initial: 'held' })
+    expect(square()?.classList.contains('size-32')).toBe(true)
+    expect(img()?.classList.contains('invisible')).toBe(true)
+  })
+
+  it('is large in the state shown', () => {
+    draw({ size: 'large' })
+    fire('load')
+    expect(square()?.classList.contains('size-32')).toBe(true)
+    expect(img()?.classList.contains('invisible')).toBe(false)
+  })
+
+  it('is large in the state no image, with the same text', () => {
+    draw({ size: 'large', hash: undefined })
+    expect(square()?.classList.contains('size-32')).toBe(true)
+    expect(container.textContent).toBe('no image')
+    expect(container.querySelector('span')?.className).toContain('text-[9px]')
+  })
+
+  it('is large in the state not shown, with the same text', () => {
+    draw({ size: 'large', initial: 'not-shown' })
+    expect(square()?.classList.contains('size-32')).toBe(true)
+    expect(container.textContent).toBe('not shown')
+  })
 })

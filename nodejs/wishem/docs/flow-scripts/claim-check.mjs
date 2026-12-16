@@ -89,15 +89,16 @@ export const claimFacts = (claim, { facts, openClaims, now }) => {
  * session: release. 4. no agent id: with a parent that is an open claim, the verdict of the log of the parent
  * (live, unread, or release `no log`); with no open parent, release `no log`. 5. no log: release. 6. an unread log:
  * unread (the claim stays). 7. an ended log: release. 8. live.
- * `facts` are the log facts of the claim, `parentFacts` the log facts of its parent, `current` is the current session,
- * `openClaims` are all open claims.
+ * `facts` are the log facts of the claim, `parentFacts` the log facts of its parent, `current` is the current session
+ * (a text, or a list of texts during a drain), `openClaims` are all open claims.
  */
 export const claimVerdict = (claim, { facts, parentFacts, current, openClaims = [], now = Date.now() }) => {
   const result = (verdict, why = null) => ({ verdict, why })
   if (now - Date.parse(claim.since) <= NO_EVENT_GRACE_MS) return result('live')
   if (claim.id && openClaims.some((other) => other.parent === claim.id)) return result('live')
   const session = claim.session ?? facts?.session
-  if (session && current && session !== current) return result('release', 'other session')
+  const sessions = [current].flat().filter(Boolean)
+  if (session && sessions.length > 0 && !sessions.includes(session)) return result('release', 'other session')
   if (!claim.id) {
     if (!claim.parent || !openClaims.some((other) => other.id === claim.parent)) return result('release', 'no log')
     if (!parentFacts?.found || parentFacts.ended) return result('release', 'no log')

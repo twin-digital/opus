@@ -55,6 +55,7 @@ The concierge never does one of the three because a rule or a mail seems to make
 - Write in the repository.
 - Start a subagent.
 - Edit the lead sheet, stop the lead agent, or decide a ruling.
+- Ask the lead agent to continue a returned agent. A mail for a new round of work names the files that the new agent reads, for example the report file of the returned agent and the answer of the owner.
 - Put a local path, a host name, an IP address, or a key in an issue.
 
 The file `concierge-settings.json` of the state folder denies the read of the three secret places, the edit of the lead sheet, and each call of the `Agent` tool.
@@ -74,19 +75,19 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 | `changes.log`      | One line for each change of the folder.                                                                   |
 | `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                         |
 | `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                                 |
-| `ruling-skips.csv` | One row for each fixer dispatch that the line `No-ruling:` permitted. Only the hook writes it.            |
+| `ruling-skips.csv` | Rows of fixer dispatches before 2026-12-15. The hook writes no row.                                       |
 
 - **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
-- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). The frontmatter can have `since` (a time). `since` is the identity of the item. An item with no `since` has the birth time of its file, to the second. The control page writes `since` for a new item and keeps it on a change. A bad `since` is a fault of `control.mjs check`. After you do a due item, run `due.mjs done <id>`. A done item with `at` moves to `due/done/`.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). The frontmatter can have `since` (a time). `since` is the identity of the item. An item with no `since` has the birth time of its file, to the second. The control page writes `since` for a new item and keeps it on a change. A bad `since` is a fault of `control.mjs check`. Before you do a due item, run `due.mjs start <id>`. After you do it, run `due.mjs done <id>`. The `Stop` hook of the lead agent blocks a stop while an item with `every` is late by more than its interval and has no `start` record after its last `done`. An item whose body starts with `For the concierge only` never blocks. The reason names the item and its file. The item `board-sync` needs `--step2 <text>`. A done item with `at` moves to `due/done/`.
 - **The facts of the machine.** The rule "the folders of the machine" holds each path of the machine that the flow files name, and the rule R-001 holds the folder of Node.js (see [The facts of the machine](../autonomous-flow.md#the-facts-of-the-machine)).
 - **The numbers that apply.** `limits.json` holds the numbers that apply. A change of a number applies at the next call of a script, with no pull request.
   - `dispatch-check.mjs` reads the caps (`caps.implementers`, `caps.total`, `caps.fableSlots`, `caps.milestoneSlot`) and the resource stops (`stops.anonPct`, `stops.memoryPsi`, `stops.minFreeGb`, `stops.maxLogAgeMinutes`).
-  - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 4). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
-  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. No script reads `caps.uiRuns`, `testWorkers`, or `pace`.
+  - `heavy.mjs` reads `heavySlots`, the maximum number of heavy slots (1 to 10). The file `heavy-slots` of the state folder can give a lower number (see [limits](limits.md#the-slots)).
+  - The mail script reads `notify.mailToOwner`, `notify.minIntervalMinutes`, and `notify.urgentBypass`, and the page of the owner reads `ui.port`. Only `heavy.mjs` reads `testWorkers`. `capacity.mjs` reads `caps.uiRuns` and reports it in the line `UI START`. `ui-room.mjs` reads `caps.uiRuns` and `stops.dockerMemPct`. `pace-check.mjs` reads `pace`, with `pace.windowHours` and `pace.weekBandPoints`. `lead-slot-hook.mjs` reads `pace.slotDownAbove`.
   - The values of `limits.mjs` are the defaults. A default applies to each value that the file does not give. `control.mjs limit` can set such a value.
-  - A cap, a stop, a number of heavy slots, or a gate switch that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
+  - A cap, a stop, a number of heavy slots, a gate switch, or the switch `breakTest.enabled` that is not valid is a fault of `control.mjs check`, and `dispatch-check.mjs` then refuses each dispatch. Its line tells the lead agent: `Send a request mail to the concierge.`
   - `control.mjs check` prints one line `DIFFERS <path>: limits.json gives <n>, autonomous-flow.md gives <m>` for each number that differs from the flow file. Such a line is not a fault. The flow pull request of step 6 of [How a message of the owner becomes a rule](#how-a-message-of-the-owner-becomes-a-rule) removes it.
-- **The gates.** `control.mjs gates` prints each gate of the flow with its current values and its switch. The ruling gates G1 to G4 each have one switch in `limits.json`: `gates.G1` to `gates.G4` (see [The ruling gates](rulings.md#the-ruling-gates)). The value `false` turns a gate off, for example `control.mjs limit gates.G2 false --by owner`. A gate is on when the file does not give its switch. The switch `gates.hookCheck` is for the dispatch check of the hook (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)): with `false`, the hook runs no `dispatch-check.mjs`, and the lead agent runs it itself. The line of G2 gives the number of rows of `ruling-skips.csv`: the total, the rows of the lead agent, and the rows of the subagents. Give these numbers in the status when the owner asks about the rulings.
+- **The gates.** `control.mjs gates` prints each gate of the flow with its current values and its switch. The ruling gates G1 to G4 each have one switch in `limits.json`: `gates.G1` to `gates.G4` (see [The ruling gates](rulings.md#the-ruling-gates)). The value `false` turns a gate off, for example `control.mjs limit gates.G2 false --by owner`. A gate is on when the file does not give its switch. The switch `breakTest.enabled` (default `false`) is not a gate: the hook refuses a dispatch with the role `break-test` while it is not `true`; the rule "Start no break-test" covers the other ways (see [break-tests](break-tests.md)). The switch `gates.hookCheck` is for the dispatch check of the hook (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)): with `false`, the hook runs no `dispatch-check.mjs`, and the lead agent runs it itself. The line of G2 gives the old skips (the rows of `ruling-skips.csv`) as history only. Give no skip number in the status.
 - **The switches.** The dispatch hook (`flow-hook.mjs`) refuses each dispatch while the file `hold` exists, and does nothing while the file `hook-off` exists (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The status of the concierge and the page of the owner show the two files. The lead agent also stops its dispatches when it reads a `hold` mail (see "The mail").
 - **Each change is recorded.** `control.mjs` adds one line to `changes.log` and posts one note on Process notes for each change that it makes. After an edit by hand, run `control.mjs check`, then `control.mjs commit --by <who> "<what changed>"`.
 - **A note is public.** `control.mjs note` refuses a text that holds a local path, an IP address, a host name, or a text that looks like a key. When GitHub does not answer, the note waits in `pending-notes/`. `control.mjs notes-flush` posts the notes that wait.
@@ -99,6 +100,38 @@ The owner and the concierge write the control folder. The lead agent reads it. T
 4. `control.mjs` checks the format, adds the line to `changes.log`, and posts the note on Process notes. The lead agent adds no second note for this rule.
 5. The concierge sends one `rule` mail to the lead agent.
 6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review. The number applies from `limits.json` before that pull request.
+
+## The due item ui-sweep
+
+The concierge writes the file `control/due/ui-sweep.md` with this text:
+
+```markdown
+---
+id: ui-sweep
+every: 2h
+on: true
+---
+
+Run `GH_ORG=twin-digital gh api -X POST repos/twin-digital/opus/actions/workflows/ui-sweep.yaml/dispatches -f ref=main`. This starts the workflow `UI sweep` on `main`. Do no local run. After exit code 0, run `due.mjs done ui-sweep`. When the call fails, do not run `due.mjs done`: the item stays due, and the lead agent makes the call again at the next due check.
+```
+
+To stop the sweep, the concierge sets `on: false`. The sweep is described in [The UI sweep](../autonomous-flow.md#the-ui-sweep) and in [scripts](scripts.md#ui-sweepmjs).
+
+## The due item retrospective
+
+The concierge writes the file `control/due/retrospective.md` with this text:
+
+```markdown
+---
+id: retrospective
+every: 8h
+on: true
+---
+
+Run `node <flow-scripts>/due.mjs start retrospective`. Start one fixer with the brief `<state>/briefs/facts-retro.md` (copy `nodejs/wishem/docs/briefs/facts-retro.md` of `<state>/flow-main` to that place and fill the period). The fixer runs `lead-fault.mjs rotate`: do not run it again. Read `flow/retrospective.md`. Do the retrospective with the facts of that fixer. Before `due.mjs done`, run `node /workspace/.agent/wishem/tools/minor-log.mjs rotate`. When it prints a pool file, run `node /workspace/.agent/wishem/tools/minor-review.mjs <that file>` (R-042), and put its line `MINOR REVIEW ...` in the report. Then run `due.mjs done retrospective`.
+```
+
+The first step of the item is one command. The brief does the collection of facts.
 
 ## The mail
 
@@ -125,7 +158,7 @@ Do: <the exact step>.
 - `priority`: `now`, `next` (the default), or `info`. The reader gets the `now` messages first.
 - `ref` (optional): a rule ID, an issue, or the ID of the mail that this message answers.
 - `owner-said` (optional): the exact words of the owner.
-- The body has at most 15 lines. It says what the reader must do. Put the detail in a file, and give its path.
+- The body has at most 15 lines. It says what the reader must do. Put the detail in a file, and give its path. A `request` for a new round never says 'the same agent'.
 
 | Kind       | Meaning                                                                          |
 | ---------- | -------------------------------------------------------------------------------- |
@@ -170,7 +203,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 
 ### A message for the owner
 
-- A mail to the concierge can send one notice to the phone of the owner: `mail.mjs` runs `notify.mjs` of the state folder. Do not send a second notice for the same message. The value `notify.mailToOwner` of `limits.json` turns this notice off. The mail script sends at most one notice for each `notify.minIntervalMinutes` of `limits.json`. A mail with the priority `now` does not wait for the interval when `notify.urgentBypass` is `true`. Each notice that goes out starts a new interval. A notice that the interval stops is not sent later. The next notice gives the count of the mail that waits for the concierge. The time of the last notice is in `mail/notify-state.json` of the state folder.
+- A mail to the concierge can send one notice to the phone of the owner: `mail.mjs` runs `notify.mjs` of the state folder. Do not send a second notice for the same message. The value `notify.mailToOwner` of `limits.json` turns this notice off. The mail script sends at most one notice for each `notify.minIntervalMinutes` of `limits.json`. A mail with the priority `now` does not wait for the interval when `notify.urgentBypass` is `true`. Each notice that goes out starts a new interval. The notice lists each mail to the concierge since the last notice. A mail inside the interval starts a timer that sends the notice at the end of the interval. The time of the last notice and the id of its last mail are in `mail/notify-state.json` of the state folder.
 - The concierge is idle between the requests of the owner. It reads its mail in the status block at the next request of the owner.
 - The concierge tells the owner what the message asks. After the owner answers, the concierge sends an `answer` mail with the ID of the question in `--ref`, then acks the question.
 - Which question goes by mail, and which question gets an issue, is in [discovery-and-notices](discovery-and-notices.md#the-channel-of-a-question).
@@ -189,6 +222,8 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 ## The status of the concierge
 
 A `UserPromptSubmit` hook of the concierge runs `<state>/tools/concierge-status.mjs` at each request of the owner. The script prints one summary line and then alert lines. The summary line starts with `WISHEM <time>Z` and gives the state of the lead process, the count of the mail for the owner, the count of the mail for the lead (`LATE` after 30 minutes), the due items, the switches that are on, the notes that wait, and the alerts `MEMORY`, `CREDENTIALS`, and `HOOK ERRORS`. A credential shows only when its state is not `ok`. Each alert line gives one mail for the owner, or one flagged issue of the work snapshot (at most 5). The script prints no other part.
+
+At each request of the owner, run `node nodejs/wishem/docs/flow-scripts/state.mjs` when the summary line shows `LATE` or the lead has no tool call for 20 minutes. For each line `MAIL UNREAD lead ...` and each line `LEAD IDLE ...`, send one `request` mail with the priority `now` to the lead, and tell the owner. Apply each line `MAIL UNREAD concierge ...` before the request of the owner.
 
 ## How the owner starts the concierge
 

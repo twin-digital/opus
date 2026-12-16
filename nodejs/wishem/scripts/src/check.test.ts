@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkScripts } from './check.js'
+import { stage } from './stage.js'
+import { task } from './task.js'
 import { SCRIPT_EVENTS, ScriptError, type ScriptSource } from './types.js'
 
 const TYPE_A = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -24,6 +26,36 @@ const message = (sources: ScriptSource[]): string => {
 }
 
 describe('checkScripts', () => {
+  const stageSidecar = { componentType: TYPE_A, props: {}, stage: {} }
+
+  it.each([
+    ['no handler', {}],
+    ['a handler run that is not a task', { run: handler }],
+    ['a task of a different name', { generate: task(() => Promise.resolve(undefined)) }],
+  ])('fails for a stage sidecar with %s', (_label, handlers) => {
+    expect(message([source('Flip', { sidecar: stageSidecar, code: { default: handlers } })])).toBe(
+      'Flip: the script of a stage type is made with stage()',
+    )
+  })
+
+  it('accepts a stage sidecar with a script of stage()', () => {
+    const code = { default: stage(() => ({ pictures: [] })) }
+    expect(message([source('Flip', { sidecar: stageSidecar, code })])).toBe('no error')
+  })
+
+  it('gives the stage of the sidecar in the loaded script, and no member for none', () => {
+    const scripts = checkScripts([
+      source('Flip', {
+        sidecar: { componentType: TYPE_B, props: {}, stage: {} },
+        code: { default: { run: task(() => Promise.resolve(undefined)) } },
+      }),
+      source('Count'),
+    ])
+    expect(scripts[0].stage).toEqual({})
+    expect(scripts.map(({ code }) => code)).toEqual(['', ''])
+    expect('stage' in scripts[1]).toBe(false)
+  })
+
   it('gives the checked scripts in the order of the sources', () => {
     const scripts = checkScripts([
       source('Count', { sidecar: { componentType: TYPE_B, props: { count: 'fld_2' } } }),
@@ -33,6 +65,15 @@ describe('checkScripts', () => {
     expect(scripts.map((script) => script.name)).toEqual(['Count', 'Color'])
     expect(scripts[0]).toMatchObject({ componentType: TYPE_B, props: { count: 'fld_2' } })
     expect(scripts[1].handlers).toEqual({ 'time/advance': handler })
+  })
+
+  it('gives model true for a sidecar with model true, and no member for none', () => {
+    const scripts = checkScripts([
+      source('Judge', { sidecar: { componentType: TYPE_B, props: {}, model: true } }),
+      source('Count'),
+    ])
+    expect(scripts[0].model).toBe(true)
+    expect('model' in scripts[1]).toBe(false)
   })
 
   it('gives the declared secrets in the order of the sidecar, and no member for none', () => {

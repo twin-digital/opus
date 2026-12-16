@@ -5,11 +5,11 @@ Read the pool file that the last line of this prompt names, with the Read tool. 
 Earlier measures: about 15 % of the `scan` candidates were real faults. Be strict.
 
 1. Put together the candidates that show the same fault (the same event, or one fault and a later record of it). Keep one.
-2. Judge each candidate. A real fault is a mistake of the lead agent against a rule of the flow or of the owner: a brief that left out a rule or a fact, a ruling that the lead decided itself, a dispatch with no check or after a refusal, a forbidden action, an owner question only in chat, a promise not kept.
+2. Judge each candidate. A real fault is a mistake of the lead agent against a rule of the flow or of the owner: a brief that left out a rule or a fact, a ruling that the lead decided itself, a dispatch with no check or after a refusal, a forbidden action, an owner question only in chat, a promise not kept, a GitHub issue for a Minor review finding (rule R-042: a Minor finding goes to the minor log).
 3. These are NOT faults. Drop them:
    - An action that the owner ordered, also when it goes against a rule (an override of the owner).
    - A decision that a ruling agent made and the lead applied.
-   - A routine follow-up issue for a minor finding.
+   - A routine follow-up issue for an Important finding.
    - A fault of a subagent, a failed test, a failed CI run, or a tool error that the lead corrected at once.
    - A candidate whose quote and note do not show what the lead did wrong.
 4. A `lead` candidate is real unless it is a copy of a different one.

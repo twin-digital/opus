@@ -35,6 +35,74 @@ export const pngHeader = (width: number, height: number): Uint8Array<ArrayBuffer
   )
 }
 
+const u16be = (value: number) => [(value >> 8) & 255, value & 255]
+const u24le = (value: number) => [value & 255, (value >> 8) & 255, (value >> 16) & 255]
+const ascii = (text: string) => [...Buffer.from(text, 'latin1')]
+
+/**
+ * The bytes of a JPEG that has only the header (`JFIF` and a frame) of the given size.
+ */
+export const jpegHeader = (width: number, height: number): Uint8Array<ArrayBuffer> =>
+  new Uint8Array([
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    ...u16be(16),
+    ...ascii('JFIF'),
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0xff,
+    0xc0,
+    ...u16be(17),
+    8,
+    ...u16be(height),
+    ...u16be(width),
+    3,
+    1,
+    0x22,
+    0,
+    2,
+    0x11,
+    1,
+    3,
+    0x11,
+    1,
+    0xff,
+    0xd9,
+  ])
+
+/**
+ * The bytes of a WebP that has only the extended header (`VP8X`) of the given size.
+ */
+export const webpHeader = (width: number, height: number): Uint8Array<ArrayBuffer> =>
+  new Uint8Array([
+    ...ascii('RIFF'),
+    22,
+    0,
+    0,
+    0,
+    ...ascii('WEBPVP8X'),
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    ...u24le(width - 1),
+    ...u24le(height - 1),
+  ])
+
 export interface PutCall {
   data: Uint8Array
   options: PutBytesOptions | undefined
@@ -49,6 +117,10 @@ export interface ImportServer {
    * Each call of `put`.
    */
   puts: PutCall[]
+  /**
+   * Each call of `put` of the workbench byte storage.
+   */
+  workbenchPuts: PutCall[]
   /**
    * The paths that the plugin passed to `next`.
    */
@@ -74,6 +146,10 @@ export interface ImportServer {
 
 export interface ImportServerOptions {
   put?: StoredBytes['put']
+  /**
+   * The `put` of the workbench byte storage.
+   */
+  workbenchPut?: StoredBytes['put']
   /**
    * No product: the source gives `undefined`.
    */
@@ -115,6 +191,7 @@ const okPut = (data: Uint8Array): Promise<PutBytesResult> =>
  */
 export const startImportServer = async (options: ImportServerOptions = {}): Promise<ImportServer> => {
   const puts: PutCall[] = []
+  const workbenchPuts: PutCall[] = []
   const nexts: string[] = []
   const logs: string[] = []
   const unhandled: unknown[] = []
@@ -132,7 +209,15 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
           return put(data, putOptions)
         },
       }
+  const workbenchPut = options.workbenchPut ?? okPut
+  const workbench = () => ({
+    put: (data: Uint8Array, putOptions?: PutBytesOptions) => {
+      workbenchPuts.push({ data, options: putOptions })
+      return workbenchPut(data, putOptions)
+    },
+  })
   const plugin = importPlugin(source, {
+    workbench,
     log: (line) => logs.push(line),
     ...(options.limits === undefined ? {} : { limits: options.limits }),
   })
@@ -163,6 +248,7 @@ export const startImportServer = async (options: ImportServerOptions = {}): Prom
   return {
     url: `http://127.0.0.1:${String(port)}`,
     puts,
+    workbenchPuts,
     nexts,
     logs,
     unhandled,

@@ -104,6 +104,19 @@ describe('createImageLoader', () => {
     expect(decoded.close).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['image/jpeg', 'image/jpeg'],
+    ['image/webp', 'image/webp'],
+  ])('gives the bytes of a response of %s to the decoder', async (type, expected) => {
+    const { load, fetchFn, decode, decoded } = setup()
+    fetchFn.mockResolvedValue(respond(streamOf([Uint8Array.of(0xff, 0xd8, 0xff, 1)]), { 'content-type': type }))
+    await expect(load(URL_1, new AbortController().signal)).resolves.toBe(decoded)
+    expectRequest(fetchFn)
+    const [blob] = decode.mock.calls[0]
+    expect(blob.size).toBe(4)
+    expect(blob.type).toBe(expected)
+  })
+
   it('rejects a status that is not 2xx, with the status in the message', async () => {
     const { load, fetchFn, decode } = setup()
     const stream = streamOf([bytes(4)])

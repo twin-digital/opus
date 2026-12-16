@@ -250,7 +250,8 @@ describe('the test guide: the command with the assets of a product', () => {
     expect(lines.slice(0, 4)).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 1 component type, 1 entity',
+      // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 16 component types, 1 entity',
       'wishem: product: 4 component types, 1 entity, 1 asset',
     ])
     expect(lines).toHaveLength(5)
@@ -365,7 +366,10 @@ describe('the test guide: the command with the assets of a product', () => {
     )
     const outputLines = run.output().trimEnd().split('\n')
     const problemIndex = outputLines.findIndex((line) => line.startsWith('wishem: problem in '))
-    expect(outputLines[problemIndex]).toBe(`wishem: problem in ${stateFile}: ${BYTES_PROBLEM}`)
+    const rows = readFileSync(stateFile, 'utf8').split('\n')
+    const row = rows.findIndex((text) => text.includes(H2_UPPER))
+    const place = `${String(row + 1)}:${String(rows[row]?.indexOf(`"${H2_UPPER}"`) + 1)}`
+    expect(outputLines[problemIndex]).toBe(`wishem: problem in ${stateFile}:${place}: ${BYTES_PROBLEM}`)
     expect(outputLines[problemIndex + 1]).toBe('wishem: product: the last correct model stays')
     expect(hashOf(productModel(), ASSET_1)).toContain(H2)
     const linesBefore = outputLines.length

@@ -1,0 +1,7 @@
+{
+  "name": "product",
+  "private": true,
+  "type": "module",
+  "dependencies": {},
+  "devDependencies": {}
+}

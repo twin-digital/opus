@@ -1,4 +1,4 @@
-import { validateModel } from '@thrashplay/wishem-core'
+import { nameOf, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodePart, ComponentOwner, Model } from '@thrashplay/wishem-core'
 import { readCodeSidecars } from './code-state.js'
 import type { FolderContents } from './folders.js'
@@ -107,6 +107,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
     list
       .map((owner) => ({
         id: owner.id,
+        name: nameOf(owner, model.definitions),
         enabled: owner.enabled,
         components: owner.components
           .filter((component) => componentType === undefined || component.type === componentType)
@@ -137,9 +138,15 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       }))
       .filter((owner) => componentType === undefined || owner.components.length > 0)
 
-  const entities = owners(model.entities)
+  const entities = owners(model.entities).map((entity) => ({
+    id: entity.id,
+    ...(entity.name === undefined ? {} : { name: entity.name }),
+    enabled: entity.enabled,
+    components: entity.components,
+  }))
   const assets = owners(model.assets, true).map((asset) => ({
     id: asset.id,
+    ...(asset.name === undefined ? {} : { name: asset.name }),
     enabled: asset.enabled,
     uses: uses.get(asset.id) ?? 0,
     components: asset.components,

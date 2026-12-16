@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
+import type { StageType } from '@thrashplay/wishem-image-pipeline'
+import type { PipelineHistory } from '@thrashplay/wishem-image-pipeline/node'
 import { PACKAGES_ID } from '@thrashplay/wishem-core'
 import { checkAccess } from './access.js'
 import { createCodeChecker } from './check/checker.js'
@@ -10,9 +12,20 @@ import type { CodeCheckerOptions } from './check/checker.js'
 import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
+import { CODE_EDITOR_SOURCE, saveCode } from './tools/save-code.js'
+import type { SaveCodeArgs, SaveCodeOutcome } from './tools/save-code.js'
 import { closePlayTest, createPlayTestRunner } from './tools/play-test.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, GameReader, PackageView, PlayTestOptions, Target, TargetFolders } from './tools/types.js'
+import type {
+  ByteWriter,
+  GameReader,
+  ImageCall,
+  PackageView,
+  PlayTestOptions,
+  ProjectFolder,
+  Target,
+  TargetFolders,
+} from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -49,6 +62,10 @@ export interface ToolServerOptions {
    */
   packages?: PackageView
   /**
+   * The project folder of an installed workbench. Default: none, and the project file tools give an error.
+   */
+  project?: ProjectFolder
+  /**
    * The launcher of the play-tests. Default: none, and `playTest` gives an error.
    */
   playTest?: PlayTestOptions
@@ -56,6 +73,14 @@ export interface ToolServerOptions {
    * The reader of `play`. Default: none, and `readGame` gives an error.
    */
   game?: GameReader
+  /**
+   * The stage types of the workbench now, for the pipeline tools. Default: none.
+   */
+  stageTypes?: () => readonly StageType[]
+  /**
+   * The earlier states of the image assets, for the history tools. Default: none.
+   */
+  history?: PipelineHistory
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -72,6 +97,10 @@ export interface ToolServerOptions {
    * For tests only: a call waits for this promise before it sends its input.
    */
   holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * Called after a tool keeps an image in a byte storage. Default: none.
+   */
+  onImageCall?: (call: ImageCall) => void
 }
 
 export interface ToolServer {
@@ -83,6 +112,10 @@ export interface ToolServer {
    * Throws `WishSessionError` for a wish ID that is not correct, a wish ID that an open session has, or a closed server.
    */
   openSession(wish: string): WishSession
+  /**
+   * Writes the code file of a script or a view for a person, after a check. See `saveCode`.
+   */
+  saveCode(args: SaveCodeArgs): Promise<SaveCodeOutcome>
   /**
    * Closes each session, stops to listen, and releases the port. Gives the same promise on each call.
    */
@@ -104,6 +137,8 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   let url = ''
   const checker = createCodeChecker(options.checker)
   const playTests = options.playTest === undefined ? undefined : createPlayTestRunner(options.playTest)
+  const editorPort = options.hub.attach({ id: CODE_EDITOR_SOURCE, kind: 'input' })
+  let open = true
   const sessions = createSessionRegistry(options.hub, () => url, { stores, codeParts, folders: options.folders })
 
   const handler = createMcpHandler(
@@ -126,17 +161,22 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         codeParts,
         guideFolder,
         ...(options.packages === undefined ? {} : { packages: options.packages }),
+        ...(options.project === undefined ? {} : { project: options.project }),
         packagesPart: PACKAGES_ID,
         ...(playTests === undefined ? {} : { playTest: playTests }),
         ...(options.game === undefined ? {} : { game: options.game }),
+        ...(options.stageTypes === undefined ? {} : { stageTypes: options.stageTypes }),
+        ...(options.history === undefined ? {} : { history: options.history }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,
         ...(options.installLimitMs === undefined ? {} : { installLimitMs: options.installLimitMs }),
         ...(options.callLimitMs === undefined ? {} : { callLimitMs: options.callLimitMs }),
         isOpen: session.isOpen,
+        onCall: session.addCall,
         record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
+        ...(options.onImageCall === undefined ? {} : { onImageCall: options.onImageCall }),
       })
     },
     { legacy: 'stateless', onerror: () => undefined },
@@ -166,6 +206,8 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   let closing: Promise<void> | undefined
   const close = () => {
     closing ??= (async () => {
+      open = false
+      editorPort.close()
       let checkerError: unknown
       let hasCheckerError = false
       await sessions.closeAll()
@@ -192,5 +234,23 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
     return closing
   }
 
-  return { url, openSession: (wish) => sessions.open(wish), close }
+  return {
+    url,
+    openSession: (wish) => sessions.open(wish),
+    saveCode: (args) =>
+      saveCode(
+        {
+          port: editorPort,
+          stores,
+          folders: options.folders,
+          codeParts,
+          session: {},
+          checker,
+          isOpen: () => open,
+          ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),
+        },
+        args,
+      ),
+    close,
+  }
 }

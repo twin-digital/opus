@@ -225,13 +225,15 @@ describe('the workbench scripts of the start script', () => {
     const path = writeScripts('while (true) {}\nexport default {}\n')
     const started = Date.now()
 
-    await expect(startWorkbench(options({ scripts: path, startTimeoutMs: 2000 }))).rejects.toThrow(StartError)
+    await expect(startWorkbench(options({ scripts: path, startTimeoutMs: 1000, closeKillMs: 500 }))).rejects.toThrow(
+      StartError,
+    )
 
     const elapsed = Date.now() - started
-    expect(elapsed).toBeGreaterThanOrEqual(2000)
+    expect(elapsed).toBeGreaterThanOrEqual(1000)
     expect(elapsed).toBeLessThanOrEqual(12000)
     expect(lines.at(-1)).toBe(
-      'wishem: the workbench scripts are not correct: the script process did not start in 2 seconds',
+      'wishem: the workbench scripts are not correct: the script process did not start in 1 seconds',
     )
     expect(await untilNone(path, PROCESS_LIMIT_MS)).toEqual([])
   })
@@ -283,7 +285,10 @@ describe('the workbench scripts of the start script', () => {
           { timeout: WAIT_LIMIT_MS },
         )
 
-        const record = hub.record().slice(inputsBefore)
+        const record = hub
+          .record()
+          .slice(inputsBefore)
+          .filter((entry) => entry.type !== 'changes/report')
         expect(record.map((entry) => `${entry.source}:${entry.type}`)).toEqual([
           'page-input:store/set-field',
           'files:store/replace-model',
@@ -327,7 +332,7 @@ describe('the workbench scripts of the start script', () => {
       try {
         await input.submit(storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'A' }))
 
-        const last = hub.record().at(-1)
+        const last = hub.record().findLast((entry) => entry.type !== 'changes/report')
         expect(last).toMatchObject({ source: 'page-input', type: 'store/set-field' })
         expect(scriptWrites(reader.read().update as UpdatePart)).toEqual([
           { script: 'AppBar', store: 'store', component: APP_BAR_COMPONENT, field: RENAMES, value: 1 },

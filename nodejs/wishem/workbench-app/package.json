@@ -1,10 +1,11 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-workbench-app",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "description": "The Wishem workbench application: the page and the style guide.",
   "type": "module",
   "scripts": {
+    "bench:wish": "node scripts/bench-wish.ts",
     "build": "build",
     "clean": "clean",
     "dev": "vite --host",
@@ -16,11 +17,17 @@
     "style-guide": "vite --open /style-guide.html",
     "test": "opus-test",
     "test:ui": "node scripts/browser-server.ts playwright test",
-    "test:ui:update": "node scripts/browser-server.ts playwright test --update-snapshots",
     "test:watch": "opus-test-watch",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-javascript": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@lezer/highlight": "catalog:",
     "@tailwindcss/vite": "^4.3.3",
     "@thrashplay/wishem-agent": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",
@@ -28,10 +35,13 @@
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-image-pipeline": "workspace:*",
+    "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
+    "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@twin-digital/vite-config": "workspace:*",
     "@vitejs/plugin-react": "^6.0.5",
@@ -59,6 +69,7 @@
     "@types/node": "catalog:",
     "@types/react": "^19.2.6",
     "@types/react-dom": "^19.2.4",
+    "@types/yauzl": "^3.4.0",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
@@ -70,7 +81,8 @@
     "prettier-package-json": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yauzl": "^3.4.0"
   },
   "engines": {
     "node": "26.x",

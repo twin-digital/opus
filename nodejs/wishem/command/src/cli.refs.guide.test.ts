@@ -170,7 +170,8 @@ describe('the test guide: a component field in the command', () => {
     expect(run.output().trimEnd().split('\n')).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      'wishem: 2 component types, 2 entities',
+      // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 17 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
@@ -217,14 +218,18 @@ describe('the test guide: a component field in the command', () => {
     if (generator) {
       generator.components[0].fields[TARGET_FIELD] = MISSING
     }
-    writeFileSync(`${modelState}.tmp`, JSON.stringify(state, null, 2))
+    const stateText = JSON.stringify(state, null, 2)
+    const before = stateText.slice(0, stateText.indexOf(`"${MISSING}"`)).split('\n')
+    const place = `${String(before.length)}:${String((before.at(-1) ?? '').length + 1)}`
+    writeFileSync(`${modelState}.tmp`, stateText)
     renameSync(`${modelState}.tmp`, modelState)
     const again = await started()
     expect(again.run.output().trimEnd().split('\n')).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      `wishem: warning in state.json: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
-      'wishem: 2 component types, 2 entities',
+      `wishem: warning in state.json:${place}: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
+      // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 17 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])

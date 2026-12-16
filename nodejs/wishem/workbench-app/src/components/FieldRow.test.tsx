@@ -842,6 +842,70 @@ describe('FieldRow', () => {
       expect(optionTexts()).toEqual(['No value'])
     })
 
+    describe('the closed text layer', () => {
+      const layer = () => container.querySelector<HTMLElement>('[data-closed-text]')
+      const SHORT = 'font-mono text-label font-medium text-fg-muted uppercase'
+      const parts = () => {
+        const spans = Array.from(layer()?.children ?? [])
+        return { name: spans.at(0), short: spans.at(1) }
+      }
+
+      it('shows the name and the short ID of a listed value over a transparent select', () => {
+        draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+        expect(container.querySelectorAll('[data-closed-text]')).toHaveLength(1)
+        expect(layer()?.getAttribute('aria-hidden')).toBe('true')
+        expect(parts().name?.textContent).toBe('Image, Sound')
+        expect(parts().short?.textContent).toBe('a_77aa12bc')
+        expect(parts().short?.className).toContain(SHORT)
+        expect(select()?.classList.contains('[-webkit-text-fill-color:transparent]')).toBe(true)
+        for (const option of Array.from(container.querySelectorAll('option'))) {
+          expect(option.classList.contains('[-webkit-text-fill-color:currentcolor]')).toBe(true)
+        }
+        expect(select()?.value).toBe(A2)
+        expect(selectedOption()?.textContent).toBe(A2_TEXT)
+      })
+
+      it('shows the name in fg-muted for a disabled row', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT } })
+        expect(parts().name?.classList.contains('text-fg-muted')).toBe(true)
+      })
+
+      it('shows the name in fg for an enabled row', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange: accept })
+        expect(parts().name?.classList.contains('text-fg')).toBe(true)
+      })
+
+      it.each([
+        ['no value', { value: undefined as string | undefined, reference: undefined }],
+        ['a string with no option and no reference text', { value: 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f' }],
+        ['an invalid value', { value: A1, reference: { text: A1_TEXT, problem: 'No asset has that ID.' } }],
+      ])('has no layer and no transparent class for %s', (_name, props) => {
+        draw({ field: image, groups, onChange: accept, ...props })
+        expect(layer()).toBeNull()
+        expect(select()?.classList.contains('[-webkit-text-fill-color:transparent]')).toBe(false)
+      })
+
+      it('shows the reference text of a value that no option has', () => {
+        draw({
+          field: image,
+          value: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f',
+          groups: [],
+          reference: { text: 'Image · a_5f0e1d2c' },
+          onChange: accept,
+        })
+        expect(parts().name?.textContent).toBe('Image')
+        expect(parts().short?.textContent).toBe('a_5f0e1d2c')
+      })
+
+      it('follows a change of the value', () => {
+        draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange: accept })
+        expect(parts().short?.textContent).toBe('a_5f0e1d2c')
+        draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+        expect(parts().name?.textContent).toBe('Image, Sound')
+        expect(parts().short?.textContent).toBe('a_77aa12bc')
+      })
+    })
+
     it('disables the select for a row with no input port', () => {
       draw({ field: image, value: A1, groups, reference: { text: A1_TEXT } })
       expect(select()?.disabled).toBe(true)
@@ -1852,6 +1916,17 @@ describe('FieldRow', () => {
       expect(alert()).toBeNull()
     })
 
+    it('has data-shown-error on the reason line of a reference that is not valid', () => {
+      draw({
+        field: component,
+        value: 'c_00000000-0000-4000-8000-000000000000',
+        groups,
+        reference: { text: 'c_00000000', problem: REASON },
+        onChange: accept,
+      })
+      expect(reasonLine()?.hasAttribute('data-shown-error')).toBe(true)
+    })
+
     it('shows the alert line of a rejected clear below the reason line', async () => {
       draw({
         field: component,
@@ -2239,6 +2314,124 @@ describe('FieldRow', () => {
       draw(props(two, { imageStates: { [H2]: 'held' } }))
       expect(items()[1]?.querySelector('img')?.className).toContain('invisible')
       expect(items()[0]?.textContent).not.toContain('not shown')
+    })
+  })
+
+  describe('a list of components', () => {
+    const stages: FieldDefinition = { id: 'f_stages', label: 'stages', type: 'component-list' }
+    const two = (value: number) => String(value).padStart(2, '0')
+    const stageItems = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `c_${two(index + 1)}`, text: `Stage ${two(index + 1)}` }))
+    const stageProps = (count: number, more: Partial<FieldRowProps> = {}): FieldRowProps => ({
+      field: stages,
+      value: stageItems(count).map((item) => item.id),
+      items: stageItems(count),
+      ...more,
+    })
+    const lines = () => Array.from(container.querySelectorAll('ol li'))
+    const lineTexts = () => lines().map((line) => line.textContent)
+    const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    const buttons = () => Array.from(container.querySelectorAll('button'))
+    const stops = () =>
+      Array.from(
+        container.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex]'),
+      ).filter((element) => element.tabIndex >= 0)
+    const click = (button: HTMLElement | null | undefined) => {
+      act(() => {
+        button?.click()
+      })
+    }
+    const referred = (element: Element | null, attribute: string) =>
+      (element?.getAttribute(attribute) ?? '')
+        .split(' ')
+        .filter((part) => part !== '')
+        .map((part) => document.getElementById(part)?.textContent ?? '')
+
+    it('shows one line for each of three items, in order, and `Not found` in `fg-muted` for an item with no text', () => {
+      draw({
+        field: stages,
+        value: ['c_a', 'c_b', 'c_c'],
+        items: [{ id: 'c_a', text: 'ship · File' }, { id: 'c_b', text: 'ship · Flip' }, { id: 'c_c' }],
+      })
+      expect(lineTexts()).toEqual(['ship · File', 'ship · Flip', 'Not found'])
+      expect(lines()[2]?.querySelector('.text-fg-muted')?.textContent).toBe('Not found')
+      expect(lines()[0]?.querySelector('.text-fg-muted')).toBeNull()
+    })
+
+    it('shows the label, the type, and a list that the label names', () => {
+      draw(stageProps(3))
+      expect(container.querySelector('.font-mono')?.textContent).toBe('component-list')
+      expect(referred(container.querySelector('ol'), 'aria-labelledby')).toEqual(['stages'])
+      expect(container.querySelector('label')?.htmlFor).toBe('')
+    })
+
+    it.each([
+      ['an empty list', [] as string[]],
+      ['no value', undefined],
+    ])('shows `No components.` for %s', (_, value) => {
+      draw({ field: stages, value, items: [], onClear: accept })
+      expect(container.textContent).toContain('No components.')
+      expect(container.textContent).not.toContain('no value')
+      expect(container.querySelector('ol')).toBeNull()
+      expect(buttons()).toEqual([])
+    })
+
+    it('has no control and no focus stop, also with functions that change a value', () => {
+      draw(stageProps(8, { onChange: accept, onListChange: accept, onClear: accept }))
+      expect(lines()).toHaveLength(8)
+      expect(buttons()).toEqual([])
+      expect(stops()).toEqual([])
+      expect(container.textContent).not.toContain('No components.')
+    })
+
+    it('shows the first 8 of twelve items and the button `Show all 12`, which is the only focus stop', () => {
+      draw(stageProps(12, { onClear: accept }))
+      expect(lineTexts()).toEqual(stageItems(8).map((item) => item.text))
+      expect(container.textContent).toContain('8 of 12 shown')
+      expect(toggle()?.textContent).toBe('Show all 12')
+      expect(toggle()?.ariaLabel).toBe('Show all 12 stages')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+      expect(toggle()?.getAttribute('aria-controls')).toBe(container.querySelector('ol')?.id)
+      expect(referred(container.querySelector('ol'), 'aria-describedby')).toEqual(['8 of 12 shown'])
+      expect(stops()).toEqual([toggle()])
+    })
+
+    it('shows each item and `Show the first 8` after a press, keeps the focus, and goes back', () => {
+      draw(stageProps(12))
+      const button = toggle()
+      act(() => {
+        button?.focus()
+      })
+      click(button)
+      expect(lineTexts()).toEqual(stageItems(12).map((item) => item.text))
+      expect(container.textContent).toContain('12 of 12 shown')
+      expect(toggle()?.textContent).toBe('Show the first 8')
+      expect(toggle()?.ariaLabel).toBe('Show the first 8 stages')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(button)
+      expect(stops()).toEqual([button])
+      click(button)
+      expect(lineTexts()).toEqual(stageItems(8).map((item) => item.text))
+      expect(toggle()?.textContent).toBe('Show all 12')
+      expect(document.activeElement).toBe(button)
+    })
+
+    it('returns to the first 8 items when the list grows again after it fell to 8 items', () => {
+      draw(stageProps(12, { initialShowAll: true }))
+      expect(lines()).toHaveLength(12)
+      draw(stageProps(8))
+      draw(stageProps(12))
+      expect(lines()).toHaveLength(8)
+    })
+
+    it('shows `Saved value: <n> items` and no button `Keep live value` for a different live value', () => {
+      draw(stageProps(3, { saved: { value: ['c_01', 'c_02'] }, onKeepLive: accept }))
+      expect(container.textContent).toContain('Saved value: 2 items')
+      expect(buttons()).toEqual([])
+      expect(referred(container.querySelector('ol'), 'aria-describedby')).toEqual([
+        'Live value',
+        'Saved value: 2 items',
+      ])
     })
   })
 
@@ -2662,6 +2855,199 @@ describe('FieldRow', () => {
         expect(toggle()).toBeNull()
         expect(container.textContent).not.toContain('shown')
       })
+    })
+  })
+
+  describe('a live value', () => {
+    const keepButton = () =>
+      Array.from(container.querySelectorAll('button')).find((button) =>
+        (button.ariaLabel ?? '').startsWith('Keep live value'),
+      )
+    const click = (element: Element | null | undefined) => {
+      act(() => {
+        element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+    }
+    const description = (element: Element | null) =>
+      (element?.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((part) => part !== '')
+        .map((part) => document.getElementById(part)?.textContent ?? '')
+        .join(' ')
+
+    it('shows the saved value, the live description, and the button of a row with a different live value', () => {
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(text()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(description(text())).toContain('Live value')
+      expect(description(text())).toContain('Saved value: 0')
+      expect(keepButton()?.ariaLabel).toBe('Keep live value of count')
+      expect(keepButton()?.textContent).toBe('Keep live value')
+    })
+
+    it('gives the description `Live value` to a row with an equal live value, with no saved line', () => {
+      draw({ field: count, value: 7, live: true, onChange: accept })
+      expect(description(text())).toBe('Live value')
+      expect(container.textContent).not.toContain('Saved value')
+      expect(keepButton()).toBeUndefined()
+    })
+
+    it('shows the saved text `no value` and the text of an option', () => {
+      draw({ field: target, value: 'e_b', saved: { value: undefined }, options, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: no value')
+      draw({ field: target, value: 'e_b', saved: { value: 'e_a' }, options, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: Color, Counter · e_a')
+      draw({ field: on, value: true, saved: { value: false }, onKeepLive: accept })
+      expect(container.textContent).toContain('Saved value: off')
+    })
+
+    it('shows no saved text and no keep button for a row with no `saved`', () => {
+      draw({ field: count, value: 7, onChange: accept })
+      expect(container.textContent).not.toContain('Saved value')
+      expect(keepButton()).toBeUndefined()
+      expect(text()?.hasAttribute('aria-describedby')).toBe(false)
+    })
+
+    it('calls onKeepLive once on a press, shows Saving, and goes back to idle after an accepted keep', async () => {
+      const wait = defer()
+      const onKeepLive = vi.fn(() => wait.promise)
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive })
+      click(keepButton())
+      expect(onKeepLive).toHaveBeenCalledTimes(1)
+      expect(container.textContent).toContain('Saving')
+      expect(keepButton()?.getAttribute('aria-busy')).toBe('true')
+      expect(keepButton()?.getAttribute('aria-disabled')).toBe('true')
+      click(keepButton())
+      expect(onKeepLive).toHaveBeenCalledTimes(1)
+      wait.resolve(saved)
+      await flush()
+      expect(container.textContent).not.toContain('Saving')
+      expect(alert()).toBeNull()
+    })
+
+    it('shows the alert and keeps the focus on the button after a refused keep', async () => {
+      draw({
+        field: count,
+        value: 7,
+        saved: { value: 0 },
+        onChange: accept,
+        onKeepLive: () => Promise.resolve(rejected('The workbench does not run. Start it, and try again.')),
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run. Start it, and try again.')
+      expect(document.activeElement).toBe(keepButton())
+      expect(text()?.value).toBe('7')
+    })
+
+    it('moves the focus to the control after an accepted keep', async () => {
+      const wait = defer()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: () => wait.promise })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      wait.resolve(saved)
+      await flush()
+      draw({ field: count, value: 7, onChange: accept })
+      expect(keepButton()).toBeUndefined()
+      expect(document.activeElement).toBe(text())
+    })
+
+    it('moves the focus into the row after an accepted keep of a reference list', async () => {
+      const refList: FieldDefinition = { id: 'f_cards', label: 'Cards', type: 'reference-list' }
+      const deck = [
+        { id: 'e_a', text: 'Card · e_a' },
+        { id: 'e_b', text: 'Card · e_b' },
+      ]
+      const wait = defer()
+      draw({
+        field: refList,
+        value: ['e_a', 'e_b'],
+        saved: { value: ['e_a'] },
+        options: deck,
+        onListChange: accept,
+        onKeepLive: () => wait.promise,
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      wait.resolve(saved)
+      await flush()
+      draw({ field: refList, value: ['e_a', 'e_b'], options: deck, onListChange: accept })
+      expect(keepButton()).toBeUndefined()
+      const row = container.querySelector('[role="group"]')
+      expect(document.activeElement).not.toBe(document.body)
+      expect(row?.contains(document.activeElement)).toBe(true)
+    })
+
+    it('keeps the focus on the button after a keep that rejects', async () => {
+      draw({
+        field: count,
+        value: 7,
+        saved: { value: 0 },
+        onChange: accept,
+        onKeepLive: () => Promise.reject(new Error('down')),
+      })
+      act(() => {
+        keepButton()?.focus()
+      })
+      click(keepButton())
+      await flush()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(document.activeElement).toBe(keepButton())
+      expect(errors).toHaveBeenCalledTimes(1)
+      errors.mockClear()
+    })
+
+    it('does not replace a draft with a new live value', () => {
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      type('12')
+      draw({ field: count, value: 8, saved: { value: 0 }, onChange: accept, onKeepLive: accept })
+      expect(text()?.value).toBe('12')
+      press('Escape')
+      expect(text()?.value).toBe('8')
+    })
+
+    it('shows the live value after Escape and sends no input', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange, onKeepLive: accept })
+      type('99')
+      press('Escape')
+      expect(text()?.value).toBe('7')
+      expect(container.textContent).toContain('Saved value: 0')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('ignores Escape while a keep waits and shows the reason after a refusal', async () => {
+      const wait = defer()
+      draw({ field: count, value: 7, saved: { value: 0 }, onChange: accept, onKeepLive: () => wait.promise })
+      click(keepButton())
+      press('Escape')
+      expect(container.textContent).toContain('Saving')
+      wait.resolve(rejected('No.'))
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    it('keeps the live value in a refused check box during a keep', async () => {
+      draw({
+        field: on,
+        value: false,
+        saved: { value: true },
+        onChange: () => Promise.resolve(rejected('No.')),
+        onKeepLive: accept,
+      })
+      act(() => {
+        box()?.click()
+      })
+      await flush()
+      expect(box()?.checked).toBe(false)
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
     })
   })
 })

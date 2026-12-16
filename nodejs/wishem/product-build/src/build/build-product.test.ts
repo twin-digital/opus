@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
+import { isBuiltin } from 'node:module'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
@@ -148,6 +149,7 @@ describe('buildProduct', () => {
       .map((id) => id.replace(/^.*\/construct-manager\/(?:src|dist)\//, ''))
       .sort()
     expect(manager).toEqual([
+      'child-ended.ts',
       'ids.ts',
       'process-bytes.ts',
       'product-construct.ts',
@@ -171,6 +173,7 @@ describe('buildProduct', () => {
         .sort()
     // The task process of run.mjs holds these modules of construct-manager, the module of `SECRET_MISSING` of update, and no module of the hub.
     expect(held(/\/construct-manager\//)).toEqual([
+      'child-ended.ts',
       'reaper.ts',
       'script-process.ts',
       'secret-guard.ts',
@@ -435,7 +438,7 @@ describe('buildProduct', () => {
     ].map((match) => match[1] || match[2] || match[3])
 
     expect(imported.length).toBeGreaterThan(0)
-    expect(imported.filter((name) => !name.startsWith('node:'))).toEqual([])
+    expect(imported.filter((name) => !isBuiltin(name))).toEqual([])
   })
 
   it('holds ws in construct.mjs only', () => {
@@ -1297,6 +1300,24 @@ describe('buildProduct with input maps', () => {
   it('refuses a map with a wrong key, with the line of the spec, and writes no file', async () => {
     expect(await refusedLines(await viewsWith({ 'Runner.input.json': tab() }))).toEqual([
       'wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.',
+    ])
+  })
+
+  it('ignores an editor lock, a dot file, and a link, and has a line only for a map that is not correct', async () => {
+    const views = await viewsWith({ 'Runner.input.json': tab(), '._Runner.input.json': map })
+    await symlink('missing', join(views, '.#Runner.input.json'))
+    await symlink(join(views, 'Runner.input.json'), join(views, 'Linked.input.json'))
+
+    expect(await refusedLines(views)).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.',
+    ])
+  })
+
+  it('prints a control character of a problem as an escape', async () => {
+    const bad = { ...map, actions: { sword: { button: ['Tab\u0085x'] } } }
+
+    expect(await refusedLines(await viewsWith({ 'Runner.input.json': bad }))).toEqual([
+      'wishem: the input map Runner is not correct: The key "Tab\\u{85}x" is not a valid key name.',
     ])
   })
 

@@ -1,0 +1,216 @@
+# @thrashplay/wishem-trial-game
+
+The fixture game of the asset designer trial of Wishem. The trial measures how well a designer makes a consistent art set with the generation tools and the asset tools of Wishem. The designer gets a finished game that has placeholder art only, and changes only the art.
+
+The package is private. It runs in Node.js. No installed workbench holds it.
+
+## The project
+
+The folder `project/` is a Wishem project, with the layout that `wishem new` writes. A designer opens a copy of it in the installed workbench.
+
+| Path                            | Content                                                             |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `project/asset-slots.json`      | The manifest of the art slots.                                      |
+| `project/README.txt`            | The commands of the project, and how to change the art.             |
+| `project/product/model/`        | The component types, the entities, the assets, and the asset files. |
+| `project/product/model/assets/` | One PNG file for each art slot.                                     |
+| `project/product/scripts/`      | One script for each component type, and the shared file `rules.ts`. |
+| `project/product/views/react/`  | The React views, the shared file `picture.tsx`, and the input map.  |
+| `project/product/tests/`        | The kept play-tests.                                                |
+| `project/workbench/`            | The model and the scripts of the workbench of a new project.        |
+
+## The game
+
+The game is a fixed shooter on one screen. The stage has 608 by 688 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
+
+- The arrow keys move the player 10 pixels at each tick. Space fires. The player has one shot on the stage at a time.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 20 pixels and turns. A move down is also a step. The enemies of the top row show `enemy-a` and `enemy-a-2` in turn: the picture changes at each step, and not between steps. The enemies of the other rows show one picture.
+- An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
+- A shot of the player removes one enemy. A shot of the player and an enemy shot each give a shield block one hit. A shield block takes 3 hits, and the third hit removes it. The block shows `shield-block` with no hit, `shield-block-2` after one hit, and `shield-block-3` after two hits. An enemy shot removes one life when it hits the player. An enemy that touches a shield block removes the block at once, with any number of hits.
+- An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
+- The player has 3 lives. The stage shows the score, the wave, and one icon for each life.
+- The game ends when the lives end, or when the formation reaches the row of the player. The stage then shows `GAME OVER`, and no piece moves. Press `Stop` and `Run` to start again.
+- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, a block with no hits, and the formation steps faster. The enemies show the first picture.
+
+Each piece is one entity with one component. The component type of the piece has one script and one view.
+
+| Component type | Script and view | Entities | Art slot                                           |
+| -------------- | --------------- | -------- | -------------------------------------------------- |
+| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                                      |
+| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                                       |
+| `Player`       | `Player`        | 1        | `player-ship`                                      |
+| `Formation`    | `Formation`     | 1        | none (it has no view)                              |
+| `Enemy`        | `Enemy`         | 21       | `enemy-a`, `enemy-a-2`, `enemy-b`, `enemy-c`       |
+| `Shield block` | `ShieldBlock`   | 18       | `shield-block`, `shield-block-2`, `shield-block-3` |
+| `Explosion`    | `Explosion`     | 1        | `explosion`                                        |
+| `Game`         | `Game`          | 1        | `background`, `lives-icon`                         |
+
+The order of the entities in `state.json` is the order of this table, and the rules need it. A handler reads what the handlers before it wrote in the same tick. The script `Game` is last: it adds the score, removes a life, and ends the game. A script writes only the fields of its own component. A shot writes the ID of the component that it hit to its field `hit`, and the script of that component removes the component.
+
+The view `Game` draws the stage. Its field `sprites` lists each other entity that has a view, and the view draws them in that order. The input map `Player.input.json` sends the event `player-input` with the values `move` (`-1`, `0`, or `1`) and `fire`.
+
+## The art slots
+
+Each piece of art is one image asset of the product model, with one PNG file. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
+
+The placeholder image of a slot is a filled rectangle of one color, at the size of the slot. The slots `enemy-a-2`, `shield-block-2`, and `shield-block-3` start as a copy of the placeholder of `enemy-a` and of `shield-block`, so that the game runs before a designer makes new art for them.
+
+| Slot             | Size (pixels) | Use                                                                      |
+| ---------------- | ------------- | ------------------------------------------------------------------------ |
+| `player-ship`    | 64 x 64       | The player.                                                              |
+| `enemy-a`        | 64 x 64       | The enemies of the top row.                                              |
+| `enemy-a-2`      | 64 x 64       | The enemies of the top row, at each other step of the formation.         |
+| `enemy-b`        | 64 x 64       | The enemies of the middle row.                                           |
+| `enemy-c`        | 64 x 64       | The enemies of the bottom row.                                           |
+| `player-shot`    | 6 x 20        | The shot of the player.                                                  |
+| `enemy-shot`     | 10 x 20       | The shot of an enemy.                                                    |
+| `explosion`      | 64 x 64       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
+| `shield-block`   | 20 x 20       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.  |
+| `shield-block-2` | 20 x 20       | One block of a shield after one hit.                                     |
+| `shield-block-3` | 20 x 20       | One block of a shield after two hits.                                    |
+| `lives-icon`     | 32 x 32       | One icon for each life.                                                  |
+| `background`     | 608 x 688     | The whole stage.                                                         |
+
+The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
+
+```json
+{
+  "slots": [
+    {
+      "name": "player-ship",
+      "width": 64,
+      "height": 64,
+      "description": "The ship of the player, at the bottom of the stage."
+    }
+  ]
+}
+```
+
+The PNG file of a slot is `product/model/assets/<name>.png`. `slotFile(name)` gives this path. `readAssetSlots(project?)` reads the manifest.
+
+To change the art of a slot, save a new PNG file of the same size over the file of the slot. The workbench reads the new file, also while it runs, and sets the hash of the image of that asset. Only the pieces of that slot change on the stage. Change no script, no view, and no model file.
+
+## Pin a trial
+
+A pin fixes the workbench of a trial to one commit. All runs of one trial use the same pin folder, so each run uses the same workbench.
+
+The script `trial-pin` has two commands. Run them from the root of the repository. The folder of a pin must be an absolute path.
+
+```sh
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin pin asset-trial-1 --out /home/ana/trials/pin-1
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check /home/ana/trials/pin-1
+```
+
+`pin <trial> --out <folder> [--commit <ref>]` builds the workbench archive of a commit in a temporary worktree through `heavy.mjs`, and installs it into the folder. With no `--commit`, it fetches `origin main` and uses `origin/main`. The trial name matches `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A pin takes about 15 to 40 minutes. It prints nothing until the end. Then it prints one line, with the trial, the commit, and the sha256 of `trial-pin.json`:
+
+```
+trial-pin: asset-trial-1 7cabdaff9e1c2d3b4a5f60718293a4b5c6d7e8f9 3f5a...e2c1
+```
+
+`check <folder>` checks that the folder is still the pin of its record. It prints `trial-pin: ok <trial> <commit> <sha256>` and ends with exit code 0. For each fault, it prints one line and ends with exit code 1, for example `trial-pin: /home/ana/trials/pin-2/trial-pin.json does not exist`.
+
+The folder holds:
+
+- the archive `wishem-workbench-<version>.tgz`;
+- the install of the archive (`node_modules/.bin/wishem`);
+- `trial-pin.json` with the fields `trial`, `tag`, `commit`, `version`, `archive`, `sha256` (of the archive), `builtAt`, and `bin`.
+
+The version is `0.0.0-<trial>.g<commit12>`, so the installed version names the commit.
+
+The pin makes the local annotated tag `wishem/trial/<trial>` on the commit. A tag on the same commit is kept. A tag on another commit stops the pin. The lead pushes the tag with `git push origin wishem/trial/<trial>`. `check` reads the local tag. On another clone, run `git fetch origin --tags` before `check`.
+
+A pin that fails leaves no tag that it made, no worktree, and no folder. An interrupt (`SIGINT` or `SIGTERM`) cleans up the same way and ends with exit code 130 or 143.
+
+## Start a trial run
+
+Each trial run starts from a fresh copy of the project, so that each run starts from the same state. Do not open `project/` of the repository in the workbench.
+
+1. Make the copy. Run this command from the root of the repository. It prints the absolute path of the new folder, and nothing else:
+
+   ```sh
+   pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /home/ana/trials/run-1
+   ```
+
+   ```
+   /home/ana/trials/run-1
+   ```
+
+   With no folder, the script makes a new folder `wishem-trial-game-<id>` in the temporary folder of the system. For a folder that exists and is not empty, the script prints `fresh-copy: <folder> exists and is not empty`, changes no file, and ends with exit code 1.
+
+   To start with new art, add `--art <folder>`. The script puts each PNG file of the folder over the art of its slot in the copy:
+
+   ```sh
+   pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /home/ana/trials/run-1 --art /home/ana/trials/start-art
+   ```
+
+   Each file of the art folder must be `<slot>.png` for a slot of `asset-slots.json`, with the size of the slot. For a file that is not a slot, a file of the wrong size, or a file that is not a PNG file, the script prints `fresh-copy: <file> is not an art slot`, `fresh-copy: <file> is <w> x <h> pixels, and the slot <slot> is <w> x <h> pixels`, or `fresh-copy: <file> is not a PNG file`. It makes no copy and ends with exit code 1. An art folder that does not exist gives `fresh-copy: <folder> is not a folder`.
+
+2. Run `trial-pin check <pin>` for the pin folder of the trial. When it prints `trial-pin: ok`, start the workbench of the pin in the copy: `/home/ana/trials/pin-1/node_modules/.bin/wishem workbench /home/ana/trials/run-1`. Open the address after `workbench at` in a web browser.
+3. Press `Run` in the region `Run`. Select the stage to give it the keys. Play with the arrow keys and Space.
+4. The designer changes the PNG files in `product/model/assets/` of the copy, with the tools of the workbench or with an image editor.
+5. Give the folder `product/model/assets/` of the copy and the file `asset-slots.json` to the art judge, and the pin folder (`--pin <pin>`).
+
+The copy holds each file of `project/`. It does not hold the files that a run of the workbench or a build leaves in a project: `.wishem/`, `node_modules/`, `build/`, and `pnpm-lock.yaml`.
+
+`freshCopy(target?, source?, art?)` is the function behind the script.
+
+## The run report
+
+Each trial run has a run report. Copy this template and fill each field:
+
+```markdown
+# Run report: <trial>, run <n>
+
+- Trial: <trial>
+- Tag: wishem/trial/<trial>
+- Commit: <commit>
+- sha256 of trial-pin.json: <sha256>
+- Designer: <name>
+- Date: <yyyy-mm-dd>
+- Art judge result: <path of result.json>
+```
+
+Copy the pin values from the line of `trial-pin check`. Run this command from the root of the repository. `<pin>` is the absolute path of the pin folder:
+
+```sh
+pnpm --silent --filter @thrashplay/wishem-trial-game trial-pin check <pin>
+```
+
+The command prints `trial-pin: ok <trial> <commit> <sha256>`. Use these values:
+
+- Trial: the word after `trial-pin: ok`.
+- Tag: `wishem/trial/<trial>`, with the same trial.
+- Commit: the second value.
+- sha256 of trial-pin.json: the third value.
+
+When the art judge ran with `--pin <pin>`, the key `pin` of its `result.json` has the same commit and sha256.
+
+## The kept play-tests
+
+The folder `project/product/tests/` holds one kept play-test for each rule of the game. Run them in a copy with `wishem test <folder>`.
+
+| Play-test                            | Rule                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------- |
+| `move`                               | The arrow keys move the player, and the player stops at the edge.                 |
+| `fire`                               | Space fires one shot, and the shot moves up.                                      |
+| `enemy-removed`                      | A shot of the player removes one enemy, adds its points, and shows the explosion. |
+| `shield-block-hit`                   | A shot of the player and an enemy shot each give a shield block one hit.          |
+| `shield-block-removed`               | The third hit of a shot removes a shield block.                                   |
+| `shield-block-enemy-touch`           | An enemy that touches a shield block removes it at once.                          |
+| `life-lost`                          | An enemy shot that hits the player removes one life.                              |
+| `game-ends-with-no-lives`            | The game ends with the last life, and then no key moves the player.               |
+| `game-ends-when-the-formation-lands` | The game ends when the formation reaches the row of the player.                   |
+| `next-wave`                          | The next wave starts when each enemy is removed.                                  |
+| `formation-steps`                    | The formation steps sideways, and moves down and turns at an edge.                |
+| `enemy-picture-alternates`           | The enemies change their picture at each step of the formation, and not between.  |
+
+## The tests of the package
+
+`pnpm test --filter @thrashplay/wishem-trial-game` runs these tests. They need no build and no browser.
+
+- `src/play-tests.test.ts` runs each kept play-test in a product construct in the test process.
+- `src/asset-slots.test.ts` checks the manifest against the slots, the PNG files, and the assets of the model.
+- `src/art-swap.test.ts` checks that each PNG file agrees with the hash of its asset, and that a new PNG file of one slot is a new version of that asset only.
+- `src/views.test.ts` draws each view with the model of the project, and checks that a new image of one slot changes only the pieces of that slot.
+- `src/input-map.test.ts` checks the input map against the script `Player`.
+- `src/fresh-copy.test.ts` checks `freshCopy` and the script `fresh-copy`, with and without `--art`.

@@ -7,6 +7,8 @@ class FakeChild extends EventEmitter {
   connected = true
   send = vi.fn()
   kill = vi.fn()
+  stdout = null
+  stderr = null
 }
 
 const hoisted = vi.hoisted(() => ({
@@ -121,5 +123,28 @@ describe('the bridge worker', () => {
     child.emit('close', 0, null)
     await vi.advanceTimersByTimeAsync(5000)
     expect(child.kill).not.toHaveBeenCalled()
+  })
+
+  it('sends ended and closes the port when the child exits with no close event', async () => {
+    const { child, sent, port } = await load()
+    let portClosed = false
+    port.on('close', () => {
+      portClosed = true
+    })
+    port.postMessage({ kind: 'close' })
+    await new Promise((resolve) => setImmediate(resolve))
+    child.emit('exit', null, 'SIGKILL')
+    await vi.waitFor(
+      () => {
+        expect(sent).toContainEqual({ kind: 'ended', code: null, signal: 'SIGKILL' })
+      },
+      { timeout: 2000 },
+    )
+    await vi.waitFor(
+      () => {
+        expect(portClosed).toBe(true)
+      },
+      { timeout: 2000 },
+    )
   })
 })

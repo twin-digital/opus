@@ -2,10 +2,18 @@ import { fork } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { errorText, type TaskBytes } from '@thrashplay/wishem-scripts'
+import { secretValueProblem } from '@thrashplay/wishem-host-nodejs/secret-store'
+import {
+  ModelCommandError,
+  errorText,
+  type ModelAnswer,
+  type ModelRequest,
+  type TaskBytes,
+} from '@thrashplay/wishem-scripts'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
-import { SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
+import { NO_MODEL_SERVICE, SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
 import type { TaskExecutor, TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
+import { childEnded } from './child-ended.js'
 import { startReaper } from './reaper.js'
 import { createSecretGuard } from './secret-guard.js'
 import type { SecretGuard } from './secret-guard.js'
@@ -15,13 +23,9 @@ export { serveTasks } from './task-process-child.js'
 
 const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const DEFAULT_STOP_MS = 5000
+// Above the 10 s that the task runner waits for a stopped task with `partial`.
+const PARTIAL_STOP_MS = 12_000
 const MAX_BYTES = 32 * 1024 * 1024
-const MIN_SECRET_LENGTH = 8
-/**
- * The control characters and the line separators.
- */
-// eslint-disable-next-line no-control-regex
-const UNUSABLE_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 const STOPPED = 'The task was stopped.'
 const GUARD_FAILED_LINE = '[the guard failed]'
 const INVALID_OUTCOME = 'The task process sent an outcome that is not valid.'
@@ -47,9 +51,19 @@ export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record
  */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
-  | { t: 'run'; task: number; request: TaskRequest; secrets: Readonly<Record<string, string>> }
+  | {
+      t: 'run'
+      task: number
+      request: TaskRequest
+      secrets: Readonly<Record<string, string>>
+      /**
+       * The mark of the criteria of the model host. No value: `none`.
+       */
+      criteriaMark?: string
+    }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
+  | { t: 'model-answer'; request: number; text?: string; tokens?: number; error?: string; kind?: 'command' }
 
 /**
  * The messages of the task process to the parent.
@@ -58,6 +72,7 @@ export type FromTaskProcess =
   | { t: 'progress'; task: number; message: string }
   | { t: 'bytes-put'; task: number; request: number; base64: string; mediaType: string }
   | { t: 'bytes-get'; task: number; request: number; hash: string }
+  | { t: 'model-ask'; task: number; request: number; model: string; system: string; text: string; images: string[] }
   | { t: 'done'; task: number; outcome: TaskOutcome }
 
 export interface TaskProcessOptions {
@@ -65,6 +80,10 @@ export interface TaskProcessOptions {
    * The scripts folder. Absent for an entry with its own code.
    */
   folder?: string
+  /**
+   * The built-in scripts folder that the process loads with `folder`.
+   */
+  builtInScripts?: string | undefined
   links?: readonly PackageLink[]
   /**
    * The option `slots` of `scriptProcessOptions`.
@@ -83,11 +102,11 @@ export interface TaskProcessOptions {
    */
   entry?: string
   /**
-   * The arguments of the entry. Default: the scripts folder, when there is one.
+   * The arguments of the entry. Default: the scripts folder and then `builtInScripts`, when there is a scripts folder.
    */
   args?: readonly string[]
   /**
-   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`.
+   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true, builtInScripts })`.
    */
   execArgv?: readonly string[]
   /**
@@ -100,9 +119,22 @@ export interface TaskProcessOptions {
    */
   readSecrets?: SecretReader
   /**
-   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
+   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000. A task with
+   * the option `partial` has at least 12 000.
    */
   stopMs?: number
+  /**
+   * The model service of the tasks. Default: none, so an ask of a task fails with `This host has no model service.`
+   */
+  model?: TaskModelHost
+}
+
+/**
+ * The model service that the parent gives to the tasks: the model host of the workbench process.
+ */
+export interface TaskModelHost {
+  readonly criteriaMark: string
+  ask(request: ModelRequest, signal?: AbortSignal): Promise<ModelAnswer>
 }
 
 /**
@@ -128,9 +160,12 @@ export interface TaskProcess {
 }
 
 interface OpenTask {
+  signal: AbortSignal
   resolve: (outcome: TaskOutcome) => void
   progress: (message: string) => void
   stopTimer: NodeJS.Timeout | undefined
+  target: ChildProcess
+  partialStopping: boolean
 }
 
 const WARNING = 'ExperimentalWarning: The flag --allow-net is under experimental phase'
@@ -159,13 +194,9 @@ const systemEnv = (): Record<string, string> =>
   process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
 
 /**
- * A value that the guard can mask in each line: long enough, well formed, and with no character that an escape changes.
+ * A value that the guard can mask in each line: a value that the rule of the secret store accepts.
  */
-const isUsableValue = (value: unknown): boolean =>
-  typeof value === 'string' &&
-  value.length >= MIN_SECRET_LENGTH &&
-  value.isWellFormed() &&
-  !UNUSABLE_CHARACTER.test(value)
+const isUsableValue = (value: unknown): boolean => secretValueProblem(value) === undefined
 
 /**
  * The declared secret names of a request. A request with no mark declares none (the child reports it).
@@ -175,6 +206,17 @@ const declaredSecrets = (request: TaskRequest): readonly string[] => {
     return request.mark.secrets ?? []
   } catch {
     return []
+  }
+}
+
+/**
+ * Whether the task of a request has the option `partial`. A request with no mark has not.
+ */
+const isPartial = (request: TaskRequest): boolean => {
+  try {
+    return request.mark.partial === true
+  } catch {
+    return false
   }
 }
 
@@ -226,7 +268,8 @@ const guardedProgress = (guard: SecretGuard, message: unknown): string => {
 
 /**
  * Starts the parent of a task process. The process starts at the first `execute` and runs until `close`. When it ends,
- * each open task gets `{ error: 'The task process ended (<exit code or signal>).' }`, and the next task starts a new process.
+ * each of its open tasks gets `{ error: 'The task process ended (<exit code or signal>).' }`, and the next task starts a
+ * new process. A process with a stopped task with `partial` gets no new task: it ends after its last task.
  * The process reaches the bytes of the parent only through the messages `bytes-put` and `bytes-get`.
  */
 export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
@@ -234,7 +277,8 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   const tasks = new Map<number, OpenTask>()
   const guards = new WeakMap<ChildProcess, SecretGuard>()
   let child: ChildProcess | undefined
-  let ended: Promise<void> = Promise.resolve()
+  // The processes that have not ended, the retired ones also.
+  const live = new Map<ChildProcess, Promise<void>>()
   let counter = 0
   let closed = false
 
@@ -314,6 +358,41 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
+  const answerModel = async (
+    target: ChildProcess,
+    open: OpenTask,
+    message: Record<string, unknown>,
+    request: number,
+  ): Promise<void> => {
+    try {
+      const { model, system, text, images } = message
+      if (
+        options.model === undefined ||
+        typeof model !== 'string' ||
+        typeof system !== 'string' ||
+        typeof text !== 'string' ||
+        !Array.isArray(images) ||
+        !images.every((image): image is string => typeof image === 'string')
+      ) {
+        throw new Error(options.model === undefined ? NO_MODEL_SERVICE : 'The ask message is not valid.')
+      }
+      const answer = await options.model.ask(
+        { model, system, text, images: images.map((image) => new Uint8Array(Buffer.from(image, 'base64'))) },
+        open.signal,
+      )
+      send(target, { t: 'model-answer', request, text: answer.text, tokens: answer.tokens })
+    } catch (error) {
+      send(target, {
+        t: 'model-answer',
+        request,
+        error: errorText(error),
+        ...(error instanceof ModelCommandError ? { kind: 'command' as const } : {}),
+      })
+    }
+  }
+
+  const openTasksOf = (target: ChildProcess): OpenTask[] => [...tasks.values()].filter((open) => open.target === target)
+
   /**
    * Handles one message of the process. It never throws: a message that is not valid is dropped.
    */
@@ -323,7 +402,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         return
       }
       const open = tasks.get(message.task)
-      if (open === undefined) {
+      if (open?.target !== target) {
         return
       }
       const guard = guardOf(target)
@@ -336,8 +415,16 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           clearTimeout(open.stopTimer)
           tasks.delete(message.task)
           open.resolve(outcome)
+          if (target !== child && !openTasksOf(target).length) {
+            kill(target)
+          }
           break
         }
+        case 'model-ask':
+          if (typeof message.request === 'number') {
+            void answerModel(target, open, message, message.request)
+          }
+          break
         case 'bytes-put':
         case 'bytes-get':
           if (typeof message.request === 'number') {
@@ -357,13 +444,15 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         scriptProcessOptions(options.folder, {
           link: false,
           net: true,
+          ...(options.builtInScripts === undefined ? {} : { builtInScripts: options.builtInScripts }),
           ...(options.links === undefined ? {} : { links: options.links }),
           ...(options.slots === undefined ? {} : { slots: options.slots }),
         })
       : { execArgv: [...options.execArgv], env: systemEnv() }
+    const folders = [options.folder, options.builtInScripts].filter((folder) => folder !== undefined)
     const target = fork(
       options.entry ?? ENTRY_FILE,
-      [...(options.args ?? (options.folder === undefined ? [] : [options.folder]))],
+      [...(options.args ?? (options.folder === undefined ? [] : folders))],
       {
         execArgv: flags.execArgv,
         env: flags.env,
@@ -394,7 +483,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     target.on('message', (message: unknown) => {
       onMessage(target, message)
     })
-    ended = new Promise<void>((resolve) => {
+    const ended = new Promise<void>((resolve) => {
       let finished = false
       const end = (text: string): void => {
         if (finished) {
@@ -404,20 +493,25 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         if (child === target) {
           child = undefined
         }
+        live.delete(target)
         for (const [id, open] of [...tasks]) {
+          if (open.target !== target) {
+            continue
+          }
           clearTimeout(open.stopTimer)
           tasks.delete(id)
           open.resolve({ error: `The task process ended (${text}).` })
         }
         resolve()
       }
-      target.once('close', (code, signal) => {
+      void childEnded(target).then(({ code, signal }) => {
         end(signal ?? String(code))
       })
       target.on('error', () => {
         target.kill('SIGKILL')
       })
     })
+    live.set(target, ended)
     return target
   }
 
@@ -482,6 +576,10 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
         return { error: 'The task process is closed.' }
       }
     }
+    // The stop timer of a stopping partial task kills its process, so a new task goes to a new one.
+    if (child !== undefined && openTasksOf(child).some((open) => open.partialStopping)) {
+      child = undefined
+    }
     let target: ChildProcess
     try {
       target = child ?? (child = spawn())
@@ -495,18 +593,26 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
     const id = ++counter
     return new Promise<TaskOutcome>((resolve) => {
-      const open: OpenTask = { resolve, progress, stopTimer: undefined }
+      const open: OpenTask = { signal, resolve, progress, stopTimer: undefined, target, partialStopping: false }
       tasks.set(id, open)
+      const wait = isPartial(request) ? Math.max(stopMs, PARTIAL_STOP_MS) : stopMs
       const stop = (): void => {
         if (!tasks.has(id)) {
           return
         }
+        open.partialStopping = isPartial(request)
         send(target, { t: 'stop', task: id })
         open.stopTimer = setTimeout(() => {
           kill(target)
-        }, stopMs)
+        }, wait)
       }
-      send(target, { t: 'run', task: id, request, secrets })
+      send(target, {
+        t: 'run',
+        task: id,
+        request,
+        secrets,
+        ...(options.model === undefined ? {} : { criteriaMark: options.model.criteriaMark }),
+      })
       if (signal.aborted) {
         stop()
       } else {
@@ -535,10 +641,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
 
   const close = async (): Promise<void> => {
     closed = true
-    if (child !== undefined) {
-      kill(child)
-    }
-    await ended
+    const ends = [...live].map(([target, ended]) => {
+      kill(target)
+      return ended
+    })
+    await Promise.all(ends)
   }
 
   const closeWhenIdle = async (): Promise<void> => {

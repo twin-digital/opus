@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { copyPackage } from './copy-rules.js'
 
@@ -99,6 +101,56 @@ describe('copyPackage', () => {
     const to = join(root, 'to')
     await copyPackage(entry(from), to)
     expect(existsSync(join(to, 'guide'))).toBe(false)
+  })
+
+  it('loads generatePrice from the stages folder of a copy in a node_modules folder', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-copy-price-')))
+    folders.push(root)
+    const source = join(import.meta.dirname, '..', '..', '..', 'image-pipeline')
+    const to = join(root, 'node_modules', '@thrashplay', 'wishem-image-pipeline')
+    await copyPackage(entry(source, '@thrashplay/wishem-image-pipeline'), to)
+    await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
+    const node = pathToFileURL(join(to, 'dist', 'node.js')).href
+    const run = spawnSync(
+      'node',
+      [
+        '-e',
+        `import(${JSON.stringify(node)}).then(async (m) => process.stdout.write(String((await m.loadGeneratePrice())({}, false))))`,
+      ],
+      { encoding: 'utf8', timeout: 10_000 },
+    )
+
+    expect([run.status, run.stderr, run.stdout]).toEqual([0, '', '0.00718'])
+  })
+
+  it('copies stages/ of the image pipeline, and stagesFolder of the copy names that folder', async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-copy-stages-')))
+    folders.push(root)
+    const source = join(import.meta.dirname, '..', '..', '..', 'image-pipeline')
+    const to = join(root, 'to')
+    await copyPackage(entry(source, '@thrashplay/wishem-image-pipeline'), to)
+    // The copy holds each file of stages/ of the package.
+    expect((await readdir(join(to, 'stages'))).sort()).toEqual((await readdir(join(source, 'stages'))).sort())
+    // The page of the archive collects the views of the stage types from here.
+    expect((await readdir(join(to, 'stages', 'views'))).sort()).toEqual([
+      'Asset.tsx',
+      'Asset.view.json',
+      'File.tsx',
+      'File.view.json',
+      'Generate.tsx',
+      'Generate.view.json',
+      'generate-price.ts',
+    ])
+    // An installed archive holds the dependencies of the package.
+    await symlink(join(source, 'node_modules'), join(to, 'node_modules'))
+    const node = pathToFileURL(join(to, 'dist', 'node.js')).href
+    const run = spawnSync(
+      'node',
+      ['-e', `import(${JSON.stringify(node)}).then((m) => process.stdout.write(m.stagesFolder))`],
+      { encoding: 'utf8', timeout: 20_000 },
+    )
+    expect(run.stderr).toBe('')
+    expect(run.stdout).toBe(join(to, 'stages'))
   })
 
   it('copies scripts/ of the workbench package and drops test files in it', async () => {

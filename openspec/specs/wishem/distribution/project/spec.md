@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the project of a designer on disk: the command `wishem new` that makes a new project with the component type `Image`, the layout of the project, and the command `wishem workbench` that starts the workbench for a project.
+Defines the project of a designer on disk: the command `wishem new` that makes a new project with the component types `Image` and `Position`, the layout of the project, and the command `wishem workbench` that starts the workbench for a project.
 
 ## Requirements
 
@@ -70,7 +70,7 @@ The command `wishem workbench [<folder>]` SHALL start the workbench for the proj
 
 ### Requirement: The workbench of a project writes nothing in the installed workbench
 
-`wishem workbench` SHALL write no file in the folder of the installed workbench. The cache of the page server SHALL be in `.wishem/` of the project. The generated types of the views of the workbench SHALL not be written. The code storage SHALL only read the views folder of the installed workbench, also when a rewind changes the code of a view.
+`wishem workbench` SHALL write no file in the folder of the installed workbench. The cache of the page server SHALL be in `.wishem/` of the project. The generated types of the views of the workbench SHALL not be written. The views folder of the installed workbench SHALL be in no code storage, so a rewind SHALL NOT write it.
 
 #### Scenario: A start and a stop
 
@@ -79,8 +79,8 @@ The command `wishem workbench [<folder>]` SHALL start the workbench for the proj
 
 #### Scenario: A rewind over a hand edit of a view
 
-- **WHEN** the designer edits `AppBar.tsx` of the installed workbench while the workbench of a project runs, and a client rewinds the workbench to the position before the edit
-- **THEN** the file keeps the edit, no other file or folder in the folder of the installed workbench changed, was made, or was removed, and the terminal shows one line that the views folder is only read
+- **WHEN** the designer edits `AppBar.tsx` of the installed workbench and a view `Note.tsx` of `workbench/views/react/` of the project while the workbench of a project runs, and a client rewinds the workbench to the position before the edits
+- **THEN** `Note.tsx` has its first bytes, `AppBar.tsx` keeps the edit, the part `code` holds no file of the installed workbench, and no other file or folder in the folder of the installed workbench changed, was made, or was removed
 
 ### Requirement: The command refuses a folder that is not a project
 
@@ -143,19 +143,24 @@ The command `wishem workbench [<folder>]` SHALL start the workbench with the opt
 - **WHEN** the project has no `workbench/scripts/`
 - **THEN** the workbench starts with no scripts, the `welcome` message has no part `update`, and the terminal shows no line of scripts
 
-### Requirement: A new project has the component type Image and no entity
+### Requirement: A new project has the component types Image and Position and no entity
 
-The product of a new project SHALL have one component type and no entity. `product/model/definitions/` SHALL hold one file, `ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json`, equal to the file of the type `Image` of the sample product. `product/model/state.json` SHALL hold `{ "entities": [] }`. `product/views/react/` and `product/scripts/` SHALL be empty.
+The product of a new project SHALL have two component types and no entity. `product/model/definitions/` SHALL hold two files: `ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json`, equal to the file of the type `Image` of the sample product, and `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json`, the type `Position`. `product/model/state.json` SHALL hold `{ "entities": [] }`. `product/views/react/` and `product/scripts/` SHALL be empty.
 
 #### Scenario: The type Image of a new project
 
-- **WHEN** the designer reads the definition file of a new project
+- **WHEN** the designer reads the definition file of the type `Image` of a new project
 - **THEN** it is the type `Image` with the ID `ct_2835dcbe-2648-4881-90d5-75a8893d41c2` and one field `bytes` (ID `fld_88820135-b958-4773-8066-73a2691fafa5`, type `bytes`, accept `["image/*"]`)
+
+#### Scenario: The type Position of a new project
+
+- **WHEN** the designer reads the definition file of the type `Position` of a new project
+- **THEN** it is the type `Position` with the ID `ct_5994c154-8574-4b2e-a8ce-732c5d4c3159` and two fields: `x` (ID `fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88`, type `number`) and `y` (ID `fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5`, type `number`)
 
 #### Scenario: The product of a new project in the workbench
 
 - **WHEN** the designer starts the workbench for a new project
-- **THEN** the workbench prints `wishem: product: 1 component type, 0 entities`, the part `product` of the link has the definition `Image` and no entity, and the list `/@wishem/product-views.json` is empty
+- **THEN** the workbench prints `wishem: product: 2 component types, 0 entities`, the part `product` of the link has the definitions `Image` and `Position` and no entity, and the list `/@wishem/product-views.json` is empty
 
 #### Scenario: A build of a new project
 
@@ -165,6 +170,11 @@ The product of a new project SHALL have one component type and no entity. `produ
 #### Scenario: The type Image is an ordinary definition
 
 - **WHEN** the designer or the agent changes or removes the type `Image` of a new project
+- **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
+
+#### Scenario: The type Position is an ordinary definition
+
+- **WHEN** the designer or the agent changes or removes the type `Position` of a new project
 - **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
 
 ### Requirement: wishem workbench gives the kept play-tests to the workbench
@@ -184,3 +194,54 @@ The command `wishem test [<folder>]` SHALL run each kept play-test of the projec
 
 - **WHEN** the designer runs `wishem test` in a project with one kept play-test that passes
 - **THEN** the terminal shows a `pass` line and the count line, and the exit code is 0
+
+### Requirement: A new project has the views folder of the workbench
+
+The folder of a new project SHALL also hold the empty folder `workbench/views/react/`, the views folder of the workbench of the project.
+
+#### Scenario: A new project
+
+- **WHEN** the designer runs `wishem new my-game`
+- **THEN** `my-game/workbench/views/react/` exists and is empty
+
+### Requirement: wishem workbench gives the views of the project to the workbench
+
+The command `wishem workbench [<folder>]` SHALL start the workbench with the option `views` of `runWorkbench` set to `<folder>/workbench/views/react` and with `writeViews: true`. When the folder does not exist, the command SHALL make it before the start, and SHALL print no error. The page SHALL draw the views of that folder together with the built-in views of the installed workbench.
+
+#### Scenario: The line of the folder
+
+- **WHEN** the designer runs `wishem workbench --port 0 --hub-port 0` in a new project
+- **THEN** the terminal shows `wishem: workbench views <absolute path>/workbench/views/react`
+
+#### Scenario: The agent writes a panel
+
+- **WHEN** the workbench of a project runs, and a client calls `writeView` for the target `workbench` with the name `Note`, a sidecar for a component type of the workbench model, and correct code
+- **THEN** the result holds `ok: true`, `workbench/views/react/` of the project holds `Note.tsx` and `Note.view.json`, `/@wishem/workbench-views.json` lists them, and no file in the folder of the installed workbench changed
+
+#### Scenario: The built-in views stay
+
+- **WHEN** the page of the workbench of a new project loads
+- **THEN** the page shows the app bar of the installed workbench
+
+#### Scenario: A project of an earlier version
+
+- **WHEN** the designer runs `wishem workbench` in a project that has no `workbench/views/react/`
+- **THEN** the command makes the folder, the workbench starts, and the terminal shows `wishem: workbench views <absolute path>/workbench/views/react`
+
+### Requirement: The workbench of a project writes the prop maps of the product views
+
+While `wishem workbench` runs, each sidecar in `product/views/react` of the project that has no prop map SHALL get its prop map from the definitions of the product. The workbench SHALL write no `.view.gen.ts` file in the project, and no file in the folder of the installed workbench.
+
+#### Scenario: A new sidecar of a view of the type Image
+
+- **WHEN** the designer runs `wishem workbench --port 0 --hub-port 0` in a new project, and writes `product/views/react/Picture.view.json` with the kind `react` and the component type `Image` of the project, with no `props`
+- **THEN** the sidecar gets a prop map with one name for each field of `Image`, the terminal has a line that starts with `wishem: product: changed Picture.view.json`, no `.view.gen.ts` file is in the project, and no file in the folder of the installed workbench changed
+
+### Requirement: wishem workbench gives the project root to the workbench
+
+`wishem workbench` SHALL give the root of the project to the workbench as the option `project`, so that the app bar shows the project name and has the build control.
+
+#### Scenario: The name in the app bar
+
+- **WHEN** a person runs `wishem workbench` in the project folder `my-game` and opens the page
+- **THEN** the app bar shows `my-game`

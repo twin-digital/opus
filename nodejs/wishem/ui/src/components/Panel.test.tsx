@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { act, useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { Panel } from './Panel.js'
 
@@ -78,5 +79,92 @@ describe('Panel', () => {
   it('holds the content of the footer', () => {
     view.draw(<Panel footer={<button type='button'>Apply</button>}>Body</Panel>)
     expect(part('footer')?.querySelector('button')?.textContent).toBe('Apply')
+  })
+})
+
+describe('Panel fold', () => {
+  const view = useRender()
+  const part = (name: string) => view.container.querySelector<HTMLElement>(`[data-slot="${name}"]`)
+  const fold = () => view.container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+
+  it('draws the fold button of an open panel, before the title, with aria-controls of the body', () => {
+    view.draw(
+      <Panel title='Packages' onFold={vi.fn()}>
+        Body
+      </Panel>,
+    )
+    const button = fold()
+    expect(button?.getAttribute('aria-label')).toBe('Fold Packages')
+    expect(button?.getAttribute('aria-expanded')).toBe('true')
+    expect(button?.getAttribute('aria-controls')).toBe(part('body')?.id)
+    expect(part('body')?.id).toBeTruthy()
+    expect(part('header')?.firstElementChild).toBe(button)
+    expect(button?.querySelector('[aria-hidden="true"]')?.textContent).toBe('▾')
+  })
+
+  it('hides the body and the footer of a folded panel and keeps them mounted', () => {
+    view.draw(
+      <Panel title='Packages' folded onFold={vi.fn()} footer={<span>Foot</span>}>
+        <input defaultValue='kept' />
+      </Panel>,
+    )
+    const button = fold()
+    expect(button?.getAttribute('aria-label')).toBe('Open Packages')
+    expect(button?.getAttribute('aria-expanded')).toBe('false')
+    expect(button?.textContent).toBe('▸')
+    expect(part('body')?.hidden).toBe(true)
+    expect(part('footer')?.hidden).toBe(true)
+    expect(part('header')?.hidden).toBeFalsy()
+    expect(view.container.querySelector('input')?.value).toBe('kept')
+  })
+
+  it('keeps the value of a text input through a fold and an open', () => {
+    const Harness = () => {
+      const [folded, setFolded] = useState(false)
+      return (
+        <Panel title='Settings' folded={folded} onFold={setFolded}>
+          <input />
+        </Panel>
+      )
+    }
+    view.draw(<Harness />)
+    const input = view.container.querySelector('input')!
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, 'typed')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => fold()?.click())
+    expect(fold()?.getAttribute('aria-label')).toBe('Open Settings')
+    act(() => fold()?.click())
+    expect(view.container.querySelector('input')).toBe(input)
+    expect(input.value).toBe('typed')
+  })
+
+  it('calls onFold with the other state', () => {
+    const onFold = vi.fn()
+    view.draw(
+      <Panel title='Packages' onFold={onFold}>
+        Body
+      </Panel>,
+    )
+    act(() => fold()?.click())
+    view.draw(
+      <Panel title='Packages' folded onFold={onFold}>
+        Body
+      </Panel>,
+    )
+    act(() => fold()?.click())
+    expect(onFold.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('draws no button and no hidden part without onFold', () => {
+    view.draw(
+      <Panel title='Packages' folded footer='Foot'>
+        Body
+      </Panel>,
+    )
+    expect(view.container.querySelector('button')).toBeNull()
+    expect(part('body')?.hidden).toBe(false)
+    expect(part('footer')?.hidden).toBe(false)
   })
 })

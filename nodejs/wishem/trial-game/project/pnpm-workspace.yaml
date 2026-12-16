@@ -1,0 +1,6 @@
+packages:
+  - workbench
+  - product
+allowBuilds: {}
+strictDepBuilds: false
+hoistWorkspacePackages: false

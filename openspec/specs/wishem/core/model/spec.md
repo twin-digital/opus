@@ -32,7 +32,7 @@ A model SHALL be data with three parts: `definitions`, a list of component types
 
 ### Requirement: Definitions are data
 
-A component type SHALL be declared as data with an `id`, a `label`, and a list of `fields`. Each field SHALL have an `id`, a `label`, and a `type`. The field types SHALL be `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, and `component`. A `bytes` field SHALL also have `accept`, and an `asset` field, an `asset-list` field, and a `component` field MAY also have `requires`. A definition SHALL NOT need program code.
+A component type SHALL be declared as data with an `id`, a `label`, and a list of `fields`. Each field SHALL have an `id`, a `label`, and a `type`. The field types SHALL be `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, `component`, and `component-list`. A `bytes` field SHALL also have `accept`. A field of the type `asset`, `asset-list`, `component`, or `component-list` MAY have `requires`. A definition SHALL NOT need program code.
 
 #### Scenario: A component type with one field
 
@@ -41,13 +41,13 @@ A component type SHALL be declared as data with an `id`, a `label`, and a list o
 
 #### Scenario: A component type with each field type
 
-- **WHEN** a component type has ten fields with the types `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, and `component`
+- **WHEN** a component type has eleven fields with the types `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, `component`, and `component-list`
 - **THEN** the model is correct, and each field has its type
 
 #### Scenario: A field type that is not known
 
 - **WHEN** a field has the type `date`
-- **THEN** the model is not correct, and the problem names the component type, the field, and the ten field types
+- **THEN** the model is not correct, and the problem names the component type, the field, and the eleven field types
 
 ### Requirement: IDs do not change and labels can change
 
@@ -432,7 +432,7 @@ The definition of an `asset` field MAY have `requires`, the ID of a component ty
 
 ### Requirement: The keys accept and requires belong to their field types
 
-Only a `bytes` field SHALL have `accept`, and only an `asset` field, an `asset-list` field, or a `component` field SHALL have `requires`. The `requires` of an `asset` field and of an `asset-list` field SHALL be the ID of a component type, and the `requires` of a `component` field SHALL be a list of requirement items. A different field with one of these keys SHALL make the model incorrect. The validated model SHALL hold `accept` and `requires` for their fields.
+Only a `bytes` field SHALL have `accept`, and only a field of the type `asset`, `asset-list`, `component`, or `component-list` SHALL have `requires`. For an `asset` field and an `asset-list` field, `requires` SHALL be the ID of a component type. For a `component` field and a `component-list` field, it SHALL be a list of requirement items. A different field with one of these keys SHALL make the model incorrect. The validated model SHALL hold `accept` and `requires` for their fields.
 
 #### Scenario: A string field with accept
 
@@ -442,7 +442,7 @@ Only a `bytes` field SHALL have `accept`, and only an `asset` field, an `asset-l
 #### Scenario: A reference field with requires
 
 - **WHEN** a `reference` field has `requires`
-- **THEN** the model is not correct, and the problem names the field, `requires`, and the types `asset`, `asset-list`, and `component`
+- **THEN** the model is not correct, and the problem names the field, `requires`, and the types `asset`, `asset-list`, `component`, and `component-list`
 
 #### Scenario: An asset field with a list
 
@@ -458,6 +458,11 @@ Only a `bytes` field SHALL have `accept`, and only an `asset` field, an `asset-l
 
 - **WHEN** an `asset-list` field has `requires: [{ "name": "image", "type": "bytes" }]`
 - **THEN** the model is not correct, and the problem names the field and `requires`
+
+#### Scenario: A component-list field with a list
+
+- **WHEN** a `component-list` field has `requires: [{ "name": "output", "type": "image-list" }]`, and the model is correct
+- **THEN** the field of the validated model holds the same `requires`
 
 ### Requirement: A use of an asset reads its enabled components
 
@@ -561,7 +566,7 @@ An item of `requires` of the type `bytes` MAY have `accept`: one media type, `<t
 
 ### Requirement: A component meets a requirement by the names and the types of its fields
 
-A component SHALL meet a requirement when, for each item, its component type has a field whose label is equal to the `name` of the item, character for character, and whose type is the `type` of the item. When two fields have that label, the first field SHALL count. The flag `enabled` of the target and of its owner SHALL NOT change this rule.
+A component SHALL meet a requirement when, for each item, the matching field of its component type has the `type` of the item. The matching field SHALL be the first field whose label is equal to the `name`, character for character, and else the first field whose prop name (the sidecar name of the label, `tileSize` for `Tile size`) is equal to the `name`. The flag `enabled` of the target and of its owner SHALL NOT change this rule.
 
 #### Scenario: A target with an image field
 
@@ -578,10 +583,30 @@ A component SHALL meet a requirement when, for each item, its component type has
 - **WHEN** the field `image` of the target has the type `string`
 - **THEN** the target does not meet the requirement
 
+#### Scenario: A label with a space
+
+- **WHEN** the requirement is `[{ "name": "tileSize", "type": "number" }]`, and the component type of the target has the field `Tile size` of the type `number`
+- **THEN** the target meets the requirement, and the name `tileSize` maps to the ID of the field `Tile size`
+
 #### Scenario: A label in a different case
 
 - **WHEN** the requirement has the name `image`, and the field of the target has the label `Image` and the type `bytes`
-- **THEN** the target does not meet the requirement, because the label is not equal to the name
+- **THEN** the target meets the requirement, because the prop name of `Image` is `image`
+
+#### Scenario: A name that is not the prop name of the label
+
+- **WHEN** the requirement has the name `Image`, and the only field of the target has the label `image` and the type `bytes`
+- **THEN** the target does not meet the requirement, because the label is not equal to the name and the prop name of the label is `image`
+
+#### Scenario: An equal label comes before a prop name
+
+- **WHEN** the requirement is `[{ "name": "tileSize", "type": "number" }]`, and the component type of the target has the field `Tile size` of the type `string` and then the field `tileSize` of the type `number`
+- **THEN** the matching field is `tileSize`, and the target meets the requirement
+
+#### Scenario: Two fields with one prop name
+
+- **WHEN** the requirement is `[{ "name": "tileSize", "type": "number" }]`, and the component type of the target has the field `Tile size` of the type `string` and then the field `tile-size` of the type `number`
+- **THEN** the matching field is `Tile size`, and the target does not meet the requirement
 
 #### Scenario: A disabled target
 
@@ -958,3 +983,69 @@ A field of a different type with the key `smooth`, and a key `smooth` whose valu
 
 - **WHEN** the field `x` has `smooth: true`, and a component holds `12.5` for `x`
 - **THEN** the model is correct, and a component that holds the text `"12"` for `x` makes the model incorrect, as for each `number` field
+
+### Requirement: The problem of two owners with one ID names the second owner
+
+When two entities, or two assets, have the same ID, the path of the problem SHALL name the second entity or the second asset as a whole: the list and the index, with no `id` after them. The message SHALL stay as it is.
+
+#### Scenario: Two entities with one ID
+
+- **WHEN** the entities at the index 0 and the index 1 have the same ID
+- **THEN** the model is not correct, and the problem has the path `['entities', 1]` and the message that names the entity and the ID
+
+#### Scenario: Two assets with one ID
+
+- **WHEN** the assets at the index 0 and the index 2 have the same ID
+- **THEN** the problem has the path `['assets', 2]`
+
+#### Scenario: The thing of the problem
+
+- **WHEN** two entities have the same ID
+- **THEN** the thing of the problem has the kind `entity` and the label of the second entity
+
+### Requirement: A value of a component-list field is a list of component IDs
+
+A value of a `component-list` field SHALL be a list of strings, each with the prefix `c_` and a UUID in lowercase. The list SHALL keep its order, and MAY be empty. A value that is not a list, an item of a different form, and one ID two times in a list SHALL make the model incorrect. A `component-list` field SHALL be able to be a field of a component of an entity or of an asset. An item MAY name a component of an entity or of an asset.
+
+#### Scenario: A list of two components
+
+- **WHEN** a `component-list` field holds the IDs of two components of entities of the model
+- **THEN** the model is correct, and the validated value holds the two IDs in the same order
+
+#### Scenario: One ID two times
+
+- **WHEN** a `component-list` field holds the same ID two times
+- **THEN** the model is not correct, and the problem names the field and the ID
+
+#### Scenario: A value that is not a list
+
+- **WHEN** a `component-list` field holds the ID of one component as a string
+- **THEN** the model is not correct, and the problem names the field and the type `component-list`
+
+### Requirement: An item of a component-list that is not valid is a warning
+
+The `requires` of a `component-list` field SHALL obey the rules of the `requires` of a `component` field. An item whose target is not in the model or in the models of `targets`, and an item whose target does not meet the requirement, SHALL be a warning of the validation, and SHALL NOT make the model incorrect. The warning SHALL name the field, the place of the item, and the reason. The check of a cycle of component references SHALL NOT follow a `component-list` value.
+
+#### Scenario: An item with no target
+
+- **WHEN** the second item of a `component-list` value names no component
+- **THEN** the model is correct, and the validation gives one warning that names the field and the item 1
+
+#### Scenario: An item that does not meet the requirement
+
+- **WHEN** a `component-list` field requires the field `output` of the type `image-list`, and an item names a component with no such field
+- **THEN** the model is correct, and the validation gives one warning that names the field `output`
+
+### Requirement: The store accepts and keeps a component-list value
+
+The store SHALL accept a correct `component-list` value in each input that sets a field, and SHALL refuse a value that makes the model incorrect. A removal of a component SHALL NOT depend on a `component-list` value that names it, and SHALL NOT change that value.
+
+#### Scenario: A removed component
+
+- **WHEN** a `component-list` value names the component `C`, and an input removes `C`
+- **THEN** the input applies, and the value still holds the ID of `C`
+
+#### Scenario: A duplicate in a write
+
+- **WHEN** an input sets a `component-list` field to a list with one ID two times
+- **THEN** the store refuses the input

@@ -719,6 +719,17 @@ describe('WishTool', () => {
       expect(document.activeElement).toBe(document.body)
     })
 
+    it('says that Wishem waits for the answer while a question waits, and works again after the answer', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      expect(text()).toContain('Wishem waits for your answer')
+      expect(text()).not.toContain('Wishem is working')
+      await press('Allow')
+      expect(text()).not.toContain('Wishem waits for your answer')
+      expect(text()).toContain('Wishem is working')
+    })
+
     it('sends agent/approve with allow, and the request leaves the turn when the part has the status allowed', async () => {
       const s = setup()
       draw(s)

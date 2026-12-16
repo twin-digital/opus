@@ -1,0 +1,70 @@
+import { useCallback, useState } from 'react'
+import { Button, Panel, Thumbnail } from '@thrashplay/wishem-ui'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Values {
+  selected: string
+}
+
+interface Props {
+  images: readonly Item[] | undefined
+  selected: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const SHOWN = 8
+
+const keptOf = (images: readonly Item[] | undefined) =>
+  (images ?? []).flatMap(({ image, candidate, notes }) =>
+    candidate === undefined || notes.dropped !== undefined ? [] : [{ image, candidate }],
+  )
+
+const Latest = ({ images, selected, wishem }: Props) => {
+  const [limit, setLimit] = useState(SHOWN)
+  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
+  const items = keptOf(images)
+  const shown = items.slice(-limit)
+  return (
+    <Panel title='Latest'>
+      {items.length > SHOWN ?
+        <div className='flex flex-wrap items-center gap-2'>
+          <p className='text-small text-fg-muted'>
+            {limit !== SHOWN ? `${items.length} shown` : `${SHOWN} of ${items.length} shown`}
+          </p>
+          <Button
+            onClick={() => {
+              setLimit(limit === SHOWN ? items.length : SHOWN)
+            }}
+          >
+            {limit !== SHOWN ? `Show the last ${SHOWN}` : `Show all ${items.length}`}
+          </Button>
+        </div>
+      : null}
+      <div className='flex flex-wrap gap-2'>
+        {shown.map((item) => (
+          <div key={item.candidate} className='flex flex-col gap-1'>
+            <Thumbnail hash={item.image} bytesUrl={bytesUrl} />
+            {item.candidate === selected ?
+              <p className='text-small text-fg-muted'>Selected</p>
+            : <Button
+                onClick={() => {
+                  void wishem.setField('selected', item.candidate)
+                }}
+              >
+                Pick
+              </Button>
+            }
+          </div>
+        ))}
+      </div>
+    </Panel>
+  )
+}
+
+export default Latest

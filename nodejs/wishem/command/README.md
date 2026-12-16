@@ -35,13 +35,13 @@ wishem: link at ws://127.0.0.1:4747/link
 
 When a model has one asset or more, its count line ends with the number of the assets, for example `wishem: product: 4 component types, 1 entity, 1 asset`. A model with no asset gives the line with no asset count.
 
-A `component` value that names no component, or a component that does not meet the requirement of the field, gives one warning line, for example `wishem: warning in state.json: Entity e_... has the field "target" of "Generator", which refers to the component "c_...", and no component has that ID`. With `--product`, a `component` value of the workbench that names a component of the product gives no warning when the component meets the requirement. A value of the product that names a component of the workbench gives a warning that names the product file.
+A `component` value that names no component, or a component that does not meet the requirement of the field, gives one warning line, for example `wishem: warning in state.json:<line>:<column>: Entity e_... has the field "target" of "Generator", which refers to the component "c_...", and no component has that ID`. With `--product`, a `component` value of the workbench that names a component of the product gives no warning when the component meets the requirement. A value of the product that names a component of the workbench gives a warning that names the product file.
 
 ## The folders of a model folder
 
 A model folder can hold these folders and files for its bytes:
 
-- `assets/` holds one asset file for each hash of a `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
+- `assets/` holds one asset file for each `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
 - `asset-files.json` ties each asset file to the asset, the component, and the field of its values. Git holds it.
 - `bytes/` holds one byte file, `<hash><extension>`, for each item image and for each `bytes` value of an entity, and the file `.gitattributes` with the line `* -text`. The command writes and removes the byte files. Git holds them. Commit `bytes/` after one start of a project that has no `bytes/`.
 - `.wishem/blobs/<hash>` is a cache. It holds the bytes of each hash, also of earlier versions. `.wishem/replaced/` is no cache: it holds the files that a rewind of the workbench replaced. A person who removes `.wishem/` removes these files. The `.gitignore` of a project of `wishem new` has the line `.wishem/`.
@@ -107,6 +107,35 @@ wishem: archive at /tmp/w/sample-product.tar.gz
 | `--replace` and a rename fails               | `wishem: the build did not replace <out>: <reason>` and the state of the earlier build       | 1         |
 | A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
 | A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
+
+## The command `export`
+
+```
+wishem export --build <folder> --out <file.zip> [--replace]
+```
+
+The command makes a Windows application from the product build in `--build`: the zip `--out`. The code is in [`@thrashplay/wishem-windows-export`](../windows-export/README.md). The command runs on Linux and needs no `zip` or `unzip` program.
+
+- `--build` is a product build with a page, so a build with `--product-views`.
+- `--out` ends with `.zip`. A failed export does not change an existing file.
+- `--replace` replaces an existing `--out`.
+
+The command takes the name of the game from `product.json` of the build. It takes the Electron release from a cache of the user, and downloads it when the cache does not have it (see [The Electron release](../windows-export/README.md#the-electron-release)).
+
+```
+wishem: getting Electron 45.7.0
+wishem: writing the zip
+wishem: Windows export at build/my-game-windows.zip
+```
+
+| Case                                              | Line                                                                        | Exit code |
+| ------------------------------------------------- | --------------------------------------------------------------------------- | --------- |
+| No `--build` or no `--out`                        | `wishem: an export needs --build and --out` and usage                       | 2         |
+| An option of a different subcommand               | `wishem: --<option> is not an option of wishem export` and usage            | 2         |
+| A failure of the export                           | The lines of the failure ([Failures](../windows-export/README.md#failures)) | 1         |
+| A failure with no lines, for example a read fault | `wishem: <message>`                                                         | 1         |
+
+The environment variable `WISHEM_TEST_ELECTRON_RELEASE` is for tests only.
 
 ## The command `test`
 

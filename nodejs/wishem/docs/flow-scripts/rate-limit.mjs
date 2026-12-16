@@ -2,8 +2,7 @@
 // Adds the limit and the time of the reset to the error of a `gh` call that a rate limit refused.
 import { execFileSync } from 'node:child_process'
 
-// `gh project` reports a refused call as `unknown owner type`.
-const REFUSED = /API rate limit (?:already )?exceeded|secondary rate limit|unknown owner type/i
+const REFUSED = /API rate limit (?:already )?exceeded|secondary rate limit/i
 const QUERY = 'query={ rateLimit { limit remaining resetAt } }'
 
 export const isRefused = (text) => REFUSED.test(text)

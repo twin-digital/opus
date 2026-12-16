@@ -1,7 +1,8 @@
 // Usage: node --test finish-change.test.mjs
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -418,6 +419,31 @@ test('check-change that ends with 3 gives exit code 7 and continues there', () =
   assert.equal(count(world, 'checkChange'), 2)
 })
 
+test('check-change that leaves the unit-test parts gives its step, not a plain repeat', () => {
+  const world = makeWorld()
+  const step = 'run check-change.mjs run in its own Bash call (timeout 600000 ms), then run finish-change.mjs again'
+  const out = [
+    'CHECK DEFERRED: 1 unit-test part(s) left for their own call',
+    '@t/a: 3/4 parts passed, 1 not run',
+    '/state/receipts/abc.json',
+    step,
+  ].join('\n')
+  const result = run(world, [CHANGE], { checkChange: () => ({ status: 3, out }) })
+  assert.equal(result.code, 7)
+  assert.ok(result.output.includes(step), result.output)
+  assert.doesNotMatch(result.output, /Run the same command again/)
+})
+
+test('check-change gets WISHEM_UNIT_DEFER from finish-change', () => {
+  const calls = []
+  const tools = defaultTools('/repo', (_command, args, options) => {
+    calls.push([args.at(-1), options.env.WISHEM_UNIT_DEFER])
+    return { status: 0, stdout: '', stderr: '' }
+  })
+  tools.checkChange()
+  assert.deepEqual(calls, [['run', '1']])
+})
+
 test('a failed check command stops with the last lines only', () => {
   const world = makeWorld()
   const out = Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n')
@@ -644,6 +670,75 @@ test('Prettier runs in chunks of 200 files with -- before the files', () => {
     [200, 200, 50],
   )
   assert.equal(calls[0][calls[0].indexOf('--') + 1], '-dash.md')
+})
+
+test('the heavy steps of a run share one queue limit of 420 seconds', () => {
+  const waits = []
+  let time = 5000
+  const tools = defaultTools(
+    '/repo',
+    (_command, _args, options) => (waits.push(options.env.WISHEM_HEAVY_WAIT_MS), { status: 0, stdout: '', stderr: '' }),
+    () => time,
+  )
+  tools.archive('c')
+  time += 100_000
+  tools.render()
+  time += 400_000
+  tools.finishCheck()
+  // 1000 is the smallest wait that heavy.mjs accepts.
+  assert.deepEqual(waits, ['420000', '320000', '1000'])
+})
+
+// Holds the lock until a request waits in the queue, then 3 seconds more. Ends after 30 seconds in each case.
+const HOLDER = `
+const fs = require('node:fs')
+const [dir] = process.argv.slice(1)
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const end = Date.now() + 30_000
+fs.writeFileSync(dir + '/held', '')
+while (Date.now() < end && !fs.readdirSync(dir).some((name) => name.startsWith('wishem-queue-heavy-'))) pause(50)
+pause(3000)
+fs.writeFileSync(dir + '/released', '')
+`
+
+test('a heavy step that waits in the queue gets the slot when the holder ends', { timeout: 90_000 }, async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'finish-change-queue-'))
+  temps.push(base)
+  const locks = join(base, 'locks')
+  put(base, 'state/control/limits.json', '{"heavySlots":1}')
+  put(base, 'locks/.keep', '')
+  put(base, 'node_modules/.bin/openspec', `#!/bin/sh\ntest -e '${locks}/released' && echo after-release\n`)
+  chmodSync(join(base, 'node_modules/.bin/openspec'), 0o755)
+  // The cgroup folder has no memory files, so the memory stop of the machine does not apply.
+  const env = { WISHEM_LOCK_DIR: locks, WISHEM_STATE_DIR: join(base, 'state'), WISHEM_CGROUP_DIR: base }
+  const saved = Object.keys(env).map((key) => [key, process.env[key]])
+  Object.assign(process.env, env)
+  const holder = spawn('flock', [join(locks, 'wishem-heavy.lock'), process.execPath, '-e', HOLDER, locks], {
+    stdio: 'ignore',
+    detached: true,
+  })
+  t.after(() => {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    try {
+      process.kill(-holder.pid, 'SIGKILL')
+    } catch {
+      // The holder ended.
+    }
+  })
+  const end = Date.now() + 15_000
+  while (!existsSync(join(locks, 'held'))) {
+    assert.ok(Date.now() < end, 'the holder has the lock')
+    await new Promise((done) => setTimeout(done, 50))
+  }
+  const tools = defaultTools(base, (command, args, options) =>
+    spawnSync(command, args, { ...options, timeout: 45_000 }),
+  )
+  const result = tools.validate(base)
+  assert.equal(result.status, 0, result.out)
+  assert.match(result.out, /^after-release$/m)
 })
 
 const mainValidate = (world, onMain) => (root) =>

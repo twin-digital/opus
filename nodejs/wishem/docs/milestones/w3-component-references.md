@@ -124,7 +124,7 @@ Keep the workbench running for the sections 2 to 5. Press Ctrl+C in terminal 1 t
 2. Terminal 1 shows a warning. It is not an error:
 
    ```text
-   wishem: warning in state.json: Entity e_44444444-4444-4444-8444-dddddddddddd has the field "target" of "Generator", which refers to the component "c_2222…" of the type "Plain", which has no field "image" of the type "bytes" that accepts "image/*"
+   wishem: warning in state.json:<line>:<column>: Entity e_44444444-4444-4444-8444-dddddddddddd has the field "target" of "Generator", which refers to the component "c_2222…" of the type "Plain", which has no field "image" of the type "bytes" that accepts "image/*"
    ```
 
 3. Terminal 2: `ref-client.mjs target:picture`. Result: `target:picture ok`. The reference is valid again.

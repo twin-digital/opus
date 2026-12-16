@@ -515,6 +515,7 @@ describe('childProcessLauncher on close', () => {
     const { child, sent } = makeLiveChild()
     const launched = await childProcessLauncher()(start)
     child.emit('close', 0, null)
+    await pause(0)
     await launched.close()
     expect(countOf(sent, 'stop')).toBe(0)
     expect(child.kill).not.toHaveBeenCalled()

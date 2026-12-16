@@ -69,4 +69,33 @@ describe('construct.mjs --tasks of a build', () => {
     },
     TEST_MS,
   )
+
+  it(
+    'writes the whole value of a logged object whose string crosses the inspect cut',
+    async () => {
+      const base = await requestOf(SCRIPTS, 'inspect-long', { key: KEY }, 1, 'Image')
+      const request = { ...base, mark: { ...base.mark, digest: '' } }
+      const started = fork(join(build.folder, 'construct.mjs'), ['--tasks'], {
+        execArgv: [],
+        stdio: ['ignore', 'pipe', 'ignore', 'ipc'],
+        serialization: 'json',
+      })
+      child = started
+      const line = new Promise<string>((resolve) => {
+        if (started.stdout !== null) {
+          createInterface({ input: started.stdout }).on('line', (text) => {
+            if (text.includes('xxxxxxxxxx')) {
+              resolve(text)
+            }
+          })
+        }
+      })
+
+      const run: ToTaskProcess = { t: 'run', task: 1, request, secrets: { 'fake-image': KEY } }
+      started.send(run)
+
+      expect(await within(line, LINE_MS)).toContain(KEY)
+    },
+    TEST_MS,
+  )
 })

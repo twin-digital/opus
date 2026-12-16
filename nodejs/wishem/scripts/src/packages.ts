@@ -340,14 +340,33 @@ export const linkedVersions = (packages: ScriptPackages): Readonly<Record<string
   installedVersions(packages.root)[packages.side]
 
 /**
- * The versions that `packagesForNewProcess` saw first for the names that `atStart` lacks, by `atStart` object.
+ * The versions that `recordLinkedVersions` saw first for the names that `atStart` lacks, by `atStart` object.
  */
 const firstSeen = new WeakMap<object, Map<string, string>>()
 
 /**
+ * Sets the base version of each package that `<side>/node_modules` links and `atStart` lacks, at its first record
+ * for the same `atStart` object. A base that exists does not change. Gives the linked versions that it read.
+ */
+export const recordLinkedVersions = (
+  packages: ScriptPackages,
+  atStart: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> => {
+  const linked = linkedVersions(packages)
+  const seen = firstSeen.get(atStart) ?? new Map<string, string>()
+  firstSeen.set(atStart, seen)
+  for (const [name, version] of Object.entries(linked)) {
+    if (!Object.hasOwn(atStart, name) && !seen.has(name)) {
+      seen.set(name, version)
+    }
+  }
+  return linked
+}
+
+/**
  * The sorted names of the packages of the side that need a new process: `missingPackages`, and each package that
  * `<side>/node_modules` links with a version that differs from `atStart`.
- * For a name that `atStart` lacks, the version of the first call with the same `atStart` object is the base.
+ * For a name that `atStart` lacks, the base is the first record of the name for the same `atStart` object.
  * Call `outsideLinks` before this function.
  */
 export const packagesForNewProcess = (
@@ -355,18 +374,11 @@ export const packagesForNewProcess = (
   granted: SideReadPaths,
   atStart: Readonly<Record<string, string>>,
 ): string[] => {
-  const seen = firstSeen.get(atStart) ?? new Map<string, string>()
-  firstSeen.set(atStart, seen)
+  const linked = recordLinkedVersions(packages, atStart)
+  const baseOf = (name: string) => (Object.hasOwn(atStart, name) ? atStart[name] : firstSeen.get(atStart)?.get(name))
   // Node.js keeps the real path of a package link, so only a new process loads a changed version.
-  const changed = Object.entries(linkedVersions(packages))
-    .filter(([name, version]) => {
-      if (!Object.hasOwn(atStart, name)) {
-        const base = seen.get(name) ?? version
-        seen.set(name, base)
-        return base !== version
-      }
-      return atStart[name] !== version
-    })
+  const changed = Object.entries(linked)
+    .filter(([name, version]) => baseOf(name) !== version)
     .map(([name]) => name)
   return [...new Set([...missingPackages(packages, granted), ...changed])].sort()
 }

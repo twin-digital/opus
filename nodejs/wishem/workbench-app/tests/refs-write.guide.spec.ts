@@ -72,7 +72,7 @@ test('does the steps 1, 2, and 4 to 7: a write through a reference, its undo, an
 
   // Step 2, the panel of the product: the row image of the Portrait group shows H1.
   await selectModel(page, 'Game')
-  await page.getByRole('button', { name: /Portrait, Painter/ }).click()
+  await page.getByRole('button', { name: /^Portrait, Painter/ }).click()
   await settled(async () => {
     await expect(page.getByRole('textbox', { name: 'image' })).toHaveValue(H1, NOW)
   })

@@ -1,6 +1,7 @@
 import {
   isBytesHash,
   type Asset,
+  type ByteEntry,
   type AssetFilesPart,
   type ComponentTypeDefinition,
   type FieldDefinition,
@@ -8,6 +9,7 @@ import {
   type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
+import { componentLabels } from './list-filter.js'
 import { fileStem, nameOf, shortId, typeLabels } from './entity-name.js'
 
 /**
@@ -25,6 +27,10 @@ export interface AssetItem {
    * The hash of the first image of the asset.
    */
   hash?: string
+  /**
+   * The texts that the filter looks in. Default: the label and the ID.
+   */
+  terms?: readonly string[]
 }
 
 /**
@@ -92,6 +98,60 @@ export const assetUses = (model: Model): Map<Id, number> => {
   return uses
 }
 
+const isSize = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0
+
+const entries = new WeakMap<object, ByteEntry | undefined>()
+
+/**
+ * The valid byte entry of a hash in the part of a byte index, else `undefined`.
+ *
+ * A `width` or `height` that is not a positive integer gives an entry with no size. The same entry object gives the same result object.
+ */
+export const byteEntryOf = (part: unknown, hash: string | undefined): ByteEntry | undefined => {
+  if (hash === undefined || typeof part !== 'object' || part === null || !Object.hasOwn(part, hash)) {
+    return undefined
+  }
+  const raw = (part as Record<string, unknown>)[hash]
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined
+  }
+  if (entries.has(raw)) {
+    return entries.get(raw)
+  }
+  const { mediaType, size, width, height } = raw as Record<string, unknown>
+  const entry: ByteEntry | undefined =
+    typeof mediaType !== 'string' ? undefined
+    : isSize(width) && isSize(height) ? { mediaType, size: size as number, width, height }
+    : { mediaType, size: size as number }
+  entries.set(raw, entry)
+  return entry
+}
+
+export interface HeaderFacts {
+  mediaType: string
+  size: string
+  uses: string
+}
+
+/**
+ * The texts of the header of an asset: `none` with no hash, `unknown` with no entry or no picture size.
+ */
+export const headerFacts = (hash: string | undefined, entry: ByteEntry | undefined, uses: number): HeaderFacts => {
+  const count = uses === 1 ? '1 use' : `${uses} uses`
+  if (hash === undefined) {
+    return { mediaType: 'none', size: 'none', uses: count }
+  }
+  if (!entry) {
+    return { mediaType: 'unknown', size: 'unknown', uses: count }
+  }
+  return {
+    mediaType: entry.mediaType,
+    size:
+      entry.width === undefined || entry.height === undefined ? 'unknown' : `${entry.width} \u00d7 ${entry.height} px`,
+    uses: count,
+  }
+}
+
 const acceptsImage = (item: string): boolean => item === '*/*' || item.startsWith('image/')
 
 /**
@@ -110,6 +170,37 @@ export const assetImageHash = (asset: Asset, definitions: readonly ComponentType
   return undefined
 }
 
+export interface AssetImageField {
+  component: Id
+  field: Id
+  accept: readonly string[]
+}
+
+/**
+ * The `bytes` field whose hash `assetImageHash` shows, else the first `bytes` field that accepts an image, else `undefined`.
+ */
+export const assetImageField = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+): AssetImageField | undefined => {
+  let first: AssetImageField | undefined
+  for (const component of asset.components) {
+    const definition = definitions.find(({ id }) => id === component.type)
+    for (const field of definition?.fields ?? []) {
+      const accept = field.accept ?? []
+      if (field.type !== 'bytes' || !accept.some(acceptsImage)) {
+        continue
+      }
+      const found = { component: component.id, field: field.id, accept }
+      if (isBytesHash(component.fields[field.id])) {
+        return found
+      }
+      first ??= found
+    }
+  }
+  return first
+}
+
 /**
  * One item for each asset of the model, in the order of the model.
  */
@@ -117,13 +208,29 @@ export const assetItems = (model: Model, files?: AssetFilesPart): AssetItem[] =>
   const uses = assetUses(model)
   return model.assets.map((asset) => {
     const hash = assetImageHash(asset, model.definitions)
+    const paths = pathsOf(files, asset.id)
     return {
       id: asset.id,
-      label: assetLabel(asset, model.definitions, pathsOf(files, asset.id)),
+      label: assetLabel(asset, model.definitions, paths),
       shortId: shortId(asset.id),
       enabled: asset.enabled,
       uses: uses.get(asset.id) ?? 0,
+      terms: assetTerms(asset, model.definitions, paths),
       ...(hash === undefined ? {} : { hash }),
     }
   })
 }
+
+/**
+ * The label of the asset, the label of each of its component types, its ID, and the file name of each path.
+ */
+export const assetTerms = (
+  asset: Asset,
+  definitions: readonly ComponentTypeDefinition[],
+  paths?: readonly string[],
+): readonly string[] => [
+  assetLabel(asset, definitions, paths),
+  ...componentLabels(asset, definitions),
+  asset.id,
+  ...(paths ?? []).map((path) => path.slice(path.lastIndexOf('/') + 1)),
+]

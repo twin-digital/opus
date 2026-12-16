@@ -425,7 +425,7 @@ describe('wishem command', () => {
       const process_ = start(['start', folder, '--product', productFolder, '--port', '0'])
       expect(await process_.exit).toBe(1)
       expect(process_.stderr()).toContain(
-        `wishem: problem in ${path.join(productFolder, 'state.json')}: the text is not valid JSON (line 1)`,
+        `wishem: problem in ${path.join(productFolder, 'state.json')}:1:3: the text is not valid JSON`,
       )
       expect(process_.stderr()).toContain('wishem: the model is not correct, so the hub did not start')
       expect(process_.stdout()).not.toContain('link at')
@@ -617,7 +617,9 @@ describe('wishem command', () => {
       await until(() => process_.stdout().includes('link at'))
       await writeFile(path.join(productFolder, 'state.json'), '{')
       await until(() => process_.stdout().includes('wishem: product: the last correct model stays'))
-      expect(process_.stdout()).toContain(`wishem: problem in ${path.join(productFolder, 'state.json')}: `)
+      expect(process_.stdout()).toContain(
+        `wishem: problem in ${path.join(productFolder, 'state.json')}:1:2: the text is not valid JSON`,
+      )
       await writeFile(
         path.join(productFolder, 'state.json'),
         JSON.stringify({

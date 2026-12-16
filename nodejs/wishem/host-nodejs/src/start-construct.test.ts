@@ -436,7 +436,7 @@ describe('startConstruct', () => {
     await start()
     expect(lines.filter((line) => line.includes('warning'))).toHaveLength(1)
     const line = lines.find((entry) => entry.includes('warning'))
-    expect(line?.startsWith('wishem: warning in definitions/other.json: ')).toBe(true)
+    expect(line?.startsWith('wishem: warning in definitions/other.json:')).toBe(true)
     expect(line).toContain('have the same label "AppBar"')
     // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 300))
@@ -870,8 +870,9 @@ describe('startConstruct with a product', () => {
       await writeModel(folder, [generator], generatorState(E, NONE))
       await writeModel(productFolder, [spriteType], spriteState)
       await start()
+      const text = JSON.stringify(generatorState(E, NONE))
       expect(warnings()).toEqual([
-        `wishem: warning in state.json: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
+        `wishem: warning in state.json:1:${String(text.indexOf(`"${NONE}"`) + 1)}: Entity ${E} has the field "target" of "Generator", which refers to the component "${NONE}", and no component has that ID`,
       ])
     })
 
@@ -908,20 +909,18 @@ describe('startConstruct with a product', () => {
             }
           })
         })
-        await replaceFile(
-          productFile(),
-          JSON.stringify({
-            entities: [
-              { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, { [TARGET]: workbenchComponent })] },
-            ],
-            assets: spriteState.assets,
-          }),
-        )
+        const text = JSON.stringify({
+          entities: [
+            { id: PRODUCT_E, enabled: true, components: [comp(PRODUCT_E, GEN, { [TARGET]: workbenchComponent })] },
+          ],
+          assets: spriteState.assets,
+        })
+        await replaceFile(productFile(), text)
         await replaced
         // One yield: the storage prints its warnings in the continuation of the `submit` await.
         await new Promise((resolve) => setImmediate(resolve))
         expect(warnings()).toEqual([
-          `wishem: warning in ${productFile()}: Entity ${PRODUCT_E} has the field "target" of "Generator", which refers to the component "${workbenchComponent}", and no component has that ID`,
+          `wishem: warning in ${productFile()}:1:${String(text.indexOf(`"${workbenchComponent}"`) + 1)}: Entity ${PRODUCT_E} has the field "target" of "Generator", which refers to the component "${workbenchComponent}", and no component has that ID`,
         ])
       })
     })
@@ -975,7 +974,7 @@ describe('startConstruct with a product', () => {
         const stored = part(started, 'store').entities[0]?.components[0]?.fields[TARGET]
         expect(stored).toBe(PLAIN_COMPONENT)
         expect(warnings()).toHaveLength(1)
-        expect(warnings()[0]).toContain('wishem: warning in state.json: ')
+        expect(warnings()[0]).toContain('wishem: warning in state.json:')
         expect(warnings()[0]).toContain('field "target"')
         expect(warnings()[0]).toContain('has no field "image" of the type "bytes"')
       })
@@ -1040,7 +1039,7 @@ describe('startConstruct with a product', () => {
       expect(warnings()).toHaveLength(1)
       expect(
         warnings()[0]?.startsWith(
-          `wishem: warning in ${path.join(productFolder, 'definitions', `${DUPLICATE}.json`)}: `,
+          `wishem: warning in ${path.join(productFolder, 'definitions', `${DUPLICATE}.json`)}:`,
         ),
       ).toBe(true)
       expect(lines.some((line) => line.startsWith('wishem: product: warning'))).toBe(false)
@@ -1051,7 +1050,7 @@ describe('startConstruct with a product', () => {
       const file = path.join(productFolder, 'definitions', 'dup.json')
       await writeFile(file, JSON.stringify(duplicateLabel))
       await eventually(() => warnings().length === 1)
-      expect(warnings()[0]?.startsWith(`wishem: warning in ${file}: `)).toBe(true)
+      expect(warnings()[0]?.startsWith(`wishem: warning in ${file}:`)).toBe(true)
       expect(lines.some((line) => line.startsWith('wishem: product: warning'))).toBe(false)
     })
 
@@ -1062,7 +1061,7 @@ describe('startConstruct with a product', () => {
       )
       await start()
       expect(warnings()).toHaveLength(1)
-      expect(warnings()[0]?.startsWith('wishem: warning in definitions/dup.json: ')).toBe(true)
+      expect(warnings()[0]?.startsWith('wishem: warning in definitions/dup.json:')).toBe(true)
     })
   })
 
@@ -1478,9 +1477,7 @@ describe('startConstruct with a product', () => {
       await start()
       await writeFile(productFile(), '{')
       await eventually(() => lines.includes('wishem: product: the last correct model stays'))
-      expect(lines.filter(isProblem)).toEqual([
-        `wishem: problem in ${productFile()}: the text is not valid JSON (line 1)`,
-      ])
+      expect(lines.filter(isProblem)).toEqual([`wishem: problem in ${productFile()}:1:2: the text is not valid JSON`])
       expect(lines).not.toContain('wishem: the last correct model stays')
       await writeFile(productFile(), JSON.stringify(productState('2')))
       await eventually(() => lines.some((line) => line.startsWith('wishem: product: the model is correct: ')))
@@ -1491,7 +1488,7 @@ describe('startConstruct with a product', () => {
       await start()
       await writeFile(path.join(folder, 'state.json'), '{')
       await eventually(() => lines.includes('wishem: the last correct model stays'))
-      expect(lines.filter(isProblem)).toEqual(['wishem: problem in state.json: the text is not valid JSON (line 1)'])
+      expect(lines.filter(isProblem)).toEqual(['wishem: problem in state.json:1:2: the text is not valid JSON'])
       expect(lines.filter((line) => line.startsWith('wishem: product: '))).toEqual([])
     })
 

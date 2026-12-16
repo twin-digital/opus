@@ -8,8 +8,11 @@ import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
 import type { AgentAdapter } from '../adapters/types.js'
 import {
+  CT,
   COUNTER_COMPONENT,
   COUNT_FIELD,
+  EDIT_COUNT,
+  FLD,
   SET_COUNT,
   WRITE_COUNT,
   WRITE_HOLD,
@@ -24,6 +27,10 @@ import { LOST_START, laterChanges, planUndo, refusalText } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
+const DUPLICATE_ENTITY = {
+  tool: 'duplicateEntity',
+  arguments: { target: 'product', entity: 'e_99969ed3-f499-4dbb-bf6d-958db4542884' },
+}
 const COPY = ' A copy of each code file stays in .wishem/replaced/.'
 const NO_COPY = ' The model changes get no copy.'
 
@@ -103,6 +110,25 @@ describe('an undo of a wish', () => {
       expect(productCount(f)).toBe(0)
       expect(f.entry(wish)).toEqual({ ...ended, undone: result.rewind })
       expect(f.entry(wish)).toMatchObject({ status: 'done', reply: 'Three changes.', changes: 3 })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'the undo of a wish with an editScript call restores the code, and keeps a hand edit made before the wish',
+    async () => {
+      const f = await start([{ calls: [EDIT_COUNT], reply: 'Count adds 5.' }])
+      const handCode = `// hand edit\n${await original('scripts/Count.ts')}`
+      const handResult = await f.person.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': handCode }))
+      expect(handResult.ok).toBe(true)
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(productCode(f)['scripts/Count.ts']).toBe(handCode.replace('count + 1', 'count + 5'))
+      expect(f.entry(wish)).toMatchObject({ status: 'done', tools: ['editScript'], changes: 1 })
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(result.later).toBeUndefined()
+      expect(productCode(f)['scripts/Count.ts']).toBe(handCode)
     },
     TEST_TIMEOUT,
   )
@@ -200,6 +226,25 @@ describe('an undo of a wish', () => {
       expect(result.problem).toBeUndefined()
       expect(result.later).toBeUndefined()
       expect(result.laterSeqs).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('an undo of a wish with duplicateEntity', () => {
+  it(
+    'duplicateEntity: one undo removes the copy and keeps the original',
+    async () => {
+      const f = await start([{ calls: [DUPLICATE_ENTITY], reply: 'Copied.' }])
+      const entities = () => (f.hub.read().product as Model).entities
+      const before = entities()
+      const wish = await f.wish()
+      await f.ended(wish)
+      expect(entities()).toHaveLength(before.length + 1)
+      expect(entities()[1]?.id).not.toBe(before[0]?.id)
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(entities()).toEqual(before)
     },
     TEST_TIMEOUT,
   )
@@ -378,12 +423,13 @@ describe('an undo with later changes', () => {
         if (!result.ok) {
           throw new Error(JSON.stringify(result.problems))
         }
-        seqs.push(result.seq)
+        if (input.type !== 'bytes/add') {
+          seqs.push(result.seq)
+        }
       }
       const result = await undo(f)
       expect(result.later).toEqual([
         'the model of the workbench',
-        'the asset bytes',
         'the product constructs',
         'workbench: scripts/A.ts',
         'workbench: scripts/B.ts',
@@ -494,6 +540,58 @@ describe('an undo that the record cannot do', () => {
       expect(result).toMatchObject({ status: 'refused', problem: 'not-permitted' })
       expect(productCode(f)['scripts/Count.ts']).not.toBe(await original('scripts/Count.ts'))
       expect(f.entry(wish)?.undone).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('an undo of a wish that the reconciler followed', () => {
+  const ADD_ENTITY = {
+    tool: 'addEntity',
+    arguments: { target: 'workbench', components: [{ type: CT, fields: { [FLD]: 'a' } }] },
+  }
+
+  const reconcile = async (f: AgentFixture) => {
+    const component = (f.hub.read().store as Model).entities[0].components[0].id
+    const port = f.hub.attach({ id: 'reconciler', kind: 'input' })
+    const result = await port.submit(
+      storeInputs('store').writeFields({
+        writes: [{ type: 'set-field', payload: { component, field: FLD, value: 'b' } }],
+      }),
+    )
+    expect(result.ok).toBe(true)
+  }
+
+  it(
+    'An input of the reconciler',
+    async () => {
+      const f = await start([{ calls: [ADD_ENTITY], reply: 'ok' }])
+      const wish = await f.wish()
+      await f.ended(wish)
+      const first = f.hub.record().find((input) => input.source === wish)
+      await reconcile(f)
+      const result = await undo(f)
+      expect(result).toMatchObject({ status: 'done', wish })
+      expect(result.later).toBeUndefined()
+      expect(rewinds(f)[0]).toMatchObject({ payload: { seq: (first?.seq ?? 0) - 1 } })
+      expect((f.hub.read().store as Model).entities).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'names only the input of a person that follows an input of the reconciler',
+    async () => {
+      const f = await start([{ calls: [ADD_ENTITY], reply: 'ok' }])
+      await f.ended(await f.wish())
+      await reconcile(f)
+      const edit = await handEdit(f, 'product-code')
+      const result = await undo(f)
+      expect(result).toMatchObject({
+        status: 'refused',
+        later: ['product: scripts/Count.ts'],
+        laterSeqs: [edit],
+      })
     },
     TEST_TIMEOUT,
   )

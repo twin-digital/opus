@@ -27,6 +27,10 @@ import { alive, untilDead } from './test-support.js'
  */
 const START_MS = 9000
 /**
+ * The start limit of the test that reaches it: at least 3 times the expected time of one start of less than 1 second.
+ */
+const SHORT_START_MS = 4000
+/**
  * The limit of one wait for a scan, a task, or the end of a process: shorter than the limit of a test.
  */
 const WAIT_MS = 10_000
@@ -239,6 +243,45 @@ describe('the restart of the script host', () => {
     TEST_MS,
   )
 
+  const CRC = { name: 'crc', side: 'workbench' as const, code: 'export default 1\n' }
+
+  /**
+   * Starts with `png`, so that the process reads each slot. Adds `crc` 1.0.0, takes the scan of a script change, and then changes `crc` to 2.0.0.
+   * The scan of the first change is the only point that records the base: no call of `missingPackages()` before.
+   */
+  const changeAfterScan = async () => {
+    const { root, folder, write } = await layout(code(1))
+    await addPackage(root, PNG)
+    const run = await open(folder, { readPathsLimit: 1 })
+    await addPackage(root, CRC)
+    await write(code(2))
+    await run.take(2)
+    await rm(join(root, 'workbench', 'node_modules', 'crc'))
+    await addPackage(root, { ...CRC, version: '2.0.0' })
+    return run
+  }
+
+  it(
+    'takes the base version of a package that an install added from the scan of the process',
+    async () => {
+      const { host } = await changeAfterScan()
+      expect(host.missingPackages()).toEqual(['crc'])
+    },
+    TEST_MS,
+  )
+
+  it(
+    'gives a new process its own base versions',
+    async () => {
+      const run = await changeAfterScan()
+      const next = await run.restart()
+      run.reload(next)
+      next.commit()
+      expect(run.host.missingPackages()).toEqual([])
+    },
+    TEST_MS,
+  )
+
   it(
     'names no missing package for a folder that is not in a project',
     async () => {
@@ -377,12 +420,12 @@ describe('the restart of the script host', () => {
     'rejects when the new process passes the start limit, and keeps the old process',
     async () => {
       const { root, folder, write } = await layout(code(1))
-      const run = await open(folder)
+      const run = await open(folder, { startTimeoutMs: SHORT_START_MS })
       const { host } = run
       await writeForNewProcess(run, write, HELD)
       const old = host.pid
       await expect(within(run.restart(), RESTART_MS)).rejects.toThrow(
-        `the script process did not start in ${String(START_MS / 1000)} seconds`,
+        `the script process did not start in ${String(SHORT_START_MS / 1000)} seconds`,
       )
       expect(run.lines).toContain('held')
       expect(host.pid).toBe(old)

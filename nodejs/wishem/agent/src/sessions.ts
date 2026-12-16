@@ -8,7 +8,7 @@ import { storeDesignerWish } from './tools/stored-wish.js'
 import type { StoreWishContext, StoreWishResult } from './tools/stored-wish.js'
 import type { WishPlace } from './wishes/wish-list.js'
 import type { WishAnswer } from './wishes/answer.js'
-import type { SessionState } from './tools/types.js'
+import type { CallRow, SessionState } from './tools/types.js'
 
 export class WishSessionError extends Error {
   constructor(message: string) {
@@ -41,6 +41,11 @@ export interface WishSession {
    */
   storeWish(place: Extract<WishPlace, { kind: 'component-type' }>, text: string): Promise<StoreWishResult>
   /**
+   * The rows of the tool calls of the session, at most `MAX_CALL_ROWS`, and the number of the rows that it dropped.
+   * Gives the rows also after the close.
+   */
+  calls(): { rows: readonly CallRow[]; dropped: number }
+  /**
    * Gives the same promise on each call.
    */
   close(): Promise<void>
@@ -65,7 +70,13 @@ export interface OpenSession {
    * Keeps the answer. `mark` is the last `seq` of the record at the reply.
    */
   readonly setAnswer: (answer: WishAnswer, mark: number) => void
+  /**
+   * Keeps the row of a tool call. A row after the close is dropped with no count.
+   */
+  readonly addCall: (row: CallRow) => void
 }
+
+export const MAX_CALL_ROWS = 2000
 
 const digest = (token: string): Buffer => createHash('sha256').update(token).digest()
 
@@ -115,6 +126,18 @@ export const createSessionRegistry = (
       closeSession = resolve
     })
     const state: SessionState = {}
+    const rows: CallRow[] = []
+    let dropped = 0
+    const addCall = (row: CallRow) => {
+      if (!isOpen) {
+        return
+      }
+      if (rows.length < MAX_CALL_ROWS) {
+        rows.push(row)
+      } else {
+        dropped += 1
+      }
+    }
     let kept: { answer: WishAnswer; mark: number } | undefined
     const shutdown = () => {
       if (isOpen) {
@@ -128,7 +151,7 @@ export const createSessionRegistry = (
       kept = { answer, mark }
     }
     entries.set(wish, {
-      session: { wish, port, isOpen: () => isOpen, whenClosed, state, setAnswer },
+      session: { wish, port, isOpen: () => isOpen, whenClosed, state, setAnswer, addCall },
       digest: digest(token),
       shutdown,
     })
@@ -145,6 +168,7 @@ export const createSessionRegistry = (
             stores: targets.stores,
             folders: targets.folders,
             codeParts: targets.codeParts,
+            session: state,
             isOpen: () => isOpen,
           },
           place,
@@ -159,10 +183,10 @@ export const createSessionRegistry = (
         if (live.some((input) => input.source === wish && input.seq > mark && !input.type.startsWith('agent/'))) {
           return undefined
         }
-        return answerProblem({ wish, record: () => hub.record(), ...targets }, answer) === undefined ? answer : (
-            undefined
-          )
+        const context = { wish, record: () => hub.record(), ...targets, added: state.added }
+        return answerProblem(context, answer) === undefined ? answer : undefined
       },
+      calls: () => ({ rows: [...rows], dropped }),
       close: () => {
         shutdown()
         return closed

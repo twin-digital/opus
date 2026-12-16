@@ -58,6 +58,7 @@ const model: Model = {
  */
 const script: LoadedScript = {
   name: 'Generator',
+  code: '',
   componentType: GENERATOR,
   props: { target: TARGET },
   handlers: {

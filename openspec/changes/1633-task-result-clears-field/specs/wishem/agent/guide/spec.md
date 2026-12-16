@@ -56,6 +56,11 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 - **WHEN** the test changes the batch size after a `generate`
 - **THEN** the task entry of the generator has `outOfDate` `true`, the product asset is not changed, and the service gets no request
 
+#### Scenario: A list setting that is not valid
+
+- **WHEN** after the replay, the test sets the list setting to `some` and sends `generate`
+- **THEN** the task of the generator is `failed` with `The list setting is not "this batch" or "all".`, the service gets no request, and no field of the generator, of `Latest`, or of the product changes
+
 #### Scenario: A batch size that is not valid
 
 - **WHEN** the test sets the batch size to 9 and sends `generate`

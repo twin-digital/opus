@@ -79,6 +79,8 @@ const StopButton = ({ event, loading, onClick }: StopButtonProps) => {
 
 /**
  * The status of the task of one component, with `Stop` while it works.
+ * The `working` status has the attribute `data-task-working`, which `wishem-driver state` reads.
+ * The `failed` status has the attribute `data-shown-error`, which marks an error that the page shows.
  *
  * ```tsx
  * <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
@@ -113,6 +115,8 @@ export const TaskStatus = ({ task, onStop }: TaskStatusProps) => {
   return (
     <div
       data-task-status=''
+      {...(working ? { 'data-task-working': '' } : {})}
+      {...(task.status === 'failed' ? { 'data-shown-error': '' } : {})}
       tabIndex={-1}
       className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-sm text-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-maker-text'
     >

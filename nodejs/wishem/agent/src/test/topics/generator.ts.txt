@@ -1,0 +1,137 @@
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script, TaskFetch } from '@thrashplay/wishem-scripts'
+
+const IMAGE = 'ct_00000000-0000-4000-8000-000000000002' // componentType of call 2
+const IMAGE_BYTES = 'fld_00000000-0000-4000-8000-000000000021' // fields.0 of call 2
+const IMAGE_PROMPT = 'fld_00000000-0000-4000-8000-000000000022' // fields.1 of call 2
+const GENERATION = 'ct_00000000-0000-4000-8000-000000000003' // componentType of call 3
+const PROMPT = 'fld_00000000-0000-4000-8000-000000000031' // fields.0 of call 3
+const SETTINGS = 'fld_00000000-0000-4000-8000-000000000032' // fields.1 of call 3
+const SERVICE = 'fld_00000000-0000-4000-8000-000000000033' // fields.2 of call 3
+const TIME = 'fld_00000000-0000-4000-8000-000000000034' // fields.3 of call 3
+const SEED = 'fld_00000000-0000-4000-8000-000000000035' // fields.4 of call 3
+const PRICE = 'fld_00000000-0000-4000-8000-000000000036' // fields.5 of call 3
+
+interface Props {
+  readonly prompt: string | undefined
+  readonly service: string | undefined
+  readonly width: number | undefined
+  readonly height: number | undefined
+  readonly transparent: boolean | undefined
+  readonly batch: number | undefined
+  readonly list: string | undefined
+  readonly target: string | undefined
+  readonly outputs: readonly string[] | undefined
+  readonly picked: string | undefined
+  readonly images: readonly Item[] | undefined
+  readonly price: number | undefined
+}
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Refs {
+  readonly target: { readonly images: readonly Item[] | undefined }
+}
+
+const requestImage = async (fetch: TaskFetch, service: string, key: string, body: object) => {
+  const response = await fetch(service, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (response.status !== 200) {
+    throw new Error(`The service answered ${String(response.status)}.`)
+  }
+  return (await response.json()) as {
+    image: { base64: string }
+    seed?: unknown
+    usage?: { type?: unknown; usd?: unknown }
+  }
+}
+
+export default {
+  generate: task(
+    async (
+      {
+        prompt = '',
+        service = '',
+        width = 64,
+        height = 64,
+        transparent,
+        batch = 1,
+        list = 'all',
+        target,
+        outputs,
+        images,
+      },
+      { fetch, secrets, bytes, progress, newId },
+    ) => {
+      if (!Number.isInteger(batch) || batch < 1 || batch > 8) {
+        throw new Error('The batch size is not an integer from 1 to 8.')
+      }
+      if (list !== 'this batch' && list !== 'all') {
+        throw new Error('The list setting is not "this batch" or "all".')
+      }
+      const settings = {
+        image_size: { width, height },
+        ...(transparent === false ? {} : { no_background: true }),
+      }
+
+      const newAssets = []
+      const items: Item[] = []
+      const prices: number[] = []
+      const started = Date.now()
+      for (let k = 1; k <= batch; k += 1) {
+        const seconds = Math.round((Date.now() - started) / 1000)
+        progress(`Image ${String(k)} of ${String(batch)}, ${String(seconds)} s`)
+        const { image, seed, usage } = await requestImage(fetch, service, secrets.pixellab, {
+          description: prompt,
+          ...settings,
+        })
+        const binary = atob(image.base64.slice(image.base64.indexOf(',') + 1))
+        const data = new Uint8Array(binary.length)
+        for (let index = 0; index < binary.length; index += 1) {
+          data[index] = binary.charCodeAt(index)
+        }
+        const hash = await bytes.put(data, 'image/png')
+        const price = usage?.type === 'usd' && typeof usage.usd === 'number' ? usage.usd : undefined
+        if (price !== undefined) {
+          prices.push(price)
+        }
+
+        const generation = {
+          [PROMPT]: prompt,
+          [SETTINGS]: JSON.stringify(settings),
+          [SERVICE]: service,
+          [TIME]: new Date().toISOString(),
+          ...(typeof seed === 'number' ? { [SEED]: seed } : {}),
+          ...(price === undefined ? {} : { [PRICE]: price }),
+        }
+        const candidate = {
+          id: newId('asset'),
+          components: [
+            { id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash, [IMAGE_PROMPT]: prompt } },
+            { id: newId('component'), type: GENERATION, fields: generation },
+          ],
+        }
+        newAssets.push(candidate)
+        items.push({ image: hash, candidate: candidate.id, notes: {} })
+      }
+
+      const all = [...(images ?? []), ...items]
+      return {
+        newAssets,
+        outputs: [...(outputs ?? []), ...newAssets.map(({ id }) => id)],
+        picked: newAssets[newAssets.length - 1].id,
+        images: all,
+        price: prices.length === 0 ? undefined : prices.reduce((sum, value) => sum + value, 0),
+        ...(target === undefined ? {} : { through: { target: { images: list === 'all' ? all : items } } }),
+      }
+    },
+    { timeLimit: 600 },
+  ),
+} satisfies Script<Props, 'generate', Refs, 'pixellab'>

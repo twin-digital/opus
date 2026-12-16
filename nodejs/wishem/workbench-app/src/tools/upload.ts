@@ -1,4 +1,5 @@
 import { isBytesHash } from '@thrashplay/wishem-core'
+import type { ImportType } from './import-type.js'
 
 /**
  * The most bytes of a file that the page imports: 32 MiB.
@@ -23,7 +24,7 @@ export interface UploadOptions {
 }
 
 const TEXTS: Readonly<Record<number, string>> = {
-  415: 'The file is not a PNG image, or the image is too large.',
+  415: 'The file is not a PNG, JPEG, or WebP image, or the image is too large.',
   413: 'The file has more than 32 MiB.',
   400: 'The file name cannot be used.',
   408: 'The upload took too long. Try again.',
@@ -37,23 +38,26 @@ const ENDED = 'The connection to the workbench ended. Try again.'
  * The text of a file that the page does not send, or `undefined`.
  */
 export const fileProblem = (file: File): string | undefined =>
-  file.type !== 'image/png' ? 'Only a PNG file can be imported.'
-  : file.size === 0 ? 'The file is empty.'
+  file.size === 0 ? 'The file is empty.'
   : file.size > MAX_IMPORT_BYTES ? 'The file has more than 32 MiB.'
   : undefined
 
 /**
- * Posts a PNG file to `POST /import`. Never rejects.
+ * Posts an image file with its media type to `POST /import`. Never rejects.
  *
  * The answer is correct when its status is 200 and its body holds a content hash.
  */
-export const uploadPng = async (file: File, options: UploadOptions = {}): Promise<UploadResult> => {
+export const uploadImage = async (
+  file: File,
+  mediaType: ImportType,
+  options: UploadOptions = {},
+): Promise<UploadResult> => {
   const { signal, timeoutMs = 60_000, fetch = globalThis.fetch.bind(globalThis) } = options
   const limit = AbortSignal.timeout(timeoutMs)
   try {
     const response = await fetch(`/import?name=${encodeURIComponent(file.name.toWellFormed())}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'image/png' },
+      headers: { 'Content-Type': mediaType },
       body: file,
       signal: signal ? AbortSignal.any([signal, limit]) : limit,
     })

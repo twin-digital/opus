@@ -39,6 +39,7 @@ const WAIT = [{ script: 'Color', componentType: COLORED, missing: [{ prop: 'phas
 
 const color: LoadedScript = {
   name: 'Color',
+  code: '',
   componentType: COLORED,
   props: { color: COLOR, phase: PHASE },
   handlers: { 'time/advance': (props) => ({ color: (props.color as number) + 1 }) },

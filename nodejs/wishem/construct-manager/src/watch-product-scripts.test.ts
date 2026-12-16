@@ -24,9 +24,9 @@ vi.mock('@thrashplay/wishem-scripts/node', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@thrashplay/wishem-scripts/node')>()
   return {
     ...actual,
-    readScriptDigests: (folder: string) => {
+    readScriptDigests: (...args: Parameters<typeof actual.readScriptDigests>) => {
       hoisted.digestCalls.count += 1
-      return actual.readScriptDigests(folder)
+      return actual.readScriptDigests(...args)
     },
     watchScripts: (_folder: string, options: FakeWatch['options']) => {
       const close = vi.fn()
@@ -257,7 +257,7 @@ describe('watchProductScripts', () => {
         })
         await eventually(() => scans.length >= 1, 'first scan')
         expect(sent.count).toBe(0)
-        expect(await burst()).toEqual({ changed: [] })
+        expect(await burst()).toEqual({ changed: [], digest: expect.any(String) as string })
         expect(sent.count).toBe(reportUnchanged ? 1 : 0)
         expect(reloads).toEqual([])
         expect(lines).toEqual([])
@@ -297,7 +297,7 @@ describe('watchProductScripts', () => {
     await first.submitted
     await eventually(() => lineCount() >= 1, 'line')
     const same = await change(2)
-    expect(same).toEqual({ changed: [] })
+    expect(same).toEqual({ changed: [], digest: expect.any(String) as string })
     expect(reloads).toHaveLength(1)
   })
 
@@ -316,7 +316,7 @@ describe('watchProductScripts', () => {
       ).submitted
       await eventually(() => lineCount() >= 2, 'line')
       const same = await change(1)
-      expect(same).toEqual({ changed: [] })
+      expect(same).toEqual({ changed: [], digest: expect.any(String) as string })
       expect(reloads).toHaveLength(2)
     },
   )
@@ -438,4 +438,45 @@ export default {}
     held.resolve({ ok: true, seq: 1 })
     await eventually(() => reloads.length === 1, 'reload after the failure')
   })
+
+  it(
+    'gives a new version when only a script that a built-in script keeps out changes',
+    { timeout: TEST_TIMEOUT },
+    async () => {
+      const builtInScripts = await mkdtemp(join(tmpdir(), 'wishem-watch-built-in-'))
+      const stage = async (into: string) => {
+        await writeFile(join(into, 'Stage.ts'), 'export default {}\n')
+        await writeFile(
+          join(into, 'Stage.script.json'),
+          JSON.stringify({ componentType: 'ct_99999999-9999-4999-8999-999999999999', props: {} }),
+        )
+      }
+      try {
+        await stage(builtInScripts)
+        current = await loadScriptSet(folder, { builtInScripts })
+        const watch = await watchProductScripts(folder, port, current, {
+          builtInScripts,
+          onLine: (line) => lines.push(line),
+          onScan: (scan) => scans.push(scan),
+        })
+        closers.push(() => {
+          watch.close()
+        })
+        await eventually(() => scans.length >= 1, 'first scan')
+
+        await stage(folder)
+        const added = await burst()
+        await added.submitted
+        expect(added).toMatchObject({ version: 2, changed: [] })
+
+        await rm(join(folder, 'Stage.ts'))
+        await rm(join(folder, 'Stage.script.json'))
+        const removed = await burst()
+        await removed.submitted
+        expect(removed).toMatchObject({ version: 3, changed: [] })
+      } finally {
+        await rm(builtInScripts, { recursive: true, force: true })
+      }
+    },
+  )
 })

@@ -146,7 +146,7 @@ A browser can keep a page that the person left and show it again without a load.
 
 ### Requirement: A screenshot test proves that the picture follows the construct through the link
 
-A screenshot test SHALL start the sample construct, paused, and the real command of the page server, and open the page in the pinned web browser with no window. It SHALL take a screenshot of the canvas before a step, after one step, and after a wait while paused. The first two screenshots SHALL be different, and each SHALL agree with a committed baseline. The third screenshot SHALL be equal to the second. After the space key, a later screenshot SHALL be different from the second.
+A screenshot test SHALL start the sample construct, paused, and the real command of the page server, and open the page in the pinned web browser with no window. It SHALL screenshot the canvas before a step, after one step, and after a wait while paused. The first two SHALL be different; with CI set, each SHALL agree with a committed baseline. The third SHALL equal the second. After the space key, a later screenshot SHALL differ from the second.
 
 #### Scenario: The test runs on a computer with Docker
 
@@ -252,3 +252,22 @@ The page SHALL have the PixiJS view `Sprite` of the sample product, from the fol
 
 - **WHEN** the image of the asset is an SVG image
 - **THEN** the page draws no image for the component, the console has one line with `PixiJS cannot draw an SVG image`, and the clear color stays
+
+### Requirement: A local run of the screenshot test of the PixiJS page checks the behavior
+
+In a run with no `CI` variable, the screenshot test of the PixiJS page SHALL compare no screenshot with a baseline. It SHALL still check that the screenshots before and after one step are different, that the screenshot after the wait while paused is equal to the screenshot after the step, and that the picture changes after the space key. In the pull request checks, it SHALL also compare the screenshots with `tick-0.png` and `tick-1.png`.
+
+#### Scenario: A local run
+
+- **WHEN** a person runs `pnpm --filter @thrashplay/wishem-pixi-page test:ui` with no `CI` variable
+- **THEN** the test starts the sample construct and the page server, compares no screenshot with a baseline, and passes
+
+#### Scenario: The input does not go through the link in a local run
+
+- **WHEN** the keys of the page do not submit the step through the link, and a person runs the test with no `CI` variable
+- **THEN** the screenshot after one step is equal to the screenshot before it, and the test fails
+
+#### Scenario: The pull request checks
+
+- **WHEN** the pull request checks run the test with the `CI` variable set
+- **THEN** the screenshots before and after one step agree with `tick-0.png` and `tick-1.png`, and the test passes

@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { openProjectViewsLink } from './project-views-link.js'
+import { selectTab } from './select-tab.js'
 import { surviveReload } from './survive-reload.js'
 import { writeOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
@@ -14,9 +15,9 @@ import { e2eLink } from './e2e-urls.js'
 // expected 2 s); a check of a state that the last wait already shows NOW_MS (2 s); each wait for a new page load or for
 // its result RELOAD_MS (15 s, expected 3 s); the connect, the mark, and the rewind of the link client 10 s each
 // (expected 1 s).
-// First test: 15 + 2 x 10 (start) + 4 x 15 + 2 x 2 (step 6) + 6 x 15 + 2 x 2 (step 7) + 5 x 10 (step 9) = 243 s. The
-// timeout is TEST_MS (300 s).
-// Second test: 2 x 15 (loads) + 4 x 10 (texts and error states) + 2 (check) = 72 s. The timeout is REPAIR_TEST_MS
+// First test: 15 + 2 x 10 (start) + 4 x 15 + 2 x 2 (step 6) + 6 x 15 + 2 x 2 (step 7) + 5 x 10 (step 9) + 10 + 15 + 10
+// (three changes of the tab) = 278 s. The timeout is TEST_MS (300 s).
+// Second test: 2 x 15 (loads) + 4 x 10 (texts and error states) + 2 (check) + 10 (the tab `Note`) = 82 s. The timeout is REPAIR_TEST_MS
 // (120 s).
 const LOAD_MS = 15_000
 const TEXT_MS = 10_000
@@ -77,6 +78,7 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
   try {
     await page.goto('/')
     await expect(heading(page, 'Wishem')).toBeVisible()
+    await selectTab(page, 'Note', TEXT_MS)
     await expect(page.getByText('Note: First note')).toBeVisible()
 
     await test.step('6: an import that cannot resolve gives the error state and no overlay', async () => {
@@ -98,6 +100,8 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
       await writeOnce(join(views, 'Lamp.view.json'), await readFile(join(fixture, 'extra', 'Lamp.view.json'), 'utf8'))
       await writeOnce(join(views, 'Lamp.tsx'), await readFile(join(fixture, 'extra', 'Lamp.tsx'), 'utf8'))
       await loaded(page)
+      // `Lamp` is in the model at the first load, so its new view does not select its tab.
+      await selectTab(page, 'Lamp', RELOAD_MS)
       await reload(page.getByText('Lamp is on')).toBeVisible()
 
       await setMark(page)
@@ -108,8 +112,10 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
       await setMark(page)
       await rm(join(views, 'Lamp.view.json'))
       await loaded(page)
+      await selectTab(page, 'Note', TEXT_MS)
       await reload(page.getByText('Note: First note')).toBeVisible()
-      await now(page.getByText('Lamp')).toHaveCount(0)
+      await now(page.getByText('Lamp is on')).toHaveCount(0)
+      await now(page.getByRole('group', { name: 'The view Lamp.tsx cannot be drawn.' })).toHaveCount(0)
       await now(page.getByText('cannot be drawn')).toHaveCount(0)
     })
 
@@ -137,6 +143,7 @@ test('a view of the project that throws on the first load draws again after its 
   const group = page.getByRole('group', { name: 'The view Note.tsx cannot be drawn.' })
   const note = page.getByText('Note: First note')
   await page.goto('/')
+  await selectTab(page, 'Note', TEXT_MS)
   await expect(note).toBeVisible()
   await writeOnce(NOTE, (await noteText()).replace('<p>', '<p>{(undefined as any).value}'))
   await expect(group).toBeVisible()

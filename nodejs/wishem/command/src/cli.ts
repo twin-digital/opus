@@ -22,6 +22,7 @@ import { runTestCommand } from './test-command.js'
 const USAGE = [
   'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
   '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]',
+  '       wishem export --build <folder> --out <file.zip> [--replace]',
   '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]',
 ].join('\n')
 
@@ -49,6 +50,7 @@ const OPTIONS = {
   'step-ms': { type: 'string' },
   out: { type: 'string' },
   tests: { type: 'string' },
+  build: { type: 'string' },
   replace: { type: 'boolean' },
 } as const
 
@@ -64,16 +66,14 @@ const BUILD_OPTIONS: readonly string[] = [
   'out',
   'replace',
 ]
+const EXPORT_OPTIONS: readonly string[] = ['build', 'out', 'replace']
+const OPTIONS_OF = { start: START_OPTIONS, build: BUILD_OPTIONS, export: EXPORT_OPTIONS, test: TEST_OPTIONS }
 
 /**
  * Exits with a usage error for the first option that the subcommand does not accept.
  */
-const checkOptions = (command: 'start' | 'build' | 'test', values: object): void => {
-  const accepted =
-    command === 'start' ? START_OPTIONS
-    : command === 'test' ? TEST_OPTIONS
-    : BUILD_OPTIONS
-  const foreign = Object.keys(values).find((name) => !accepted.includes(name))
+const checkOptions = (command: keyof typeof OPTIONS_OF, values: object): void => {
+  const foreign = Object.keys(values).find((name) => !OPTIONS_OF[command].includes(name))
   if (foreign !== undefined) {
     usageError(`--${foreign} is not an option of wishem ${command}`)
   }
@@ -147,6 +147,45 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
   }
 }
 
+const exportGame = async (values: Values, positionals: string[]): Promise<void> => {
+  const { build: folder, out } = values
+  if (positionals.length !== 1) {
+    return usageError()
+  }
+  if (folder === undefined || out === undefined) {
+    return usageError('an export needs --build and --out')
+  }
+  if ([folder, out].includes('')) {
+    return usageError()
+  }
+
+  const { ELECTRON_RELEASE, ExportError, exportWindows, releaseFromEnv } =
+    await import('@thrashplay/wishem-windows-export')
+  try {
+    const release = releaseFromEnv()
+    const { version } = release ?? ELECTRON_RELEASE
+    await exportWindows({
+      build: folder,
+      out,
+      replace: values.replace === true,
+      release,
+      onStep: (step) => {
+        say(step === 'electron' ? `wishem: getting Electron ${version}` : 'wishem: writing the zip')
+      },
+    })
+    say(`wishem: Windows export at ${out}`)
+  } catch (error) {
+    if (error instanceof ExportError) {
+      error.lines.forEach((line) => {
+        console.error(line)
+      })
+    } else {
+      console.error(`wishem: ${errorText(error)}`)
+    }
+    process.exit(1)
+  }
+}
+
 const test = async (values: Values, positionals: string[]): Promise<void> => {
   const { product, tests } = values
   const productScripts = values['product-scripts']
@@ -200,11 +239,14 @@ const main = async () => {
   }
 
   const [command, folder] = parsed.positionals
-  if (command === 'build' || command === 'start' || command === 'test') {
+  if (command === 'build' || command === 'export' || command === 'start' || command === 'test') {
     checkOptions(command, parsed.values)
   }
   if (command === 'test') {
     return test(parsed.values, parsed.positionals)
+  }
+  if (command === 'export') {
+    return exportGame(parsed.values, parsed.positionals)
   }
   if (command === 'build') {
     return build(parsed.values, parsed.positionals)

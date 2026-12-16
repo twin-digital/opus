@@ -4,6 +4,7 @@ import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
 import { describeBytes } from '@thrashplay/wishem-host-nodejs/describe-bytes'
 import { isAllowedOrigin } from '@thrashplay/wishem-host-nodejs/link-server'
 import type { Plugin } from 'vite'
+import { IMPORT_TYPES } from '../src/tools/import-type.ts'
 
 export interface ImportLimits {
   /**
@@ -27,6 +28,10 @@ const MAX_SIDE = 16_384
 const MAX_PIXELS = 67_108_864
 
 export interface ImportOptions {
+  /**
+   * The workbench byte storage. A request with `store=workbench` also keeps the bytes there.
+   */
+  workbench: () => Pick<StoredBytes, 'put'>
   log: (line: string) => void
   limits?: Partial<ImportLimits>
 }
@@ -36,10 +41,12 @@ type Body = { kind: 'done'; data: Buffer } | { kind: 'large' } | { kind: 'late' 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /**
- * The part of a file name that `put` gets: no folder, no last `.png`. `undefined` when it is empty.
+ * The part of a file name that `put` gets: no folder, no last `.png`, `.jpg`, `.jpeg`, or `.webp`. `undefined` when it is empty.
  */
 const stemOf = (name: string): string | undefined => {
-  const stem = name.slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).replace(/\.png$/i, '')
+  const stem = name
+    .slice(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1)
+    .replace(/\.(?:png|jpe?g|webp)$/i, '')
   return stem === '' ? undefined : stem
 }
 
@@ -109,6 +116,7 @@ const readBody = (request: IncomingMessage, limits: ImportLimits): Promise<Body>
 /**
  * Makes the handler of `POST /import`. The handler gives `false`, and does nothing, for a different path.
  * It checks the request in the order of the design, keeps the body with `put`, and answers with JSON.
+ * With `store=workbench`, it keeps the body in the storage of `source` and then in the workbench byte storage.
  */
 export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | undefined, options: ImportOptions) => {
   const limits: ImportLimits = { ...DEFAULT_IMPORT_LIMITS, ...options.limits }
@@ -141,8 +149,9 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       refuse(403, 'The origin is not permitted')
       return true
     }
-    if (request.headers['content-type'] !== 'image/png') {
-      refuse(415, 'Use Content-Type image/png')
+    const type = IMPORT_TYPES.find((candidate) => candidate === request.headers['content-type'])
+    if (type === undefined) {
+      refuse(415, 'Use Content-Type image/png, image/jpeg, or image/webp')
       return true
     }
     const name = url.searchParams.get('name')
@@ -185,19 +194,24 @@ export const createImportHandler = (source: () => Pick<StoredBytes, 'put'> | und
       const entry = describeBytes(body.data)
       const { width, height } = entry
       if (
-        entry.mediaType !== 'image/png' ||
+        entry.mediaType !== type ||
         width === undefined ||
         height === undefined ||
         width > MAX_SIDE ||
         height > MAX_SIDE ||
         width * height > MAX_PIXELS
       ) {
-        answer(response, 415, { error: 'The body is not a PNG image' })
+        answer(response, 415, { error: 'The body is not an image of the type of the request' })
         return true
       }
       const stem = stemOf(name)
       try {
-        const result = await bytes.put(body.data, stem === undefined ? {} : { name: stem })
+        const putOptions = stem === undefined ? {} : { name: stem }
+        let result = await bytes.put(body.data, putOptions)
+        if (result.ok && url.searchParams.get('store') === 'workbench') {
+          const kept = await options.workbench().put(body.data, putOptions)
+          result = kept.ok ? result : kept
+        }
         if (result.ok) {
           answer(response, 200, { hash: result.hash, entry: result.entry })
         } else {

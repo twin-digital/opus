@@ -8,7 +8,7 @@ Defines the tasks of a construct: the mark of a task by the update subsystem, th
 
 ### Requirement: The update subsystem marks a task and does not run it
 
-When the update subsystem gives an event to a handler that `task()` marks, it SHALL NOT call the handler. It SHALL put a mark in `marks` of the part `update`: the component, the entity, the script, the event, a copy of the props, the version of the scripts, and the sequence number of the input. The input SHALL apply no write of that handler.
+When the update subsystem gives an event to a handler that `task()` marks, it SHALL NOT call the handler. It SHALL put a mark in `marks` of the part `update`: the component, the entity, the script, the event, a copy of the props, the version of the scripts, and the sequence number of the input. With the option `isPerson`, it SHALL put a mark for a script with a secret only for an `update/send` input of a person. The input SHALL apply no write of that handler.
 
 #### Scenario: A custom event of a task
 
@@ -19,6 +19,11 @@ When the update subsystem gives an event to a handler that `task()` marks, it SH
 
 - **WHEN** one input gives `changed` to a component of a task handler and to a component of a pure handler
 - **THEN** the pure handler runs and writes, and the task gets a mark
+
+#### Scenario: A script with a secret and an event that is not of a person
+
+- **WHEN** the update subsystem has the option `isPerson`, and an input gives `changed` to a component whose script has a secret and a task handler `changed`
+- **THEN** the handler does not run, and `marks` holds no mark of that script
 
 ### Requirement: The part tasks holds the status of each task by its component
 
@@ -161,7 +166,7 @@ The construct SHALL refuse `tasks/result`, `tasks/progress`, and `tasks/interrup
 
 ### Requirement: An error, a stop, and the time limit end a task with no writes
 
-A task result with `error` SHALL apply no write and SHALL make the entry `failed` with the error. The input `tasks/stop` with `{ component }` SHALL end a working task as a result with the error `The task was stopped.` and no writes. A `tasks/stop` for a component that is not working SHALL be refused. A task that does not end in its time limit SHALL end with the error `The task did not end in <n> seconds.`
+A task result with `error` SHALL apply no write and SHALL make the entry `failed` with the error. The input `tasks/stop` with `{ component }` SHALL end a working task as a result with the error `The task was stopped.` and no writes. A `tasks/stop` for a component that is not working SHALL be refused. A task that does not end in its time limit SHALL end with the error `The task did not end in <n> seconds.` The option `partial` changes a stop.
 
 #### Scenario: The service gives an error
 
@@ -367,12 +372,17 @@ The rule SHALL use the path, not each component that the chain reached. When a t
 
 ### Requirement: A stop, an interrupt, and a rewind that ends the run drop the pending marks
 
-`tasks/stop` and `tasks/interrupt` SHALL make the `pending` list of the entry empty. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
+`tasks/interrupt`, and a `tasks/stop` of an input subsystem other than the task runner, SHALL make the `pending` list of the entry empty. The `tasks/stop` that the task runner sends at the end of the time limit of a task with `partial` SHALL keep `pending`: the first pending mark starts one time when the run ends with a result or with the error of the time limit. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
 
 #### Scenario: A stop with a pending mark
 
 - **WHEN** the task of `D` works with one pending mark, and a person sends `tasks/stop` for `D`
 - **THEN** the entry of `D` is `failed` with `The task was stopped.`, `pending` is empty, and the runner starts no task for `D`
+
+#### Scenario: The time limit of a partial task with a pending mark
+
+- **WHEN** the task of `D` with `{ timeLimit: 1, partial: true }` works with one pending mark, and it reaches its time limit
+- **THEN** `pending` keeps the mark, and when the run ends with a result or with `The task did not end in 1 seconds.`, the pending mark starts one time
 
 #### Scenario: A rewind to the input of the pending mark
 
@@ -821,3 +831,93 @@ A rewind and a replay SHALL run no task, so they SHALL NOT call `fn` and SHALL N
 
 - **WHEN** a task that does not call `eachImage` ends
 - **THEN** the runner prints `the task <event> of <component> ended`
+
+### Requirement: A script with a secret gets a task only from an action of a person
+
+The update subsystem SHALL take the option `isPerson`, a function of the source of an input. With the option, it SHALL make a task mark for a script whose sidecar has one secret or more only when the input is `update/send` and `isPerson` gives `true` for the source of the input. It SHALL refuse an `update/send` of each other source for a task handler of such a script with `The script <name> uses a secret. Only an action of a person starts its task.`
+
+#### Scenario: A send of a person
+
+- **WHEN** the script `Generate` has the secret `pixellab` and the task handler `run`, `isPerson` is `true` for the source `page-1-input`, and that source sends `update/send` with the name `run`
+- **THEN** the input is accepted, and `marks` holds one mark for the component
+
+#### Scenario: A send of a source that is not a person
+
+- **WHEN** the source `reconciler`, for which `isPerson` is `false`, sends the same `update/send`
+- **THEN** the hub refuses the input with `The script Generate uses a secret. Only an action of a person starts its task.`, and `marks` is empty
+
+### Requirement: No other event starts a task of a script with a secret
+
+With the option `isPerson`, for each event but `update/send` that a task handler of a script with a secret handles, the update subsystem SHALL make no mark, SHALL call no handler, and SHALL hold no fault. A script with no secret SHALL get its marks as before. With no option, each script SHALL get its marks as before.
+
+#### Scenario: The event changed
+
+- **WHEN** a script with a secret has a task handler `changed`, and an input of a person changes a prop of its component
+- **THEN** the input is accepted, `marks` is empty, and the part `update` holds no fault
+
+#### Scenario: The event start
+
+- **WHEN** a script with a secret has a task handler `start`, and the scripts start
+- **THEN** `marks` holds no mark of that script
+
+#### Scenario: The changed of a task result
+
+- **WHEN** a task result writes through a reference into a component whose script has a secret and a task handler `changed`
+- **THEN** the result applies its writes, and `marks` holds no mark of that script
+
+#### Scenario: A script with no secret
+
+- **WHEN** the source `reconciler` sends `update/send` with the name `run` to a component whose script has no secret
+- **THEN** the input is accepted, and `marks` holds one mark
+
+#### Scenario: No option
+
+- **WHEN** the update subsystem has no `isPerson`, and any source sends `update/send` to a script with a secret
+- **THEN** the input is accepted, and `marks` holds one mark
+
+#### Scenario: A replay
+
+- **WHEN** a record holds an accepted `update/send` of a person for a script with a secret, and a hub replays the record with the same `isPerson`
+- **THEN** the replay accepts the input, and the task runner runs no task
+
+### Requirement: The context of a task gives the sidecar of its script
+
+The context of a task SHALL hold `sidecar`: the prop names of the sidecar of the script of the task (`props`), its key `stage` when the sidecar has one, and the code hash of the script (`code`). `runTask` SHALL set it from the loaded script.
+
+#### Scenario: A task of a stage script
+
+- **WHEN** a task runs for a script whose sidecar has the props `file` and `output` and the key `stage` with `state` `["pushed"]`
+- **THEN** `sidecar.props` of the context holds `file` and `output`, `sidecar.stage.state` is `["pushed"]`, and `sidecar.code` is the code hash that the loader gave for the script
+
+### Requirement: A task with the option partial can give a result after a stop
+
+For a task with `{ partial: true }`, the input `tasks/stop` and the end of the time limit SHALL abort the signal, SHALL set `stopping` of the working entry to `true`, and SHALL give the handler 10 seconds to return. A result that the handler returns in that time SHALL apply as the result of a successful run.
+
+#### Scenario: A handler that returns after the stop
+
+- **WHEN** a task with `partial` works, an input subsystem sends `tasks/stop`, and the handler returns `{ count: 2 }` 1 second later
+- **THEN** the write of `count` applies, and the entry is `idle`
+
+#### Scenario: A handler that does not return
+
+- **WHEN** the handler does not return in 10 seconds after the stop
+- **THEN** the entry is `failed` with `The task was stopped.`, and no write applies
+
+#### Scenario: The time limit of a partial task
+
+- **WHEN** a task with `{ timeLimit: 1, partial: true }` reaches its time limit, and the handler returns a result 2 seconds later
+- **THEN** the result applies, and the entry is `idle`
+
+### Requirement: The end of the wait of a partial task
+
+An error of the handler in the 10 seconds, and no return in that time, SHALL end the task as a stop or a time limit of a task with no `partial`. A second `tasks/stop` for an entry with `stopping` SHALL be refused with `The task of the component <ID> is stopping.`
+
+#### Scenario: A second stop
+
+- **WHEN** an entry has `stopping`, and an input subsystem sends `tasks/stop` for its component
+- **THEN** the input is refused with `The task of the component <ID> is stopping.`
+
+#### Scenario: A rewind during the wait
+
+- **WHEN** a rewind ends the run while the entry has `stopping`
+- **THEN** the entry is `interrupted`, and no result applies

@@ -89,6 +89,7 @@ export const Narrow = () => (
             ],
           }}
           options={[]}
+          types={[{ id: COLOR_TYPE, label: 'Color' }]}
           onChange={keep}
           onClear={keep}
           onSetEntityEnabled={keep}
@@ -109,6 +110,7 @@ export const Narrow = () => (
             ],
           }}
           options={[]}
+          types={[{ id: COLOR_TYPE, label: 'Color' }]}
           onChange={keep}
           onClear={keep}
           onSetEntityEnabled={keep}

@@ -1,6 +1,7 @@
 // Usage: node heavy-stats.mjs [<since, ISO time>] [--until <ISO time>]
 // Summarizes /workspace/.agent/wishem/heavy-log.csv: calls, busy share, waits, time-limit failures, and the use of each slot.
 // The light lane (`light` and `light-busy` rows) and the refusals (`refused` rows) have a line of their own and are not in the slot numbers.
+// The CPU stops (`cpu-busy` rows) have the line `cpu stop`.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
@@ -43,11 +44,13 @@ const all = readFileSync(LOG, 'utf8')
   })
   .filter((row) => row.at >= since && row.at < until)
 
-// The light lane and the refusals (exit 2) have a line of their own. The slot numbers do not count their rows.
+// The light lane, the refusals (exit 2), and the CPU stops (`cpu-busy`, exit 75) have a line of their own. The slot numbers do not count their rows.
 const isLight = (row) => row.slot === 'light' || row.slot === 'light-busy'
 const isRefused = (row) => row.slot === 'refused'
 const isStopped = (row) => row.slot === 'stopped'
-const rows = all.filter((row) => !isLight(row) && !isRefused(row) && !isStopped(row))
+const isCpuStop = (row) => row.slot === 'cpu-busy'
+const rows = all.filter((row) => !isLight(row) && !isRefused(row) && !isStopped(row) && !isCpuStop(row))
+const cpuRows = all.filter(isCpuStop)
 const stoppedRows = all.filter(isStopped)
 const lightRows = all.filter(isLight)
 const refusedRows = all.filter(isRefused)
@@ -154,6 +157,8 @@ if (lightRows.length > 0) {
     ).toFixed(1)}, exit 124: ${limited(lightRan)}, most at one time: ${peak(lightRan)}`,
   )
 }
+if (cpuRows.length > 0)
+  console.log(`cpu stop (exit 75): ${cpuRows.length}, wait ${minutes(sum(cpuRows, 'wait'))} minutes`)
 if (stoppedRows.length > 0)
   console.log(
     `stopped (late timer): ${stoppedRows.length} rows, ${minutes(sum(stoppedRows, 'run'))} minutes not counted`,

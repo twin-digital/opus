@@ -1,12 +1,24 @@
-import { errorText, type ScriptSet, type TaskBytes, type TaskFetch } from '@thrashplay/wishem-scripts'
+import { inspect } from 'node:util'
+import {
+  ModelCommandError,
+  errorText,
+  type ModelAnswer,
+  type ModelRequest,
+  type ScriptSet,
+  type TaskBytes,
+  type TaskFetch,
+  type TaskModel,
+} from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
 import { createImageCache, runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import type { SecretGuard } from './secret-guard.js'
 import type { FromTaskProcess, ToTaskProcess } from './task-process.js'
 
+type Answer = Extract<ToTaskProcess, { t: 'bytes-answer' | 'model-answer' }>
+
 interface Pending {
-  resolve: (answer: Extract<ToTaskProcess, { t: 'bytes-answer' }>) => void
+  resolve: (answer: Answer) => void
 }
 
 const send = (message: FromTaskProcess): void => {
@@ -21,6 +33,8 @@ const send = (message: FromTaskProcess): void => {
  * the task fails with `The code of the script <name> changed before the task ran.` `guard` gets the `secrets` of each
  * `run` before the task starts.
  *
+ * The process shows each string in full in the output of `util.inspect`, so that the parent can mask each value.
+ *
  * The process keeps one cache of `eachImage` for its life. A script of a set with no digest for its name gets no cache.
  */
 export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?: Pick<SecretGuard, 'add'>): void => {
@@ -28,6 +42,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
     process.stderr.write('This file runs as a child process with an IPC channel.\n')
     process.exit(1)
   }
+  inspect.defaultOptions.maxStringLength = Infinity
   const sets = new Map<string, ScriptSet>()
   const controllers = new Map<number, AbortController>()
   const pending = new Map<number, Pending>()
@@ -36,27 +51,57 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
   let counter = 0
 
   type Question =
-    { t: 'bytes-put'; task: number; base64: string; mediaType: string } | { t: 'bytes-get'; task: number; hash: string }
-  const ask = (message: Question) =>
-    new Promise<Extract<ToTaskProcess, { t: 'bytes-answer' }>>((resolve) => {
+    | { t: 'bytes-put'; task: number; base64: string; mediaType: string }
+    | { t: 'bytes-get'; task: number; hash: string }
+    | ({ t: 'model-ask'; task: number; images: string[] } & Omit<ModelRequest, 'images'>)
+  const ask = <A extends Answer>(message: Question) =>
+    new Promise<A>((resolve) => {
       const request = ++counter
-      pending.set(request, { resolve })
+      pending.set(request, { resolve: resolve as (answer: Answer) => void })
       send({ ...message, request })
     })
+
+  const modelOf = (task: number, criteriaMark: string): TaskModel => ({
+    criteriaMark,
+    ask: async (request: ModelRequest): Promise<ModelAnswer> => {
+      if (!request.images.every((image) => image instanceof Uint8Array)) {
+        throw new Error('An image of the ask is not a Uint8Array.')
+      }
+      const { model, system, text, images } = request
+      const answer = await ask<Extract<ToTaskProcess, { t: 'model-answer' }>>({
+        t: 'model-ask',
+        task,
+        model,
+        system,
+        text,
+        images: images.map((image) => Buffer.from(image).toString('base64')),
+      })
+      if (answer.error !== undefined || answer.text === undefined || answer.tokens === undefined) {
+        const message = answer.error ?? 'The model service gave no answer.'
+        throw answer.kind === 'command' ? new ModelCommandError(message) : new Error(message)
+      }
+      return { text: answer.text, tokens: answer.tokens }
+    },
+  })
 
   const bytesOf = (task: number): TaskBytes => ({
     put: async (data, mediaType) => {
       if (!(data instanceof Uint8Array)) {
         throw new Error('The bytes are not a Uint8Array.')
       }
-      const answer = await ask({ t: 'bytes-put', task, base64: Buffer.from(data).toString('base64'), mediaType })
+      const answer = await ask<Extract<ToTaskProcess, { t: 'bytes-answer' }>>({
+        t: 'bytes-put',
+        task,
+        base64: Buffer.from(data).toString('base64'),
+        mediaType,
+      })
       if (answer.error !== undefined || answer.hash === undefined) {
         throw new Error(answer.error ?? 'The put gave no hash.')
       }
       return answer.hash
     },
     get: async (hash) => {
-      const answer = await ask({ t: 'bytes-get', task, hash })
+      const answer = await ask<Extract<ToTaskProcess, { t: 'bytes-answer' }>>({ t: 'bytes-get', task, hash })
       if (answer.error !== undefined) {
         throw new Error(answer.error)
       }
@@ -68,6 +113,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
     task: number,
     request: TaskRequest,
     secrets: Readonly<Record<string, string>>,
+    criteriaMark: string,
     controller: AbortController,
   ): Promise<TaskOutcome> => {
     const { digest, script: name } = request.mark
@@ -90,12 +136,17 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
         fetch: globalThis.fetch as TaskFetch,
         signal: controller.signal,
         secrets,
+        model: modelOf(task, criteriaMark),
         progress: (message) => {
           send({ t: 'progress', task, message })
         },
         ...(version === undefined ? {} : { images: { cache, version } }),
       },
-      { inScript: inLoadedScript, targets },
+      {
+        inScript: inLoadedScript,
+        targets,
+        propMapOf: (componentType) => set.scripts.find((candidate) => candidate.componentType === componentType)?.props,
+      },
     )
   }
 
@@ -103,12 +154,13 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
     task: number,
     request: TaskRequest,
     secrets: Readonly<Record<string, string>>,
+    criteriaMark: string,
   ): Promise<void> => {
     const controller = new AbortController()
     controllers.set(task, controller)
     let outcome: TaskOutcome
     try {
-      outcome = await outcomeOf(task, request, secrets, controller)
+      outcome = await outcomeOf(task, request, secrets, criteriaMark, controller)
     } catch (error) {
       outcome = { error: errorText(error) }
     }
@@ -124,12 +176,13 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
       case 'run':
         // A `run` with no `secrets` adds no value.
         guard?.add({ ...message.secrets })
-        void onRun(message.task, message.request, message.secrets)
+        void onRun(message.task, message.request, message.secrets, message.criteriaMark ?? 'none')
         break
       case 'stop':
         controllers.get(message.task)?.abort()
         break
       case 'bytes-answer':
+      case 'model-answer':
         pending.get(message.request)?.resolve(message)
         pending.delete(message.request)
         break

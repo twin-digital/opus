@@ -1,4 +1,4 @@
-// The file mailbox between the lead, the concierge, and the owner.
+// The file mailbox between the lead, the concierge, the owner, and the UI sweep.
 import { spawn } from 'node:child_process'
 import {
   appendFileSync,
@@ -19,8 +19,10 @@ import { now, readLimits, STATE_DIR, writeAtomic } from './control-lib.mjs'
 
 export const MAIL = join(STATE_DIR, 'mail')
 export const READERS = ['lead', 'concierge']
-export const SENDERS = ['lead', 'concierge', 'owner']
-export const KINDS = ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release']
+export const SENDERS = ['lead', 'concierge', 'owner', 'sweep', 'outgoing']
+export const KINDS = ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release', 'handover']
+const HANDOVER_LINES = ['Agent:', 'Result:', 'Report:', 'Change:', 'Next:']
+const ID_LETTER = { outgoing: 'x' }
 export const PRIORITIES = ['now', 'next', 'info']
 const MAX_LINES = 15
 const box = (reader) => join(MAIL, `to-${reader}`)
@@ -71,22 +73,56 @@ export const ageMinutes = (mail, at = Date.now()) => Math.round((at - Date.parse
 
 const NOTIFY_STATE = () => join(MAIL, 'notify-state.json')
 
-/** Returns the time of the last notice in ms, or 0. */
-const lastNotice = () => {
+const readNotifyState = () => {
   try {
-    return Date.parse(JSON.parse(readFileSync(NOTIFY_STATE(), 'utf8')).last) || 0
+    return JSON.parse(readFileSync(NOTIFY_STATE(), 'utf8'))
   } catch {
-    return 0
+    return {}
   }
 }
 
+/** Returns the mail to the concierge after the id `afterId` (or sent in the last 24 hours), waiting or acked, the oldest first. */
+const mailSince = (afterId) => {
+  const after = afterId ? `${afterId}.md` : new Date(Date.now() - 24 * 3600_000).toISOString().replaceAll(':', '-')
+  const read = (dir) =>
+    existsSync(dir) ?
+      readdirSync(dir)
+        .filter((name) => name.endsWith('.md') && name > after)
+        .flatMap((name) => {
+          try {
+            return [parse(readFileSync(join(dir, name), 'utf8'))]
+          } catch {
+            return []
+          }
+        })
+        .filter((mail) => mail.meta.to === 'concierge')
+    : []
+  return [...read(box('concierge')), ...read(join(MAIL, 'done'))].sort((a, b) => a.meta.id.localeCompare(b.meta.id))
+}
+
+/** Returns the text of one notice: one line for each mail since the last notice. */
+const noticeText = (mails, count) => {
+  const each = Math.max(80, Math.floor(900 / mails.length))
+  const lines = mails.map(
+    (mail) => `- ${mail.meta.kind} from ${mail.meta.from}: ${mail.body.replace(/\s+/g, ' ').trim().slice(0, each)}`,
+  )
+  return `${lines.join('\n')}\n(${count} waiting in the concierge)`.slice(0, 1020)
+}
+
+/** Starts a detached process that runs `flushNotice` at the time `at`. */
+const startTimer = (at) => {
+  const code = `setTimeout(() => import(${JSON.stringify(import.meta.url)}).then((m) => m.flushNotice()), ${Math.max(at - Date.now(), 1000) + 2000})`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { detached: true, stdio: 'ignore' })
+  child.on('error', () => {})
+  child.unref()
+}
+
 /**
- * Sends one notice to the phone of the owner, at most one for each `notify.minIntervalMinutes`. A mail with the priority
- * `now` does not wait for the interval when `notify.urgentBypass` is true. Each notice that goes out starts a new
- * interval. A notice that the interval stops is not sent later: the next notice gives the count of the mail that waits
- * for the concierge.
+ * Sends one notice to the phone of the owner, at most one for each `notify.minIntervalMinutes`. `force` skips the
+ * interval. The notice lists each mail to the concierge since the last notice. A mail inside the interval sets a timer
+ * that sends the notice at the end of the interval.
  */
-const notify = (count, priority) => {
+const notify = (force) => {
   if (process.env.WISHEM_NO_NOTIFY) return
   let notifyLimits = {}
   try {
@@ -95,14 +131,25 @@ const notify = (count, priority) => {
     // no limits file: the notice goes out
   }
   if (notifyLimits.mailToOwner === false) return
-  const interval = Number(notifyLimits.minIntervalMinutes) || 0
-  const urgent = priority === 'now' && notifyLimits.urgentBypass === true
-  if (!urgent && interval > 0 && Date.now() - lastNotice() < interval * 60_000) return
-  const text = `${count} ${count === 1 ? 'item waits' : 'items wait'} in the concierge`
+  const interval = (Number(notifyLimits.minIntervalMinutes) || 0) * 60_000
+  const state = readNotifyState()
+  const last = Date.parse(state.last) || 0
+  const mails = mailSince(state.lastId)
+  if (mails.length === 0) return
+  if (!force && interval > 0 && Date.now() - last < interval) {
+    if (state.flushAt && Date.parse(state.flushAt) >= Date.now()) return
+    const at = last + interval
+    writeAtomic(NOTIFY_STATE(), JSON.stringify({ ...state, flushAt: new Date(at).toISOString() }))
+    if (!process.env.WISHEM_NOTIFY_LOG) startTimer(at)
+    return
+  }
+  const text = noticeText(mails, waiting('concierge').length)
+  const title =
+    mails.length === 1 ? `Wishem: ${mails[0].meta.kind} from ${mails[0].meta.from}` : `Wishem: ${mails.length} mails`
   if (process.env.WISHEM_NOTIFY_LOG) {
-    appendFileSync(process.env.WISHEM_NOTIFY_LOG, `${text}\n`)
+    appendFileSync(process.env.WISHEM_NOTIFY_LOG, `${JSON.stringify(text)}\n`)
   } else {
-    const child = spawn(process.execPath, [join(STATE_DIR, 'notify.mjs'), text, 'Wishem: mail for the owner'], {
+    const child = spawn(process.execPath, [join(STATE_DIR, 'notify.mjs'), text, title], {
       detached: true,
       stdio: 'ignore',
     })
@@ -110,7 +157,7 @@ const notify = (count, priority) => {
     child.unref()
     if (child.pid === undefined) return
   }
-  writeAtomic(NOTIFY_STATE(), JSON.stringify({ last: new Date().toISOString() }))
+  writeAtomic(NOTIFY_STATE(), JSON.stringify({ last: new Date().toISOString(), lastId: mails.at(-1).meta.id }))
 }
 
 const LOCK_STALE_MS = 60_000
@@ -142,15 +189,30 @@ const takeLock = (lock) => {
   }
 }
 
-/** Runs `notify` under the lock, so the interval test of one send sees the notice of the send before it. */
-const notifyOnce = (count, priority) => {
+/**
+ * Sends the notice that is due, under the lock, so the interval test of one call sees the notice of the call before it.
+ * `force` skips the interval.
+ */
+export const flushNotice = (force = false) => {
+  mkdirSync(MAIL, { recursive: true })
   const lock = join(MAIL, 'notify.lock')
   if (!takeLock(lock)) return
   try {
-    notify(count, priority)
+    notify(force)
   } finally {
     rmSync(lock, { recursive: true, force: true })
   }
+}
+
+/** Runs `flushNotice` for one new mail. A `now` mail skips the interval when `notify.urgentBypass` is true. */
+const notifyMail = (priority) => {
+  let urgent = false
+  try {
+    urgent = priority === 'now' && readLimits().notify?.urgentBypass === true
+  } catch {
+    // no limits file: no bypass
+  }
+  flushNotice(urgent)
 }
 
 /**
@@ -167,12 +229,22 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
   if (!text) throw new Error('the message has no text')
   if (text.split('\n').length > MAX_LINES)
     throw new Error(`the message has more than ${MAX_LINES} lines; put the detail in a file and give its path`)
+  if (kind === 'handover' && from !== 'outgoing') throw new Error('only the sender outgoing sends a handover mail')
+  if (from === 'outgoing' && !((to === 'lead' && kind === 'handover') || (to === 'concierge' && kind === 'notice')))
+    throw new Error('the sender outgoing sends only a handover mail to lead and a notice to concierge')
+  if (kind === 'handover') {
+    const lines = text.split('\n').map((line) => line.trim())
+    if (!lines.includes('Result: drain done')) {
+      const missing = HANDOVER_LINES.filter((start) => !lines.some((line) => line.startsWith(start)))
+      if (missing.length > 0) throw new Error(`the handover mail has no line that starts with ${missing.join(', ')}`)
+    }
+  }
   mkdirSync(box(to), { recursive: true })
   const sent = now()
   let count = existsSync(join(MAIL, 'log.csv')) ? readFileSync(join(MAIL, 'log.csv'), 'utf8').split('\n').length : 1
   let id
   for (;;) {
-    id = `${sent.replaceAll(':', '-')}-${from[0]}${String(count).padStart(3, '0')}`
+    id = `${sent.replaceAll(':', '-')}-${ID_LETTER[from] ?? from[0]}${String(count).padStart(3, '0')}`
     const meta = {
       id,
       from,
@@ -188,7 +260,7 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
     count += 1
   }
   appendFileSync(join(MAIL, 'log.csv'), `${sent},sent,${id},${from},${to},${kind},${priority}\n`)
-  if (to === 'concierge') notifyOnce(waiting('concierge').length, priority)
+  if (to === 'concierge') notifyMail(priority)
   return id
 }
 

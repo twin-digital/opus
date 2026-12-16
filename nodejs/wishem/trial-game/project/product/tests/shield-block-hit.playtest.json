@@ -1,0 +1,104 @@
+{
+  "rule": "A shot of the player and an enemy shot each give one shield block one hit, and the block stays.",
+  "steps": [
+    {
+      "send": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "name": "player-input",
+        "values": {
+          "move": 0,
+          "fire": true
+        }
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "send": {
+        "component": "c_ab0147fe-b7f9-4820-8ed6-e3a82b94be45",
+        "name": "player-input",
+        "values": {
+          "move": 0,
+          "fire": false
+        }
+      }
+    },
+    {
+      "advance": {
+        "ticks": 2
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_8c064b03-51c7-4825-8da2-aa45ab0d6094",
+        "value": true
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_757585f0-585c-4a1a-82a0-65d8b18ab6bf",
+        "value": 110
+      }
+    },
+    {
+      "set": {
+        "component": "c_e3b4b1c9-f0b3-434d-860f-cc49e66df3d0",
+        "field": "fld_021de436-bdbf-4554-8ad3-67c0a74c58d2",
+        "value": 486
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 4,
+      "component": "c_fd33f9b6-9500-4f16-81cf-5ad769a2b7f7",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": true
+    },
+    {
+      "step": 4,
+      "component": "c_fd33f9b6-9500-4f16-81cf-5ad769a2b7f7",
+      "field": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "value": 1
+    },
+    {
+      "step": 8,
+      "component": "c_0e791afe-33e1-4981-8bd6-a3891f19af99",
+      "field": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "value": 0
+    },
+    {
+      "step": 9,
+      "component": "c_0e791afe-33e1-4981-8bd6-a3891f19af99",
+      "field": "fld_c1743b3b-94ed-44dc-853f-129effc53e6a",
+      "value": true
+    },
+    {
+      "step": 9,
+      "component": "c_0e791afe-33e1-4981-8bd6-a3891f19af99",
+      "field": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "value": 1
+    },
+    {
+      "step": 9,
+      "component": "c_4ffa5db7-8e3a-40eb-8fc3-23cb82fd0081",
+      "field": "fld_8b47870e-9eaa-4629-a8f4-1fe1887be378",
+      "value": 0
+    }
+  ]
+}

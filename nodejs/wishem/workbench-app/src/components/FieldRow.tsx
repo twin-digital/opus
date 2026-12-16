@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Key
 import { Button, TextArea, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
+import { savedText } from './live-values.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 import { LongListLine } from './LongListLine.js'
 import type { FieldDefinition, FieldValue, Id, ImageItem } from '@thrashplay/wishem-core'
@@ -47,6 +48,17 @@ export interface ReferenceState {
 }
 
 /**
+ * One item of the value of a `component-list` field.
+ */
+export interface ComponentListItem {
+  id: Id
+  /**
+   * The text of the select of a `component` field. No value: no component has the ID.
+   */
+  text?: string
+}
+
+/**
  * A change of a `reference-list` field.
  */
 export interface ListChange {
@@ -74,6 +86,10 @@ export interface FieldRowProps {
    */
   assets?: readonly AssetOption[]
   /**
+   * The items of a `component-list` field, in the order of the value.
+   */
+  items?: readonly ComponentListItem[]
+  /**
    * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
    */
   bytesUrl?: (hash: string) => string
@@ -93,6 +109,18 @@ export interface FieldRowProps {
    * With no value, the button Clear is disabled.
    */
   onClear?: () => Promise<ChangeOutcome>
+  /**
+   * The saved value of a row whose live value is different. The row shows the line `Saved value` and the button `Keep live value`. A `component-list` row shows the line only.
+   */
+  saved?: { value: FieldValue | undefined }
+  /**
+   * The row shows a live value. The control has the description `Live value`, with or without `saved`.
+   */
+  live?: boolean
+  /**
+   * Keeps the live value in the saved model. With no value, the button `Keep live value` is disabled.
+   */
+  onKeepLive?: () => Promise<ChangeOutcome>
   /**
    * The first state, for the style guide and the tests.
    */
@@ -124,6 +152,11 @@ const NOT_A_NUMBER = 'Type a number.'
 
 const controlClass =
   'min-w-0 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-muted'
+
+/**
+ * The class of a short ID such as `e_2a3b4c5d`.
+ */
+const shortIdClass = 'font-mono text-label font-medium text-fg-muted uppercase'
 
 /**
  * The address of a row with no `bytesUrl`: the thumbnail shows `not shown`.
@@ -168,12 +201,16 @@ export const FieldRow = ({
   options = [],
   groups = [],
   assets = [],
+  items: componentItems = [],
   bytesUrl,
   imageStates,
   reference,
   onChange,
   onListChange,
   onClear,
+  saved,
+  live,
+  onKeepLive,
   initial,
   initialShowAll,
 }: FieldRowProps) => {
@@ -199,6 +236,8 @@ export const FieldRow = ({
   const clearButton = useRef<HTMLButtonElement>(null)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const clearFocus = useRef(false)
+  // True after a press of `Keep live value`, until the focus goes to the control.
+  const keepFocus = useRef(false)
   // The check box or the select of a value.
   const choiceControl = useRef<HTMLInputElement & HTMLSelectElement>(null)
   const choiceFocus = useRef(false)
@@ -282,6 +321,26 @@ export const FieldRow = ({
     }
   }
 
+  const keep = () => {
+    if (onKeepLive && canCommit()) {
+      keepFocus.current = true
+      run('save', () =>
+        onKeepLive().then(
+          (outcome) => {
+            if (!outcome.saved) {
+              keepFocus.current = false
+            }
+            return outcome
+          },
+          (error: unknown) => {
+            keepFocus.current = false
+            throw error
+          },
+        ),
+      )
+    }
+  }
+
   const clear = () => {
     if (onClear && canCommit()) {
       run('clear', onClear)
@@ -348,12 +407,14 @@ export const FieldRow = ({
   const isAssets = field.type === 'asset-list'
   const isImages = field.type === 'image-list'
   const isList = isAssets || field.type === 'reference-list'
+  const isComponents = field.type === 'component-list'
   const pictures = isImages && Array.isArray(value) ? (value as readonly ImageItem[]) : []
   const imageWindow = shownItems(pictures, showAll)
   const listWindow = isAssets ? shownItems(items, showAll) : { shown: items, first: 0, long: false }
   const longCount =
     isImages ? pictures.length
     : isAssets ? items.length
+    : isComponents ? componentItems.length
     : 0
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && longCount <= LIST_LIMIT) {
@@ -396,6 +457,12 @@ export const FieldRow = ({
       clearFocus.current = false
       clearButton.current?.focus()
     }
+    if (keepFocus.current && phaseRef.current !== 'saving') {
+      keepFocus.current = false
+      const control = document.getElementById(id)
+      const target = control && !(control as HTMLInputElement).disabled ? control : group.current
+      target?.focus()
+    }
     // A disabled control loses the focus. It returns only if no other element took it.
     if (phaseRef.current !== 'saving') {
       unwatchFocus()
@@ -434,6 +501,14 @@ export const FieldRow = ({
     typeof draft === 'string' ? draft
     : value === undefined ? ''
     : textOf(value)
+  const savedLine =
+    saved === undefined ? undefined : `Saved value: ${savedText(field, saved.value, { options, groups, assets })}`
+  const liveIds =
+    saved !== undefined ? `${id}-live ${id}-saved`
+    : live ? `${id}-live`
+    : undefined
+  const describedBy = (own: string | undefined) =>
+    [own, liveIds].filter((part) => part !== undefined).join(' ') || undefined
   const isString = field.type === 'string'
   const lineCount = isString ? toLf(shownText).split('\n').length : 1
 
@@ -480,6 +555,7 @@ export const FieldRow = ({
         checked={typeof draft === 'boolean' ? draft : value === true}
         disabled={disabled}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           commitChoice(event.target.checked)
         }}
@@ -513,7 +589,7 @@ export const FieldRow = ({
             id={`${id}-items`}
             start={imageWindow.first + 1}
             aria-labelledby={`${id}-label`}
-            aria-describedby={imageWindow.long ? `${id}-shown` : undefined}
+            aria-describedby={describedBy(imageWindow.long ? `${id}-shown` : undefined)}
             aria-busy={busy}
             className='grid list-decimal gap-2 pl-6'
           >
@@ -540,11 +616,7 @@ export const FieldRow = ({
                           <span className='text-ui text-fg-muted'>no candidate</span>
                         : <>
                             <span className='min-w-0 text-ui break-words text-fg'>{candidate.name}</span>
-                            {candidate.short !== '' && (
-                              <span className='font-mono text-label font-medium text-fg-muted uppercase'>
-                                {candidate.short}
-                              </span>
-                            )}
+                            {candidate.short !== '' && <span className={shortIdClass}>{candidate.short}</span>}
                           </>
                         }
                       </span>
@@ -568,13 +640,54 @@ export const FieldRow = ({
         )}
       </div>
     )
+  } else if (isComponents) {
+    const long = componentItems.length > LIST_LIMIT
+    const shown = showAll ? componentItems : componentItems.slice(0, LIST_LIMIT)
+    control = (
+      <div className='min-w-0 flex-1'>
+        {componentItems.length === 0 && <span className='text-ui text-fg-muted'>No components.</span>}
+        {long && (
+          <LongListLine
+            id={id}
+            count={componentItems.length}
+            shown={shown.length}
+            open={showAll}
+            label={field.label}
+            openText={`Show the first ${LIST_LIMIT}`}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            // The row has no control that can take the focus.
+            onFocusLost={() => undefined}
+          />
+        )}
+        {componentItems.length > 0 && (
+          <ol
+            id={`${id}-items`}
+            aria-labelledby={`${id}-label`}
+            aria-describedby={describedBy(long ? `${id}-shown` : undefined)}
+            className='grid list-decimal gap-2 pl-6'
+          >
+            {shown.map((item, index) => (
+              <li key={`${index}:${item.id}`} data-item className='min-w-0'>
+                {item.text === undefined ?
+                  <span className='text-ui text-fg-muted'>Not found</span>
+                : <span className='text-ui break-words text-fg'>{item.text}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    )
   } else if (isList) {
     const listDisabled = !onListChange || saving
     control = (
       <div
         ref={group}
         role='group'
+        tabIndex={-1}
         aria-labelledby={`${id}-label`}
+        aria-describedby={liveIds}
         aria-busy={busy}
         className='flex min-w-0 flex-1 flex-col gap-2'
       >
@@ -621,9 +734,7 @@ export const FieldRow = ({
                     )}
                     <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
                       <span className='min-w-0 text-ui break-words text-fg'>{name}</span>
-                      {short !== '' && (
-                        <span className='font-mono text-label font-medium text-fg-muted uppercase'>{short}</span>
-                      )}
+                      {short !== '' && <span className={shortIdClass}>{short}</span>}
                     </span>
                   </span>
                   <span className='shrink-0'>
@@ -693,7 +804,15 @@ export const FieldRow = ({
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
     const invalid = reference?.problem !== undefined && known === value
     const selected = known !== '' && (listed || reference !== undefined || isAsset) ? known : ''
-    control = (
+    const closedText =
+      selected === '' ? ''
+      : listed ? (groups.flatMap(({ options: items }) => items).find((option) => option.id === selected)?.text ?? '')
+      : reference && known === value ? reference.text
+      : shortId(selected)
+    const closed = splitText(closedText)
+    const layered = isAsset && selected !== '' && !invalid && closed.short !== ''
+    const optionClass = layered ? '[-webkit-text-fill-color:currentcolor]' : undefined
+    const choice = (
       <select
         id={id}
         ref={choiceControl}
@@ -701,11 +820,11 @@ export const FieldRow = ({
         disabled={disabled}
         aria-busy={busy}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? `${id}-problem` : undefined}
+        aria-describedby={describedBy(invalid ? `${id}-problem` : undefined)}
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
-        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}`}
+        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}${layered ? ' [-webkit-text-fill-color:transparent] forced-colors:[-webkit-text-fill-color:initial]' : ''}`}
       >
         {selected === '' && (
           <option value='' disabled>
@@ -713,7 +832,7 @@ export const FieldRow = ({
           </option>
         )}
         {isAsset && selected !== '' && !listed && (
-          <option value={selected} disabled>
+          <option value={selected} disabled className={optionClass}>
             {reference && known === value ? reference.text : shortId(selected)}
           </option>
         )}
@@ -725,19 +844,40 @@ export const FieldRow = ({
         )}
         {groups.map(({ label, options: items }) => {
           const entries = items.map((option) => (
-            <option key={option.id} value={option.id} disabled={invalid && option.id === selected}>
+            <option
+              key={option.id}
+              value={option.id}
+              disabled={invalid && option.id === selected}
+              className={optionClass}
+            >
               {option.text}
               {invalid && option.id === selected ? ' (not valid)' : ''}
             </option>
           ))
           return label === undefined ? entries : (
-              <optgroup key={label} label={label}>
+              <optgroup key={label} label={label} className={optionClass}>
                 {entries}
               </optgroup>
             )
         })}
       </select>
     )
+    control =
+      isAsset ?
+        <div className='relative w-full min-w-0'>
+          {choice}
+          {layered && (
+            <span
+              aria-hidden='true'
+              data-closed-text
+              className='pointer-events-none absolute inset-y-px right-6 left-px flex min-w-0 items-center gap-2 overflow-hidden pl-2 text-control forced-colors:hidden'
+            >
+              <span className={`min-w-0 truncate ${disabled ? 'text-fg-muted' : 'text-fg'}`}>{closed.name}</span>
+              <span className={`shrink-0 ${shortIdClass}`}>{closed.short}</span>
+            </span>
+          )}
+        </div>
+      : choice
   } else if (field.type === 'reference') {
     const known =
       typeof draft === 'string' ? draft
@@ -751,6 +891,7 @@ export const FieldRow = ({
         value={selected}
         disabled={disabled}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
@@ -778,6 +919,7 @@ export const FieldRow = ({
           disabled={!onChange}
           readOnly={saving}
           aria-busy={busy}
+          aria-describedby={liveIds}
           onChange={(event) => {
             onEdit(event.target.value)
           }}
@@ -797,6 +939,7 @@ export const FieldRow = ({
         disabled={!onChange}
         readOnly={saving}
         aria-busy={busy}
+        aria-describedby={liveIds}
         onChange={(event) => {
           onEdit(event.target.value)
         }}
@@ -814,34 +957,64 @@ export const FieldRow = ({
       <div className='grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-4 py-2 @lg:grid-cols-[8rem_5rem_minmax(0,1fr)]'>
         <label
           id={`${id}-label`}
-          htmlFor={isList || isImages ? undefined : id}
+          htmlFor={isList || isImages || isComponents ? undefined : id}
           className='min-w-0 text-ui break-words text-fg'
         >
           {field.label}
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
         <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || lineCount > 1 ? 'items-start' : 'items-center'}`}
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || isComponents || lineCount > 1 ? 'items-start' : 'items-center'}`}
         >
           {control}
-          <span className='shrink-0'>
-            <Button
-              ref={clearButton}
-              accessibleName={`Clear ${field.label}`}
-              disabled={!onClear || saving || value === undefined}
-              focusableWhenDisabled
-              onClick={clear}
-            >
-              Clear
-            </Button>
-          </span>
+          {!isComponents && (
+            <span className='shrink-0'>
+              <Button
+                ref={clearButton}
+                accessibleName={`Clear ${field.label}`}
+                disabled={!onClear || saving || value === undefined}
+                focusableWhenDisabled
+                onClick={clear}
+              >
+                Clear
+              </Button>
+            </span>
+          )}
           {saving && <span className='font-mono text-label font-medium text-fg-muted uppercase'>Saving</span>}
-          {value === undefined && !saving && field.type !== 'reference' && !isList && !isImages && (
+          {value === undefined && !saving && field.type !== 'reference' && !isList && !isImages && !isComponents && (
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
+        {(live === true || saved !== undefined) && (
+          <span id={`${id}-live`} className='sr-only'>
+            Live value
+          </span>
+        )}
+        {saved !== undefined && (
+          <div className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @lg:col-span-1 @lg:col-start-3'>
+            <span id={`${id}-saved`} className='min-w-0 text-label break-words text-fg-muted'>
+              {savedLine}
+            </span>
+            {!isComponents && (
+              <Button
+                variant='quiet'
+                accessibleName={`Keep live value of ${field.label}`}
+                disabled={!onKeepLive || saving}
+                focusableWhenDisabled
+                aria-busy={busy}
+                onClick={keep}
+              >
+                Keep live value
+              </Button>
+            )}
+          </div>
+        )}
         {reference?.problem !== undefined && (typeof draft !== 'string' || draft === value) && (
-          <p id={`${id}-problem`} className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'>
+          <p
+            id={`${id}-problem`}
+            data-shown-error=''
+            className='col-span-2 text-ui text-danger-text @lg:col-span-1 @lg:col-start-3'
+          >
             {reference.problem}
           </p>
         )}

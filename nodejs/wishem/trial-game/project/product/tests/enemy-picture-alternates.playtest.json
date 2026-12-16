@@ -1,0 +1,128 @@
+{
+  "rule": "The enemies show the second picture after one step of the formation, and the first picture after the next step. The picture does not change between steps.",
+  "steps": [
+    {
+      "advance": {
+        "ticks": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "advance": {
+        "ticks": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_595e9ad7-53de-470f-8ade-2911f86a9cba",
+        "value": 80
+      }
+    },
+    {
+      "set": {
+        "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+        "field": "fld_e96e79ea-43e0-41ed-865a-a3ac59bc1975",
+        "value": 7
+      }
+    },
+    {
+      "advance": {
+        "ticks": 1
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_6bc1047d-20b1-4b86-bb15-7c1983e1e44d",
+      "value": 0
+    },
+    {
+      "step": 1,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 0
+    },
+    {
+      "step": 2,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_6bc1047d-20b1-4b86-bb15-7c1983e1e44d",
+      "value": 1
+    },
+    {
+      "step": 2,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 1
+    },
+    {
+      "step": 2,
+      "component": "c_618731c4-fa4d-4b32-8ce0-8db4e351f7a7",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 1
+    },
+    {
+      "step": 3,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 1
+    },
+    {
+      "step": 4,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_6bc1047d-20b1-4b86-bb15-7c1983e1e44d",
+      "value": 2
+    },
+    {
+      "step": 4,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 0
+    },
+    {
+      "step": 5,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 0
+    },
+    {
+      "step": 6,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 1
+    },
+    {
+      "step": 9,
+      "component": "c_41341d1a-b1c8-4c17-829e-24302aa0c271",
+      "field": "fld_6bc1047d-20b1-4b86-bb15-7c1983e1e44d",
+      "value": 4
+    },
+    {
+      "step": 9,
+      "component": "c_de838693-4613-49b1-8e5c-49b1d099d9d8",
+      "field": "fld_d8b07451-064a-4f45-ac93-fed4181706c4",
+      "value": 0
+    }
+  ]
+}

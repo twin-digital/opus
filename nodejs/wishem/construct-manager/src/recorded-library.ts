@@ -72,6 +72,10 @@ export interface RecordedLibraryOptions {
    * For example `product-code`.
    */
   readonly part: string
+  /**
+   * The built-in scripts folder of the process that made the record. Default: none.
+   */
+  readonly builtInScripts?: string | undefined
 }
 
 /**
@@ -98,7 +102,11 @@ const wantedVersions = (record: HubRecord): Map<number, string> => {
 /**
  * Loads the scripts of a code part from a new temporary folder. Gives `undefined` when the load fails or the digest differs.
  */
-const loadPart = async (code: CodePart, digest: string): Promise<ScriptSet | undefined> => {
+const loadPart = async (
+  code: CodePart,
+  digest: string,
+  builtInScripts: string | undefined,
+): Promise<ScriptSet | undefined> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-recorded-'))
   try {
     await mkdir(folder, { recursive: true })
@@ -107,7 +115,7 @@ const loadPart = async (code: CodePart, digest: string): Promise<ScriptSet | und
         await writeFile(join(folder, path.slice('scripts/'.length)), text)
       }
     }
-    const set = await loadScriptSet(folder)
+    const set = await loadScriptSet(folder, { builtInScripts })
     return set.digest === digest ? set : undefined
   } catch {
     return undefined
@@ -133,7 +141,7 @@ export const recordedLibrary = async (options: RecordedLibraryOptions): Promise<
   for (const [version, digest] of wantedVersions(options.record)) {
     const found = parts.find((part) => part.digest === digest)
     if (found !== undefined) {
-      const set = await loadPart(found.code, digest)
+      const set = await loadPart(found.code, digest, options.builtInScripts)
       if (set !== undefined) {
         sets.set(version, set)
       }

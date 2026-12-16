@@ -196,6 +196,40 @@ describe('the calls of validateModel', () => {
     apply(store, type, payload)
     expect(validateModel).toHaveBeenCalledTimes(1)
   })
+
+  it('makes no call for a rename of an asset with a Name value', () => {
+    const store = createStore({ model: model() })
+    vi.mocked(validateModel).mockClear()
+    const next = apply(store, 'store/set-asset-name', { asset: A, name: 'Gold ring' })
+    expect(validateModel).toHaveBeenCalledTimes(0)
+    expect(next.assets[0]?.components[0]?.fields[NAME]).toBe('Gold ring')
+  })
+
+  it('makes no call for a clear of an asset with a Name value', () => {
+    const store = createStore({ model: model() })
+    vi.mocked(validateModel).mockClear()
+    const next = apply(store, 'store/set-asset-name', { asset: A, name: '  ' })
+    expect(validateModel).toHaveBeenCalledTimes(0)
+    expect(next.assets[0]?.components[0]?.fields[NAME]).toBeUndefined()
+  })
+
+  it('makes one call for a set-asset-name that adds the type Name and a component', () => {
+    const store = createStore({ model: model() })
+    const bare = { ...store.initial, assets: [{ id: A, enabled: true, components: [] }] }
+    vi.mocked(validateModel).mockClear()
+    const ids = {
+      componentType: 'ct_10000000-0000-4000-8000-0000000000e1',
+      field: 'fld_10000000-0000-4000-8000-0000000000e2',
+      component: 'c_10000000-0000-4000-8000-0000000000e3',
+    }
+    const next = store.apply(
+      bare,
+      { seq: 1, source: 'test', type: 'store/set-asset-name', payload: { asset: A, name: 'Gold ring', ids } },
+      { read: () => ({}) },
+    )
+    expect(validateModel).toHaveBeenCalledTimes(1)
+    expect(next.assets[0]?.components).toHaveLength(1)
+  })
 })
 
 describe('the checks of the byte index for a list', () => {

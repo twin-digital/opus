@@ -235,6 +235,20 @@ describe('WishTurn', () => {
       expect(button('Deny')).toBeUndefined()
     })
 
+    it.each([
+      ['allowed', 'Allowed: run Generate of assets/ship.png.'],
+      ['denied', 'Denied: run Generate of assets/ship.png.'],
+      ['expired', 'No answer in 10 minutes: run Generate of assets/ship.png.'],
+      ['stopped', 'Not answered: run Generate of assets/ship.png.'],
+    ] as const)('shows the line of a run request with the status %s', (status, line) => {
+      draw({
+        requests: [{ seq: 3, kind: 'run', stage: 'Generate', file: 'assets/ship.png', price: 0.02, status }],
+        reply: 'Done.',
+      })
+      expect(byText(line)?.className).toContain('text-fg-muted')
+      expect(button('Deny')).toBeUndefined()
+    })
+
     it('shows the lines of each request in order, also while the wish works', () => {
       draw({
         status: 'running',

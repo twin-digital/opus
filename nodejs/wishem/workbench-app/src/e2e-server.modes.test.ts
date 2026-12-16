@@ -7,13 +7,17 @@ import { resolve } from 'node:path'
 import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { builtInDefinitions } from '@thrashplay/wishem-image-pipeline'
+import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
+import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
+const tasksSupport = readFileSync(resolve(root, 'tests', 'tasks-support.ts'), 'utf8')
 const sliceOf = (from: string, to: string) => {
   const start = source.indexOf(from)
   const end = source.indexOf(to, start)
@@ -59,6 +63,16 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 
+  it('has a mode for the code editor with its own folders', () => {
+    expect(modes.find((mode) => mode.flag === 'withCodeEdit')?.name).toBe('code-edit')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-code-edit-${name}-'))`)
+      expect(ignored).toContain(`.e2e-code-edit-${name}-*/`)
+    }
+    expect(playwrightConfig).toContain("server('code-edit'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('code-edit'),")
+  })
+
   it('has a mode for the input map with its own folders, and a product with no input map', () => {
     expect(modes.find((mode) => mode.flag === 'withInputMap')?.name).toBe('input-map')
     for (const name of ['model', 'product', 'scripts', 'views']) {
@@ -68,6 +82,29 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("!source.endsWith('.input.json')")
     expect(playwrightConfig).toContain("server('input-map'),")
     expect(playwrightConfig).toContain("baseURL: e2eUrl('input-map'),")
+  })
+
+  it('has a mode for the run keys with its own folders, and the fixture of the input map', () => {
+    expect(modes.find((mode) => mode.flag === 'withRunKeys')?.name).toBe('run-keys')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-run-keys-${name}-'))`)
+      expect(ignored).toContain(`.e2e-run-keys-${name}-*/`)
+    }
+    expect(source).toContain('withInputMap || withRunKeys')
+    expect(playwrightConfig).toContain("server('run-keys'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('run-keys'),")
+  })
+
+  it('has a mode for the stage keys with its own folders, and the views of the two products', () => {
+    expect(modes.find((mode) => mode.flag === 'withStageKeys')?.name).toBe('stage-keys')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-stage-keys-${name}-'))`)
+      expect(ignored).toContain(`.e2e-stage-keys-${name}-*/`)
+    }
+    expect(source).toContain('withInputMap || withRunKeys || withStageKeys')
+    expect(source).toContain("'fixtures', 'stage-keys', 'RunnerA.tsx'")
+    expect(playwrightConfig).toContain("server('stage-keys'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-keys'),")
   })
 
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
@@ -82,6 +119,43 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'fixtures', 'type-panel', 'entity.json'")
     expect(source.match(/'\/__wish-requests'/g)).toHaveLength(1)
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
+  })
+
+  it('has a mode for the selection of a problem with its folders, its fixtures, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withProblemSelection')?.name).toBe('problem-selection')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-problem-selection-${name}-'))`)
+      expect(ignored).toContain(`.e2e-problem-selection-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'problem-selection', 'additions.json'")
+    expect(source).toContain("'fixtures', 'problem-selection', 'problems.json'")
+    expect(source).toContain("'/__problem-selection-clear'")
+    expect(playwrightConfig).toContain("server('problem-selection'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-selection'),")
+  })
+
+  it('has a mode for the filters of the problems with its folders, its fixtures, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withProblemFilters')?.name).toBe('problem-filters')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-problem-filters-${name}-'))`)
+      expect(ignored).toContain(`.e2e-problem-filters-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'problem-filters', 'additions.json'")
+    expect(source).toContain("'fixtures', 'problem-filters', 'problems.json'")
+    expect(playwrightConfig).toContain("server('problem-filters'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('problem-filters'),")
+  })
+
+  it('has a mode for the tool tabs with its folders, its fixture, and its project', () => {
+    expect(modes.find((mode) => mode.flag === 'withToolTabs')?.name).toBe('tool-tabs')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-tool-tabs-${name}-'))`)
+      expect(ignored).toContain(`.e2e-tool-tabs-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'tool-tabs', 'model'")
+    expect(source).toContain("'fixtures', 'tool-tabs', 'views'), workbenchViewsCopy")
+    expect(playwrightConfig).toContain("server('tool-tabs'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('tool-tabs'),")
   })
 
   it('has a mode for a list of assets with its folders, and no code of the product', () => {
@@ -159,13 +233,44 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig.match(/baseURL: e2eUrl\('project-views'\),/g)).toHaveLength(2)
   })
 
+  it('has a mode for the view problems with its four folders, removed at the stop', () => {
+    expect(modes.find((mode) => mode.flag === 'withViewProblems')?.name).toBe('view-problems')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`owned(resolve(root, '.e2e-view-problems-${name}'))`)
+      expect(ignored).toContain(`.e2e-view-problems-${name}/`)
+    }
+    expect(ignored).toContain('.e2e-view-problems-wb-views/')
+    expect(source).toContain(
+      'const withRun = values.run === true || withStageSend || withRefsWrite || withViewProblems',
+    )
+    expect(playwrightConfig).toContain("server('view-problems'),")
+    expect(playwrightConfig).toContain("testMatch: 'view-problems.guide.spec.ts',")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('view-problems'),")
+    expect(playwrightConfig).toContain("'view-problems': ['workbench'],")
+  })
+
+  it('has a mode for the run problems with its own folders, and the fixture run-problems', () => {
+    expect(modes.find((mode) => mode.flag === 'withRunProblems')?.name).toBe('run-problems')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-run-problems-${name}-'))`)
+      expect(ignored).toContain(`.e2e-run-problems-${name}-*/`)
+    }
+    expect(ignored).toContain('.e2e-run-problems-wb-views/')
+    expect(source).toContain("'/__run-problems-folders'")
+    expect(playwrightConfig).toContain("server('run-problems'),")
+    expect(playwrightConfig).toContain("testMatch: 'run-problems.guide.spec.ts',")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('run-problems'),")
+    expect(playwrightConfig).toContain("'run-problems': ['workbench'],")
+  })
+
   it('has a mode for the tasks with its folder, and no server of the config', () => {
     expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
     expect(source).toContain("'tasks-root': { type: 'string' }")
     expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
     expect(source).toContain("'fixtures', 'tasks-status'")
     expect(ignored).toContain('.e2e-tasks-*/')
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('tasks'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('tasks')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('tasks')")
   })
 
@@ -176,7 +281,8 @@ describe('e2e-server workbench views folders', () => {
       expect(source).toContain(`mkdtemp(resolve(root, '.e2e-task-wish-${name}-'))`)
       expect(ignored).toContain(`.e2e-task-wish-${name}-*/`)
     }
-    expect(playwrightConfig).toContain("baseURL: e2eUrl('task-wish'),")
+    expect(playwrightConfig).not.toContain("e2eUrl('task-wish')")
+    expect(tasksSupport).toContain('await freePorts(1)')
     expect(playwrightConfig).not.toContain("server('task-wish')")
   })
 
@@ -341,10 +447,10 @@ describe('e2e-server --tasks-fixture', () => {
 
   it('copies the fixture of the milestone and the product of tasks-status', { timeout: 50_000 }, async () => {
     const lines = await startAndStop(['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder])
-    expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
-      'generator.json',
-      'trim.json',
-    ])
+    // The start adds the stage types of Wishem to the model.
+    expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual(
+      [...builtInDefinitions.map(({ id }) => `${id}.json`), 'generator.json', 'trim.json'].sort(),
+    )
     expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Trim.ts'))).toBe(true)
     expect(existsSync(resolve(folder, 'workbench', 'views', 'Trim.tsx'))).toBe(true)
     expect(json(folder, 'product', 'model', 'state.json')).toEqual(
@@ -544,6 +650,154 @@ describe('e2e-server --task-wish', () => {
     expect(source.indexOf(line)).toBeGreaterThan(-1)
     expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
   }, 25_000)
+})
+
+describe('e2e-server --project-build', () => {
+  const START_MS = 90_000
+  const BUILD_MS = 120_000
+  const LINK_MS = 10_000
+  const EXPORT_MS = 60_000
+  const CLOSE_MS = 15_000
+  const HOOK_MS = 30_000
+  let temp = ''
+  let server: { child: ChildProcess; output: () => string } | undefined
+  let link: RemoteLink | undefined
+
+  beforeEach(() => {
+    temp = mkdtempSync(resolve(tmpdir(), 'e2e-project-build-'))
+  })
+
+  afterEach(async () => {
+    await runEach([
+      () => {
+        link?.close()
+        link = undefined
+      },
+      () => (server === undefined ? undefined : endServer(server.child, server.output, CLOSE_MS)),
+      () => {
+        server = undefined
+        rmSync(temp, { recursive: true, force: true })
+      },
+    ])
+  }, HOOK_MS)
+
+  const until = (check: () => boolean, what: string, ms: number) =>
+    vi.waitFor(
+      () => {
+        if (server !== undefined && server.child.exitCode !== null) {
+          throw new Error(`the server stopped before ${what}:\n${server.output()}`)
+        }
+        if (!check()) {
+          throw new Error(`no ${what} in ${String(ms)} ms`)
+        }
+      },
+      { timeout: ms, interval: 50 },
+    )
+
+  it('has the mode, its options, and the ignored folders', () => {
+    expect(modes.find((mode) => mode.flag === 'withProjectBuild')?.name).toBe('project-build')
+    expect(source).toContain("'build-root': { type: 'string' }")
+    expect(source).toContain("'hold-build': { type: 'string' }")
+    expect(ignored).toContain('.e2e-project-build-*/')
+    expect(ignored).toContain('.e2e-project-build-wb-views/')
+    expect(playwrightConfig).toContain("name: 'project-build'")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('project-build'),")
+    expect(playwrightConfig).not.toContain("server('project-build')")
+  })
+
+  it(
+    'copies the project, holds the build until the file exists, and then builds',
+    { timeout: Math.round((START_MS + BUILD_MS + LINK_MS + CLOSE_MS) * 1.2) },
+    async () => {
+      const release = resolve(temp, 'release')
+      const child = spawn(
+        'node',
+        [
+          resolve(root, 'scripts', 'e2e-server.ts'),
+          '--project-build',
+          '--build-root',
+          temp,
+          '--hold-build',
+          release,
+          '--port',
+          '0',
+        ],
+        { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+      )
+      let output = ''
+      server = { child, output: () => output }
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          output += chunk.toString()
+        })
+      }
+      await until(() => /^wishem: workbench at \S+$/m.test(output), 'start', START_MS)
+      const url = /^wishem: workbench at (\S+)$/m.exec(output)?.[1] ?? ''
+      expect(existsSync(resolve(temp, 'my-game', 'product', 'model', 'state.json'))).toBe(true)
+
+      const channel = await webSocketChannel(new WebSocket(new URL('link', url.replace(/^http/, 'ws'))))
+      link = await openLink(channel, [
+        { id: 'modes', kind: 'input' },
+        { id: 'modes-watch', kind: 'output' },
+      ])
+      const { modes: input, 'modes-watch': watch } = link.ports
+      const state = () => (watch.read().build as BuildPart | undefined)?.state
+      expect((watch.read().build as BuildPart).project).toBe('my-game')
+      expect(await input.submit(buildInputs.start())).toMatchObject({ ok: true })
+      await until(() => state()?.status === 'running', 'running', LINK_MS)
+      // The refused input comes after the first one, so the hold is in place when it ends.
+      expect(await input.submit(buildInputs.start())).toMatchObject({ ok: false })
+      expect(state()?.status).toBe('running')
+      expect(existsSync(resolve(temp, 'my-game', 'build'))).toBe(false)
+
+      writeFileSync(release, '')
+      await until(() => state()?.status !== 'running', 'end of the build', BUILD_MS)
+      expect(JSON.stringify(state())).toBe(JSON.stringify({ status: 'done', folder: 'build/my-game' }))
+      expect(existsSync(resolve(temp, 'my-game', 'build', 'my-game', 'product.json'))).toBe(true)
+    },
+  )
+
+  it(
+    'exports with the fake release and a cache of its own',
+    { timeout: Math.round((START_MS + LINK_MS + BUILD_MS + EXPORT_MS + CLOSE_MS) * 1.2) },
+    async () => {
+      // A proxy that refuses each connection: a server that asks for the real release fails.
+      const env = { ...process.env, NODE_USE_ENV_PROXY: '1', HTTPS_PROXY: 'http://127.0.0.1:9' }
+      const child = spawn(
+        'node',
+        [resolve(root, 'scripts', 'e2e-server.ts'), '--project-build', '--build-root', temp, '--port', '0'],
+        { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+      )
+      let output = ''
+      server = { child, output: () => output }
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk: Buffer) => {
+          output += chunk.toString()
+        })
+      }
+      await until(() => /^wishem: workbench at \S+$/m.test(output), 'start', START_MS)
+      const url = /^wishem: workbench at (\S+)$/m.exec(output)?.[1] ?? ''
+
+      const channel = await webSocketChannel(new WebSocket(new URL('link', url.replace(/^http/, 'ws'))))
+      link = await openLink(channel, [
+        { id: 'modes', kind: 'input' },
+        { id: 'modes-watch', kind: 'output' },
+      ])
+      const { modes: input, 'modes-watch': watch } = link.ports
+      const state = () => (watch.read().export as ExportPart | undefined)?.state
+      expect(await input.submit(exportInputs.start())).toMatchObject({ ok: true })
+      await until(() => state()?.status !== 'running', 'end of the export', BUILD_MS + EXPORT_MS)
+      expect(state()).toEqual({ status: 'done', file: 'build/my-game-windows.zip' })
+      expect(existsSync(resolve(temp, 'my-game', 'build', 'my-game-windows.zip'))).toBe(true)
+
+      const folder = output
+        .split('\n')
+        .filter((line) => line.startsWith(FOLDER_LINE))
+        .map((line) => line.slice(FOLDER_LINE.length))
+        .find((path) => path.includes('.e2e-project-build-electron-'))
+      expect(existsSync(resolve(folder ?? temp, 'cache', 'electron-v45.7.0-win32-x64.zip'))).toBe(true)
+    },
+  )
 })
 
 describe('the cleanup of a started server', () => {

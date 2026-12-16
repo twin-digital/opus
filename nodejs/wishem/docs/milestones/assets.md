@@ -69,13 +69,13 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
 ## 1. Import a PNG
 
-1. Drag `/tmp/assets/gem.png` from your file manager, and drop it on the page. As an alternative, select **Import PNG** and select the file.
+1. Drag `/tmp/assets/gem.png` from your file manager, and drop it on the page. As an alternative, select **Add image** > **Add image from file...** and select the file.
 
    Result: the section `Assets` shows `gem.png Imported`, a red thumbnail, the label `Image`, a short ID, and `0 uses`. The file `/tmp/assets/game/product/model/assets/gem.png` exists.
 
-2. Select **Import PNG**, and select `/tmp/assets/notes.png`.
+2. Select **Add image** > **Add image from file...**, and select `/tmp/assets/notes.png`.
 
-   Result: `notes.png The file is not a PNG image, or the image is too large.` The section still has one asset.
+   Result: `notes.png The product imports only image/png, image/jpeg, and image/webp files.` The section still has one asset.
 
 ## 2. An entity uses the asset
 
@@ -106,15 +106,7 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
 ## 3. Edit the file
 
-1. Get the position of the record of the workbench, and write it down. Section 4 uses it:
-
-   ```sh
-   node "$RAW" --once | grep welcome | grep -o '"seq":[0-9]*' | head -1
-   ```
-
-   Result: one line, for example `"seq":7`.
-
-2. Save a different image over the asset file. An image editor does the same:
+1. Save a different image over the asset file. An image editor does the same:
 
    ```sh
    node "$G/png.mjs" /tmp/assets/game/product/model/assets/gem.png '#16a34a'
@@ -124,15 +116,9 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
 ## 4. Restore the old picture
 
-**Known fault (#1591).** The workbench has no control for this step. `Undo last wish` is disabled, because no wish made a change. A rewind through the link does the step.
+1. On the page of the workbench, select **Undo last change**. The bar `Changes` shows the line `Last change: ...` before the press.
 
-1. Put the number of section 3 in place of `<seq>`:
-
-   ```sh
-   node "$RAW" --once --send '{"type":"hub/rewind","payload":{"seq":<seq>}}'
-   ```
-
-   Result: a line with `"result":{"ok":true`. The thumbnail, the stage, and the PixiJS page show a red square. The file `gem.png` has the red content again. Terminal 1 says `wishem: product: the rewind replaced hand edits of assets/gem.png.` and names the folder that keeps the green file.
+   Result: the thumbnail, the stage, and the PixiJS page show a red square. The file `gem.png` has the red content again. Terminal 1 says `wishem: product: the rewind replaced hand edits of assets/gem.png.` and names the folder that keeps the green file.
 
 2. Stop the PixiJS page with Ctrl+C. Select **Stop** on the page of the workbench.
 

@@ -22,6 +22,7 @@ import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from 
 import type { StageState } from './use-stage-link.js'
 import { createStageInput, reasonOf, waitForSend } from './stage-input.js'
 import { usePart } from './use-part.js'
+import { useRunKeys } from './run-keys.js'
 
 export interface RunToolProps {
   port: PortReader
@@ -150,6 +151,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
       setBusy(undefined)
     })
   }
+
+  useRunKeys(state.status, onControl)
 
   const frame = ((): ReactNode => {
     if (stage.state === 'off') {

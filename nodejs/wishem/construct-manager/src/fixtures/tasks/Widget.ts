@@ -20,11 +20,11 @@ export default {
     return { image: await bytes.put(new Uint8Array(data), 'image/png') }
   },
   // Reads the reference of the prop `target`.
-  ref: (_props: Props, { ref }: TaskContext) => ({ target: ref('target') ?? null }),
+  ref: (_props: Props, { ref }: TaskContext) => ({ target: ref('target') }),
   'put-big': async (_props: Props, { bytes }: TaskContext) => {
     try {
       await bytes.put(new Uint8Array(32 * 1024 * 1024 + 1), 'application/octet-stream')
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }
@@ -32,7 +32,7 @@ export default {
   'put-exact': async (_props: Props, { bytes }: TaskContext) => {
     try {
       await bytes.put(new Uint8Array(32 * 1024 * 1024), 'application/octet-stream')
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }
@@ -43,12 +43,16 @@ export default {
     const hash = await bytes.put(new Uint8Array([1, 2, 3]), 'application/octet-stream')
     const back = await bytes.get(hash)
     const none = await bytes.get('sha256-none')
-    return { hash, back: back === undefined ? null : Array.from(back), none: none === undefined ? null : 'some' }
+    return {
+      hash,
+      back: back === undefined ? undefined : Array.from(back),
+      none: none === undefined ? undefined : 'some',
+    }
   },
   'put-fails': async (_props: Props, { bytes }: TaskContext) => {
     try {
       await bytes.put(new Uint8Array([9]), 'text/plain')
-      return { caught: null }
+      return { caught: undefined }
     } catch (error) {
       return { caught: (error as Error).message }
     }

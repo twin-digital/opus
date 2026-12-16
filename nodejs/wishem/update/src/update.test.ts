@@ -58,6 +58,7 @@ const spyStore = () => {
 
 const addOneScript: LoadedScript = {
   name: 'AddOne',
+  code: '',
   componentType: COUNTER,
   props: { count: COUNT },
   handlers: { 'time/advance': (props) => ({ count: (props.count as number) + 1 }) },
@@ -122,10 +123,14 @@ describe('createUpdate: the store', () => {
       'product/add-asset',
       'product/remove-asset',
       'product/set-asset-enabled',
+      'product/set-asset-name',
+      'product/set-entity-name',
       'product/add-component-type',
       'product/remove-component-type',
       'product/add-field',
       'product/remove-field',
+      'product/set-component-type-label',
+      'product/set-field-label',
       'product/add-component',
       'product/remove-component',
       'product/replace-definitions',
@@ -194,7 +199,7 @@ describe('createUpdate: scripts', () => {
   const COUNTER_PROPS = { count: COUNT, ticks: TICKS, now: NOW, ms: MS }
   type Handlers = LoadedScript['handlers']
   const script = (name: string, componentType: string, props: Record<string, string>, handlers: Handlers) =>
-    ({ name, componentType, props, handlers }) satisfies LoadedScript
+    ({ name, code: '', componentType, props, handlers }) satisfies LoadedScript
   const counterScript = (handlers: Handlers, name = 'Counter') => script(name, COUNTER, COUNTER_PROPS, handlers)
   const otherScript = (handlers: Handlers, name = 'Other') => script(name, OTHER, { count: COUNT }, handlers)
   const addOneHandler: Handlers = {
@@ -880,6 +885,7 @@ describe('createUpdate: a component field', () => {
     const seen: unknown[] = []
     const script: LoadedScript = {
       name: 'Link',
+      code: '',
       componentType: LINK,
       props: { target: TARGET },
       handlers: {
@@ -902,6 +908,7 @@ describe('createUpdate: a component field', () => {
 describe('createUpdate: update/send and update/resume with a held fault', () => {
   const faulty: LoadedScript = {
     name: 'Counter',
+    code: '',
     componentType: COUNTER,
     props: { count: COUNT },
     handlers: {
@@ -964,6 +971,7 @@ describe('the exports of the package', () => {
       'TASKS_RESULT',
       'TASKS_STOP',
       'TASK_ENDED',
+      'TASK_STOPPED',
       'TASK_STORAGE_ID',
       'TaskCycleError',
       'UPDATE_ID',

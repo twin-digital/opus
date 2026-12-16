@@ -1,0 +1,40 @@
+{
+  "palette": [
+    "#1a1c2c",
+    "#5d275d",
+    "#b13e53",
+    "#ef7d57",
+    "#ffcd75",
+    "#a7f070",
+    "#38b764",
+    "#257179",
+    "#29366f",
+    "#3b5dc9",
+    "#41a6f6",
+    "#73eff7",
+    "#f4f4f4",
+    "#94b0c2",
+    "#566c86",
+    "#333c57"
+  ],
+  "pixelScale": 1,
+  "outline": { "rule": "required" },
+  "light": "top-left",
+  "mood": "tense and cold, a small ship against a dark sky",
+  "background": "background",
+  "slots": {
+    "player-ship": "a small blue fighter ship that points up",
+    "enemy-a": "a round green alien drone",
+    "enemy-a-2": "the same round green alien drone, with the second picture of its movement",
+    "enemy-b": "a red crab-like alien with two claws",
+    "enemy-c": "a purple jellyfish alien with a wide head",
+    "player-shot": "a thin bright bolt that flies up",
+    "enemy-shot": "a short orange bolt that falls down",
+    "explosion": "a round burst of fire with yellow and orange",
+    "shield-block": "one block of a grey stone shield",
+    "shield-block-2": "one block of a grey stone shield, after one hit",
+    "shield-block-3": "one block of a grey stone shield, after two hits",
+    "lives-icon": "a tiny copy of the player ship",
+    "background": "a dark blue sky with a few single-pixel stars"
+  }
+}

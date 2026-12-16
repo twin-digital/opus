@@ -1,6 +1,7 @@
 /**
  * Steps 2 to 5 of "The test guide" of the change 951-task-status: the status of a task in a view of the workbench.
- * Limits (see `tasks-support.ts`): the sum of the waits is 274 s; the timeout of the test is 300 s.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 307 s, with the changes of
+ * the tab; the timeout of the test is 360 s.
  */
 import { FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
 import {
@@ -17,14 +18,15 @@ import {
   status,
   QUICK_MS,
   quickExpect,
-  TEST_MS,
   test,
 } from './tasks-support.js'
+
+const STATUS_TEST_MS = 360_000
 
 test.use({ actionTimeout: QUICK_MS })
 
 test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', async ({ page, tasks }) => {
-  test.setTimeout(TEST_MS)
+  test.setTimeout(STATUS_TEST_MS)
   const { service, url } = await tasks.startService()
   await tasks.start()
 

@@ -1,0 +1,188 @@
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { decode } from 'fast-png'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { projectFolder, readAssetSlots, slotFile } from './index.js'
+import { IMAGE_BYTES_FIELD, IMAGE_TYPE, modelFolderOf, readProductModel, readSlotAssets } from './test-support.js'
+import type { SlotAsset } from './test-support.js'
+import type { Model } from '@thrashplay/wishem-core'
+import { BLOCK, ENEMY, FORMATION, PLAYER, STAGE } from '../project/product/scripts/rules.ts'
+
+/**
+ * The slots of the issue, with the size of each one in pixels.
+ */
+const SLOTS: Record<string, [number, number]> = {
+  'player-ship': [64, 64],
+  'enemy-a': [64, 64],
+  'enemy-a-2': [64, 64],
+  'enemy-b': [64, 64],
+  'enemy-c': [64, 64],
+  'player-shot': [6, 20],
+  'enemy-shot': [10, 20],
+  explosion: [64, 64],
+  'shield-block': [20, 20],
+  'shield-block-2': [20, 20],
+  'shield-block-3': [20, 20],
+  'lives-icon': [32, 32],
+  background: [608, 688],
+}
+
+const SHIELD_BLOCK_TYPE = 'ct_769bf195-d6f1-4b83-8a4a-572c095bf941'
+const BLOCK_X = 'fld_efbcfd81-bacf-4bcd-85ec-362c49926766'
+const BLOCK_Y = 'fld_e8698964-eda4-4f12-869b-a2d1e0579b45'
+
+/**
+ * The slots that start as a copy of the art of another slot.
+ */
+const COPIES: Record<string, string | undefined> = {
+  'enemy-a-2': 'enemy-a',
+  'shield-block-2': 'shield-block',
+  'shield-block-3': 'shield-block',
+}
+
+let manifest: { slots: SlotAsset[] }
+let model: Model
+
+const pixelsOf = async (file: string) => decode(await readFile(join(projectFolder, file)))
+
+/**
+ * The colors of an image, as `r,g,b,a` texts.
+ */
+const colorsOf = (image: Awaited<ReturnType<typeof pixelsOf>>): Set<string> => {
+  const colors = new Set<string>()
+  for (let at = 0; at < image.data.length; at += image.channels) {
+    colors.add(image.data.slice(at, at + image.channels).join(','))
+  }
+  return colors
+}
+
+beforeAll(async () => {
+  manifest = { slots: await readSlotAssets() }
+  model = await readProductModel()
+})
+
+describe('The manifest of the art slots', () => {
+  it('lists each slot of the issue with its size', () => {
+    expect(Object.fromEntries(manifest.slots.map((slot) => [slot.name, [slot.width, slot.height]]))).toEqual(SLOTS)
+    expect(manifest.slots).toHaveLength(Object.keys(SLOTS).length)
+  })
+
+  it('has the shape that the art judge reads: slots with name, width, height, and description', async () => {
+    const file: unknown = JSON.parse(await readFile(join(projectFolder, 'asset-slots.json'), 'utf8'))
+    expect(Object.keys(file as object)).toEqual(['slots'])
+    for (const slot of (await readAssetSlots()).slots) {
+      expect(Object.keys(slot)).toEqual(['name', 'width', 'height', 'description'])
+    }
+  })
+
+  it('gives a description of one line for each slot', () => {
+    for (const slot of manifest.slots) {
+      expect(slot.description, slot.name).toMatch(/^\S[^\n]{10,}\S$/)
+    }
+  })
+
+  it('names the PNG file of each slot by the name of the slot', () => {
+    for (const slot of manifest.slots) {
+      expect(slotFile(slot.name)).toBe(`product/model/assets/${slot.name}.png`)
+    }
+  })
+
+  it('holds no file in assets/ that is not the file of a slot', async () => {
+    const files = await readdir(join(modelFolderOf(), 'assets'))
+    expect(files.sort()).toEqual(manifest.slots.map((slot) => `${slot.name}.png`).sort())
+  })
+})
+
+describe('The placeholder art', () => {
+  it('each slot asset exists at the size of its slot', async () => {
+    for (const slot of manifest.slots) {
+      const image = await pixelsOf(slot.file)
+      expect([image.width, image.height], slot.name).toEqual([slot.width, slot.height])
+    }
+  })
+
+  it('each image is a filled rectangle of one opaque color', async () => {
+    for (const slot of manifest.slots) {
+      const colors = [...colorsOf(await pixelsOf(slot.file))]
+      expect(colors, slot.name).toHaveLength(1)
+      expect(colors[0]?.split(',')[3], slot.name).toBe('255')
+    }
+  })
+
+  it('each slot has a color of its own, and a slot of the start art has the color of its source', async () => {
+    const colorOf = async (name: string) => [...colorsOf(await pixelsOf(slotFile(name)))][0]
+    const own = manifest.slots.filter((slot) => COPIES[slot.name] === undefined)
+    expect(new Set(await Promise.all(own.map((slot) => colorOf(slot.name)))).size).toBe(own.length)
+    for (const slot of manifest.slots.filter(({ name }) => COPIES[name] !== undefined)) {
+      expect(await colorOf(slot.name), slot.name).toBe(await colorOf(COPIES[slot.name] ?? ''))
+    }
+  })
+})
+
+describe('The assets of the product model', () => {
+  it('each slot is one asset of the model with one image', () => {
+    expect(model.assets.map((asset) => asset.id).sort()).toEqual(manifest.slots.map((slot) => slot.asset).sort())
+    for (const asset of model.assets) {
+      expect(asset.components.map((component) => component.type)).toEqual([IMAGE_TYPE])
+    }
+  })
+
+  it('the map of the asset files gives each asset the file of its slot', async () => {
+    const map = JSON.parse(await readFile(join(modelFolderOf(), 'asset-files.json'), 'utf8')) as {
+      files: { path: string; asset: string; field: string }[]
+    }
+    expect(map.files.map(({ path, asset, field }) => ({ path, asset, field }))).toEqual(
+      manifest.slots.map((slot) => ({ path: `assets/${slot.name}.png`, asset: slot.asset, field: IMAGE_BYTES_FIELD })),
+    )
+  })
+
+  it('an entity uses each asset', () => {
+    const used = new Set(
+      model.entities.flatMap((entity) => entity.components.flatMap((component) => Object.values(component.fields))),
+    )
+    for (const slot of manifest.slots) {
+      expect(used.has(slot.asset), slot.name).toBe(true)
+    }
+  })
+})
+
+describe('The stage', () => {
+  it('is the size of the background slot', () => {
+    expect([STAGE.width, STAGE.height]).toEqual(SLOTS.background)
+  })
+
+  it('holds the 3 rows of 7 enemies, with a gap between enemies, at each edge of the formation', () => {
+    expect(ENEMY.spacing).toBeGreaterThan(ENEMY.width)
+    const width = 6 * ENEMY.spacing + ENEMY.width
+    // The formation turns when the next step passes the limit, so the last position that it reaches is inside it.
+    const lastRight =
+      FORMATION.startX +
+      width +
+      Math.floor((FORMATION.maxX - FORMATION.startX - width) / FORMATION.step) * FORMATION.step
+    const lastLeft =
+      FORMATION.startX - Math.floor((FORMATION.startX - FORMATION.minX) / FORMATION.step) * FORMATION.step
+    expect(FORMATION.minX).toBeGreaterThanOrEqual(0)
+    expect(FORMATION.maxX).toBeLessThanOrEqual(STAGE.width)
+    expect(lastLeft).toBeGreaterThanOrEqual(0)
+    expect(lastRight).toBeLessThanOrEqual(STAGE.width)
+    // A step to the right of the last position turns the formation, so it does not leave the stage.
+    expect(lastRight + FORMATION.step).toBeGreaterThan(FORMATION.maxX)
+  })
+
+  it('keeps the player and each shield block inside the stage', () => {
+    expect(PLAYER.minX).toBeGreaterThanOrEqual(0)
+    expect(PLAYER.maxX + PLAYER.width).toBeLessThanOrEqual(STAGE.width)
+    const blocks = model.entities.flatMap((entity) =>
+      entity.components.filter((component) => component.type === SHIELD_BLOCK_TYPE),
+    )
+    expect(blocks).toHaveLength(18)
+    for (const { fields } of blocks) {
+      const x = fields[BLOCK_X] as number
+      const y = fields[BLOCK_Y] as number
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x + BLOCK.width).toBeLessThanOrEqual(STAGE.width)
+      expect(y + BLOCK.height).toBeLessThanOrEqual(STAGE.height)
+    }
+    expect(BLOCK.width).toBe(SLOTS['shield-block'][0])
+  })
+})

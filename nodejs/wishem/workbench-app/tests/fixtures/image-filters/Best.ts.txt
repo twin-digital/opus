@@ -1,0 +1,27 @@
+import { task } from '@thrashplay/wishem-scripts'
+import type { ImageListItem, Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly images: readonly ImageListItem[] | undefined
+  readonly target: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly bytes: string | undefined }
+}
+
+// An item with no number note `snapped` counts as the largest.
+const snappedOf = ({ notes }: ImageListItem): number =>
+  typeof notes.snapped === 'number' ? notes.snapped : Number.POSITIVE_INFINITY
+
+export default {
+  changed: task(async ({ images }) => {
+    const kept = (images ?? []).filter((item) => !('dropped' in item.notes))
+    if (kept.length === 0) {
+      throw new Error('No image to select: the list has no image that is not dropped.')
+    }
+    // The first item wins a tie.
+    const best = kept.reduce((found, item) => (snappedOf(item) < snappedOf(found) ? item : found))
+    return { through: { target: { bytes: best.image } } }
+  }),
+} satisfies Script<Props, never, Refs>

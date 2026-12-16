@@ -21,6 +21,7 @@ import type { ScriptsPort, TasksPart, UpdatePart } from '@thrashplay/wishem-upda
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
+import { childEnded } from './child-ended.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
@@ -143,6 +144,10 @@ export interface ChildProcessLauncherOptions {
    * The limit of the start of the construct in milliseconds, from the time the process starts it. Default 10000.
    */
   startMs?: number
+  /**
+   * The limit of the thaw of the earlier process in milliseconds, after a restart that fails. Default: `startMs`.
+   */
+  thawMs?: number
   /**
    * The time between two pings in milliseconds. Default 1000.
    */
@@ -420,12 +425,11 @@ const forkConstruct = (
   startReaper(child.pid)
   let finished = false
   let failedSend = false
+  let killed = false
   let endReason: string | undefined
-  const closed = new Promise<string>((resolve) => {
-    child.once('close', (code, signal) => {
-      finished = true
-      resolve(endReason ?? exitText(code, signal))
-    })
+  const closed = childEnded(child).then(({ code, signal }) => {
+    finished = true
+    return endReason ?? exitText(code, signal)
   })
   for (const stream of [child.stdout, child.stderr]) {
     if (stream) {
@@ -463,6 +467,7 @@ const forkConstruct = (
   const killFor = (reason: string) => {
     endReason ??= reason
     if (!finished) {
+      killed = true
       child.kill('SIGKILL')
     }
   }
@@ -538,9 +543,9 @@ const forkConstruct = (
     get finished() {
       return finished
     },
-    // True from the end of the process, and from an error that kills it.
+    // True from the end of the process, and from a kill.
     get ended() {
-      return finished || failedSend
+      return finished || failedSend || killed
     },
     startMessage: (extra: { restart?: true } = {}) => ({
       t: 'start',
@@ -606,6 +611,8 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
   let early = false
   const watch = {
     pending: [] as readonly string[],
+    // The digest of the scripts of the last scan. Not set when the scan gave none.
+    digest: undefined as string | undefined,
     check: () => {
       check()
     },
@@ -639,6 +646,7 @@ const createRestartWatch = (options: ChildProcessLauncherOptions, start: Product
           return
         }
         const names = packagesForNewProcess(packages, readPaths, versions)
+        watch.digest = typeof scan.digest === 'string' ? scan.digest : undefined
         watch.pending = names
         if (names.length > 0) {
           check()
@@ -795,13 +803,15 @@ const servingConstruct = (
     }
   }
 
+  const thawMs = options.thawMs ?? startMs
+
   /**
-   * Sends `thaw`, and kills a process that does not serve again in the start limit.
+   * Sends `thaw`, and kills a process that does not serve again in the thaw limit.
    */
   const thaw = async (): Promise<void> => {
     const timer = setTimeout(() => {
-      killFor(`The construct did not start again in ${secondsText(startMs)}.`)
-    }, startMs)
+      killFor(`The construct did not start again in ${secondsText(thawMs)}.`)
+    }, thawMs)
     try {
       const serving = waitFor(child, stopped, 'serving')
       send({ t: 'thaw' })
@@ -897,11 +907,19 @@ const servingConstruct = (
       return Promise.resolve(closeCalled ? { ok: false, message: CLOSED } : { ok: false, message: CLOSED, ended: true })
     }
     const before = scans.pending
+    const beforeDigest = scans.digest
     restarting = move().then((result) => {
       restarting = undefined
       asked = false
       if (!result.ok) {
-        if (!('waiting' in result) && scans.pending === before) {
+        // A scan of the same scripts is not a load during the restart. An unknown digest is a load.
+        const same =
+          scans.pending === before ||
+          (scans.digest !== undefined &&
+            scans.digest === beforeDigest &&
+            scans.pending.length === before.length &&
+            scans.pending.every((name, index) => name === before[index]))
+        if (!('waiting' in result) && same) {
           scans.pending = []
         }
         // A task, a fault, or a load that ended during the restart gives no later event.
@@ -1093,11 +1111,7 @@ export const checkProductScripts = async (
     serialization: 'json',
   })
   startReaper(child.pid)
-  const closed = new Promise<string>((resolve) => {
-    child.once('close', (code, signal) => {
-      resolve(exitText(code, signal))
-    })
-  })
+  const closed = childEnded(child).then(({ code, signal }) => exitText(code, signal))
   for (const stream of [child.stdout, child.stderr]) {
     if (stream) {
       createInterface({ input: stream }).on('line', (line) => {

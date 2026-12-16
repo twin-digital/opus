@@ -689,6 +689,47 @@ describe('the inputs of the component types, fields, and components in a hub', (
     expect(partOf(replay)).toEqual(partOf(hub))
   })
 
+  it('a rewind restores the label of a field', async () => {
+    const { hub, form } = startSample()
+    expect(
+      await form.submit(storeInputs().setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' })),
+    ).toEqual({ ok: true, seq: 1 })
+    expect(partOf(hub).definitions[0]?.fields[0]?.label).toBe('tint')
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.fields[0]?.label).toBe('color')
+  })
+
+  it('a rewind restores the label of a component type', async () => {
+    const { hub, form } = startSample()
+    await form.submit(storeInputs().setComponentTypeLabel({ componentType: COLOR, label: 'Tint' }))
+    await form.submit(storeInputs().setComponentTypeLabel({ componentType: COLOR, label: 'Hue' }))
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.label).toBe('Tint')
+    expect(await form.submit(hubInputs.rewind(0))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions[0]?.label).toBe('Color')
+  })
+
+  it('a replay gives the same part for each label input', async () => {
+    const { hub, form } = startSample()
+    const inputs = storeInputs()
+    const submitted = [
+      inputs.setComponentTypeLabel({ componentType: COLOR, label: 'Tint' }),
+      inputs.setFieldLabel({ componentType: COLOR, field: F_COLOR, label: 'tint' }),
+    ]
+    for (const input of submitted) {
+      expect(await form.submit(input)).toMatchObject({ ok: true })
+    }
+    const record = hub.record()
+    expect(record.map((entry) => entry.type)).toEqual(submitted.map((input) => input.type))
+    expect(record.every((entry) => entry.source === 'form')).toBe(true)
+    const replay = createHub({
+      subsystems: [createStore({ model: sample })],
+      record: { start: { seq: 0, state: { store: sample } }, inputs: record },
+    })
+    expect(partOf(replay)).toEqual(partOf(hub))
+    expect(partOf(replay).definitions[0]).toMatchObject({ label: 'Tint', fields: [{ label: 'tint' }] })
+  })
+
   describe('with an asset', () => {
     const IMAGE = 'ct_10000000-0000-4000-8000-000000000004'
     const F_BYTES = 'fld_10000000-0000-4000-8000-000000000006'
@@ -1192,5 +1233,226 @@ describe('write-fields in a hub', () => {
     })
     expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
     expect(fieldsOf(hub)).toEqual({ [X]: 101, [Y]: 33 })
+  })
+})
+
+describe('set-asset-name in a hub', () => {
+  const IMG = 'ct_40000000-0000-4000-8000-0000000000a1'
+  const BYTES = 'fld_40000000-0000-4000-8000-0000000000b1'
+  const NAME_T = 'ct_40000000-0000-4000-8000-0000000000a2'
+  const NAME_F = 'fld_40000000-0000-4000-8000-0000000000b2'
+  const NAME_C = 'c_40000000-0000-4000-8000-0000000000d2'
+  const RING = 'a_40000000-0000-4000-8000-0000000000c1'
+  const CRING = 'c_40000000-0000-4000-8000-0000000000d1'
+  const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+  const ringModel: Model = {
+    definitions: [{ id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'string' }] }],
+    entities: [],
+    assets: [
+      { id: RING, enabled: true, components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: 'x' } }] },
+    ],
+  }
+
+  const startRing = () => {
+    const hub = createHub({ subsystems: [createStore({ model: ringModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  const nameValue = (hub: { read: () => Record<string, unknown> }) =>
+    partOf(hub).assets[0]?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]
+
+  it('restores the definitions and the components with a rewind of a new Name component for the asset name', async () => {
+    const { hub, form } = startRing()
+    await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    const before = partOf(hub)
+    const result = await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    expect(result).toEqual({ ok: true, seq: 2 })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG, NAME_T])
+    expect(partOf(hub).assets[0]?.components).toHaveLength(2)
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG])
+    expect(partOf(hub).assets[0]?.components.map((component) => component.id)).toEqual([CRING])
+    expect(partOf(hub)).toEqual(before)
+  })
+
+  it('restores the old name with a rewind of a second asset name', async () => {
+    const { hub, form } = startRing()
+    await form.submit(storeInputs().setAssetEnabled({ asset: RING, enabled: false }))
+    await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    await form.submit(storeInputs().setAssetName({ asset: RING, name: 'Iron ring' }))
+    expect(nameValue(hub)).toBe('Iron ring')
+    expect(await form.submit(hubInputs.rewind(2))).toMatchObject({ ok: true })
+    expect(nameValue(hub)).toBe('Gold ring')
+  })
+
+  it('gives the same part in a new hub that replays the record of the asset name', async () => {
+    const first = startRing()
+    await first.form.submit(storeInputs().setAssetName({ asset: RING, name: 'Gold ring', ids }))
+    await first.form.submit(storeInputs().setAssetName({ asset: RING, name: 'Iron ring' }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual(['store/set-asset-name', 'store/set-asset-name'])
+    expect(record.every((item) => item.source === 'form')).toBe(true)
+
+    const second = startRing()
+    for (const recorded of record) {
+      await second.form.submit({ type: recorded.type, payload: recorded.payload })
+    }
+    expect(second.hub.read().store).toEqual(first.hub.read().store)
+    expect(nameValue(second.hub)).toBe('Iron ring')
+  })
+})
+
+describe('set-entity-name in a hub', () => {
+  const IMG = 'ct_41000000-0000-4000-8000-0000000000a1'
+  const BYTES = 'fld_41000000-0000-4000-8000-0000000000b1'
+  const NAME_T = 'ct_41000000-0000-4000-8000-0000000000a2'
+  const NAME_F = 'fld_41000000-0000-4000-8000-0000000000b2'
+  const NAME_C = 'c_41000000-0000-4000-8000-0000000000d2'
+  const COIN = 'e_41000000-0000-4000-8000-0000000000c1'
+  const CCOIN = 'c_41000000-0000-4000-8000-0000000000d1'
+  const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+  const coinModel: Model = {
+    definitions: [{ id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'string' }] }],
+    entities: [
+      { id: COIN, enabled: true, components: [{ id: CCOIN, type: IMG, enabled: true, fields: { [BYTES]: 'x' } }] },
+    ],
+    assets: [],
+  }
+
+  const startCoin = () => {
+    const hub = createHub({ subsystems: [createStore({ model: coinModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  const nameValue = (hub: { read: () => Record<string, unknown> }) =>
+    partOf(hub).entities[0]?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]
+
+  it('restores the definitions and the components with a rewind of a new entity name component', async () => {
+    const { hub, form } = startCoin()
+    await form.submit(storeInputs().setEntityEnabled({ entity: COIN, enabled: false }))
+    const before = partOf(hub)
+    expect(await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG, NAME_T])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG])
+    expect(partOf(hub).entities[0]?.components.map((component) => component.id)).toEqual([CCOIN])
+    expect(partOf(hub)).toEqual(before)
+  })
+
+  it('restores the old name with a rewind of a second entity name', async () => {
+    const { hub, form } = startCoin()
+    await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))
+    await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Silver coin' }))
+    expect(nameValue(hub)).toBe('Silver coin')
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(nameValue(hub)).toBe('Gold coin')
+  })
+
+  it('gives the same part in a new hub that replays the record of the entity name', async () => {
+    const first = startCoin()
+    await first.form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))
+    await first.form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Silver coin' }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual(['store/set-entity-name', 'store/set-entity-name'])
+    expect(record.every((item) => item.source === 'form')).toBe(true)
+
+    const second = startCoin()
+    for (const recorded of record) {
+      await second.form.submit({ type: recorded.type, payload: recorded.payload })
+    }
+    expect(second.hub.read().store).toEqual(first.hub.read().store)
+    expect(nameValue(second.hub)).toBe('Silver coin')
+  })
+})
+
+describe('remove-asset with clear in a hub', () => {
+  const IMG = 'ct_50000000-0000-4000-8000-0000000000a1'
+  const BYTES = 'fld_50000000-0000-4000-8000-0000000000b1'
+  const USER = 'ct_50000000-0000-4000-8000-0000000000a2'
+  const PICK = 'fld_50000000-0000-4000-8000-0000000000b2'
+  const RING = 'a_50000000-0000-4000-8000-0000000000c1'
+  const GEM = 'a_50000000-0000-4000-8000-0000000000c2'
+  const CRING = 'c_50000000-0000-4000-8000-0000000000d1'
+  const CGEM = 'c_50000000-0000-4000-8000-0000000000d2'
+  const CHERO = 'c_50000000-0000-4000-8000-0000000000d3'
+  const NAME_T = 'ct_50000000-0000-4000-8000-0000000000a3'
+  const NAME_F = 'fld_50000000-0000-4000-8000-0000000000b3'
+  const NAME_C = 'c_50000000-0000-4000-8000-0000000000d4'
+  const HERO = 'e_50000000-0000-4000-8000-0000000000e1'
+  const useModel: Model = {
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'string' }] },
+      { id: USER, label: 'User', fields: [{ id: PICK, label: 'pick', type: 'asset' }] },
+    ],
+    entities: [
+      { id: HERO, enabled: true, components: [{ id: CHERO, type: USER, enabled: true, fields: { [PICK]: RING } }] },
+    ],
+    assets: [
+      { id: RING, enabled: true, components: [{ id: CRING, type: IMG, enabled: true, fields: { [BYTES]: 'x' } }] },
+      { id: GEM, enabled: true, components: [{ id: CGEM, type: IMG, enabled: true, fields: { [BYTES]: 'y' } }] },
+    ],
+  }
+  const startUse = () => {
+    const hub = createHub({ subsystems: [createStore({ model: useModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  const pickOf = (hub: { read: () => Record<string, unknown> }) => partOf(hub).entities[0]?.components[0]?.fields[PICK]
+
+  it('restores the asset and the field with a rewind of a removal with clear', async () => {
+    const { hub, form } = startUse()
+    await form.submit(storeInputs().setAssetEnabled({ asset: GEM, enabled: false }))
+    expect(await form.submit(storeInputs().removeAsset(RING, { clear: true }))).toEqual({ ok: true, seq: 2 })
+    expect(pickOf(hub)).toBeUndefined()
+    expect(partOf(hub).assets.map((asset) => asset.id)).toEqual([GEM])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).assets.map((asset) => asset.id)).toEqual([RING, GEM])
+    expect(pickOf(hub)).toBe(RING)
+  })
+
+  it('gives the same part in a new hub that replays a record with clear true', async () => {
+    const first = startUse()
+    await first.form.submit(storeInputs().removeAsset(RING, { clear: true }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual(['store/remove-asset'])
+    expect(record[0]?.payload).toEqual({ asset: RING, clear: true })
+    expect(record[0]?.source).toBe('form')
+    const replay = createHub({
+      subsystems: [createStore({ model: useModel })],
+      record: { start: { seq: 0, state: { store: useModel } }, inputs: record },
+    })
+    expect(replay.read().store).toEqual(first.hub.read().store)
+    expect(pickOf(replay)).toBeUndefined()
+  })
+
+  it('gives the same part in a new hub that replays a record with an asset name and clear', async () => {
+    const first = startUse()
+    const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+    await first.form.submit(storeInputs().setAssetName({ asset: GEM, name: 'Gem', ids }))
+    await first.form.submit(storeInputs().setAssetName({ asset: GEM, name: 'Blue gem' }))
+    await first.form.submit(storeInputs().removeAsset(RING, { clear: true }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual([
+      'store/set-asset-name',
+      'store/set-asset-name',
+      'store/remove-asset',
+    ])
+    const replay = createHub({
+      subsystems: [createStore({ model: useModel })],
+      record: { start: { seq: 0, state: { store: useModel } }, inputs: record },
+    })
+    expect(replay.read().store).toEqual(first.hub.read().store)
+    const gem = partOf(replay).assets.find((asset) => asset.id === GEM)
+    expect(gem?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]).toBe('Blue gem')
+    expect(pickOf(replay)).toBeUndefined()
   })
 })

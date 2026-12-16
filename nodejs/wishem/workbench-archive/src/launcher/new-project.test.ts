@@ -3,7 +3,14 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { validateModel } from '@thrashplay/wishem-core'
+import {
+  POSITION_TYPE_ID,
+  POSITION_X_FIELD_ID,
+  POSITION_Y_FIELD_ID,
+  validateModel,
+  type ComponentTypeDefinition,
+} from '@thrashplay/wishem-core'
+import { imageType } from '@thrashplay/wishem-image-pipeline'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
@@ -11,6 +18,7 @@ import { ProjectError } from './project-paths.js'
 import { WORKSPACE_FILES } from './workspace.js'
 
 const IMAGE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
+const POSITION_FILE = 'ct_5994c154-8574-4b2e-a8ce-732c5d4c3159.json'
 const SAMPLE_IMAGE = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'model', 'definitions', IMAGE_FILE)
 
 const failAfterLayout = async (staging: string, root: string) => {
@@ -70,6 +78,7 @@ describe('newProject', () => {
         'product/model/',
         'product/model/definitions/',
         `product/model/definitions/${IMAGE_FILE}`,
+        `product/model/definitions/${POSITION_FILE}`,
         'product/model/state.json',
         'product/package.json',
         'product/scripts/',
@@ -83,6 +92,8 @@ describe('newProject', () => {
         'workbench/scripts/AppBar.script.gen.ts',
         'workbench/scripts/AppBar.script.json',
         'workbench/scripts/AppBar.ts',
+        'workbench/views/',
+        'workbench/views/react/',
       ].sort(),
     )
     expect(await readFile(join(target, 'product', 'model', 'state.json'), 'utf8')).toBe('{ "entities": [] }\n')
@@ -93,19 +104,49 @@ describe('newProject', () => {
     expect(existsSync(join(target, 'package.json'))).toBe(false)
     expect(existsSync(join(target, 'pnpm-lock.yaml'))).toBe(false)
     expect(existsSync(join(target, 'node_modules'))).toBe(false)
-    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE])
+    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE, POSITION_FILE])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
+    expect(await readdir(join(target, 'workbench', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
     expect(await readdir(join(target, 'product', 'tests'))).toEqual([])
     expect(paths.productTests).toBe(join(target, 'product', 'tests'))
   })
 
-  it('writes the type Image of the sample product, and it is valid', async () => {
+  it('writes the type Image of the sample product with the fields width and height, and it is valid', async () => {
     const target = join(await temp(), 'my-game')
     await newProject(target)
     const text = await readFile(join(target, 'product', 'model', 'definitions', IMAGE_FILE), 'utf8')
-    expect(text).toBe(await readFile(SAMPLE_IMAGE, 'utf8'))
-    const result = validateModel({ definitions: [JSON.parse(text)], entities: [] })
+    const written = JSON.parse(text) as ComponentTypeDefinition
+    const sample = JSON.parse(await readFile(SAMPLE_IMAGE, 'utf8')) as ComponentTypeDefinition
+    expect(written).toEqual({
+      ...sample,
+      fields: [
+        ...sample.fields,
+        { id: expect.stringMatching(/^fld_/) as string, label: 'width', type: 'number' },
+        { id: expect.stringMatching(/^fld_/) as string, label: 'height', type: 'number' },
+      ],
+    })
+    expect(imageType({ definitions: [written], entities: [], assets: [] })?.id).toBe(written.id)
+    const result = validateModel({ definitions: [written], entities: [] })
+    expect(result).toMatchObject({ ok: true, warnings: [] })
+  })
+
+  it('writes the type Position with the IDs of core, and the model with two types is valid', async () => {
+    const target = join(await temp(), 'my-game')
+    await newProject(target)
+    const read = async (file: string): Promise<unknown> =>
+      JSON.parse(await readFile(join(target, 'product', 'model', 'definitions', file), 'utf8'))
+    expect(POSITION_FILE).toBe(`${POSITION_TYPE_ID}.json`)
+    const position = await read(POSITION_FILE)
+    expect(position).toEqual({
+      id: POSITION_TYPE_ID,
+      label: 'Position',
+      fields: [
+        { id: POSITION_X_FIELD_ID, label: 'x', type: 'number' },
+        { id: POSITION_Y_FIELD_ID, label: 'y', type: 'number' },
+      ],
+    })
+    const result = validateModel({ definitions: [await read(IMAGE_FILE), position], entities: [] })
     expect(result).toMatchObject({ ok: true, warnings: [] })
   })
 
@@ -248,6 +289,8 @@ describe('writeLayout with files of the code storage', () => {
         'package.json',
         'scripts/',
         'scripts/A.ts',
+        'views/',
+        'views/react/',
       ])
     } finally {
       vi.doUnmock('@thrashplay/wishem-workbench')

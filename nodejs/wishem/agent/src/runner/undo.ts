@@ -1,5 +1,6 @@
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { RecordedInput } from '@thrashplay/wishem-hub'
+import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
 import { copyNotes, isPathItem } from '../wishes/undo-notes.js'
 
 /**
@@ -27,7 +28,7 @@ const PREFIXES = ['store/', 'product/', 'code/', 'product-code/', 'bytes/'] as c
 
 const PACKAGE_LATER_TYPES = ['packages/add', 'packages/remove', 'packages/set-files']
 
-const isLaterType = (type: string): boolean =>
+export const isLaterType = (type: string): boolean =>
   type === 'constructs/start' ||
   (type.startsWith('packages/') ?
     PACKAGE_LATER_TYPES.includes(type)
@@ -41,7 +42,7 @@ const pathsOf = (input: RecordedInput): string[] => {
 /**
  * The items of a later change. A change of code gives one item for each path. Other changes give one item.
  */
-const itemsOf = (input: RecordedInput): string[] => {
+export const itemsOf = (input: RecordedInput): string[] => {
   const { type } = input
   if (type.startsWith('code/')) {
     const paths = pathsOf(input)
@@ -82,15 +83,21 @@ export interface LaterChanges {
 }
 
 /**
- * The later changes: the live inputs after `first` with another source than `wish` that change the model, the code,
- * the asset bytes, the package files, or the product constructs. The inputs `packages/lock`, `packages/report`, and
- * `packages/install` are not later changes.
+ * The later changes: the live inputs after `first` with another source than `wish` and than `RECONCILER_SOURCE` that
+ * change the model, the code, the package files, or the product constructs. An input `bytes/...` is not a later change.
+ * The inputs `packages/lock`, `packages/report`, and `packages/install` are not later changes.
  */
 export const laterChanges = (live: readonly RecordedInput[], wish: string, first: number): LaterChanges => {
   const items: string[] = []
   const seqs: number[] = []
   for (const input of live) {
-    if (input.seq <= first || input.source === wish || !isLaterType(input.type)) {
+    if (
+      input.seq <= first ||
+      input.source === wish ||
+      input.source === RECONCILER_SOURCE ||
+      input.type.startsWith('bytes/') ||
+      !isLaterType(input.type)
+    ) {
       continue
     }
     seqs.push(input.seq)

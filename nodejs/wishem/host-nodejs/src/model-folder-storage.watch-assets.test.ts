@@ -148,9 +148,9 @@ describe('the storage subsystem watches the asset files', () => {
 
   interface StartOptions {
     /**
-     * The assets of the model, each with the hash. Their asset file is `PATH1`.
+     * The assets of the model, each with the hash and the asset file. Default file: `PATH1`.
      */
-    assets?: [string, string][]
+    assets?: [string, string, string?][]
     /**
      * The model has no asset file and a map entry that `restores` holds.
      */
@@ -207,14 +207,23 @@ describe('the storage subsystem watches the asset files', () => {
     for (const data of hidden) {
       await hiddenStore.write(data)
     }
-    const files = present ?? (assets.length > 0 && !restore ? { [PATH1]: RING } : {})
+    const files =
+      present ??
+      (assets.length > 0 && !restore ?
+        Object.fromEntries(
+          assets.map(([, hash, file = PATH1]) => [
+            file,
+            [RING, RING2].find((data) => contentHash(data) === hash) ?? RING,
+          ]),
+        )
+      : {})
     if (Object.keys(files).length > 0) {
       await mkdir(assetPath('assets'))
       for (const [name, data] of Object.entries(files)) {
         await writeFile(assetPath(name), data)
       }
     }
-    const map = assets.map(([id]) => mapEntry(id))
+    const map = assets.map(([id, , file]) => mapEntry(id, file))
     if (assets.length > 0) {
       await writeFile(assetPath('asset-files.json'), `${JSON.stringify({ files: map }, null, 2)}\n`)
     }
@@ -225,12 +234,15 @@ describe('the storage subsystem watches the asset files', () => {
     )
     const firstBytes: ModelBytes = {
       entries,
-      files: new Map(assets.length > 0 && !restore ? [[PATH1, assets[0][1]]] : []),
+      files: new Map(
+        assets.length > 0 && !restore ? assets.map(([, hash, file = PATH1]) => [file, hash] as const) : [],
+      ),
       existing: new Set(),
       byteFiles: new Map(),
       map: restore ? [] : map,
       edits,
       restores: restore ? map : [],
+      held: map,
       problems: [],
       warnings: [],
     }
@@ -335,17 +347,19 @@ describe('the storage subsystem watches the asset files', () => {
       expect(filesInputs()).toEqual([])
     })
 
-    it('sends one set-field for each value of a shared file', async () => {
+    it('sends one set-field for the value of the saved file of two equal files', async () => {
+      const PATH2 = 'assets/image-6a1b2c3d.png'
       await start({
         assets: [
           [A1, RING_HASH],
-          [A2, RING_HASH],
+          [A2, RING_HASH, PATH2],
         ],
       })
-      await scanAfter(() => save(PATH1, RING2))
-      expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/set-field', 'store/set-field'])
+      await scanAfter(() => save(PATH2, RING2))
+      expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/set-field'])
       const values = store().assets.map((item) => (item.components[0].fields as Record<string, string>)[FLD_BYTES])
-      expect(values).toEqual([RING2_HASH, RING2_HASH])
+      expect(values).toEqual([RING_HASH, RING2_HASH])
+      expect(await bytes(PATH1)).toEqual(RING)
     })
 
     it('sends no add for bytes that the byte index has', async () => {
@@ -425,7 +439,7 @@ describe('the storage subsystem watches the asset files', () => {
       await start({ assets: [[A1, RING_HASH]] })
       const scan = await scanAfter(() => save(PATH1, 'text'))
       expect(scan.submitted.map((input) => input.type)).toEqual(['bytes/add', 'store/set-field'])
-      const problem = lines.find((line) => line.startsWith(`wishem: problem in ${PATH1}: `))
+      const problem = lines.find((line) => line.startsWith(`wishem: problem in ${PATH1}:`))
       expect(problem).toContain('application/octet-stream')
       expect(problem).toContain('image/*')
       expect(lines).toContain('wishem: the last correct model stays')
@@ -588,7 +602,7 @@ describe('the storage subsystem watches the asset files', () => {
       await start({ assets: [[A1, RING_HASH]] })
       await setState(ABC_HASH)
       await until(() => lines.includes('wishem: the last correct model stays'), 'line of the refusal')
-      expect(lines.some((line) => line.startsWith('wishem: problem in state.json: '))).toBe(true)
+      expect(lines.some((line) => line.startsWith('wishem: problem in state.json:'))).toBe(true)
       expect(filesInputs()).toEqual([])
       expect(part()[ABC_HASH]).toBeUndefined()
       expect(store().assets[0].components[0].fields).toEqual({ [FLD_BYTES]: RING_HASH })

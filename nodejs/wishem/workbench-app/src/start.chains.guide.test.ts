@@ -351,10 +351,11 @@ describe('the test guide: a chain of tasks and a cycle', () => {
       await stop(first)
       const second = start()
       await second.lineWhen(
-        `wishem: warning in state.json: Entity ${E_A} has the field "next" of "Stage", which refers to the component "${B}", and the component references make a cycle: ${A} -> ${B} -> ${A}`,
+        `: Entity ${E_A} has the field "next" of "Stage", which refers to the component "${B}", and the component references make a cycle: ${A} -> ${B} -> ${A}`,
         1,
         START_MS,
       )
+      expect(second.output()).toMatch(/wishem: warning in state\.json:\d+:\d+: Entity /)
       await second.lineWhen('wishem: link at ', 1, START_MS)
       await stop(second)
     },

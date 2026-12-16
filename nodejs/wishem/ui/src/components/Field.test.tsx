@@ -31,6 +31,23 @@ describe('Field', () => {
 
   const probe = () => view.container.querySelector<HTMLInputElement>('[data-testid="probe"]')
 
+  it('marks the error text as a shown error, and marks nothing with no error', () => {
+    draw(
+      <Field label='Speed' error='Use a number.'>
+        <Probe />
+      </Field>,
+    )
+    const marked = Array.from(view.container.querySelectorAll('[data-shown-error]'))
+    expect(marked.map((item) => item.textContent)).toEqual(['Use a number.'])
+    expect(marked[0]?.id).toBe(probe()?.getAttribute('aria-describedby'))
+    draw(
+      <Field label='Speed' error=''>
+        <Probe />
+      </Field>,
+    )
+    expect(view.container.querySelector('[data-shown-error]')).toBeNull()
+  })
+
   it('names the control with the label', () => {
     draw(
       <Field label='Speed'>

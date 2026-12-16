@@ -31,6 +31,7 @@ describe('projectPaths', () => {
     expect(projectPaths(root)).toEqual({
       root,
       workbenchModel: join(root, 'workbench', 'model'),
+      workbenchViews: join(root, 'workbench', 'views', 'react'),
       workbenchScripts: join(root, 'workbench', 'scripts'),
       productModel: join(root, 'product', 'model'),
       productViews: join(root, 'product', 'views', 'react'),
@@ -42,6 +43,17 @@ describe('projectPaths', () => {
   it('gives productTests, also when product/tests does not exist', async () => {
     const root = await project()
     expect(projectPaths(root).productTests).toBe(join(root, 'product', 'tests'))
+  })
+
+  it('gives workbenchViews when workbench/views/react exists', async () => {
+    const root = await project()
+    await mkdir(join(root, 'workbench', 'views', 'react'), { recursive: true })
+    expect(projectPaths(root).workbenchViews).toBe(join(root, 'workbench', 'views', 'react'))
+  })
+
+  it('gives workbenchViews, also when workbench/views/react does not exist', async () => {
+    const root = await project()
+    expect(projectPaths(root).workbenchViews).toBe(join(root, 'workbench', 'views', 'react'))
   })
 
   it('gives productScripts when product/scripts exists', async () => {

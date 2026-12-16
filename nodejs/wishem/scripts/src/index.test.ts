@@ -8,6 +8,7 @@ describe('the root entry', () => {
       [
         'EVENT_VALUE_LIMITS',
         'MAX_SECRETS',
+        'ModelCommandError',
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
         'SEND_INPUT',
@@ -17,8 +18,10 @@ describe('the root entry', () => {
         'changedScripts',
         'checkScripts',
         'createLookups',
+        'codeHash',
         'codeMark',
         'createRandom',
+        'criteriaMarkOf',
         'deniedPackage',
         'errorText',
         'eventValuesProblem',
@@ -34,6 +37,11 @@ describe('the root entry', () => {
         'taskOptions',
         'taskWarnings',
         'wishCodeMark',
+        'PIPELINE_NOTES',
+        'RESERVED_NOTES',
+        'STAGE_FIELDS',
+        'stage',
+        'stageMark',
       ].sort(),
     )
   })

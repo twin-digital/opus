@@ -1,12 +1,12 @@
 // Usage: node --test state.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { testFolder } from './test-folders.mjs'
 
-mkdirSync('.superpowers', { recursive: true })
-const base = resolve(mkdtempSync(join('.superpowers', 'state-test-')))
+const base = resolve(testFolder('state-test-'))
 
 // A fake `gh`. `pages` maps a part of a REST path to its pages. Without `--paginate`, it gives page 1 only.
 const fakeGh = ({ pages, board }) => `#!/usr/bin/env node
@@ -19,9 +19,13 @@ if (args[1] === 'rate_limit') {
   console.log(JSON.stringify(limit))
 } else if (args[1] === 'graphql') {
   console.log(JSON.stringify({ data: { rateLimit: { ...limit, resetAt: '1970-01-01T01:00:00Z' } } }))
-} else if (args[0] === 'project') {
+} else if (args.some((arg) => arg.startsWith('orgs/twin-digital/projectsV2/6/items?'))) {
   if (typeof board === 'string') fail(board)
-  console.log(JSON.stringify(board))
+  // REST gives the Status value only when the request names its field.
+  const named = args.some((arg) => arg.includes('fields[]=451429469'))
+  for (const page of args.includes('--paginate') ? board : board.slice(0, 1)) {
+    for (const item of page) console.log(JSON.stringify(named ? item : { ...item, fields: [] }))
+  }
 } else if (args[0] === 'api') {
   const path = args.find((arg) => arg.startsWith('repos/'))
   const jq = args[args.indexOf('--jq') + 1]
@@ -58,7 +62,18 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapshot, milestones } = {}) => {
+const state = ({
+  pages = {},
+  board = [[]],
+  git = '#!/bin/sh\n',
+  snapshot,
+  milestones,
+  log,
+  limits,
+  now,
+  mail,
+  lead,
+} = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
   if (milestones) {
     mkdirSync(join(bin, 'control'), { recursive: true })
@@ -69,11 +84,38 @@ const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapsho
     writeFileSync(join(bin, name), text)
     chmodSync(join(bin, name), 0o755)
   }
+  if (log !== undefined) writeFileSync(join(bin, 'resources.csv'), log)
+  if (limits) {
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(join(bin, 'control/limits.json'), JSON.stringify(limits))
+  }
   if (snapshot) {
     mkdirSync(join(bin, 'work'))
     writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify(snapshot))
   }
+  for (const [reader, name, sent] of mail ?? []) {
+    mkdirSync(join(bin, 'mail', `to-${reader}`), { recursive: true })
+    writeFileSync(join(bin, 'mail', `to-${reader}`, `${name}.md`), `---\nid: ${name}\nsent: ${sent}\n---\ntext\n`)
+  }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  if (lead) {
+    // A fake proc folder with one live lead process, and a transcript that a tool call wrote at `lead.touched`.
+    const proc = join(bin, 'proc')
+    mkdirSync(join(proc, '77'), { recursive: true })
+    writeFileSync(join(proc, '77', 'stat'), `77 (claude) S 1 ${Array(17).fill(0).join(' ')} 555 0`)
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(
+      join(bin, 'control/lead-pids.json'),
+      JSON.stringify({ sess: { pid: 77, started: lead.dead ? '1' : '555', at: AT } }),
+    )
+    mkdirSync(join(bin, 'projects/-workspace-opus'), { recursive: true })
+    const transcript = join(bin, 'projects/-workspace-opus/sess.jsonl')
+    writeFileSync(transcript, '{}\n')
+    utimesSync(transcript, new Date(lead.touched), new Date(lead.touched))
+    env.WISHEM_PROC_DIR = proc
+    env.WISHEM_PROJECTS_DIR = join(bin, 'projects')
+  }
+  if (now) env.WISHEM_NOW = now
   delete env.WISHEM_LEAD_SHEET
   const result = spawnSync(process.execPath, [join(import.meta.dirname, 'state.mjs')], { encoding: 'utf8', env })
   assert.equal(result.status, 0, result.stderr)
@@ -122,9 +164,36 @@ test('gives the state of the checks of each pull request', () => {
 const LEFT = 'rate limit: 0 of 5000 left, reset at 1970-01-01T01:00:00.000Z'
 
 test('names the limit and the time of the reset when the read of the board is refused', () => {
-  const out = state({ board: 'unknown owner type' })
-  const line = `unknown: the GraphQL read of the project board failed (error: GitHub GraphQL ${LEFT}: unknown owner type)`
+  const refused = 'gh: API rate limit exceeded (HTTP 403)'
+  const out = state({ board: refused })
+  const line = `unknown: the read of the project board failed (error: GitHub REST ${LEFT}: ${refused})`
   assert.ok(out.includes(line), out)
+})
+
+const OPTIONS = { 'In Progress': 'f04b0216', Blocked: '6e1cb228', Done: 'f27ade21' }
+const boardItem = (number, title, status) => ({
+  content_type: 'Issue',
+  content: { number, title },
+  fields: [{ id: 451429469, name: 'Status', value: status ? { id: OPTIONS[status] } : null }],
+})
+
+test('lists the In Progress items and then the Blocked items from each page of the board, with no GraphQL call', () => {
+  const out = state({
+    board: [
+      [
+        boardItem(1, 'first blocked', 'Blocked'),
+        boardItem(2, 'done', 'Done'),
+        boardItem(3, 'first work', 'In Progress'),
+      ],
+      [boardItem(4, 'no status'), boardItem(5, 'second work', 'In Progress')],
+    ],
+  })
+  const [, after] = out.split('## Project items that are not Todo and not Done\n')
+  assert.equal(
+    after.split('\n## ')[0].trim(),
+    '- In Progress: #3 first work\n- In Progress: #5 second work\n- Blocked: #1 first blocked',
+  )
+  assert.doesNotMatch(out, /GraphQL/)
 })
 
 test('prints a line in place of an empty section when a REST read fails', () => {
@@ -240,7 +309,7 @@ test('state.mjs runs from a folder that has only its own imports (the copy of th
   mkdirSync(join(bin, 'work'))
   writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify({ at: Date.now(), current: [], leftovers: [] }))
   for (const name of ['gh', 'git', 'pgrep']) {
-    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: { items: [] } }) : '#!/bin/sh\n')
+    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: [[]] }) : '#!/bin/sh\n')
     chmodSync(join(bin, name), 0o755)
   }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
@@ -248,4 +317,85 @@ test('state.mjs runs from a folder that has only its own imports (the copy of th
   const result = spawnSync(process.execPath, [join(copy, 'state.mjs')], { encoding: 'utf8', env, timeout: 60_000 })
   assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/)
   assert.equal(result.status, 0, result.stderr)
+})
+
+const LOG = (time) => `time,mem_mb\n2026-12-10T10:00:00.000Z,5\n${time},6\n`
+const AT = '2026-12-10T12:00:00.000Z'
+
+test('prints RESOURCE LOG STALE with the minutes when the last log line is older than the limit', () => {
+  const out = state({ log: LOG('2026-12-10T11:50:00.000Z'), now: AT })
+  assert.match(out, /^RESOURCE LOG STALE 10$/m)
+})
+
+test('prints no stale line for a fresh log, a missing log, or a limit that the age does not pass', () => {
+  assert.doesNotMatch(state({ log: LOG('2026-12-10T11:58:00.000Z'), now: AT }), /RESOURCE LOG STALE/)
+  assert.doesNotMatch(state({ now: AT }), /RESOURCE LOG STALE/)
+  const limits = { stops: { maxLogAgeMinutes: 30 } }
+  assert.doesNotMatch(state({ log: LOG('2026-12-10T11:50:00.000Z'), now: AT, limits }), /RESOURCE LOG STALE/)
+  assert.match(state({ log: LOG('2026-12-10T11:20:00.000Z'), now: AT, limits }), /^RESOURCE LOG STALE 40$/m)
+})
+
+const MAIL_AT = '2026-12-10T12:00:00.000Z'
+
+test('prints MAIL UNREAD for each mail of the concierge and of the lead that waits more than 30 minutes', () => {
+  const out = state({
+    now: MAIL_AT,
+    mail: [
+      ['lead', 'old-lead', '2026-12-10T09:00:00.000Z'],
+      ['concierge', 'old-concierge', '2026-12-10T11:20:00.000Z'],
+      ['lead', 'fresh-lead', '2026-12-10T11:45:00.000Z'],
+    ],
+  })
+  assert.match(out, /^MAIL UNREAD lead old-lead 180 min$/m)
+  assert.match(out, /^MAIL UNREAD concierge old-concierge 40 min$/m)
+  assert.doesNotMatch(out, /fresh-lead/)
+})
+
+test('prints at most 3 MAIL UNREAD lines for each reader and then one line with the count of the rest', () => {
+  const mail = Array.from({ length: 5 }, (_, index) => ['lead', `m${index}`, '2026-12-10T09:00:00.000Z'])
+  const out = state({ now: MAIL_AT, mail })
+  assert.equal(out.match(/^MAIL UNREAD lead m\d /gm)?.length, 3)
+  assert.match(out, /^MAIL UNREAD lead 2 more$/m)
+  assert.doesNotMatch(state({ now: MAIL_AT, mail: mail.slice(0, 3) }), /more/)
+})
+
+test('prints no MAIL UNREAD line for an empty mailbox', () => {
+  assert.doesNotMatch(state({ now: MAIL_AT }), /MAIL UNREAD/)
+})
+
+const waitingPull = { ...pull(7, 'ok'), title: 'feat(wishem): waits' }
+const passed = {
+  'pulls?': [[waitingPull]],
+  'commits/ok/check-runs': checks([check('one', 'success')]),
+  'commits/ok/status': noStatus,
+}
+const busy = { at: 1, slots: { total: { milestones: { 9: [{ id: 'a', verdict: 'live' }] } } } }
+const quiet = { at: 1, current: [], leftovers: [], slots: { total: { milestones: {} } } }
+
+test('prints LEAD IDLE when the lead has no tool call for 20 minutes, no agent runs, and a pull request waits', () => {
+  const out = state({ now: AT, pages: passed, snapshot: quiet, lead: { touched: '2026-12-10T11:30:00.000Z' } })
+  assert.match(out, /^LEAD IDLE 30 min with no running agent while #7 waits$/m)
+})
+
+test('prints no LEAD IDLE line when a tool call is recent, an agent runs, no pull request waits, or the lead is dead', () => {
+  const idle = { touched: '2026-12-10T11:30:00.000Z' }
+  const cases = {
+    recent: { lead: { touched: '2026-12-10T11:50:00.000Z' }, snapshot: quiet, pages: passed },
+    agent: { lead: idle, snapshot: busy, pages: passed },
+    'no pull request': { lead: idle, snapshot: quiet, pages: {} },
+    dead: { lead: { ...idle, dead: true }, snapshot: quiet, pages: passed },
+    unread: {
+      lead: idle,
+      snapshot: { ...quiet, slots: { total: { milestones: { 9: [{ id: 'a', verdict: 'unread' }] } } } },
+      pages: passed,
+    },
+    draft: { lead: idle, snapshot: quiet, pages: { ...passed, 'pulls?': [[{ ...waitingPull, draft: true }]] } },
+    'checks run': {
+      lead: idle,
+      snapshot: quiet,
+      pages: { ...passed, 'commits/ok/check-runs': checks([check('one', null)]) },
+    },
+  }
+  for (const [name, options] of Object.entries(cases))
+    assert.doesNotMatch(state({ now: AT, ...options }), /LEAD IDLE/, name)
 })

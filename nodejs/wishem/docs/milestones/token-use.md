@@ -21,7 +21,7 @@ S=nodejs/wishem/docs/flow-scripts
 
 ## Scripts for the events of the lead agent
 
-4. Run `node $S/dispatch-check.mjs --role implementer --model opus --implementers 0 --total 0 --stability --issue-number 1072`. Result: `DISPATCH no: model opus is not permitted for the role implementer (permitted: sonnet)`.
+4. Run `node $S/dispatch-check.mjs --role implementer --model opus --implementers 0 --total 0 --stability --issue-number 1072`. Result: `DISPATCH no: the role implementer uses the model sonnet, not opus. Give model "sonnet" on the Agent call.`.
 5. Run `node $S/dispatch-check.mjs --role scout --model haiku --delegation --total 0`. Result: `DISPATCH yes`.
 
 ## The steps of a finisher

@@ -134,7 +134,7 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
 
     // Step 2: `Show all 23` with the keyboard.
     const appliedBefore = client.applied.length
-    await button(page, 'Import PNG').focus({ timeout: WAIT })
+    await button(page, 'Add image').focus({ timeout: WAIT })
     await page.keyboard.press('Tab')
     await expect(button(page, 'Show all 23 assets')).toBeFocused({ timeout: WAIT })
     await page.keyboard.press('Enter')
@@ -157,7 +157,7 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     await expect(page.locator('body')).toHaveAttribute('data-guide', 'loaded', { timeout: WAIT })
     // An input of step 2 would be before the add. The storage sends `asset-files/set` after the add.
     const sent = client.applied.slice(appliedBefore).map((input) => input.type)
-    expect(sent.filter((type) => type !== 'asset-files/set')).toEqual(['store/add-asset'])
+    expect(sent.filter((type) => type !== 'asset-files/set' && type !== 'changes/report')).toEqual(['store/add-asset'])
 
     // Step 4: a change of the select `Model` shows the last 8 again.
     await selectModel(page, 'Game')
@@ -170,14 +170,14 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     await expect(countText(page, '24 of 24 shown')).toBeVisible({ timeout: WAIT })
     await expect(button(page, 'Show the last 8 assets')).toBeFocused({ timeout: WAIT })
 
-    // Step 5: a rewind to a short model moves the focus to `Import PNG`.
+    // Step 5: a rewind to a short model moves the focus to `Add image`.
     const rewound = await within('the rewind', client.port.submit(hubInputs.rewind(base ?? 0)))
     expect(rewound).toMatchObject({ ok: true })
     await expect(items(page)).toHaveCount(startIds.length, { timeout: WAIT })
     await expect(shortIds(page)).toHaveText(startIds.map(shortOf), { timeout: WAIT })
     await expect(section(page).getByText(/ of \d+ shown$/)).toHaveCount(0, { timeout: WAIT })
     await expect(section(page).getByRole('button', { name: /^Show / })).toHaveCount(0, { timeout: WAIT })
-    await expect(button(page, 'Import PNG')).toBeFocused({ timeout: WAIT })
+    await expect(button(page, 'Add image')).toBeFocused({ timeout: WAIT })
   } finally {
     try {
       if (base !== undefined) {

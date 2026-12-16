@@ -394,4 +394,38 @@ describe('PackagesPanel', () => {
     expect(view.container.querySelectorAll('li[data-package="noise"]')).toHaveLength(1)
     expect(text().match(/Remove noise from the product\?/g)).toHaveLength(1)
   })
+
+  describe('the fold', () => {
+    const body = () => view.container.querySelector<HTMLElement>('[data-slot="body"]')
+
+    it('has the button Fold Packages and gives the other state to onFold', () => {
+      const onFold = vi.fn()
+      draw({ folded: false, onFold })
+      const fold = button('Fold Packages')
+      expect(fold?.getAttribute('aria-expanded')).toBe('true')
+      pressElement(fold as Element)
+      expect(onFold).toHaveBeenCalledWith(true)
+    })
+
+    it('shows only the header and the button Open Packages when it is folded', () => {
+      draw({ folded: true, onFold: vi.fn() })
+      expect(button('Open Packages')?.getAttribute('aria-expanded')).toBe('false')
+      expect(body()?.hidden).toBe(true)
+      expect(view.container.querySelector('h2')?.textContent).toBe('Packages')
+    })
+
+    it('keeps the text of the form while it is folded', () => {
+      const form = { name: 'left-pad', range: 'latest', side: 'product' as const }
+      draw({ folded: false, onFold: vi.fn(), form })
+      const field = view.container.querySelector('input')
+      draw({ folded: true, onFold: vi.fn(), form })
+      expect(view.container.querySelector('input')).toBe(field)
+      expect((field as HTMLInputElement).value).toBe('left-pad')
+    })
+
+    it('draws no fold button with no onFold', () => {
+      draw()
+      expect(button('Fold Packages')).toBeUndefined()
+    })
+  })
 })

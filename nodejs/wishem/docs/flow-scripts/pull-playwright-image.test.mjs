@@ -33,5 +33,5 @@ test('pull runs docker pull and gives its exit code', () => {
 test('the job ui-part pulls the image before test:ui', () => {
   const job = read('.github/workflows/ci.yaml').split('\n  ui-part:\n')[1]
   const step = job.indexOf('node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs')
-  assert.ok(step !== -1 && step < job.indexOf('turbo run test:ui'))
+  assert.ok(step !== -1 && step < job.indexOf('ui-run.mjs run'))
 })

@@ -169,6 +169,11 @@ export const readPlayTest: Tool<PlayTestNameArgs> = (context, { name }) => {
   return Promise.resolve({ ok: true, value: { name, rule, steps, expect } })
 }
 
+/**
+ * The total time limit of one call of `runPlayTests`, in ms from its start.
+ */
+export const RUN_PLAY_TESTS_LIMIT_MS = 240_000
+
 const NOT_KEPT_FAILURE = 'No kept play-test has this name.'
 
 interface PlayTestItem {
@@ -179,9 +184,11 @@ interface PlayTestItem {
 
 /**
  * Runs each kept play-test, or each named one, one after the other in the order of the names. A name that is not kept
- * and a file that is not correct give an item with `pass` `false`.
+ * and a file that is not correct give an item with `pass` `false`. The call handles the first name always. Before each
+ * next name, when the total limit is reached, the call stops and gives the names that it did not handle as `notRun`.
  */
 export const runPlayTests: Tool<RunPlayTestsArgs> = async (context, { names }) => {
+  const start = performance.now()
   const product = productOf(context)
   if ('ok' in product) {
     return product
@@ -200,8 +207,12 @@ export const runPlayTests: Tool<RunPlayTestsArgs> = async (context, { names }) =
     : a > b ? 1
     : 0,
   )
+  const limitMs = runner.options.runAllLimitMs ?? RUN_PLAY_TESTS_LIMIT_MS
   const results: PlayTestItem[] = []
-  for (const name of wanted) {
+  for (const [index, name] of wanted.entries()) {
+    if (index > 0 && performance.now() - start >= limitMs) {
+      return { ok: true, value: { results, notRun: wanted.slice(index) } }
+    }
     const text = kept.get(name)
     if (text === undefined) {
       results.push({ name, pass: false, failures: [NOT_KEPT_FAILURE] })
@@ -227,5 +238,5 @@ export const runPlayTests: Tool<RunPlayTestsArgs> = async (context, { names }) =
     const failures = checkExpectations(parsed.test, run.result, product.model).map(describeFailure)
     results.push({ name, pass: failures.length === 0, failures })
   }
-  return { ok: true, value: { results } }
+  return { ok: true, value: { results, notRun: [] } }
 }

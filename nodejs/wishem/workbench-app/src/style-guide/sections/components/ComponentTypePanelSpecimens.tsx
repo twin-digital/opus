@@ -1,7 +1,15 @@
 import { useState } from 'react'
-import { ComponentTypePanel, type ComponentTypePanelProps } from '../../../components/ComponentTypePanel.js'
+import {
+  ComponentTypePanel,
+  type ComponentTypePanelProps,
+  type EditOutcome,
+  type TypeEditProps,
+} from '../../../components/ComponentTypePanel.js'
 import { ScriptStatusBadge } from '../../../components/ScriptStatusBadge.js'
 import type { ScriptInfo, ScriptStatus } from '../../../components/script-status.js'
+import { fieldLabelError, typeLabelError } from '../../../components/type-edit.js'
+import type { OwnerCount } from '../../../components/type-edit.js'
+import { Drive } from '../../Drive.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
@@ -27,15 +35,79 @@ export const color: ScriptInfo = {
   stored: { text: WISH, by: 'designer' },
 }
 
+const SIDECAR = `{
+  "componentType": "ct_specimen"
+}
+`
+
+const VIEW = `export const ClearColor = () => null
+`
+
+const ONE_FILE = [{ path: 'scripts/Color.ts', text: CODE }]
+const FILES = [
+  ...ONE_FILE,
+  { path: 'scripts/Color.script.json', text: SIDECAR },
+  { path: 'views/ClearColor.tsx', text: VIEW },
+  { path: 'views/ClearColor.view.json', text: SIDECAR },
+]
+
+const done = (): Promise<EditOutcome> => Promise.resolve({ ok: true })
+
+/**
+ * The edit callbacks of a specimen. `type` is the type that the checks read.
+ */
+const editOf = (
+  type: { label: string; fields: TypeEditProps['fields'] },
+  uses: OwnerCount = { entities: 0, assets: 0 },
+): NonNullable<TypeEditProps['edit']> => ({
+  rename: done,
+  remove: done,
+  labelError: (label) =>
+    typeLabelError(
+      label,
+      {
+        assets: [],
+        entities: [],
+        definitions: [
+          { id: 'ct_specimen', label: type.label, fields: [] },
+          { id: 'ct_other', label: 'Enemy', fields: [] },
+        ],
+      },
+      'ct_specimen',
+    ),
+  uses,
+  addField: done,
+  renameField: done,
+  removeField: done,
+  fieldLabelError: (label, self) =>
+    fieldLabelError(label, { id: 'ct_specimen', label: type.label, fields: [...type.fields] }, self),
+  values: () => ({ entities: 2, assets: 0 }),
+})
+
+const colorFields: TypeEditProps['fields'] = [{ id: 'fld_color', label: 'color', type: 'string' }]
+const playerFields: TypeEditProps['fields'] = [
+  { id: 'fld_x', label: 'x', type: 'number' },
+  { id: 'fld_title', label: 'title', type: 'string' },
+]
+const assetTypes = [
+  { id: 'ct_image', label: 'Image' },
+  { id: 'ct_sound', label: 'Sound' },
+]
+
 const base: ComponentTypePanelProps = {
   label: 'Color',
   target: 'product',
-  fields: [{ label: 'color', type: 'string' }],
+  fields: colorFields,
+  assetTypes,
+  edit: editOf({ label: 'Color', fields: colorFields }),
   info: color,
   entityCount: 1,
   secrets: [],
   storedSecrets: { status: 'ready', names: [] },
   onSaveKey: () => Promise.resolve({ ok: true }),
+  files: ONE_FILE,
+  file: undefined,
+  onFile: noop,
   tab: 'wish',
   onTab: noop,
   box: { key: 0, draft: WISH },
@@ -51,10 +123,57 @@ const STATUSES: readonly ScriptStatus[] = ['none', 'from-wish', 'hand-written', 
 /**
  * The panel with its own tab, so the tabs work in the specimen.
  */
-export const Panel = (props: Partial<ComponentTypePanelProps>) => {
+export const Panel = ({ noEdit = false, ...props }: Partial<ComponentTypePanelProps> & { noEdit?: boolean }) => {
   const [tab, setTab] = useState<'wish' | 'code'>(props.tab ?? 'wish')
-  return <ComponentTypePanel {...base} {...props} tab={tab} onTab={setTab} />
+  const [file, setFile] = useState(props.file)
+  const { edit: _edit, ...rest } = { ...base, ...props }
+  const edit = props.edit ?? base.edit
+  return (
+    <ComponentTypePanel
+      {...rest}
+      {...(!noEdit && edit !== undefined && { edit })}
+      file={file}
+      onFile={setFile}
+      tab={tab}
+      onTab={setTab}
+    />
+  )
 }
+
+const player = {
+  label: 'Player',
+  fields: playerFields,
+  entityCount: 0,
+  info: { status: 'none', views: [], secrets: [] },
+} as const
+
+/**
+ * The panel of `Player` with two fields, driven to a state of its fields.
+ */
+const PlayerPanel = ({
+  drive,
+  edit,
+  noEdit,
+}: {
+  drive?: (steps: Parameters<Parameters<typeof Drive>[0]['drive']>[0]) => Promise<void>
+  edit?: NonNullable<TypeEditProps['edit']>
+  noEdit?: boolean
+}) => {
+  const panel = (
+    <Panel
+      label={player.label}
+      fields={player.fields}
+      info={player.info}
+      entityCount={player.entityCount}
+      box={{ key: 0, draft: '' }}
+      edit={edit ?? editOf(player)}
+      {...(noEdit === true && { noEdit })}
+    />
+  )
+  return drive === undefined ? panel : <Drive drive={drive}>{panel}</Drive>
+}
+
+const MARKS = ['error', 'warning', 'message'] as const
 
 const sprite: ScriptInfo = { status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] }
 
@@ -85,9 +204,39 @@ export const ComponentTypePanelSpecimens = () => (
         <Panel tab='code' />
       </div>
     </Specimen>
+    <Specimen label='Code, marked line'>
+      <div className='grid gap-4' data-testid='ctp-code-marked'>
+        {MARKS.map((severity) => (
+          <Panel
+            key={severity}
+            tab='code'
+            codeMark={severity === 'error' ? 'error' : undefined}
+            markedLine={{
+              line: 7,
+              scroll: false,
+              severity,
+              message: `The ${severity} of the script Color in the handler.`,
+            }}
+          />
+        ))}
+      </div>
+    </Specimen>
+    <Specimen label='Code, line not in the file'>
+      <div data-testid='ctp-code-gone'>
+        <Panel
+          tab='code'
+          markedLine={{ line: 40, scroll: false, severity: 'error', message: 'The script Color failed.' }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Code, files of a type'>
+      <div data-testid='ctp-code-files'>
+        <Panel tab='code' files={FILES} codeMark='warning' />
+      </div>
+    </Specimen>
     <Specimen label='Component type panel, no script'>
       <div data-testid='ctp-none'>
-        <Panel label='Sprite' fields={[]} info={sprite} entityCount={0} box={{ key: 0, draft: '' }} />
+        <Panel label='Sprite' fields={[]} files={[]} info={sprite} entityCount={0} box={{ key: 0, draft: '' }} />
       </div>
     </Specimen>
     <Specimen label='Component type panel, error'>
@@ -121,6 +270,116 @@ export const ComponentTypePanelSpecimens = () => (
     <Specimen label='Component type panel, gone'>
       <div data-testid='ctp-gone'>
         <Panel gone />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, fields'>
+      <div data-testid='ctp-fields'>
+        <PlayerPanel />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, add field'>
+      <div data-testid='ctp-add'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Add field')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, add bytes field'>
+      <div data-testid='ctp-add-bytes'>
+        <PlayerPanel
+          drive={async ({ press, type, choose }) => {
+            await press('Add field')
+            await type('Label', 'picture')
+            await choose('Type', 'bytes')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, add asset field'>
+      <div data-testid='ctp-add-asset'>
+        <PlayerPanel
+          drive={async ({ press, type, choose }) => {
+            await press('Add field')
+            await type('Label', 'sprite')
+            await choose('Type', 'asset')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, add field error'>
+      <div data-testid='ctp-add-error'>
+        <PlayerPanel
+          drive={async ({ press, type }) => {
+            await press('Add field')
+            await type('Label', 'x')
+            await press('Add')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, rename field'>
+      <div data-testid='ctp-rename-field'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Rename field title')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, remove field check'>
+      <div data-testid='ctp-remove-field'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Remove field x')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, rename type'>
+      <div data-testid='ctp-rename-type'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Rename')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, remove type check'>
+      <div data-testid='ctp-remove-type'>
+        <PlayerPanel
+          drive={async ({ press }) => {
+            await press('Remove component type')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, remove type refused'>
+      <div data-testid='ctp-remove-type-refused'>
+        <PlayerPanel
+          edit={editOf(player, { entities: 2, assets: 0 })}
+          drive={async ({ press }) => {
+            await press('Remove component type')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, saving'>
+      <div data-testid='ctp-saving'>
+        <PlayerPanel
+          edit={{ ...editOf(player), addField: () => new Promise<EditOutcome>(() => undefined) }}
+          drive={async ({ press, type }) => {
+            await press('Add field')
+            await type('Label', 'z')
+            await press('Add')
+          }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Component type panel, edit disabled'>
+      <div data-testid='ctp-edit-disabled'>
+        <PlayerPanel noEdit />
       </div>
     </Specimen>
     <Specimen label='Component type panel, narrow'>

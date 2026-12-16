@@ -1,10 +1,11 @@
 // Usage: node --test resource-log.test.mjs
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
+import { slotLockNames } from './limits.mjs'
 
 const script = join(import.meta.dirname, 'resource-log.mjs')
 const base = mkdtempSync(join(tmpdir(), 'resource-log-test-'))
@@ -93,4 +94,83 @@ test('each pressure column holds the value of its file, line, and window', async
     mem_psi_some60: '3.60',
     mem_psi_full60: '4.60',
   })
+})
+
+/** Starts the logger, waits for its log file, and returns the child, the state folder, and the exit promise. */
+const startLogger = async (env = {}) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  const child = spawn(process.execPath, [script], {
+    env: { ...process.env, WISHEM_STATE_DIR: state, ...env },
+    stdio: 'ignore',
+  })
+  started.push(child)
+  const exit = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal })))
+  const end = Date.now() + 20_000
+  while (!existsSync(join(state, 'resources.csv')) && Date.now() < end)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  return { child, exit, out: join(state, 'resource-log.out') }
+}
+
+test('a signal that stops the logger gives its name in resource-log.out', async () => {
+  const { child, exit, out } = await startLogger()
+  child.kill('SIGTERM')
+  const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
+  assert.notEqual(result.signal, 'SIGKILL')
+  assert.equal(result.code, 143)
+  assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: SIGTERM$/m)
+})
+
+test('an error that stops the logger gives its message in resource-log.out', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const { exit, out } = await startLogger({ WISHEM_CGROUP_DIR: cgroup })
+  const result = await Promise.race([exit, new Promise((_, no) => setTimeout(() => no(new Error('no exit')), 15_000))])
+  assert.notEqual(result.code, 0)
+  assert.match(readFileSync(out, 'utf8'), /^\S+ resource-log stopped: error: .*cpu\.stat/m)
+})
+
+test('heavy_lock_held counts the held locks of slots above 4', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const holders = []
+  try {
+    for (const name of [slotLockNames()[4], slotLockNames()[9]]) {
+      const ready = join(lockDir, `${name}.ready`)
+      const holder = spawn('flock', [join(lockDir, name), 'sh', '-c', `touch ${ready}; sleep 60`], {
+        detached: true,
+        stdio: 'ignore',
+      })
+      holders.push(holder)
+      const end = Date.now() + 10_000
+      while (!existsSync(ready) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50))
+      assert.ok(existsSync(ready), `${name} is held`)
+    }
+    const [header, row] = await firstSample(undefined, { WISHEM_LOCK_DIR: lockDir })
+    assert.equal(row.split(',')[header.split(',').indexOf('heavy_lock_held')], '2')
+  } finally {
+    for (const holder of holders) {
+      try {
+        process.kill(-holder.pid, 'SIGKILL')
+      } catch {
+        // The holder has ended.
+      }
+    }
+  }
+})
+
+test('an argument that is not a positive number starts no logger and writes no row', () => {
+  const before = `${OLD_HEADER}\n${OLD_ROW}\n`
+  for (const argument of ['--help', 'abc', '', '0', '-1', 'NaN', 'Infinity']) {
+    const state = mkdtempSync(join(base, 'state-'))
+    const log = join(state, 'resources.csv')
+    writeFileSync(log, before)
+    // A logger that starts is killed at the timeout, and then its status is null.
+    const result = spawnSync(process.execPath, [script, argument], {
+      env: { ...process.env, WISHEM_STATE_DIR: state },
+      encoding: 'utf8',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    })
+    assert.equal(result.status, 2, `exit code for '${argument}'`)
+    assert.match(result.stderr, /^Usage: node resource-log\.mjs \[interval-ms\]/)
+    assert.equal(readFileSync(log, 'utf8'), before)
+  }
 })

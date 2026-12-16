@@ -295,14 +295,17 @@ export const dueEvents = () =>
       })
   : []
 
-/** Adds one event of a due item. `since` is the `since` of the item; it ties the event to this item and not to an older item of the same id. */
-export const dueEvent = (id, event, by, since) =>
-  appendFileSync(DUE_LOG, `${JSON.stringify({ id, event, at: now(), by, ...(since ? { since } : {}) })}\n`)
+/** Adds one event of a due item. `since` is the `since` of the item; it ties the event to this item and not to an older item of the same id. `step2` is the step-2 result of `board-sync`; an empty value writes no field. */
+export const dueEvent = (id, event, by, since, step2) =>
+  appendFileSync(
+    DUE_LOG,
+    `${JSON.stringify({ id, event, at: now(), by, ...(since ? { since } : {}), ...(step2 ? { step2 } : {}) })}\n`,
+  )
 
-/** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. */
-export const finishDue = (id, by) => {
+/** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. `step2` goes into the stamp (see `dueEvent`). */
+export const finishDue = (id, by, step2) => {
   const item = readDue().find((entry) => entry.meta?.id === id)
-  dueEvent(id, 'done', by, item?.meta.since)
+  dueEvent(id, 'done', by, item?.meta.since, step2)
   if (item && 'at' in item.meta) {
     mkdirSync(join(DUE, 'done'), { recursive: true })
     const target = join(DUE, 'done', basename(item.file))
@@ -326,7 +329,12 @@ export const dueEventOf = (item, event) =>
   event.id === item.meta.id &&
   (event.since ? event.since === item.meta.since : Date.parse(event.at) >= dueCreated(item))
 
-/** Returns each due item with `last` (the last `done` time), `next`, and `due`. An item with no `done` line is due. Only the events of this item count (`dueEventOf`). */
+/**
+ * Returns each due item with `done` (the last `done` time), `next`, `due`, `started` (the last `start` time), and `blocks`.
+ * An item with no `done` line is due. Only the events of this item count (`dueEventOf`).
+ * `blocks` is true for an item with `every` that is due, is late by more than its interval (counted from its last `done`, else from its creation), and has no `start` after its last `done`.
+ * An item whose body starts with `For the concierge only` never blocks.
+ */
 export const dueStatus = (at = Date.now()) => {
   const events = dueEvents()
   return readDue()
@@ -341,6 +349,10 @@ export const dueStatus = (at = Date.now()) => {
         : done + duration(item.meta.every)
       const on = item.meta.on === 'true'
       const due = on && at >= next && !('at' in item.meta && done >= next)
+      const started = last('start')
+      const interval = 'every' in item.meta ? duration(item.meta.every) : NaN
+      const late = at - (done === 0 ? dueCreated(item) : next)
+      const blocks = due && late > interval && started <= done && !/^For the concierge only/.test(item.body)
       return {
         id: item.meta.id,
         file: item.file,
@@ -348,6 +360,8 @@ export const dueStatus = (at = Date.now()) => {
         done,
         next,
         shown: last('shown'),
+        started,
+        blocks,
         due,
         body: item.body,
         meta: item.meta,

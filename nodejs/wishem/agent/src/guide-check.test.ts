@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { STANDARD_FIELDS } from '@thrashplay/wishem-image-pipeline/stage-types'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { installPackage, makeProject } from './check/packages-test-support.js'
@@ -40,6 +41,14 @@ const withSecrets = ({ sidecar, definition }: Fixture, secrets: readonly string[
   sidecar: { ...sidecar, secrets },
   definition,
 })
+
+const stageFixture = (): Fixture => {
+  const { sidecar, definition } = fixtureOf(
+    'd',
+    STANDARD_FIELDS.map(({ name, type }) => [name, type] as const),
+  )
+  return { sidecar: { ...sidecar, stage: { each: true } }, definition }
+}
 
 const referenceFixture = (): Fixture => {
   const base = fixtureOf('4', [
@@ -153,6 +162,7 @@ const generatorFixture = (): Fixture => {
     ['batch', 'number'],
     ['list', 'string'],
     ['images', 'image-list'],
+    ['price', 'number'],
   ])
   const requires: Record<string, unknown> = {
     target: [{ name: 'images', type: 'image-list' }],
@@ -168,6 +178,7 @@ const latestFixture = (shared: readonly (readonly [name: string, type: FieldType
   const base = fixtureOf('f', [
     ['images', 'image-list'],
     ['target', 'component'],
+    ['selected', 'string'],
   ])
   const requires = [
     { name: 'bytes', type: 'bytes', accept: 'image/*' },
@@ -195,32 +206,46 @@ interface GuideCase {
    * The check gets the map of the toolkit of a workbench view.
    */
   readonly toolkit?: boolean
+  /**
+   * A file of `src/test/topics/` that holds the only example. The case reads no topic.
+   */
+  readonly example?: string
 }
 
 const GUIDES: readonly GuideCase[] = [
   {
-    file: 'generators.md',
+    file: 'src/test/topics/generator.ts.txt',
     kind: 'script',
     language: 'ts',
     name: 'Generator',
-    section: 'The script',
+    example: 'generator.ts.txt',
     fixtures: [withSecrets(generatorFixture(), ['pixellab'])],
   },
   {
-    file: 'generators.md',
+    file: 'src/test/topics/latest.ts.txt',
     kind: 'script',
     language: 'ts',
     name: 'Latest',
-    section: 'The select step',
+    example: 'latest.ts.txt',
     fixtures: [latestFixture()],
   },
   {
-    file: 'generators.md',
+    file: 'src/test/topics/generator.tsx.txt',
     kind: 'view',
     language: 'tsx',
     name: 'Generator',
+    example: 'generator.tsx.txt',
     toolkit: true,
     fixtures: [generatorFixture()],
+  },
+  {
+    file: 'src/test/topics/latest.tsx.txt',
+    kind: 'view',
+    language: 'tsx',
+    name: 'Latest',
+    example: 'latest.tsx.txt',
+    toolkit: true,
+    fixtures: [latestFixture()],
   },
   {
     file: 'script-api.md',
@@ -245,6 +270,22 @@ const GUIDES: readonly GuideCase[] = [
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
+  {
+    file: 'stage-types.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Upscale',
+    section: 'A stage that costs money',
+    fixtures: [withSecrets(stageFixture(), ['upscaler'])],
+  },
+  {
+    file: 'stage-types.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Flip',
+    section: 'The example Flip',
+    fixtures: [stageFixture()],
+  },
   {
     file: 'tasks.md',
     kind: 'script',
@@ -277,6 +318,9 @@ const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}
 
 const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
 
+const topicExample = (file: string): Promise<string> =>
+  readFile(new URL(`./test/topics/${file}`, import.meta.url), 'utf8')
+
 const sectionOf = (text: string, section: string | undefined): string =>
   section === undefined ? text : (text.split(/^## /m).find((part) => part.startsWith(`${section}\n`)) ?? '')
 
@@ -297,12 +341,14 @@ afterAll(async () => {
 
 describe.each(GUIDES)(
   'the $language examples of guide/$file ($kind $name)',
-  ({ file, kind, language, fixtures, section, toolkit, name = 'Example' }) => {
+  ({ file, kind, language, fixtures, section, toolkit, example: exampleFile, name = 'Example' }) => {
     it(
       'give no problem in the real check process',
       async () => {
-        const text = sectionOf(await guideText(file), section)
-        const examples = blocksOf(text).filter((block) => block.language === language)
+        const examples =
+          exampleFile === undefined ?
+            blocksOf(sectionOf(await guideText(file), section)).filter((block) => block.language === language)
+          : [{ language, line: 1, text: await topicExample(exampleFile) }]
         expect(examples).toHaveLength(fixtures.length)
         for (const [index, example] of examples.entries()) {
           const { sidecar, definition } = fixtures[index]
@@ -338,35 +384,28 @@ describe('the first ts example of guide/tasks.md', () => {
   )
 })
 
-describe('the ts example of guide/generators.md', () => {
+describe('the ts example of the generator fixture', () => {
   it(
     'gives a problem that names pixellab with a sidecar that declares no secret',
     async () => {
-      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
+      const example = await topicExample('generator.ts.txt')
       const { sidecar, definition } = generatorFixture()
-      const result = await checker.checkCode(
-        'script',
-        'Generator',
-        example.text,
-        JSON.stringify(sidecar),
-        [definition],
-        {
-          folder: join(base, 'scripts'),
-        },
-      )
+      const result = await checker.checkCode('script', 'Generator', example, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
       expect(JSON.stringify(result.problems)).toContain('pixellab')
     },
     TIMEOUT,
   )
 })
 
-describe('a copy of the ts example of guide/generators.md', () => {
+describe('a copy of the ts example of the generator fixture', () => {
   it(
     'gives a problem when it pushes a string into images of the target',
     async () => {
-      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
-      const code = example.text.replace(/target: \{ images[^}]*\}/, "target: { images: 'x' }")
-      expect(code).not.toBe(example.text)
+      const example = await topicExample('generator.ts.txt')
+      const code = example.replace(/target: \{ images[^}]*\}/, "target: { images: 'x' }")
+      expect(code).not.toBe(example)
       const { sidecar, definition } = withSecrets(generatorFixture(), ['pixellab'])
       const result = await checker.checkCode('script', 'Generator', code, JSON.stringify(sidecar), [definition], {
         folder: join(base, 'scripts'),
@@ -377,14 +416,13 @@ describe('a copy of the ts example of guide/generators.md', () => {
   )
 })
 
-describe('a copy of the select block of guide/generators.md', () => {
+describe('a copy of the select fixture', () => {
   it(
     'gives a problem when it pushes a number into prompt of the target',
     async () => {
-      const text = sectionOf(await guideText('generators.md'), 'The select step')
-      const [example] = blocksOf(text).filter((block) => block.language === 'ts')
-      const code = example.text.replace('{ target: push }', '{ target: { ...push, prompt: 1 } }')
-      expect(code).not.toBe(example.text)
+      const example = await topicExample('latest.ts.txt')
+      const code = example.replace('{ target: push }', '{ target: { ...push, prompt: 1 } }')
+      expect(code).not.toBe(example)
       const { sidecar, definition } = latestFixture()
       const result = await checker.checkCode('script', 'Latest', code, JSON.stringify(sidecar), [definition], {
         folder: join(base, 'scripts'),
@@ -395,13 +433,12 @@ describe('a copy of the select block of guide/generators.md', () => {
   )
 })
 
-describe('a copy of the select block of guide/generators.md with a number field and a boolean field', () => {
+describe('a copy of the select fixture with a number field and a boolean field', () => {
   it(
     'gives no problem',
     async () => {
-      const text = sectionOf(await guideText('generators.md'), 'The select step')
-      const [example] = blocksOf(text).filter((block) => block.language === 'ts')
-      const code = example.text
+      const example = await topicExample('latest.ts.txt')
+      const code = example
         .replace("['prompt'] as const", "['prompt', 'width', 'tiled'] as const")
         .replace(
           'readonly prompt: string | undefined',
@@ -468,7 +505,7 @@ describe('the ts examples of guide/packages.md', () => {
   )
 })
 
-describe('the ts examples of guide/image-filters.md', () => {
+describe('the ts examples of the chain fixtures Snap, Fill, and Best', () => {
   let root: string
 
   beforeAll(() => {
@@ -482,7 +519,9 @@ describe('the ts examples of guide/image-filters.md', () => {
     })
 
   const examplesOf = async () =>
-    blocksOf(await guideText('image-filters.md')).filter((block) => block.language === 'ts')
+    Promise.all(
+      ['snap.ts.txt', 'fill.ts.txt', 'best.ts.txt'].map(async (file) => ({ line: 1, text: await topicExample(file) })),
+    )
 
   it(
     'give no problem against the real fast-png',
@@ -516,7 +555,7 @@ describe('the text of the guide', () => {
     const text = await guideText('script-api.md')
     expect(text).toContain('`checkScript`')
     expect(text).toContain(
-      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
+      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the values `task` and `stage` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
     )
     expect(text).toContain('A package of `devDependencies` gives types only')
     expect(text).toContain('`.ts` path')
@@ -575,6 +614,14 @@ describe('the text of the guide', () => {
     expect(text).toContain('The stage takes only `update/send` and `tasks/stop`.')
   })
 
+  it('view-api tells the agent to keep a choice in a field and to set it with wishem.setField', async () => {
+    const text = await guideText('view-api.md')
+    const part = sectionOf(text, 'The prop wishem')
+    expect(part).toContain('A choice that must stay after a reload goes in a field of the component.')
+    expect(part).toContain('The view reads it from its prop and changes it with `wishem.setField`.')
+    expect(part).toContain('Use view state only for a short display state.')
+  })
+
   it('view-api gives the status of a task in a view', async () => {
     const text = await guideText('view-api.md')
     const words = ['wishem.task', 'wishem.stopTask()', 'wishem.taskOf(component)', 'IDLE_TASK', 'outOfDate']
@@ -604,5 +651,22 @@ describe('the text of the guide', () => {
     expect(prompt).not.toContain('#875')
     expect(prompt).not.toMatch(/No tool writes/i)
     expect(prompt).toContain('Correct each problem of a check')
+  })
+
+  it('names editScript and editView, and the rule of an edit', async () => {
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('`editScript`')
+      expect(text, file).toContain('`editView`')
+    }
+    for (const file of ['script-api.md', 'view-api.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('for a small change')
+      expect(text, file).toContain('for a new')
+    }
+    for (const file of ['script-api.md', 'view-api.md', 'sidecars.md']) {
+      const text = await guideText(file)
+      expect(text, file).toContain('writes nothing when the check finds a problem')
+    }
   })
 })

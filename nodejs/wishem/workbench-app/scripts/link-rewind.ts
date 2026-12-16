@@ -8,10 +8,11 @@ import { parseArgs } from 'node:util'
 import { taskView, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RemotePort } from '@thrashplay/wishem-hub'
 import type { TasksPart } from '@thrashplay/wishem-update'
+import { limitFrom } from './link-rewind-limit.ts'
 
 const USAGE = 'Usage: node link-rewind.ts --component <id> [--url <link>]'
 const DEFAULT_URL = 'ws://127.0.0.1:4747/link'
-const LIMIT_MS = 10_000
+const LIMIT_MS = limitFrom(process.env)
 
 /**
  * A failure that ends the client with its message and exit code 1.
@@ -21,7 +22,7 @@ class Failure extends Error {}
 const limited = <T>(promise: Promise<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Failure('no answer in 10 s'))
+      reject(new Failure(`no answer in ${String(LIMIT_MS / 1000)} s`))
     }, LIMIT_MS)
     promise.then(resolve, reject).finally(() => {
       clearTimeout(timer)

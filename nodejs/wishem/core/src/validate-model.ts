@@ -54,12 +54,13 @@ const describeValue = (value: unknown): string =>
 const agrees = (type: FieldType, value: unknown): boolean =>
   type === 'number' ? typeof value === 'number' && Number.isFinite(value)
   : type === 'boolean' ? typeof value === 'boolean'
-  : type === 'reference-list' || type === 'asset-list' || type === 'image-list' ? Array.isArray(value)
+  : type === 'reference-list' || type === 'asset-list' || type === 'image-list' || type === 'component-list' ?
+    Array.isArray(value)
   : typeof value === 'string'
 
 export interface ValidateOptions {
   /**
-   * The other models that a `component` value can name, after the model itself. Default: none.
+   * The other models that a `component` value and a `component-list` item can name, after the model itself. Default: none.
    */
   targets?: readonly Model[]
 }
@@ -142,11 +143,16 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
   }
 
   /**
-   * Reads the `requires` list of a `component` field. Gives the list when it has no problem.
+   * Reads the `requires` list of a `component` or `component-list` field. Gives the list when it has no problem.
    */
-  const readRequirements = (value: unknown, path: Path, thing: string): FieldRequirement[] | undefined => {
+  const readRequirements = (
+    value: unknown,
+    path: Path,
+    thing: string,
+    fieldType: FieldType,
+  ): FieldRequirement[] | undefined => {
     if (!Array.isArray(value)) {
-      error(path, `${thing} has the type "component" and \`requires\` that is not a list`)
+      error(path, `${thing} has the type "${fieldType}" and \`requires\` that is not a list`)
       return undefined
     }
     const before = problems.length
@@ -193,6 +199,35 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
   }
 
   const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
+
+  /**
+   * Reads a list of distinct IDs with the prefix, and gives each correct item to `use`. Gives a copy of the list, or
+   * `undefined` when it has a problem.
+   */
+  const readIdList = (
+    value: readonly unknown[],
+    prefix: 'e' | 'a' | 'c',
+    fieldPath: Path,
+    valueThing: string,
+    use: (id: Id, path: Path, thing: string) => void,
+  ): Id[] | undefined => {
+    const seen = new Set<string>()
+    const before = problems.length
+    value.forEach((item, itemIndex) => {
+      const itemPath = [...fieldPath, itemIndex]
+      const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
+      if (!checkId(item, prefix, itemThing, itemPath)) {
+        return
+      }
+      if (seen.has(item)) {
+        error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
+      } else {
+        seen.add(item)
+        use(item, itemPath, itemThing)
+      }
+    })
+    return problems.length === before ? [...(value as Id[])] : undefined
+  }
 
   /**
    * Reads one item of an `image-list` value. Gives the copy of the item, or `undefined` when it has a problem.
@@ -354,9 +389,14 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
                 definition.requires = rawField.requires
               }
             }
-          } else if (rawField.type === 'component') {
+          } else if (rawField.type === 'component' || rawField.type === 'component-list') {
             if (rawField.requires !== undefined) {
-              const requires = readRequirements(rawField.requires, [...fieldPath, 'requires'], fieldThing)
+              const requires = readRequirements(
+                rawField.requires,
+                [...fieldPath, 'requires'],
+                fieldThing,
+                rawField.type,
+              )
               if (requires !== undefined) {
                 definition.requires = requires
               }
@@ -364,7 +404,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
           } else if (rawField.requires !== undefined) {
             error(
               [...fieldPath, 'requires'],
-              `${fieldThing} has \`requires\`, but only a field of the type "asset", "asset-list", or "component" has it`,
+              `${fieldThing} has \`requires\`, but only a field of the type "asset", "asset-list", "component", or "component-list" has it`,
             )
           }
         }
@@ -429,7 +469,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
       const idOk = checkId(raw.id, prefix, thing, [...path, 'id'])
       if (idOk) {
         if (ownerIds.has(raw.id as Id)) {
-          error([...path, 'id'], `${thing} has an ID that another ${kind.toLowerCase()} has`)
+          error(path, `${thing} has an ID that another ${kind.toLowerCase()} has`)
         }
         ownerIds.add(raw.id as Id)
       }
@@ -491,45 +531,44 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
               `${thing} has the value ${describeValue(value)} for the field "${field.label}" of "${type.label}", but the type of the field is "${field.type}"`,
             )
           } else if (field.type === 'reference-list') {
-            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
-            const seen = new Set<string>()
-            const before = problems.length
-            ;(value as unknown[]).forEach((item, itemIndex) => {
-              const itemPath = [...fieldPath, itemIndex]
-              const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
-              if (!checkId(item, 'e', itemThing, itemPath)) {
-                return
-              }
-              if (seen.has(item)) {
-                error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
-              } else {
-                seen.add(item)
-                references.push({ id: item, path: itemPath, thing: itemThing })
-              }
-            })
-            if (problems.length === before) {
-              fields[fieldId] = [...(value as Id[])]
+            const items = readIdList(
+              value as unknown[],
+              'e',
+              fieldPath,
+              `${thing} has the field "${field.label}" of "${type.label}", which`,
+              (id, path, itemThing) => {
+                references.push({ id, path, thing: itemThing })
+              },
+            )
+            if (items !== undefined) {
+              fields[fieldId] = items
             }
           } else if (field.type === 'asset-list') {
-            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
-            const seen = new Set<string>()
-            const before = problems.length
             const requires = typeof field.requires === 'string' ? field.requires : undefined
-            ;(value as unknown[]).forEach((item, itemIndex) => {
-              const itemPath = [...fieldPath, itemIndex]
-              const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
-              if (!checkId(item, 'a', itemThing, itemPath)) {
-                return
-              }
-              if (seen.has(item)) {
-                error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
-              } else {
-                seen.add(item)
-                assetUses.push({ id: item, path: itemPath, thing: itemThing, requires })
-              }
-            })
-            if (problems.length === before) {
-              fields[fieldId] = [...(value as Id[])]
+            const items = readIdList(
+              value as unknown[],
+              'a',
+              fieldPath,
+              `${thing} has the field "${field.label}" of "${type.label}", which`,
+              (id, path, itemThing) => {
+                assetUses.push({ id, path, thing: itemThing, requires })
+              },
+            )
+            if (items !== undefined) {
+              fields[fieldId] = items
+            }
+          } else if (field.type === 'component-list') {
+            const items = readIdList(
+              value as unknown[],
+              'c',
+              fieldPath,
+              `${thing} has the field "${field.label}" of "${type.label}", which`,
+              (id, path, itemThing) => {
+                componentUses.push({ id, owner: rawComponent.id as Id, path, thing: itemThing, field })
+              },
+            )
+            if (items !== undefined) {
+              fields[fieldId] = items
             }
           } else if (field.type === 'image-list') {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
@@ -643,8 +682,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     }
   }
 
+  // A cycle does not follow a `component-list` value.
   const usesByOwner = new Map<Id, typeof componentUses>()
-  for (const use of componentUses) {
+  for (const use of componentUses.filter((candidate) => candidate.field.type === 'component')) {
     const uses = usesByOwner.get(use.owner)
     if (uses === undefined) {
       usesByOwner.set(use.owner, [use])

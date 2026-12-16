@@ -1,9 +1,10 @@
 import { fork } from 'node:child_process'
 import { workerData } from 'node:worker_threads'
+import { childEnded } from '../child-ended.js'
 import { startReaper } from '../reaper.js'
 import type { FromWorker, ToWorker, WorkerInput } from './call-sync.js'
 
-const KILL_AFTER_MS = 5000
+const DEFAULT_KILL_AFTER_MS = 5000
 
 const input = workerData as WorkerInput
 const { port, flag } = input
@@ -28,7 +29,7 @@ startReaper(child.pid)
 const pending = new Set<number>()
 let exited = false
 const exit = new Promise<void>((resolve) => {
-  child.once('close', (code, signal) => {
+  void childEnded(child).then(({ code, signal }) => {
     exited = true
     emit({ kind: 'ended', code, signal })
     resolve()
@@ -68,7 +69,7 @@ port.on('message', (message: ToWorker) => {
         if (!exited) {
           child.kill('SIGKILL')
         }
-      }, KILL_AFTER_MS).unref()
+      }, input.killAfterMs ?? DEFAULT_KILL_AFTER_MS).unref()
       void exit.then(() => {
         port.close()
       })

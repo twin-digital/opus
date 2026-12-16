@@ -96,6 +96,7 @@ const open = (ran: string[], record?: HubRecord) => {
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
+      code: '',
       componentType: GEN,
       props: { outputs: OUTPUTS, picked: PICKED, target: TARGET },
       handlers: { generate: asTask(() => Promise.resolve(undefined)) },

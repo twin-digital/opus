@@ -17,10 +17,17 @@ describe('ViewError', () => {
     expect(root?.textContent).toContain('The note is broken.')
   })
 
+  it('is an island of the workbench with no class', () => {
+    const root = render('Note.tsx', 'x').firstElementChild
+    expect(root?.hasAttribute('data-stage-workbench')).toBe(true)
+    expect(root?.hasAttribute('class')).toBe(false)
+  })
+
   it('is a danger callout in the margin of a view', () => {
     const root = render('Note.tsx', 'x').firstElementChild
-    expect(root?.classList.contains('mx-4')).toBe(true)
-    expect(root?.classList.contains('my-2')).toBe(true)
+    const inner = root?.firstElementChild
+    expect(inner?.classList.contains('mx-4')).toBe(true)
+    expect(inner?.classList.contains('my-2')).toBe(true)
     expect(root?.querySelector('.text-danger-text')).not.toBeNull()
   })
 

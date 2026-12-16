@@ -1,6 +1,18 @@
 // @vitest-environment node
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { listedProjects, listOutput, projectFilters, serverNames } from '../scripts/e2e-server-selection.ts'
+import {
+  hasListOption,
+  listArgs,
+  listedProjects,
+  listOutput,
+  projectFilters,
+  serverNames,
+  usesStyleGuide,
+  withoutSeparator,
+} from '../scripts/e2e-server-selection.ts'
+
+const styleGuideSpecPath = resolve(import.meta.dirname, '..', 'tests', 'style-guide.spec.ts')
 
 const projects = [
   { name: 'style-guide', servers: [] },
@@ -128,4 +140,104 @@ describe('listOutput', () => {
     const hang = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'
     expect(() => run(hang, 1000)).toThrow('the list of the tests did not end in 1000 ms')
   }, 30_000)
+})
+
+describe('hasListOption', () => {
+  it('counts only a --list before the first --', () => {
+    expect(hasListOption(['test', '--list'])).toBe(true)
+    expect(hasListOption(['test', '--', 'a.spec.ts'])).toBe(false)
+    expect(hasListOption(['test', '--', '--list'])).toBe(false)
+  })
+})
+
+describe('listArgs', () => {
+  it('appends the list options when the command has no --', () => {
+    expect(listArgs(['cli.js', 'test', 'a.spec.ts'])).toEqual([
+      'cli.js',
+      'test',
+      'a.spec.ts',
+      '--list',
+      '--reporter=list',
+    ])
+  })
+
+  it('puts the list options before the first --', () => {
+    expect(listArgs(['cli.js', 'test', '--', 'a.spec.ts'])).toEqual([
+      'cli.js',
+      'test',
+      '--list',
+      '--reporter=list',
+      '--',
+      'a.spec.ts',
+    ])
+  })
+})
+
+describe('serverNames with --', () => {
+  it('does not take a --list after -- as the list option', () => {
+    expect(serverNames(['test', '--', '--list'], {}, projects, () => [])).toBeUndefined()
+  })
+})
+
+describe('withoutSeparator', () => {
+  it('removes the first -- and keeps the other arguments', () => {
+    expect(withoutSeparator(['node', 'x.ts', 'playwright', 'test', '--', 'a.spec.ts', '--', 'b'])).toEqual([
+      'node',
+      'x.ts',
+      'playwright',
+      'test',
+      'a.spec.ts',
+      '--',
+      'b',
+    ])
+    expect(withoutSeparator(['test', 'a.spec.ts'])).toEqual(['test', 'a.spec.ts'])
+  })
+})
+
+describe('usesStyleGuide', () => {
+  it.each([
+    [['playwright', 'test']],
+    [['playwright', 'test', '--workers', '1']],
+    [['playwright', 'test', '-g', 'x']],
+    [['playwright', 'test', '--shard=1/2']],
+    [['playwright', 'test', '--last-failed']],
+    [['playwright', 'test', '--ui']],
+    [['playwright', 'test', '--unknown-option', 'tests/product.spec.ts']],
+    [['playwright', 'test', 'tests/style-guide.spec.ts']],
+    [['playwright', 'test', 'style-guide']],
+    [['playwright', 'test', 'tests/style-guide.spec.ts:12']],
+    [['playwright', 'test', './tests/style-guide.spec.ts']],
+    [['playwright', 'test', 'Style-Guide.spec.ts']],
+    [['playwright', 'test', 'STYLE-GUIDE']],
+    [['playwright', 'test', '/style-guide/']],
+    [['playwright', 'test', '/STYLE/i']],
+    [['playwright', 'test', '/style-guide/:12']],
+    [['playwright', 'test', '/STYLE/i:3:4']],
+    [['playwright', 'test', 'style-guide.spec.ts:12:']],
+    [['playwright', 'test', '--only-changed', 'main']],
+    [['playwright', 'test', 'workbench-app/tests/style-guide.spec.ts']],
+    [['playwright', 'test', styleGuideSpecPath]],
+    [['playwright', 'test', `${styleGuideSpecPath}:12:3`]],
+    [['playwright', 'test', 'tests/product.spec.ts', 'style-guide.spec']],
+    [['playwright', 'test', 'spec.ts']],
+    [['playwright', 'test', '--project=style-guide']],
+    [['playwright', 'test', '--project', 'style*', 'run']],
+    [['playwright', 'show-report']],
+  ])('is true for %j', (argv) => {
+    expect(usesStyleGuide(argv)).toBe(true)
+  })
+
+  it.each([
+    [['playwright', 'test', 'tests/product.spec.ts']],
+    [['playwright', 'test', 'product', '-g', 'x']],
+    [['playwright', 'test', '--workers=1', 'tests/product.spec.ts']],
+    [['playwright', 'test', '-j', '1', '--reporter', 'list', 'tests/run.guide.spec.ts', 'tests/code.guide.spec.ts']],
+    [['playwright', 'test', '--project=run']],
+    [['playwright', 'test', styleGuideSpecPath.replace('style-guide', 'product')]],
+    [['playwright', 'test', '--project', 'run', 'refs*']],
+    [['playwright', 'test', '--list', 'tests/product.spec.ts']],
+    [['playwright', 'test', '--shard=1/2', 'tests/product.spec.ts']],
+  ])('is false for %j', (argv) => {
+    expect(usesStyleGuide(argv)).toBe(false)
+  })
 })

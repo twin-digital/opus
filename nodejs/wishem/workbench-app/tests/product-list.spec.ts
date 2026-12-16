@@ -64,7 +64,13 @@ const cardsGroup = (page: Page) => page.getByRole('group', { name: 'Cards' })
 const rows = (page: Page) => cardsGroup(page).locator('li')
 const addSelect = (page: Page) => page.getByRole('combobox', { name: 'Add to Cards' })
 const addButton = (page: Page) => cardsGroup(page).getByRole('button', { name: 'Add', exact: true })
-const remove = (page: Page, short: string) => page.getByRole('button', { name: `Remove Card · ${short}` })
+/**
+ * The default name of each card, in the order of the entities of the fixture: `Card`, `Card 2`, `Card 3`.
+ */
+const NAME = { e_2a3b4c5d: 'Card', e_3b4c5d6e: 'Card 2', e_4c5d6e7f: 'Card 3' } as const
+
+const remove = (page: Page, short: keyof typeof NAME) =>
+  page.getByRole('button', { name: `Remove ${NAME[short]} · ${short}`, exact: true })
 
 const selectDeck = async (page: Page) => {
   await page.getByRole('button', { name: /^Deck/ }).click()
@@ -74,7 +80,7 @@ const selectDeck = async (page: Page) => {
 test.beforeEach(async ({ page }) => {
   await writeFile(statePath, await readFile(fixturePath, 'utf8'))
   await page.goto('/')
-  await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(4)
+  await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(4)
   await expect.poll(cardsInFile).toEqual([GOAT, OWL])
 })
 
@@ -85,9 +91,9 @@ test('the row shows the items in order, the options that the list does not hold,
   await expect(page.getByText('reference-list', { exact: true })).toBeVisible()
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(0)).toContainText(/Card\s*e_2a3b4c5d/)
-  await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
+  await expect(rows(page).nth(1)).toContainText(/Card 2\s*e_3b4c5d6e/)
   await expect(rows(page).nth(0).getByRole('button')).toHaveAccessibleName('Remove Card · e_2a3b4c5d')
-  await expect(addSelect(page).locator('option')).toHaveText(['Deck · e_1f2a3b4c', 'Card · e_4c5d6e7f'])
+  await expect(addSelect(page).locator('option')).toHaveText(['Deck · e_1f2a3b4c', 'Card 3 · e_4c5d6e7f'])
   await expect(addButton(page)).toBeVisible()
 })
 
@@ -100,7 +106,7 @@ test('Add gives three items, one product/add-reference with the source of the pa
     await addSelect(page).selectOption(WOLF)
     await addButton(page).click()
     await expect(rows(page)).toHaveCount(3)
-    await expect(rows(page).nth(2)).toContainText(/Card\s*e_4c5d6e7f/)
+    await expect(rows(page).nth(2)).toContainText(/Card 3\s*e_4c5d6e7f/)
     await expect(addSelect(page).locator('option')).toHaveText(['Deck · e_1f2a3b4c'])
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect.poll(cardsInFile).toEqual([GOAT, OWL, WOLF])
@@ -125,8 +131,8 @@ test('a write of state.json after the change in the page reverses the row with n
       ;(window as unknown as { kept: boolean }).kept = true
     })
     await writeCards([WOLF, OWL, GOAT])
-    await expect(rows(page).nth(0)).toContainText(/Card\s*e_4c5d6e7f/)
-    await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
+    await expect(rows(page).nth(0)).toContainText(/Card 3\s*e_4c5d6e7f/)
+    await expect(rows(page).nth(1)).toContainText(/Card 2\s*e_3b4c5d6e/)
     await expect(rows(page).nth(2)).toContainText(/Card\s*e_2a3b4c5d/)
     expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true)
     expect(applied.some((input) => input.type === 'product/replace-model')).toBe(true)
@@ -156,7 +162,7 @@ test('the store refuses to remove a card that the list names, and accepts it aft
     await expect(rows(page)).toHaveCount(3)
     await remove(page, 'e_3b4c5d6e').click()
     await expect(rows(page)).toHaveCount(2)
-    await expect(rows(page).nth(0)).toContainText(/Card\s*e_4c5d6e7f/)
+    await expect(rows(page).nth(0)).toContainText(/Card 3\s*e_4c5d6e7f/)
     await expect(rows(page).nth(1)).toContainText(/Card\s*e_2a3b4c5d/)
     await expect(remove(page, 'e_2a3b4c5d')).toBeFocused()
     await expect.poll(() => applied.filter((input) => input.type === 'product/remove-reference').length).toBe(1)
@@ -164,7 +170,7 @@ test('the store refuses to remove a card that the list names, and accepts it aft
     expect(input?.source).toMatch(/^page-[0-9a-f]{16}-input$/)
     const accepted = await port.submit(removal)
     expect(accepted.ok).toBe(true)
-    await expect(page.getByRole('button', { name: /^Card.*e_3b4c5d6e/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Card 2.*e_3b4c5d6e/ })).toHaveCount(0)
   } finally {
     link.close()
   }
@@ -180,12 +186,12 @@ test('a rewind before remove-reference shows the card again in the row and in st
     const change = applied.find((recorded) => recorded.type === 'product/remove-reference')
     const removed = await port.submit({ type: 'product/remove-entity', payload: { entity: OWL } })
     expect(removed.ok).toBe(true)
-    await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(3)
+    await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(3)
     const result = await port.submit(hubInputs.rewind((change?.seq ?? 1) - 1))
     expect(result.ok).toBe(true)
-    await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveCount(4)
+    await expect(page.getByRole('navigation', { name: 'Entities' }).locator('li button')).toHaveCount(4)
     await expect(rows(page)).toHaveCount(2)
-    await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
+    await expect(rows(page).nth(1)).toContainText(/Card 2\s*e_3b4c5d6e/)
     await expect.poll(cardsInFile).toEqual([GOAT, OWL])
     expect((await readLive(statePath)).split(OWL)).toHaveLength(3)
   } finally {
@@ -201,10 +207,10 @@ test('a duplicate in a hand edit leaves the row as it is, and a correct edit sho
   await page.waitForTimeout(1000)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(0)).toContainText(/Card\s*e_2a3b4c5d/)
-  await expect(rows(page).nth(1)).toContainText(/Card\s*e_3b4c5d6e/)
+  await expect(rows(page).nth(1)).toContainText(/Card 2\s*e_3b4c5d6e/)
   await writeCards([OWL])
   await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page).nth(0)).toContainText(/Card\s*e_3b4c5d6e/)
+  await expect(rows(page).nth(0)).toContainText(/Card 2\s*e_3b4c5d6e/)
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {

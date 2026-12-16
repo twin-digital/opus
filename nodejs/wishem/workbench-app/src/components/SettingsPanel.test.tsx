@@ -1,3 +1,4 @@
+import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { SettingsPanel, type SettingsPanelProps } from './SettingsPanel.js'
@@ -112,5 +113,43 @@ describe('SettingsPanel', () => {
     draw({ onReplace })
     view.container.querySelector<HTMLButtonElement>('button[aria-label="Replace fake-image"]')?.click()
     expect(onReplace).toHaveBeenCalledWith('fake-image')
+  })
+
+  describe('the fold', () => {
+    const button = (name: string) =>
+      Array.from(view.container.querySelectorAll('button')).find(
+        (b) => b.getAttribute('aria-label') === name || b.textContent === name,
+      )
+    const body = () => view.container.querySelector<HTMLElement>('[data-slot="body"]')
+
+    it('has the button Fold Settings and gives the other state to onFold', () => {
+      const onFold = vi.fn()
+      draw({ folded: false, onFold })
+      expect(button('Fold Settings')?.getAttribute('aria-expanded')).toBe('true')
+      act(() => {
+        button('Fold Settings')?.click()
+      })
+      expect(onFold).toHaveBeenCalledWith(true)
+    })
+
+    it('shows only the header and the button Open Settings when it is folded', () => {
+      draw({ folded: true, onFold: vi.fn() })
+      expect(button('Open Settings')?.getAttribute('aria-expanded')).toBe('false')
+      expect(body()?.hidden).toBe(true)
+    })
+
+    it('keeps the text of the replace form while it is folded', () => {
+      const replacing = { name: 'fake-image', value: 'abc' }
+      draw({ folded: false, onFold: vi.fn(), replacing })
+      const field = view.container.querySelector('input')
+      draw({ folded: true, onFold: vi.fn(), replacing })
+      expect(view.container.querySelector('input')).toBe(field)
+      expect((field as HTMLInputElement).value).toBe('abc')
+    })
+
+    it('draws no fold button with no onFold', () => {
+      draw()
+      expect(button('Fold Settings')).toBeUndefined()
+    })
   })
 })

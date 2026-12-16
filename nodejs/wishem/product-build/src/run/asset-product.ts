@@ -35,7 +35,11 @@ export interface AssetProductOptions {
    */
   hash?: string
   /**
-   * The bytes of `assets/ring.png`. Default: `RING`. `null`: no file.
+   * The name of the asset file in `assets/`. Default: `ring.png`.
+   */
+  name?: string
+  /**
+   * The bytes of the asset file. Default: `RING`. `null`: no file.
    */
   file?: Uint8Array | null
   /**
@@ -52,6 +56,7 @@ export interface AssetProductOptions {
  * Writes the sample model with one asset into `folder`: an asset, a file, a map, and a hidden store.
  */
 export const writeAssetProduct = async (folder: string, options: AssetProductOptions = {}): Promise<void> => {
+  const name = options.name ?? 'ring.png'
   await cp(SAMPLE_MODEL, folder, { recursive: true })
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as Record<string, unknown> & {
     entities: unknown[]
@@ -83,12 +88,12 @@ export const writeAssetProduct = async (folder: string, options: AssetProductOpt
   await writeFile(
     join(folder, 'asset-files.json'),
     JSON.stringify({
-      files: [{ path: 'assets/ring.png', asset: ASSET, component: COMPONENT, field: IMAGE_BYTES_FIELD }],
+      files: [{ path: `assets/${name}`, asset: ASSET, component: COMPONENT, field: IMAGE_BYTES_FIELD }],
     }),
   )
   if (options.file !== null) {
     await mkdir(join(folder, 'assets'), { recursive: true })
-    await writeFile(join(folder, 'assets', 'ring.png'), options.file ?? RING)
+    await writeFile(join(folder, 'assets', name), options.file ?? RING)
   }
   await mkdir(join(folder, '.wishem', 'blobs'), { recursive: true })
   for (const data of options.hidden ?? [RING, RING2]) {

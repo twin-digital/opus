@@ -8,6 +8,10 @@ export interface WishDockProps {
   turns: readonly (WishTurnProps & { key: string })[]
   working: boolean
   /**
+   * A question waits for the person. The prompt box says so instead of "working".
+   */
+  waiting?: boolean
+  /**
    * Locks the prompt box and shows the reason, for example `Not connected` or `An undo runs.`
    */
   disabledReason?: string
@@ -47,6 +51,7 @@ const PLACEHOLDER = 'Describe a change to your game or to the workbench.'
 export const WishDock = ({
   turns,
   working,
+  waiting = false,
   disabledReason,
   sendLine,
   canUndo,
@@ -120,14 +125,18 @@ export const WishDock = ({
           Undo last wish
         </Button>
       </div>
-      {undoLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{undoLine}</p>}
+      {undoLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {undoLine}
+        </p>
+      )}
       <div
         role='log'
         aria-label='Conversation'
         tabIndex={0}
         ref={logRef}
         hidden={checkOpen}
-        className='grid min-h-8 flex-1 content-start gap-3 overflow-y-auto'
+        className='grid min-h-0 flex-1 content-start gap-3 overflow-y-auto'
       >
         {turns.length === 0 ?
           <p className='text-ui text-fg-muted'>No wishes yet. Type a wish below.</p>
@@ -147,13 +156,18 @@ export const WishDock = ({
           maxLines={6}
           defaultValue={draft}
           working={working}
+          waiting={waiting}
           disabled={disabledReason !== undefined}
           disabledReason={disabledReason}
           onSend={onSend}
           onStop={onStop}
         />
       </div>
-      {sendLine !== undefined && <p className='shrink-0 text-small break-words text-danger-text'>{sendLine}</p>}
+      {sendLine !== undefined && (
+        <p data-shown-error='' className='shrink-0 text-small break-words text-danger-text'>
+          {sendLine}
+        </p>
+      )}
     </aside>
   )
 }

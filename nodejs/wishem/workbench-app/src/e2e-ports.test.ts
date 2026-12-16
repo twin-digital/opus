@@ -16,7 +16,7 @@ process.stdin.resume()
 
 interface Loaded {
   servers: { command: string; url: string }[]
-  bases: string[]
+  bases: (string | null)[]
   ports: number[]
 }
 
@@ -72,6 +72,7 @@ describe('the ports of the browser tests', () => {
     }
     // The static server of the style guide runs in the browser container.
     const known = ['http://127.0.0.1:4173', ...ports.map((port) => `http://127.0.0.1:${String(port)}`)]
-    expect(bases.filter((base) => !known.includes(base))).toEqual([])
+    // A project with no `baseURL` has a test that starts its own server on a port of the test.
+    expect(bases.filter((base) => base !== null && !known.includes(base))).toEqual([])
   })
 })

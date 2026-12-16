@@ -35,17 +35,18 @@ test('isRefused knows the messages of a refused call', () => {
     'gh: API rate limit exceeded for installation ID 1. (HTTP 403)',
     'GraphQL: API rate limit already exceeded for user ID 1.',
     'You have exceeded a secondary rate limit.',
-    'unknown owner type',
   ]) {
     assert.equal(isRefused(text), true, text)
   }
   assert.equal(isRefused('HTTP 404: Not Found'), false)
+  assert.equal(isRefused('unknown owner type'), false)
 })
 
 test('a refused project call names the GraphQL limit and the time of the reset', () => {
-  const { error, calls } = thrown(['project', 'item-add', '6'], { stderr: 'unknown owner type' })
+  const stderr = 'gh: API rate limit exceeded (HTTP 403)'
+  const { error, calls } = thrown(['project', 'item-add', '6'], { stderr })
   const line = 'GitHub GraphQL rate limit: 0 of 5000 left, reset at 2026-12-08T00:43:23.000Z'
-  assert.equal(error.stderr, `${line}: unknown owner type`)
+  assert.equal(error.stderr, `${line}: ${stderr}`)
   assert.ok(error.message.startsWith(line))
   assert.match(calls[1], /^api graphql .*rateLimit/)
 })

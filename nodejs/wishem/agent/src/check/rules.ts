@@ -70,7 +70,12 @@ const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-rendere
 const SCRIPTS_PACKAGE = '@thrashplay/wishem-scripts'
 
 /**
- * True for a declaration with only named items that are type-only or the value `task`.
+ * The values that a script imports from the scripts package.
+ */
+const SCRIPT_VALUES = ['task', 'stage']
+
+/**
+ * True for a declaration with only named items that are type-only or a value of `SCRIPT_VALUES`.
  */
 const importsOnlyTask = (declaration: ts.ImportDeclaration | undefined): boolean => {
   const clause = declaration?.importClause
@@ -81,7 +86,7 @@ const importsOnlyTask = (declaration: ts.ImportDeclaration | undefined): boolean
     bindings !== undefined &&
     ts.isNamedImports(bindings) &&
     bindings.elements.length > 0 &&
-    bindings.elements.every((item) => item.isTypeOnly || (item.propertyName ?? item.name).text === 'task')
+    bindings.elements.every((item) => item.isTypeOnly || SCRIPT_VALUES.includes((item.propertyName ?? item.name).text))
   )
 }
 
@@ -364,8 +369,8 @@ const bareImportRule = (input: Pick<RulesInput, 'kind' | 'packages' | 'viewPacka
   const allowed =
     kind === 'script' ?
       packages ?
-        `A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
-      : 'A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.'
+        `A script imports only files of its folder, the types and the values "task" and "stage" of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
+      : 'A script imports only files of its folder, and the types and the values "task" and "stage" of @thrashplay/wishem-scripts.'
     : toolkit.length > 0 ?
       `A view imports only react, react-dom, files of its folder, types of @thrashplay/wishem-renderer-react, and the components of ${toolkit.join(', ')}.`
     : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
@@ -374,7 +379,7 @@ const bareImportRule = (input: Pick<RulesInput, 'kind' | 'packages' | 'viewPacka
     if (permitted.includes(specifier)) {
       if (kind === 'script' && specifier === SCRIPTS_PACKAGE) {
         return isValue && !importsOnlyTask(declaration) ?
-            { type: 'value', message: `Import only types and the value "task" of "${SCRIPTS_PACKAGE}".` }
+            { type: 'value', message: `Import only types and the values "task" and "stage" of "${SCRIPTS_PACKAGE}".` }
           : undefined
       }
       return isValue && TYPE_PACKAGES.includes(specifier) ?

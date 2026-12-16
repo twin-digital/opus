@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
+import { visualRunOptions } from '@thrashplay/wishem-browser-server/visual-runs'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -11,6 +12,8 @@ const ports = await runPorts(['page', 'hub'])
 const PAGE_URL = `http://127.0.0.1:${String(ports.page)}/`
 
 export default defineConfig({
+  // A run with no `CI` compares no screenshot and skips each `: screenshot` test.
+  ...visualRunOptions(process.env),
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.

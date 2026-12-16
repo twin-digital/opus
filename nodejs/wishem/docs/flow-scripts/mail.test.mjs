@@ -98,51 +98,63 @@ test('an ack whose note says work waits is refused unless the note names an open
   assert.ok(!waiting.includes(ids[2]) && !waiting.includes(ids[3]) && !waiting.includes(ids[4]))
 })
 
-test('the notice to the owner goes once for each interval, and a now mail starts a new interval', () => {
+test('the notice to the owner goes once for each interval, lists each mail since the last notice, and urgent mail skips the interval', () => {
   const dir = fresh()
   const limits = join(dir, 'control/limits.json')
   const setNotify = (notify) => writeFileSync(limits, JSON.stringify({ notify }))
-  const env = { ...process.env, WISHEM_STATE_DIR: dir, WISHEM_NOTIFY_LOG: join(dir, 'notices.log') }
-  delete env.WISHEM_NO_NOTIFY
-  const send = (text, ...extra) =>
-    spawnSync(
-      process.execPath,
-      [join(here, 'mail.mjs'), 'send', '--from', 'lead', '--to', 'concierge', '--kind', 'notice', ...extra, text],
-      { encoding: 'utf8', env },
-    )
-  const notices = () =>
-    existsSync(env.WISHEM_NOTIFY_LOG) ? readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim().split('\n') : []
-  const state = join(dir, 'mail/notify-state.json')
-  const ago = (minutes) => JSON.stringify({ last: new Date(Date.now() - minutes * 60_000).toISOString() })
-  const last = () => Date.parse(JSON.parse(readFileSync(state, 'utf8')).last)
-  setNotify({ mailToOwner: true, minIntervalMinutes: 60, urgentBypass: true })
+  const { env, args, notices } = notifyEnv(dir)
+  const send = (text, ...extra) => spawnSync(process.execPath, args(text, ...extra), { encoding: 'utf8', env })
+  const flush = () => {
+    const code = `import(${JSON.stringify(join(here, 'mail-lib.mjs'))}).then((m) => m.flushNotice())`
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env })
+    assert.equal(result.status, 0, result.stderr)
+  }
+  setNotify({ mailToOwner: true, minIntervalMinutes: 10, urgentBypass: true })
   send('One.')
   send('Two.')
   send('Three.')
-  assert.deepEqual(notices(), ['1 item waits in the concierge'])
-  writeFileSync(state, ago(61))
-  send('Four.')
-  assert.deepEqual(notices(), ['1 item waits in the concierge', '4 items wait in the concierge'])
-  send('Five.')
+  assert.deepEqual(notices(), ['- notice from lead: One.\n(1 waiting in the concierge)'])
+  const state = JSON.parse(readFileSync(join(dir, 'mail/notify-state.json'), 'utf8'))
+  assert.equal(Date.parse(state.flushAt), Date.parse(state.last) + 10 * 60_000)
+  setNotify({ mailToOwner: true, minIntervalMinutes: 0.0001, urgentBypass: true })
+  flush()
+  setNotify({ mailToOwner: true, minIntervalMinutes: 10, urgentBypass: true })
   assert.equal(notices().length, 2)
-  writeFileSync(state, ago(59))
-  const before = last()
+  assert.equal(notices()[1], '- notice from lead: Two.\n- notice from lead: Three.\n(3 waiting in the concierge)')
+  send('Four.')
+  assert.equal(notices().length, 2)
   send('Urgent.', '--priority', 'now')
   assert.equal(notices().length, 3)
-  assert.equal(notices()[2], '6 items wait in the concierge')
-  assert.ok(last() > before + 30 * 60_000, 'the notice starts a new interval')
-  send('Six.')
-  assert.equal(notices().length, 3)
-  setNotify({ mailToOwner: true, minIntervalMinutes: 60, urgentBypass: false })
+  assert.match(notices()[2], /Four\.[\s\S]*Urgent\./)
+  flush()
+  assert.equal(notices().length, 3, 'no mail since the last notice gives no notice')
+  setNotify({ mailToOwner: true, minIntervalMinutes: 10, urgentBypass: false })
   send('Urgent two.', '--priority', 'now')
   assert.equal(notices().length, 3)
-  setNotify({ mailToOwner: false, minIntervalMinutes: 60, urgentBypass: true })
+  setNotify({ mailToOwner: false, minIntervalMinutes: 10, urgentBypass: true })
   send('Urgent three.', '--priority', 'now')
   assert.equal(notices().length, 3)
-  setNotify({ mailToOwner: true, minIntervalMinutes: 0 })
-  send('Seven.')
-  send('Eight.')
-  assert.equal(notices().length, 5)
+})
+
+test('the notice lists an acked mail, cuts a long text, and skips a file that does not parse', () => {
+  const dir = fresh()
+  const { env, args, notices } = notifyEnv(dir)
+  const send = (text) => spawnSync(process.execPath, args(text), { encoding: 'utf8', env }).stdout.trim()
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ notify: { mailToOwner: true, minIntervalMinutes: 10 } }),
+  )
+  send('One.')
+  const acked = /^sent (\S+)$/.exec(send('Acked\n  text.'))[1]
+  assert.equal(mail(dir, 'ack', acked, '--as', 'concierge').code, 0)
+  writeFileSync(join(dir, 'mail/to-concierge/broken.md'), 'no frontmatter here')
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ notify: { mailToOwner: true, minIntervalMinutes: 0 } }),
+  )
+  send('x'.repeat(2000))
+  assert.equal(notices().length, 2)
+  assert.match(notices()[1], /^- notice from lead: Acked text\.\n- notice from lead: x{450}\n\(2 waiting/)
 })
 
 test('two mails from one sender in the same second get two ids, and neither replaces the other', async (t) => {
@@ -190,7 +202,8 @@ test('a notice that another send is sending now is not sent again, and an old lo
   const old = new Date(Date.now() - 5 * 60_000)
   utimesSync(lock, old, old)
   assert.equal(send('Free.').status, 0)
-  assert.equal(readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim(), '2 items wait in the concierge')
+  const notice = JSON.parse(readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8'))
+  assert.equal(notice, '- notice from lead: Held.\n- notice from lead: Free.\n(2 waiting in the concierge)')
   assert.equal(existsSync(lock), false)
 })
 
@@ -217,7 +230,12 @@ const notifyEnv = (dir) => {
     text,
   ]
   const notices = () =>
-    existsSync(env.WISHEM_NOTIFY_LOG) ? readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim().split('\n') : []
+    existsSync(env.WISHEM_NOTIFY_LOG) ?
+      readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+    : []
   return { env, args, notices }
 }
 
@@ -252,10 +270,10 @@ test('a send waits for the lock, and a now mail keeps its notice', { timeout: 60
     timeout: 30_000,
   })
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(notices(), ['1 item waits in the concierge'])
+  assert.deepEqual(notices(), ['- notice from lead: Urgent.\n(1 waiting in the concierge)'])
 })
 
-test('sends at one time each start a notice when the interval is 0', { timeout: 60_000 }, async () => {
+test('sends at one time do not put a mail in two notices when the interval is 0', { timeout: 60_000 }, async () => {
   const dir = fresh()
   const { env, args, notices } = notifyEnv(dir)
   writeFileSync(
@@ -276,7 +294,9 @@ test('sends at one time each start a notice when the interval is 0', { timeout: 
     ),
   )
   assert.deepEqual(codes, [0, 0, 0, 0, 0, 0])
-  assert.equal(notices().length, 6)
+  const listed = notices().flatMap((notice) => notice.match(/Mail \d\./g))
+  assert.ok(listed.length > 0)
+  assert.equal(new Set(listed).size, listed.length)
 })
 
 test('a mail id that has a file in done/ is not used again', async (t) => {
@@ -319,7 +339,97 @@ test(
     assert.equal(result.status, 0, result.stderr)
     const deadline = Date.now() + 15_000
     while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
-    assert.equal(readFileSync(marker, 'utf8'), '1 item waits in the concierge|Wishem: mail for the owner')
+    assert.equal(
+      readFileSync(marker, 'utf8'),
+      '- notice from lead: One.\n(1 waiting in the concierge)|Wishem: notice from lead',
+    )
     assert.ok(Date.parse(JSON.parse(readFileSync(state, 'utf8')).last) >= before - 1000)
   },
 )
+
+test('a mail inside the interval sends the notice at the end of the interval', { timeout: 120_000 }, async () => {
+  const dir = fresh()
+  const marker = join(dir, 'spawned.txt')
+  writeFileSync(
+    join(dir, 'notify.mjs'),
+    `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(marker)}, process.argv.slice(2).join('|'))\n`,
+  )
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ notify: { mailToOwner: true, minIntervalMinutes: 10 } }),
+  )
+  const { env, args } = notifyEnv(dir)
+  delete env.WISHEM_NOTIFY_LOG
+  mkdirSync(join(dir, 'mail'), { recursive: true })
+  // The interval ends 12 seconds from now, so the timer of the send fires soon.
+  const last = new Date(Date.now() - 10 * 60_000 + 12_000).toISOString()
+  writeFileSync(join(dir, 'mail/notify-state.json'), JSON.stringify({ last }))
+  const result = spawnSync(process.execPath, args('Later.'), { encoding: 'utf8', env, timeout: 10_000 })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(existsSync(marker), false)
+  const deadline = Date.now() + 60_000
+  while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100))
+  assert.equal(
+    readFileSync(marker, 'utf8'),
+    '- notice from lead: Later.\n(1 waiting in the concierge)|Wishem: notice from lead',
+  )
+})
+
+test('the sender sweep sends a request to the lead and not to itself', () => {
+  const dir = fresh()
+  const sent = mail(dir, 'send', '--from', 'sweep', '--to', 'lead', '--kind', 'request', '--priority', 'now', 'Bug #1.')
+  assert.match(sent.out, /^sent \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-s001$/, sent.err)
+  assert.match(mail(dir, 'read', '--as', 'lead').out, /\| request \| now \| from sweep \|[^\n]*\nBug #1\./)
+  assert.equal(mail(dir, 'send', '--from', 'sweep', '--to', 'sweep', '--kind', 'notice', 'x').code, 1)
+})
+
+const HANDOVER = [
+  'Agent: sublead a1b2',
+  'Result: done',
+  'Report: /workspace/.agent/wishem/reports/2087/sublead.txt',
+  'Change: .claude/worktrees/2087-x, #2110',
+  'Next: gate runner',
+]
+const handover = (dir, body, from = 'outgoing', to = 'lead', kind = 'handover') =>
+  mail(dir, 'send', '--from', from, '--to', to, '--kind', kind, body)
+
+test('the sender outgoing sends a handover mail to the lead with the id letter x', () => {
+  const dir = fresh()
+  const sent = handover(dir, HANDOVER.join('\n'))
+  assert.match(sent.out, /^sent \d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-x001$/, sent.err)
+  assert.match(
+    mail(dir, 'read', '--as', 'lead').out,
+    /\| handover \| next \| from outgoing \|[^\n]*\nAgent: sublead a1b2/,
+  )
+})
+
+test('a handover mail without one of the five lines is refused and names the line', () => {
+  const dir = fresh()
+  for (const [index, line] of HANDOVER.entries()) {
+    const name = line.slice(0, line.indexOf(':') + 1)
+    const sent = handover(dir, HANDOVER.filter((_, at) => at !== index).join('\n'))
+    assert.equal(sent.code, 1, name)
+    assert.ok(sent.err.includes(name), sent.err)
+  }
+  const two = handover(dir, HANDOVER.slice(0, 3).join('\n'))
+  assert.ok(two.err.includes('Change:') && two.err.includes('Next:'), two.err)
+  assert.equal(existsSync(join(dir, 'mail/to-lead')) ? readdirSync(join(dir, 'mail/to-lead')).length : 0, 0)
+})
+
+test('a handover mail with the line Result: drain done needs no other line', () => {
+  const dir = fresh()
+  assert.equal(handover(dir, 'Result: drain done').code, 0)
+  assert.equal(handover(dir, 'Result: drain done\nNote: all agents are gone.').code, 0)
+})
+
+test('the pairs of sender and kind that the handover rule does not allow are refused', () => {
+  const dir = fresh()
+  for (const from of ['lead', 'concierge', 'owner', 'sweep'])
+    assert.equal(handover(dir, HANDOVER.join('\n'), from, from === 'lead' ? 'concierge' : 'lead').code, 1, from)
+  for (const kind of ['rule', 'limit', 'request', 'question', 'answer', 'notice', 'hold', 'release'])
+    assert.equal(handover(dir, 'Text.', 'outgoing', 'lead', kind).code, 1, `lead ${kind}`)
+  for (const kind of ['handover', 'rule', 'request', 'question', 'answer', 'hold'])
+    assert.equal(handover(dir, HANDOVER.join('\n'), 'outgoing', 'concierge', kind).code, 1, `concierge ${kind}`)
+  assert.equal(handover(dir, 'The lead has a new session.', 'outgoing', 'concierge', 'notice').code, 0)
+  assert.equal(existsSync(join(dir, 'mail/to-lead')) ? readdirSync(join(dir, 'mail/to-lead')).length : 0, 0)
+})

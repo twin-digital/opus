@@ -38,6 +38,7 @@ const model = (component: string): Model => ({
 
 const script = (handlers: LoadedScript['handlers']): LoadedScript => ({
   name: 'Thing',
+  code: '',
   componentType: TYPE,
   props: { count: COUNT, color: COLOR },
   handlers,

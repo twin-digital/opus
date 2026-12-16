@@ -1,30 +1,87 @@
 import { isDeepStrictEqual } from 'node:util'
 import { codeInputs } from '@thrashplay/wishem-core'
-import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
+import { builtInNameRefusal, builtInTypeRefusal } from './built-in-types.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
 import { codeEntryExists, FolderError, isCodeName } from './folders.js'
-import type { WriteScriptArgs, WriteViewArgs } from './schemas.js'
+import type { EditScriptArgs, EditViewArgs, WriteScriptArgs, WriteViewArgs } from './schemas.js'
 import { storedWishOf } from './stored-wish.js'
 import type { StoredWishChoice } from './stored-wish.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
-import type { Target, Tool, ToolContext, ToolResult } from './types.js'
+import type { Target, TargetFolders, Tool, ToolContext, ToolResult } from './types.js'
 
-interface Kind {
+export interface Kind {
   readonly kind: CodeKind
   readonly role: Exclude<CodeRole, 'tests'>
   readonly codeSuffix: string
   readonly sidecarSuffix: string
 }
 
-const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
-const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
+export const SCRIPT: Kind = { kind: 'script', role: 'scripts', codeSuffix: '.ts', sidecarSuffix: '.script.json' }
+export const VIEW: Kind = { kind: 'view', role: 'views', codeSuffix: '.tsx', sidecarSuffix: '.view.json' }
 
-type Args = WriteScriptArgs
+type Args = Omit<WriteScriptArgs, 'code'>
+
+export interface CodeEdit {
+  readonly old: string
+  readonly new: string
+}
+
+type CodeSource =
+  { readonly code: string } | { readonly edits: readonly CodeEdit[]; readonly writeTool: 'writeScript' | 'writeView' }
+
+/**
+ * Applies the edits in order. Each `old` occurs one time in the text that the edits before it gave.
+ */
+export const applyEdits = (
+  code: string,
+  edits: readonly CodeEdit[],
+  kind: CodeKind,
+  name: string,
+): { ok: true; code: string } | { ok: false; text: string } => {
+  let text = code
+  for (const [index, edit] of edits.entries()) {
+    const number = index + 1
+    const at = text.indexOf(edit.old)
+    if (at === -1) {
+      return {
+        ok: false,
+        text: `Edit ${String(number)}: the text of old is not in the code of the ${kind} ${name}, so the ${kind} ${name} was not written. Read it again.`,
+      }
+    }
+    if (text.includes(edit.old, at + 1)) {
+      return {
+        ok: false,
+        text: `Edit ${String(number)}: the text of old occurs more than one time in the code of the ${kind} ${name}, so the ${kind} ${name} was not written. Give more text around it.`,
+      }
+    }
+    text = `${text.slice(0, at)}${edit.new}${text.slice(at + edit.old.length)}`
+  }
+  return { ok: true, code: text }
+}
+
+const codeOf = (
+  source: CodeSource,
+  kind: CodeKind,
+  name: string,
+  state: string | undefined,
+): { ok: true; code: string } | { ok: false; text: string } => {
+  if ('code' in source) {
+    return { ok: true, code: source.code }
+  }
+  if (state === undefined) {
+    return {
+      ok: false,
+      text: `The ${kind} ${name} has no code in the state, so it was not changed. Use ${source.writeTool} for a new ${kind}.`,
+    }
+  }
+  return applyEdits(state, source.edits, kind, name)
+}
 
 const NAME_SUFFIXES = ['.script.json', '.view.json', '.tsx', '.ts']
 
@@ -129,44 +186,68 @@ const storedWishChoice = (
   )
 }
 
-const write = async (context: ToolContext, tool: string, args: Args, kind: Kind): Promise<ToolResult> => {
-  const { target, name, code } = args
-  if (!isCodeName(name)) {
-    return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
-  }
+export interface PreparedFiles {
+  readonly model: Model
+  readonly folders: TargetFolders | undefined
+  readonly folder: string
+  readonly partId: string
+  readonly part: CodePart
+  readonly texts: Record<string, string>
+  readonly codeFile: string
+  readonly sidecarFile: string
+  readonly codePath: string
+  readonly sidecarPath: string
+}
+
+/**
+ * The shared steps of a write: the target, the folder, the code part, the case clash, and the helper file.
+ */
+export const prepareFiles = async (
+  context: Pick<ToolContext, 'port' | 'stores' | 'folders' | 'codeParts'>,
+  target: Target,
+  name: string,
+  kind: Kind,
+): Promise<({ ok: true } & PreparedFiles) | { ok: false; text: string }> => {
   const resolved = resolveTarget(context, target)
   if (!resolved.ok) {
-    return refusal(target === 'product' ? NO_PRODUCT : resolved.text)
+    return { ok: false, text: target === 'product' ? NO_PRODUCT : resolved.text }
   }
   const { role } = kind
   const folder = resolved.folders?.[role]
   if (folder === undefined) {
-    return refusal(`The ${target} has no ${role} folder.`)
+    return { ok: false, text: `The ${target} has no ${role} folder.` }
   }
   if (resolved.folders?.readOnly?.includes(role) === true) {
     const reason = target === 'workbench' && role === 'views' ? ' (the views of the installed workbench)' : ''
-    return refusal(
-      `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
-    )
+    return {
+      ok: false,
+      text: `The ${role} folder of the ${target} is only read${reason}, so the ${kind.kind} ${name} was not written.`,
+    }
   }
   const partId = context.codeParts[target]
-  const first = context.port.read()[partId] as CodePart | undefined
-  if (first === undefined) {
-    return refusal(`The ${target} has no code part, so the ${kind.kind} ${name} was not written.`)
+  const part = context.port.read()[partId] as CodePart | undefined
+  if (part === undefined) {
+    return { ok: false, text: `The ${target} has no code part, so the ${kind.kind} ${name} was not written.` }
   }
 
   const codeFile = `${name}${kind.codeSuffix}`
   const sidecarFile = `${name}${kind.sidecarSuffix}`
-  const codePath = `${role}/${codeFile}`
-  const sidecarPath = `${role}/${sidecarFile}`
-  const texts = codeTexts(first, role)
+  const texts = codeTexts(part, role)
 
   for (const file of [codeFile, sidecarFile]) {
     const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
     if (other !== undefined) {
-      return refusal(
-        `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
-      )
+      const suffix = file === codeFile ? kind.codeSuffix : kind.sidecarSuffix
+      if (!other.endsWith(suffix)) {
+        return {
+          ok: false,
+          text: `The file ${role}/${other} differs only in case from ${role}/${file}. Rename the file ${role}/${other} to ${file}, or use a different name.`,
+        }
+      }
+      return {
+        ok: false,
+        text: `The name ${name} differs only in case from the ${kind.kind} ${nameOf(other)}. Use the name ${nameOf(other)}, or a different name.`,
+      }
     }
   }
   for (const file of [codeFile, sidecarFile]) {
@@ -175,58 +256,130 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     }
     const exists = await codeEntryExists(folder, file)
     if (exists) {
-      return refusal(
-        `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
-      )
+      return {
+        ok: false,
+        text: `The file ${role}/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the ${kind.kind} ${name} was not written. Remove or rename the file, and write the ${kind.kind} again.`,
+      }
     }
   }
   if (!Object.hasOwn(texts, sidecarFile)) {
     const helper = ['.ts', '.tsx'].map((suffix) => `${name}${suffix}`).find((file) => Object.hasOwn(texts, file))
     if (helper !== undefined) {
-      return refusal(
-        `The file ${helper} is a helper file (it has no sidecar), so the ${kind.kind} ${name} was not written.`,
-      )
+      return {
+        ok: false,
+        text: `The file ${helper} is a helper file (it has no sidecar), so the ${kind.kind} ${name} was not written.`,
+      }
     }
   }
+  return {
+    ok: true,
+    model: resolved.model,
+    folders: resolved.folders,
+    folder,
+    partId,
+    part,
+    texts,
+    codeFile,
+    sidecarFile,
+    codePath: `${role}/${codeFile}`,
+    sidecarPath: `${role}/${sidecarFile}`,
+  }
+}
 
+/**
+ * Checks the size, then runs the checker. Throws `CodeCheckError` or `FolderError`.
+ */
+export const runCheck = (
+  context: Pick<ToolContext, 'checker' | 'isOpen'>,
+  target: Target,
+  name: string,
+  kind: Kind,
+  code: string,
+  checkText: string,
+  prepared: Pick<PreparedFiles, 'model' | 'folders' | 'folder' | 'texts'>,
+): Promise<CodeCheck> => {
+  checkSizes(code, checkText)
+  const importRoot = kind.kind === 'view' ? prepared.folders?.viewsImportRoot : undefined
+  const packages = kind.kind === 'view' && target === 'workbench' ? prepared.folders?.viewPackages : undefined
+  return context.checker.checkCode(
+    kind.kind,
+    name,
+    code,
+    checkText,
+    prepared.model.definitions,
+    {
+      folder: prepared.folder,
+      ...(importRoot === undefined ? {} : { importRoot }),
+      ...(packages === undefined ? {} : { packages }),
+      texts: prepared.texts,
+    },
+    { isWanted: context.isOpen },
+  )
+}
+
+/**
+ * What a copy of code of Wishem adds to a write.
+ */
+interface Copy {
+  /**
+   * The stored wish of the script, in each place of the wish.
+   */
+  readonly wish?: StoredWish
+  /**
+   * Helper files of the folder that the same input writes, by their names.
+   */
+  readonly helpers?: Readonly<Record<string, string>>
+}
+
+const write = async (
+  context: ToolContext,
+  tool: string,
+  args: Args,
+  kind: Kind,
+  source: CodeSource,
+  copy: Copy = {},
+): Promise<ToolResult> => {
+  const { target, name } = args
+  if (!isCodeName(name)) {
+    return refusal(`The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
+  }
+  const builtIn =
+    target === 'workbench' ?
+      (builtInNameRefusal(name) ?? builtInTypeRefusal('sidecar', args.sidecar?.componentType))
+    : undefined
+  if (builtIn !== undefined) {
+    return refusal(builtIn)
+  }
+  const prepared = await prepareFiles(context, target, name, kind)
+  if (!prepared.ok) {
+    return refusal(prepared.text)
+  }
+  const { partId, part: first, codePath, sidecarPath } = prepared
+
+  const edited = codeOf(source, kind.kind, name, first[codePath])
+  if (!edited.ok) {
+    return refusal(edited.text)
+  }
+  const { code } = edited
   const checkText = checkSidecar(kind.kind, first[sidecarPath], args.sidecar)
   if (checkText === undefined) {
     return refusal(
       `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
     )
   }
-  const choice = storedWishChoice(
-    context,
-    kind,
-    name,
-    target,
-    first[sidecarPath],
-    checkText,
-    args.wish,
-    first[codePath] !== code,
-  )
+  const choice =
+    copy.wish === undefined ?
+      storedWishChoice(context, kind, name, target, first[sidecarPath], checkText, args.wish, first[codePath] !== code)
+    : { ok: true as const, wish: copy.wish }
   if (!choice.ok) {
     return refusal(choice.text)
   }
   let check: CodeCheck
   try {
-    checkSizes(code, checkText)
-    const importRoot = kind.kind === 'view' ? resolved.folders?.viewsImportRoot : undefined
-    const packages = kind.kind === 'view' && target === 'workbench' ? resolved.folders?.viewPackages : undefined
-    check = await context.checker.checkCode(
-      kind.kind,
-      name,
-      code,
-      checkText,
-      resolved.model.definitions,
-      {
-        folder,
-        ...(importRoot === undefined ? {} : { importRoot }),
-        ...(packages === undefined ? {} : { packages }),
-        texts,
-      },
-      { isWanted: context.isOpen },
-    )
+    check = await runCheck(context, target, name, kind, code, checkText, {
+      ...prepared,
+      texts: { ...prepared.texts, ...copy.helpers },
+    })
   } catch (error) {
     if (error instanceof CodeCheckError || error instanceof FolderError) {
       return refusal(error.message)
@@ -250,7 +403,9 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     choice.wish,
     first[codePath] !== code,
   )
-  const files: Record<string, string> = {}
+  const files: Record<string, string> = Object.fromEntries(
+    Object.entries(copy.helpers ?? {}).map(([file, text]) => [`${kind.role}/${file}`, text]),
+  )
   if (first[codePath] !== code) {
     files[codePath] = code
   }
@@ -281,11 +436,46 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
 }
 
 /**
+ * `writeScript` for a copy of a script of Wishem and its helper files.
+ */
+export const writeScriptCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteScriptArgs,
+  wish: StoredWish,
+  helpers: Readonly<Record<string, string>> = {},
+): Promise<ToolResult> => write(context, tool, args, SCRIPT, { code: args.code }, { wish, helpers })
+
+/**
+ * `writeView` for a copy of a view of Wishem and its helper files.
+ */
+export const writeViewCopy = (
+  context: ToolContext,
+  tool: string,
+  args: WriteViewArgs,
+  helpers: Readonly<Record<string, string>>,
+): Promise<ToolResult> => write(context, tool, args, VIEW, { code: args.code }, { helpers })
+
+/**
  * Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar.
  */
-export const writeScript: Tool<WriteScriptArgs> = (context, args) => write(context, 'writeScript', args, SCRIPT)
+export const writeScript: Tool<WriteScriptArgs> = (context, args) =>
+  write(context, 'writeScript', args, SCRIPT, { code: args.code })
 
 /**
  * Writes the code of the view `<name>.tsx` after a check. One input holds the code and the sidecar.
  */
-export const writeView: Tool<WriteViewArgs> = (context, args) => write(context, 'writeView', args, VIEW)
+export const writeView: Tool<WriteViewArgs> = (context, args) =>
+  write(context, 'writeView', args, VIEW, { code: args.code })
+
+/**
+ * Changes parts of the code of the script `<name>.ts` with `{ old, new }` edits, then does what `writeScript` does.
+ */
+export const editScript: Tool<EditScriptArgs> = (context, args) =>
+  write(context, 'editScript', args, SCRIPT, { edits: args.edits, writeTool: 'writeScript' })
+
+/**
+ * Changes parts of the code of the view `<name>.tsx` with `{ old, new }` edits, then does what `writeView` does.
+ */
+export const editView: Tool<EditViewArgs> = (context, args) =>
+  write(context, 'editView', args, VIEW, { edits: args.edits, writeTool: 'writeView' })

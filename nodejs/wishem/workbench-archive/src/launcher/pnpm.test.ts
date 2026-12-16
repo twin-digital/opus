@@ -842,7 +842,7 @@ describe('viewPackage', { timeout: 60_000 }, () => {
 
   it('stops a pnpm that hangs at the limit, and its process group with it', async () => {
     const { held } = await viewHolds()
-    const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 5000 }), 20_000)
+    const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 1500 }), 20_000)
     expect(result).toMatchObject({ ok: false })
     expect(result.ok ? '' : result.reason).toContain('did not end')
     await untilGone(await within('the hold point', held, 15_000))

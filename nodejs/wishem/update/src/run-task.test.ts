@@ -9,12 +9,21 @@ import {
   type PropValue,
   type TaskContext,
   type TaskFetch,
+  type TaskModel,
   type TaskResponse,
 } from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
 import { createImageCache, type ImageCache } from './each-image.js'
 import type { TaskEntry } from './part.js'
-import { SECRET_MISSING, TASK_ENDED, runTask, type TaskRequest, type TaskServices } from './run-task.js'
+import {
+  NO_MODEL_SERVICE,
+  SECRET_MISSING,
+  TASK_ENDED,
+  runTask,
+  type RunTaskOptions,
+  type TaskRequest,
+  type TaskServices,
+} from './run-task.js'
 
 /**
  * `LoadedScript.handlers` has no type for a task, so a test casts it.
@@ -92,6 +101,7 @@ const request: TaskRequest = { component: C1, mark: entry, state: { store: workb
 
 const scriptOf = (generate: LoadedScript['handlers'][string]): LoadedScript => ({
   name: 'Generator',
+  code: '',
   componentType: GEN,
   props: { image: IMAGE, prompt: PROMPT, target: TARGET },
   handlers: { generate },
@@ -110,6 +120,137 @@ const run = (generate: LoadedScript['handlers'][string], services = servicesOf()
 const keyed = (generate: LoadedScript['handlers'][string], secrets: readonly string[]): LoadedScript => ({
   ...scriptOf(generate),
   secrets,
+})
+
+describe('runTask and undefined as a clear', () => {
+  it('gives null for undefined of an own prop and of a name of through, and keeps the object of the script', async () => {
+    const given = { image: undefined, prompt: 'dog', through: { target: { image: undefined, other: H1 } } }
+    expect(await run(asTask(() => Promise.resolve(given as never)))).toEqual({
+      result: { image: null, prompt: 'dog', through: { target: { image: null, other: H1 } } },
+    })
+    expect(Object.hasOwn(given, 'image')).toBe(true)
+    expect(given.image).toBeUndefined()
+    expect(given.through.target.image).toBeUndefined()
+  })
+
+  it('refuses null of the script at the two places', async () => {
+    expect(await run(asTask(() => Promise.resolve({ image: null } as never)))).toEqual({
+      error: 'The value of the prop "image" is not a prop value.',
+    })
+    expect(await run(asTask(() => Promise.resolve({ through: { target: { prompt: null } } } as never)))).toEqual({
+      error: 'The value of "through.target.prompt" is not a prop value.',
+    })
+  })
+
+  it('keeps the error for undefined at another place', async () => {
+    const error = 'The task gives a value that is not JSON data.'
+    const bad: unknown[] = [
+      { newAssets: [{ id: 'a_1', product: undefined, components: [] }] },
+      { newAssets: [{ id: 'a_1', components: [{ id: 'c_1', type: 't', fields: { x: [undefined] } }] }] },
+      { image: [undefined] },
+      { through: { target: { image: [undefined] } } },
+      { through: { target: undefined, image: H1 } },
+      { through: [undefined] },
+    ]
+    for (const value of bad) {
+      expect(await run(asTask(() => Promise.resolve(value as never)))).toEqual({ error })
+    }
+  })
+})
+
+describe('runTask and a component-list prop', () => {
+  it('gives the prop to the task as a list of strings', async () => {
+    const STAGES = 'fld_66666666-6666-4666-8666-666666666666'
+    const model: Model = {
+      ...workbench,
+      definitions: [{ id: GEN, label: 'Generator', fields: [{ id: STAGES, label: 'stages', type: 'component-list' }] }],
+      entities: [
+        {
+          id: E1,
+          enabled: true,
+          components: [{ id: C1, type: GEN, enabled: true, fields: { [STAGES]: [C_SPRITE, C1] } }],
+        },
+      ],
+    }
+    let seen: unknown
+    const handler = asTask((props) => {
+      seen = (props as Record<string, PropValue>).stages
+      return Promise.resolve(undefined)
+    })
+    await runTask(
+      { ...scriptOf(handler), props: { stages: STAGES } },
+      { component: C1, mark: { ...entry, props: { stages: [C_SPRITE, C1] } }, state: { store: model, product } },
+      servicesOf(),
+    )
+    expect(seen).toEqual([C_SPRITE, C1])
+  })
+})
+
+describe('runTask and the sidecar of the script', () => {
+  const sidecarOf = async (script: Partial<LoadedScript>) => {
+    let sidecar: unknown
+    const handler = asTask((_props, context) => {
+      sidecar = context.sidecar
+      return Promise.resolve(undefined)
+    })
+    await runTask({ ...scriptOf(handler), ...script }, request, servicesOf())
+    return sidecar
+  }
+
+  it('gives context.sidecar with the prop names, the key stage, and the code hash of the loaded script', async () => {
+    const stage = { state: ['prompt'], each: true }
+    expect(await sidecarOf({ stage, code: 'fnv1a64-0123456789abcdef' })).toStrictEqual({
+      props: ['image', 'prompt', 'target'],
+      stage,
+      code: 'fnv1a64-0123456789abcdef',
+    })
+  })
+
+  it('gives no member stage for a script with no key stage', async () => {
+    expect(await sidecarOf({ code: 'fnv1a64-0123456789abcdef' })).toStrictEqual({
+      props: ['image', 'prompt', 'target'],
+      code: 'fnv1a64-0123456789abcdef',
+    })
+  })
+})
+
+describe('runTask and the model service', () => {
+  const answer = { text: 'ok', tokens: 7 }
+  const modelOf = (ask: TaskModel['ask'] = () => Promise.resolve(answer)): TaskModel => ({ criteriaMark: 'abc', ask })
+  const seenModel = async (script: Partial<LoadedScript>, services: TaskServices) => {
+    let seen: TaskModel | undefined | 'none'
+    const handler = asTask((_props, context) => {
+      seen = 'model' in context ? context.model : 'none'
+      return Promise.resolve(undefined)
+    })
+    await runTask({ ...scriptOf(handler), ...script }, request, services)
+    return seen
+  }
+
+  it('gives a script with model true the model of the services', async () => {
+    const model = modelOf()
+    expect(await seenModel({ model: true }, { ...servicesOf(), model })).toBe(model)
+  })
+
+  it('gives a script with no model field no model, also with a model service', async () => {
+    expect(await seenModel({}, { ...servicesOf(), model: modelOf() })).toBe('none')
+  })
+
+  it('gives a script with model true and no model service a model that fails the ask', async () => {
+    let failure: unknown
+    let mark: string | undefined
+    const handler = asTask(async (_props, context) => {
+      mark = context.model?.criteriaMark
+      try {
+        await context.model?.ask({ model: 'm', system: 's', text: 't', images: [] })
+      } catch (error) {
+        failure = error
+      }
+    })
+    await runTask({ ...scriptOf(handler), model: true }, request, servicesOf())
+    expect(mark).toBe('none')
+    expect((failure as Error).message).toBe(NO_MODEL_SERVICE)
+  })
 })
 
 describe('runTask and the declared secrets', () => {
@@ -169,6 +310,61 @@ describe('runTask and the declared secrets', () => {
   })
 })
 
+describe('runTask and the props of a second script type', () => {
+  const C_OTHER = 'c_66666666-6666-4666-8666-666666666666'
+  const withSprite: Model = {
+    ...workbench,
+    definitions: [
+      ...workbench.definitions,
+      {
+        id: SPRITE,
+        label: 'Sprite',
+        fields: [{ id: SPRITE_IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }],
+      },
+    ],
+    entities: [
+      ...workbench.entities,
+      {
+        id: 'e_66666666-6666-4666-8666-666666666666',
+        enabled: true,
+        components: [{ id: C_OTHER, type: SPRITE, enabled: true, fields: { [SPRITE_IMAGE]: H1 } }],
+      },
+    ],
+  }
+  const spriteProps = (type: string) => (type === SPRITE ? { image: SPRITE_IMAGE } : undefined)
+
+  const readOther = async (options: RunTaskOptions) => {
+    let seen: unknown
+    const outcome = await runTask(
+      scriptOf(
+        asTask((_props, context) => {
+          seen = context.component(C_OTHER)?.props
+          return Promise.resolve(undefined)
+        }),
+      ),
+      { ...request, state: { store: withSprite, product } },
+      servicesOf(),
+      options,
+    )
+    expect(outcome).toEqual({ result: undefined })
+    return seen
+  }
+
+  it('reads the props of a component of a second script type with propMapOf', async () => {
+    expect(await readOther({ propMapOf: spriteProps })).toEqual({
+      image: H1,
+    })
+  })
+
+  it('gives no props for a component type that propMapOf has no map for', async () => {
+    expect(await readOther({ propMapOf: () => undefined })).toBeUndefined()
+  })
+
+  it('reads the props of the script of the task only by default', async () => {
+    expect(await readOther({})).toBeUndefined()
+  })
+})
+
 describe('runTask', () => {
   it('reads the Image of an asset of its workbench model with assetComponent', async () => {
     const IMAGE_TYPE = 'ct_44444444-4444-4444-8444-444444444444'
@@ -223,6 +419,7 @@ describe('runTask', () => {
         'ref',
         'secrets',
         'self',
+        'sidecar',
         'signal',
       ].sort(),
     )
@@ -312,7 +509,6 @@ describe('runTask', () => {
     const error = 'The task gives a value that is not JSON data.'
     const bad: unknown[] = [
       { image: () => undefined },
-      { image: undefined },
       { image: Number.NaN },
       { image: new Date(0) },
       { image: 1n },
@@ -564,14 +760,14 @@ describe('the fetch of a task', () => {
 
   it('sends no request from toJSON of the result', async () => {
     const { outcome, calls, fetch } = await ending((call) =>
-      Promise.resolve(
-        Object.defineProperty({ image: H1 }, 'toJSON', {
+      Promise.resolve({
+        image: Object.defineProperty({}, 'toJSON', {
           value: () => {
             call()
             return {}
           },
         }),
-      ),
+      }),
     )
     JSON.stringify(outcome)
     expect(calls).toHaveLength(1)
@@ -658,6 +854,7 @@ const snap = async (body: (eachImage: EachImage) => Promise<unknown>, options: S
   const event = options.event ?? 'changed'
   const script: LoadedScript = {
     name: options.name ?? 'Snap',
+    code: '',
     componentType: SNAP,
     props: { images: LIST, palette: PALETTE, target: SNAP_TARGET },
     handlers: {

@@ -58,6 +58,13 @@ export const Panels = () => (
           </Panel>
         </div>
       </Specimen>
+      <Specimen label='Panel, folded'>
+        <div className='p-3' data-testid='panel-folded'>
+          <Panel title='Packages' folded onFold={noop} footer={<Button variant='quiet'>Apply</Button>}>
+            <p>The body and the footer stay mounted and hidden.</p>
+          </Panel>
+        </div>
+      </Specimen>
       <Specimen label='Maker line and spirit line in a panel'>
         <div className='p-3' data-testid='panel-lines'>
           <Panel title='Replay'>

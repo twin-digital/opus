@@ -41,9 +41,12 @@ export const orderProblems = (problems: readonly ProductProblem[]): ProductProbl
   )
 
 /**
- * The number of errors and of warnings. Messages have no count.
+ * The number of errors, of warnings, and of messages.
  */
-export const countProblems = (problems: readonly ProductProblem[]): { errors: number; warnings: number } => ({
+export const countProblems = (
+  problems: readonly ProductProblem[],
+): { errors: number; warnings: number; messages: number } => ({
   errors: problems.filter((problem) => problem.severity === 'error').length,
   warnings: problems.filter((problem) => problem.severity === 'warning').length,
+  messages: problems.filter((problem) => problem.severity === 'message').length,
 })

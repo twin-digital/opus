@@ -134,7 +134,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 6. Set `state.json` to the text `{`. Run `node run.mjs --port 0`. Result, exit code 1:
 
    ```text
-   wishem: problem in state.json: the text is not valid JSON (line 2)
+   wishem: problem in state.json:<line>:<column>: the text is not valid JSON
    wishem: the model is not correct, so the product did not start
    ```
 

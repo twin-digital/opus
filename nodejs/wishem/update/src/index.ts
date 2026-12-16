@@ -44,7 +44,7 @@ export {
   TASK_STORAGE_ID,
 } from './names.js'
 export { propsHash } from './props-hash.js'
-export { createTasks } from './tasks.js'
+export { createTasks, TASK_STOPPED } from './tasks.js'
 export type {
   TaskInterruptPayload,
   TaskProgressPayload,

@@ -139,8 +139,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: An asset file holds the current bytes of a value
 
-- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and values with the same hash share one file
-- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties a file to each value, and that the start compares the hash of its bytes with the value in `state.json`
+- **WHEN** the storage subsystem keeps the current bytes of each `bytes` value of an asset as a file in `assets/`, and each such value has its own file, also when two values have the same hash
+- **THEN** the entity diagram shows `AssetFile` with the primary key `path` and the key `hash`, and a relationship from `AssetFile` to `FieldValue` with the label "Holds the bytes of", with the mark "exactly one" at `FieldValue` and the mark "zero or one" at `AssetFile`, and the text of the document says that the map `asset-files.json` ties each value to its own file, that two values with the same hash have two files with equal bytes, and that the start compares the hash of its bytes with the value in `state.json`
 
 #### Scenario: A field value names a component
 
@@ -569,6 +569,11 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
 - **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file or a byte file holds
 
+#### Scenario: The states of the pipelines
+
+- **WHEN** the pipeline history keeps the states in `.wishem/pipeline-history.json` of the workbench model folder
+- **THEN** the entity diagram shows `PipelineState` with the keys `asset` and `key`, and the relationship that a `PipelineState` record names zero or more `Bytes` records by their hashes, and the text of the document says that the file is local, that it holds at most 50 states of each asset, that only the workbench model folder has it, and that a state can name a hash whose file the store no longer has
+
 #### Scenario: A change adds an entity to the hidden byte store
 
 - **WHEN** a change adds a kind of record to the hidden byte store
@@ -793,3 +798,128 @@ The component diagram of the workbench process SHALL show a relationship from th
 
 - **WHEN** the tool server reads the state of `play` for a call of `readGame`
 - **THEN** the component diagram shows a relationship from the tool server to the construct manager with the label "Reads the state of play"
+
+### Requirement: The diagrams show the session log
+
+The container diagram SHALL show the store "Session log [JSONL files]" of the project and its relationships. The component diagram of the workbench process SHALL show the session log writer. The component diagram of the page SHALL show the reporter of shown errors.
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Session log", a relationship from the workbench process "Writes the actions of a session [file system]", a relationship from the Wishem command process "Reads a session for `wishem actions` [file system]", and a row that says that the store is the folder `.wishem/sessions` of the project, with one file for each run of the workbench, and that the record of the hub holds no time, the row of the Wishem command process names `wishem actions`, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The component diagram of the workbench process
+
+- **WHEN** a person reads the component diagram of the workbench process
+- **THEN** it shows the session log writer with a relationship from the workbench construct "Gives the applied inputs [subscribe]" and a relationship to the session log "Appends a line [file system]", and the row of the Vite development server names the route `/@wishem/session/errors`
+
+#### Scenario: The component diagram of the page
+
+- **WHEN** a person reads the component diagram of the page
+- **THEN** it shows the reporter of shown errors with a relationship to the Vite development server "Reports a shown error [HTTP POST]"
+
+### Requirement: The entity diagram of the session log
+
+The architecture document SHALL hold an entity diagram of the session log, in `nodejs/wishem/docs/architecture/entities-session-log-light.svg` and `entities-session-log-dark.svg`. It SHALL show `Session` with the primary key `id`, and `ActionLine` with the keys `Session.id` and its line number, with the relationship "Holds" from `Session` ("exactly one") to `ActionLine` ("zero or more").
+
+#### Scenario: The session log
+
+- **WHEN** the session log holds the sessions of a project
+- **THEN** the entity diagram shows `Session` and `ActionLine`, and the text says that one file holds one session, that the first line is the `session-start` line, that each other line is one action with its kind and time, and that the `seq` of a line names an input of the record of that run
+
+#### Scenario: A change adds an entity to the session log
+
+- **WHEN** a change adds a kind of record to the session log
+- **THEN** the entity diagram of the session log shows the new entity, its keys, and its relationships
+
+### Requirement: The entity diagram of the wish times
+
+The architecture document SHALL hold an entity diagram of the wish times, in `nodejs/wishem/docs/architecture/entities-wish-times-light.svg` and `entities-wish-times-dark.svg`. It SHALL show `WishTimes` with the primary key `wish`, `TurnTime` and `CallTime` each with the keys `WishTimes.wish` and its index, and the relationship "Holds" from `WishTimes` ("exactly one") to each of them ("zero or more").
+
+#### Scenario: The wish times
+
+- **WHEN** a person reads the entity diagram of the wish times
+- **THEN** it shows `WishTimes`, `TurnTime`, and `CallTime`, and the text says that the folder is `.wishem/wish-times` of the workbench model folder, that one file holds the record of one wish, that only the workbench writes it, that it is local, that it holds no code and no argument of a tool, and that the folder keeps at most 200 files
+
+#### Scenario: A change adds an entity to the wish times
+
+- **WHEN** a change adds a kind of record to a wish times file
+- **THEN** the entity diagram of the wish times shows the new entity, its keys, and its relationships
+
+### Requirement: The diagrams show the write of the wish times
+
+The component diagram of the workbench process SHALL show a relationship from the agent subsystem to the model folder with the label "Writes .wishem/wish-times/<wish>.json [file system]". The table of the components SHALL say that the agent subsystem gives the time record of each wish to the start script, which writes the file.
+
+#### Scenario: The component diagram
+
+- **WHEN** a person reads the component diagram of the workbench process
+- **THEN** it shows the relationship from the agent subsystem to the model folder with the label "Writes .wishem/wish-times/<wish>.json [file system]", and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+### Requirement: The description and the container table name the write of the wish times
+
+The description of the component diagram of the workbench process (in `render.mjs`) and its alt text in the architecture README SHALL say that the agent subsystem gives the time record of each wish to the start script, which writes `.wishem/wish-times/<wish>.json` of the model folder. The row "Model folder" of the container table SHALL name `.wishem/wish-times/`, with one file of the time record for each wish.
+
+#### Scenario: The description and the row
+
+- **WHEN** a person reads the description of the component diagram of the workbench process, its alt text, and the row "Model folder"
+- **THEN** the description and the alt text name the write of `.wishem/wish-times/<wish>.json`, and the row names `.wishem/wish-times/`
+
+### Requirement: The diagrams show the Windows export
+
+The system context diagram SHALL show the external system "Electron releases" with a relationship from Wishem "Downloads the Electron release [HTTPS]". The container diagram SHALL show the container "Electron release cache [folder]" with relationships from the workbench process and the Wishem command process "Reads and writes the Electron release [file system]", and a relationship from each of the two processes to "Electron releases".
+
+#### Scenario: The system context diagram
+
+- **WHEN** a person reads the system context diagram and its table
+- **THEN** it shows "Electron releases" and its relationship, and a row that says that the workbench and the command download only the pinned release and check its SHA-256, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Electron release cache" and its relationships, and a row that names the cache folder of the user, and `render.mjs --check` passes
+
+### Requirement: The diagrams show the game window process
+
+The container diagram SHALL show the container "Game window process [Electron]" with a relationship from the end user "Starts the game and looks at it [Windows]", a relationship to the product process "Starts and stops [child process, IPC]", and a relationship to the construct process "Shows the product page [HTTP, WebSocket]". The row SHALL say that the process starts the product process with the Node.js of Electron, not with a utility process.
+
+#### Scenario: The game window in the container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Game window process" with its three relationships, the row of the end user names the game `.exe`, and `render.mjs --check` passes
+
+### Requirement: The diagrams show the model service of a task
+
+The container diagram SHALL show a relationship from the task process to the workbench process "Asks the model service [IPC]", and from the workbench process to the Claude command "Runs a model ask with the login of the user [claude -p, child process]". The row of the task process and the row of the workbench process in the table SHALL name the model service of a task.
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows the two relationships, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+### Requirement: The diagrams show the image trial gateway
+
+The container diagram SHALL show the container "Image trial gateway [Node.js]", the container "Image trial model command [Node.js]", the container "Image trial command [Node.js]", the store "Image trial run folder [JSON files]", the external system of the image service, and their relationships. The table SHALL have one row for each. The package dependency view SHALL show the package `image-trial`.
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows a relationship from the task process to the gateway "Calls the image service [HTTP]", from the gateway to the image service "Forwards a request with the real key [HTTPS]", from the gateway to the run folder "Appends the record of the image calls [file system]", from the gateway to the secret store "Reads the real image key [file system]", from the workbench process to the model command "Runs a model call of the run [child process]", from the model command to the Claude command "Runs the call with the login of the owner [claude -p, child process]", from the model command to the run folder "Reads the limits and appends the record of the model calls [file system]", from the designer agent to the image trial command "Runs submit and status", from the image trial command to the model command "Runs a model call of the run [child process]", to the designer driver "Reads the state of the driver (wishem-driver state)", and to the run folder "Reads and writes the run folder [file system]", and from the gateway to the product model folder "Reads the product model folder of the copy [file system]", and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+### Requirement: The entity diagram of the image trial run folder
+
+The architecture document SHALL hold an entity diagram of the image trial run folder, in `nodejs/wishem/docs/architecture/entities-trial-run-light.svg` and `entities-trial-run-dark.svg`. It SHALL show `Run` with the key `trial` and `run`, `GatewayCall` and `ModelCall`, each with the keys `Run` and its line number, `Submit` with the keys `Run` and its number `n`, and `Evaluation` with the key `Run`, with the relationship "Records" from `Run` ("exactly one") to `GatewayCall` and to `ModelCall` (each "zero or more"), the relationship "Has" from `Run` ("exactly one") to `Submit` ("zero or more"), and the relationship "Checks again" from `Evaluation` ("zero or one") to `Submit` ("exactly one").
+
+#### Scenario: A change adds an entity to the run folder
+
+- **WHEN** a change adds a kind of record to the run folder
+- **THEN** the entity diagram of the run folder shows the new entity, its keys, and its relationships
+
+#### Scenario: The submits
+
+- **WHEN** a person reads the entity diagram of the run folder
+- **THEN** it shows `Submit` with its keys and the relationship "Has"
+
+#### Scenario: The evaluation
+
+- **WHEN** a person reads the entity diagram of the run folder
+- **THEN** it shows `Evaluation` and the relationship "Checks again" to the submit that it checks

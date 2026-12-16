@@ -955,7 +955,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Edited')))
     watcher.change()
     await eventually(() => lines.includes('wishem: the last correct model stays'))
-    expect(lines).toContain('wishem: problem in state.json: The store says no')
+    expect(lines.some((line) => /^wishem: problem in state\.json:\d+:\d+: The store says no$/.test(line))).toBe(true)
   })
 
   it('follows a change that is made between the first read and the start of the watch', async () => {

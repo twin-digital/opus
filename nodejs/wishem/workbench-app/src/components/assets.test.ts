@@ -1,6 +1,15 @@
 import type { Asset, ComponentTypeDefinition, Entity, Model } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
-import { assetImageHash, assetItems, assetLabel, assetText, assetUses } from './assets.js'
+import {
+  assetImageField,
+  assetImageHash,
+  assetItems,
+  assetLabel,
+  assetText,
+  assetUses,
+  byteEntryOf,
+  headerFacts,
+} from './assets.js'
 
 const HASH_A = `sha256-${'a'.repeat(64)}`
 const HASH_B = `sha256-${'b'.repeat(64)}`
@@ -242,6 +251,57 @@ describe('assetImageHash', () => {
   })
 })
 
+describe('assetImageField', () => {
+  const TWO = 'ct_two'
+  const LEFT = 'fld_left'
+  const RIGHT = 'fld_right'
+  const twoFields: ComponentTypeDefinition[] = [
+    {
+      id: TWO,
+      label: 'Two',
+      fields: [
+        { id: LEFT, label: 'left', type: 'bytes', accept: ['image/png'] },
+        { id: RIGHT, label: 'right', type: 'bytes', accept: ['image/jpeg', 'image/png'] },
+      ],
+    },
+  ]
+  const two = (fields: Record<string, string>) => asset('a_1', [{ id: 'c_two', type: TWO, enabled: true, fields }])
+
+  it('gives the field of the hash that the header shows', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_A }), twoFields)).toEqual({
+      component: 'c_two',
+      field: RIGHT,
+      accept: ['image/jpeg', 'image/png'],
+    })
+  })
+
+  it('gives the second field when the first has no value and the second has a hash', () => {
+    expect(assetImageField(two({ [RIGHT]: HASH_B }), twoFields)?.field).toBe(RIGHT)
+  })
+
+  it('gives the first image field with no hash', () => {
+    expect(assetImageField(two({}), twoFields)).toEqual({ component: 'c_two', field: LEFT, accept: ['image/png'] })
+  })
+
+  it('gives the field of the first hash of two components', () => {
+    const value = asset('a_1', [
+      { id: 'c_0', type: IMAGE, enabled: true, fields: {} },
+      { id: 'c_1', type: IMAGE, enabled: true, fields: { [PICTURE]: HASH_A } },
+    ])
+    expect(assetImageField(value, definitions)?.component).toBe('c_1')
+  })
+
+  it('gives nothing for an asset with no image field', () => {
+    expect(assetImageField(asset('a_1'), definitions)).toBeUndefined()
+    expect(
+      assetImageField(
+        asset('a_1', [{ id: 'c_s', type: SOUND, enabled: true, fields: { [SAMPLE]: HASH_A } }]),
+        definitions,
+      ),
+    ).toBeUndefined()
+  })
+})
+
 describe('assetItems', () => {
   it('gives one item for each asset in the order of the model', () => {
     const items = assetItems(
@@ -254,10 +314,36 @@ describe('assetItems', () => {
       }),
     )
     expect(items).toEqual([
-      { id: 'a_5f0e1d2c-aaaa', label: 'Image', shortId: 'a_5f0e1d2c', enabled: true, uses: 1, hash: HASH_A },
-      { id: 'a_77aa12bc-bbbb', label: 'Asset', shortId: 'a_77aa12bc', enabled: false, uses: 0 },
+      {
+        id: 'a_5f0e1d2c-aaaa',
+        label: 'Image',
+        shortId: 'a_5f0e1d2c',
+        enabled: true,
+        uses: 1,
+        hash: HASH_A,
+        terms: ['Image', 'Image', 'a_5f0e1d2c-aaaa'],
+      },
+      {
+        id: 'a_77aa12bc-bbbb',
+        label: 'Asset',
+        shortId: 'a_77aa12bc',
+        enabled: false,
+        uses: 0,
+        terms: ['Asset', 'a_77aa12bc-bbbb'],
+      },
     ])
     expect('hash' in (items[1] ?? {})).toBe(false)
+  })
+
+  it('gives each item the terms of the asset, with the file names of its paths', () => {
+    const items = assetItems(
+      model({
+        assets: [asset('a_5f0e1d2c-aaaa', [{ id: 'c_0', type: IMAGE, enabled: true, fields: {} }]), asset('a_2')],
+      }),
+      { 'a_5f0e1d2c-aaaa': ['art/rings/ring.png'] },
+    )
+    expect(items[0]?.terms).toEqual(['ring', 'Image', 'a_5f0e1d2c-aaaa', 'ring.png'])
+    expect(items[1]?.terms).toEqual(['Asset', 'a_2'])
   })
 
   it('gives no item for a model with no asset', () => {
@@ -360,5 +446,73 @@ describe('the label of an asset with a name or a file', () => {
 
   it('gives no path of Object.prototype to an asset with such an ID', () => {
     expect(assetItems(model({ assets: [asset('constructor')] }), {})[0]?.label).toBe('Asset')
+  })
+})
+
+describe('byteEntryOf', () => {
+  const entry = { mediaType: 'image/png', size: 70, width: 2, height: 2 }
+
+  it('gives undefined with no hash, no part, or a part that is not an object', () => {
+    expect(byteEntryOf({ [HASH_A]: entry }, undefined)).toBeUndefined()
+    expect(byteEntryOf(undefined, HASH_A)).toBeUndefined()
+    expect(byteEntryOf('text', HASH_A)).toBeUndefined()
+    expect(byteEntryOf(null, HASH_A)).toBeUndefined()
+  })
+
+  it('gives undefined with no entry for the hash, and for an entry that is not an object', () => {
+    expect(byteEntryOf({ [HASH_B]: entry }, HASH_A)).toBeUndefined()
+    expect(byteEntryOf({ [HASH_A]: 'x' }, HASH_A)).toBeUndefined()
+    expect(byteEntryOf({}, 'constructor')).toBeUndefined()
+  })
+
+  it('gives undefined for a media type that is not a string', () => {
+    expect(byteEntryOf({ [HASH_A]: { ...entry, mediaType: 3 } }, HASH_A)).toBeUndefined()
+  })
+
+  it('gives the entry with its size', () => {
+    expect(byteEntryOf({ [HASH_A]: entry }, HASH_A)).toEqual(entry)
+  })
+
+  it('gives an entry with no size for a width or a height that is not a positive integer', () => {
+    const bad = [0, -1, 1.5, '2', Number.NaN]
+    for (const width of bad) {
+      expect(byteEntryOf({ [HASH_A]: { ...entry, width } }, HASH_A)).toEqual({ mediaType: 'image/png', size: 70 })
+    }
+    expect(byteEntryOf({ [HASH_A]: { ...entry, height: 0 } }, HASH_A)).toEqual({ mediaType: 'image/png', size: 70 })
+  })
+
+  it('gives the same object while the entry is the same object', () => {
+    const part = { [HASH_A]: entry, [HASH_B]: { ...entry, width: 0 } }
+    expect(byteEntryOf(part, HASH_A)).toBe(byteEntryOf(part, HASH_A))
+    expect(byteEntryOf(part, HASH_B)).toBe(byteEntryOf(part, HASH_B))
+    expect(byteEntryOf({ [HASH_A]: entry }, HASH_A)).toBe(byteEntryOf(part, HASH_A))
+  })
+})
+
+describe('headerFacts', () => {
+  it('gives none and none with no hash', () => {
+    expect(headerFacts(undefined, undefined, 0)).toEqual({ mediaType: 'none', size: 'none', uses: '0 uses' })
+  })
+
+  it('gives unknown and unknown for a hash with no entry', () => {
+    expect(headerFacts(HASH_A, undefined, 2)).toEqual({ mediaType: 'unknown', size: 'unknown', uses: '2 uses' })
+  })
+
+  it('gives the media type and unknown for an entry with no width or no height', () => {
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7 }, 1).size).toBe('unknown')
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7, width: 2 }, 1)).toEqual({
+      mediaType: 'image/png',
+      size: 'unknown',
+      uses: '1 use',
+    })
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 7, height: 2 }, 1).size).toBe('unknown')
+  })
+
+  it('gives the media type and the width and height with the sign U+00D7', () => {
+    expect(headerFacts(HASH_A, { mediaType: 'image/png', size: 70, width: 3, height: 1 }, 1)).toEqual({
+      mediaType: 'image/png',
+      size: '3 \u00d7 1 px',
+      uses: '1 use',
+    })
   })
 })

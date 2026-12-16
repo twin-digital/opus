@@ -197,3 +197,63 @@ test('a change of an item with no since keeps its done stamp', () => {
   assert.equal(lib(dir, `l.saveDue({ id: 'sync', every: '6h', on: 'true' }, 'Sync.')`).status, 0)
   assert.equal(due(dir, 'lines').out, '')
 })
+
+test('done board-sync needs the step-2 result and records it', () => {
+  const dir = fresh()
+  item(dir, 'board-sync', 'every: 4h', true, 'Sync the board.')
+  item(dir, 'pace', 'every: 4h', true, 'Measure the pace.')
+  const missing = due(dir, 'done', 'board-sync')
+  assert.equal(missing.code, 1)
+  assert.match(missing.err, /board-sync needs the step-2 result: --step2 <text>/)
+  assert.equal(due(dir, 'done', 'board-sync', '--step2', '  ').code, 1)
+  assert.equal(due(dir, 'done', 'board-sync', '--step2', '--by', 'lead').code, 1)
+  assert.match(due(dir, 'lines').out, /^DUE board-sync/m)
+  assert.equal(due(dir, 'done', 'pace').code, 0)
+  assert.equal(due(dir, 'done', 'board-sync', '--step2', 'no stale item', '--by', 'lead').out, 'board-sync done')
+  const events = readFileSync(join(dir, 'control/due-log.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  assert.equal(events.find((event) => event.id === 'board-sync').step2, 'no stale item')
+})
+
+test('start records one stamp with the since of the item; an unknown id exits 1', () => {
+  const dir = fresh()
+  writeFileSync(
+    join(dir, 'control/due/retro.md'),
+    '---\nid: retro\nevery: 8h\non: true\nsince: 2026-01-01T00:00Z\n---\nDo it.\n',
+  )
+  assert.equal(due(dir, 'start', 'nothing').code, 1)
+  assert.equal(due(dir, 'start', 'retro', '--by', 'lead').out, 'retro started')
+  const stamps = readFileSync(join(dir, 'control/due-log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+  assert.equal(stamps.length, 1)
+  assert.deepEqual(
+    [stamps[0].id, stamps[0].event, stamps[0].by, stamps[0].since],
+    ['retro', 'start', 'lead', '2026-01-01T00:00Z'],
+  )
+  assert.match(due(dir, 'lines').out, /^DUE retro/)
+})
+
+test('sweepBugLines shows each open UI sweep bug as the first work', async () => {
+  const { sweepBugLines } = await import('./due.mjs')
+  const calls = []
+  const lines = sweepBugLines((args) => {
+    calls.push(args.join(' '))
+    return '2500\tUI sweep fails on main at abc1234\n'
+  })
+  assert.equal(lines.length, 1)
+  assert.match(lines[0], /^FIRST WORK.*#2500 UI sweep fails on main at abc1234.*fixer/)
+  assert.match(calls[0], /state=open.*labels=app:wishem/)
+})
+
+test('sweepBugLines gives no line with no bug, and names a failed read', async () => {
+  const { sweepBugLines } = await import('./due.mjs')
+  assert.deepEqual(
+    sweepBugLines(() => ''),
+    [],
+  )
+  const failed = sweepBugLines(() => {
+    throw new Error('gh: no credentials')
+  })
+  assert.match(failed[0], /^unknown: the read of the UI sweep bugs failed \(gh: no credentials\)/)
+})

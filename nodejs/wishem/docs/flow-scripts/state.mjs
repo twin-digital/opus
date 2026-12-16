@@ -3,7 +3,8 @@
 // It prints `RETROSPECTIVE DUE` when the last retrospective period on Process notes (#521) ended 8 hours ago or more.
 // Prints the state of the autonomous Wishem work from its sources. Nothing in this output is kept by hand.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
@@ -17,15 +18,6 @@ const run = (command, args) => {
     return (command === 'gh' ? execGh(args, options) : execFileSync(command, args, options)).trim()
   } catch (error) {
     return `error: ${String(error.stderr || error.message).split('\n')[0]}`
-  }
-}
-// Returns `{ value }`, or `{ error }` when the call fails.
-const json = (command, args) => {
-  const out = run(command, args)
-  try {
-    return { value: JSON.parse(out) }
-  } catch {
-    return { error: out }
   }
 }
 // Reads each page of a REST list. Returns `{ items }`, with an `error` when the call fails.
@@ -46,6 +38,56 @@ const HOUR_MS = 3_600_000
 const RETRO_EVERY_HOURS = 8
 const RETRO_LOOKBACK_DAYS = 14
 const PERIOD_END = /^\*\*Period end:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)/m
+
+// Prints `RESOURCE LOG STALE <minutes>` when the last line of resources.csv is older than stops.maxLogAgeMinutes.
+// It reads control/limits.json itself: the copy of the resume hook has no limits.mjs.
+// WISHEM_NOW (an ISO time) sets the clock. Only a test sets it.
+const maxLogAge = () => {
+  try {
+    const value = JSON.parse(readFileSync(join(STATE_DIR, 'control/limits.json'), 'utf8')).stops?.maxLogAgeMinutes
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  } catch {}
+  return 3
+}
+const logAgeMinutes = () => {
+  try {
+    const lines = readFileSync(join(STATE_DIR, 'resources.csv'), 'utf8').split('\n').filter(Boolean)
+    const time = Date.parse(lines.length > 1 ? lines.at(-1).split(',')[0] : '')
+    const age = (Date.parse(process.env.WISHEM_NOW ?? '') || Date.now()) - time
+    return Number.isFinite(age) && age > maxLogAge() * 60_000 ? Math.floor(age / 60_000) : null
+  } catch {
+    return null
+  }
+}
+const stale = logAgeMinutes()
+if (stale !== null) console.log(`RESOURCE LOG STALE ${stale}`)
+
+// Prints `MAIL UNREAD <reader> <id> <minutes> min` for each mail that waits more than 30 minutes (3 lines at most for each reader).
+// The folder `mail/to-<reader>` holds only mail with no ack. The resume hook has no mail-lib.mjs, so this reads the files.
+const MAIL_ALARM_MINUTES = 30
+const MAIL_ALARM_LINES = 3
+const nowMs = () => Date.parse(process.env.WISHEM_NOW ?? '') || Date.now()
+for (const reader of ['concierge', 'lead']) {
+  const box = join(STATE_DIR, 'mail', `to-${reader}`)
+  let names = []
+  try {
+    names = readdirSync(box).filter((name) => name.endsWith('.md'))
+  } catch {}
+  let shown = 0
+  let more = 0
+  for (const name of names.sort()) {
+    try {
+      const sent = Date.parse(/^sent:\s*"?([^"\n]+?)"?\s*$/m.exec(readFileSync(join(box, name), 'utf8'))?.[1] ?? '')
+      const minutes = Math.floor((nowMs() - sent) / 60_000)
+      if (Number.isFinite(minutes) && minutes > MAIL_ALARM_MINUTES) {
+        if (shown < MAIL_ALARM_LINES) console.log(`MAIL UNREAD ${reader} ${name.replace(/\.md$/, '')} ${minutes} min`)
+        else more++
+        shown++
+      }
+    } catch {}
+  }
+  if (more > 0) console.log(`MAIL UNREAD ${reader} ${more} more`)
+}
 
 // The `**Period end:**` line of the newest retrospective comment on Process notes is the one record of that time.
 section('Retrospective')
@@ -72,24 +114,18 @@ else {
   }
 }
 
-// The project board has no REST API.
 section('Project items that are not Todo and not Done')
-const board = json('gh', [
-  'project',
-  'item-list',
-  '6',
-  '--owner',
-  'twin-digital',
-  '--format',
-  'json',
-  '--limit',
-  '2000',
-])
-if (board.error !== undefined) unknown('GraphQL read of the project board', board.error)
-const items = board.value?.items ?? []
-for (const status of ['In Progress', 'Blocked']) {
-  for (const item of items.filter((entry) => entry.status === status)) {
-    console.log(`- ${status}: #${item.content?.number} ${item.title}`)
+// The resume hook copies this file alone, so it does not import board-sync.mjs.
+const STATUS_FIELD = 451429469
+const board = jsonList(`orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=${STATUS_FIELD}`)
+if (board.error) unknown('read of the project board', board.error)
+for (const [status, option] of [
+  ['In Progress', 'f04b0216'],
+  ['Blocked', '6e1cb228'],
+]) {
+  for (const item of board.items) {
+    if (item.fields.find((field) => field.id === STATUS_FIELD)?.value?.id !== option) continue
+    console.log(`- ${status}: #${item.content?.number} ${item.content?.title}`)
   }
 }
 
@@ -112,10 +148,59 @@ const checkText = (sha) => {
 
 section('Open pull requests of Wishem')
 const pulls = readList('open pull requests', `repos/${REPO}/pulls?state=open&per_page=100`)
+const waitingPulls = []
 for (const pull of pulls.filter((entry) => /wishem/i.test(entry.title) || /^worktree-|^\d{3}-/.test(entry.head.ref))) {
   const draft = pull.draft ? ' (draft)' : ''
-  console.log(`- #${pull.number}${draft} ${pull.title} [${pull.head.ref}] ${checkText(pull.head.sha)}`)
+  const checks = checkText(pull.head.sha)
+  console.log(`- #${pull.number}${draft} ${pull.title} [${pull.head.ref}] ${checks}`)
+  // A pull request that is not a draft and has finished checks waits for a merge or a fix.
+  if (!pull.draft && (checks === 'checks passed' || checks.startsWith('checks failed'))) waitingPulls.push(pull.number)
 }
+
+// Prints `LEAD IDLE <minutes> min ...` when the transcript of the lead has no write for 20 minutes, no agent of the
+// work snapshot runs, and a pull request waits. The lead is the newest live record of control/lead-pids.json.
+const LEAD_IDLE_MINUTES = 20
+const leadIdleMinutes = () => {
+  if (waitingPulls.length === 0) return null
+  try {
+    const proc = process.env.WISHEM_PROC_DIR ?? '/proc'
+    const records = JSON.parse(readFileSync(join(STATE_DIR, 'control/lead-pids.json'), 'utf8'))
+    const live = ([, record]) => {
+      try {
+        const text = readFileSync(join(proc, String(record.pid), 'stat'), 'utf8')
+        return (
+          text
+            .slice(text.lastIndexOf(')') + 1)
+            .trim()
+            .split(/\s+/)[19] === String(record.started)
+        )
+      } catch {
+        return false
+      }
+    }
+    const [session] =
+      Object.entries(records)
+        .filter(live)
+        .sort(([, a], [, b]) => String(b.at).localeCompare(String(a.at)))[0] ?? []
+    if (!session) return null
+    const total = JSON.parse(readFileSync(join(STATE_DIR, 'work', 'state.json'), 'utf8')).slots?.total?.milestones ?? {}
+    if (
+      Object.values(total)
+        .flat()
+        .some((agent) => agent.verdict === 'live' || agent.verdict === 'unread')
+    )
+      return null
+    const projects = process.env.WISHEM_PROJECTS_DIR ?? join(homedir(), '.claude', 'projects')
+    const idle = Math.floor(
+      (nowMs() - statSync(join(projects, '-workspace-opus', `${session}.jsonl`)).mtimeMs) / 60_000,
+    )
+    return idle >= LEAD_IDLE_MINUTES ? idle : null
+  } catch {
+    return null
+  }
+}
+const idle = leadIdleMinutes()
+if (idle !== null) console.log(`LEAD IDLE ${idle} min with no running agent while #${waitingPulls.join(', #')} waits`)
 
 section(
   'Worktrees of this work (from the work snapshot: each worktree of an issue in work, and the leftovers), with the ledger of each one',

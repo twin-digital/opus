@@ -12,6 +12,7 @@ import {
   createWishList,
   isWishId,
   type AgentPart,
+  type PackageRequest,
   type WishReport,
   type WishStatus,
 } from './index.js'
@@ -878,7 +879,7 @@ describe('agent/ask', () => {
     await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
     await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[0].seq, answer: 'deny' }))
     await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, name: 'png' }))
-    expect(requestsOf(s).map((request) => [request.name, request.status])).toEqual([
+    expect((requestsOf(s) as PackageRequest[]).map((request) => [request.name, request.status])).toEqual([
       ['noise', 'denied'],
       ['png', 'waiting'],
     ])
@@ -943,7 +944,122 @@ describe('agent/ask', () => {
     const wish = await running(s)
     const version = '1.0.0-rc.1+build'.padEnd(64, '1')
     await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, version }))
-    expect(requestsOf(s)[0].version).toBe(version)
+    expect(requestsOf(s)[0]).toMatchObject({ version })
+  })
+})
+
+describe('agent/ask can ask for a run', () => {
+  const RUN = { kind: 'run', stage: 'Generate', file: 'assets/ship.png', price: 0.02 } as const
+  const RUN_LIMIT = 'A wish can ask the designer at most 20 questions.'
+
+  const asked = async (payload: object = RUN) => {
+    const s = setup()
+    const wish = await running(s)
+    const result = await wish.submit({ type: 'agent/ask', payload: { wish: id(1), ...payload } })
+    return { s, wish, result }
+  }
+
+  it('A run request: adds a waiting request with the stage, the file, the price, and the seq', async () => {
+    const { s, result } = await asked()
+    expect(result).toMatchObject({ ok: true })
+    expect(requestsOf(s)).toEqual([{ ...RUN, seq: s.hub.seq, status: 'waiting' }])
+  })
+
+  it.each([
+    ['price', null],
+    ['price', 0],
+    ['price', 'unknown'],
+    ['stage', 'a'.repeat(200)],
+    ['file', 'a'.repeat(500)],
+  ])('accepts the %s %j', async (key, value) => {
+    const { s } = await asked({ ...RUN, [key]: value })
+    expect(requestsOf(s)).toMatchObject([{ [key]: value }])
+  })
+
+  it.each([
+    ['stage', '', 'The stage is not correct.'],
+    ['stage', 'a'.repeat(201), 'The stage is not correct.'],
+    ['stage', 3, 'The stage is not correct.'],
+    ['file', '', 'The file is not correct.'],
+    ['file', 'a'.repeat(501), 'The file is not correct.'],
+    ['file', null, 'The file is not correct.'],
+    ['price', -0.01, 'The price is not correct.'],
+    ['price', '1', 'The price is not correct.'],
+    ['price', undefined, 'The price is not correct.'],
+  ])('refuses the %s %j', async (key, value, message) => {
+    const { s, result } = await asked({ ...RUN, [key]: value })
+    expect(rejected(result).problems).toEqual([{ message, path: ['payload', key] }])
+    expect(requestsOf(s)).toEqual([])
+  })
+
+  it('refuses a run request of a person, and a second request while one waits', async () => {
+    const { s, wish } = await asked()
+    const person = await s.page.submit({ type: 'agent/ask', payload: { wish: id(1), ...RUN } })
+    expect(rejected(person).problems).toEqual([{ message: ONLY_RUNNING }])
+    const second = await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    expect(rejected(second).problems).toEqual([{ message: WAITS }])
+  })
+
+  it('counts the requests of both kinds for the limit of 20', async () => {
+    const s = setup()
+    const wish = await running(s)
+    for (let index = 0; index < 20; index += 1) {
+      await wish.submit(agentInputs.ask({ wish: id(1), ...(index % 2 === 0 ? RUN : ASK) }))
+      await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[index].seq, answer: 'deny' }))
+    }
+    expect(requestsOf(s)).toHaveLength(20)
+    const before = s.part()
+    const run = rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...RUN })))
+    expect(run.problems).toEqual([{ message: RUN_LIMIT }])
+    const added = rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...ASK })))
+    expect(added.problems).toEqual([{ message: 'A wish can ask for at most 20 packages.' }])
+    expect(s.part()).toBe(before)
+  })
+
+  it.each([
+    ['allow', 'allowed'],
+    ['deny', 'denied'],
+  ] as const)('takes %s of the designer on a run request', async (answer, status) => {
+    const { s } = await asked()
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[0].seq, answer }))
+    expect(requestsOf(s)[0].status).toBe(status)
+  })
+
+  it('takes expired of agent-runner on a run request', async () => {
+    const { s } = await asked()
+    await s.runner.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[0].seq, answer: 'expired' }))
+    expect(requestsOf(s)[0].status).toBe('expired')
+  })
+
+  it('stops a waiting run request at agent/stop', async () => {
+    const { s } = await asked()
+    await s.page.submit(agentInputs.stop(id(1)))
+    expect(requestsOf(s)[0].status).toBe('stopped')
+  })
+
+  it('keeps the run request of a kept entry', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const requests = [{ ...RUN, seq: 5, status: 'allowed' }]
+    const entry = {
+      wish: id(2),
+      text: 'wish 2',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+    }
+    const payload = {
+      kind: 'undo',
+      seq: 30,
+      wish: id(1),
+      includeLater: [],
+      status: 'done',
+      kept: [{ ...entry, requests }],
+    }
+    expect(await s.runner.submit({ type: 'agent/report', payload })).toMatchObject({ ok: true })
+    expect(s.part().wishes[1].requests).toEqual(requests)
   })
 })
 
@@ -1166,5 +1282,99 @@ describe('the part has no Node.js API', () => {
     expect([...modules].filter((name) => name.startsWith('node:') || !name.startsWith('@thrashplay/wishem-'))).toEqual(
       [],
     )
+  })
+})
+
+describe('the time totals of an entry', () => {
+  const TIMES = { totalMs: 446000, modelMs: 301200, toolMs: 144800, checkMs: 92300, calls: 22, turns: 31 }
+  const times = (totalMs: number) => ({ ...TIMES, totalMs })
+
+  it('holds the times of a report, with the optional apiMs and outputTokens', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { times: TIMES }))
+    expect(s.part().wishes[0].times).toEqual(TIMES)
+    const more = { ...TIMES, apiMs: 288400, outputTokens: 48210 }
+    await s.runner.submit(report(id(1), 'done', { times: more }))
+    expect(s.part().wishes[0].times).toEqual(more)
+  })
+
+  it.each([
+    ['a negative number', { ...TIMES, totalMs: -1 }],
+    ['a fraction', { ...TIMES, calls: 1.5 }],
+    ['a missing key', { totalMs: 1, modelMs: 1, toolMs: 1, checkMs: 1, calls: 1 }],
+    ['an apiMs that is not a number', { ...TIMES, apiMs: 'x' }],
+    ['an outputTokens of -1', { ...TIMES, outputTokens: -1 }],
+    ['a list', []],
+    ['a string', 'x'],
+    ['null', null],
+  ])('refuses %s, and the entry does not change', async (_name, bad) => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'running'))
+    const before = s.part()
+    const result = rejected(
+      await s.runner.submit({
+        type: 'agent/report',
+        payload: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 0, times: bad },
+      }),
+    )
+    expect(result.ok).toBe(false)
+    expect(s.part()).toBe(before)
+  })
+
+  it('removes the times with a report that has none', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { times: TIMES }))
+    await s.runner.submit(report(id(1), 'done'))
+    expect(s.part().wishes[0]).not.toHaveProperty('times')
+  })
+
+  it('keeps the times of the entry of an undo and of each kept entry, each by value', async () => {
+    const s = setup()
+    await s.page.submit(agentInputs.wish({ wish: id(1), text: 'a' }))
+    await s.runner.submit(report(id(1), 'done', { changes: 2, times: times(50) }))
+    const kept = {
+      wish: id(2),
+      text: 'wish 2',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      times: times(200),
+    }
+    const payload = {
+      kind: 'undo',
+      seq: 30,
+      wish: id(1),
+      includeLater: [],
+      status: 'done',
+      entry: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 2, undone: 30, times: times(100) },
+      kept: [kept],
+    }
+    expect(await s.runner.submit({ type: 'agent/report', payload })).toMatchObject({ ok: true })
+    expect(s.part().wishes[0].times).toEqual(times(100))
+    expect(s.part().wishes[1].times).toEqual(times(200))
+  })
+
+  it('refuses a kept entry with times that are not correct', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const before = s.part()
+    const kept = {
+      wish: id(2),
+      text: 't',
+      place: { kind: 'wish-box' },
+      seq: 9,
+      status: 'done',
+      tools: [],
+      changes: 0,
+      times: { totalMs: -1 },
+    }
+    const payload = { kind: 'undo', seq: 30, wish: id(1), includeLater: [], status: 'done', kept: [kept] }
+    expect(rejected(await s.runner.submit({ type: 'agent/report', payload })).ok).toBe(false)
+    expect(s.part()).toBe(before)
   })
 })

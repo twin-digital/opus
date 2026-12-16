@@ -46,6 +46,45 @@ const SNAP_SCRIPT = `export default {
 `
 
 /**
+ * Returns 7 s after the stop: after the default stopMs, and in the 10 s wait of a partial task.
+ */
+const LATE_SCRIPT = `export default {
+  late: (_props, { signal, progress }) =>
+    new Promise((resolve) => {
+      signal.addEventListener('abort', () => setTimeout(() => resolve({ late: true }), 7000))
+      progress('waiting')
+    }),
+  never: (_props, { progress }) =>
+    new Promise(() => {
+      progress(String(process.pid))
+    }),
+  soon: (_props, { signal, progress }) =>
+    new Promise((resolve) => {
+      signal.addEventListener('abort', () => setTimeout(() => resolve({ soon: true }), 2000))
+      progress(String(process.pid))
+    }),
+  slow: () => new Promise((resolve) => setTimeout(() => resolve({ pid: process.pid }), 4000)),
+  who: () => ({ pid: process.pid }),
+  forge: () => {
+    process.send({ t: 'done', task: 1, outcome: { result: { forged: true } } })
+    return new Promise((resolve) => setTimeout(() => resolve({ pid: process.pid }), 500))
+  },
+}
+`
+/**
+ * The limit of the outcome after a stop: at least 3 times the expected time of at most 13 s.
+ */
+const STOPPED_WAIT_MS = 40_000
+/**
+ * Above the sum of the limits of one test of `Late`.
+ */
+const LATE_TEST_MS = 90_000
+/**
+ * The limit of one run of a handler of `Late` that needs at most 4 s and a new process.
+ */
+const LATE_RUN_MS = 20_000
+
+/**
  * An entry whose set has no digests, as the set of a build.
  */
 const NO_DIGESTS_ENTRY = `import { serveTasks } from '${CHILD_MODULE}'
@@ -232,6 +271,54 @@ describe('a task process', () => {
       task.execute(request, new AbortController().signal, () => undefined),
       SNAP_WAIT_MS,
     )
+
+  it(
+    'reads the props of a component of a second script of the loaded set',
+    async () => {
+      const folder = snapFolder()
+      const WIDGET = 'ct_11111111-1111-4111-8111-111111111111'
+      const URL_FIELD = 'fld_11111111-1111-4111-8111-111111111111'
+      const PEEK = 'ct_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      const OUT = 'fld_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      const OTHER = 'c_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      const NONE = 'c_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      writeFileSync(
+        join(folder, 'Peek.ts'),
+        `export default {
+  peek: (_props, { component }) => ({
+    out: JSON.stringify([component('${OTHER}')?.props?.url ?? null, component('${NONE}')?.props ?? null]),
+  }),
+}
+`,
+      )
+      writeFileSync(join(folder, 'Peek.script.json'), JSON.stringify({ componentType: PEEK, props: { out: OUT } }))
+      const base = await requestOf(folder, 'peek', {}, 1, 'Peek')
+      const model: Model = {
+        assets: [],
+        definitions: [
+          { id: PEEK, label: 'Peek', fields: [{ id: OUT, label: 'out', type: 'string' }] },
+          { id: WIDGET, label: 'Widget', fields: [{ id: URL_FIELD, label: 'url', type: 'string' }] },
+          { id: 'ct_dddddddd-dddd-4ddd-8ddd-dddddddddddd', label: 'Bare', fields: [] },
+        ],
+        entities: [
+          {
+            id: ENTITY,
+            enabled: true,
+            components: [
+              { id: COMPONENT, type: PEEK, enabled: true, fields: {} },
+              { id: OTHER, type: WIDGET, enabled: true, fields: { [URL_FIELD]: 'http://widget.test' } },
+              { id: NONE, type: 'ct_dddddddd-dddd-4ddd-8ddd-dddddddddddd', enabled: true, fields: {} },
+            ],
+          },
+        ],
+      }
+      const task = start(folder)
+      expect(await execute(task, { ...base, state: { store: model } })).toEqual({
+        result: { out: JSON.stringify(['http://widget.test', null]) },
+      })
+    },
+    SNAP_TEST_MS,
+  )
 
   it(
     'keeps the results of eachImage from one run to the next',
@@ -537,6 +624,132 @@ describe('a task process', () => {
       expect(await untilNone(folder, 9000)).toEqual([])
     },
     TEST_MS,
+  )
+
+  /**
+   * Starts the handler `type` of `Late` as a partial task with the default `stopMs`, and stops it.
+   */
+  const stopLate = async (type: string) => {
+    const folder = folderOf()
+    writeFileSync(join(folder, 'Late.ts'), LATE_SCRIPT)
+    writeFileSync(join(folder, 'Late.script.json'), JSON.stringify({ componentType: SNAP, props: {} }))
+    const task = start(folder)
+    const base = await requestOf(folder, type, {}, 1, 'Late')
+    const request = { ...base, mark: { ...base.mark, partial: true } }
+    const controller = new AbortController()
+    let outcome: Promise<TaskOutcome> | undefined
+    const waiting = new Promise<string>((resolve) => {
+      outcome = task.execute(request, controller.signal, resolve)
+    })
+    const pid = Number(await within(waiting))
+    const from = performance.now()
+    controller.abort()
+    const first = outcome ?? Promise.reject(new Error('no task'))
+    return { folder, task, pid, first, from }
+  }
+
+  /**
+   * The outcome of the stopped task, and the milliseconds from the stop.
+   */
+  const outcomeOf = async ({ first, from }: { first: Promise<TaskOutcome>; from: number }) => {
+    const ended = await within(first, STOPPED_WAIT_MS)
+    return { ended, after: performance.now() - from }
+  }
+
+  /**
+   * Runs the handler `type` of `Late` as a task with no `partial`.
+   */
+  const runLate = async (task: TaskProcess, folder: string, type: string): Promise<TaskOutcome> =>
+    within(
+      task.execute(await requestOf(folder, type, {}, 2, 'Late'), new AbortController().signal, () => undefined),
+      LATE_RUN_MS,
+    )
+
+  const isAlive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it(
+    'gives the result that a partial task returns 7 s after the stop',
+    async () => {
+      const { ended } = await outcomeOf(await stopLate('late'))
+      expect(ended).toEqual({ result: { late: true } })
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'kills the process of a partial task only after the 10 s wait',
+    async () => {
+      const stopped = await stopLate('never')
+      const { ended, after } = await outcomeOf(stopped)
+      const { folder } = stopped
+      expect(ended).toEqual({ error: 'The task process ended (SIGKILL).' })
+      expect(after).toBeGreaterThan(10_000)
+      expect(await untilNone(folder, 9000)).toEqual([])
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'runs a new task in a new process while a partial task is stopping, so the kill does not fail it',
+    async () => {
+      const stopped = await stopLate('never')
+      const { task, folder, pid } = stopped
+      const first = outcomeOf(stopped)
+      // eslint-disable-next-line wishem/no-fixed-wait -- the new task must start after the 10 s wait of the runner
+      await new Promise((resolve) => setTimeout(resolve, 10_000))
+      const second = (await runLate(task, folder, 'slow')) as { result: { pid: number } }
+      expect(second).toEqual({ result: { pid: expect.any(Number) as number } })
+      expect(second.result.pid).not.toBe(pid)
+      const { ended, after } = await first
+      expect(ended).toEqual({ error: 'The task process ended (SIGKILL).' })
+      expect(after).toBeGreaterThan(10_000)
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'takes no done of a task of a stopping partial process from another process',
+    async () => {
+      const stopped = await stopLate('never')
+      const { task, folder } = stopped
+      expect(await runLate(task, folder, 'forge')).toEqual({ result: { pid: expect.any(Number) as number } })
+      expect((await outcomeOf(stopped)).ended).toEqual({ error: 'The task process ended (SIGKILL).' })
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'kills the old process of a stopped partial task when its last task ends',
+    async () => {
+      const stopped = await stopLate('soon')
+      const { task, folder, pid } = stopped
+      const second = (await runLate(task, folder, 'who')) as { result: { pid: number } }
+      expect(second.result.pid).not.toBe(pid)
+      expect((await outcomeOf(stopped)).ended).toEqual({ result: { soon: true } })
+      await expect.poll(() => isAlive(pid), { timeout: 9000, interval: 100 }).toBe(false)
+      expect(isAlive(second.result.pid)).toBe(true)
+    },
+    LATE_TEST_MS,
+  )
+
+  it(
+    'ends the old process of a stopping partial task at close',
+    async () => {
+      const stopped = await stopLate('never')
+      const { task, folder, pid } = stopped
+      const second = (await runLate(task, folder, 'who')) as { result: { pid: number } }
+      await within(task.close(), 5000)
+      expect([isAlive(pid), isAlive(second.result.pid)]).toEqual([false, false])
+      expect((await outcomeOf(stopped)).ended).toEqual({ error: 'The task process ended (SIGKILL).' })
+    },
+    LATE_TEST_MS,
   )
 
   it(

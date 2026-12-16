@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createConnection, createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Socket } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -47,7 +48,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the thirty tools, with their annotations', async () => {
+  it('names the tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -60,23 +61,49 @@ describe('tools/list', () => {
         'checkView',
         'writeScript',
         'writeView',
+        'editScript',
+        'editView',
+        'removeScript',
+        'removeView',
         'readInputMap',
         'checkInputMap',
         'writeInputMap',
         'addComponentType',
+        'addStageType',
+        'deriveStageType',
         'removeComponentType',
         'addField',
         'removeField',
         'addEntity',
         'removeEntity',
+        'duplicateEntity',
         'addComponent',
         'removeComponent',
         'setField',
         'clearField',
         'setEnabled',
+        'setEntityName',
         'putImage',
         'addAsset',
+        'setAssetName',
         'removeAsset',
+        'readPipeline',
+        'addImageAsset',
+        'setResult',
+        'addStage',
+        'removeStage',
+        'moveStage',
+        'setStage',
+        'runStage',
+        'stopStage',
+        'selectOutput',
+        'keepOutput',
+        'setReferences',
+        'listPipelineStates',
+        'restorePipelineState',
+        'removePictures',
+        'collectGarbage',
+        'promotePicture',
         'addPackage',
         'removePackage',
         'playTest',
@@ -86,14 +113,30 @@ describe('tools/list', () => {
         'removePlayTest',
         'runPlayTests',
         'readGame',
+        'listProjectFiles',
+        'readProjectFile',
         'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
+      const schemaOf = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema
+      expect(Object.keys(schemaOf('listProjectFiles')?.properties ?? {})).toEqual(['folder'])
+      expect(schemaOf('listProjectFiles')?.required ?? []).toEqual([])
+      expect(Object.keys(schemaOf('readProjectFile')?.properties ?? {})).toEqual(['path'])
+      expect(schemaOf('readProjectFile')?.required).toEqual(['path'])
+      expect(schemaOf('runStage')?.required).toEqual(['asset'])
+      expect(schemaOf('stopStage')?.required).toEqual(['asset'])
+      expect(schemaOf('keepOutput')?.required).toEqual(['asset', 'stage'])
+      expect(schemaOf('setReferences')?.required).toEqual(['asset', 'stage', 'references'])
+      expect(schemaOf('restorePipelineState')?.required).toEqual(['asset', 'state'])
+      expect(schemaOf('collectGarbage')?.required ?? []).toEqual([])
+      expect(Object.keys(schemaOf('readPipeline')?.properties ?? {})).toEqual(['asset', 'wait', 'timeout'])
       for (const tool of tools) {
         const reads =
           names.indexOf(tool.name) < 6 ||
           [
+            'readPipeline',
+            'listPipelineStates',
             'readInputMap',
             'checkInputMap',
             'playTest',
@@ -101,14 +144,27 @@ describe('tools/list', () => {
             'readPlayTest',
             'runPlayTests',
             'readGame',
+            'listProjectFiles',
+            'readProjectFile',
             'reply',
           ].includes(tool.name)
-        const removes = tool.name.startsWith('remove')
+        const removes = tool.name.startsWith('remove') || tool.name === 'collectGarbage'
         const writes = ['writeScript', 'writeView', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [
+            ...writes,
+            'setField',
+            'clearField',
+            'setEnabled',
+            'setEntityName',
+            'putImage',
+            'setStage',
+            'selectOutput',
+            'setResult',
+            'setReferences',
+          ].includes(tool.name),
         )
       }
     } finally {
@@ -137,6 +193,70 @@ describe('the descriptions of the asset-list tools', () => {
   })
 })
 
+describe('the descriptions of requires', () => {
+  it('give the prop name of a label in addField and addComponentType', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      for (const name of ['addField', 'addComponentType']) {
+        expect(tools.find((tool) => tool.name === name)?.description ?? '', name).toContain(
+          'tileSize matches Tile size',
+        )
+      }
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
+describe('the argument clear of removeAsset', () => {
+  it('A clear that is not a boolean', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const before = fixture.hub.record().length
+      const result = await connection.client.callTool({
+        name: 'removeAsset',
+        arguments: { target: 'product', asset: 'a_dddddddd-1111-4111-8111-dddddddddddd', clear: 'yes' },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toContain('clear')
+      expect(fixture.hub.record()).toHaveLength(before)
+    } finally {
+      await connection.close()
+    }
+  })
+
+  it('The description names clear', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      const tool = tools.find((candidate) => candidate.name === 'removeAsset')
+      expect(tool?.description).toContain('clear: true')
+      const schema = tool?.inputSchema as { properties: Record<string, { type?: string }>; required?: string[] }
+      expect(schema.properties.clear.type).toBe('boolean')
+      expect(schema.required ?? []).not.toContain('clear')
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
+describe('the tool setAssetName', () => {
+  it('The list has it, its description says that an empty name clears the name, and asset and name are required', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const { tools } = await connection.client.listTools()
+      const tool = tools.find((candidate) => candidate.name === 'setAssetName')
+      expect(tool).toBeDefined()
+      expect(tool?.description).toContain('An empty name clears the name.')
+      const schema = tool?.inputSchema as { required?: string[] }
+      expect(schema.required).toEqual(expect.arrayContaining(['asset', 'name']))
+    } finally {
+      await connection.close()
+    }
+  })
+})
+
 describe('putImage through the transport', () => {
   it('calls the byte storage of the option, and sends no input of the wish', async () => {
     await fixture.stop()
@@ -147,6 +267,7 @@ describe('putImage through the transport', () => {
       bytes: {
         product: {
           fileOf: () => undefined,
+          read: () => Promise.resolve(undefined),
           put: (_data, options) => {
             puts.push(options?.name ?? '')
             return Promise.resolve({ ok: true, hash: `sha256-${'0'.repeat(64)}`, entry })
@@ -240,6 +361,91 @@ describe('readScript through a session', () => {
       await connection.close()
     }
   }, 60_000)
+})
+
+describe('saveCode of the tool server', () => {
+  const start = async () => {
+    await fixture.stop()
+    const scripts = wishemPath('sample-product/scripts')
+    const code = await readFile(join(scripts, 'Count.ts'), 'utf8')
+    const sidecar = await readFile(join(scripts, 'Count.script.json'), 'utf8')
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts } },
+      code: { 'product-code': { 'scripts/Count.ts': code, 'scripts/Count.script.json': sidecar } },
+    })
+    return code
+  }
+
+  it('writes through the port code-editor, so readScript gives changedBy person', async () => {
+    const code = await start()
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const next = code.replace('count + 1', 'count + 10')
+      const outcome = await fixture.server.saveCode({
+        target: 'product',
+        path: 'scripts/Count.ts',
+        code: next,
+        base: code,
+      })
+      expect(outcome).toMatchObject({ status: 'saved', problems: [], more: 0 })
+      expect(fixture.hub.record().map((input) => [input.type, input.source])).toEqual([
+        ['product-code/set-files', 'code-editor'],
+      ])
+      const read = await connection.client.callTool({
+        name: 'readScript',
+        arguments: { target: 'product', name: 'Count' },
+      })
+      expect(read.structuredContent).toMatchObject({ code: next, changedBy: 'person' })
+    } finally {
+      await connection.close()
+    }
+  }, 60_000)
+
+  it('refuses after close, and sends no input', async () => {
+    const code = await start()
+    await fixture.server.close()
+    const outcome = await fixture.server.saveCode({
+      target: 'product',
+      path: 'scripts/Count.ts',
+      code: `${code}\n`,
+      base: code,
+    })
+    expect(outcome).toEqual({ status: 'refused', text: 'The workbench is stopping, so the code was not saved.' })
+    expect(fixture.hub.record()).toHaveLength(0)
+  }, 60_000)
+})
+
+describe('readProjectFile through a session', () => {
+  it('reads a project file through a session', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wishem-project-'))
+    try {
+      await writeFile(join(root, 'a.json'), '{"a": 1}\n')
+      await fixture.stop()
+      fixture = await startFixture({ project: { root, hidden: [] } })
+      const connection = await connect(fixture.server.openSession(newWishId()))
+      try {
+        const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+        expect(result.isError).not.toBe(true)
+        expect(result.structuredContent).toMatchObject({ path: 'a.json', text: '{"a": 1}\n' })
+      } finally {
+        await connection.close()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('gives an error with no project folder', async () => {
+    const connection = await connect(fixture.server.openSession(newWishId()))
+    try {
+      const result = await connection.client.callTool({ name: 'readProjectFile', arguments: { path: 'a.json' } })
+      expect(result.isError).toBe(true)
+      expect(result.content).toEqual([{ type: 'text', text: 'The workbench has no project folder.' }])
+    } finally {
+      await connection.close()
+    }
+  })
 })
 
 describe('the tool guide through the transport', () => {

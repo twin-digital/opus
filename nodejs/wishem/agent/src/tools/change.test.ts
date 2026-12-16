@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { connect, sampleProductModel, startFixture, toolContext } from '../test-support.js'
+import { connect, heldAt, holdingUpdate, sampleProductModel, startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { SESSION_CLOSED } from './change.js'
@@ -38,6 +38,39 @@ describe('a change tool that the store accepts', () => {
     expect(hub.record().map((input) => [input.type, input.source])).toEqual([
       ['product/set-field', context.port.subsystem.id],
     ])
+  })
+})
+
+const setColor = (hub: Fixture['hub'], value: string) =>
+  setField(toolContext(hub), { target: 'product', component: COLOR_COMPONENT, field: COLOR_FIELD, value })
+
+describe('a change tool while the part update holds a fault', () => {
+  it('gives the fault of its input, with the six keys of a held fault', async () => {
+    fixture = await startFixture({ product: await sampleProductModel(), subsystems: [holdingUpdate()] })
+    const result = await setColor(fixture.hub, '#b91c1c')
+    expect(result).toStrictEqual({ ok: true, value: { ok: true, seq: 1, fault: heldAt(1) } })
+  })
+
+  it('gives the fault of an earlier input, with the seq of that input', async () => {
+    fixture = await startFixture({ product: await sampleProductModel(), subsystems: [holdingUpdate()] })
+    await setColor(fixture.hub, '#b91c1c')
+    const result = await setColor(fixture.hub, '#000000')
+    expect(result).toStrictEqual({ ok: true, value: { ok: true, seq: 2, fault: heldAt(1) } })
+  })
+
+  it('gives no key fault when the part update holds no fault', async () => {
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      subsystems: [{ ...holdingUpdate(), inputs: [] }],
+    })
+    const result = await setColor(fixture.hub, '#b91c1c')
+    expect(result).toStrictEqual({ ok: true, value: { ok: true, seq: 1 } })
+  })
+
+  it('gives no key fault when the hub has no part update', async () => {
+    const { hub } = await start()
+    const result = await setColor(hub, '#b91c1c')
+    expect(result).toStrictEqual({ ok: true, value: { ok: true, seq: 1 } })
   })
 })
 

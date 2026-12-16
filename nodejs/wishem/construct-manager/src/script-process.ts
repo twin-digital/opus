@@ -1,6 +1,6 @@
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
-import { basename, dirname, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   outsideLinks,
@@ -37,6 +37,11 @@ export interface ScriptProcessContext {
    * `true` for a task process: it gets `--allow-net` on Node.js 25 or later with no link. Default: `false`.
    */
   net?: boolean
+  /**
+   * A second folder of scripts that the process loads. It adds the read paths of the folder and of the package folders
+   * of the dependency closure of the package above it.
+   */
+  builtInScripts?: string | undefined
   /**
    * Default: `process.versions.node`.
    */
@@ -93,15 +98,16 @@ const readDependencies = (packageJson: string): string[] | undefined => {
 }
 
 /**
- * The nearest `node_modules` folder that holds `folder`, or `undefined`.
+ * Each `node_modules` folder that holds `folder`, the nearest first.
  */
-const enclosingNodeModules = (folder: string): string | undefined => {
+const enclosingNodeModules = (folder: string): string[] => {
+  const found: string[] = []
   for (let current = dirname(folder); current !== dirname(current); current = dirname(current)) {
     if (basename(current) === 'node_modules') {
-      return current
+      found.push(current)
     }
   }
-  return undefined
+  return found
 }
 
 /**
@@ -117,7 +123,7 @@ const realPathOf = (path: string): string => {
 
 /**
  * The real folders of this package and of each package of the closure of its `dependencies`. The walk ignores other dependency fields.
- * A package in a `node_modules` folder with no `dependencies` field (the installed workbench, or a third-party package of the checkout) adds that folder.
+ * A package in a `node_modules` folder with no `dependencies` field (the installed workbench, or a third-party package of the checkout) adds each `node_modules` folder that holds it, so a hoisted dependency is readable.
  */
 const packageFolders = (packageJson: string | undefined): string[] => {
   const own = packageJson ?? findPackageJSON('..', import.meta.url)
@@ -134,10 +140,7 @@ const packageFolders = (packageJson: string | undefined): string[] => {
     folders.add(folder)
     const names = readDependencies(current)
     if (names === undefined) {
-      const nodeModules = enclosingNodeModules(folder)
-      if (nodeModules !== undefined) {
-        folders.add(nodeModules)
-      }
+      enclosingNodeModules(folder).forEach((nodeModules) => folders.add(nodeModules))
       continue
     }
     for (const name of names) {
@@ -151,6 +154,30 @@ const packageFolders = (packageJson: string | undefined): string[] => {
 }
 
 /**
+ * The nearest package.json at or above `folder`, or `undefined`.
+ */
+const packageJsonAbove = (folder: string): string | undefined => {
+  for (let current = folder; ; current = dirname(current)) {
+    const file = join(current, 'package.json')
+    if (existsSync(file)) {
+      return file
+    }
+    if (current === dirname(current)) {
+      return undefined
+    }
+  }
+}
+
+/**
+ * The read paths of a built-in scripts folder: the folder, and the package folders of the closure of its package.
+ */
+const builtInPaths = (folder: string): string[] => {
+  const real = realPathOf(folder)
+  const own = packageJsonAbove(real)
+  return [real, ...(own === undefined ? [] : packageFolders(own))]
+}
+
+/**
  * Makes the fork options of a process that loads the scripts of `folder` with the permission model.
  * The read paths come from the real folders of the packages at each call.
  * A scripts folder of a project (`<root>/product/scripts` or `<root>/workbench/scripts`) adds the package read paths of its side.
@@ -161,6 +188,9 @@ export const scriptProcessOptions = (
 ): ScriptProcessOptions => {
   const major = Number((context.nodeVersion ?? process.versions.node).split('.')[0])
   const paths = new Set(packageFolders(context.packageJson))
+  if (context.builtInScripts !== undefined) {
+    builtInPaths(context.builtInScripts).forEach((path) => paths.add(path))
+  }
   let readPaths: SideReadPaths | undefined
   if (folder !== undefined) {
     paths.add(realPathOf(folder))

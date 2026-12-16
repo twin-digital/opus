@@ -8,6 +8,9 @@ import {
   addFieldSchema,
   checkScriptSchema,
   checkViewSchema,
+  editScriptSchema,
+  editViewSchema,
+  setFieldSchema,
   writeViewSchema,
   writeScriptSchema,
 } from './schemas.js'
@@ -101,5 +104,52 @@ describe('the schemas of the script tools and the sidecar secrets', () => {
   it('checkView and writeView drop the key secrets', () => {
     expect(checkViewSchema.parse({ ...base, sidecar }).sidecar).toEqual({ componentType: 'ct_x' })
     expect(writeViewSchema.parse({ ...base, sidecar }).sidecar).toEqual({ componentType: 'ct_x' })
+  })
+})
+
+describe('editScriptSchema and editViewSchema', () => {
+  const edit = { old: 'a', new: 'b' }
+  const args = { target: 'product', name: 'Flame', edits: [edit] }
+
+  it.each([
+    ['editScriptSchema', editScriptSchema],
+    ['editViewSchema', editViewSchema],
+  ])('%s takes 1 to 50 edits and an empty new', (_, schema) => {
+    expect(schema.safeParse(args).success).toBe(true)
+    expect(schema.safeParse({ ...args, edits: [{ old: 'a', new: '' }] }).success).toBe(true)
+    expect(schema.safeParse({ ...args, edits: Array.from({ length: 50 }, () => edit) }).success).toBe(true)
+  })
+
+  it.each([
+    ['editScriptSchema', editScriptSchema],
+    ['editViewSchema', editViewSchema],
+  ])('%s refuses no edits, an empty list, 51 edits, and an empty old', (_, schema) => {
+    expect(schema.safeParse({ target: 'product', name: 'Flame' }).success).toBe(false)
+    expect(schema.safeParse({ ...args, edits: [] }).success).toBe(false)
+    expect(schema.safeParse({ ...args, edits: Array.from({ length: 51 }, () => edit) }).success).toBe(false)
+    expect(schema.safeParse({ ...args, edits: [{ old: '', new: 'b' }] }).success).toBe(false)
+  })
+
+  it.each([
+    ['editScriptSchema', editScriptSchema],
+    ['editViewSchema', editViewSchema],
+  ])('%s has no key code', (_, schema) => {
+    expect(Object.keys(schema.shape)).not.toContain('code')
+    expect(Object.keys(schema.shape)).toContain('edits')
+  })
+
+  it('editScriptSchema takes a wish, and editViewSchema has no wish', () => {
+    expect(editScriptSchema.safeParse({ ...args, wish: 'a' }).success).toBe(true)
+    expect(Object.keys(editViewSchema.shape)).not.toContain('wish')
+  })
+})
+
+describe('the descriptions of the field arguments and component-list', () => {
+  it('names the type component-list for requires', () => {
+    expect(addFieldSchema.shape.requires.description).toContain('"component-list"')
+  })
+
+  it('names the list of component IDs for a value', () => {
+    expect(setFieldSchema.shape.value.description).toContain('component IDs')
   })
 })

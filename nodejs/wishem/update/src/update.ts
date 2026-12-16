@@ -15,7 +15,9 @@ import {
   type ScriptSet,
 } from '@thrashplay/wishem-scripts'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
+import { errorLine } from './error-line.js'
 import { frozenValues } from './event-values.js'
+import { needsPerson } from './needs-person.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
 import {
   SET_RUNNING,
@@ -79,6 +81,11 @@ export interface UpdateOptions {
    * What an error of a write through a reference does: a fault (default), or a refusal of the input.
    */
   invalidReference?: 'fault' | 'refuse'
+  /**
+   * True for the source of an action of a person. With it, only an `update/send` of such a source starts a task of a
+   * script with a secret. Default: none, so each input starts the tasks.
+   */
+  readonly isPerson?: (source: string) => boolean
 }
 
 /**
@@ -335,9 +342,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       if (current === undefined) {
         continue
       }
-      const timeLimit = taskOptions(handler)?.timeLimit
-      if (timeLimit !== undefined) {
+      const settings = taskOptions(handler)
+      if (settings !== undefined) {
+        const gated =
+          options.isPerson !== undefined &&
+          needsPerson(script) &&
+          (input.type !== UPDATE_SEND || !options.isPerson(input.source))
         if (
+          !gated &&
           (chain !== undefined || (working[event.component] as TaskEntry | undefined)?.status !== 'working') &&
           !marks.some((mark) => mark.component === event.component)
         ) {
@@ -349,7 +361,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             props: { ...lookups.component(event.component)?.props },
             version: view.version,
             digest: view.digest,
-            timeLimit,
+            ...settings,
             seq: input.seq,
             path: [...(chain?.path ?? []), event.component],
             ...(script.secrets === undefined || script.secrets.length === 0 ? {} : { secrets: [...script.secrets] }),
@@ -400,12 +412,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
               },
             ])
           }
+          const line = errorLine(error, `${script.name}.ts`)
           return {
             script: script.name,
             event: event.event,
             entity: event.entity,
             component: event.component,
             message: errorText(error),
+            ...(line === undefined ? {} : { line }),
             ...(write === undefined ? {} : { reference: write.prop }),
           }
         }
@@ -506,7 +520,8 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
    */
   const send = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const model = context.read()[store.id] as Model
-    const event = sendEvent(input.payload, model, part.begun, view.scripts, tasksOf(context))
+    const person = options.isPerson?.(input.source) ?? true
+    const event = sendEvent(input.payload, model, part.begun, view.scripts, tasksOf(context), person)
     const handled = runHandlers([event], model, input, context, undefined, view)
     if (handled.fault) {
       const live = liveComponents(model)
@@ -591,7 +606,10 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const session = createWriteSession({ store, stores, targets, start: model, input, context })
     try {
-      writeResult(session, result, script, component, current, definition, entry.path, { newAssets: true })
+      writeResult(session, result, script, component, current, definition, entry.path, {
+        newAssets: true,
+        clearNull: true,
+      })
     } catch (problem) {
       if (problem instanceof TaskCycleError) {
         return done(problem.message, [], NO_MARKS, problem.cycle)

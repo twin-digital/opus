@@ -102,7 +102,7 @@ When the product folder does not exist or its model is not correct at the start,
 #### Scenario: A product file that is not valid JSON
 
 - **WHEN** the designer runs `wishem start /tmp/a4-model --product /tmp/a4-product`, and `/tmp/a4-product/state.json` is not valid JSON
-- **THEN** the command prints `wishem: problem in /tmp/a4-product/state.json: the text is not valid JSON (line 1)` and `wishem: the model is not correct, so the hub did not start`, and stops with exit code 1
+- **THEN** the command prints a line that starts with `wishem: problem in /tmp/a4-product/state.json:1:` and ends with `: the text is not valid JSON`, and the line `wishem: the model is not correct, so the hub did not start`, and stops with exit code 1
 
 #### Scenario: The same folder
 

@@ -32,6 +32,8 @@ const STEPS = [
 ]
 const HERE = import.meta.dirname
 const HEAVY = join(HERE, 'heavy.mjs')
+// The queue deadline of one call, from its start. The wait and one heavy run (at most 150 s) stay in 600 s.
+const QUEUE_LIMIT_MS = 420_000
 
 class Stop extends Error {
   constructor(code, lines) {
@@ -62,17 +64,22 @@ const parseValidate = (result) => {
 }
 const tail = (text, count = TAIL_LINES) => lines(text).slice(-count)
 
-/** Returns the tools of the steps. The optional `exec` replaces `spawnSync`. */
-export const defaultTools = (root, exec = spawnSync) => {
-  const spawn = (command, args, cwd = root) => {
-    const result = exec(command, args, { cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+/** Returns the tools of the steps. The optional `exec` and `now` replace `spawnSync` and `Date.now`. */
+export const defaultTools = (root, exec = spawnSync, now = Date.now) => {
+  const deadline = now() + QUEUE_LIMIT_MS
+  const spawn = (command, args, cwd = root, env = process.env) => {
+    const result = exec(command, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
     return {
       status: result.status ?? 1,
       out: `${result.stdout ?? ''}${result.stderr ?? ''}`,
       stdout: result.stdout ?? '',
     }
   }
-  const heavy = (args, cwd) => spawn(process.execPath, [HEAVY, ...args], cwd)
+  // One heavy.mjs call keeps its place in the queue. 1000 is the smallest wait that it accepts.
+  const heavy = (args, cwd) => {
+    const wait = String(Math.max(1000, deadline - now()))
+    return spawn(process.execPath, [HEAVY, ...args], cwd, { ...process.env, WISHEM_HEAVY_WAIT_MS: wait })
+  }
   const prettierArgs = ['pnpm', 'exec', 'prettier', '--write', '--ignore-unknown']
   return {
     archive: (change) => heavy(['pnpm', 'exec', 'openspec', 'archive', change, '--yes']),
@@ -96,7 +103,11 @@ export const defaultTools = (root, exec = spawnSync) => {
       ),
     render: () => heavy(['node', 'nodejs/wishem/docs/architecture/render.mjs', '--check']),
     finishCheck: () => heavy(['node', join(HERE, 'finish-check.mjs')]),
-    checkChange: () => spawn(process.execPath, [join(HERE, 'check-change.mjs'), 'run']),
+    checkChange: () =>
+      spawn(process.execPath, [join(HERE, 'check-change.mjs'), 'run'], root, {
+        ...process.env,
+        WISHEM_UNIT_DEFER: '1',
+      }),
     ship: (message, noPush) =>
       spawn(process.execPath, [join(HERE, 'ship.mjs'), message, ...(noPush ? ['--no-push'] : [])]),
   }
@@ -417,7 +428,7 @@ const runFinish = (argv, overrides) => {
         throw new Stop(7, [
           'check-change did not finish, log finish-' + change + '-checkChange.log',
           ...tail(result.out),
-          'Run the same command again.',
+          ...(result.out.includes('in its own Bash call') ? [] : ['Run the same command again.']),
         ])
       if (result.status !== 0) throw failed('checkChange', result)
       return 'ok'

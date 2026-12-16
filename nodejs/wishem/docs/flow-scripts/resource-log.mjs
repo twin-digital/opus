@@ -11,20 +11,45 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
+import { constants } from 'node:os'
 import { dirname, join } from 'node:path'
+import { slotLockNames } from './limits.mjs'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
 const out = join(dir, 'resources.csv')
+// The reason of each stop goes to resource-log.out: a signal, or the error.
+const reason = (text) => {
+  try {
+    appendFileSync(join(dir, 'resource-log.out'), `${new Date().toISOString()} resource-log stopped: ${text}\n`)
+  } catch {}
+}
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    reason(signal)
+    process.exit(128 + constants.signals[signal])
+  })
+}
+const onFault = (error) => {
+  reason(
+    `error: ${String(error.stack ?? error)
+      .split('\n')
+      .slice(0, 2)
+      .join(' ')}`,
+  )
+  process.exit(1)
+}
+process.on('uncaughtException', onFault)
+process.on('unhandledRejection', onFault)
 // WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
 const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
-const LOCKS = [
-  '/tmp/wishem-heavy.lock',
-  '/tmp/wishem-heavy-2.lock',
-  '/tmp/wishem-heavy-3.lock',
-  '/tmp/wishem-heavy-4.lock',
-]
+// WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp), as for heavy.mjs. Only a test sets it.
+const LOCKS = slotLockNames().map((name) => join(process.env.WISHEM_LOCK_DIR || '/tmp', name))
 const HEAVY = /vitest|tsc|eslint|turbo|tsdown|playwright|godot|docker/
 const intervalMs = Number(process.argv[2] ?? 60000)
+if (!(Number.isFinite(intervalMs) && intervalMs > 0)) {
+  console.error('Usage: node resource-log.mjs [interval-ms]  (interval-ms: a positive number, default 60000)')
+  process.exit(2)
+}
 const MB = 1024 * 1024
 // Add a column only at the end: readers use the names or the positions of the columns.
 const HEADER =
