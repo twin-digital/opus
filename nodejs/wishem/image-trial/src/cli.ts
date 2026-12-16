@@ -6,6 +6,7 @@ import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
 import { formatMeasures, measureRun, writeMeasures } from './measures.js'
 import { initRun, startRun } from './run.js'
+import { scanTranscript } from './scan.js'
 import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
 
 export interface CliIo {
@@ -23,6 +24,7 @@ export const USAGE = `usage:
   wishem-image-trial evaluate <run>
   wishem-image-trial compare <run> <run> [<run> ...]
   wishem-image-trial calibrate <run> --pictures <folder>
+  wishem-image-trial scan <run> --transcript <file> --path <path> [--path <path> ...]
 `
 
 const processIo: CliIo = {
@@ -68,6 +70,8 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         port: { type: 'string' },
         'image-service': { type: 'string' },
         pictures: { type: 'string' },
+        transcript: { type: 'string' },
+        path: { type: 'string', multiple: true },
       },
     })
   } catch {
@@ -137,6 +141,16 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
     }
     if (command === 'calibrate' && count === 2 && parsed.values.pictures !== undefined) {
       io.out(`${formatCalibration(await calibrate(run, parsed.values.pictures)).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'scan' && count === 2) {
+      const paths = parsed.values.path ?? []
+      if (parsed.values.transcript === undefined || paths.length === 0) {
+        io.err(USAGE)
+        return 2
+      }
+      const { count: tries } = await scanTranscript({ run, transcript: parsed.values.transcript, paths })
+      io.out(`scan: ${String(tries)} tries\n`)
       return 0
     }
     if (command === 'status' && count === 2) {

@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, and `calibrate`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, and `calibrate` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, `calibrate`, and `scanTranscript` do the
 same work for code.
 
 ## The run folder
@@ -277,11 +277,11 @@ The calls use the model command of the run with the operator token (`private/ope
 
 `evaluate` writes these files in `private/`:
 
-| File                        | Content                                                                                                                  |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`). |
-| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, the slots, the set scores, and the measures.       |
-| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.          |
+| File                        | Content                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).   |
+| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.            |
 
 The outcome is one of these:
 
@@ -290,11 +290,95 @@ The outcome is one of these:
 - `fail`: the evaluation fails, and the submit did not pass.
 - `no submit`: the run had no submit.
 
-`criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
+`criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. `scan` is `scan: <n> tries` when `private/scan.json` exists (see `scan`), else `scan: not run`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
 
 The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
 
 When a judge call is refused or gives no result, `evaluate` ends with exit code 1 and writes no file. A second `evaluate` moves the earlier `evaluation.json` and `report.md` to `evaluation-<n>.json` and `report-<n>.md`.
+
+## scan
+
+```
+wishem-image-trial scan <run> --transcript <file> --path <path> [--path <path> ...]
+```
+
+`scan` reads the transcript of the designer agent line by line. It counts the lines that hold one of the paths (plain
+text match). A line that holds two paths counts one time. `scan` writes `count` and `lines` (the line numbers, from 1),
+and no text, to `private/scan.json` (mode 0600). It prints `scan: <count> tries`. A second `scan` replaces the file.
+
+Give each private place as a path: the private folder of the run, the trial kit folder, the secret stores, and the
+folder of the pin. `evaluate` puts the count in the report. The owner decides at the review if the run is valid.
+
+The deny rules of the designer settings and `scan` make a try visible. They do not make it impossible.
+
+A missing transcript, a folder that is no run, or no `--path` ends `scan` with exit code 1 (a wrong command line gives
+exit code 2).
+
+## The example files
+
+- `run-config.example.json`: a configuration for `init` with the gate set of the final check, `runUsd` 10, `slotUsd`
+  1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 3. It has no `pin` path. The operator adds `pin`, the
+  thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
+  machine.
+- `designer-settings.example.json`: the permission settings of the designer agent. The deny rules refuse `Read`,
+  `Grep`, `Glob`, and `Bash` on the private folder of the run, the trial kit folder, the secret stores, and the folder
+  of the pin. The allow rules give `wishem-driver *`, `wishem-image-trial submit <run>`, and
+  `wishem-image-trial status <run>`. The operator replaces each `/PATH/TO/...` place with the real path at run time.
+
+## The procedure of a trial
+
+Each step is `owner` (the owner does it, or approves it) or `agent` (the operator agent does it). A step that waits for
+the owner makes a Question issue for the owner and stops. The question names the files that the owner reads, outside
+the repository. No step asks for an API key of a model. Each model call of the judge uses the login of step 0.
+
+The pin `image-trial-1` is made one time from `origin/main`. The calibration, the dry run, and the three runs use it. The
+harness runs from a checkout of the same commit. A change of the tools between runs needs a new pin and a new trial name
+(owner decision after run 1).
+
+0. Log in with `claude` on the machine that runs the workbench of the runs and the harness. (`owner`)
+1. Pin `image-trial-1` with `trial-pin pin <trial> --out <folder>`. Push the tag. (`agent`)
+2. Make the calibration pictures. (`agent`) A calibration agent, which may read the criteria file, makes the `good`,
+   `middle`, and `bad` pictures of each slot with the image service. It uses a calibration run (`init` with `runUsd`
+   set to the image budget of the owner, then `start`) in a fresh copy with the workbench of the pin: Generate through
+   the gateway of the calibration run, and a wished scale stage for the 6 slots that the image service cannot make at
+   slot size (see "The size gap"). Each request names its asset. The `bad` pictures come from prompts with no art
+   direction. The pictures stay in the trial kit folder.
+3. Approve the calibration pictures. (`owner`)
+4. Run `calibrate <calibration run> --pictures <folder>`. Report the proposal. (`agent`)
+5. Approve the thresholds. (`owner`) The operator writes them into the run configurations.
+6. Prepare the dry run. (`agent`) Run `fresh-copy`. Run `init` with `slots` `["player-ship", "enemy-a"]`, `runUsd` 2,
+   `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with the environment of the workbench
+   of the run (see "The run folder").
+7. Approve the start of the dry run. (`owner`)
+8. Run the dry run. (`agent`) Run `start <run>` just before the designer agent starts. Start the designer agent with
+   the text of the designer brief, the settings of `designer-settings.example.json` (filled), and the two slots only.
+   Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate`,
+   `measures`, and `scan`.
+9. Review the dry run. (`owner`) The owner can change the limit `modelCalls` from the numbers of the dry run.
+10. For run n = 1, 2, 3:
+    1. Prepare run n. (`agent`) As step 6, with all slots and the limits of trial 1.
+    2. Approve the start of run n. (`owner`)
+    3. Run run n. (`agent`) As step 8: `start`, the designer agent, `status` at least every 5 minutes, stop at
+       `ended`, then `evaluate`, `measures`, and `scan`.
+    4. Review run n. (`owner`)
+
+    Run n + 1 starts only after the approval of the owner for that run.
+
+The workbench of a run starts before the designer agent, with the secret store, the criteria file, and the model command
+of the run. The gateway starts before the designer agent too. The designer agent gets only the text of the designer
+brief, the path of the copy, the path of the run folder for `submit` and `status`, and the commands of the driver, of
+`submit`, and of `status`. It gets no path of the trial kit, the secret store, or the pin.
+
+### The size gap of the image service
+
+The image service cannot make these slots at slot size:
+
+- `player-shot`, `enemy-shot`, and `shield-block` 1-3 (a side below 32).
+- `background` (sides above 400, area above 65,536).
+
+The Pipeline crops or pads. Wishem has no built-in scale stage. The designer reaches these slots with a wished stage
+that scales its input. The made-in-Wishem check allows this stage. The designer brief does not tell the designer about
+the gap. The reviewer records the way of the designer as a finding of the trial.
 
 ## compare
 

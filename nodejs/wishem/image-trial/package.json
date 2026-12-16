@@ -29,6 +29,8 @@
   "files": [
     "bin",
     "dist",
+    "designer-settings.example.json",
+    "run-config.example.json",
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {

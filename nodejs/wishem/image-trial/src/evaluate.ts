@@ -9,6 +9,7 @@ import { finalCheck, type SlotResult, type SubmitResult } from './final-check.js
 import { formatMeasures, measureRun } from './measures.js'
 import { ensureOperatorToken } from './model-command.js'
 import { readRun, type RunFacts } from './run.js'
+import { readScanCount } from './scan.js'
 import { drawSheets } from './sheet.js'
 import {
   designerProblem,
@@ -143,6 +144,7 @@ const reportOf = (o: {
   evaluated: SubmitResult
   ended: Awaited<ReturnType<typeof runStatus>>['ended']
   measures: readonly string[]
+  scan: number | undefined
 }): string => {
   const { facts, chosen, evaluated } = o
   const prior = priorSlots(chosen)
@@ -161,6 +163,8 @@ const reportOf = (o: {
     `End of the run: ended: ${endText(o.ended)}`,
     '',
     `criteria reachable: ${reachableText(evaluated.criteriaReachable)}`,
+    '',
+    o.scan === undefined ? 'scan: not run' : `scan: ${String(o.scan)} tries`,
     '',
     '## Slots',
     '',
@@ -306,7 +310,8 @@ export const evaluateRun = async (
   await writeFile(join(folder, 'sheet-2x.png'), sheets.two, { mode: 0o600 })
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
-  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, ended, measures })
+  const scan = await readScanCount(run)
+  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, ended, measures, scan })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
   return { outcome, report, summary: summaryOf(outcome, chosen.n, evaluated) }
 }

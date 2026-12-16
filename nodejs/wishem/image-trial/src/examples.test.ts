@@ -1,0 +1,91 @@
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { parseConfig, RunError } from './config.js'
+import { gateSetProblem } from './final-check.js'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+const readExample = (name: string): Promise<string> => readFile(join(root, name), 'utf8')
+
+const SLOTS = (): Promise<readonly string[]> => Promise.resolve([])
+
+describe('run-config.example.json', () => {
+  it('has only the missing pin path as a fault of the check of init', async () => {
+    const text = await readExample('run-config.example.json')
+
+    expect(() => parseConfig(text, 'run-config.example.json', SLOTS)).toThrow(
+      new RunError('run-config.example.json: pin is missing'),
+    )
+  })
+
+  it('is a valid configuration with a pin path', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
+
+    const { config } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', SLOTS)
+
+    expect(config.limits).toMatchObject({ runUsd: 10, slotUsd: 1.5, minutes: 180 })
+    expect(config.thresholds).toEqual({ picture: null, set: null })
+    expect(config.judge.samples).toBe(3)
+    expect(config.slots).toBe('all')
+    expect(gateSetProblem(config.gates)).toBeUndefined()
+  })
+
+  it('holds no path of a machine and no text of the trial', async () => {
+    const text = await readExample('run-config.example.json')
+    const strings = [...text.matchAll(/"([^"]*)"/g)].map(([, value]) => value)
+
+    expect(strings.filter((value) => value.includes('/'))).toEqual([])
+    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(
+      [
+        'agentModel',
+        'designerModel',
+        'gatewayPort',
+        'gates',
+        'judge',
+        'limits',
+        'run',
+        'slots',
+        'thresholds',
+        'trial',
+      ].sort(),
+    )
+  })
+})
+
+describe('designer-settings.example.json', () => {
+  const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/SECRET-STORE', '/PATH/TO/PIN']
+  const TOOLS = ['Read', 'Grep', 'Glob', 'Bash']
+
+  const read = async (): Promise<{ permissions: { allow: string[]; deny: string[] } }> =>
+    JSON.parse(await readExample('designer-settings.example.json')) as {
+      permissions: { allow: string[]; deny: string[] }
+    }
+
+  it('denies each tool on each private place', async () => {
+    const { deny } = (await read()).permissions
+
+    for (const tool of TOOLS) {
+      for (const place of PLACES) {
+        expect(deny.some((rule) => rule.startsWith(`${tool}(`) && rule.includes(place))).toBe(true)
+      }
+    }
+  })
+
+  it('allows only the driver, submit, and status', async () => {
+    const { allow } = (await read()).permissions
+
+    expect(allow).toEqual([
+      'Bash(wishem-driver *)',
+      'Bash(wishem-image-trial submit /PATH/TO/RUN)',
+      'Bash(wishem-image-trial status /PATH/TO/RUN)',
+    ])
+  })
+
+  it('holds no text of the trial', async () => {
+    const text = await readExample('designer-settings.example.json')
+
+    expect(text).not.toMatch(/\/(home|workspace|Users)\//)
+  })
+})

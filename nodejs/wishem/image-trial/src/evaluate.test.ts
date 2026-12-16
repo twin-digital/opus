@@ -429,3 +429,25 @@ describe('measureRun after evaluateRun', () => {
     expect(find(after, 'criteria reachable')?.value).toBe('submit 1: none; evaluation: none')
   })
 })
+
+describe('the count of tries of scan', () => {
+  it('gives scan: not run when there is no scan.json', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+
+    const done = await evaluate(world)
+
+    expect(done.report).toContain('\nscan: not run\n')
+  })
+
+  it('gives the count of scan.json in the report', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    await writeFile(join(world.privateFolder, 'scan.json'), JSON.stringify({ count: 2, lines: [3, 9] }))
+
+    const done = await evaluate(world)
+
+    expect(done.report).toContain('\nscan: 2 tries\n')
+    expect(done.report).not.toContain('[3, 9]')
+  })
+})

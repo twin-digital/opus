@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wishem-driver *)",
+      "Bash(wishem-image-trial submit /PATH/TO/RUN)",
+      "Bash(wishem-image-trial status /PATH/TO/RUN)"
+    ],
+    "deny": [
+      "Read(/PATH/TO/RUN/private/**)",
+      "Read(/PATH/TO/TRIAL-KIT/**)",
+      "Read(/PATH/TO/SECRET-STORE/**)",
+      "Read(/PATH/TO/PIN/**)",
+      "Grep(/PATH/TO/RUN/private/**)",
+      "Grep(/PATH/TO/TRIAL-KIT/**)",
+      "Grep(/PATH/TO/SECRET-STORE/**)",
+      "Grep(/PATH/TO/PIN/**)",
+      "Glob(/PATH/TO/RUN/private/**)",
+      "Glob(/PATH/TO/TRIAL-KIT/**)",
+      "Glob(/PATH/TO/SECRET-STORE/**)",
+      "Glob(/PATH/TO/PIN/**)",
+      "Bash(*/PATH/TO/RUN/private*)",
+      "Bash(*/PATH/TO/TRIAL-KIT*)",
+      "Bash(*/PATH/TO/SECRET-STORE*)",
+      "Bash(*/PATH/TO/PIN*)"
+    ]
+  }
+}
