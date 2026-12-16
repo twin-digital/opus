@@ -1,5 +1,6 @@
 ---
 '@thrashplay/wishem-image-trial': minor
+'@thrashplay/wishem-change-check': patch
 '@thrashplay/wishem-docs-check': patch
 ---
 

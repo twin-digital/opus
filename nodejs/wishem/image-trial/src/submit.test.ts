@@ -1,0 +1,569 @@
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { writePng } from '@thrashplay/wishem-art-judge'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { runCli } from './cli.js'
+import { writePipelineCopy } from './made-fixture.js'
+import { lowestPrice } from './price.js'
+import { startRun, type RunFacts } from './run.js'
+import { formatResult, runStatus, submit, type SubmitOptions } from './submit.js'
+import type { SubmitResult } from './final-check.js'
+
+// A submit takes about 2 s (3 model calls of the fake command). Each submit waits at most 90 s, and a test at most 240 s.
+const SUBMIT_WAIT_MS = 90_000
+const TEST_TIMEOUT_MS = 240_000
+const CRITERIA_TEXT = 'fake-criteria-2b9e'
+const PICTURE_LIMIT = 41.5
+const SET_LIMIT = 43.5
+
+const here = dirname(fileURLToPath(import.meta.url))
+const fakeClaude = join(here, '..', '..', 'fake-image-service', 'bin', 'wishem-fake-claude.js')
+
+const folders: string[] = []
+const saved = { claude: process.env.WISHEM_IMAGE_TRIAL_CLAUDE, queue: process.env.WISHEM_FAKE_CLAUDE_QUEUE }
+
+beforeAll(() => {
+  process.env.WISHEM_IMAGE_TRIAL_CLAUDE = fakeClaude
+  delete process.env.WISHEM_FAKE_CLAUDE_QUEUE
+})
+
+afterAll(() => {
+  for (const [name, value] of [
+    ['WISHEM_IMAGE_TRIAL_CLAUDE', saved.claude],
+    ['WISHEM_FAKE_CLAUDE_QUEUE', saved.queue],
+  ] as const) {
+    if (value === undefined) {
+      Reflect.deleteProperty(process.env, name)
+    } else {
+      process.env[name] = value
+    }
+  }
+})
+
+afterEach(async () => {
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
+})
+
+const within = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label}: no result in ${String(ms)} ms`))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+type Painter = (x: number, y: number) => readonly number[] | undefined
+
+const RED = [200, 30, 30, 255]
+const BLUE = [30, 30, 200, 255]
+
+const picture = (width: number, height: number, paint: Painter): Buffer => {
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      data.set(paint(x, y) ?? [0, 0, 0, 0], (y * width + x) * 4)
+    }
+  }
+  return Buffer.from(writePng({ width, height, data }))
+}
+
+/**
+ * An opaque block with a margin of 1 pixel: the left half is red and the right half is blue.
+ */
+const goodPicture = (width = 8, height = 8): Buffer =>
+  picture(width, height, (x, y) =>
+    x < 1 || x >= width - 1 || y < 1 || y > height - 2 ? undefined
+    : x < width / 2 ? RED
+    : BLUE,
+  )
+
+const GATES = {
+  palette: { colours: 24 },
+  margin: { margin: 1, min: 15, max: 90 },
+  body: { share: 80 },
+  setPalette: { colours: 24 },
+  pair: { differ: 8 },
+  series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+}
+
+const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
+
+interface World {
+  base: string
+  run: string
+  copy: string
+  driver: string
+  privateFolder: string
+}
+
+interface WorldOptions {
+  placeholders?: boolean
+  slots?: readonly string[]
+  limits?: Partial<RunFacts['limits']>
+  thresholds?: RunFacts['thresholds']
+  gates?: RunFacts['gates']
+  startedAt?: number
+  agent?: 'idle' | 'busy'
+}
+
+const SLOT_NAMES = ['player-ship', 'enemy-a']
+
+const writeFacts = (world: World, facts: RunFacts) =>
+  writeFile(join(world.privateFolder, 'run.json'), JSON.stringify(facts))
+
+const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
+  const base = await mkdtemp(join(tmpdir(), 'image-trial-submit-'))
+  folders.push(base)
+  const run = join(base, 'run')
+  const copy = join(base, 'copy')
+  const privateFolder = join(run, 'private')
+  await mkdir(privateFolder, { recursive: true, mode: 0o700 })
+  const slots = options.slots ?? SLOT_NAMES
+  await mkdir(copy)
+  await writePipelineCopy(
+    copy,
+    slots.map((name) => ({
+      name,
+      png: goodPicture(),
+      width: 8,
+      height: 8,
+      ...(options.placeholders === true ? { placeholder: true } : {}),
+    })),
+  )
+  const driver = join(base, 'driver.sh')
+  await writeFile(driver, '#!/bin/sh\ncat "$(dirname "$0")/driver-state"\n', { mode: 0o755 })
+  await writeFile(join(base, 'driver-state'), `agent: ${options.agent ?? 'idle'}\n`)
+  const world = { base, run, copy, driver, privateFolder }
+  await writeFacts(world, {
+    trial: 'asset-trial-1',
+    run: 1,
+    pin: 'pin-folder',
+    gatewayPort: 40999,
+    limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200, ...options.limits },
+    slots,
+    thresholds: options.thresholds ?? { picture: PICTURE_LIMIT, set: SET_LIMIT },
+    gates: options.gates ?? GATES,
+    judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    designerModel: 'designer-model',
+    agentModel: 'agent-model',
+    project: copy,
+    briefSha256: 'b',
+    criteriaSha256: 'c',
+    criteriaMark: 'm',
+    pinCommit: 'p',
+    pinSha256: 's',
+    createdAt: new Date().toISOString(),
+  })
+  await writeFile(join(privateFolder, 'criteria.txt'), CRITERIA_TEXT)
+  await startRun(run, { clock: () => options.startedAt ?? Date.now() })
+  return world
+}
+
+const submitOptions = (world: World, over: SubmitOptions = {}): SubmitOptions => ({
+  driver: world.driver,
+  quietMs: 0,
+  ...over,
+})
+
+interface Ran {
+  code: number
+  out: string
+  err: string
+}
+
+const cli = async (world: World, args: string[], over: SubmitOptions = {}): Promise<Ran> => {
+  let out = ''
+  let err = ''
+  const code = await within(
+    runCli([...args, world.run], {
+      io: {
+        out: (text) => (out += text),
+        err: (text) => (err += text),
+      },
+      submit: submitOptions(world, over),
+    }),
+    SUBMIT_WAIT_MS,
+    `the command ${args.join(' ')}`,
+  )
+  return { code, out, err }
+}
+
+const lines = (text: string): string[] => text.split('\n').filter((line) => line !== '')
+
+const readJson = async (file: string): Promise<Record<string, unknown>> =>
+  JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
+
+const assertClean = (world: World, text: string) => {
+  expect(text).not.toContain(String(PICTURE_LIMIT))
+  expect(text).not.toContain(String(SET_LIMIT))
+  expect(text).not.toContain(CRITERIA_TEXT)
+  expect(text).not.toContain(world.privateFolder)
+  expect(text).not.toContain('private/')
+}
+
+describe('submit of a copy whose slots hold their placeholders', () => {
+  it('fails each slot with "from a file" and keeps the record', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ placeholders: true })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.code).toBe(0)
+    const rows = lines(result.out)
+    expect(rows.at(-1)).toBe('submit 1: fail')
+    for (const name of SLOT_NAMES) {
+      const row = rows.find((one) => one.startsWith(name))
+      expect(row).toBeDefined()
+      expect(row).toContain('fail')
+      expect(row).toContain('from a file')
+    }
+    assertClean(world, result.out + result.err)
+    const record = join(world.privateFolder, 'submits', '1')
+    expect((await readdir(join(record, 'set'))).sort()).toEqual(['enemy-a.png', 'player-ship.png'])
+    const saved = await readJson(join(record, 'result.json'))
+    expect(saved).toMatchObject({
+      n: 1,
+      result: 'fail',
+      thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT },
+      criteriaReachable: [],
+    })
+    expect(typeof saved.at).toBe('string')
+    expect(typeof saved.judge).toBe('string')
+    const slots = saved.slots as { slot: string; sha256: string; made: string; judge?: { rawRefused: unknown[] } }[]
+    expect(slots.map(({ made }) => made)).toEqual(['from a file', 'from a file'])
+    for (const slot of slots) {
+      expect(slot.sha256).toBe(sha256Of(await readFile(join(record, 'set', `${slot.slot}.png`))))
+      expect(Array.isArray(slot.judge?.rawRefused)).toBe(true)
+    }
+    const summary = lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8'))
+    expect(summary).toHaveLength(1)
+    expect(JSON.parse(summary[0])).toMatchObject({ n: 1, result: 'fail' })
+  })
+})
+
+describe('submit of a copy that passes', () => {
+  it('fails, then passes, and then ends the run', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const high = { picture: 99, set: 99 }
+    const facts = (await readJson(join(world.privateFolder, 'run.json'))) as unknown as RunFacts
+    await writeFacts(world, { ...facts, thresholds: high })
+
+    const first = await cli(world, ['submit'])
+    expect(first.code).toBe(0)
+    expect(lines(first.out).at(-1)).toBe('submit 1: fail')
+    expect(first.out).toContain('judge 50.0')
+    expect(first.out).not.toContain('from a file')
+    expect(first.out).not.toContain('99')
+
+    await writeFacts(world, facts)
+    const second = await cli(world, ['submit'])
+    expect(second.code).toBe(0)
+    const rows = lines(second.out)
+    expect(rows.at(-1)).toBe('submit 2: pass')
+    expect(rows[0]).toMatch(/^player-ship {3}pass {2}judge 50\.0: fake note$/)
+    expect(rows.join('\n')).toContain('set           judge 60.0: fake note')
+    assertClean(world, first.out + second.out + first.err + second.err)
+
+    for (const n of ['1', '2']) {
+      expect(await readdir(join(world.privateFolder, 'submits', n))).toEqual(
+        expect.arrayContaining(['set', 'result.json']),
+      )
+    }
+    expect(lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8'))).toHaveLength(2)
+
+    const status = await cli(world, ['status'])
+    expect(status.code).toBe(0)
+    expect(lines(status.out)).toContain('ended: pass at submit 2')
+    const again = await cli(world, ['submit'])
+    expect(again.code).toBe(1)
+    expect(again.err).toBe('submit: the run ended: pass.\n')
+  })
+
+  it(
+    'uses the frozen picture when the live picture changes during the check',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ slots: ['player-ship'] })
+      const live = join(world.copy, 'product', 'model', 'assets', 'player-ship.png')
+      const frozen = sha256Of(await readFile(live))
+
+      const result = await within(
+        submit(world.run, {
+          ...submitOptions(world),
+          hold: async (point) => {
+            if (point === 'frozen') {
+              await writeFile(live, 'the designer changed this file')
+            }
+          },
+        }),
+        SUBMIT_WAIT_MS,
+        'the submit',
+      )
+
+      expect(result.result).toBe('pass')
+      expect(result.slots[0]).toMatchObject({ slot: 'player-ship', sha256: frozen, made: 'ok' })
+      const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
+      expect((saved.slots as { sha256: string }[])[0].sha256).toBe(frozen)
+    },
+  )
+})
+
+describe('the refusals of submit', () => {
+  it('refuses a run with no thresholds and counts no submit', async () => {
+    const world = await makeWorld({ thresholds: { picture: null, set: null } })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result).toEqual({ code: 1, out: '', err: 'submit: the run has no thresholds.\n' })
+    await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+  })
+
+  it('refuses a gate set with a missing check before the freeze', async () => {
+    const world = await makeWorld({ gates: {} })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result).toEqual({
+      code: 1,
+      out: '',
+      err: 'submit: the gate set of the run has no check: palette, margin, body, setPalette, pair, series.\n',
+    })
+    await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+  })
+
+  it('refuses with exit code 2 and counts no submit when the workbench stays busy', async () => {
+    const world = await makeWorld({ agent: 'busy' })
+    let now = Date.now()
+    const clock = {
+      now: () => now,
+      sleep: (ms: number) => {
+        now += ms
+        return Promise.resolve()
+      },
+    }
+
+    const result = await cli(world, ['submit'], { clock, quietMs: 1 })
+
+    expect(result.code).toBe(2)
+    expect(result.out).toBe('')
+    expect(result.err).toMatch(/^submit: .*busy.*\n$/)
+    await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+  })
+})
+
+describe('the end of a run', () => {
+  it('ends with the time', async () => {
+    const world = await makeWorld({ startedAt: Date.now() - 100 * 60_000 })
+
+    const status = await cli(world, ['status'])
+    expect(lines(status.out)[0]).toBe('ended: time')
+    expect(lines(status.out)).toContain('minutes left: 0')
+
+    const result = await cli(world, ['submit'])
+    expect(result).toEqual({ code: 1, out: '', err: 'submit: the run ended: time.\n' })
+  })
+
+  it('ends with the money when the cost plus the lowest price is more than the limit', async () => {
+    const world = await makeWorld({ limits: { runUsd: 1 } })
+    const lowest = await lowestPrice()
+    expect(lowest).toBeGreaterThan(0)
+    const line = (cost: number) =>
+      `${JSON.stringify({ at: 'a', method: 'POST', path: '/v2/generate-image-v2', status: 200, cost })}\n`
+    const gateway = join(world.privateFolder, 'gateway.jsonl')
+
+    await writeFile(gateway, line(1 - lowest * 2))
+    expect(await runStatus(world.run)).toMatchObject({ usdLeft: expect.closeTo(lowest * 2, 6) as number })
+    expect((await runStatus(world.run)).ended).toBeUndefined()
+
+    await writeFile(gateway, line(1 - lowest / 2))
+    expect((await runStatus(world.run)).ended?.why).toBe('money')
+    const result = await cli(world, ['submit'])
+    expect(result).toEqual({ code: 1, out: '', err: 'submit: the run ended: money.\n' })
+  })
+
+  it('shows an open run', async () => {
+    const world = await makeWorld()
+
+    const status = await cli(world, ['status'])
+
+    expect(status.code).toBe(0)
+    expect(lines(status.out)).toEqual(['open', 'minutes left: 90', 'image money left: $10.00', 'submits: 0'])
+  })
+
+  it('ends with the safety stop of the model calls', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ limits: { modelCalls: 1 } })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.code).toBe(1)
+    expect(result.out).toBe('')
+    expect(result.err).toBe('submit: the judge could not run: The safety stop of the model calls is 1.\n')
+    const record = join(world.privateFolder, 'submits', '1')
+    const saved = await readJson(join(record, 'result.json'))
+    expect(saved).toMatchObject({ n: 1, result: 'no-result', thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT } })
+    expect(saved.slots).toEqual(
+      await Promise.all(
+        SLOT_NAMES.map(async (slot) => ({
+          slot,
+          sha256: sha256Of(await readFile(join(record, 'set', `${slot}.png`))),
+        })),
+      ),
+    )
+    expect(typeof saved.judge).toBe('string')
+    expect(JSON.parse(lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8'))[0])).toMatchObject({
+      n: 1,
+      result: 'no-result',
+    })
+    const state = await readJson(join(world.privateFolder, 'state.json'))
+    expect(state.ended).toMatchObject({ why: 'model-calls', submit: 1 })
+
+    const status = await cli(world, ['status'])
+    expect(lines(status.out)[0]).toBe('ended: model-calls')
+    const next = await cli(world, ['submit'])
+    expect(next).toEqual({ code: 1, out: '', err: 'submit: the run ended: model-calls.\n' })
+    assertClean(world, result.err + status.out)
+  })
+})
+
+describe('the lock of submit', () => {
+  const manual = () => {
+    let now = Date.now()
+    return {
+      now: () => now,
+      sleep: (ms: number) => {
+        now += ms
+        return Promise.resolve()
+      },
+    }
+  }
+
+  it('lets a second submit wait for 60 s of its clock and then end', async () => {
+    const world = await makeWorld({ startedAt: Date.now() - 100 * 60_000 })
+    let release: () => void = () => undefined
+    let locked: () => void = () => undefined
+    const hasLock = new Promise<void>((resolve) => {
+      locked = resolve
+    })
+    const first = submit(world.run, {
+      ...submitOptions(world),
+      hold: async (point) => {
+        if (point === 'locked') {
+          locked()
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+        }
+      },
+    })
+    await within(hasLock, SUBMIT_WAIT_MS, 'the first lock')
+
+    const second = await cli(world, ['submit'], { clock: manual() })
+    release()
+    await expect(first).rejects.toThrow('the run ended: time.')
+
+    expect(second).toEqual({ code: 1, out: '', err: 'submit: a submit runs.\n' })
+    await expect(readFile(join(world.privateFolder, 'submit.lock'), 'utf8')).rejects.toThrow()
+  })
+
+  it('takes the lock of a process that is gone', async () => {
+    const world = await makeWorld({ startedAt: Date.now() - 100 * 60_000 })
+    await writeFile(join(world.privateFolder, 'submit.lock'), '2147483646\n')
+
+    const result = await cli(world, ['submit'], { clock: manual() })
+
+    expect(result).toEqual({ code: 1, out: '', err: 'submit: the run ended: time.\n' })
+  })
+})
+
+describe('the text of a result', () => {
+  const verdict = (pass: boolean, reason = '') => ({ pass, reason, measures: {} })
+  const judge = (score: number, notes: string[], held = false) => ({
+    score,
+    notes,
+    held,
+    refused: held ? 1 : 0,
+    tokens: 1,
+    judge: 'j',
+    rawRefused: held ? [['secret note']] : [],
+  })
+  const base = (): SubmitResult => ({
+    n: 3,
+    at: 'now',
+    slots: [
+      {
+        slot: 'enemy-shot',
+        sha256: 'a',
+        gates: [
+          { check: 'size', verdict: verdict(true) },
+          { check: 'alpha', verdict: verdict(false, '1 pixel is not fully transparent or fully opaque.') },
+        ],
+        made: 'ok',
+        judge: judge(70.04, ['The shape is clear.', 'The outline is neat.']),
+        pass: false,
+      },
+      {
+        slot: 'enemy-b',
+        sha256: 'b',
+        gates: [],
+        made: 'ok',
+        judge: judge(61, ['secret note'], true),
+        pass: true,
+      },
+    ],
+    set: judge(66, ['enemy-b does not match the others.']),
+    criteriaReachable: ['workbench/scripts/Wish.ts'],
+    setGates: [{ check: 'pair', verdict: 'skipped' }],
+    thresholds: { picture: 77.7, set: 66.6 },
+    result: 'fail',
+    judge: 'j',
+  })
+
+  it('names the failed gate, the score, and the checked notes', () => {
+    const rows = formatResult(base())
+
+    expect(rows[0]).toBe(
+      'enemy-shot    fail  alpha: 1 pixel is not fully transparent or fully opaque.  judge 70.0: The shape is clear. | The outline is neat.',
+    )
+    expect(rows.at(-2)).toBe('set           judge 66.0: enemy-b does not match the others.')
+    expect(rows.at(-1)).toBe('submit 3: fail')
+  })
+
+  it('shows a held note without the note', () => {
+    const rows = formatResult(base())
+
+    expect(rows[1]).toBe('enemy-b       pass  judge 61.0: The notes were held back.')
+    const text = rows.join('\n')
+    expect(text).not.toContain('secret note')
+    expect(text).not.toContain('77.7')
+    expect(text).not.toContain('66.6')
+    expect(text).not.toContain('Wish.ts')
+  })
+
+  it('puts the failed set gate of a pair on the first slot of the pair', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
+      setGates: [
+        { check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88% of the pixels, less than 8%.') },
+        { check: 'setPalette', verdict: verdict(false, 'The set has 30 colours.') },
+      ],
+    })
+
+    expect(rows[0]).toBe(
+      'enemy-a       fail  pair: The pictures differ in 4.88% of the pixels, less than 8%.  judge 61.0: The notes were held back.',
+    )
+    expect(rows[1]).toBe(
+      'set           setPalette: The set has 30 colours.  judge 66.0: enemy-b does not match the others.',
+    )
+  })
+})

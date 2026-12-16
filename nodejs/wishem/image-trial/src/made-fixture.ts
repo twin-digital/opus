@@ -15,6 +15,7 @@ import { createHub } from '@thrashplay/wishem-hub'
 import {
   builtInDefinitions,
   componentMark,
+  FILE_TYPE,
   GENERATE_TYPE,
   PIPELINE_TYPE,
   stageTypesOf,
@@ -256,10 +257,12 @@ export const writeModel = async (folder: string, model: Model, definitions: read
 }
 
 /**
- * The state of a real hub with two stores, after the inputs that write the pictures of a Generate stage.
+ * The state of a real hub with two stores, after the inputs that write the pictures of the Generate stages.
  */
-export const stateOfHub = async (slot: Slot): Promise<PipelineState> => {
-  const { state } = stateOf([{ ...slot, specs: slot.specs.map((spec) => ({ ...spec, output: [] })) }])
+export const stateOfHubSlots = async (slots: readonly Slot[]): Promise<PipelineState> => {
+  const { state } = stateOf(
+    slots.map((slot) => ({ ...slot, specs: slot.specs.map((spec) => ({ ...spec, output: [] })) })),
+  )
   const hub = createHub({
     subsystems: [createStore({ model: state.workbench }), createStore({ id: 'product', model: state.product })],
   })
@@ -269,7 +272,7 @@ export const stateOfHub = async (slot: Slot): Promise<PipelineState> => {
   const result = await port.submit({
     type: 'store/write-fields',
     payload: {
-      writes: stateOf([slot]).state.workbench.entities.flatMap(({ components }) =>
+      writes: stateOf(slots).state.workbench.entities.flatMap(({ components }) =>
         components.flatMap(({ id, fields }) =>
           Object.entries(fields).map(([field, value]) => ({
             type: 'set-field',
@@ -282,6 +285,8 @@ export const stateOfHub = async (slot: Slot): Promise<PipelineState> => {
   expect(result.ok).toBe(true)
   return { ...state, workbench: reader.read().store as Model, product: reader.read().product as Model }
 }
+
+export const stateOfHub = (slot: Slot): Promise<PipelineState> => stateOfHubSlots([slot])
 
 /**
  * Writes a copy whose slot `ship` is the result of a Generate stage that made `png`.
@@ -304,4 +309,59 @@ export const writeCopy = async (copy: string, png: Buffer): Promise<string> => {
     await writeFile(join(copy, 'workbench', 'scripts', name), text)
   }
   return frozen
+}
+
+export interface CopySlot {
+  name: string
+  /**
+   * The result is a placeholder from a File stage.
+   */
+  placeholder?: boolean
+  png: Buffer
+  width: number
+  height: number
+}
+
+/**
+ * Writes a copy whose slots are each the result of a Generate stage and a stage `Recolour` that changes its pixels. The
+ * manifest names the slots.
+ */
+export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]): Promise<void> => {
+  const hashOf = (bytes: Uint8Array | string) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+  const entries = slots.map((slot) => ({ ...slot, asset: ident('a', slot.name), frozen: hashOf(slot.png) }))
+  const real = await stateOfHubSlots(
+    entries.map(({ asset, name, frozen, placeholder }) => ({
+      asset,
+      bytes: frozen,
+      specs:
+        placeholder ?
+          [{ type: FILE_TYPE, output: [frozen], values: { file: frozen } }]
+        : [GEN([hashOf(`generated-${name}`)]), { type: RECOLOUR_TYPE, output: [frozen] }],
+    })),
+  )
+  await writeModel(join(copy, 'product', 'model'), real.product, real.product.definitions)
+  await writeModel(join(copy, 'workbench', 'model'), real.workbench, real.workbench.definitions)
+  await mkdir(join(copy, 'product', 'model', 'assets'), { recursive: true })
+  await Promise.all(
+    entries.map(({ name, png }) => writeFile(join(copy, 'product', 'model', 'assets', `${name}.png`), png)),
+  )
+  await writeFile(
+    join(copy, 'product', 'model', 'asset-files.json'),
+    JSON.stringify({
+      files: entries.map(({ name, asset }) => ({
+        path: `assets/${name}.png`,
+        asset,
+        component: ident('c', asset),
+        field: ident('fld', 'bytes'),
+      })),
+    }),
+  )
+  await writeFile(
+    join(copy, 'asset-slots.json'),
+    JSON.stringify({ slots: slots.map(({ name, width, height }) => ({ name, width, height, description: '' })) }),
+  )
+  await mkdir(join(copy, 'workbench', 'scripts'), { recursive: true })
+  for (const [name, text] of Object.entries(WISHED_FILES)) {
+    await writeFile(join(copy, 'workbench', 'scripts', name), text)
+  }
 }

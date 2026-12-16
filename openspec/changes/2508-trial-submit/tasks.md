@@ -28,10 +28,10 @@ Read: design.md D4, D5, "Interfaces", "Sequence", "Examples", "Failure Modes", "
 Files: `nodejs/wishem/image-trial/src/submit.ts` (new), `nodejs/wishem/image-trial/src/submit.test.ts` (new), `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/change-check/src/index.ts`, `nodejs/wishem/change-check/README.md`
 Interfaces: consumes `finalCheck` (Task 2), `waitQuiet` (`change-check`), `readGatewayRecord`, `readModelRecord`, the model command (#2506), `createModelHost`, `readCriteriaFile` (#2505); produces `submit`, `runStatus`, the commands `submit` and `status`
 
-- [ ] 3.1 Export `waitQuiet` and `Quiet` from `change-check` and name them in its README
-- [ ] 3.2 Write the tests of each scenario of the four requirements and of test guide steps 2 to 4 (a check that the output holds no threshold, no fake criteria, and no private path); show the failing run
-- [ ] 3.3 Implement `submit`, `runStatus`, the state, the end `model-calls`, the lock (its wait takes the clock of the test, a hold point), the output, and the record; verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
-- [ ] 3.4 Write the README sections "submit" and "status"
+- [x] 3.1 Export `waitQuiet` and `Quiet` from `change-check` and name them in its README
+- [x] 3.2 Write the tests of each scenario of the four requirements and of test guide steps 2 to 4 (a check that the output holds no threshold, no fake criteria, and no private path); show the failing run
+- [x] 3.3 Implement `submit`, `runStatus`, the state, the end `model-calls`, the lock (its wait takes the clock of the test, a hold point), the output, and the record; verify the tests pass; run the process tests 5 times (3 plain, 2 under load)
+- [x] 3.4 Write the README sections "submit" and "status"
 
 ## Task 4: The entity diagram of the run folder
 

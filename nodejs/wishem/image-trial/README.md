@@ -2,9 +2,9 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, and `gateway`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand` do the same
-work for code.
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, and `status`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, and `runStatus` do the
+same work for code.
 
 ## The run folder
 
@@ -18,7 +18,10 @@ this folder.
     brief.md       a copy of the designer brief
     secrets.json   the secret store of the workbench of the run
     criteria.txt   the criteria as one line (mode 0600)
-    state.json     startedAt (made by start)
+    state.json     startedAt (made by start), submits, and ended
+    submits/<n>/   set/ (the frozen PNG files) and result.json of each submit
+    submits.jsonl  one summary line for each submit
+    submit.lock    the lock of a running submit
 ```
 
 `run.json` holds the configuration, `project`, the sha256 of the brief and of the criteria, the criteria mark,
@@ -118,6 +121,69 @@ is the file of that asset. A request with no slot counts for the run only.
 The line of a read of a job that gives `usage.usd` has the change of the cost of the job in `cost` (`usage.usd` minus the
 price), so the sum of `cost` is the cost of the run. At the start, the gateway reads the record to get the cost of the run
 and of each slot. A line that is not correct ends the start with `<file>:<line> is not correct.`
+
+## submit
+
+```
+wishem-image-trial submit <run>
+```
+
+`submit` is the formal check of the designer. It runs in this order:
+
+1. It takes the lock `private/submit.lock`. A second submit waits at most 60 s, then ends with
+   `submit: a submit runs.` and exit code 1. A lock of a process that is gone is removed.
+2. It refuses a run that has not started (`submit: the run has not started.`), a run that ended
+   (`submit: the run ended: <why>.`), a run with no thresholds (`submit: the run has no thresholds.`), and a run with a
+   wrong gate set (`submit: the gate set of the run has ...`). It exits with code 1 and counts no submit.
+3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
+   does not come, it prints the reason, exits with code 2, and counts no submit.
+4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
+   the final check on these copies only.
+5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
+
+The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
+`private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
+
+The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
+reason, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
+(`The notes were held back.` for held notes). A failed set gate of `pair` or `series` is on the line of its first slot
+(`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
+`submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
+`criteria reachable`, and no path of the private folder. A pass ends the run.
+
+Exit code 0 means that the check ran (pass or fail). Exit code 1 is a refusal or a judge that could not run:
+`submit: the judge could not run: <reason>`. In that case the submit is counted, and `result.json` has the result
+`no-result`, the time, the sha256 of each frozen file, the thresholds, and the judge version. When the model command
+refuses at the safety stop (`The safety stop of the model calls is <n>.`), the run ends with `model-calls`.
+
+### The record of a submit
+
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix), each gate verdict with its
+measures, the made-in-Wishem outcome of each slot, each judge result with the refused bundles and the tokens, the set
+gates, `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
+
+## status
+
+```
+wishem-image-trial status <run>
+```
+
+`status` prints these lines:
+
+```
+open
+minutes left: 71
+image money left: $8.50
+submits: 2
+last: submit 2: fail
+```
+
+The first line is `ended: <why>` when the run ended (`ended: pass at submit <n>` for a pass). The `last` line is absent
+before the first submit. A run ends when a submit passes (`pass`), when the time `minutes` from `startedAt` ends (`time`),
+when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), or when the
+model command refuses a judge call at the safety stop (`model-calls`). The first command that sees an end writes it to
+`private/state.json`. A message of the designer does not end a run.
 
 ## The model command
 

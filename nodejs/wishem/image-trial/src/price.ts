@@ -79,3 +79,22 @@ export const usdText = (value: number): string => {
   const decimals = String(rounded).split('.')[1]?.length ?? 0
   return `$${rounded.toFixed(Math.max(2, decimals))}`
 }
+
+/**
+ * The lowest price of one request of the endpoints that the gateway prices, in US dollars. Gives 0 when no table has a
+ * price.
+ */
+export const lowestPrice = async (): Promise<number> => {
+  const generatePrice = await loadGeneratePrice()
+  let lowest = Number.POSITIVE_INFINITY
+  for (const endpoint of ENDPOINTS) {
+    for (const side of SIDES) {
+      const { settings, refine } = settingsOf(endpoint, { image_size: { width: side, height: side } })
+      const price = generatePrice(settings, refine)
+      if (price !== undefined && price > 0) {
+        lowest = Math.min(lowest, price)
+      }
+    }
+  }
+  return Number.isFinite(lowest) ? lowest : 0
+}

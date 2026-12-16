@@ -29,3 +29,13 @@ wishem-change-trial status <run folder>
 - Exit codes: 0 done, 1 refusal or error, 2 the workbench is not quiet, or the state of the driver cannot be read.
 - Each try adds one line to `<run folder>/tries.jsonl`: time, request, try, pass, damage, failures, the hash of each piece, and after a replacement the pieces that it wrote.
 - The state of the run is `<run folder>/trial-run.json`. A new start of the command keeps the open request and the count of tries.
+
+## The function waitQuiet
+
+```ts
+import { waitQuiet, type Quiet } from '@thrashplay/wishem-change-check'
+
+const quiet: Quiet = await waitQuiet(project, driver, { quietMs, quietLimitMs, pollMs }, { now, sleep })
+```
+
+`waitQuiet` waits for the quiet state of a copy (see the command `done`). It gives `{ quiet: true }`, or `{ quiet: false, reason }` at the limit or when the state of the driver cannot be read. The package `image-trial` uses it before the freeze of a `submit`.
