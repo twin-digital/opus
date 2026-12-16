@@ -1304,6 +1304,74 @@ describe('set-asset-name in a hub', () => {
   })
 })
 
+describe('set-entity-name in a hub', () => {
+  const IMG = 'ct_41000000-0000-4000-8000-0000000000a1'
+  const BYTES = 'fld_41000000-0000-4000-8000-0000000000b1'
+  const NAME_T = 'ct_41000000-0000-4000-8000-0000000000a2'
+  const NAME_F = 'fld_41000000-0000-4000-8000-0000000000b2'
+  const NAME_C = 'c_41000000-0000-4000-8000-0000000000d2'
+  const COIN = 'e_41000000-0000-4000-8000-0000000000c1'
+  const CCOIN = 'c_41000000-0000-4000-8000-0000000000d1'
+  const ids = { componentType: NAME_T, field: NAME_F, component: NAME_C }
+  const coinModel: Model = {
+    definitions: [{ id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'string' }] }],
+    entities: [
+      { id: COIN, enabled: true, components: [{ id: CCOIN, type: IMG, enabled: true, fields: { [BYTES]: 'x' } }] },
+    ],
+    assets: [],
+  }
+
+  const startCoin = () => {
+    const hub = createHub({ subsystems: [createStore({ model: coinModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+  const nameValue = (hub: { read: () => Record<string, unknown> }) =>
+    partOf(hub).entities[0]?.components.find((component) => component.id === NAME_C)?.fields[NAME_F]
+
+  it('restores the definitions and the components with a rewind of a new entity name component', async () => {
+    const { hub, form } = startCoin()
+    await form.submit(storeInputs().setEntityEnabled({ entity: COIN, enabled: false }))
+    const before = partOf(hub)
+    expect(await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG, NAME_T])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions.map((type) => type.id)).toEqual([IMG])
+    expect(partOf(hub).entities[0]?.components.map((component) => component.id)).toEqual([CCOIN])
+    expect(partOf(hub)).toEqual(before)
+  })
+
+  it('restores the old name with a rewind of a second entity name', async () => {
+    const { hub, form } = startCoin()
+    await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))
+    await form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Silver coin' }))
+    expect(nameValue(hub)).toBe('Silver coin')
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(nameValue(hub)).toBe('Gold coin')
+  })
+
+  it('gives the same part in a new hub that replays the record of the entity name', async () => {
+    const first = startCoin()
+    await first.form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Gold coin', ids }))
+    await first.form.submit(storeInputs().setEntityName({ entity: COIN, name: 'Silver coin' }))
+    const record = first.hub.record()
+    expect(record.map((item) => item.type)).toEqual(['store/set-entity-name', 'store/set-entity-name'])
+    expect(record.every((item) => item.source === 'form')).toBe(true)
+
+    const second = startCoin()
+    for (const recorded of record) {
+      await second.form.submit({ type: recorded.type, payload: recorded.payload })
+    }
+    expect(second.hub.read().store).toEqual(first.hub.read().store)
+    expect(nameValue(second.hub)).toBe('Silver coin')
+  })
+})
+
 describe('remove-asset with clear in a hub', () => {
   const IMG = 'ct_50000000-0000-4000-8000-0000000000a1'
   const BYTES = 'fld_50000000-0000-4000-8000-0000000000b1'

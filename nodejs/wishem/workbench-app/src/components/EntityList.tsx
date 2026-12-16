@@ -1,15 +1,19 @@
-import { useState, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
 import { Badge, Button, Menu, ZeroState, type MenuItem } from '@thrashplay/wishem-ui'
 import type { ChangeOutcome } from './FieldRow.js'
 import { ListFilter } from './ListFilter.js'
 import type { MarkSeverity } from './problem-place.js'
 import { matchesFilter } from './list-filter.js'
-import { useStructureAction, type InitialAction } from './use-structure-action.js'
+import { FAILED, useStructureAction, type InitialAction } from './use-structure-action.js'
 
 export interface EntityListItem {
   id: Id
   name: string
+  /**
+   * The stored name, or `undefined`. The text box of the rename starts with it.
+   */
+  storedName?: string
   shortId: string
   /**
    * With `false`, the item shows the badge `Disabled`.
@@ -74,6 +78,23 @@ export interface EntityListProps {
    * Holds the menu of this row open, for the style guide.
    */
   menuOpen?: Id
+  /**
+   * Sends the name of an entity. With no value, F2 and a double click do nothing.
+   */
+  onRename?: (id: Id, name: string) => Promise<ChangeOutcome>
+  /**
+   * The first rename state, for the style guide.
+   */
+  initialRename?: { entity: Id; state: 'edit' | 'saving' | 'not-saved'; draft: string; reason?: string }
+}
+
+type RenamePhase = 'edit' | 'saving' | 'not-saved'
+
+interface Rename {
+  entity: Id
+  phase: RenamePhase
+  draft: string
+  reason: string
 }
 
 const menuItems: readonly MenuItem[] = [
@@ -90,6 +111,8 @@ const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 /**
  * A list of buttons, one for each entity, the button `Create entity`, and a filter box. The filter keeps each item whose terms hold the text. The selected item has `aria-current`. Each button has `data-entity-row` with the ID. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
  *
+ * With `onRename`, F2 on a row or a double click changes the row to a text box with the stored name. Enter or a blur sends the name, and Escape closes the box. A key in the box does not reach the keys of the list.
+ *
  * Each row has a menu (`Duplicate`, `Remove`, `Add component`) that a right click, Shift+F10, or the menu key opens. With the focus on a row, ArrowDown, ArrowUp, Home, and End select and focus a row, Delete removes, and Ctrl+D duplicates. With no `actions`, the menu does not open, and Delete and Ctrl+D do nothing.
  */
 export const EntityList = ({
@@ -103,6 +126,8 @@ export const EntityList = ({
   actions,
   duplicateError,
   menuOpen,
+  onRename,
+  initialRename,
 }: EntityListProps) => {
   const [filter, setFilter] = useState(initialFilter)
   const action = useStructureAction('The entity is not created.', onCreate, initialCreate)
@@ -117,6 +142,110 @@ export const EntityList = ({
       {alertText}
     </p>
   )
+  const [rename, setRename] = useState<Rename | undefined>(
+    initialRename && {
+      entity: initialRename.entity,
+      phase: initialRename.state,
+      draft: initialRename.draft,
+      reason: initialRename.reason ?? '',
+    },
+  )
+  const phaseRef = useRef<RenamePhase | 'read'>(initialRename?.state ?? 'read')
+  const mounted = useRef(true)
+  const focusBox = useRef(false)
+  const focusRow = useRef<Id>(undefined)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (focusBox.current && rename) {
+      focusBox.current = false
+      const input = document.querySelector<HTMLInputElement>('[data-entity-name-box]')
+      input?.focus()
+      input?.select()
+    }
+    if (focusRow.current !== undefined && !rename) {
+      document.querySelector<HTMLElement>(`[data-entity-row="${CSS.escape(focusRow.current)}"]`)?.focus()
+      focusRow.current = undefined
+    }
+  })
+
+  const open = (item: EntityListItem) => {
+    if (!onRename) {
+      return
+    }
+    phaseRef.current = 'edit'
+    focusBox.current = true
+    setRename({ entity: item.id, phase: 'edit', draft: item.storedName ?? '', reason: '' })
+  }
+
+  const close = (refocus: boolean, id: Id) => {
+    phaseRef.current = 'read'
+    focusRow.current = refocus ? id : undefined
+    setRename(undefined)
+  }
+
+  const commit = (refocus: boolean) => {
+    if (!onRename || !rename || (phaseRef.current !== 'edit' && phaseRef.current !== 'not-saved')) {
+      return
+    }
+    const id = rename.entity
+    const text = rename.draft.trim()
+    const stored = items.find((item) => item.id === id)?.storedName ?? ''
+    if (text === stored) {
+      close(refocus, id)
+      return
+    }
+    phaseRef.current = 'saving'
+    setRename({ ...rename, phase: 'saving', reason: '' })
+    const fail = (reason: string) => {
+      if (mounted.current) {
+        phaseRef.current = 'not-saved'
+        setRename((current) => current && { ...current, phase: 'not-saved', reason })
+      }
+    }
+    let sent: Promise<ChangeOutcome>
+    try {
+      sent = onRename(id, text)
+    } catch (thrown) {
+      console.error(thrown)
+      fail(FAILED)
+      return
+    }
+    void sent.then(
+      (outcome) => {
+        if (!mounted.current) {
+          return
+        }
+        if (outcome.saved) {
+          close(refocus, id)
+        } else {
+          fail(outcome.reason)
+        }
+      },
+      (thrown: unknown) => {
+        console.error(thrown)
+        fail(FAILED)
+      },
+    )
+  }
+
+  const onBoxKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.stopPropagation()
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      commit(true)
+    } else if (event.key === 'Escape' && phaseRef.current !== 'saving' && rename) {
+      event.preventDefault()
+      close(true, rename.entity)
+    }
+  }
+
   const filtering = filter.trim() !== ''
   const shown = items.filter((item) => matchesFilter(filter, item.terms ?? [item.name, item.id]))
 
@@ -138,6 +267,9 @@ export const EntityList = ({
       if (target !== index && target >= 0 && target < shown.length) {
         moveTo(shown[target].id)
       }
+    } else if (event.key === 'F2' && onRename) {
+      event.preventDefault()
+      open(shown[index])
     } else if (event.key === 'Delete' && actions) {
       onSelect(id)
       actions.remove(id)
@@ -187,6 +319,46 @@ export const EntityList = ({
           : <ul>
               {shown.map((item, index) => {
                 const current = item.id === selected
+                if (rename?.entity === item.id) {
+                  return (
+                    <li key={item.id}>
+                      <div
+                        className={`grid gap-1 border-s-2 px-4 py-2 ${current ? 'border-accent' : 'border-transparent'}`}
+                      >
+                        <span className='flex items-center gap-2'>
+                          <input
+                            type='text'
+                            data-entity-name-box
+                            aria-label={`Name of ${item.name}`}
+                            placeholder={item.name}
+                            value={rename.draft}
+                            readOnly={rename.phase === 'saving'}
+                            aria-busy={rename.phase === 'saving' ? true : undefined}
+                            onChange={(event) => {
+                              setRename({ ...rename, draft: event.target.value })
+                            }}
+                            onKeyDown={onBoxKey}
+                            onBlur={() => {
+                              if (phaseRef.current === 'edit') {
+                                commit(false)
+                              }
+                            }}
+                            className='min-w-0 flex-1 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg caret-maker focus-visible:outline-2 focus-visible:outline-accent'
+                          />
+                          {rename.phase === 'saving' && <span className={label}>Saving</span>}
+                        </span>
+                        <span data-entity-id className={label}>
+                          {item.shortId}
+                        </span>
+                        {rename.phase === 'not-saved' && (
+                          <p role='alert' className='text-ui break-words text-danger-text'>
+                            The name is not saved. {rename.reason}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  )
+                }
                 return (
                   <li key={item.id}>
                     <Menu
@@ -206,6 +378,9 @@ export const EntityList = ({
                           aria-current={current ? 'true' : undefined}
                           onClick={() => {
                             onSelect(item.id)
+                          }}
+                          onDoubleClick={() => {
+                            open(item)
                           }}
                           onContextMenu={(event) => {
                             target.onContextMenu(event)

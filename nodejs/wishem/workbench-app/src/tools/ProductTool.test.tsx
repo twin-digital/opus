@@ -1072,7 +1072,7 @@ describe('ProductTool', () => {
       select(0)
       chooseModel('Workbench (tools)')
       expect(modelTrigger().textContent).toBe('Workbench (tools)')
-      expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
+      expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generator 2e_6a7b8c9d'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity or an asset to change it.')
     })

@@ -11,6 +11,7 @@ export const ASSET_TYPE: Id = 'ct_827c3d8d-60a5-449f-9481-ac95b93c539f'
 export const FILE_TYPE: Id = 'ct_86f06e9d-5c41-48e8-88ae-4010db68521d'
 export const GENERATE_TYPE: Id = 'ct_82658058-3bb0-4e83-aa2d-38a5c51fb7b1'
 export const PIPELINE_TYPE: Id = 'ct_6f6f96f8-e2a6-4397-812a-cabab2c244ae'
+export const SERVICES_TYPE: Id = 'ct_43f2b68c-45f5-4951-9028-de96c885e98e'
 
 /**
  * The field IDs of the stage type `Asset`.
@@ -87,6 +88,13 @@ export const GENERATE_FIELDS = {
   references: 'fld_54dbb654-41fd-42f5-b924-82c094b27d7e',
   transparent: 'fld_011e4bc7-0cb3-4966-a162-c1def491276f',
   service: 'fld_12840960-c284-4a07-a94b-a76f4d9964dc',
+} as const
+
+/**
+ * The field IDs of the type `Services`.
+ */
+export const SERVICES_FIELDS = {
+  image: 'fld_aa5e174b-5774-45e2-863d-a9c68059fe86',
 } as const
 
 export const SIZE_CHECK_TYPE: Id = 'ct_f24c532e-7f6a-4aba-a143-86f416a3b07e'

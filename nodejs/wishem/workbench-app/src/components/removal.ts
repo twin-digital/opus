@@ -1,3 +1,4 @@
+import { entityNames } from '@thrashplay/wishem-core'
 import type {
   Component,
   ComponentOwner,
@@ -7,7 +8,7 @@ import type {
   ReferenceScope,
 } from '@thrashplay/wishem-core'
 import { assetText } from './assets.js'
-import { entityName, shortId } from './entity-name.js'
+import { shortId } from './entity-name.js'
 
 export interface RemovalHolder {
   store: string
@@ -41,8 +42,13 @@ export interface RemovalImpact {
   cleared: readonly RemovalHolder[]
 }
 
-const ownerText = (kind: 'entity' | 'asset', owner: ComponentOwner, definitions: readonly ComponentTypeDefinition[]) =>
-  kind === 'asset' ? assetText(owner, definitions) : `${entityName(owner, definitions)} · ${shortId(owner.id)}`
+const ownerText = (
+  kind: 'entity' | 'asset',
+  owner: ComponentOwner,
+  definitions: readonly ComponentTypeDefinition[],
+  names: ReadonlyMap<Id, string>,
+) =>
+  kind === 'asset' ? assetText(owner, definitions) : `${names.get(owner.id) ?? 'No components'} · ${shortId(owner.id)}`
 
 const ownersOf = (model: Model) => [['entity', model.entities] as const, ['asset', model.assets] as const]
 
@@ -56,6 +62,7 @@ const holdersOf = (
 ): RemovalHolder[] => {
   const holders: RemovalHolder[] = []
   for (const { store, model } of scope) {
+    const names = entityNames(model)
     for (const [ownerKind, owners] of ownersOf(model)) {
       for (const owner of owners) {
         for (const component of owner.components) {
@@ -73,7 +80,7 @@ const holdersOf = (
                 store,
                 ownerKind,
                 owner: owner.id,
-                ownerText: ownerText(ownerKind, owner, model.definitions),
+                ownerText: ownerText(ownerKind, owner, model.definitions, names),
                 component: component.id,
                 field: field.id,
                 fieldLabel: field.label,

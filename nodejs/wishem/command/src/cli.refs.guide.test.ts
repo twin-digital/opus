@@ -170,8 +170,8 @@ describe('the test guide: a component field in the command', () => {
     expect(run.output().trimEnd().split('\n')).toEqual([
       `wishem: model ${model}`,
       `wishem: product ${product}`,
-      // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 2 entities',
+      // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 15 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
@@ -228,8 +228,8 @@ describe('the test guide: a component field in the command', () => {
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       `wishem: warning in state.json:${place}: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
-      // 6 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 14 component types, 2 entities',
+      // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
+      'wishem: 15 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])
