@@ -10,6 +10,9 @@
 '@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-docs-check': patch
 '@thrashplay/wishem-host-nodejs': patch
+'@thrashplay/wishem-image-pipeline': patch
+'@thrashplay/wishem-image-trial': patch
+'@thrashplay/wishem-windows-export': patch
 '@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-product-build': patch
 '@thrashplay/wishem-renderer-godot': patch
