@@ -45,3 +45,5 @@ export type {
   PlayTestValue,
   RunPlayTestOptions,
 } from './play-test-run.js'
+export { ModelRefusedError, createModelHost, readCriteriaFile } from './model-host.js'
+export type { ModelHost, ModelHostOptions } from './model-host.js'

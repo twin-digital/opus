@@ -54,6 +54,7 @@ it('exports these names from the root entry', () => {
 
 it('exports these names from the node entry', () => {
   expect(Object.keys(node).sort()).toEqual([
+    'ModelRefusedError',
     'SECRET_GUARD_FAILED',
     'SECRET_REFUSAL',
     'attachConstructManager',
@@ -62,8 +63,10 @@ it('exports these names from the node entry', () => {
     'checkProductScripts',
     'childProcessLauncher',
     'codeVersions',
+    'createModelHost',
     'inProcessLauncher',
     'projectLinks',
+    'readCriteriaFile',
     'recordedLibrary',
     'runPlayTest',
     'scriptProcessOptions',
