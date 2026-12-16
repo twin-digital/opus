@@ -254,7 +254,7 @@ Owner decision of 2026-12-07 15:21 UTC. The state of `main` sets how many of the
 
 ### The UI sweep
 
-Only a scheduled run runs the full UI suite. A change runs only the UI spec files that it adds or edits (see [UI selection](flow/scripts.md#check-changemjs)). The full run of `main` finds a UI fault that the selection does not find.
+Only a scheduled run runs the full UI suite. A change runs only the UI specs of its UI selection (see [UI selection](flow/scripts.md#check-changemjs)). The full run of `main` finds a UI fault that the selection does not find.
 
 - **The workflow.** The GitHub Actions workflow `UI sweep` (`.github/workflows/ui-sweep.yaml`) runs the full UI suite of `main` every 2 hours, and on `workflow_dispatch`. It skips a commit that already passed. A failed run creates the bug `UI sweep fails on main at <short sha>`, or uses the open bug with that title.
 - **First work (owner rule R-052).** A failure of the full UI run of `main` is the first work, before each milestone item. A fixer starts at once, or in the next free slot.

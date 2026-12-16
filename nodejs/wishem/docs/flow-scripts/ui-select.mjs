@@ -1,9 +1,9 @@
 // Selects the UI spec files that a change needs, for each workspace package with the script `test:ui`.
-// A package gets `none` or a sorted list of spec files of its `tests/` folder.
+// A package gets `none`, `all`, or a sorted list of spec files of its `tests/` folder.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
-/** @typedef {'none' | string[]} UiSelection */
+/** @typedef {'none' | 'all' | string[]} UiSelection */
 
 const SPEC = /(\.spec|\.ui\.test|\.guide\.test|\/local-registry\.test)\.ts$/
 const SKIP = new Set(['node_modules', '__screenshots__'])
@@ -47,7 +47,7 @@ const importers = (root, dir, target) => {
 }
 
 /** Gives each spec file of the `tests/` folder of a package. */
-const allSpecs = (root, dir) => walk(join(root, dir), 'tests', []).filter((file) => SPEC.test(file))
+export const allSpecs = (root, dir) => walk(join(root, dir), 'tests', []).filter((file) => SPEC.test(file))
 
 const ownerOf = (packages, file) => {
   let best
@@ -57,30 +57,62 @@ const ownerOf = (packages, file) => {
   return best
 }
 
+const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
+const SOURCE_IMPORT = /\bfrom\s*['"]([^'".][^'"]*)['"]/g
+
+/** True for a changed file of `src/` that can change a page: no unit test file, no `.d.ts` file. */
+const isSource = (rel) => rel.startsWith('src/') && !/\.test\.[cm]?[jt]sx?$/.test(rel) && !rel.endsWith('.d.ts')
+
+/** Gives the names of the workspace packages that a file of `src/style-guide/` of a package imports. */
+const guideImports = (root, dir, names) => {
+  const found = new Set()
+  for (const file of walk(join(root, dir), 'src/style-guide', [])) {
+    for (const [, name] of readFileSync(join(root, dir, file), 'utf8').matchAll(SOURCE_IMPORT)) {
+      const owner = [...names].find((own) => name === own || name.startsWith(`${own}/`))
+      if (owner !== undefined) found.add(owner)
+    }
+  }
+  return found
+}
+
 /**
- * Selects the UI specs of a change for each package with `test:ui`: each added or changed spec file,
- * each spec that imports a changed file of `tests/`, and each spec of a package for a changed file of its `src/`
- * (a unit test file of `src/` excepted). No other file selects a spec.
- * `files` are the changed paths from the repository root.
+ * Selects the UI specs of a change for each package with `test:ui`: `all` for a changed or deleted file of its `src/`
+ * (a unit test file and a `.d.ts` file excepted), each added or changed spec file, each spec that imports a changed
+ * file of `tests/`, and the style guide spec for a changed file of `src/` of a package that its style guide imports.
+ * No other file selects a spec. `files` are the changed paths from the repository root.
  * @returns {Map<string, UiSelection>}
  */
 export const selectUi = (packages, files, root) => {
   const chosen = new Map()
+  const full = new Set()
+  const sources = new Set()
   for (const pkg of packages.values()) if (pkg.scripts['test:ui'] !== undefined) chosen.set(pkg.name, new Set())
   for (const file of files) {
     const owner = ownerOf(packages, file)
-    const specs = owner && chosen.get(owner.name)
-    if (specs === undefined) continue
+    if (owner === undefined) continue
     const rel = file.slice(owner.dir.length + 1)
-    if (rel.startsWith('src/') && !/\.test\.[cm]?[jt]sx?$/.test(rel)) {
-      for (const spec of allSpecs(root, owner.dir)) specs.add(spec)
-      continue
-    }
+    if (isSource(rel)) sources.add(owner.name)
+    const specs = chosen.get(owner.name)
+    if (specs === undefined) continue
+    if (isSource(rel)) full.add(owner.name)
     if (!rel.startsWith('tests/') || rel.includes('__screenshots__/') || rel.endsWith('.md')) continue
     if (!SPEC.test(rel)) for (const spec of importers(root, owner.dir, rel)) specs.add(spec)
     else if (existsSync(join(root, file))) specs.add(rel)
   }
-  return new Map([...chosen].map(([name, specs]) => [name, specs.size === 0 ? 'none' : [...specs].sort()]))
+  const names = new Set([...packages.values()].map((pkg) => pkg.name))
+  for (const [name, specs] of chosen) {
+    const { dir } = packages.get(name)
+    if (full.has(name) || sources.size === 0 || !existsSync(join(root, dir, STYLE_GUIDE_SPEC))) continue
+    for (const own of guideImports(root, dir, names)) if (own !== name && sources.has(own)) specs.add(STYLE_GUIDE_SPEC)
+  }
+  return new Map(
+    [...chosen].map(([name, specs]) => [
+      name,
+      full.has(name) ? 'all'
+      : specs.size === 0 ? 'none'
+      : [...specs].sort(),
+    ]),
+  )
 }
 
 /** True when `test:ui` runs `node --test`: a file argument after `--` does not narrow such a script. */
