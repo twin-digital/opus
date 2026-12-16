@@ -452,8 +452,7 @@ const config = defineConfig({
       testMatch: 'run-assets.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        // The spec starts its own server on this port.
-        baseURL: e2eUrl('tasks'),
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
