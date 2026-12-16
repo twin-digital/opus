@@ -103,7 +103,10 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench-app\/src\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench-app\/tests\/fixtures\/refs\//, ['@thrashplay/wishem-command']],
-  [/^nodejs\/wishem\/image-pipeline\/stages\//, ['@thrashplay/wishem-construct-manager', '@thrashplay/wishem-scripts']],
+  [
+    /^nodejs\/wishem\/image-pipeline\/stages\//,
+    ['@thrashplay/wishem-construct-manager', '@thrashplay/wishem-scripts', '@thrashplay/wishem-workbench'],
+  ],
 ]
 // A `test:ui` that is longer than one slot of heavy.mjs: selections (Playwright shards, or parts that a variable selects) that together hold each test.
 const UI_SPLITS = {
