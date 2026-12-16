@@ -1563,6 +1563,10 @@ const COMMAND_PACKAGES_LANE_X = 756
 const TASK_LANE_X = 1300
 const TASK_COMMAND_LANE_X = 1260
 const TASK_READ_LANE_X = 880
+const TASK_ASK_LANE_X = 1760
+const ASK_TOP = 170
+const ASK_DY = 130
+const MODEL_ASK_LANE_X = 1860
 const TASK_BUILD_LANE_X = 707
 const TASK_BUILD_READ_LANE_X = 900
 
@@ -2503,6 +2507,30 @@ const containers = {
       ],
       'Reads [file system]',
       [560, cScripts.y + STORE_H + 55],
+    ),
+    rel(
+      'quiet',
+      [
+        top(cTask, ASK_TOP),
+        [ASK_TOP, cTask.y - ASK_DY],
+        [TASK_ASK_LANE_X, cTask.y - ASK_DY],
+        [TASK_ASK_LANE_X, cProcess.y + 250],
+        right(cProcess, cProcess.y + 250),
+      ],
+      'Asks the model\nservice [IPC]',
+      [TASK_ASK_LANE_X, cTask.y - ASK_DY],
+    ),
+    rel(
+      'quiet',
+      [
+        right(cProcess, cProcess.y + 262),
+        [MODEL_ASK_LANE_X, cProcess.y + 262],
+        [MODEL_ASK_LANE_X, cTrialModel.y + CARD_H + 30],
+        [cClaudeCommand.x + CARD_W / 2, cTrialModel.y + CARD_H + 30],
+        bottom(cClaudeCommand),
+      ],
+      'Runs a model ask with the\nlogin of the user\n[claude -p, child process]',
+      [cClaudeCommand.x - 120, cTrialModel.y + CARD_H + 30],
     ),
     rel('quiet', [right(cTask, cTask.y + 80), left(cNet)], 'Calls the service\nof a task\n[HTTP, HTTPS]', [
       cNet.x - 120,

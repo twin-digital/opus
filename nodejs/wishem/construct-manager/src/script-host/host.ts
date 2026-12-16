@@ -13,7 +13,7 @@ import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
 import { startTaskProcess } from '../task-process.js'
-import type { SecretReader, TaskProcess } from '../task-process.js'
+import type { SecretReader, TaskModelHost, TaskProcess } from '../task-process.js'
 import { startBridge } from './call-sync.js'
 import type { Bridge } from './call-sync.js'
 import { changedDigests } from './digests.js'
@@ -82,6 +82,10 @@ export interface ScriptHostOptions {
    * Reads the values of the declared secrets of a task. Default: a task that declares a secret fails as missing.
    */
   readSecrets?: SecretReader
+  /**
+   * The model service of the tasks. Default: none, so an ask of a task fails with `This host has no model service.`
+   */
+  model?: TaskModelHost
   /**
    * The options of `watchProductScripts`.
    */
@@ -429,6 +433,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       bytes: options.taskBytes ?? (() => Promise.reject(new Error(NO_TASK_BYTES))),
       onLine,
       ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
+      ...(options.model === undefined ? {} : { model: options.model }),
     })
   let taskProcess = makeTasks(options.links)
   const taskProcesses = new Set([taskProcess])

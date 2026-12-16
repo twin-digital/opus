@@ -23,6 +23,7 @@
     }
   },
   "bin": {
+    "wishem-fake-claude": "./bin/wishem-fake-claude.js",
     "wishem-fake-image-service": "./bin/wishem-fake-image-service.js"
   },
   "files": [

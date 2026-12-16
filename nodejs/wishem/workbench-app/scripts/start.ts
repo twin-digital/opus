@@ -40,6 +40,7 @@ import {
   startScriptHost,
   type AttachedScriptHost,
   type ConstructManager,
+  type ModelHost,
   type ScriptHost,
   type TaskStorage,
   type TaskStorageOptions,
@@ -90,6 +91,7 @@ import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/fo
 import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
+import { startModelService } from './model-service.ts'
 import { packageServeFolders } from './serve-folders.ts'
 import { attachSessionLog } from './session/attach.ts'
 import type { SourceRoles } from './session/classify.ts'
@@ -1148,7 +1150,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   let host: ScriptHost | undefined
+  let modelService: ModelHost | undefined
   if (scripts !== undefined) {
+    try {
+      modelService = await startModelService({ log })
+    } catch (error) {
+      log(`wishem: the model service cannot start: ${errorMessage(error)}`)
+      throw new StartError('the model service cannot start')
+    }
     const startTimeoutMs = options.startTimeoutMs ?? scriptHostStartLimit()
     const callTimeoutMs = options.callTimeoutMs ?? scriptHostCallLimit()
     try {
@@ -1161,6 +1170,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         isPerson,
         taskBytes: () => taskBytes,
         readSecrets: (names) => secretStore.get(names),
+        model: modelService,
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
@@ -1187,6 +1197,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const closeScripts = async () => {
     attached?.close()
     await scriptHost?.close()
+    await modelService?.stop()
   }
 
   let resolveFatal: (line: string) => void = () => undefined

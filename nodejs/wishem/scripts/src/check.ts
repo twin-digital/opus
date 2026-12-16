@@ -78,7 +78,7 @@ export const checkScripts = (
   const nameOfType = new Map<string, string>()
   for (const source of sources) {
     const { name, sidecar, code, scope } = source
-    const { componentType, props, secrets, stage } = parseScriptSidecar(`${name}.script.json`, sidecar)
+    const { componentType, props, secrets, model, stage } = parseScriptSidecar(`${name}.script.json`, sidecar)
     const earlier = nameOfType.get(componentType)
     if (earlier !== undefined) {
       throw new ScriptError(
@@ -97,6 +97,7 @@ export const checkScripts = (
       props,
       code: '',
       ...(secrets === undefined ? {} : { secrets }),
+      ...(model === undefined ? {} : { model }),
       ...(stage === undefined ? {} : { stage }),
       handlers,
     })

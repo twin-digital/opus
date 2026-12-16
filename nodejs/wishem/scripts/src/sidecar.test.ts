@@ -81,6 +81,25 @@ describe('parseScriptSidecar', () => {
     expect((error as Error).message).toBe('Color.script.json: the sidecar is not an object with a text "componentType"')
   })
 
+  describe('the key model', () => {
+    const FILE = 'Judge.script.json'
+
+    it('gives model true for a sidecar with model true', () => {
+      expect(parseScriptSidecar(FILE, { componentType: TYPE, props: {}, model: true }).model).toBe(true)
+    })
+
+    it('has no member model with no field and with model false', () => {
+      expect('model' in parseScriptSidecar(FILE, { componentType: TYPE, props: {} })).toBe(false)
+      expect('model' in parseScriptSidecar(FILE, { componentType: TYPE, props: {}, model: false })).toBe(false)
+    })
+
+    it('fails for a value that is not true or false', () => {
+      expect(() => parseScriptSidecar(FILE, { componentType: TYPE, props: {}, model: 'yes' })).toThrow(
+        `${FILE}: the entry "model" is not true or false`,
+      )
+    })
+  })
+
   describe('the key secrets', () => {
     const FILE = 'Generator.script.json'
     const RULE = 'Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.'

@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isCodeFileName } from '@thrashplay/wishem-core'
+import type { ModelAnswer, ModelRequest, PictureNotes } from '@thrashplay/wishem-scripts'
 import { registerVersionHook } from '@thrashplay/wishem-scripts/version-hook'
 import { readStageFrom, type BuiltInStage } from './built-in-stage.js'
 import { builtInDefinitions } from './definitions.js'
@@ -110,6 +111,105 @@ export const loadChecks = async (): Promise<Checks> => {
   const url = `${new URL('../stages/image-checks.ts', import.meta.url).href}?load=0`
   const loaded = (await import(/* @vite-ignore */ url)) as { checks: Checks }
   return loaded.checks
+}
+
+/**
+ * `judge-core` of the stages folder: the file that the stage scripts of the judge import.
+ */
+export interface Judge {
+  CRITERIA_MARKER: typeof CRITERIA_MARKER
+  judgeSystemText(criteria: string): string
+  setJudgeSystemText(criteria: string): string
+  checkSystemText(criteria: string): string
+  scaleUp(p: Rgba): Rgba
+  samplesOf(settings: JudgeSettings): number
+  judgeVersion(settings: JudgeSettings, criteriaMark: string): string
+  checkBundle(
+    notes: readonly string[],
+    limit: number,
+    o: { call: ModelCall; checkModel: string },
+  ): Promise<{ ok: boolean; reason: string; tokens: number }>
+  judgePictures(pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]>
+  judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
+  contactSheet(set: readonly NamedPicture[]): Rgba
+  notesOfResult(result: JudgeResult): PictureNotes
+}
+
+export type ModelCall = (request: ModelRequest) => Promise<ModelAnswer>
+
+export interface JudgeSettings {
+  samples?: number
+  model?: string
+  checkModel?: string
+}
+
+export interface Bundle {
+  score?: number
+  spread?: number
+  notes: readonly string[]
+  held: boolean
+  refused: number
+  tokens: number
+  judge: string
+  problem?: string
+}
+
+export interface JudgeResult extends Bundle {
+  rawRefused: readonly (readonly string[])[]
+}
+
+export interface JudgeOptions {
+  call: ModelCall
+  criteriaMark: string
+  settings: JudgeSettings
+  encode: (p: Rgba) => Uint8Array
+}
+
+const loadJudgeFile = async (): Promise<Judge> => {
+  registerVersionHook()
+  const url = `${new URL('../stages/judge-core.ts', import.meta.url).href}?load=0`
+  return (await import(/* @vite-ignore */ url)) as Judge
+}
+
+let judge: Promise<Judge> | undefined
+
+/**
+ * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, `checkBundle`, and
+ * `notesOfResult`. The caller gives a model call, the criteria mark, the settings, and a PNG encoder.
+ */
+export const loadJudge = (): Promise<Judge> => (judge ??= loadJudgeFile())
+
+/**
+ * The place of the criteria in a fixed text. The host puts the criteria in place of it.
+ */
+export const CRITERIA_MARKER = '{{criteria}}' as const
+
+/**
+ * The fixed system text of the judge of a picture.
+ */
+export const judgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).judgeSystemText(criteria)
+
+/**
+ * The fixed system text of the judge of a set.
+ */
+export const setJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).setJudgeSystemText(criteria)
+
+/**
+ * The fixed system text of the leak check.
+ */
+export const checkSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).checkSystemText(criteria)
+
+/**
+ * The three fixed system texts of the judge in the marker form: the judge of a picture, the judge of a set, and the
+ * leak check. The model host puts the criteria in place of the marker of each one.
+ */
+export const judgeFixedTexts = async (): Promise<readonly string[]> => {
+  const loaded = await loadJudge()
+  const marker = loaded.CRITERIA_MARKER
+  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker), loaded.checkSystemText(marker)]
 }
 
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'

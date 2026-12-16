@@ -38,7 +38,7 @@ Failures: a command that is not on the path SHALL give `The Claude command is no
 
 ### Requirement: The host holds the criteria
 
-At its start, the workbench process SHALL read the file that `WISHEM_JUDGE_CRITERIA` names (an absolute path), with each line break and each run of white space replaced by one space, and SHALL give the text to the model host with the fixed texts of the judge (`judgeFixedTexts()` of `image-pipeline/node`). When the `system` text of an ask is byte-equal to a fixed text, the host SHALL put the criteria in place of the marker `{{criteria}}`. A marker in any other place of `system` or `text` SHALL fail the ask with `The criteria marker is not in a fixed text.`, SHALL run no command, and SHALL give a line with `refused` `criteria-refused` in the model log. A fixed text with no criteria SHALL fail the ask with `The model service has no criteria.` An ask with no marker SHALL go to the command unchanged. `criteriaMark` SHALL be the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria, or `none` with no criteria. No task result, error, progress text, log, model log, or file of the project SHALL hold the criteria.
+At its start, the workbench process SHALL read the file that `WISHEM_JUDGE_CRITERIA` names (an absolute path), with each line break and each run of white space replaced by one space, and with no white space at the start or the end, and SHALL give the text to the model host with the fixed texts of the judge (`judgeFixedTexts()` of `image-pipeline/node`). When the `system` text of an ask is byte-equal to a fixed text, the host SHALL put the criteria in place of the marker `{{criteria}}`. A marker in any other place of `system` or `text` SHALL fail the ask with `The criteria marker is not in a fixed text.`, SHALL run no command, and SHALL give a line with `refused` `criteria-refused` in the model log. A fixed text with no criteria SHALL fail the ask with `The model service has no criteria.` An ask with no marker SHALL go to the command unchanged. `criteriaMark` SHALL be the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria, or `none` with no criteria. The host SHALL replace each copy of the criteria in the answer text, as text or as the body of a JSON string, with `[criteria]`. The host does not find a paraphrase of the criteria: the leak check of the judge (`wishem/image-pipeline/judge-stages`) covers the notes of the judge, and #2508 marks a wished script that can reach the criteria. No task result, error, progress text, log, model log, or file of the project SHALL hold a copy of the criteria.
 
 #### Scenario: A fixed text
 
@@ -54,6 +54,11 @@ At its start, the workbench process SHALL read the file that `WISHEM_JUDGE_CRITE
 
 - **WHEN** a stage asks with no marker
 - **THEN** the fake model command gets the system text and the text unchanged
+
+#### Scenario: An answer that holds the criteria
+
+- **WHEN** the fake command answers with a text that holds the fake criteria
+- **THEN** the answer text holds `[criteria]` and no copy of the fake criteria
 
 ### Requirement: The model log
 
