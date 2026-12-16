@@ -679,8 +679,8 @@ const setOwnerName =
     return commit(nameType === undefined ? { ...named, definitions: [...part.definitions, type] } : named)
   }
 
-const setAssetName = setOwnerName('assets', 'asset')
-const setEntityName = setOwnerName('entities', 'entity')
+const setAssetName = /* @__PURE__ */ setOwnerName('assets', 'asset')
+const setEntityName = /* @__PURE__ */ setOwnerName('entities', 'entity')
 
 /**
  * Gives the component of the target with `fields`, after the check of the whole model.
