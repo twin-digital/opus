@@ -160,9 +160,9 @@ describe('The sidecars of the views', () => {
 
 describe('Each piece draws the image of its slot', () => {
   it.each([
-    ['Player', 'player-ship', 200, 448],
-    ['Enemy', 'enemy-a', 32, 48],
-    ['ShieldBlock', 'shield-block', 76, 376],
+    ['Player', 'player-ship', 272, 604],
+    ['Enemy', 'enemy-a', 44, 64],
+    ['ShieldBlock', 'shield-block', 106, 516],
   ])('%s draws %s at its place, at 1 screen pixel for each pixel', (name, slot, x, y) => {
     expect(drawFirst(name)).toBe(imageOf(slotOf(slot), x, y))
   })
@@ -180,8 +180,8 @@ describe('Each piece draws the image of its slot', () => {
     if (top === undefined) {
       throw new Error('No enemy.')
     }
-    expect(draw('Enemy', top.component, model, { frame: 0 })).toBe(imageOf(slotOf('enemy-a'), 32, 48))
-    expect(draw('Enemy', top.component, model, { frame: 1 })).toBe(imageOf(slotOf('enemy-a-2'), 32, 48))
+    expect(draw('Enemy', top.component, model, { frame: 0 })).toBe(imageOf(slotOf('enemy-a'), 44, 64))
+    expect(draw('Enemy', top.component, model, { frame: 1 })).toBe(imageOf(slotOf('enemy-a-2'), 44, 64))
   })
 
   it('the enemies of the other rows draw the same picture at each step', () => {
@@ -206,7 +206,7 @@ describe('Each piece draws the image of its slot', () => {
     [1, 'shield-block-2'],
     [2, 'shield-block-3'],
   ])('a shield block with %i hits draws %s', (hits, slot) => {
-    expect(drawFirst('ShieldBlock', { hits })).toBe(imageOf(slotOf(slot), 76, 376))
+    expect(drawFirst('ShieldBlock', { hits })).toBe(imageOf(slotOf(slot), 106, 516))
   })
 
   it('each row of the formation draws the enemy of its row', () => {
@@ -237,9 +237,9 @@ describe('Each piece draws the image of its slot', () => {
 describe('The view of the game', () => {
   const nested: ReactNode[] = [createElement('i', { key: 'a' }, 'first'), createElement('i', { key: 'b' }, 'second')]
 
-  it('draws the stage at 448 by 512 screen pixels with the background, and then the pieces in their order', () => {
+  it('draws the stage at 608 by 688 screen pixels with the background, and then the pieces in their order', () => {
     const markup = drawFirst('Game', { sprites: nested })
-    expect(markup).toContain('width:448px;height:512px')
+    expect(markup).toContain('width:608px;height:688px')
     const background = markup.indexOf(imageOf(slotOf('background'), 0, 0))
     expect(background).toBeGreaterThan(-1)
     expect(markup.indexOf('<i>first</i><i>second</i>')).toBeGreaterThan(background)
@@ -249,8 +249,8 @@ describe('The view of the game', () => {
     const markup = drawFirst('Game', { sprites: [], score: 120, wave: 3, lives: 2 })
     expect(markup).toContain('SCORE 00120')
     expect(markup).toContain('WAVE 3')
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 408, 4))
-    expect(markup).toContain(imageOf(slotOf('lives-icon'), 376, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 560, 4))
+    expect(markup).toContain(imageOf(slotOf('lives-icon'), 520, 4))
     expect(markup.split(`/bytes/${hashOf(model, slotOf('lives-icon').asset)}"`)).toHaveLength(3)
   })
 
