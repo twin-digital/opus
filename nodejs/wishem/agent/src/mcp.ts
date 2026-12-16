@@ -27,6 +27,7 @@ import {
   duplicateEntity,
   removeEntity,
   setEnabled,
+  setEntityName,
   setField,
 } from './tools/entities.js'
 import {
@@ -63,6 +64,7 @@ import {
   removeEntitySchema,
   removeFieldSchema,
   setEnabledSchema,
+  setEntityNameSchema,
   setFieldSchema,
   writeScriptSchema,
   writeViewSchema,
@@ -342,6 +344,13 @@ const TOOLS = [
       'Enables or disables an entity (ID "e_"), an asset (ID "a_"), or a component (ID "c_") of an entity or of an asset.',
     schema: setEnabledSchema,
     run: setEnabled,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'setEntityName',
+    description: 'Gives a name to an entity, or clears the name with an empty name.',
+    schema: setEntityNameSchema,
+    run: setEntityName,
     idempotent: true,
   }),
   defineTool({

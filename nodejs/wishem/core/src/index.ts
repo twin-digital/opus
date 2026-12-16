@@ -56,7 +56,7 @@ export {
   setAssetFilesType,
 } from './asset-files-part.js'
 export type { AssetFilesPart, SetAssetFilesPayload } from './asset-files-part.js'
-export { isNameField, nameFieldOf, nameFields, nameOf } from './names.js'
+export { entityNames, isNameField, nameFieldOf, nameFields, nameOf, typeLabels } from './names.js'
 export type { NameFieldPlace } from './names.js'
 export { createStore, storeInputs } from './store.js'
 export type {
@@ -83,6 +83,7 @@ export type {
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetAssetNamePayload,
+  SetEntityNamePayload,
   SetComponentEnabledPayload,
   SetComponentTypeLabelPayload,
   SetEntityEnabledPayload,

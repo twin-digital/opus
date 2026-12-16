@@ -896,6 +896,19 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## Give an entity a name
+
+An entity gets a name from the field `Name` of its `Name` component. Steps 3 to 6 use the rename of a row in the entity list (F2 or a double click). The numbers of the steps are the numbers of the test guide of the change 1665-entity-name-rename. The automated tests are `nodejs/wishem/command/src/cli.entity-name.guide.test.ts` (steps 1 and 2), `nodejs/wishem/workbench-app/tests/structure.guide.spec.ts` (steps 3, 4, and 6), `nodejs/wishem/workbench-app/src/components/ProductPanel.test.tsx` (step 5), and `nodejs/wishem/agent/src/tools/query.test.ts` (step 8). Step 7 is by hand.
+
+1. Copy the sample product and add two entities with one `Counter` component each (the command of the section "Make and change a component type", step 5, with `label==='Counter'` and `label==='count'` in place of `Player` and `x`, and the values 1 and 2). Start the workbench. Result: the entity list shows `Counter, Color`, `Counter`, and `Counter 2`.
+2. Stop the workbench. Result: `state.json` has no `Name` component. The older model loaded with no problem.
+3. Start the workbench again. Select `Counter`, press F2, type `Gold coin`, and press Enter. Result: the list shows `Gold coin`, and the other added entity now shows `Counter`. `state.json` holds a `Name` component with `Gold coin` in the entity. `definitions/` holds a type with the label `Name`.
+4. Double-click `Counter`, type `Silver coin`, and press Escape. Result: the list still shows `Counter`. `state.json` did not change.
+5. Select the entity `Counter, Color`. Add a `reference` field to a type, and open its select. Result: the options show `Counter, Color · <short ID>`, `Gold coin · <short ID>`, and `Counter · <short ID>`.
+6. Press F2 on `Gold coin`, clear the text, and press Enter. Result: the list shows `Counter, Name` for it (the `Name` component stays, with no value, and keeps its type label), and the other unnamed entity shows `Counter`.
+7. Wish (needs the agent): type `Give the second Counter the name Bronze coin`. Result: the list shows `Bronze coin`.
+8. The same with the agent tool: `query` gives `name: "Bronze coin"` for that entity.
+
 ## A row goes to its thing
 
 A row of the tab `Problems` goes to its thing. A click, or Enter or Space on a row that has the focus, selects the row and shows its place on the page. A line below the table says where. The entity list and the tab `Code` of a component type show a badge for the problems of their thing.

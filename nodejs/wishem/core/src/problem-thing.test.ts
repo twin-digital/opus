@@ -221,3 +221,88 @@ describe('modelProblemThing', () => {
     expect(modelProblemThing({}, ['constructor', 0])).toBeUndefined()
   })
 })
+
+describe('modelProblemThing with a named entity', () => {
+  const NT = 'ct_00000000-0000-4000-8000-0000000000aa'
+  const NF = 'fld_00000000-0000-4000-8000-0000000000aa'
+  const withName = (value: unknown, extra: Record<string, unknown> = {}) => ({
+    definitions: [...data.definitions, { id: NT, label: 'Name', fields: [{ id: NF, label: 'Name', type: 'string' }] }],
+    entities: [
+      {
+        id: E,
+        enabled: true,
+        components: [
+          { id: C, type: CT, enabled: true, fields: { [F1]: 'x' } },
+          { id: C2, type: NT, enabled: true, fields: { [NF]: value } },
+        ],
+      },
+    ],
+    assets: data.assets,
+    ...extra,
+  })
+
+  it('starts the label of a field with the name and the short ID', () => {
+    expect(modelProblemThing(withName('Gold coin'), ['entities', 0, 'components', 0, 'fields', F1])).toEqual({
+      kind: 'field',
+      entity: E,
+      component: C,
+      componentType: CT,
+      field: F1,
+      label: 'Gold coin (e_00000000) · Health · Max',
+    })
+  })
+
+  it('names the entity and the component', () => {
+    expect(modelProblemThing(withName(' Gold coin '), ['entities', 0])?.label).toBe('Gold coin (e_00000000)')
+    expect(modelProblemThing(withName('Gold coin'), ['entities', 0, 'components', 0, 'type'])?.label).toBe(
+      'Gold coin (e_00000000) · Health',
+    )
+  })
+
+  it('keeps Entity <short ID> for an entity with no Name field', () => {
+    expect(modelProblemThing(data, ['entities', 0, 'components', 0, 'fields', F1])?.label).toBe(
+      'Entity e_00000000 · Health · Max',
+    )
+  })
+
+  it.each([5, '   ', null, true, { a: 1 }, ['x']])('gives no name for the Name value %j', (value) => {
+    expect(modelProblemThing(withName(value), ['entities', 0])?.label).toBe('Entity e_00000000')
+  })
+
+  it('gives no name when components is not a list', () => {
+    const raw = withName('Gold coin')
+    expect(modelProblemThing({ ...raw, entities: [{ id: E, components: 'x' }] }, ['entities', 0])?.label).toBe(
+      'Entity e_00000000',
+    )
+    expect(modelProblemThing({ ...raw, entities: [{ id: E, components: { 0: {} } }] }, ['entities', 0])?.label).toBe(
+      'Entity e_00000000',
+    )
+  })
+
+  it('gives no name when definitions is not a list', () => {
+    const raw = withName('Gold coin')
+    expect(modelProblemThing({ ...raw, definitions: 'x' }, ['entities', 0])?.label).toBe('Entity e_00000000')
+    expect(modelProblemThing({ ...raw, definitions: { 0: {} } }, ['entities', 0])?.label).toBe('Entity e_00000000')
+  })
+
+  it('gives no name for a type with fields that is not a list or an item that is not an object', () => {
+    const raw = withName('Gold coin')
+    const bad = [null, 'x', { id: NT, label: 'Name', fields: 'x' }]
+    expect(modelProblemThing({ ...raw, definitions: bad }, ['entities', 0])?.label).toBe('Entity e_00000000')
+    const parts = { ...raw, entities: [{ id: E, components: [null, 'x', { type: NT, fields: 'x' }] }] }
+    expect(modelProblemThing(parts, ['entities', 0])?.label).toBe('Entity e_00000000')
+  })
+
+  it('cuts a long name with the label limit', () => {
+    const thing = modelProblemThing(withName('N'.repeat(400)), ['entities', 0])
+    expect(thing?.label).toHaveLength(300)
+    expect(thing?.label.endsWith('…')).toBe(true)
+  })
+
+  it('does not change the label of an asset', () => {
+    const raw = withName('Gold coin', {
+      assets: [{ id: A, enabled: true, components: [{ id: C2, type: NT, enabled: true, fields: { [NF]: 'Gold' } }] }],
+    })
+    expect(modelProblemThing(raw, ['assets', 0])?.label).toBe('Asset a_00000000')
+  })
+})

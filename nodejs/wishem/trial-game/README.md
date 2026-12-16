@@ -21,10 +21,10 @@ The folder `project/` is a Wishem project, with the layout that `wishem new` wri
 
 ## The game
 
-The game is a fixed shooter on one screen. The stage has 448 by 512 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
+The game is a fixed shooter on one screen. The stage has 608 by 688 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
 
-- The arrow keys move the player 8 pixels at each tick. Space fires. The player has one shot on the stage at a time.
-- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 16 pixels and turns. A move down is also a step. The enemies of the top row show `enemy-a` and `enemy-a-2` in turn: the picture changes at each step, and not between steps. The enemies of the other rows show one picture.
+- The arrow keys move the player 10 pixels at each tick. Space fires. The player has one shot on the stage at a time.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 20 pixels and turns. A move down is also a step. The enemies of the top row show `enemy-a` and `enemy-a-2` in turn: the picture changes at each step, and not between steps. The enemies of the other rows show one picture.
 - An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
 - A shot of the player removes one enemy. A shot of the player and an enemy shot each give a shield block one hit. A shield block takes 3 hits, and the third hit removes it. The block shows `shield-block` with no hit, `shield-block-2` after one hit, and `shield-block-3` after two hits. An enemy shot removes one life when it hits the player. An enemy that touches a shield block removes the block at once, with any number of hits.
 - An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
@@ -57,19 +57,19 @@ The placeholder image of a slot is a filled rectangle of one color, at the size 
 
 | Slot             | Size (pixels) | Use                                                                      |
 | ---------------- | ------------- | ------------------------------------------------------------------------ |
-| `player-ship`    | 48 x 48       | The player.                                                              |
-| `enemy-a`        | 48 x 48       | The enemies of the top row.                                              |
-| `enemy-a-2`      | 48 x 48       | The enemies of the top row, at each other step of the formation.         |
-| `enemy-b`        | 48 x 48       | The enemies of the middle row.                                           |
-| `enemy-c`        | 48 x 48       | The enemies of the bottom row.                                           |
-| `player-shot`    | 4 x 16        | The shot of the player.                                                  |
-| `enemy-shot`     | 8 x 16        | The shot of an enemy.                                                    |
-| `explosion`      | 48 x 48       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
-| `shield-block`   | 16 x 16       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.  |
-| `shield-block-2` | 16 x 16       | One block of a shield after one hit.                                     |
-| `shield-block-3` | 16 x 16       | One block of a shield after two hits.                                    |
-| `lives-icon`     | 24 x 24       | One icon for each life.                                                  |
-| `background`     | 448 x 512     | The whole stage.                                                         |
+| `player-ship`    | 64 x 64       | The player.                                                              |
+| `enemy-a`        | 64 x 64       | The enemies of the top row.                                              |
+| `enemy-a-2`      | 64 x 64       | The enemies of the top row, at each other step of the formation.         |
+| `enemy-b`        | 64 x 64       | The enemies of the middle row.                                           |
+| `enemy-c`        | 64 x 64       | The enemies of the bottom row.                                           |
+| `player-shot`    | 6 x 20        | The shot of the player.                                                  |
+| `enemy-shot`     | 10 x 20       | The shot of an enemy.                                                    |
+| `explosion`      | 64 x 64       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
+| `shield-block`   | 20 x 20       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.  |
+| `shield-block-2` | 20 x 20       | One block of a shield after one hit.                                     |
+| `shield-block-3` | 20 x 20       | One block of a shield after two hits.                                    |
+| `lives-icon`     | 32 x 32       | One icon for each life.                                                  |
+| `background`     | 608 x 688     | The whole stage.                                                         |
 
 The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
 
@@ -78,8 +78,8 @@ The manifest `asset-slots.json` lists the slots. The art judge reads it. It has 
   "slots": [
     {
       "name": "player-ship",
-      "width": 48,
-      "height": 48,
+      "width": 64,
+      "height": 64,
       "description": "The ship of the player, at the bottom of the stage."
     }
   ]
