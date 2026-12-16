@@ -4,4 +4,4 @@
 '@thrashplay/wishem-docs-check': patch
 ---
 
-Describe the filters and the sort of the problems panel in the designer guide and in the guide of the milestone.
+Bump the dependents of `@thrashplay/wishem-workbench-app` for the filters and the sort of the problems panel.

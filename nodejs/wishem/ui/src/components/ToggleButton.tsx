@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { Native } from './native.js'
 
-export interface ToggleButtonProps extends Omit<Native<'button'>, 'type' | 'onClick' | 'aria-pressed'> {
+export interface ToggleButtonProps extends Omit<Native<'button'>, 'type' | 'onClick' | 'aria-pressed' | 'className'> {
   pressed: boolean
   /**
    * A click, Enter, or Space. The value is the other state.
@@ -16,14 +16,14 @@ export interface ToggleButtonProps extends Omit<Native<'button'>, 'type' | 'onCl
 
 const baseClass = [
   'inline-flex items-center justify-center rounded-sm border px-3 py-1.5 text-control font-medium whitespace-nowrap',
-  'cursor-pointer border-control-border',
+  'cursor-pointer',
   'st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text',
   'st-hover:bg-[color-mix(in_srgb,var(--fg)_8%,var(--surface))]',
   'st-active:translate-y-px st-active:bg-[color-mix(in_srgb,var(--fg)_14%,var(--surface))]',
   'disabled:cursor-not-allowed disabled:opacity-45',
 ].join(' ')
 
-const notPressedClass = 'bg-surface text-fg-muted'
+const notPressedClass = 'border-control-border bg-surface text-fg-muted'
 const pressedClass = 'border-accent bg-ground text-fg'
 
 /**

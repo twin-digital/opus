@@ -1152,6 +1152,29 @@ test.describe('components section', only(IN_TEST), () => {
       expect(cut).toEqual({ overflow: 'ellipsis', clipped: true })
     })
 
+    test(`${id}: a pressed toggle button has the accent border, and a toggle button not pressed has the control border`, async ({
+      page,
+    }) => {
+      await open(page, `components-forms-${theme}`)
+      const border = (testId: string, token: string) =>
+        specimen(page, id, 'Toggle button')
+          .getByTestId(testId)
+          .getByRole('button')
+          .evaluate((button, name) => {
+            const probe = document.createElement('span')
+            probe.style.color = `var(${name})`
+            button.append(probe)
+            const expected = getComputedStyle(probe).color
+            probe.remove()
+            return { actual: getComputedStyle(button).borderTopColor, expected }
+          }, token)
+      const pressed = await border('toggle-button-on', '--accent')
+      expect(pressed.actual).toBe(pressed.expected)
+      const notPressed = await border('toggle-button-off', '--control-border')
+      expect(notPressed.actual).toBe(notPressed.expected)
+      expect(pressed.actual).not.toBe(notPressed.actual)
+    })
+
     test(`${id}: the title field has the display typeface, no lowercase transform, and a maker caret`, async ({
       page,
     }) => {

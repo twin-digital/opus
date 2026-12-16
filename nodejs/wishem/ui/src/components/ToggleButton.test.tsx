@@ -107,12 +107,14 @@ describe('ToggleButton', () => {
     )
     expect(button()?.className).toContain('text-fg-muted')
     expect(button()?.className).not.toContain('border-accent')
+    expect(button()?.className).toContain('border-control-border')
     view.draw(
       <ToggleButton pressed onPressedChange={() => undefined}>
         Errors
       </ToggleButton>,
     )
     expect(button()?.className).toContain('border-accent')
+    expect(button()?.className).not.toContain('border-control-border')
     expect(button()?.className).toContain('bg-ground')
     expect(button()?.className).toContain('text-fg')
     expect(button()?.className).not.toContain('text-fg-muted')
