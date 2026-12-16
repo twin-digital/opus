@@ -34,7 +34,7 @@ Defaults: `model` `claude-opus-5-5`, `checkModel` `claude-haiku-5-5` (decision o
 
 The host never passes a bare `Read` allow rule; the model can read only the files of the temporary folder.
 
-in that folder, in its own process group, with the environment of the workbench process. The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The answer text is `result` of the JSON output. The tokens are `usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens`. The host removes the folder after each ask, also after a failure or a stop. A stop of the task kills the process group. The implementer checks each flag against `claude --help` of the installed version before the first real call (the dry run of #2510 is the first real call), and keeps the flags of `art-judge/src/runner.ts` where they agree.
+The command runs in that folder, in its own process group, with the environment of the workbench process. The line of the files is `The pictures are the files a.png, b.png in this order. Read each one.` The answer text is `result` of the JSON output. The tokens are `usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens`. The host removes the folder after each ask, also after a failure or a stop. A stop of the task kills the process group. The implementer checks each flag against `claude --help` of the installed version before the first real call (the dry run of #2510 is the first real call), and keeps the flags of `art-judge/src/runner.ts` where they agree.
 
 `command` is `claude`. The environment variable `WISHEM_MODEL_COMMAND` replaces it with one program path. In a trial run it is the model command of #2506, which holds the limits of the run and then runs `claude`.
 
@@ -49,9 +49,9 @@ For each ask:
 - `system` is a fixed text and the host has no criteria: the ask fails with `The model service has no criteria.`;
 - no marker: the host runs the command with the request unchanged.
 
-The model log is the file that `WISHEM_MODEL_LOG` names. With no value, the host writes no log. A line holds the time, the model, the status, the tokens, and the reason of a refusal, and no text of the request or the answer.
+The model log is the file that `WISHEM_MODEL_LOG` names. With no value, the host writes no log. The host writes one line for each refusal. A line holds the time (`time`), the model, the status `refused`, and the reason, and no text of the request or the answer.
 
-A wished stage with `model: true` that sends a fixed text gets an answer of the fixed judge task, not the criteria. #2508 marks such a script (`criteria reachable`).
+A wished stage with `model: true` that sends a fixed text gets an answer of the fixed judge task, not the criteria. #2508 marks such a script (`criteria reachable`). The host replaces each copy of the criteria in an answer with `[criteria]` (as it does in an error); a paraphrase stays possible.
 
 ### D4: The money gate (decision of the owner, Q3 A)
 
@@ -87,9 +87,9 @@ A picture that is not a PNG file: `Judge` drops it with `The picture is not a PN
 
 A picture whose bundle the judge holds back has the score and `notes` `The notes were held back.` (`held` is true, and the bundle has no note of its own).
 
-Progress: `Sample <i> of <n>, picture <j> of <m>`.
+Progress: `Judge`: `Sample <i> of <n>, picture <j> of <m>`; `Set judge`: `Sample <i> of <n>, set of <m> pictures`.
 
-`Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model ask has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge asks, plus 5 leak asks = 15 asks x 120 s = 1800 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 asks of 30 s for each picture) about 30 pictures.
+`Judge` and `Set judge` pass `timeLimit` 3600 to `stage()`. Each model ask has its own limit of 120 s. A stop or the time limit keeps the pictures judged so far (`partial`). The worst case for one picture: 3 samples x 2 tries + 2 new samples x 2 tries = 10 judge asks, plus 3 leak asks = 13 asks x 120 s = 1560 s. So a worst-case `Judge` finishes 2 pictures in the limit, and a typical one (about 4 asks of 30 s for each picture) about 30 pictures.
 
 ### D10: The fake model command
 
@@ -190,13 +190,7 @@ export const checkSystemText: () => Promise<string>
 A line of the model log (`WISHEM_MODEL_LOG`):
 
 ```json
-{
-  "at": "2026-12-20T10:03:11.000Z",
-  "model": "claude-opus-5-5",
-  "status": "ok",
-  "images": 1,
-  "tokens": { "input": 1650, "output": 120 }
-}
+{ "time": "2026-12-20T10:03:11.000Z", "model": "claude-opus-5-5", "status": "refused", "reason": "criteria-refused" }
 ```
 
 `readPipeline` after a run:
@@ -259,6 +253,7 @@ Steps 2 to 5 are also automated in `judge-stages.test.ts` with a hub and the fak
 - [The flags of `claude -p` change between versions] → The host follows the flags of the art judge, and the implementer checks them against `claude --help` (D2). The dry run of #2510 is the first real call.
 - [A call needs the login of the owner on the machine of the workbench] → The procedure of #2510 has the owner step "log in with `claude` on the machine of the run". A missing login gives invalid samples with the text of the command.
 - [#2090: a secret value with a quote, a double quote, or a backtick shows unmasked in the log of a task] → Not fixed here. The criteria are not a secret: they are a file of the host, and no task, result, or log gets them. So #2090 does not touch the criteria.
+- [#1697, #1698: `node:sqlite` is outside the permission model of a script process, also of a task process] → Not fixed here. These bugs can let a task read a file outside its permitted folders, also the criteria file. The fix of these bugs closes that path.
 - [The criteria file of the host has no size limit of the secret store] → The secret limit of 4096 characters does not apply (Q5).
 - [A manual set judge does not run again by itself when a slot changes] → The money gate holds for each stage with `model: true` (Q3 A). The submit step always runs it.
 - [The fixed feature list can refuse a note that uses `asset` in an art sense] → A new sample follows; the count is a measure.
