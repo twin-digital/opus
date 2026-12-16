@@ -36,5 +36,6 @@ None.
 
 - `@thrashplay/wishem-workbench-app` (private): `src/components/type-list.ts` (new), `ComponentTypeList.tsx` (new), `ProductPanel.tsx`, `src/tools/ProductTool.tsx`, `src/Page.tsx`, their tests, the style guide section `ProductPanelSpecimens.tsx`, the screenshot baselines of the group `product`, `README.md`, one browser test with its fixture, and one Playwright project.
 - `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`: the steps of the list.
+- `nodejs/wishem/docs/architecture/README.md` and `render.mjs` (with its SVG files): the product panel reads the parts `product-code` and `code`.
 - No change of `core`, `ui`, `scripts`, the hub, or a renderer. No new dependency. No new store input.
 - #1918 (the filter box of this list) builds on the list component, its title row count, and its keys. See design.md "Other work".

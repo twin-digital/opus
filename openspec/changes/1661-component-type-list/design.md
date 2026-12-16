@@ -209,7 +209,7 @@ sequenceDiagram
 
 The option: rows in the pattern of the entity list, with the badges of the catalog. Recorded alternatives:
 
-- A. Rows of two lines like the entity list: the label and the badges on line 1, the uses on line 2. **Chosen.** The column is 288 pixels wide, and the entity list and the asset list above and below it use the same pattern. The badges are text, so a screen reader reads `Script` and `View`.
+- A. Rows of two lines like the entity list: the label and the badges on line 1, the uses on line 2. **Planned, until the owner answers Q1.** A change to B or C changes only Task 2 and its specimens. The column is 288 pixels wide, and the entity list and the asset list above and below it use the same pattern. The badges are text, so a screen reader reads `Script` and `View`.
 - B. The `Table` of the catalog with the columns Label, Uses, Script, and View. Four columns do not fit in 288 pixels. A table row is not a button.
 - C. One line for each row with the letters `S` and `V`. The letters are not clear to a new person, and they need extra names for a screen reader.
 
@@ -267,7 +267,7 @@ Unit tests, with vitest and Testing Library:
 - `src/components/ComponentTypeList.test.tsx` (new): the title row count; the rows and their text; the badges; `No component types yet.` with no row; the group with its items, no group with no loose file; an item of the group is not a button; a click and Enter call `onOpen` with the ID; one row has `tabIndex` 0 (the first); ArrowDown, ArrowUp, Home, End move the focus with no wrap; the tab stop follows the focus; after a rerender with the row of the tab stop gone, the first row has the tab stop; 50 rows: 50 buttons and one with `tabIndex` 0; with no `onOpen`, a click does nothing and throws nothing; `New component type` disabled with no `newType`.
 - `src/components/ProductPanel.test.tsx`: the order of the section (title row, `New component type`, the rows, the group, then `Assets`); the props `code` and `onOpenListType` reach the list; with no `code`, no mark and no group; a change of `model` (a new definition) shows the new row with no new mount.
 - `src/tools/ProductTool.test.tsx` (or `ProductTool.type.test.tsx`): the source `product` uses the part `product-code`, the source `workbench` the part `code` (the row `AppBar` has `Script`); a click on a row calls `onOpenType` with the origin `list`, the target, and the type.
-- `src/Page.test.tsx`: open `Image` from its row, then `Back to the product panel`: the focus is on the row `Image`; after the type is gone, the focus is on `New component type`.
+- `src/Page.test.tsx`: open `Position` (not the first row) from its row, then `Back to the product panel`: the focus is on the row `Position`, not on the first row; after the type is gone, the focus is on `New component type`.
 - `src/style-guide/sections/components/ProductPanelSpecimens.test.tsx`: the three new specimens render with their rows and badges.
 - Style guide: the specimens of "UI" in light and dark, with the screenshot and axe tests of `tests/style-guide.spec.ts`. The task takes the baselines from the CI run of its pull request.
 
@@ -297,7 +297,7 @@ Task 4 adds the section "The list of the component types" to `nodejs/wishem/docs
    Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
 
 2. Click the row `Image`. Result: the component type panel of `Image` shows `No entity`. Press `Back to the product panel`. Result: the focus is on the row `Image`.
-3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
+3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
 4. Run `cp "$F/coin.json" "$D/model/definitions/"`. Result: in 5 seconds or less, with no reload, the row `Coin` shows first with the badge `Script`, the count shows `3`, and the group `No component type` is gone.
 5. Select `Workbench (tools)` in the select `Model`. Result: the list shows the types of the workbench, and the row `AppBar` has the badge `Script`.
 
@@ -308,7 +308,7 @@ Then the subsection "The list as a program" runs `pnpm --dir nodejs/wishem/workb
 ## Other work
 
 - #1918 (the filter box of this list) has the plan PR #2565 (change `1918-component-type-filter`), which expects from this change: one list component in `src/components/` (here `ComponentTypeList`) with one row for each type (label, uses, marks), the title row with the count in the list component (D3), a roving tab stop with the arrow keys (D4), Enter that opens the panel, and the group `No component type` below the rows (D7). The order of D3 (title row, `NewTypeForm`, rows, group) leaves the place of its filter box between `NewTypeForm` and the rows. Its D5 applies to the rows of D4. `ProductPanel` gives the list no `key`; #1918 adds `key={source}` (its D6).
-- The change `1917-filter-entity-asset-lists` is not archived. Its delta of `wishem/workbench/product-panel` adds requirements only. This change modifies two requirements that it does not touch.
+- The change `1917-filter-entity-asset-lists` is not archived. Its delta of `wishem/workbench/product-panel` modifies three requirements of the entity list and the assets section, and no requirement that this change modifies.
 - `ProductTool` reads `product-code` for the problem marks of the entities. The spec requirement "The parts that the product panel reads" on `main` does not name `product-code`. This change adds it, and states the use of the two code parts for the list only. The missing use text for the problem marks is a finding outside the scope of the change.
 
 ## Risks / Trade-offs
@@ -317,3 +317,4 @@ Then the subsection "The list as a program" runs `pnpm --dir nodejs/wishem/workb
 - [The label order of `localeCompare` differs from the order that a person expects for labels with digits, for example `Item 10` before `Item 2`] → The issue asks for the order of the labels only. A natural sort is a later choice.
 - [A product with many loose files makes a long group] → The group lists faults; a long group tells the person to correct the sidecars. No limit.
 - [The roving tab stop differs from the entity list, where each row is a tab stop] → The issue asks for the arrow keys and a usable page with 50 types. The entity list keeps its keys.
+- [The owner selects a different look for a row (Q1)] → Task 2 and its specimens change; the spec delta does not change.
