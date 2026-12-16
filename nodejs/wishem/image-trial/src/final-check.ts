@@ -1,0 +1,191 @@
+import { createHash } from 'node:crypto'
+import { readPng, writePng } from '@thrashplay/wishem-art-judge'
+import {
+  loadChecks,
+  loadJudge,
+  type Checks,
+  type JudgeResult,
+  type ModelCall,
+  type NamedPicture,
+  type Rgba,
+  type Verdict,
+} from '@thrashplay/wishem-image-pipeline/node'
+import { readAssetSlots } from '@thrashplay/wishem-trial-game'
+import type { Made } from './made.js'
+import { madeInWishem } from './made.js'
+import type { RunFacts } from './run.js'
+import { scanScripts } from './scan-scripts.js'
+
+export type { Made } from './made.js'
+
+export interface SlotResult {
+  slot: string
+  sha256: string
+  gates: readonly { check: string; verdict: Verdict }[]
+  made: Made
+  judge?: JudgeResult
+  pass: boolean
+}
+
+export interface SubmitResult {
+  n: number
+  at: string
+  slots: readonly SlotResult[]
+  set?: JudgeResult
+  criteriaReachable: readonly string[]
+  setGates: readonly { check: string; verdict: Verdict | 'skipped' }[]
+  thresholds: { picture: number; set: number }
+  result: 'pass' | 'fail' | 'no-result'
+  judge: string
+}
+
+const NOT_PNG = 'The picture is not a PNG file.'
+const NO_PIPELINE: Made = 'not the result of a pipeline'
+const NO_BODY = new Set(['player-shot', 'enemy-shot', 'explosion', 'background'])
+const PAIR = ['enemy-a', 'enemy-a-2']
+const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']
+
+type Settings = Record<string, number | boolean>
+
+const notPng: Verdict = { pass: false, reason: NOT_PNG, measures: {} }
+
+const readPicture = (bytes: Uint8Array | undefined): Rgba | undefined => {
+  if (bytes === undefined) {
+    return undefined
+  }
+  try {
+    return readPng(bytes)
+  } catch {
+    return undefined
+  }
+}
+
+interface SlotInput {
+  name: string
+  width: number
+  height: number
+}
+
+/**
+ * The checks of D1 that run on one slot, in order, as `[check, run it]`.
+ */
+const slotChecks = (
+  slot: SlotInput,
+  checks: Checks,
+  gates: RunFacts['gates'],
+): [string, ((p: Rgba) => Verdict) | undefined][] => {
+  const settings = (check: string): Settings => gates[check]
+  const entries: [string, ((p: Rgba) => Verdict) | undefined][] = [
+    ['size', (p) => checks.size(p, { width: slot.width, height: slot.height })],
+    ['alpha', (p) => checks.alpha(p, slot.name === 'background' ? { opaque: true } : undefined)],
+    ['palette', (p) => checks.palette(p, settings('palette'))],
+  ]
+  if (slot.name !== 'background') {
+    entries.push(['margin', (p) => checks.margin(p, settings('margin'))])
+  }
+  if (!NO_BODY.has(slot.name)) {
+    entries.push(['body', (p) => checks.body(p, settings('body'))])
+  }
+  return entries.filter(([check]) => check in gates)
+}
+
+const sha256Of = (bytes: Uint8Array | undefined): string =>
+  bytes === undefined ? '' : createHash('sha256').update(bytes).digest('hex')
+
+const reaches = (score: number | undefined, threshold: number): boolean => score !== undefined && score >= threshold
+
+/**
+ * The final check of a submit: the gates, the made-in-Wishem check, the picture judge, and the set judge. The `folder`
+ * is the copy; `files` holds the frozen PNG file of each slot of the run.
+ */
+export const finalCheck = async (o: {
+  run: RunFacts
+  folder: string
+  files: ReadonlyMap<string, Uint8Array>
+  call: ModelCall
+  criteriaMark: string
+}): Promise<Omit<SubmitResult, 'n' | 'at'>> => {
+  const { run, folder, files, call, criteriaMark } = o
+  const { picture: pictureLimit, set: setLimit } = run.thresholds
+  if (pictureLimit === null || setLimit === null) {
+    throw new Error('the run has no thresholds')
+  }
+  const [checks, judge, manifest] = await Promise.all([loadChecks(), loadJudge(), readAssetSlots(folder)])
+  const wanted = run.slots === 'all' ? undefined : new Set(run.slots)
+  const slots = manifest.slots.filter(({ name }) => wanted?.has(name) ?? true)
+  const names = slots.map(({ name }) => name)
+  const [made, criteriaReachable] = await Promise.all([madeInWishem(folder, names), scanScripts(folder)])
+
+  const pictures = new Map(slots.map(({ name }) => [name, readPicture(files.get(name))]))
+  const judged = slots.flatMap(({ name }) => {
+    const picture = pictures.get(name)
+    return picture === undefined ? [] : [{ name, picture }]
+  })
+  const options = { call, criteriaMark, settings: run.judge, encode: writePng }
+  const pictureJudges = await judge.judgePictures(
+    judged.map(({ picture }) => picture),
+    options,
+  )
+  const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
+  const set = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
+
+  const results: SlotResult[] = slots.map((slot) => {
+    const picture = pictures.get(slot.name)
+    const gates = slotChecks(slot, checks, run.gates).map(([check, verdict]) => ({
+      check,
+      verdict: picture === undefined || verdict === undefined ? notPng : verdict(picture),
+    }))
+    const slotJudge = judgeOf.get(slot.name)
+    const slotMade = made.get(slot.name) ?? NO_PIPELINE
+    return {
+      slot: slot.name,
+      sha256: sha256Of(files.get(slot.name)),
+      gates,
+      made: slotMade,
+      ...(slotJudge === undefined ? {} : { judge: slotJudge }),
+      pass: gates.every(({ verdict }) => verdict.pass) && slotMade === 'ok' && reaches(slotJudge?.score, pictureLimit),
+    }
+  })
+
+  const setGates = setChecks(checks, run.gates, names, judged)
+  const problem = [...judgeOf.values(), set].some((one) => one?.problem !== undefined)
+  const passed =
+    results.every(({ pass }) => pass) &&
+    setGates.every(({ verdict }) => verdict === 'skipped' || verdict.pass) &&
+    reaches(set?.score, setLimit)
+  return {
+    slots: results,
+    ...(set === undefined ? {} : { set }),
+    criteriaReachable,
+    setGates,
+    thresholds: { picture: pictureLimit, set: setLimit },
+    result:
+      problem ? 'no-result'
+      : passed ? 'pass'
+      : 'fail',
+    judge: judge.judgeVersion(run.judge, criteriaMark),
+  }
+}
+
+const setChecks = (
+  checks: Checks,
+  gates: RunFacts['gates'],
+  names: readonly string[],
+  judged: readonly NamedPicture[],
+): { check: string; verdict: Verdict | 'skipped' }[] => {
+  const settings = (check: string): Settings => gates[check]
+  const named = (wanted: readonly string[]): NamedPicture[] | undefined => {
+    const set = wanted.flatMap((name) => judged.filter((one) => one.name === name))
+    return set.length === wanted.length ? set : undefined
+  }
+  const onSet = (check: string, wanted: readonly string[], run: (set: NamedPicture[]) => Verdict) => {
+    const set = wanted.every((name) => names.includes(name)) ? named(wanted) : undefined
+    return { check, verdict: set === undefined ? ('skipped' as const) : run(set) }
+  }
+  const all = [
+    onSet('setPalette', names, (set) => checks.setPalette(set, settings('setPalette'))),
+    onSet('pair', PAIR, (set) => checks.pair(set, settings('pair'))),
+    onSet('series', SERIES, (set) => checks.series(set, settings('series'))),
+  ]
+  return all.filter(({ check }) => check in gates)
+}

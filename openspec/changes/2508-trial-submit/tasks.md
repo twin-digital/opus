@@ -18,8 +18,8 @@ Read: design.md D1, D2, D3, "Interfaces", "Failure Modes", "Rules of the tests";
 Files: `nodejs/wishem/image-trial/src/final-check.ts` (new), `nodejs/wishem/image-trial/src/final-check.test.ts` (new), `nodejs/wishem/image-trial/src/scan-scripts.ts` (new), `nodejs/wishem/image-trial/src/scan-scripts.test.ts` (new)
 Interfaces: consumes `loadChecks`, `loadJudge` (`image-pipeline/node`), `writePng` (`art-judge`), `madeInWishem` (Task 1), `RunFacts` (#2506); produces `finalCheck`, `scanScripts`, `SlotResult`, `SubmitResult` (also for #2509)
 
-- [ ] 2.1 Write the tests of each scenario of the two requirements, the gate set of D1, a run of 2 slots with skipped set checks, and the thresholds; show the failing run
-- [ ] 2.2 Implement `finalCheck` and `scanScripts`; verify the tests pass
+- [x] 2.1 Write the tests of each scenario of the two requirements, the gate set of D1, a run of 2 slots with skipped set checks, and the thresholds; show the failing run
+- [x] 2.2 Implement `finalCheck` and `scanScripts`; verify the tests pass
 
 ## Task 3: submit, status, and the record
 
