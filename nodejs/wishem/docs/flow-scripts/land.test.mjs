@@ -115,6 +115,7 @@ const make = (over = {}) => {
     gateOn: () => true,
     milestone: () => '[WSH] R1 Sandbox',
     closeRuling: () => false,
+    changeFolders: () => [],
     draft: () => false,
     ready: () => ({ ok: true, out: '' }),
     rulingPath: (issue) => `/state/reports/${issue}/${issue}-close-rulings.txt`,
@@ -919,4 +920,49 @@ test('the default comment step posts the text on the issue with gh', { timeout: 
     args: ['api', '--method', 'POST', 'repos/twin-digital/opus/issues/12/comments', '-f', 'body=@not-a-file\n'],
     org: 'twin-digital',
   })
+})
+
+test('refuses a pull request whose change folder for the issue is not archived, and changes nothing on GitHub', async () => {
+  const { deps, calls } = make({
+    changeFolders: () => ['1641-problems-filters', '99-other'],
+    draft: () => {
+      calls.push(['draft'])
+      return true
+    },
+    ready: () => {
+      calls.push(['ready'])
+      return { ok: true, out: '' }
+    },
+  })
+  const result = await land(['7', '--issue', '1641'], deps)
+  assert.match(result.output, /^LAND 7 NOT merged: change 1641-problems-filters is not archived; log /)
+  assert.equal(result.code, 1)
+  assert.deepEqual(calls, [])
+})
+
+test('merges when the head has only the change folders of other issues', async () => {
+  const { deps } = make({ changeFolders: () => ['1642-other', '16410-x'] })
+  const result = await land(['7', '--issue', '1641'], deps)
+  assert.equal(result.code, 0)
+})
+
+test('a land with --no-issue does not read the change folders', async () => {
+  const { deps } = make({
+    changeFolders: () => {
+      throw new Error('must not run')
+    },
+  })
+  const result = await land(['7', '--no-issue'], deps)
+  assert.equal(result.code, 0)
+})
+
+test('refuses when the change folders are not readable', async () => {
+  const { deps, calls } = make({
+    changeFolders: () => {
+      throw new Error('boom')
+    },
+  })
+  const result = await land(['7', '--issue', '12'], deps)
+  assert.match(result.output, /^LAND 7 NOT merged: change folders are not readable: boom/)
+  assert.deepEqual(calls, [])
 })
