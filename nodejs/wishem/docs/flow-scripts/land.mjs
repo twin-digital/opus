@@ -14,6 +14,9 @@
 // --no-issue: the pull request has no issue. Only the merge runs.
 // Draft: before the merge, it reads `draft` of the pull request (REST). For a draft it runs `gh pr ready <pr>`.
 // When that fails, or the read fails, it prints `LAND <pr> NOT merged: draft (<reason>)` (exit 1).
+// Archive check: before `gh pr ready` and the merge, it reads `openspec/changes/` at the head of the pull request (REST).
+// A folder `<issue>-<name>` there, for an issue of --issue, gives `LAND <pr> NOT merged: change <issue>-<name> is not archived` (exit 1).
+// A read that fails gives `NOT merged: change folders are not readable: ...`. `--no-issue` skips the check.
 // Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
@@ -93,6 +96,16 @@ const defaults = () => ({
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim(),
+  changeFolders: (pr) => {
+    const sha = readApi([`repos/twin-digital/opus/pulls/${pr}`, '--jq', '.head.sha'])
+    try {
+      const jq = '.[] | select(.type == "dir") | .name'
+      return names(readApi([`repos/twin-digital/opus/contents/openspec/changes?ref=${sha}`, '--jq', jq]))
+    } catch (error) {
+      if (/\b404\b|Not Found/.test(String(error?.stderr ?? ''))) return []
+      throw error
+    }
+  },
   draft: (pr) =>
     execGh(['api', `repos/twin-digital/opus/pulls/${pr}`, '--jq', '.draft'], {
       env: { ...process.env, GH_ORG: 'twin-digital' },
@@ -208,6 +221,18 @@ const emit = (deps, argv, ev, why) => {
   }
 }
 
+// Returns the reason when the head of the pull request has a change folder of an issue that is not archived.
+const archiveGate = (pr, issues, deps) => {
+  let folders
+  try {
+    folders = deps.changeFolders(pr)
+  } catch (error) {
+    return `change folders are not readable: ${oneLine(String(error?.stderr || error?.message || error))}`
+  }
+  const open = folders.find((name) => name !== 'archive' && issues.some((issue) => name.startsWith(`${issue}-`)))
+  return open === undefined ? undefined : `change ${open} is not archived`
+}
+
 // Returns undefined when the pull request is ready for review, or the reason when it is a draft that stays a draft.
 const markReady = (pr, deps, log) => {
   let draft
@@ -287,6 +312,11 @@ const landSteps = async (allArgs, deps) => {
       log.push(`comment file ${commentPath} ${why}`)
       return finish(`NOT merged: comment file ${commentPath} ${why}`, 1)
     }
+  }
+  const unarchived = noIssue ? undefined : archiveGate(pr, issues, deps)
+  if (unarchived !== undefined) {
+    log.push(unarchived)
+    return finish(`NOT merged: ${unarchived}`, 1)
   }
   const review = reviewGate(pr, deps)
   if (review.refused !== undefined) {
