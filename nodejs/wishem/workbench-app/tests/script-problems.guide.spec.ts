@@ -17,8 +17,8 @@ const SCRIPTS_FOLDER = join(import.meta.dirname, '..', '.e2e-run-scripts')
 
 const tab = (page: Page, name: 'Wishes' | 'Problems') => page.getByRole('tab', { name: new RegExp(`^${name}`) })
 const panel = (page: Page) => page.getByRole('tabpanel', { name: /^Problems/ })
-const rows = (page: Page) => panel(page).getByRole('table', { name: 'Problems' }).locator('tbody tr')
-const cells = (row: Locator) => row.getByRole('cell')
+const rows = (page: Page) => panel(page).getByRole('grid', { name: 'Problems' }).locator('tbody tr')
+const cells = (row: Locator) => row.getByRole('gridcell')
 
 const open = async (page: Page, name: 'Wishes' | 'Problems') => {
   await tab(page, name).click({ timeout: WAIT.timeout })
@@ -79,7 +79,7 @@ test('steps 1 to 3: a syntax error shows a row before Run, Run fails, and a corr
     await page.keyboard.press('Enter')
     await expect(page.getByRole('textbox', { name: 'Title' })).toBeHidden()
     // The product panel takes a click: the first entity is the current one.
-    const entity = page.getByRole('navigation', { name: 'Entities' }).getByRole('button').first()
+    const entity = page.getByRole('navigation', { name: 'Entities' }).locator('[data-entity-row]').first()
     await entity.click({ timeout: WAIT.timeout })
     await expect(entity).toHaveAttribute('aria-current', 'true')
 
