@@ -120,10 +120,21 @@ interface Sample {
   notes: string[]
 }
 
+const FENCED = /^```[A-Za-z0-9_-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```$/
+
+/**
+ * Parses the answer of a model: one JSON value, or one JSON value alone in one fenced block. Other text is refused.
+ */
+const parseAnswer = (answer: string): unknown => {
+  const text = answer.trim()
+  const fenced = FENCED.exec(text)
+  return JSON.parse(fenced === null ? text : fenced[1])
+}
+
 const parseSample = (text: string): Sample | undefined => {
   let value: unknown
   try {
-    value = JSON.parse(text)
+    value = parseAnswer(text)
   } catch {
     return undefined
   }
@@ -199,7 +210,7 @@ const BAD_CHECK_ANSWER = 'The check answer is not of the form.'
 const parseCheck = (text: string): { leak: boolean; reason: string } | undefined => {
   let value: unknown
   try {
-    value = JSON.parse(text)
+    value = parseAnswer(text)
   } catch {
     return undefined
   }
