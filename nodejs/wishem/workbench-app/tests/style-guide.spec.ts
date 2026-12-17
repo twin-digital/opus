@@ -866,7 +866,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(new Set(colors).size).toBe(3)
       const overlay = specimen(page, id, 'Import, overlay').locator('[data-drop-overlay]')
       await expect(overlay).toHaveAttribute('aria-hidden', 'true')
-      await expect(overlay).toContainText('Drop PNG files to add assets to the product')
+      await expect(overlay).toContainText('Drop files to add assets to the product')
       const look = await overlay.evaluate((e) => ({
         events: getComputedStyle(e).pointerEvents,
         border: getComputedStyle(e.firstElementChild as Element).borderStyle,
