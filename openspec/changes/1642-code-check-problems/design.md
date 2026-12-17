@@ -359,7 +359,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 4: the panel in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=code-check` (new file `tests/code-check.guide.spec.ts`, the server `code-check` of `scripts/e2e-server.ts` with `--hold-code-check`, which holds the first `checkCode` until `GET /__code-check-release`). Each wait 10 s (expected 3 s); timeout 90 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=code-check -- tests/code-check.guide.spec.ts` (new file `tests/code-check.guide.spec.ts`, the server `code-check` of `scripts/e2e-server.ts` with `--hold-code-check`, which holds the first `checkCode` until `GET /__code-check-release`). Each wait 10 s (expected 3 s); timeout 90 s.
 
 (1) Open the page: the stage draws the product, Run gives `Running`, and the tab `Problems` shows the row `The code check of the scripts and the views runs.`. Call `/__code-check-release`: in 30 s the panel shows `No problems.`.
 (2) Save `Count.ts` as `export default {`: the panel shows one row of `Count.ts`, `Error`, `1:<column>`, a message that starts with `TS1005`, and the tab shows `1 error`.
