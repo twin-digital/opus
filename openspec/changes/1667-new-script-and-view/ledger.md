@@ -7,3 +7,4 @@
 - Task 1 follow-up: start.test.ts of workbench-app lists the port `code-new` (check-change found it).
 - Task 2: done (87f3fe91f). Review `.superpowers/T2-review.txt`: 1 Minor (deferred).
 - Task 3: done (1f8dd7cd9). Review `.superpowers/T3-review.txt`: 2 Minor (deferred). Baselines of the style guide pending CI (ci-baselines.mjs).
+- Task 4: done (b2193683c). Review `.superpowers/T4-review.txt`: 1 Minor (deferred). Next: Task 5 (new sublead). Open: style-guide baselines from CI; the PR retitle waits for Task 5.
