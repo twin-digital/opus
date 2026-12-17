@@ -115,6 +115,7 @@ export interface SessionData {
   container: string
   url?: string
   reason?: string
+  work?: string
 }
 
 export const sessionPath = (copy: string) => join(copy, '.wishem', 'driver', 'session.json')

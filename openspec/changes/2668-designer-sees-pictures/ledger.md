@@ -5,3 +5,4 @@ Rulings of the plan: /workspace/.agent/wishem/reports/2668/2668-r1-rulings.txt (
 
 - Sublead run 1: Tasks 1 to 4. Task 5 follows in a second run. #1667 is merged (archived 2026-12-17).
 - Task 1: done, reviewed (T1-M1 deferred).
+- Task 2: done in code (UI test passed 5 runs: 3 plain, 2 under load; break test shown in report). Review T2-I1 (Important, no red run of the UI test) escalated to the lead. T2-M1 deferred. Tasks 3 and 4 not started.

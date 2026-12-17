@@ -1,5 +1,5 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import type { CallResult, WishLogLine } from './index.js'
 import type { PageActions } from './page-host.js'
@@ -353,6 +353,7 @@ export const createActions = (project: string): PageActions => {
 
   const shot = async (page: Page, body: object): Promise<CallResult> => {
     const file = text(body, 'file')
+    mkdirSync(dirname(file), { recursive: true })
     await page.screenshot({ path: file, fullPage: true })
     return { exitCode: 0, out: `shot: ${file}\n` }
   }
