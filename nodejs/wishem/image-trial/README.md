@@ -2,7 +2,7 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `baseline`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `pictures`, `designer`, `measures`, `evaluate`, `baseline`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
 model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `runBaseline`, `compareRuns`, `compareBaseline`, `calibrate`, and `scanTranscript` do the
 same work for code.
 
@@ -21,6 +21,7 @@ screenshots of the driver session and the picture copies.
     secrets.json   the secret store of the workbench of the run
     criteria.txt   the criteria as one line (mode 0600)
     designer-settings.json  the permission settings of the designer agent (mode 0600)
+    designer.jsonl the output lines of the designer agent (mode 0600, made by designer)
     state.json     startedAt (made by start), submits, and ended
     submits/<n>/   set/ (the frozen PNG files) and result.json of each submit
     submits.jsonl  one summary line for each submit
@@ -203,8 +204,9 @@ last: submit 2: fail
 
 The first line is `ended: <why>` when the run ended (`ended: pass at submit <n>` for a pass). The `last` line is absent
 before the first submit. A run ends when a submit passes (`pass`), when the time `minutes` from `startedAt` ends (`time`),
-when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), or when the
-model command refuses a judge call at the safety stop (`model-calls`). The first command that sees an end writes it to
+when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), when the
+model command refuses a judge call at the safety stop (`model-calls`), or when the run monitor of `designer` sees a
+refused Read of a picture in the first 5 minutes (`read-denied`). The first command that sees an end writes it to
 `private/state.json`. A message of the designer does not end a run.
 
 ## pictures
@@ -235,6 +237,55 @@ not in the store gives `pictures: <slot> stage <n> picture <k> has no bytes`. A 
 signature gives `pictures: <slot> stage <n> picture <k> is not a PNG file` and no file. The exit code is 0 in each of
 these cases. A folder that is not a run, and a run whose `run.json` has no `work` key, give exit code 1. The second one
 prints `pictures: the run has no work folder; make the run again with init.` and changes no file.
+
+## designer
+
+```
+wishem-image-trial designer <run>
+```
+
+`designer` starts the designer agent and watches it. It runs the Claude command in print mode:
+
+```
+claude -p --output-format stream-json --verbose --settings <run>/private/designer-settings.json
+  --setting-sources "" --strict-mcp-config --permission-mode dontAsk --model <designerModel>
+  --add-dir <copy> --add-dir <work>
+```
+
+The program is `claude`, or the value of `WISHEM_IMAGE_TRIAL_CLAUDE` in a test. The working folder is the work folder.
+The environment is the environment of the command, with `WISHEM_DRIVER_PROJECT` set to the copy, and without
+`WISHEM_IMAGE_TRIAL_OPERATOR`, `WISHEM_SECRETS_FILE`, and `WISHEM_JUDGE_CRITERIA`. `--setting-sources ""` loads no
+user, project, or local settings, so the settings file of the run is the only settings. `--strict-mcp-config` keeps the
+MCP servers of the user out. The process has its own process group.
+
+The prompt goes to the standard input. It is `private/brief.md`, a blank line, and the fixed section `## Your files`.
+That section names the copy, the work folder, `wishem-driver shot`, `pictures`, `submit`, and `status`, and the rule
+to save each file in the work folder. Each output line of the Claude command goes to `private/designer.jsonl` (mode
+0600). The command prints no line of it.
+
+```
+designer: started 48213
+designer: ended with exit code 0
+```
+
+The command ends with the exit code of the Claude command. It refuses, with exit code 1 and no start, a run with no
+work folder, a run that has not started, a run that ended, a run that has `private/designer.jsonl`, and a run with no
+passing preflight of the current settings file and the current `designerModel` (`designer: the run has no passing
+preflight; run preflight first.`).
+
+### The run monitor
+
+`designer` reads each output line. A refused Read of a picture is a `Read` of a file that ends in `.png`, `.jpg`,
+`.jpeg`, `.gif`, or `.webp` (in any case), with an error result whose text holds `permission`, `denied`, or
+`haven't granted`, or such a Read in `permission_denials` of the result line. A missing file and a refused Read of
+another file are not a refusal of a picture.
+
+In the first 5 minutes after the start, the first refused Read of a picture writes the end `read-denied` (with the time
+and the file) to `private/state.json`, stops the process group (`SIGTERM`, then `SIGKILL` after 10 seconds), prints
+`designer: a Read of <file> was refused; the run ended (read-denied)`, and ends with exit code 4. `status` then
+prints `ended: read-denied`, and `submit` prints `submit: the run ended: read-denied.`. After the 5 minutes, or in a run
+that already has an end, the command prints `designer: a Read of <file> was refused` and does not stop the designer
+agent.
 
 ## The model command
 

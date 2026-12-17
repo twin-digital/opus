@@ -22,3 +22,5 @@ export { BASELINE_OPTIONS, formatBaseline, readBaseline, runBaseline } from './b
 export type { BaselineOptions, BaselineResult } from './baseline.js'
 export { compareBaseline } from './compare-baseline.js'
 export { copyPictures } from './pictures.js'
+export { classifyReadRefusal, designerPrompt, runDesigner, startDesigner } from './designer.js'
+export type { ReadCall, Refusal, StartDesignerOptions } from './designer.js'
