@@ -335,6 +335,26 @@ describe('the baseline arm', () => {
     },
   )
 
+  it('leaves run.json without the prompt lengths for a run with no key', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    const before = process.env.WISHEM_SECRETS_FILE
+    process.env.WISHEM_SECRETS_FILE = join(world.privateFolder, 'no-secret-store.json')
+    try {
+      await expect(runBaseline(world.run, { imageService: service.url, call: fakeCall })).rejects.toThrow(/secret/)
+    } finally {
+      if (before === undefined) {
+        delete process.env.WISHEM_SECRETS_FILE
+      } else {
+        process.env.WISHEM_SECRETS_FILE = before
+      }
+    }
+
+    expect(service.requests()).toHaveLength(0)
+    const facts = JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as object
+    expect(facts).not.toHaveProperty('baselinePromptLength')
+  })
+
   it('stops before the first request for a brief with no art section', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld('## The job\njob-text: make pictures.\n')
     const service = await startService()

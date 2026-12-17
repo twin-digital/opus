@@ -298,18 +298,18 @@ const readable = (bytes: Uint8Array) => {
 }
 
 /**
- * The baseline arm of a run: the brief and the slot list of the run go to the image service as one plain prompt for each
- * slot (the art direction of the brief and the name, size, and role of the slot), with no Wishem stage. Each slot gets `BASELINE_OPTIONS` options, and the judge picks the best one by its picture
- * score. The picked pictures get the final check of a submit (the gates, the picture judge, and the set judge).
+ * The baseline arm of a run: the brief and the slot list of the run go to the image service as one plain prompt for
+ * each slot (the art direction of the brief and the name, size, and role of the slot), with no Wishem stage. Each slot
+ * gets `BASELINE_OPTIONS` options, and the judge picks the best one by its picture score. The picked pictures get the
+ * final check of a submit (the gates, the picture judge, and the set judge).
  *
  * The requests go to the service direct, not through the gateway, so the cost counts apart from the budget of the run.
  * The record is `private/baseline.jsonl`, the options and the picked set are in `private/baseline/`, and the result and
  * the report are `result.json` and `report.md` there. An option that is already in `private/baseline/options/` is not
  * requested again. A slot whose size the service does not take gets its requests at the nearest size with the same
  * aspect ratio, and each option is scaled to the slot size with nearest-neighbour. A slot with no such size gets no
- * request. Rejects with a `RunError` before the
- * first request when the run has no thresholds, no valid gate set, no brief, no criteria, a brief with no art section, a prompt above 2000
- * characters, or no key.
+ * request. Rejects with a `RunError` before the first request when the run has no thresholds, no valid gate set, no
+ * brief, no criteria, a brief with no art section, a prompt above 2000 characters, or no key.
  */
 export const runBaseline = async (
   run: string,
@@ -363,6 +363,7 @@ export const runBaseline = async (
     }
     return [{ slot, transparent, description, size, resized }]
   })
+  const key = options.key ?? (await readKey())
   const factsFile = join(run, PRIVATE, 'run.json')
   const baselinePromptLength = Object.fromEntries(
     wanted.map(({ slot, description }) => [slot.name, description.length]),
@@ -372,7 +373,6 @@ export const runBaseline = async (
     `${JSON.stringify({ ...JSON.parse(await readFile(factsFile, 'utf8')), baselinePromptLength }, null, 2)}\n`,
     { mode: 0o600 },
   )
-  const key = options.key ?? (await readKey())
   const service = (options.imageService ?? DEFAULT_SERVICE).replace(/\/+$/, '')
   const price = await createPricer()
   const clock = options.clock ?? Date.now
