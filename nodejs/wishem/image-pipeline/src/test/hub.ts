@@ -325,6 +325,10 @@ const createFakeTasks = (
       if (component === undefined || refused.has(component.type)) {
         throw refuse(`The component ${id} has no script.`)
       }
+      const owner = (context.read().store as Model).entities.find(({ components }) => components.includes(component))
+      if (owner?.enabled === false) {
+        throw refuse(`The component ${id} is disabled.`)
+      }
       const type = types.find(({ componentType }) => componentType === component.type) as StageType
       if (type.cost && isPerson?.(input.source) === false) {
         throw refuse(`The script ${type.label} uses a secret. Only an action of a person starts its task.`)
