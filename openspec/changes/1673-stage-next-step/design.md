@@ -35,7 +35,7 @@ The type is the type of the first component of the selected product entity whose
 
 `Go to New view of <label>` and `Go to New component type`. The `maker` variant of `Button`, as for `New component type` and `New view`.
 
-**Recommendation to the owner (open decision).** The stage buttons go to the controls, so their names differ from the names of the controls. Two buttons with the name `New component type` on one page would make the locators `getByRole('button', { name: 'New component type', exact: true })` of `type-edit.guide.spec.ts` and `type-list.guide.spec.ts` match two elements, and a screen reader would hear two equal names with different results. Alternative: a stage button that runs `New view` itself (rejected: item 1 says that the control opens the panel; `New view` reloads the page and writes two files with no view of the panel).
+**Recommendation to the owner (open decision).** The stage buttons go to the controls, so their names differ from the names of the controls. Two buttons with the name `New component type` on one page would make the locator `getByRole('button', { name: 'New component type', exact: true })` of `type-edit.guide.spec.ts` match two elements, and a screen reader would hear two equal names with different results. Alternative: a stage button that runs `New view` itself (rejected: item 1 says that the control opens the panel; `New view` reloads the page and writes two files with no view of the panel).
 
 ### D3: A control also for no component type
 
@@ -181,8 +181,8 @@ No other package changes. The other users of `ZeroState` give no `action` and do
 
 - Unit tests (vitest, jsdom) for each task: `ZeroState.test.tsx`, `StageFrame.test.tsx`, `stage-next-step.test.ts`, `RunTool.test.tsx`, `Page.test.tsx` (the open paths, the check, the focus), `NewTypeForm` through `ComponentTypeList.test.tsx` or its own test, and `ProductTool` tests where they exist. Change the expected texts of `RunTool.test.tsx` to D4.
 - The browser test is the new first test of `tests/new-code.guide.spec.ts` (project `new-code`), so that it runs before the test makes a view: `step 0: the stage goes to New view of Player`. It selects the entity `Player` (the first entity), presses `Run`, waits for the stage text and the button `Go to New view of Player`, presses it, and checks the region `Component type Player`, the selected tab `Code`, and the focus on `New view`. It then restores the start state of step 1: it presses `Stop`, waits for `Stopped. Press Run to start the product.`, and presses `Back to the product panel`. Each wait and each action has its own limit below the test timeout of the file (90 s). The step 1 of the file then runs as before.
-- The style guide test (`tests/style-guide.spec.ts`) covers the groups `run` (`RunControls.tsx`) and `app-bar` (`AppBarAndZeroState.tsx`) with a screenshot test and an axe test in each theme. Only CI compares screenshots; the task takes the baselines of the changed specimens from the CI run of the pull request.
-- The UI test run of the change runs the project `new-code` 5 times (3 plain, 2 with `under-load.mjs`), and the project `style-guide` with `--grep "components-(run|app-bar)-"`, and gives the result line of each run.
+- The style guide test (`tests/style-guide.spec.ts`) covers the groups `run` (`RunControls.tsx`) and `forms` (`AppBarAndZeroState.tsx`) with a screenshot test and an axe test in each theme. Only CI compares screenshots; the task takes the baselines of the changed specimens from the CI run of the pull request.
+- The UI test run of the change runs the project `new-code` 5 times (3 plain, 2 with `under-load.mjs`), and the project `style-guide` with `--grep "components-(run|forms)-"`, and gives the result line of each run.
 
 ## The test guide
 
@@ -197,7 +197,7 @@ In `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, after "Make a scr
 ### The same steps as a program
 
 6. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code`. Result: `11 passed` (the step 0 and the steps 1 to 10 of "Make a script and a view in the workbench"). Change the count `10 passed` of that section to `11 passed`.
-7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|app-bar)-"`. Result: `8 passed` (a screenshot test and an accessibility test of the groups `run` and `app-bar`, in each theme). A run on a computer with no `CI` variable compares no screenshot.
+7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `8 passed` (a screenshot test and an accessibility test of the groups `run` and `forms`, in each theme). A run on a computer with no `CI` variable compares no screenshot.
 
 ## Risks / Trade-offs
 

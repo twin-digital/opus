@@ -6,12 +6,13 @@ Write each test first and show the failing run. Run heavy commands as `node node
 
 Read: design.md D5, "Interfaces", "UI", "Package Impact"; spec `wishem/design-system/component-catalog` "The zero state can have an action", "The stage frame shows the action of its zero state"
 
-Files: `ui`: `src/components/ZeroState.tsx`, `src/components/ZeroState.test.tsx`; `workbench-app`: `src/components/StageFrame.tsx`, `src/components/StageFrame.test.tsx`, `src/style-guide/sections/components/AppBarAndZeroState.tsx`; `.changeset/1673-01-zero-state-action.md`
+Files: `ui`: `src/components/ZeroState.tsx`, `src/components/ZeroState.test.tsx`; `workbench-app`: `README.md`, `src/components/StageFrame.tsx`, `src/components/StageFrame.test.tsx`, `src/style-guide/sections/components/AppBarAndZeroState.tsx`; `.changeset/1673-01-zero-state-action.md`
 Interfaces: produces `ZeroStateProps.action` and `StageFrameProps.action` (Task 2 and Task 3 consume them).
 
 - [ ] 1.1 Write the tests first: `ZeroState` with `action` shows the action after the text, inside the centered grid; with no `action`, the markup is the same as before (compare the HTML with the current output). `StageFrame` with `message` and `action` shows the action in the zero state; with a picture (children and no `message`), it shows no action. Show the failing run, then add the props (D5).
 - [ ] 1.2 Add the specimen "Zero state, an action" after "Zero state" in `AppBarAndZeroState.tsx`: `ZeroState` with the label `Stage`, the text `Nothing to show yet.`, and `<Button variant='maker'>Go to New component type</Button>`. Verify that `git diff` changes no screenshot baseline file; CI gives the new baselines.
-- [ ] 1.3 Add the changeset (`@thrashplay/wishem-ui` minor: "The zero state shows an optional action below its text."). Run typecheck, lint, and test of `@thrashplay/wishem-ui` and of `@thrashplay/wishem-workbench-app` with `heavy.mjs`, one package for each command.
+- [ ] 1.3 Change `ZeroState` (`label`, `message`) in workbench-app/README.md:1198 to name the prop `action` (an optional control after the text).
+- [ ] 1.4 Add the changeset (`@thrashplay/wishem-ui` minor: "The zero state shows an optional action below its text."). Run typecheck, lint, and test of `@thrashplay/wishem-ui` and of `@thrashplay/wishem-workbench-app` with `heavy.mjs`, one package for each command.
 
 ## Task 2: Go to New view of a type
 
@@ -44,12 +45,12 @@ Interfaces: consumes `StageFrameProps.action` (Task 1), `RunToolProps` and the f
 
 Read: design.md "Rules of the tests", "The test guide"; spec `wishem/workbench/stage` "Go to New view opens the tab Code of the type", "The stage shows a state when it has no picture"; spec `wishem/design-system/component-catalog` "The run controls are in the style guide", "The zero state can have an action"
 
-Files: `workbench-app`: `tests/new-code.guide.spec.ts`; `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`; the screenshot baselines of the groups `run` and `app-bar` from CI
+Files: `workbench-app`: `tests/new-code.guide.spec.ts`; `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`; the screenshot baselines of the groups `run` and `forms` from CI
 Interfaces: consumes the buttons of Task 2 and Task 3.
 
-- [ ] 4.1 Add the test `step 0: the stage goes to New view of Player` at the start of `tests/new-code.guide.spec.ts`, as "Rules of the tests" says. It restores the start state of step 1 (Stop, `Stopped. Press Run to start the product.`, `Back to the product panel`).
+- [ ] 4.1 Add the test `step 0: the stage goes to New view of Player` at the start of `tests/new-code.guide.spec.ts`, as "Rules of the tests" says. It restores the start state of step 1 (Stop, `Stopped. Press Run to start the product.`, `Back to the product panel`). Change the header comment of tests/new-code.guide.spec.ts to `Steps 0 to 10`, and give step 0 its own `test.setTimeout` that is larger than the sum of the limits of its waits.
 - [ ] 4.2 Add the section "The stage names the next step" to the test guide of the milestone, after "Make a script and a view in the workbench", with the steps of "The test guide" of the design. Change `10 passed` of step 12 of "Make a script and a view in the workbench" to `11 passed`, and name step 0.
-- [ ] 4.3 The UI test run of the change. Only the agent whose brief gives the UI test run does this step; else stop and ask the lead agent. Run the project `new-code` 5 times (3 plain, 2 with `under-load.mjs`) and the project `style-guide` with `--grep "components-(run|app-bar)-"`, and give the result line of each run. Take the screenshot baselines of the changed specimens from the CI run of the pull request.
+- [ ] 4.3 The UI test run of the change. Only the agent whose brief gives the UI test run does this step; else stop and ask the lead agent. Run the project `new-code` 5 times (3 plain, 2 with `under-load.mjs`) and the project `style-guide` with `--grep "components-(run|forms)-"`, and give the result line of each run. Take the screenshot baselines of the changed specimens from the CI run of the pull request.
 
 ## Workflow follow-up
 
