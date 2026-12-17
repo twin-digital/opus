@@ -136,7 +136,7 @@ describe('stageMark', () => {
 
 describe('the standard fields and the reserved notes', () => {
   it('gives the reserved notes that make cannot give', () => {
-    expect(PIPELINE_NOTES).toEqual(['run', 'number', 'picked', 'dropped', 'name', 'follows', 'source'])
+    expect(PIPELINE_NOTES).toEqual(['run', 'number', 'picked', 'dropped', 'name', 'follows', 'source', 'criteria'])
   })
 
   it('gives the names', () => {
@@ -153,6 +153,7 @@ describe('the standard fields and the reserved notes', () => {
       'follows',
       'source',
       'dropped',
+      'criteria',
     ])
   })
 })
@@ -652,6 +653,55 @@ describe('a stage with each', () => {
     )
     return { result, given: request?.input.map((picture) => picture.image), add: request?.add }
   }
+
+  describe('with the model service', () => {
+    const model = (criteriaMark: string) => ({
+      criteriaMark,
+      ask: () => Promise.resolve({ text: '', tokens: 0 }),
+    })
+    const scored = (criteria?: string) =>
+      ['a', 'b'].map((image, index) =>
+        item(image, { run: 1, number: index + 1, ...(criteria === undefined ? {} : { criteria }) }),
+      )
+    const judge = async (props: Props, criteriaMark: string | undefined) => {
+      let request: StageRequest<object> | undefined
+      const fake = fakeContext({}, sidecarOf(props, { each: true }))
+      const run = stage((seen) => {
+        request = seen
+        return { pictures: seen.input.map(({ image }) => ({ image, notes: { score: 1 } })), renote: true }
+      }).run as unknown as (props: Props, context: unknown) => Promise<Record<string, unknown>>
+      const result = await run(props, {
+        ...fake.context,
+        ...(criteriaMark === undefined ? {} : { model: model(criteriaMark) }),
+      })
+      return { result, given: request?.input.map((picture) => picture.image), add: request?.add }
+    }
+    const held = (held: readonly ImageItem[]): Props => ({ ...before([a, b, c, d]), output: held, runs: held })
+
+    it('gives each item of the run the criteria note of the model, and a stage with no model none', async () => {
+      const { result } = await judge(before([a, b]), 'm1')
+      expect((result.runs as ImageItem[]).map((each) => each.notes.criteria)).toEqual(['m1', 'm1'])
+      const none = await judge(before([a, b]), undefined)
+      expect((none.result.runs as ImageItem[]).some((each) => 'criteria' in each.notes)).toBe(false)
+    })
+
+    it('gives make only the new pictures when each taken item has the criteria note of the model', async () => {
+      const { given, add, result } = await judge(held(scored('m1')), 'm1')
+      expect(given).toEqual(['c', 'd'])
+      expect(add).toBe(true)
+      expect((result.output as ImageItem[]).map((each) => each.notes.criteria)).toEqual(['m1', 'm1', 'm1', 'm1'])
+    })
+
+    it.each([
+      ['a different criteria note', scored('m0')],
+      ['no criteria note', scored()],
+    ])('gives make the full input when a taken item has %s', async (_label, items) => {
+      const { given, add, result } = await judge(held(items), 'm1')
+      expect(given).toEqual(['a', 'b', 'c', 'd'])
+      expect(add).toBe(false)
+      expect((result.output as ImageItem[]).map((each) => each.notes.criteria)).toEqual(['m1', 'm1', 'm1', 'm1'])
+    })
+  })
 
   it('gives make only the new pictures, and adds to the output', async () => {
     const { result, given, add } = await filter(before([a, b, c, d]))
