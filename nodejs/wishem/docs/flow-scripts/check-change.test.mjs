@@ -720,7 +720,11 @@ test('one part runs the tests of all packages but workbench-app, and a second on
   const { world, code, unit } = await runUnits()
   assert.equal(code, 0, world.out.join('\n'))
   assert.deepEqual(
-    unit.map((call) => [call.command.join(' '), call.env]),
+    unit.map((call) => {
+      assert.match(call.env.WISHEM_HEAVY_PLACE, /^[0-9a-f]{16}$/)
+      const { WISHEM_HEAVY_PLACE: _place, ...env } = call.env
+      return [call.command.join(' '), env]
+    }),
     [
       [
         `pnpm exec turbo run test --filter @t/a --filter @t/d ${UNIT_FLAGS.join(' ')}`,
