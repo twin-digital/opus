@@ -294,7 +294,7 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
 
   /**
    * R2: a run of each stage, and of the pipeline component, that is out of date and does not cost money. A stage whose
-   * input is not fed yet waits for the next check.
+   * input is not fed yet waits for the next check. A pipeline entity that is disabled gets no run, and no try.
    */
   const run = async (asset: Id) => {
     const found = pipeline(asset)
@@ -302,6 +302,10 @@ export const attachPipelines = (options: AttachPipelinesOptions): { close(): voi
       return
     }
     const waiting = new Set(unfed(found).map(({ payload }) => payload.component))
+    const owner = found.current.workbench.entities.find(({ components }) => components.includes(found.result.component))
+    if (owner?.enabled === false) {
+      return
+    }
     for (const { stage, name, view, component, type } of [...found.stages, found.result]) {
       const attempt = tryOf(componentMark(component, type), found.current.digest)
       if (

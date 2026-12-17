@@ -575,6 +575,20 @@ describe('a stage that failed or was stopped waits', () => {
   })
 })
 
+describe('a pipeline entity that is disabled', () => {
+  it('runs a stage that is out of date after the entity is enabled again', async () => {
+    const test = await withStep()
+    await test.submit(storeInputs().setEntityEnabled({ entity: shipIds.entity, enabled: false }))
+
+    await test.submit(set(second, FLIP_TYPE, 'axis', 'x'))
+    expect(test.view()?.stages[1].outOfDate).toBe(true)
+    const seq = await test.submit(storeInputs().setEntityEnabled({ entity: shipIds.entity, enabled: true }))
+
+    expect(test.runs(seq)).toEqual([{ component: second, name: 'run' }])
+    expect(test.view()?.settled).toBe(true)
+  })
+})
+
 describe('a changed code and the last try', () => {
   it('gives one new run after a failed run and a change of the code, and is not settled while it works', async () => {
     const test = await withStep()
