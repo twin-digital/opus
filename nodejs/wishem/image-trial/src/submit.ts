@@ -4,10 +4,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { waitQuiet } from '@thrashplay/wishem-change-check'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
-import { judgeFixedTexts, loadJudge, type JudgeResult } from '@thrashplay/wishem-image-pipeline/node'
+import { judgeFixedTexts, loadJudge, type JudgeResult, type Verdict } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
-import { finalCheck, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
+import { finalCheck, gateOnlySlots, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
 import { readGatewayRecord } from './gateway.js'
 import { lowestPrice, usdText } from './price.js'
 import { readRun, type RunFacts } from './run.js'
@@ -240,6 +240,14 @@ const judgeText = (judge: JudgeResult | undefined): string | undefined => {
   return judge.notes.length === 0 ? head : `${head}: ${judge.notes.join(' | ')}`
 }
 
+/**
+ * The line of a failed gate: the gate name, the reason, and each measured value.
+ */
+const gateText = (check: string, { reason, measures }: Verdict): string => {
+  const measured = Object.entries(measures).map(([name, value]) => `${name} ${String(value)}`)
+  return `${check}: ${reason}${measured.length === 0 ? '' : ` (measured: ${measured.join(', ')})`}`
+}
+
 const rowOf = (name: string, verdict: string | undefined, parts: readonly (string | undefined)[]): string => {
   const texts = parts.filter((part) => part !== undefined)
   const head = `${name.padEnd(NAME_WIDTH)}${verdict ?? ''}`
@@ -247,24 +255,31 @@ const rowOf = (name: string, verdict: string | undefined, parts: readonly (strin
 }
 
 /**
- * The lines of a result for the designer: one line for each slot, the line of the set, and the summary line. They hold
- * no threshold, no criteria, no refused note, and no path.
+ * The lines of a result for the designer: one line for each slot, the line of the set, and the summary line. Each
+ * failed gate has its name, its reason, and its measured values. The lines hold no judge threshold, no criteria, no
+ * refused note, and no path.
  */
 export const formatResult = (result: SubmitResult): string[] => {
-  const failedSet = result.setGates.flatMap(({ check, verdict }) =>
-    verdict === 'skipped' || verdict.pass ? [] : [{ check, text: `${check}: ${verdict.reason}` }],
+  const failedSet = result.setGates.flatMap(({ check, verdict, advisory }) =>
+    verdict === 'skipped' || verdict.pass ?
+      []
+    : [
+        {
+          check,
+          advisory: advisory === true,
+          text: gateText(advisory === true ? `${check} (advisory)` : check, verdict),
+        },
+      ],
   )
-  const attached = (slot: string): string[] =>
-    failedSet.filter(({ check }) => ATTACHED.get(check) === slot).map(({ text }) => text)
+  const attached = (slot: string): { advisory: boolean; text: string }[] =>
+    failedSet.filter(({ check }) => ATTACHED.get(check) === slot)
   const slotRow = (slot: SlotResult): string => {
     const own = attached(slot.slot)
-    const failedGates = slot.gates.flatMap(({ check, verdict }) =>
-      verdict.pass ? [] : [`${check}: ${verdict.reason}`],
-    )
-    return rowOf(slot.slot, slot.pass && own.length === 0 ? 'pass' : 'fail', [
+    const failedGates = slot.gates.flatMap(({ check, verdict }) => (verdict.pass ? [] : [gateText(check, verdict)]))
+    return rowOf(slot.slot, slot.pass && own.every(({ advisory }) => advisory) ? 'pass' : 'fail', [
       ...failedGates,
       ...(slot.made === 'ok' ? [] : [`made in Wishem: ${slot.made}`]),
-      ...own,
+      ...own.map(({ text }) => text),
       judgeText(slot.judge),
     ])
   }
@@ -282,6 +297,26 @@ const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(byte
 
 const slotNames = async (facts: RunFacts): Promise<readonly string[]> =>
   facts.slots === 'all' ? (await readAssetSlots(facts.project)).slots.map(({ name }) => name) : facts.slots
+
+/**
+ * The slots of the run whose slot file has the bytes of the start of the trial game.
+ */
+const untouchedSlots = async (facts: RunFacts): Promise<string[]> => {
+  const start = facts.startSlots ?? {}
+  const found: string[] = []
+  for (const name of await slotNames(facts)) {
+    const bytes = await readFile(join(facts.project, slotFile(name))).catch((error: unknown) => {
+      if (missing(error)) {
+        return undefined
+      }
+      throw error
+    })
+    if (bytes !== undefined && start[name] === sha256Of(bytes)) {
+      found.push(name)
+    }
+  }
+  return found
+}
 
 const writeRecord = async (run: string, n: number, record: object, line: string, at: string): Promise<void> => {
   const folder = join(run, PRIVATE, 'submits', String(n))
@@ -322,31 +357,45 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
+  const untouched = await untouchedSlots(facts)
+  if (untouched.length > 0) {
+    throw new RunError(
+      `the slot file of ${untouched.join(', ')} is still the starting picture. No submit is counted. Make the slot asset itself produce the picture, then run submit again.`,
+    )
+  }
   const n = (state.submits ?? 0) + 1
   await writeState(run, { ...state, submits: n })
   const setFolder = join(run, PRIVATE, 'submits', String(n), 'set')
   await mkdir(setFolder, { recursive: true, mode: 0o700 })
-  const files = new Map<string, Uint8Array>()
-  for (const name of await slotNames(facts)) {
-    const target = join(setFolder, `${name}.png`)
-    const copied = await copyFile(join(facts.project, slotFile(name)), target).then(
-      () => true,
-      (error: unknown) => {
-        if (missing(error)) {
-          return false
-        }
-        throw error
-      },
-    )
-    if (copied) {
-      files.set(name, await readFile(target))
+  const names = await slotNames(facts)
+  const freeze = async (list: readonly string[]): Promise<Map<string, Uint8Array>> => {
+    const frozen = new Map<string, Uint8Array>()
+    for (const name of list) {
+      const target = join(setFolder, `${name}.png`)
+      const copied = await copyFile(join(facts.project, slotFile(name)), target).then(
+        () => true,
+        (error: unknown) => {
+          if (missing(error)) {
+            return false
+          }
+          throw error
+        },
+      )
+      if (copied) {
+        frozen.set(name, await readFile(target))
+      }
     }
+    return frozen
   }
+  const files = await freeze(names)
+  const manifest = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
+  const gateFiles = await freeze(gateOnlySlots(names, manifest))
   await options.hold?.('frozen')
 
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run },
@@ -357,8 +406,10 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       run: facts,
       folder: facts.project,
       files,
+      gateFiles,
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
+      criteria,
     })
     const problem = [...done.slots.map((slot) => slot.judge), done.set].find((judge) => judge?.problem !== undefined)
     const result: SubmitResult = { n, at, ...done }

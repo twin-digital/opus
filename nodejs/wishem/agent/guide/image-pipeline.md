@@ -25,55 +25,12 @@ The designer opens an image asset with `Edit image` (or a double click) and gets
 - The stage type `File`: its output is the picture of its setting `file`. It does not use its input.
 - The stage type `Asset`: its output is the picture of the image asset that its setting `asset` follows, or no picture. It does not cost money and does not use its input.
 - The stage type `Generate`: it asks PixelLab for pictures. See "The stage Generate".
-- The check stage types: `Size check`, `Alpha check`, `Palette check`, `Margin check`, `Body check`, `Set palette check`, `Pair check`, and `Series check`. See "The check stage types".
 - The judge stage types: `Judge` and `Set judge`. See "The judge stage types".
 - The type `Pipeline`, the type of the pipeline component: it gives the picture of its setting `pick`, or the first picture of its input. With no input, it gives the blank picture, which is magenta when `blank` has no value. It crops or pads the picture to the size. It scales no picture.
 
 No tool changes a type of Wishem. `writeScript`, `editScript`, `writeView`, `editView`, `addField`, `removeField`, and `removeComponentType` refuse them. `readScript` gives their code. When a wish needs a different behaviour, make a derived stage type.
 
 When a wish needs a step, a filter, or a stage that the list of `Add step` does not have, make a stage type in the project. See the topic `stage-types`.
-
-## The check stage types
-
-A check stage type tests pictures. It does not cost money and has the action label `Check`. Add one with `addStage`, and set a number with `setStage`. An empty setting uses the default.
-
-A picture check works on each input picture alone. A picture that passes is an output picture with the note `check` set to `pass`. A picture that fails is dropped with the reason of its check, and `readPipeline` gives the reason in `dropped`. A picture that is not a PNG file is dropped too. The state field `result` holds `<passed> of <count> pictures pass.` A run with `add` checks only the new pictures, and `result` counts the pictures of the whole output.
-
-| Type            | Settings               | Defaults                        |
-| --------------- | ---------------------- | ------------------------------- |
-| `Size check`    | `width`, `height`      | none: a run with no value fails |
-| `Alpha check`   | `opaque` (`boolean`)   | the alpha is 0 or 255           |
-| `Palette check` | `colours`              | 24                              |
-| `Margin check`  | `margin`, `min`, `max` | 1, 25, and 90                   |
-| `Body check`    | `share`                | 80                              |
-
-The settings of the picture checks:
-
-- `width` and `height` (`Size check`): the size in pixels. A picture of a different size fails.
-- `opaque` (`Alpha check`): with `true`, each pixel must have the alpha 255. With `false`, each pixel must have the alpha 0 or 255, and the 4 corner pixels must have the alpha 0. With no value, each pixel must have the alpha 0 or 255.
-- `colours` (`Palette check`): the maximum number of different RGB colours of the opaque pixels.
-- `margin` (`Margin check`): the width in pixels of the frame at the 4 edges of the picture. Each pixel in the frame must have the alpha 0.
-- `min` and `max` (`Margin check`): the range of the opaque pixels, in percent of all pixels of the picture.
-- `share` (`Body check`): the minimum size of the largest body, in percent of the opaque pixels. A body is a group of opaque pixels that touch at an edge or at a corner. A picture with no opaque pixel fails.
-
-Each check but `Alpha check` counts a pixel with an alpha above 0 as opaque.
-
-A set check reads named pictures from the reference setting `set`. Write `set` with `setReferences`, and give each item a `name`. A set check does not change the pictures of its pipeline: its output is its input. It writes `result` as `pass` or `fail: <reason>`, and a fail also writes the reason in `problem`. A set with the wrong number of items fails the run. A stage that follows a pipeline in `set` runs again when that pipeline gets a new result. A set check can be in any pipeline, for example in the pipeline of a sheet asset.
-
-| Type                | Settings                                       | Defaults           | Items of `set` |
-| ------------------- | ---------------------------------------------- | ------------------ | -------------- |
-| `Set palette check` | `colours`                                      | 24                 | any number     |
-| `Pair check`        | `differ`                                       | 8                  | 2              |
-| `Series check`      | `keep2Min`, `keep2Max`, `keep3Min`, `keep3Max` | 65, 85, 30, and 50 | 3              |
-
-The settings of the set checks:
-
-- `colours` (`Set palette check`): the maximum number of different RGB colours of the opaque pixels of all pictures of `set` together.
-- `differ` (`Pair check`): the minimum share of the pixels that are different in the two pictures, in percent of all pixels. A pixel is different when its red, green, blue, or alpha value is different. The two pictures must also have the same opaque colours.
-- `keep2Min` and `keep2Max` (`Series check`): the range of the opaque pixels of the second picture, in percent of the opaque pixels of the first picture.
-- `keep3Min` and `keep3Max` (`Series check`): the range of the opaque pixels of the third picture, in percent of the opaque pixels of the first picture.
-
-`Series check` reads the pictures in the order of `set`. The second picture must have no opaque pixel that the first picture does not have at the same position with the same colour. The third picture has the same rule against the second picture. The pictures of `Pair check` and of `Series check` must have the same size.
 
 ## The judge stage types
 
@@ -83,7 +40,7 @@ A judge runs only from an action of a person: the person presses `Judge`, or the
 
 The host of the workbench holds the criteria. The stage, the agent, and this topic never see them. The designer sets the criteria file of the host when the workbench starts.
 
-- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes` (at most 3 notes, or `The notes were held back.`), `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
+- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes`, `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
 - `Set judge` scores a set of pictures together. It has the reference setting `set`. See "References". Its output is one picture, the contact sheet of the set, with the same notes. `readPipeline` gives the notes with each picture.
 
 A run can take minutes. A stop keeps the pictures that are judged so far.
@@ -108,7 +65,7 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
 
 `runStage` gives the values of a run in `values`:
 
-- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
+- `refine`: the labels of pictures of the runs of the stage, one label on each line (separate the labels with `\n`). A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
 - `instructions`: the text of a refine. It is the description of the edit.
 - `add`: `true` adds the new pictures to the output of the stage. With no `add`, the new pictures replace it.
 
@@ -120,6 +77,21 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
       "asset": "<asset ID>",
       "stage": "Generate",
       "values": { "refine": "Generate 1.2", "instructions": "make the wings longer" }
+    }
+  }
+]
+```
+
+A refine of two pictures:
+
+```json
+[
+  {
+    "tool": "runStage",
+    "arguments": {
+      "asset": "<asset ID>",
+      "stage": "Generate",
+      "values": { "refine": "Generate 1.1\nGenerate 1.2", "instructions": "make the wings longer" }
     }
   }
 ]
@@ -172,7 +144,7 @@ When a picture changes outside its pipeline, for example after an edit of the as
 
 Each tool takes the ID of the asset in `asset`. `stage` is the name or the component ID of a stage. The values in `<...>` below are placeholders.
 
-`readPipeline` reads a pipeline, with the settings, the state fields (`state`, for example `result` of a check), and the pictures of each stage and of the result. With no `asset`, it gives one line for each image asset. It changes nothing. With `wait`, it gives the pipeline when it is settled, or after `timeout` seconds (60 when not given, at most 900). Call it with `wait` after a change.
+`readPipeline` reads a pipeline, with the settings, the state fields (`state`), and the pictures of each stage and of the result. With no `asset`, it gives one line for each image asset. It changes nothing. With `wait`, it gives the pipeline when it is settled, or after `timeout` seconds (60 when not given, at most 900). Call it with `wait` after a change.
 
 ```json
 [{ "tool": "readPipeline", "arguments": { "asset": "<asset ID>", "wait": true } }]

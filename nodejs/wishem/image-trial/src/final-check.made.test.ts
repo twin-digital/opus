@@ -11,7 +11,6 @@ const OTHER = Buffer.from('other-bytes')
 
 const GATES = {
   palette: {},
-  margin: {},
   body: {},
   setPalette: {},
   pair: {},
@@ -50,6 +49,14 @@ describe('finalCheck with the real made check', () => {
   it('passes the made check when the frozen bytes are the result and the live file differs', async () => {
     await writeFile(join(copy, 'product', 'model', 'assets', 'ship.png'), OTHER)
     expect((await madeOf(RESULT)).made).toBe('ok')
+  })
+
+  it('passes a generated picture with a written pixel-edit step', async () => {
+    await writeCopy(copy, RESULT, true)
+    const edited = await madeOf(RESULT)
+    await writeCopy(copy, RESULT)
+    expect(edited.made).toBe('ok')
+    expect(edited.pass).toBe((await madeOf(RESULT)).pass)
   })
 
   it('fails the slot when the frozen bytes are not the result', async () => {

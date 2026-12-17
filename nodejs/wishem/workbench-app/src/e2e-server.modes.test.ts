@@ -73,6 +73,17 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("baseURL: e2eUrl('code-edit'),")
   })
 
+  it('has a mode for the new code with its own folders, and the fixture of the product', () => {
+    expect(modes.find((mode) => mode.flag === 'withNewCode')?.name).toBe('new-code')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-new-code-${name}-'))`)
+      expect(ignored).toContain(`.e2e-new-code-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'new-code', 'model'")
+    expect(playwrightConfig).toContain("server('new-code'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('new-code'),")
+  })
+
   it('has a mode for the input map with its own folders, and a product with no input map', () => {
     expect(modes.find((mode) => mode.flag === 'withInputMap')?.name).toBe('input-map')
     for (const name of ['model', 'product', 'scripts', 'views']) {
@@ -105,6 +116,17 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'fixtures', 'stage-keys', 'RunnerA.tsx'")
     expect(playwrightConfig).toContain("server('stage-keys'),")
     expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-keys'),")
+  })
+
+  it('has a mode for the selection on the stage with its own folders and its fixture', () => {
+    expect(modes.find((mode) => mode.flag === 'withStageSelect')?.name).toBe('stage-select')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-stage-select-${name}-'))`)
+      expect(ignored).toContain(`.e2e-stage-select-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'stage-select'")
+    expect(playwrightConfig).toContain("server('stage-select'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-select'),")
   })
 
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
@@ -494,7 +516,7 @@ describe('e2e-server --tasks-fixture', () => {
   it.each([
     [
       ['--tasks', '--tasks-fixture', 'other'],
-      'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, or motion',
+      'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset',
     ],
     [['--tasks-fixture', 'tasks-milestone'], 'e2e-server: --tasks-fixture needs --tasks'],
   ])(

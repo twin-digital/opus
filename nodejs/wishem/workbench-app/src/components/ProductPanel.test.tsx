@@ -784,6 +784,62 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('the run-only assets', () => {
+    const TEXT = 'An asset with the badge Added in run is in the running game only. Stop removes it.'
+    const saved = (count: number): Model => ({
+      ...model,
+      assets: Array.from({ length: count }, (_, index) => ({ id: `a_${index + 1}`, enabled: true, components: [] })),
+    })
+    const glow = { id: 'a_glow', label: 'Glow', shortId: 'a_glow', enabled: true, uses: 1, runOnly: true as const }
+    const section = () => container.querySelector('section[aria-label="Assets"]')
+    const options = () => Array.from(section()?.querySelectorAll('[role="option"]') ?? [])
+
+    it('shows the run-only items after the items of the model, and counts them', () => {
+      draw({ model: saved(2), run: 'running', liveAssets: [glow] })
+      expect(options()).toHaveLength(3)
+      expect(options().at(-1)?.textContent).toContain('Glow')
+      expect(options().at(-1)?.textContent).toContain('Added in run')
+      expect(options()[0]?.textContent).not.toContain('Added in run')
+      expect(section()?.textContent).toContain('3')
+    })
+
+    it('shows the last 8 of 8 saved assets and one run-only asset', () => {
+      draw({ model: saved(8), run: 'running', liveAssets: [glow] })
+      expect(options()).toHaveLength(8)
+      expect(options().at(-1)?.textContent).toContain('Glow')
+      expect(options()[0]?.textContent).not.toContain('a_1')
+      expect(options()[0]?.textContent).toContain('a_2')
+      expect(section()?.textContent).toContain('8 of 9 shown')
+      expect(section()?.querySelector('button[aria-label="Show all 9 assets"]')).not.toBeNull()
+    })
+
+    it('shows no run-only item with the source `workbench`', () => {
+      draw({ model: saved(2), run: 'running', liveAssets: [glow], source: 'workbench' })
+      expect(options()).toHaveLength(2)
+      expect(section()?.textContent).not.toContain('Added in run')
+    })
+
+    it('adds the text to the run mark with `run` and one run-only item', () => {
+      draw({ model: saved(1), run: 'running', liveAssets: [glow] })
+      expect(container.textContent).toContain(TEXT)
+      draw({ model: saved(1), run: 'paused', liveAssets: [glow] })
+      expect(container.textContent).toContain(TEXT)
+    })
+
+    it('adds no text with an empty `liveAssets`', () => {
+      draw({ model: saved(1), run: 'running', liveAssets: [] })
+      expect(container.textContent).not.toContain(TEXT)
+      draw({ model: saved(1), run: 'running' })
+      expect(container.textContent).not.toContain(TEXT)
+    })
+
+    it('adds no text and no item with no `run`', () => {
+      draw({ model: saved(1), liveAssets: [glow] })
+      expect(container.textContent).not.toContain(TEXT)
+      expect(section()?.textContent).not.toContain('Added in run')
+    })
+  })
+
   describe('an image-list field', () => {
     const SNAP_TYPE = 'ct_snap'
     const IMG_TYPE = 'ct_img'
@@ -1422,6 +1478,63 @@ describe('ProductPanel', () => {
     it('disables the button with no newType', () => {
       draw()
       expect(section()?.querySelector<HTMLButtonElement>('[data-new-type]')?.disabled).toBe(true)
+    })
+
+    describe('the list of the component types', () => {
+      const rowIds = () =>
+        Array.from(section()?.querySelectorAll('[data-type-row]') ?? []).map((row) => row.textContent)
+      const sidecar = (type: string) => JSON.stringify({ componentType: type, props: {} })
+
+      it('orders the section: title row, the button, the rows, the group, then Assets', () => {
+        draw({
+          code: {
+            'scripts/Color.script.json': sidecar(COLOR_TYPE),
+            'scripts/Orphan.script.json': sidecar('ct_none'),
+          },
+        })
+        const parts = Array.from(
+          container.querySelectorAll('[data-type-count], [data-new-type], [data-type-row], [data-loose-files]'),
+        ).map((element) => Object.keys((element as HTMLElement).dataset)[0])
+        expect(parts[0]).toBe('typeCount')
+        expect(parts[1]).toBe('newType')
+        expect(parts.at(-1)).toBe('looseFiles')
+        expect(parts.filter((part) => part === 'typeRow')).toHaveLength(3)
+        const assets = container.querySelector('section[aria-label="Assets"]') as Element
+        expect(
+          (section()?.querySelector('[data-loose-files]') as Element).compareDocumentPosition(assets) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      })
+
+      it('shows a row for each type, with the mark of its script', () => {
+        draw({ code: { 'scripts/Color.script.json': sidecar(COLOR_TYPE) } })
+        expect(rowIds()).toHaveLength(3)
+        const color = section()?.querySelector(`[data-type-row="${COLOR_TYPE}"]`)
+        expect(color?.textContent).toContain('Script')
+      })
+
+      it('shows no mark and no group with no code', () => {
+        draw()
+        expect(section()?.textContent).not.toContain('Script')
+        expect(section()?.querySelector('[data-loose-files]')).toBeNull()
+      })
+
+      it('calls onOpenListType with the type of the row', () => {
+        const onOpenListType = vi.fn()
+        draw({ onOpenListType })
+        pressElement(section()?.querySelector(`[data-type-row="${COUNTER_TYPE}"]`) as Element)
+        expect(onOpenListType).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE)
+      })
+
+      it('shows the row of a new definition with no new mount', () => {
+        draw()
+        const before = section()?.querySelector('[data-new-type]')
+        draw({
+          model: { ...model, definitions: [...model.definitions, { id: 'ct_new', label: 'Zed', fields: [] }] },
+        })
+        expect(rowIds()).toHaveLength(4)
+        expect(section()?.querySelector('[data-new-type]')).toBe(before)
+      })
     })
 
     it('sends the new label through newType and shows its form', async () => {
@@ -2297,6 +2410,48 @@ describe('ProductPanel', () => {
         },
       )
 
+      describe('with a filter that hides an entity', () => {
+        const K1 = 'e_keep-0000-4000-8000-000000000601'
+        const HID = 'e_hide-0000-4000-8000-000000000602'
+        const K2 = 'e_keep-0000-4000-8000-000000000603'
+        const mixed = plain(K1, HID, K2)
+        const filterBy = (text: string) => {
+          const input = container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+          act(() => {
+            setter?.call(input, text)
+            input?.dispatchEvent(new Event('input', { bubbles: true }))
+          })
+        }
+
+        it.each([
+          ['the first shown', K1, K2],
+          ['the last shown', K2, K1],
+        ])('selects the next shown entity after the removal of %s', async (_n, gone, next) => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          const onSelect = vi.fn()
+          drawModel(mixed, { selected: gone, onChange, onSelect })
+          filterBy('keep')
+          call(() => actions()?.remove(gone))
+          await settle(wait)
+          expect(onSelect).toHaveBeenLastCalledWith(next)
+        })
+
+        it('selects no entity and focuses Create entity after the removal of the only shown entity', async () => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          const onSelect = vi.fn()
+          drawModel(plain(K1, HID), { selected: K1, onChange, onSelect })
+          filterBy('keep')
+          call(() => actions()?.remove(K1))
+          await settle(wait)
+          expect(onSelect).not.toHaveBeenCalled()
+          drawModel(plain(HID), { onChange, onSelect })
+          expect(document.activeElement).toBe(container.querySelector('[data-create-entity]'))
+        })
+      })
+
       it('the part first: the focus moves when the outcome arrives', async () => {
         const wait = deferred()
         const onChange = vi.fn(() => wait.promise)
@@ -3040,6 +3195,50 @@ describe('ProductPanel', () => {
       show()
       expect(stored()).toBeUndefined()
       expect(rowText()).toBe('Switch')
+    })
+  })
+
+  describe('a model that is not correct', () => {
+    const selectModel = () =>
+      Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model')
+
+    it('keeps the select Model and shows the message in place of the lists', () => {
+      draw({ notCorrect: true })
+      expect(selectModel()?.control?.textContent).toBe('Game')
+      expect(container.querySelector('section[aria-label="Product model"]')).not.toBeNull()
+      expect(container.textContent).toContain('The model on the disk is not correct')
+      expect(container.querySelector('nav[aria-label="Entities"]')).toBeNull()
+      expect(container.querySelector('nav')).toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).toBeNull()
+      expect(container.querySelector('section[aria-label="Component types"]')).toBeNull()
+      expect(container.querySelector('[data-component-types]')).toBeNull()
+    })
+
+    it('calls onShowProblems with the button Show problems, after the select Model', () => {
+      const onShowProblems = vi.fn()
+      draw({ notCorrect: true, onShowProblems })
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (item) => item.textContent === 'Show problems',
+      )
+      expect(button).toBeDefined()
+      expect(selectModel()?.control?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      pressElement(button as HTMLButtonElement)
+      expect(onShowProblems).toHaveBeenCalledOnce()
+    })
+
+    it('shows the lists and no message with notCorrect false', () => {
+      draw({ notCorrect: false })
+      expect(container.querySelector('section[aria-label="Product model"]')).toBeNull()
+      expect(container.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).not.toBeNull()
+    })
+
+    it('shows the workbench model as before with the source workbench', () => {
+      draw({ notCorrect: true, source: 'workbench' })
+      expect(container.querySelector('section[aria-label="Product model"]')).toBeNull()
+      expect(container.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).not.toBeNull()
+      expect(container.textContent).toContain('These are the entities of the workbench itself.')
     })
   })
 })

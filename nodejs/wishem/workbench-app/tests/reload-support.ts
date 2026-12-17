@@ -31,9 +31,10 @@ export const RELOAD = { timeout: 10_000 }
 export const WAIT = { timeout: 3_000 }
 
 /**
- * The sum of the limits of a reset: the link, the stop of `play`, and the restored state, 3 seconds each (less 1).
+ * The sum of the limits of a reset: the link, the stop of `play`, the restored state, and the end of the rows of the
+ * key `scripts`, 3 seconds each (less 1).
  */
-export const RESET_LIMIT = 8_000
+export const RESET_LIMIT = 11_000
 
 const poll = async (name: string, check: () => boolean) => {
   await expect.poll(check, { message: name, timeout: WAIT.timeout, intervals: [25] }).toBe(true)
@@ -60,6 +61,11 @@ export const reset = async () => {
     const { entities } = JSON.parse(state) as { entities: unknown }
     await poll('the restored state', () =>
       isEqual((port.read().product as { entities: unknown } | undefined)?.entities, entities),
+    )
+    // The known event: the check of the restored scripts leaves no row of the key `scripts`.
+    await poll(
+      'no row of the key scripts',
+      () => ((port.read().problems as { scripts?: unknown[] } | undefined)?.scripts?.length ?? 0) === 0,
     )
   } finally {
     link.close()

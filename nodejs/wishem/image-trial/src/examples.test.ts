@@ -27,7 +27,7 @@ describe('run-config.example.json', () => {
 
     expect(config.limits).toMatchObject({ runUsd: 10, slotUsd: 1.5, minutes: 180 })
     expect(config.thresholds).toEqual({ picture: null, set: null })
-    expect(config.judge.samples).toBe(3)
+    expect(config.judge.samples).toBe(5)
     expect(config.slots).toBe('all')
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
@@ -40,6 +40,7 @@ describe('run-config.example.json', () => {
     expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(
       [
         'agentModel',
+        'baseline',
         'designerModel',
         'gatewayPort',
         'gates',

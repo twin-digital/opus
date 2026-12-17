@@ -32,7 +32,6 @@ const COMMANDS = '.wishem/driver/commands.jsonl'
 const WISHES = '.wishem/driver/wishes.jsonl'
 const WISH_TIMES = 'workbench/model/.wishem/wish-times'
 const PIPELINES = 'product/model, workbench/model'
-const CHECK_END = ' check'
 const DECIMALS = 1_000_000
 
 type Table = Record<string, unknown>
@@ -168,7 +167,6 @@ const runOf = (state: PipelineState, stage: StageView): number => {
 
 const isJudge = (stage: StageView): boolean => stage.builtIn && stage.typeLabel === 'Judge'
 const isSetJudge = (stage: StageView): boolean => stage.builtIn && stage.typeLabel === 'Set judge'
-const isCheck = (stage: StageView): boolean => stage.builtIn && stage.typeLabel.endsWith(CHECK_END)
 
 const record = (entries: readonly (readonly [string, number])[]): Record<string, number> =>
   Object.fromEntries(entries.map(([key, value]) => [key, round(value)]))
@@ -208,6 +206,24 @@ const gatewayMeasures = (slots: readonly string[], rows: Rows | undefined): Meas
   ]
 }
 
+/**
+ * The steps that the designer wrote, one entry for each non-built-in stage of a slot. Gives nothing when the copy
+ * cannot be read.
+ */
+export const writtenStepsOf = async (facts: RunFacts): Promise<readonly { slot: string; step: string }[]> => {
+  const read = await readCopy(facts.project)
+  if (read === undefined) {
+    return []
+  }
+  const views = readPipelines(read.state)
+  const slots = await slotNames(facts).catch(() => [] as readonly string[])
+  return slots.flatMap((slot) => {
+    const asset = assetOfSlot(read.files, slot)
+    const stages = views.find((view) => view.asset === asset)?.stages ?? []
+    return stages.filter(({ builtIn }) => !builtIn).map(({ typeLabel }) => ({ slot, step: typeLabel }))
+  })
+}
+
 const pipelineMeasures = async (
   facts: RunFacts,
   slots: readonly string[],
@@ -218,7 +234,7 @@ const pipelineMeasures = async (
     'set judge runs',
     'runs of stages that cost money',
     'runs of stages that cost no money',
-    'check runs',
+    'stock steps and written steps',
     'judge runs',
   ]
   const read = await readCopy(facts.project)
@@ -261,10 +277,17 @@ const pipelineMeasures = async (
       { name: 'runs of stages that cost money', value: total((stage) => stage.cost), source: PIPELINES },
       {
         name: 'runs of stages that cost no money',
-        value: total((stage) => !stage.cost && !isCheck(stage) && !isJudge(stage) && !isSetJudge(stage)),
+        value: total((stage) => !stage.cost && !isJudge(stage) && !isSetJudge(stage)),
         source: PIPELINES,
       },
-      { name: 'check runs', value: total(isCheck), source: PIPELINES },
+      {
+        name: 'stock steps and written steps',
+        value: {
+          stock: all.filter(({ stage }) => stage.builtIn).length,
+          written: all.filter(({ stage }) => !stage.builtIn).length,
+        },
+        source: PIPELINES,
+      },
       { name: 'judge runs', value: total((stage) => isJudge(stage) || isSetJudge(stage)), source: PIPELINES },
     ],
     refused: sum(refused),

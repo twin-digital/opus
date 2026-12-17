@@ -25,12 +25,22 @@ export const RESERVED_NOTES: readonly string[] = [
   'follows',
   'source',
   'dropped',
+  'criteria',
 ]
 
 /**
  * The reserved note names that `make` cannot give: the pipeline writes them.
  */
-export const PIPELINE_NOTES: readonly string[] = ['run', 'number', 'picked', 'dropped', 'name', 'follows', 'source']
+export const PIPELINE_NOTES: readonly string[] = [
+  'run',
+  'number',
+  'picked',
+  'dropped',
+  'name',
+  'follows',
+  'source',
+  'criteria',
+]
 
 export type PictureNotes = Readonly<Record<string, string | number | boolean>>
 
@@ -157,14 +167,23 @@ const keptPartsOf = (mark: string): string => {
 }
 
 /**
- * The input pictures that a stage with `each` did not take, or no value when the run takes the full input.
+ * The input pictures that a stage with `each` did not take, or no value when the run takes the full input. With a
+ * `criteria` mark, each taken picture that `runs` holds must have the note `criteria` of that mark.
  */
-const newInputOf = (props: Readonly<Record<string, PropValue>>, mark: string): readonly ImageItem[] | undefined => {
+const newInputOf = (
+  props: Readonly<Record<string, PropValue>>,
+  mark: string,
+  criteria?: string,
+): readonly ImageItem[] | undefined => {
   const { made } = props
   const input = itemsOf(props.input)
   const held = new Set(input.map((item) => item.image))
   const taken = new Set(itemsOf(props.taken).map((item) => item.image))
   if (typeof made !== 'string' || keptPartsOf(made) !== keptPartsOf(mark)) {
+    return undefined
+  }
+  const stale = itemsOf(props.runs).some(({ image, notes }) => taken.has(image) && notes.criteria !== criteria)
+  if (criteria !== undefined && stale) {
     return undefined
   }
   return [...taken].every((image) => held.has(image)) ? input.filter((item) => !taken.has(item.image)) : undefined
@@ -282,7 +301,7 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
         )
       const mark = markOf(props)
       const each = key.each === true
-      const newInput = each ? newInputOf(props, mark) : undefined
+      const newInput = each ? newInputOf(props, mark, context.model?.criteriaMark) : undefined
       const request = requestOf<S>(props, context.event.values, each, newInput)
       const outcome = await make(request, contextOf(context))
       checkOutcome(outcome, request)
@@ -330,6 +349,14 @@ export const stage = <S extends object, R extends object = ScriptRefs, Secrets e
         }
         // A held item that a run dropped gets the notes of make.
         runs.set(image, { ...item, notes: wasDropped ? { ...notes, ...given.get(image) } : notes })
+      }
+      if (context.model !== undefined) {
+        const { criteriaMark } = context.model
+        for (const image of [...passed, ...dropped]) {
+          const item = runs.get(image) as ImageItem
+          runs.set(image, { ...item, notes: { ...item.notes, criteria: criteriaMark } })
+          renoted.add(image)
+        }
       }
       const old =
         request.add ?

@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { ZeroState } from '@thrashplay/wishem-ui'
 import { stageScale } from './stage-scale.js'
 import { PICTURE_ATTRIBUTE, scopeViewStyles } from './stage-scope.js'
@@ -20,6 +28,14 @@ export interface StageFrameProps {
    * Gets the element of the frame. Give the same function at each draw.
    */
   frameRef?: (element: HTMLElement | null) => void
+  /**
+   * The entity ID to outline. No value: no outline.
+   */
+  outline?: string
+  /**
+   * Gets the entity ID of each Alt+click on a view of the picture. The press reaches no view.
+   */
+  onPick?: (entity: string) => void
   children?: ReactNode
 }
 
@@ -33,6 +49,47 @@ export const KEYLESS_NOTE = 'No part of the game takes the keys. An input map gi
 
 const KEYS_CLASS =
   'st-focus:border-maker-text st-focus:shadow-[inset_0_0_0_1px_var(--maker-text)] st-focus:outline-0 st-focus:outline-transparent st-focus-within:border-maker-text st-focus-within:shadow-[inset_0_0_0_1px_var(--maker-text)] st-focus-within:outline-0 st-focus-within:outline-transparent'
+
+const ENTITY = '[data-wishem-entity]'
+
+const PRESS_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const
+
+const MOVE = 0.5
+
+interface Ring {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const sameRings = (a: readonly Ring[], b: readonly Ring[]) =>
+  a.length === b.length &&
+  a.every(
+    (ring, index) =>
+      Math.abs(ring.left - b[index].left) < MOVE &&
+      Math.abs(ring.top - b[index].top) < MOVE &&
+      Math.abs(ring.width - b[index].width) < MOVE &&
+      Math.abs(ring.height - b[index].height) < MOVE,
+  )
+
+/**
+ * The rectangles of the wrappers of one entity in the picture, in pixels of the box. A wrapper is `display: contents`,
+ * so the range of its content gives the union of the boxes of its children.
+ */
+const readRings = (box: HTMLElement, picture: HTMLElement, entity: string): Ring[] => {
+  const origin = box.getBoundingClientRect()
+  const rings: Ring[] = []
+  for (const wrapper of picture.querySelectorAll(`[data-wishem-entity="${CSS.escape(entity)}"]`)) {
+    const range = document.createRange()
+    range.selectNodeContents(wrapper)
+    const rect = range.getBoundingClientRect()
+    if (rect.width !== 0 || rect.height !== 0) {
+      rings.push({ left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height })
+    }
+  }
+  return rings
+}
 
 const NO_TAB_STOP = '[tabindex="-1"]'
 
@@ -85,6 +142,57 @@ const fit = (frame: HTMLElement, box: HTMLElement, picture: HTMLElement) => {
   frame.scrollLeft = scrollLeft
 }
 
+interface OutlineLayerProps {
+  layerRef: RefObject<HTMLDivElement | null>
+  outline: string | undefined
+}
+
+/**
+ * The layer of the rings. It keeps the rectangles in its own state, so that a move of a ring draws no other part of
+ * the frame and starts no fit.
+ */
+const OutlineLayer = ({ layerRef, outline }: OutlineLayerProps) => {
+  const [rings, setRings] = useState<readonly Ring[]>([])
+  const shown = useRef<readonly Ring[]>([])
+  useLayoutEffect(() => {
+    // The layer follows the picture in the box.
+    const outer = layerRef.current?.parentElement ?? null
+    const inner = layerRef.current?.previousElementSibling ?? null
+    const show = (next: readonly Ring[]) => {
+      if (!sameRings(shown.current, next)) {
+        shown.current = next
+        setRings(next)
+      }
+    }
+    if (outline === undefined || outer === null || !(inner instanceof HTMLElement)) {
+      show([])
+      return undefined
+    }
+    let request = 0
+    const tick = () => {
+      show(readRings(outer, inner, outline))
+      request = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => {
+      cancelAnimationFrame(request)
+    }
+  }, [layerRef, outline])
+
+  return (
+    <div ref={layerRef} data-stage-outline='' aria-hidden='true' className='pointer-events-none absolute inset-0'>
+      {rings.map((ring, index) => (
+        <div
+          key={index}
+          data-outline-ring=''
+          className='absolute rounded-[2px] shadow-[0_0_0_2px_var(--ground)] outline-2 outline-offset-2 outline-accent-text'
+          style={{ left: ring.left, top: ring.top, width: ring.width, height: ring.height }}
+        />
+      ))}
+    </div>
+  )
+}
+
 /**
  * The frame of the picture of the product. The picture gets no color and no font from the frame.
  *
@@ -101,8 +209,22 @@ const fit = (frame: HTMLElement, box: HTMLElement, picture: HTMLElement) => {
  * The picture is a closed area. Its top left corner is the origin of each `absolute` and `fixed` element of a view, and
  * the frame clips them. No `z-index` of a view leaves the stacking context of the picture. An element that reaches past
  * the right or the bottom edge counts for the size of the picture.
+ *
+ * With `onPick`, an Alt+click (primary button) on the picture gives `onPick` the ID of the nearest wrapper
+ * `[data-wishem-entity]` inside the picture, and nothing on a free place. Capture listeners on `window` stop each
+ * event of that press (`pointerdown` to `click`, and each `dblclick` with Alt) before a view or the focus rule sees it.
+ * With `outline`, a layer above the picture draws one ring around each wrapper of that entity. The layer is
+ * `aria-hidden`, takes no press, and changes no size. A `requestAnimationFrame` loop reads the rectangles.
  */
-export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, children }: StageFrameProps) => {
+export const StageFrame = ({
+  message,
+  notes = [],
+  takesKeys = false,
+  frameRef,
+  outline,
+  onPick,
+  children,
+}: StageFrameProps) => {
   const frame = useRef<HTMLElement | null>(null)
   const setFrame = useCallback(
     (element: HTMLElement | null) => {
@@ -121,8 +243,12 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
   const [bare, setBare] = useState(false)
   const [keyless, setKeyless] = useState(false)
   const last = useRef<HTMLElement | null>(null)
+  const layer = useRef<HTMLDivElement>(null)
+  const pick = useRef(onPick)
+  pick.current = onPick
+  const picks = message === undefined && onPick !== undefined
 
-  const takeFocus = (event: MouseEvent<HTMLElement>) => {
+  const takeFocus = (event: ReactMouseEvent<HTMLElement>) => {
     const node = frame.current
     const inner = picture.current
     if (takesKeys || node === null || inner === null || !(event.target instanceof Element)) {
@@ -166,7 +292,16 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
     const later = () => {
       request ??= requestAnimationFrame(update)
     }
-    const mutation = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(later)
+    // A move of a ring starts no fit.
+    const mutation =
+      typeof MutationObserver === 'undefined' ? undefined : (
+        new MutationObserver((records) => {
+          const marks = layer.current
+          if (marks === null || !records.every((record) => marks.contains(record.target))) {
+            later()
+          }
+        })
+      )
     const update = () => {
       request = undefined
       if (outer !== null && inner !== null) {
@@ -212,6 +347,48 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
     }
   })
 
+  useLayoutEffect(() => {
+    if (!picks) {
+      return undefined
+    }
+    let swallow = false
+    const handle = (event: Event) => {
+      const inner = picture.current
+      const target = event.target
+      const inside = inner !== null && target instanceof Node && inner.contains(target)
+      if (event.type === 'pointerdown') {
+        const press = event as PointerEvent
+        swallow = inside && press.button === 0 && press.isPrimary && press.altKey
+        if (swallow) {
+          press.stopImmediatePropagation()
+          const wrapper = target instanceof Element ? target.closest(ENTITY) : null
+          const entity =
+            wrapper !== null && inner?.contains(wrapper) === true ? wrapper.getAttribute('data-wishem-entity') : null
+          if (entity !== null) {
+            pick.current?.(entity)
+          }
+        }
+        return
+      }
+      const stop = inside && (swallow || (event.type === 'dblclick' && (event as globalThis.MouseEvent).altKey))
+      if (stop) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+      if (event.type === 'click') {
+        swallow = false
+      }
+    }
+    for (const type of PRESS_EVENTS) {
+      window.addEventListener(type, handle, true)
+    }
+    return () => {
+      for (const type of PRESS_EVENTS) {
+        window.removeEventListener(type, handle, true)
+      }
+    }
+  }, [picks])
+
   const shownNotes = keyless && !takesKeys ? [...notes, KEYLESS_NOTE] : notes
 
   return (
@@ -229,7 +406,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
     >
       {message === undefined ?
         <>
-          <div ref={box}>
+          <div ref={box} className='relative'>
             {/* `translate` makes the picture the containing block of `fixed` elements. 178 px is the room of the lowest frame. */}
             <div
               ref={picture}
@@ -238,6 +415,7 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
             >
               {children}
             </div>
+            <OutlineLayer layerRef={layer} outline={outline} />
           </div>
           {shownNotes.length > 0 && (
             <div className='relative z-10 mt-2 bg-ground text-ui text-fg-muted'>

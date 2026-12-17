@@ -6,7 +6,7 @@ import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
-import { freshCopy } from '@thrashplay/wishem-trial-game'
+import { freshCopy, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { createPinFixture, type PinFixture } from '@thrashplay/wishem-trial-game/trial-pin.fixture'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
@@ -176,6 +176,100 @@ describe('init makes the run folder', () => {
   )
 
   it(
+    'records the four models in run.json, and `none` for a role with no model call',
+    async () => {
+      const made = await setup({
+        agentModel: 'none',
+        judge: { samples: 3, model: 'judge-model', checkModel: 'none' },
+      })
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect([saved.designerModel, saved.agentModel, saved.judge.model, saved.judge.checkModel]).toEqual([
+        'designer-model',
+        'none',
+        'judge-model',
+        'none',
+      ])
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'uses claude-opus-5-5 as the model of the in-app agent when the config has no agentModel, and records it',
+    async () => {
+      const made = await setup()
+      const { agentModel: _omitted, ...rest } = config()
+      await writeFile(made.configFile, JSON.stringify(rest))
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.agentModel).toBe('claude-opus-5-5')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records 5 judge samples in run.json when the config has no samples, and keeps a value that the config gives',
+    async () => {
+      const made = await setup()
+      const { samples: _omitted, ...judge } = config().judge
+      await writeFile(made.configFile, JSON.stringify({ ...config(), judge }))
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.judge).toEqual({ samples: 5, model: 'judge-model', checkModel: 'check-model' })
+      expect((await readRun(made.run)).judge.samples).toBe(5)
+
+      const other = await setup({ judge: { samples: 2, model: 'judge-model', checkModel: 'check-model' } })
+      await init(other)
+      expect((await readRun(other.run)).judge.samples).toBe(2)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records the sha256 of each slot file of the copy at init',
+    async () => {
+      const made = await setup()
+      const facts = await init(made)
+      const slots = (await readAssetSlots(made.project)).slots.map(({ name }) => name)
+      const bytes = await readFile(join(made.project, slotFile(slots[0])))
+      expect(facts.startSlots?.[slots[0]]).toBe(createHash('sha256').update(bytes).digest('hex'))
+      expect((await readRun(made.run)).startSlots).toEqual(facts.startSlots)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records the leak check on when the config has none, and off when it says so',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).leakCheck).toBe('on')
+
+      const other = await setup({ leakCheck: 'off' })
+      await init(other)
+      expect((await readRun(other.run)).leakCheck).toBe('off')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records baseline false when the config has none, and true when it says so',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).baseline).toBe(false)
+
+      const other = await setup({ baseline: true })
+      await init(other)
+      expect((await readRun(other.run)).baseline).toBe(true)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'ends with a fault when the folder exists and is not empty, and changes no file',
     async () => {
       const made = await setup()
@@ -305,6 +399,8 @@ describe('the run configuration', () => {
     ['gates', { palette: { maxColors: 'x' } }, 'palette.maxColors is not a number or a flag'],
     ['judge', { samples: 0, model: 'm', checkModel: 'c' }, 'samples is not a whole number above 0'],
     ['designerModel', 7, 'is not a text'],
+    ['baseline', 'yes', 'is not true or false'],
+    ['leakCheck', 'maybe', 'is not on or off'],
   ])(
     'names the key %s with the value %j',
     async (key, value, fault) => {

@@ -7,7 +7,15 @@ import { readFile } from 'node:fs/promises'
 import { createChangeList, createWishList } from '@thrashplay/wishem-agent'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import { recordedLibrary } from '@thrashplay/wishem-construct-manager/node'
-import { createAssetFilesPart, createByteIndex, createCode, createProblems, createStore } from '@thrashplay/wishem-core'
+import {
+  createAssetFilesPart,
+  createByteIndex,
+  createCode,
+  createModelLoad,
+  createProblems,
+  createStore,
+  PRODUCT_LOADER_ID,
+} from '@thrashplay/wishem-core'
 import type { AssetFilesPart, ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { createHub, type HubRecord } from '@thrashplay/wishem-hub'
 import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
@@ -39,6 +47,16 @@ const hub = createHub({
     // A workbench with no product script and no product view has no such part.
     ...('product-code' in state ? [createCode({ id: 'product-code', files: state['product-code'] as CodePart })] : []),
     ...('problems' in state ? [createProblems()] : []),
+    // A workbench with a product that starts with a correct model has the part `product-load` too.
+    ...('product-load' in state ?
+      [
+        createModelLoad({
+          store: 'product',
+          loader: PRODUCT_LOADER_ID,
+          loaded: (state['product-load'] as { loaded: boolean }).loaded,
+        }),
+      ]
+    : []),
     createConstructList(),
     createWishList(),
     createChangeList(),

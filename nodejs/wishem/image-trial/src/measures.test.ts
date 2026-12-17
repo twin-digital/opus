@@ -2,7 +2,7 @@
 import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { GENERATE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE, SIZE_CHECK_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { GENERATE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE, FILE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hash, ident, RECOLOUR_TYPE, stateOfHubSlots, WISHED_FILES, writeModel, type Spec } from './made-fixture.js'
 import { formatMeasures, measureRun, writeMeasures, type Measure } from './measures.js'
@@ -122,7 +122,7 @@ const makeWorld = async (options: { driver?: boolean } = {}): Promise<World> => 
           output: [hash('1')],
         },
         { ...stage(RECOLOUR_TYPE, 'Recolour', 2), output: [hash('1')] },
-        { ...stage(SIZE_CHECK_TYPE, 'Size', 4), output: [hash('1')] },
+        { ...stage(FILE_TYPE, 'File', 4), output: [hash('1')] },
         {
           ...stage(JUDGE_TYPE, 'Judge', 2, { output: [picture('1', { run: 1, number: 1, refused: 1 })] }),
         },
@@ -258,8 +258,9 @@ describe('measureRun', () => {
     expect(valueOf(measures, 'set judge runs')).toBe(1)
     expect(valueOf(measures, 'judge runs')).toBe(4)
     expect(valueOf(measures, 'runs of stages that cost money')).toBe(8)
-    expect(valueOf(measures, 'runs of stages that cost no money')).toBe(2)
-    expect(valueOf(measures, 'check runs')).toBe(4)
+    expect(valueOf(measures, 'runs of stages that cost no money')).toBe(6)
+    expect(valueOf(measures, 'check runs')).toBeUndefined()
+    expect(valueOf(measures, 'stock steps and written steps')).toEqual({ stock: 6, written: 1 })
     expect(valueOf(measures, 'submits')).toBe(2)
     expect(valueOf(measures, 'judge tokens')).toEqual({ input: 105, output: 11 })
   })

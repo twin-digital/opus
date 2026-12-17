@@ -240,6 +240,20 @@ test('with no issue in the brief and the description, the fault shows the line I
       'A valid line for the role implementer: Check: --implementers <n> --total <n> --stability-running <n> --stability-ready <n> --row "<row>"',
   )
 })
+test('it refuses a brief that names the number of another issue than its line Issue', () => {
+  const dir = state()
+  const call = review('--delegation --total 0 --row "| a7 | #1805 T1 review |"', {
+    prompt:
+      'Role: re-review\nIssue: #1805\nCheck: --delegation --total 0 --row "| a7 | #1805 T1 review |"\n\nDo gh api repos/twin-digital/opus/issues/1661.\n',
+  })
+  const result = hook(dir, call)
+  assert.equal(result.decision, 'deny')
+  assert.match(
+    result.reason,
+    /^flow-hook: dispatch refused: dispatch check: the brief has the line "Issue: #1805" and also names another issue: #1661 in "issues\/1661"\. Write the brief again with the lines of the brief head of the lead card, and do not copy an old brief\. When the brief names another issue on purpose, put it on the line "Also: #<m>"\./,
+  )
+  assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
+})
 test('the valid line of a delegation role is the delegation form', () => {
   const dir = state()
   const call = {

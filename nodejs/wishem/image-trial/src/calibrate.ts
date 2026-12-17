@@ -69,6 +69,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },
@@ -94,10 +95,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
           throw new RunError(`${pictures}/${label}/${name}.png is not a PNG file`)
         }
       }
-      const results = await judge.judgePictures(
-        named.map(({ picture }) => picture),
-        options,
-      )
+      const results = await judge.judgePictures(named, options)
       const full = names.every((name) => list.includes(name))
       const set =
         full ?

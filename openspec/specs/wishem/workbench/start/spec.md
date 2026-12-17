@@ -102,7 +102,22 @@ The option `--product <folder>` of the `start` script of the workbench page SHAL
 #### Scenario: A product that is not correct
 
 - **WHEN** a person runs the script with `--product` and a product folder whose `state.json` is not valid JSON
-- **THEN** the command prints a problem that names the absolute path of that `state.json`, serves no page, the port of the hub is free again, and the command stops with a non-zero exit code
+- **THEN** the command prints a problem that names the absolute path of that `state.json`, then `wishem: product: the model is not correct, so the product is empty until its files are correct`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then `wishem: workbench at <address>`; the part `product` holds an empty model, and the part `product-load` is `{ "loaded": false }`
+
+#### Scenario: A definition file that is not correct
+
+- **WHEN** a person runs the script with `--product` and a product folder in which a definition file has a field type that does not exist
+- **THEN** the command prints the problem with the absolute path of that definition file and the same two lines, and serves the page
+
+#### Scenario: A product folder that does not exist
+
+- **WHEN** a person runs the script with `--product ./missing`
+- **THEN** the command prints the problem of the folder and `wishem: the model is not correct, so the workbench did not start`, serves no page, the port of the hub is free again, and the command stops with a non-zero exit code
+
+#### Scenario: The workbench model is not correct
+
+- **WHEN** a person runs the script with `--product` and a correct product folder, and `state.json` of the model folder of the workbench is not valid JSON
+- **THEN** the command prints the problem and `wishem: the model is not correct, so the workbench did not start`, serves no page, and stops with a non-zero exit code
 
 ### Requirement: The start script runs the construct manager with a mounted product
 
@@ -183,7 +198,7 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 #### Scenario: Scripts that are not correct
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder in which two scripts have one component type
-- **THEN** the command prints `wishem: the product scripts are not correct: ` and the error that names the two sidecars, serves no page, and stops with a non-zero exit code
+- **THEN** the command prints `wishem: the product scripts are not correct: ` and the error that names the two sidecars, then `wishem: the workbench starts with this problem; the problems panel shows it`, and serves the page
 
 #### Scenario: Product scripts with no product
 
@@ -202,7 +217,12 @@ The `start` script SHALL load and check the scripts of `--product-scripts` in a 
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder with a script that does not end when it loads
-- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, then `wishem: the workbench starts with this problem; the problems panel shows it`, serves the page, and the part `problems` holds the row `The check did not end in 5 seconds.`
+
+#### Scenario: A script with a syntax error
+
+- **WHEN** a person runs the script with `--product-scripts` and a folder in which `Count.ts` has a syntax error
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ` and the error, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then `wishem: workbench at <address>`
 
 ### Requirement: The start script serves the tool server
 
@@ -534,3 +554,44 @@ The start script SHALL take the option `--project <folder>` (`project: { root }`
 
 - **WHEN** the start script runs with `--project my-game` and no `--product`
 - **THEN** it prints `wishem: --project needs --product`, serves no page, and stops with a non-zero exit code
+
+### Requirement: A failed check of the product scripts does not stop the start
+
+When the check of `--product-scripts` fails, the start script SHALL print the line of the problem, then `wishem: the workbench starts with this problem; the problems panel shows it`, and SHALL start the workbench. A fault of the workbench scripts (`--scripts`) SHALL still stop the start.
+
+#### Scenario: A sidecar with no prop map
+
+- **WHEN** a person runs the script with `--product-scripts` and a folder in which `Count.script.json` has no prop map
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.script.json: the sidecar has no prop map. Run the generator to write it.`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then `wishem: workbench at <address>`
+
+### Requirement: A product model that is not correct does not stop the start
+
+When the product model is not correct at the start, the script SHALL print each problem, then `wishem: product: the model is not correct, so the product is empty until its files are correct`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and SHALL serve the page. A product folder that does not exist, and a workbench model that is not correct, SHALL stop the start.
+
+#### Scenario: The lines of the start
+
+- **WHEN** a person runs the script with `--product` and a product folder whose `state.json` is not valid JSON
+- **THEN** the line `wishem: the workbench starts with this problem; the problems panel shows it` comes after the problem and before `wishem: workbench at <address>`
+
+### Requirement: The product loads after a repair with no restart
+
+While the workbench runs with a product model that is not correct, a save that makes the product model folder correct SHALL load the model in 5 seconds, with no restart and no reload of the page. The script SHALL print `wishem: product: the model is correct: <counts>`. The run of the product SHALL then work.
+
+#### Scenario: A repair of state.json
+
+- **WHEN** the workbench started with a `state.json` of the product that is not valid JSON, and the person saves a correct `state.json`
+- **THEN** in 5 seconds the part `product` holds the entities of the file, the part `product-load` is `{ "loaded": true }`, the part `problems` has no key `model`, and `constructs/start` with `play` gives a running product construct
+
+### Requirement: A wish cannot change a product that is not loaded
+
+While the part `product-load` is `{ "loaded": false }`, a tool call of the agent that changes the product model SHALL get an error whose text starts with `The store refused the change.` and holds `The model of the product on the disk is not correct, so the product cannot change. Repair the file that the problems panel names.` No file of the product model folder SHALL change.
+
+#### Scenario: addEntity with call-tools
+
+- **WHEN** a person runs `call-tools.ts` with a product whose `state.json` is not valid JSON and a file with one call of `addEntity` with the target `product`
+- **THEN** the line of the result starts with `wishem: call 1 addEntity: error: The store refused the change.` and holds that text, and the bytes of each file of the product model folder are the same as before the start
+
+#### Scenario: A play test of a held product
+
+- **WHEN** the part `product-load` is `{ "loaded": false }` and the agent calls `playTest`, `keepPlayTest`, or `runPlayTests`
+- **THEN** the result is an error with the text `The model of the product on the disk is not correct. Repair the file, then press Run.`, no construct starts, and no file of the product model folder changes

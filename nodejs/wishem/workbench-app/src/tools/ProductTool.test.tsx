@@ -5,6 +5,7 @@ import {
   createAssetFilesPart,
   createStore,
   PRODUCT_ASSET_FILES_ID,
+  PRODUCT_LOAD_ID,
   storeInputs,
 } from '@thrashplay/wishem-core'
 import { createHub, hubInputs, LinkClosedError, type Hub, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
@@ -804,7 +805,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product, product-code, store, and the parts of the asset files', () => {
+  it('reads no part other than product, product-load, store, product-code, code, constructs, and the parts of the asset files', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -816,9 +817,19 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    const allowed = ['product', 'product-code', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    const allowed = [
+      'product',
+      PRODUCT_LOAD_ID,
+      'product-code',
+      'code',
+      'store',
+      'constructs',
+      ASSET_FILES_ID,
+      PRODUCT_ASSET_FILES_ID,
+    ]
     expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
+    expect(accessed).toContain('code')
   })
 
   describe('a script fault of the stage link', () => {
@@ -2241,6 +2252,93 @@ describe('ProductTool', () => {
         expect(container.textContent).not.toContain('ERROR')
         expect(items()).toHaveLength(0)
       })
+    })
+  })
+
+  describe('a pick of the stage', () => {
+    const scrolls: { row: Element; options: unknown }[] = []
+
+    beforeEach(() => {
+      scrolls.length = 0
+      Element.prototype.scrollIntoView = function (this: Element, options?: boolean | ScrollIntoViewOptions) {
+        scrolls.push({ row: this, options })
+      }
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    const mount = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [], entities: [] } }),
+          createStore({ id: 'product', model: productModel }),
+        ],
+      })
+      hub.start()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      return (extra: Partial<ProductToolProps>) => {
+        act(() => {
+          root.render(
+            <ProductTool
+              port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+              input={undefined}
+              stage={STAGE_OFF}
+              {...extra}
+            />,
+          )
+        })
+      }
+    }
+    const current = () => container.querySelector('nav [aria-current="true"]')
+    const chooseWorkbench = (show: (extra: Partial<ProductToolProps>) => void) => {
+      show({})
+      pressElement(textbox('Model'))
+      const options = Array.from(document.querySelectorAll('[role="option"]'))
+      pressElement(options.find((option) => option.textContent === 'Workbench (tools)') as Element)
+    }
+
+    it('selects the entity of a new n with the source product, from the workbench', () => {
+      const show = mount()
+      const reported: (readonly string[])[] = []
+      const onSelection = (selection: readonly string[]) => reported.push(selection)
+      chooseWorkbench(show)
+      expect(textbox('Model').textContent).toBe('Workbench (tools)')
+      show({ onSelection, pick: { n: 1, entity: SECOND_ENTITY } })
+      expect(textbox('Model').textContent).toBe('Game')
+      expect(current()?.getAttribute('data-entity-row')).toBe(SECOND_ENTITY)
+      expect(reported.at(-1)).toEqual([`product:${SECOND_ENTITY}`])
+    })
+
+    it('scrolls the row with block nearest', () => {
+      const show = mount()
+      show({ pick: { n: 1, entity: SECOND_ENTITY } })
+      const hit = scrolls.filter(({ row }) => row.getAttribute('data-entity-row') === SECOND_ENTITY)
+      expect(hit.length).toBeGreaterThan(0)
+      expect(hit.at(-1)?.options).toEqual({ block: 'nearest' })
+    })
+
+    it('moves no focus', () => {
+      const show = mount()
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      outside.focus()
+      show({ pick: { n: 1, entity: SECOND_ENTITY } })
+      expect(document.activeElement).toBe(outside)
+      outside.remove()
+    })
+
+    it('does nothing for the same n again, and selects again for a new n', () => {
+      const show = mount()
+      show({ pick: { n: 1, entity: SECOND_ENTITY } })
+      pressElement(container.querySelector(`[data-entity-row="${SAMPLE_ENTITY}"]`) as Element)
+      expect(current()?.getAttribute('data-entity-row')).toBe(SAMPLE_ENTITY)
+      scrolls.length = 0
+      show({ pick: { n: 1, entity: SECOND_ENTITY } })
+      expect(current()?.getAttribute('data-entity-row')).toBe(SAMPLE_ENTITY)
+      expect(scrolls).toHaveLength(0)
+      show({ pick: { n: 2, entity: SECOND_ENTITY } })
+      expect(current()?.getAttribute('data-entity-row')).toBe(SECOND_ENTITY)
     })
   })
 })

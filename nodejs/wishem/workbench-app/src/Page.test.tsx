@@ -8,7 +8,9 @@ import {
   createCode,
   createPackages,
   createProblems,
+  createModelLoad,
   createStore,
+  PRODUCT_LOADER_ID,
   storeInputs,
   type Model,
 } from '@thrashplay/wishem-core'
@@ -27,6 +29,7 @@ import { SEEN_TOOLS_KEY } from './seen-tools.js'
 import { createViewFailures } from './view-failures.js'
 import { guardViews } from './view-guard.js'
 import { useRender } from './test/render.js'
+import { pressElement } from './test/press.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
@@ -47,7 +50,12 @@ import {
   workbenchModel,
 } from './test/image-page.js'
 
-const seen = vi.hoisted(() => ({ panel: [] as unknown[], product: [] as unknown[], type: [] as unknown[] }))
+const seen = vi.hoisted(() => ({
+  panel: [] as unknown[],
+  product: [] as unknown[],
+  type: [] as unknown[],
+  run: [] as unknown[],
+}))
 
 vi.mock('./components/ProblemsPanel.js', async (original) => {
   const actual = await original<typeof import('./components/ProblemsPanel.js')>()
@@ -66,6 +74,16 @@ vi.mock('./tools/ProductTool.js', async (original) => {
     ProductTool: (props: Parameters<typeof actual.ProductTool>[0]) => {
       seen.product.push(props)
       return actual.ProductTool(props)
+    },
+  }
+})
+vi.mock('./tools/RunTool.js', async (original) => {
+  const actual = await original<typeof import('./tools/RunTool.js')>()
+  return {
+    ...actual,
+    RunTool: (props: Parameters<typeof actual.RunTool>[0]) => {
+      seen.run.push(props)
+      return actual.RunTool(props)
     },
   }
 })
@@ -286,6 +304,95 @@ describe('Page', () => {
       const label = Array.from(container.querySelectorAll('main label')).find((item) => item.textContent === 'Model')
       expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Game')
       expect(container.querySelectorAll('main nav li button')).toHaveLength(1)
+    })
+
+    describe('a product model that is not correct', () => {
+      const heldHub = (loaded: boolean): Hub => {
+        const hub = createHub({
+          subsystems: [
+            createStore({ model: { definitions: [definition], entities: state.entities } }),
+            createStore({ id: 'product', model: productModel }),
+            createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded }),
+            createWishList(),
+            createProblems(),
+          ],
+        })
+        hub.start()
+        return hub
+      }
+      const showProblems = () =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('main button')).find(
+          (button) => button.textContent === 'Show problems',
+        )
+      const dockTab = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]')).find(
+          (tab) => tab.textContent.startsWith('Problems'),
+        )
+      const store = (record: Record<string, unknown>) => {
+        localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+      }
+
+      beforeEach(() => {
+        const items = new Map<string, string>()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => items.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            items.set(key, value)
+          },
+        })
+      })
+
+      it('shows the message and no entity list while the product is not loaded', () => {
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(container.querySelector('main section[aria-label="Product model"]')).not.toBeNull()
+        expect(container.querySelector('main nav[aria-label="Entities"]')).toBeNull()
+      })
+
+      it('selects the tab Problems and moves the focus to it with Show problems', () => {
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('false')
+        pressElement(showProblems() as HTMLButtonElement)
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('true')
+        expect(document.activeElement).toBe(dockTab())
+      })
+
+      it('unfolds a folded dock with Show problems', () => {
+        store({ dockFolded: true })
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(container.querySelector('[data-folded]')).not.toBeNull()
+        pressElement(showProblems() as HTMLButtonElement)
+        expect(container.querySelector('[data-folded]')).toBeNull()
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('true')
+        expect(document.activeElement).toBe(dockTab())
+      })
+
+      it('moves the focus to the entity list when the model loads while the focus is on the button', async () => {
+        const hub = heldHub(false)
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        act(() => {
+          showProblems()?.focus()
+        })
+        expect(document.activeElement).toBe(showProblems())
+        await act(async () => {
+          await hub
+            .attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+            .submit(storeInputs('product').replaceModel({ definitions: [], entities: [], assets: [] }))
+        })
+        expect(container.querySelector('main section[aria-label="Product model"]')).toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('main nav[aria-label="Entities"]'))
+      })
+
+      it('moves the focus nowhere when the model loads while the focus is elsewhere', async () => {
+        const hub = heldHub(false)
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        const before = document.activeElement
+        await act(async () => {
+          await hub
+            .attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+            .submit(storeInputs('product').replaceModel({ definitions: [], entities: [], assets: [] }))
+        })
+        expect(document.activeElement).toBe(before)
+      })
     })
 
     it('shows the zero state and no panel with no part product', () => {
@@ -986,6 +1093,69 @@ describe('Page', () => {
     })
   })
 
+  describe('with the key wishem.codeTab', () => {
+    const key = (value: unknown) => {
+      sessionStorage.setItem('wishem.codeTab', JSON.stringify(value))
+    }
+    const panelOf = () => container.querySelector('section[aria-label="Component type Counter"]')
+    const draw2 = () => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [{ id: COUNTER_TYPE, label: 'Counter', fields: [] }],
+              entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, {})] }],
+            },
+          }),
+        ],
+      })
+      hub.start()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+    }
+
+    it('opens the panel of the key on the tab Code with its status line', () => {
+      key({ target: 'product', type: COUNTER_TYPE, status: 'Not made. The workbench did not answer.' })
+      draw2()
+      expect(panelOf()).not.toBeNull()
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Code')
+      expect(panelOf()?.querySelector('[data-new-status]')?.textContent).toBe('Not made. The workbench did not answer.')
+      expect(document.activeElement).not.toBe(panelOf()?.querySelector('h2'))
+    })
+
+    it('opens no panel with no key, and with a key that is not correct', () => {
+      draw2()
+      expect(panelOf()).toBeNull()
+      act(() => {
+        root.render(null)
+      })
+      sessionStorage.setItem('wishem.codeTab', '{"target":"x"}')
+      draw2()
+      expect(panelOf()).toBeNull()
+    })
+
+    it('removes the key at the close of the panel, and a new open of the type shows the tab Wish', () => {
+      key({ target: 'product', type: COUNTER_TYPE })
+      draw2()
+      act(() => {
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent.includes('Back'))
+          ?.click()
+      })
+      expect(sessionStorage.getItem('wishem.codeTab')).toBeNull()
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
+      })
+      act(() => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('legend button'))
+          .find((b) => b.textContent === 'Counter')
+          ?.click()
+      })
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Wish')
+    })
+  })
+
   describe('a row of the Problems panel goes to its place', () => {
     const rows = {
       entity: {
@@ -1017,15 +1187,24 @@ describe('Page', () => {
         thing: { kind: 'entity' as const, entity: 'e_gone0000', label: 'Entity e_gone0000' },
       },
     }
-    const goHub = (options: { second?: boolean; agent?: boolean } = {}) => {
+    const IMAGE_TYPE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+    const ASSET = 'a_00000001-0000-4000-8000-000000000000'
+    const ZETA_TYPE = 'ct_7a1e0000-0000-4000-8000-00000000007a'
+    let lastHub: Hub | undefined
+    const goHub = (
+      options: { second?: boolean; agent?: boolean; run?: boolean; asset?: boolean; zeta?: boolean } = {},
+    ) => {
       const hub = createHub({
         subsystems: [
           createStore({ model: { definitions: [definition], entities: state.entities } }),
           createStore({
             id: 'product',
             model: {
+              ...(options.asset && { assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, IMAGE_TYPE)] }] }),
               definitions: [
                 { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+                ...(options.asset ? [{ id: IMAGE_TYPE, label: 'Image', fields: [] }] : []),
+                ...(options.zeta ? [{ id: ZETA_TYPE, label: 'Zeta', fields: [] }] : []),
               ],
               entities: [
                 {
@@ -1054,18 +1233,34 @@ describe('Page', () => {
           }),
           createProblems(),
           ...(options.agent ? [createWishList()] : []),
+          ...(options.run ? [createConstructList()] : []),
         ],
       })
       hub.start()
       return hub
     }
-    const setup = async (options: { second?: boolean; agent?: boolean } = {}) => {
+    const setup = async (
+      options: {
+        second?: boolean
+        agent?: boolean
+        run?: boolean
+        asset?: boolean
+        zeta?: boolean
+        input?: boolean
+      } = {},
+    ) => {
       const hub = goHub(options)
+      lastHub = hub
       const list = attachProblemList(hub)
+      seen.run.length = 0
       seen.panel.length = 0
       seen.product.length = 0
       seen.type.length = 0
-      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      draw({
+        port: hub.attach({ id: 'screen', kind: 'output' }),
+        input: options.input ? hub.attach({ id: 'screen-input', kind: 'input' }) : undefined,
+        views,
+      })
       await act(async () => {
         await list.set('model', [rows.entity, rows.type, rows.code, rows.gone])
       })
@@ -1176,6 +1371,21 @@ describe('Page', () => {
       expect((seen.product.at(-1) as { problems: unknown }).problems).toBe(list)
       expect((seen.type.at(-1) as { problems: unknown }).problems).toBe(list)
       expect(list).toHaveLength(4)
+    })
+
+    it('selects the tab Game when another left tab is selected', async () => {
+      const layout = JSON.stringify({ version: 1, dockFolded: false, tab: 'settings' })
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => (key === LAYOUT_KEY ? layout : null),
+        setItem: () => undefined,
+      })
+      await setup()
+      const selectedLeft = () =>
+        container.querySelector('[role="tablist"][aria-label="Workbench"] [role="tab"][aria-selected="true"]')
+          ?.textContent
+      expect(selectedLeft()).toBe('Settings')
+      goTo('bad count')
+      expect(selectedLeft()).toBe('Game')
     })
 
     it('shows the line of a place that is found', async () => {
@@ -1311,6 +1521,183 @@ describe('Page', () => {
       })
     })
 
+    describe('a pick of the stage', () => {
+      const SECOND = 'e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d'
+      const editor = () => EditorView.findFromDOM(container.querySelector('.cm-editor') as HTMLElement) as EditorView
+      const named = (name: string) =>
+        Array.from(container.querySelectorAll('button')).find((b) => b.textContent === name)
+      const lastRun = () => seen.run.at(-1) as { outline?: string; onPick?: (entity: string) => void }
+      const lastPick = () => (seen.product.at(-1) as { pick?: { n: number; entity: string } }).pick
+      const pick = (entity: string) => {
+        act(() => {
+          lastRun().onPick?.(entity)
+        })
+      }
+      const tabs = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Workbench"] [role="tab"]'))
+      const selectedTab = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent
+      const current = () => container.querySelector('nav [aria-current="true"]')?.getAttribute('data-entity-row')
+      const memory = new Map<string, string>()
+      const chooseWorkbench = () => {
+        const trigger = (
+          Array.from(container.querySelectorAll('label')).find(
+            (item) => item.textContent === 'Model',
+          ) as HTMLLabelElement
+        ).control as HTMLElement
+        act(() => {
+          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+            trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+          }
+        })
+        act(() => {
+          const option = Array.from(document.querySelectorAll('[role="option"]')).find(
+            (item) => item.textContent === 'Workbench (tools)',
+          ) as HTMLElement
+          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+            option.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+          }
+        })
+      }
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+
+      it('selects the tab Game and the entity', async () => {
+        await setup({ second: true, run: true })
+        act(() => {
+          tabs()
+            .find((tab) => tab.textContent === 'Packages')
+            ?.click()
+        })
+        expect(selectedTab()).toBe('Packages')
+        pick(SECOND)
+        expect(selectedTab()).toBe('Game')
+        expect(lastPick()?.entity).toBe(SECOND)
+        expect(current()).toBe(SECOND)
+      })
+
+      it('gives a new n for each pick', async () => {
+        await setup({ second: true, run: true })
+        pick(SECOND)
+        const first = lastPick()?.n ?? 0
+        pick(SECOND)
+        expect(lastPick()?.n).toBe(first + 1)
+      })
+
+      it('asks Leave with text that is not saved? for a dirty draft, and Cancel keeps the panel', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        act(() => {
+          editor().dispatch({ changes: { from: 0, insert: 'x' } })
+        })
+        pick(SECOND)
+        expect(container.querySelector('[data-leave-check]')?.textContent).toContain(
+          'Leave with text that is not saved?',
+        )
+        expect(typePanel()).not.toBeNull()
+        press(named('Cancel'))
+        expect(typePanel()).not.toBeNull()
+        expect(editor().state.doc.toString().startsWith('x')).toBe(true)
+        expect(lastPick()).toBeUndefined()
+      })
+
+      it('selects the entity at Leave', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        act(() => {
+          editor().dispatch({ changes: { from: 0, insert: 'x' } })
+        })
+        pick(SECOND)
+        press(named('Leave'))
+        expect(typePanel()).toBeNull()
+        expect(lastPick()?.entity).toBe(SECOND)
+        expect(current()).toBe(SECOND)
+      })
+
+      it('closes an open panel with no draft at once', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        pick(SECOND)
+        expect(container.querySelector('[data-leave-check]')).toBeNull()
+        expect(typePanel()).toBeNull()
+        expect(current()).toBe(SECOND)
+      })
+
+      it('changes nothing for an ID that the product does not hold', async () => {
+        await setup({ second: true, run: true })
+        pick(SAMPLE_ENTITY)
+        act(() => {
+          tabs()
+            .find((tab) => tab.textContent === 'Packages')
+            ?.click()
+        })
+        const before = lastPick()
+        pick('e_unknown0')
+        expect(lastPick()).toBe(before)
+        expect(selectedTab()).toBe('Packages')
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+      })
+
+      it('gives RunTool the outline of the product entity of the selection', async () => {
+        await setup({ second: true, run: true })
+        expect(lastRun().outline).toBeUndefined()
+        press(container.querySelectorAll('nav li button')[1])
+        expect(lastRun().outline).toBe(SECOND)
+        pick(SAMPLE_ENTITY)
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+      })
+
+      it('gives no outline with hideOutline', async () => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, hideOutline: true }))
+        await setup({ second: true, run: true })
+        pick(SAMPLE_ENTITY)
+        expect(current()).toBe(SAMPLE_ENTITY)
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('gives no outline with an asset', async () => {
+        await setup({ run: true, asset: true })
+        selectFirst()
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+        press(container.querySelector('[data-asset-option]') ?? undefined)
+        expect(container.querySelector('[data-asset-label]')).not.toBeNull()
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('gives no outline with a workbench entity', async () => {
+        await setup({ run: true })
+        selectFirst()
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+        chooseWorkbench()
+        selectFirst()
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('writes hideOutline with the toggle', async () => {
+        await setup({ run: true })
+        const toggle = () =>
+          Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Selection outline'))
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+        act(() => {
+          toggle()?.click()
+        })
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('false')
+        expect(JSON.parse(memory.get(LAYOUT_KEY) ?? '{}')).toMatchObject({ hideOutline: true })
+        act(() => {
+          toggle()?.click()
+        })
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+        expect(JSON.parse(memory.get(LAYOUT_KEY) ?? '{}')).toMatchObject({ hideOutline: false })
+      })
+    })
+
     it('puts the focus on the button of the type after the origin component, and on the entity list after the origin problem', async () => {
       await setup()
       selectFirst()
@@ -1320,6 +1707,31 @@ describe('Page', () => {
       goTo('bad type')
       press(back())
       expect(document.activeElement).toBe(container.querySelector('nav'))
+    })
+
+    describe('the origin list', () => {
+      const row = (type: string) => container.querySelector<HTMLElement>(`[data-type-row="${type}"]`)
+
+      it('opens the type of a row and puts the focus on that row after the close, not on the first row', async () => {
+        await setup({ zeta: true })
+        press(row(ZETA_TYPE) ?? undefined)
+        expect(seen.type.at(-1)).toBeDefined()
+        press(back())
+        expect(document.activeElement).toBe(row(ZETA_TYPE))
+        expect(document.activeElement).not.toBe(row(COUNTER_TYPE))
+      })
+
+      it('puts the focus on New component type after the close when the type is gone', async () => {
+        await setup({ zeta: true, input: true })
+        press(row(ZETA_TYPE) ?? undefined)
+        const input = lastHub?.attach({ id: 'remover', kind: 'input' })
+        await act(async () => {
+          await input?.submit({ type: 'product/remove-component-type', payload: { componentType: ZETA_TYPE } })
+        })
+        press(back())
+        expect(row(ZETA_TYPE)).toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('[data-new-type]'))
+      })
     })
   })
 

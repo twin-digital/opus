@@ -138,6 +138,11 @@ export interface ModelFolderStorageOptions {
    * read that ends, and only when the list differs from the last call.
    */
   onProblems?: (problems: readonly ProductProblem[]) => void
+  /**
+   * While it gives `true`, the storage reads, writes, and sends nothing: a read returns at once, a write job writes
+   * no file, and a scan of the asset files sends no input.
+   */
+  held?: () => boolean
 }
 
 /**
@@ -563,7 +568,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
    * Reads the folder. `quiet` skips the warnings when the model did not change.
    */
   const read = async (quiet: boolean) => {
-    if (closed) {
+    if (closed || options.held?.() === true) {
       return
     }
     const job = activeJob
@@ -1158,6 +1163,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const bytesRemoved: string[] = []
     const skipped: string[] = []
     const outcome = (): AssetWrite => ({ written, removed, bytesWritten, bytesRemoved, held })
+    if (options.held?.() === true) {
+      return outcome()
+    }
     const store = current()
     const plan = await planAssets(store)
     const bytePlan = await planBytes(store)
@@ -1426,7 +1434,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     const selected = [...pendingNames]
     pendingAll = false
     pendingNames.clear()
-    if (closed || table === undefined) {
+    if (closed || table === undefined || options.held?.() === true) {
       return
     }
     const scanned: AssetScan = { read: [], submitted: [] }

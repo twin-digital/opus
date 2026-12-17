@@ -11,6 +11,17 @@ import { readBuiltInStage, stagesFolder } from './node.js'
 
 const text = (file: string) => readFile(join(stagesFolder, file), 'utf8')
 
+const GATES = [
+  'Size check',
+  'Alpha check',
+  'Palette check',
+  'Margin check',
+  'Body check',
+  'Set palette check',
+  'Pair check',
+  'Series check',
+]
+
 const dirs: string[] = []
 
 afterEach(async () => {
@@ -48,16 +59,14 @@ describe('readBuiltInStage', () => {
     })
   })
 
-  it('gives the script of Size check with the helpers check-stage.ts and image-checks.ts', async () => {
-    const stage = await readBuiltInStage('Size check')
-    expect(stage?.definition).toEqual(builtInDefinitions.find(({ label }) => label === 'Size check'))
-    expect(stage?.script.code).toBe(await text('Size check.ts'))
-    expect(stage?.script.sidecar.stage).toEqual({ each: true, action: 'Check', state: ['result'] })
-    expect(stage?.script.helpers).toEqual({
-      'check-stage.ts': await text('check-stage.ts'),
-      'image-checks.ts': await text('image-checks.ts'),
-    })
-    expect(stage?.view).toBeUndefined()
+  it('gives no stage type for a trial gate', async () => {
+    for (const gate of GATES) {
+      expect(await readBuiltInStage(gate), gate).toBeUndefined()
+      expect(
+        builtInDefinitions.some(({ label }) => label === gate),
+        gate,
+      ).toBe(false)
+    }
   })
 
   it('gives no value for Pipeline, which is not a stage type', async () => {

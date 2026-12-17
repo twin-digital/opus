@@ -5,13 +5,14 @@ import type { Input } from '@thrashplay/wishem-hub'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import type { EditorState } from '@codemirror/state'
-import type { SaveCodeOutcome } from '@thrashplay/wishem-agent'
+import type { NewCodeOutcome, SaveCodeOutcome } from '@thrashplay/wishem-agent'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createEditorState } from '../components/CodeEditor.js'
 import {
   ComponentTypePanel,
   type CodeEditProps,
   type EditOutcome,
+  type NewCodeProps,
   type TypeEditProps,
 } from '../components/ComponentTypePanel.js'
 import { codeFiles, problemMarks } from '../components/problem-place.js'
@@ -25,8 +26,10 @@ import {
 } from '../components/type-edit.js'
 import { outcomeText } from '../outcome-text.js'
 import { isDirty, isEditable, type CodeDraft } from './code-drafts.js'
+import { clearCodeTab, sessionStore, writeCodeTab, type CodeTab, type CodeTabPending } from './code-tab.js'
+import { codeName, missingProps, nameInUse, propNames, validName } from './new-code.js'
 import type { PagePort } from './page-port.js'
-import { saveCode } from './save-code.js'
+import { addProps, newCode, saveCode } from './save-code.js'
 import { newId } from './new-id.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
@@ -66,6 +69,10 @@ export interface ComponentTypeToolProps {
    * that is not saved, else after `Leave` of the check.
    */
   closeGuard: { current?: (next: () => void) => void }
+  /**
+   * The place that a reload of the page kept. The tool starts on the tab `Code` with its file and its status line.
+   */
+  restore?: CodeTab
 }
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
@@ -77,6 +84,22 @@ const savedText = (outcome: Extract<SaveCodeOutcome, { status: 'saved' | 'unchan
   }
   const count = outcome.problems.length + outcome.more
   return count === 0 ? 'Saved.' : `Saved. The check found ${count} problem${count === 1 ? '' : 's'}.`
+}
+
+const NO_NAME = 'The label gives no file name.'
+const BAD_NAME = 'A name starts with a letter and has only letters and digits.'
+const PROPS_DRAFT = 'Not added. Save each file first: a change of a view sidecar reloads the page.'
+const VIEW_DRAFT = 'Not made. Save each file first: a new view reloads the page.'
+const FOLDER = { script: 'scripts', view: 'views' } as const
+
+const madeText = (outcome: Extract<NewCodeOutcome, { status: 'made' }>): string => {
+  if (outcome.checkNote !== undefined) {
+    return `Made ${outcome.path}. The check did not run: ${outcome.checkNote}`
+  }
+  const count = outcome.problems.length + outcome.more
+  return count === 0 ?
+      `Made ${outcome.path}.`
+    : `Made ${outcome.path}. The check found ${count} problem${count === 1 ? '' : 's'}.`
 }
 
 const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
@@ -96,6 +119,7 @@ export const ComponentTypeTool = ({
   reveal,
   onClose,
   closeGuard,
+  restore,
 }: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
@@ -114,10 +138,11 @@ export const ComponentTypeTool = ({
         message: reveal.message,
       }
     : undefined
-  const [tab, setTab] = useState<'wish' | 'code'>(goTo === undefined ? 'wish' : 'code')
-  const [file, setFile] = useState(goTo?.file)
+  const [tab, setTab] = useState<'wish' | 'code'>(goTo === undefined && restore === undefined ? 'wish' : 'code')
+  const [file, setFile] = useState(goTo?.file ?? restore?.file)
   const [focusHeading] = useState(
     () =>
+      restore === undefined &&
       !(
         reveal !== undefined &&
         (reveal.place.kind === 'code' || reveal.place.kind === 'type') &&
@@ -131,6 +156,17 @@ export const ComponentTypeTool = ({
   const [sentText, setSentText] = useState('')
   const [box, setBox] = useState<{ key: number; draft: string } | undefined>()
   const [seen, setSeen] = useState<{ working: boolean; stored: string | undefined }>()
+  const [making, setMaking] = useState<'script' | 'view'>()
+  const [adding, setAdding] = useState(false)
+  const [question, setQuestion] = useState<NewCodeProps['question']>()
+  const [newStatus, setNewStatus] = useState(restore?.status)
+  const [pending, setPending] = useState(restore?.pending)
+  const [opened, setOpened] = useState<string>()
+  const [focus, setFocus] = useState(restore?.focus)
+  const [fromFocus] = useState(restore?.focus !== undefined)
+  const [focusKey, setFocusKey] = useState<number>()
+  const [focusFile, setFocusFile] = useState(false)
+  const calling = useRef(false)
   const busy = useRef(false)
   const wrapper = useRef<HTMLDivElement>(null)
 
@@ -143,8 +179,11 @@ export const ComponentTypeTool = ({
   const [outside, setOutside] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState<readonly string[]>()
+  const leavingRef = useRef(leaving)
+  leavingRef.current = leaving
   const pendingClose = useRef<() => void>(undefined)
   const savingPath = useRef<string>(undefined)
+  const skipped = useRef(new Map<string, string>())
 
   const info = scriptStatus({ part: code, componentType: type, fault })
   const definition = model?.definitions.find((candidate) => candidate.id === type)
@@ -164,26 +203,103 @@ export const ComponentTypeTool = ({
   }
 
   // A new text of a file with a draft: a clean draft shows it; a dirty draft keeps its text and asks.
+  const compareText = (path: string, current: Record<string, string>): boolean => {
+    const draft = drafts.current.get(path)
+    const text = Object.hasOwn(current, path) ? current[path] : undefined
+    if (draft === undefined || text === undefined || text === draft.base) {
+      return false
+    }
+    if (savingPath.current === path) {
+      skipped.current.set(path, text)
+      return false
+    }
+    if (draft.state.doc.toString() === text) {
+      drafts.current.set(path, { ...draft, base: text })
+    } else if (isDirty(draft)) {
+      setOutside(path)
+    } else {
+      drafts.current.set(path, { base: text, state: createEditorState(path, text) })
+    }
+    return true
+  }
+
   useEffect(() => {
     let changed = false
-    for (const [path, draft] of drafts.current) {
-      const text = Object.hasOwn(code, path) ? code[path] : undefined
-      if (text === undefined || text === draft.base || savingPath.current === path) {
-        continue
+    // A file that leaves the code part leaves with its draft.
+    for (const path of Array.from(drafts.current.keys())) {
+      if (!Object.hasOwn(code, path)) {
+        drafts.current.delete(path)
+        changed = true
       }
-      changed = true
-      if (draft.state.doc.toString() === text) {
-        drafts.current.set(path, { ...draft, base: text })
-      } else if (isDirty(draft)) {
-        setOutside(path)
+    }
+    setOutside((previous) => (previous !== undefined && !Object.hasOwn(code, previous) ? undefined : previous))
+    const before = leavingRef.current
+    const remaining = before?.filter((path) => Object.hasOwn(code, path))
+    if (before !== undefined && remaining !== undefined && remaining.length !== before.length) {
+      if (remaining.length === 0) {
+        const next = pendingClose.current
+        pendingClose.current = undefined
+        setLeaving(undefined)
+        next?.()
       } else {
-        drafts.current.set(path, { base: text, state: createEditorState(path, text) })
+        setLeaving(remaining)
       }
+    }
+    for (const path of Array.from(drafts.current.keys())) {
+      changed = compareText(path, code) || changed
     }
     if (changed) {
       touch()
     }
   }, [code])
+
+  // The file of a new script or view shows, with the focus in the editor, when the code part holds it.
+  useEffect(() => {
+    if (opened !== undefined && Object.hasOwn(code, opened)) {
+      setOpened(undefined)
+      setFocusKey((key) => (key ?? 0) + 1)
+    }
+  }, [code, opened])
+
+  // A pending view that the part holds is made, also after a reload.
+  useEffect(() => {
+    if (pending?.kind === 'view' && Object.hasOwn(code, pending.path)) {
+      setPending(undefined)
+      setNewStatus(`Made ${pending.path}.`)
+      setFocus(pending.path)
+      setFocusKey((key) => (key ?? 0) + 1)
+    }
+  }, [code, pending])
+
+  // A panel that starts from a key with `focus` gives the focus to the file after the reload.
+  useEffect(() => {
+    if (fromFocus && focus !== undefined && Object.hasOwn(code, focus)) {
+      setFocus(undefined)
+      setFile(focus)
+      setFocusKey((key) => (key ?? 0) + 1)
+    }
+  }, [code, focus, fromFocus])
+
+  // After an add to the prop map, the focus goes to the select `File`, because the callout with the button is gone.
+  useEffect(() => {
+    if (focusFile && tab === 'code') {
+      setFocusFile(false)
+      wrapper.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+    }
+  }, [focusFile, tab])
+
+  // A pending add that the part holds is done, also after a reload.
+  useEffect(() => {
+    if (pending?.kind !== 'props') {
+      return
+    }
+    const names = propNames(code[pending.path], pending.fields)
+    if (names !== undefined) {
+      setPending(undefined)
+      setNewStatus(`Added to the prop map: ${names.join(', ')}.`)
+      setFocusFile(true)
+    }
+  }, [code, pending])
 
   const n = goTo?.n
   const markedLine = useMemo(
@@ -213,6 +329,7 @@ export const ComponentTypeTool = ({
     const path = shownFile
     const text = draft.state.doc.toString()
     savingPath.current = path
+    skipped.current.delete(path)
     setSaving(true)
     const outcome = await saveCode({ target, path, code: text, base: draft.base })
     savingPath.current = undefined
@@ -234,6 +351,11 @@ export const ComponentTypeTool = ({
         more: outcome.more,
         note: savedText(outcome),
       })
+      // A text that landed during the save is compared again.
+      const landed = skipped.current.get(path)
+      if (landed !== undefined && compareText(path, { [path]: landed })) {
+        touch()
+      }
     }
   }
   const takeText = (path: string, keep: boolean) => {
@@ -248,6 +370,153 @@ export const ComponentTypeTool = ({
   const dirtyPaths = Array.from(drafts.current)
     .filter(([, draft]) => isDirty(draft))
     .map(([path]) => path)
+
+  // The key `wishem.codeTab` keeps the place of the tab `Code` through a reload of the page.
+  const placeFile = pending?.kind === 'view' ? pending.path : shownFile
+  const place: CodeTab = {
+    target,
+    type,
+    ...(placeFile !== undefined && { file: placeFile }),
+    ...(newStatus !== undefined && { status: newStatus }),
+    ...(pending !== undefined && { pending }),
+    ...(focus !== undefined && { focus }),
+  }
+  useEffect(() => {
+    if (tab === 'code') {
+      writeCodeTab(sessionStore(), place)
+    } else {
+      clearCodeTab(sessionStore())
+    }
+    // `place` is made of the listed values.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, shownFile, newStatus, pending, focus, target, type])
+  useEffect(
+    () => () => {
+      clearCodeTab(sessionStore())
+    },
+    [],
+  )
+
+  const call = async (kind: 'script' | 'view', name: string) => {
+    if (calling.current) {
+      return
+    }
+    if (kind === 'view' && dirtyPaths.length > 0) {
+      setNewStatus(VIEW_DRAFT)
+      return
+    }
+    calling.current = true
+    setMaking(kind)
+    setQuestion(undefined)
+    setNewStatus(undefined)
+    if (kind === 'view') {
+      const wait: CodeTabPending = { kind: 'view', path: `views/${name}.tsx` }
+      writeCodeTab(sessionStore(), { target, type, file: wait.path, pending: wait })
+      setPending(wait)
+    }
+    const outcome = await newCode({ kind, componentType: type, name })
+    calling.current = false
+    setMaking(undefined)
+    setPending(undefined)
+    if (outcome.status === 'made') {
+      setNewStatus(madeText(outcome))
+      setFile(outcome.path)
+      setOpened(outcome.path)
+      if (kind === 'view') {
+        setFocus(outcome.path)
+      }
+    } else if (outcome.status === 'name-used') {
+      setQuestion({ kind, name, error: outcome.text })
+    } else {
+      setNewStatus(`Not made. ${outcome.text}`)
+    }
+  }
+  const startNew = (kind: 'script' | 'view') => {
+    if (making !== undefined || adding || definition === undefined) {
+      return
+    }
+    const name = codeName(definition.label)
+    if (name === undefined) {
+      setQuestion({ kind, name: '', error: NO_NAME })
+    } else if (nameInUse(code, FOLDER[kind], name)) {
+      setQuestion({ kind, name, error: `The name ${name} is in use in the ${FOLDER[kind]} folder.` })
+    } else {
+      void call(kind, name)
+    }
+  }
+  const add = async () => {
+    const missing = target === 'product' ? missingProps(code, shownFile, definition) : undefined
+    if (calling.current || missing === undefined) {
+      return
+    }
+    const { sidecar } = missing
+    if (sidecar.startsWith('views/') && dirtyPaths.length > 0) {
+      setNewStatus(PROPS_DRAFT)
+      return
+    }
+    const fields = missing.fields.map((field) => field.id)
+    calling.current = true
+    setAdding(true)
+    setNewStatus(undefined)
+    if (sidecar.startsWith('views/')) {
+      const wait: CodeTabPending = { kind: 'props', path: sidecar, fields }
+      writeCodeTab(sessionStore(), {
+        target,
+        type,
+        ...(shownFile !== undefined && { file: shownFile }),
+        pending: wait,
+      })
+      setPending(wait)
+    }
+    const outcome = await addProps({ path: sidecar, fields })
+    calling.current = false
+    setAdding(false)
+    setPending(undefined)
+    if (outcome.status === 'added') {
+      setNewStatus(`Added to the prop map: ${outcome.names.join(', ')}.`)
+    } else if (outcome.status === 'refused') {
+      setNewStatus(`Not added. ${outcome.text}`)
+    }
+  }
+  const create = () => {
+    if (question === undefined) {
+      return
+    }
+    const { kind, name } = question
+    if (!validName(name)) {
+      setQuestion({ kind, name, error: BAD_NAME })
+    } else if (nameInUse(code, FOLDER[kind], name)) {
+      setQuestion({ kind, name, error: `The name ${name} is in use in the ${FOLDER[kind]} folder.` })
+    } else {
+      void call(kind, name)
+    }
+  }
+  const missing = target === 'product' ? missingProps(code, shownFile, definition) : undefined
+  const newCodeProps: NewCodeProps | undefined =
+    target === 'product' && definition !== undefined ?
+      {
+        adding,
+        ...(missing !== undefined && {
+          missing: { sidecar: missing.sidecar, labels: missing.fields.map((field) => field.label) },
+        }),
+        onAdd: () => {
+          void add()
+        },
+        script: info.status === 'none',
+        view: info.views.length === 0,
+        ...(making !== undefined && { making }),
+        ...(question !== undefined && { question }),
+        ...(newStatus !== undefined && { status: newStatus }),
+        onNew: startNew,
+        onName: (name) => {
+          setQuestion((current) => current && { kind: current.kind, name })
+        },
+        onCreate: create,
+        onCancel: () => {
+          setQuestion(undefined)
+        },
+      }
+    : undefined
   const requestClose = (next: () => void) => {
     if (dirtyPaths.length === 0) {
       next()
@@ -307,6 +576,10 @@ export const ComponentTypeTool = ({
       if (outside !== undefined) {
         takeText(outside, false)
       }
+    },
+    ...(focusKey !== undefined && { focusKey }),
+    onFocused: () => {
+      setFocusKey(undefined)
     },
     ...(leaving !== undefined && { leaveCheck: leaving }),
     onLeave: () => {
@@ -451,6 +724,7 @@ export const ComponentTypeTool = ({
         file={shownFile}
         onFile={setFile}
         codeEdit={codeEdit}
+        {...(newCodeProps !== undefined && { newCode: newCodeProps })}
         {...(markedLine !== undefined && { markedLine })}
         {...(codeMark !== undefined && { codeMark })}
         tab={tab}

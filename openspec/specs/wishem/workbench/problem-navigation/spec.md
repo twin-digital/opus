@@ -8,7 +8,7 @@ Defines how a row of the problems panel leads to its thing: the selection of a r
 
 ### Requirement: A row goes to its thing
 
-A click on a row, or Enter or Space on a row that has the focus, SHALL select the row and show its place on the page. The focus SHALL stay on the row. The selected row SHALL stay selected while the panel shows the same problem, and SHALL leave the selection when the problem leaves the list or the shown rows (a filter or the limit of rows).
+A click on a row, or Enter or Space on a row that has the focus, SHALL select the row and show its place on the page. The focus SHALL stay on the row. The page SHALL select the left tab `Game`. The selected row SHALL stay selected while the panel shows the same problem, and SHALL leave the selection when the problem leaves the list or the shown rows (a filter or the limit of rows).
 
 #### Scenario: A row of an entity
 

@@ -124,7 +124,7 @@ const stage = (page: Page) => run(page).getByRole('region', { name: 'Stage' })
 const control = (page: Page, name: string) =>
   run(page).getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
 const coin = (page: Page, value: number) => stage(page).locator(`[data-coin='${String(value)}']`)
-const picture = (page: Page) => stage(page).locator('> div > div')
+const picture = (page: Page) => stage(page).locator('> div > div:not([data-stage-outline])')
 
 const folders = async (): Promise<{ product: string; views: string }> =>
   (

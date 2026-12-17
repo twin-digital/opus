@@ -280,4 +280,80 @@ describe('ProductTool, the live values', () => {
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('The value is not saved.')
     })
   })
+  describe('the run-only assets', () => {
+    const GLOW = 'a_9c8b7a6d-1111-4222-8333-444455556666'
+    const TEXT = 'An asset with the badge Added in run is in the running game only. Stop removes it.'
+    const withGlow = (): Model => ({
+      ...liveModel(7),
+      assets: [...productModel.assets, { id: GLOW, enabled: true, components: [comp(GLOW, COLOR_TYPE)] }],
+    })
+    const glowStage = () => fakeStagePort({ store: withGlow() })
+    const options = () => Array.from(container.querySelectorAll<HTMLElement>('[data-assets] [role="option"]'))
+    const badged = () => options().filter((option) => option.textContent.includes('Added in run'))
+
+    it.each([
+      ['Running', entry({})],
+      ['Paused', entry({ time: 'paused' })],
+    ])('shows the live asset that the saved model does not have with the status %s', (_name, play) => {
+      const { port, input } = setup(play)
+      draw(port, input, connected(glowStage()))
+      expect(options()).toHaveLength(2)
+      expect(badged()).toHaveLength(1)
+      expect(options().at(-1)).toBe(badged()[0])
+      expect(container.textContent).toContain(TEXT)
+    })
+
+    it('shows the item when the live model gets the asset, and no item for the saved asset', () => {
+      const { port, input } = setup(entry({}))
+      const stage = stageOf(7)
+      draw(port, input, connected(stage))
+      expect(options()).toHaveLength(1)
+      expect(container.textContent).not.toContain(TEXT)
+      act(() => {
+        stage.set({ store: withGlow() })
+      })
+      expect(badged()).toHaveLength(1)
+      act(() => {
+        stage.set({ store: liveModel(7) })
+      })
+      expect(badged()).toHaveLength(0)
+    })
+
+    it('shows no item with Stopped and a down link that keeps the part store', () => {
+      const { port, input } = setup(entry({ want: 'stopped', status: 'stopped' }))
+      draw(port, input, down(glowStage()))
+      expect(options()).toHaveLength(1)
+      expect(badged()).toHaveLength(0)
+      expect(container.textContent).not.toContain(TEXT)
+    })
+
+    it('shows no item with the model Workbench (tools)', () => {
+      const { port, input } = setup(entry({}))
+      draw(port, input, connected(glowStage()))
+      const label = Array.from(container.querySelectorAll('label')).find((l) => l.textContent === 'Model')
+      pressElement(label?.control as HTMLButtonElement)
+      pressElement(
+        Array.from(document.querySelectorAll('[role="option"]')).find(
+          (o) => o.textContent === 'Workbench (tools)',
+        ) as Element,
+      )
+      expect(badged()).toHaveLength(0)
+      expect(container.textContent).not.toContain(TEXT)
+    })
+
+    it('moves the focus to the option of the Tab order when Stop removes the focused run-only option', () => {
+      const { port, input, setPlay } = setup(entry({}))
+      const stage = glowStage()
+      draw(port, input, connected(stage))
+      act(() => {
+        badged()[0]?.focus()
+      })
+      expect(document.activeElement).toBe(badged()[0])
+      setPlay(entry({ want: 'stopped', status: 'stopped' }))
+      draw(port, input, down(stage))
+      expect(badged()).toHaveLength(0)
+      expect(document.activeElement).toBe(container.querySelector('[data-assets] [role="option"][tabindex="0"]'))
+      expect(document.activeElement).toBe(options()[0])
+    })
+  })
 })

@@ -1,4 +1,5 @@
 import type { Reveal } from '../components/reveal.js'
+import { scrollToMark } from '../components/reveal-mark.js'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
@@ -12,6 +13,7 @@ import {
 } from '@thrashplay/wishem-core'
 import {
   actions,
+  fileStageOf,
   garbagePlan,
   GENERATE_TYPE,
   projectCost,
@@ -36,7 +38,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { replaceImage } from './replace-image.js'
 import { NewImageDialog } from '../components/NewImageDialog.js'
-import { assetImageField, assetImageHash } from '../components/assets.js'
+import { assetImageField, assetImageHash, runOnlyItems } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
@@ -51,6 +53,7 @@ import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText }
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
+import { useProductLoaded } from './product-load.js'
 import { usePart } from './use-part.js'
 import { usePipelineState } from './use-pipeline.js'
 import { keptHashes, readStates, type ListedState } from './use-pipeline-states.js'
@@ -98,8 +101,9 @@ export interface ProductToolProps {
   /**
    * Gets the model, the component type, and the origin. The origin `component` has the component: the designer
    * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
+   * The origin `list` has none: the designer pressed a row of the list of the component types.
    */
-  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
+  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' | 'list' }) => void
   /**
    * Opens the image tab of an asset of the product. With no value, the panel offers no image tab.
    */
@@ -116,6 +120,14 @@ export interface ProductToolProps {
    * The last go-to of the page from a row of the Problems panel.
    */
   reveal?: Reveal
+  /**
+   * The last pick of the stage. A new `n` selects `entity` of the product.
+   */
+  pick?: { n: number; entity: Id }
+  /**
+   * Called by the button `Show problems` of the message of a product model that is not correct.
+   */
+  onShowProblems?: () => void
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
@@ -245,10 +257,13 @@ export const ProductTool = ({
   makeId,
   problems,
   reveal,
+  pick,
+  onShowProblems,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const productCode = usePart(port, 'product-code') as CodePart | undefined
+  const workbenchCode = usePart(port, 'code') as CodePart | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
   const productPaths = usePart(port, PRODUCT_ASSET_FILES_ID)
   const files = useMemo(
@@ -264,6 +279,9 @@ export const ProductTool = ({
   // The mark of the last go-to to an entity or an asset, and the last `n` that the tool read.
   const [mark, setMark] = useState<Reveal>()
   const [seen, setSeen] = useState<number>()
+  // The last `n` of `pick` that the tool read.
+  const [seenPick, setSeenPick] = useState<number>()
+  const picked = useRef<Id>(undefined)
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -368,6 +386,10 @@ export const ProductTool = ({
         Object.fromEntries(entity.components.map(({ id, fields }) => [id, fields] as const))
       : undefined
   }, [run, liveModel, entityId])
+  const liveAssets = useMemo(
+    () => (run && liveModel && product ? runOnlyItems(product, liveModel, files.product) : undefined),
+    [run, liveModel, product, files.product],
+  )
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
@@ -391,6 +413,20 @@ export const ProductTool = ({
     } else {
       setMark(undefined)
     }
+  }
+
+  // A new pick of the stage sets the select Model to `Product` and selects its entity.
+  if (pick === undefined) {
+    if (seenPick !== undefined) {
+      setSeenPick(undefined)
+    }
+  } else if (pick.n !== seenPick) {
+    setSeenPick(pick.n)
+    setSource('product')
+    setCreated(undefined)
+    setMark(undefined)
+    setSelected({ kind: 'entity', id: pick.entity })
+    picked.current = pick.entity
   }
 
   // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
@@ -441,6 +477,24 @@ export const ProductTool = ({
     }
   }, [selected])
 
+  // After a pick of the stage, the row of the entity scrolls into view. The focus stays.
+  useLayoutEffect(() => {
+    const id = picked.current
+    if (id !== undefined && selected?.kind === 'entity' && selected.id === id) {
+      picked.current = undefined
+      scrollToMark(wrapper.current?.querySelector(`[data-entity-row="${id}"]`))
+    }
+  }, [selected])
+  const loaded = useProductLoaded(port)
+  const onMessageButton = useRef(false)
+  // The focus on `Show problems` goes to the entity list when the model loads.
+  useLayoutEffect(() => {
+    if (loaded && onMessageButton.current) {
+      onMessageButton.current = false
+      wrapper.current?.querySelector<HTMLElement>('nav')?.focus()
+    }
+  }, [loaded])
+
   const marks = useMemo(
     () =>
       source === 'product' && problems ? problemMarks(problems, { product, code: productCode }).entities : undefined,
@@ -453,6 +507,11 @@ export const ProductTool = ({
 
   const track = (event: FocusEvent<HTMLDivElement>, entering: boolean) => {
     const target = event.target as HTMLElement
+    if (entering) {
+      onMessageButton.current = target.closest('section[aria-label="Product model"]') !== null
+    } else if (target.isConnected) {
+      onMessageButton.current = false
+    }
     if (entering) {
       focusInInspector.current = !target.closest('nav, [data-assets]')
     } else if (target.isConnected && !event.relatedTarget) {
@@ -505,6 +564,8 @@ export const ProductTool = ({
           : [...(workbench ? [{ store: 'store', model: workbench }] : []), { store: 'product', model: product }]
         }
         source={source}
+        notCorrect={!loaded}
+        onShowProblems={onShowProblems}
         reveal={mark}
         marks={marks}
         onSource={(next) => {
@@ -520,6 +581,7 @@ export const ProductTool = ({
         waiting={waiting}
         live={live}
         run={run}
+        liveAssets={liveAssets}
         onKeepLive={
           input &&
           (async ({ component, field, value }) => {
@@ -558,6 +620,13 @@ export const ProductTool = ({
             onOpenType({ target: source, type, component, origin: 'component' })
           })
         }
+        code={source === 'product' ? productCode : workbenchCode}
+        onOpenListType={
+          onOpenType &&
+          ((type) => {
+            onOpenType({ target: source, type, origin: 'list' })
+          })
+        }
         newType={
           input && {
             create: async (label) => {
@@ -586,13 +655,26 @@ export const ProductTool = ({
           input && source === 'product' ?
             async (id, file) => {
               const target = product.assets.find((candidate) => candidate.id === id)
-              const field = target && assetImageField(target, product.definitions)
+              const stage = workbench && fileStageOf(product, workbench, id)
+              const stageField =
+                stage &&
+                workbench.definitions
+                  .flatMap((definition) => definition.fields)
+                  .find((candidate) => candidate.id === stage.field)
+              if (stage && stageField?.type !== 'bytes') {
+                return { saved: false, reason: 'The File stage has no file field.' }
+              }
+              const field =
+                stage ?
+                  { component: stage.component, field: stage.field, accept: stageField?.accept ?? [] }
+                : target && assetImageField(target, product.definitions)
               if (!field) {
                 return { saved: false, reason: 'The asset has no image field.' }
               }
+              const type = stage ? 'store' : 'product'
               return replaceImage(file, field, async (change) =>
                 toChange(
-                  await sendInput(input, { type: `product/${change.operation}`, payload: change.payload }),
+                  await sendInput(input, { type: `${type}/${change.operation}`, payload: change.payload }),
                   'the image',
                 ),
               )

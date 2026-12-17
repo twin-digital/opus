@@ -16,7 +16,13 @@ export interface RunStateArgs {
    * True while the part `update` of the stage link holds a fault.
    */
   fault?: boolean
+  /**
+   * True while the product model is not correct: no `run` in `enabled`, and `reason` is set.
+   */
+  held?: boolean
 }
+
+export const HELD_RUN_REASON = 'Run is not available: the model of the product on the disk is not correct.'
 
 const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
   if (!entry) {
@@ -37,12 +43,14 @@ const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
 /**
  * The status, the enabled controls, and the readout of the run controls.
  */
-export const runState = ({ entry, time, canSend, fault = false }: RunStateArgs): RunState => {
+export const runState = ({ entry, time, canSend, fault = false, held = false }: RunStateArgs): RunState => {
   const status = statusOf(entry)
   const enabled = new Set<RunControl>()
   if (canSend) {
     if (status === 'Stopped' || status === 'Failed') {
-      enabled.add('run')
+      if (!held) {
+        enabled.add('run')
+      }
     } else {
       enabled.add('stop')
     }
@@ -64,6 +72,9 @@ export const runState = ({ entry, time, canSend, fault = false }: RunStateArgs):
   const state: RunState = { status, enabled }
   if (status === 'Failed' && entry?.message !== undefined) {
     state.message = entry.message
+  }
+  if (held) {
+    state.reason = HELD_RUN_REASON
   }
   if (time) {
     state.readout = { ticks: time.ticks, seconds: (time.now / 1000).toFixed(2) }

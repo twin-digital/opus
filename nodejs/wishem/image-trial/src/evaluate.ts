@@ -4,10 +4,12 @@ import { waitQuiet } from '@thrashplay/wishem-change-check'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, type JudgeResult } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
+import { baselineCost, formatBaseline, readBaseline, runBaseline, type BaselineOptions } from './baseline.js'
 import { RunError } from './config.js'
-import { finalCheck, type SlotResult, type SubmitResult } from './final-check.js'
-import { formatMeasures, measureRun } from './measures.js'
+import { finalCheck, gateOnlySlots, type SlotResult, type SubmitResult } from './final-check.js'
+import { formatMeasures, measureRun, writtenStepsOf } from './measures.js'
 import { ensureOperatorToken } from './model-command.js'
+import { judgeRaw, type RawResult } from './raw.js'
 import { readRun, type RunFacts } from './run.js'
 import { readScanCount } from './scan.js'
 import { drawSheets } from './sheet.js'
@@ -124,9 +126,18 @@ const passText = (pass: boolean | undefined): string =>
   : pass ? 'pass'
   : 'fail'
 
-const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>): string => {
+/**
+ * The final score minus the score of the best raw generator picture, or no value when one of them has no score.
+ */
+const liftOf = (slot: SlotResult, raw: RawResult | undefined): number | undefined =>
+  slot.judge?.score === undefined || raw?.judge.score === undefined ? undefined : slot.judge.score - raw.judge.score
+
+const liftText = (lift: number | undefined): string =>
+  lift === undefined ? '-' : `${lift > 0 ? '+' : ''}${lift.toFixed(1)}`
+
+const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>, raw: RawResult | undefined): string => {
   const before = prior.get(slot.slot)
-  return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} |`
+  return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} | ${score(raw?.judge)} | ${liftText(liftOf(slot, raw))} |`
 }
 
 const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string =>
@@ -142,6 +153,7 @@ const reportOf = (o: {
   chosen: Chosen
   outcome: Outcome
   evaluated: SubmitResult
+  raw: ReadonlyMap<string, RawResult>
   ended: Awaited<ReturnType<typeof runStatus>>['ended']
   measures: readonly string[]
   scan: number | undefined
@@ -157,6 +169,11 @@ const reportOf = (o: {
     `- Commit: ${facts.pinCommit}`,
     `- sha256 of trial-pin.json: ${facts.pinSha256}`,
     `- Date: ${o.at.slice(0, 10)}`,
+    `- Model of the designer: ${facts.designerModel}`,
+    `- Model of the in-app agent: ${facts.agentModel}`,
+    `- Model of the judge: ${facts.judge.model}`,
+    `- Model of the leak check: ${facts.judge.checkModel}`,
+    `- Leak check: ${facts.leakCheck ?? 'on'}`,
     '',
     `Outcome: ${o.outcome} (submit ${String(chosen.n)})`,
     '',
@@ -168,9 +185,9 @@ const reportOf = (o: {
     '',
     '## Slots',
     '',
-    '| slot | submit | evaluation | made in Wishem | picture score at submit | picture score at evaluation |',
-    '| --- | --- | --- | --- | --- | --- |',
-    ...evaluated.slots.map((slot) => slotRow(slot, prior)),
+    '| slot | submit | evaluation | made in Wishem | picture score at submit | picture score at evaluation | raw score | final minus raw |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...evaluated.slots.map((slot) => slotRow(slot, prior, o.raw.get(slot.slot))),
     '',
     `Set score: ${score(priorSet)} at submit, ${score(evaluated.set)} at evaluation`,
     '',
@@ -214,6 +231,34 @@ const rotate = async (folder: string): Promise<void> => {
   }
 }
 
+/**
+ * The baseline arm of a run that has `baseline` in its configuration. A run that has the arm already makes none. The
+ * facts of `run.json` get `baselineArm`, and the report gets the section `## Baseline arm`. A fault of the arm keeps the
+ * evaluation, and rejects with a `RunError` that names the arm.
+ */
+const withBaseline = async (run: string, report: string, options: BaselineOptions): Promise<string> => {
+  if ((await readBaseline(run)) !== undefined) {
+    return report
+  }
+  try {
+    const { result } = await runBaseline(run, options)
+    const file = join(run, PRIVATE, 'run.json')
+    const facts = JSON.parse(await readFile(file, 'utf8')) as RunFacts
+    const { at, options: count, cost } = result
+    const armFact = { at, options: count, requests: cost.requests, failed: cost.failed, usd: await baselineCost(run) }
+    await writeFile(file, `${JSON.stringify({ ...facts, baselineArm: armFact }, null, 2)}\n`, { mode: 0o600 })
+    const lines = formatBaseline(result)
+    const full = `${report}\n## Baseline arm\n\n${lines.map((line) => `- ${line}`).join('\n')}\n`
+    await writeFile(join(run, PRIVATE, `${REPORT}.md`), full, { mode: 0o600 })
+    return full
+  } catch (error) {
+    if (error instanceof RunError) {
+      throw new RunError(`the baseline arm failed: ${error.message}`, error.raw)
+    }
+    throw error
+  }
+}
+
 const summaryOf = (outcome: Outcome, n: number, evaluated: SubmitResult): string => {
   const low =
     outcome === 'pass from luck' || outcome === 'fail' ?
@@ -236,6 +281,7 @@ const summaryOf = (outcome: Outcome, n: number, evaluated: SubmitResult): string
 export const evaluateRun = async (
   run: string,
   options: SubmitOptions = {},
+  baseline: BaselineOptions = {},
 ): Promise<{ outcome: Outcome; report: string; summary: string }> => {
   const clock = options.clock ?? realClock
   const facts = await readRun(run)
@@ -244,6 +290,10 @@ export const evaluateRun = async (
     throw new RunError('the run has no thresholds.')
   }
   const names = await slotNames(facts)
+  const gateNames = gateOnlySlots(
+    names,
+    (await readAssetSlots(facts.project)).slots.map(({ name }) => name),
+  )
   let chosen = await chooseSubmit(run)
   if (chosen === undefined) {
     const quiet = await waitQuiet(
@@ -255,9 +305,10 @@ export const evaluateRun = async (
     if (!quiet.quiet) {
       throw new NotQuiet(`${quiet.reason}. Wait, then run evaluate again.`)
     }
-    chosen = await freezeCurrent(facts, run, names)
+    chosen = await freezeCurrent(facts, run, [...names, ...gateNames])
   }
   const files = await readFrozen(run, chosen.n, names)
+  const gateFiles = await readFrozen(run, chosen.n, gateNames)
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
@@ -265,16 +316,27 @@ export const evaluateRun = async (
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },
   })
   let evaluated: SubmitResult
+  let raw: ReadonlyMap<string, RawResult>
   try {
     const done = await finalCheck({
       run: facts,
       folder: facts.project,
       files,
+      gateFiles,
+      call: (request) => host.ask(request),
+      criteriaMark: host.criteriaMark,
+      criteria,
+    })
+    raw = await judgeRaw({
+      run: facts,
+      folder: facts.project,
+      slots: done.slots.map(({ slot }) => slot),
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
     })
@@ -288,9 +350,11 @@ export const evaluateRun = async (
   } finally {
     await host.stop()
   }
-  const problem = [...evaluated.slots.map((slot) => slot.judge), evaluated.set].find(
-    (judge) => judge?.problem !== undefined,
-  )
+  const problem = [
+    ...evaluated.slots.map((slot) => slot.judge),
+    ...[...raw.values()].map((one) => one.judge),
+    evaluated.set,
+  ].find((judge) => judge?.problem !== undefined)
   if (problem !== undefined) {
     throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
   }
@@ -301,7 +365,20 @@ export const evaluateRun = async (
   await rotate(folder)
   await writeFile(
     join(folder, `${EVALUATION}.json`),
-    `${JSON.stringify({ outcome, submit: atSubmit ?? null, ...evaluated }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        outcome,
+        submit: atSubmit ?? null,
+        ...evaluated,
+        slots: evaluated.slots.map((slot) => {
+          const best = raw.get(slot.slot)
+          const lift = liftOf(slot, best)
+          return { ...slot, ...(best === undefined ? {} : { raw: best }), ...(lift === undefined ? {} : { lift }) }
+        }),
+      },
+      null,
+      2,
+    )}\n`,
     { mode: 0o600 },
   )
   const manifest = (await readAssetSlots(facts.project)).slots.filter(({ name }) => names.includes(name))
@@ -311,7 +388,10 @@ export const evaluateRun = async (
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)
-  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, ended, measures, scan })
+  const writtenSteps = await writtenStepsOf(facts)
+  await writeFile(join(folder, 'run.json'), `${JSON.stringify({ ...facts, writtenSteps }, null, 2)}\n`, { mode: 0o600 })
+  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, raw, ended, measures, scan })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
-  return { outcome, report, summary: summaryOf(outcome, chosen.n, evaluated) }
+  const full = facts.baseline === true ? await withBaseline(run, report, baseline) : report
+  return { outcome, report: full, summary: summaryOf(outcome, chosen.n, evaluated) }
 }

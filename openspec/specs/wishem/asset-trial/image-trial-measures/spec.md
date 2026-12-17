@@ -14,7 +14,7 @@ Defines the measures of an image trial run, the evaluation and the report of a r
 - the image cost of each result (the price note of each picture of a `Generate` stage), of each slot and of the run (the gateway record);
 - the rounds: the requests of the image service for each slot, the runs of the judge stages for each slot, the runs of the `Set judge` stages, and the submits;
 - the designer effort: the wishes, the words of the wishes, the clicks, the keys, the selects of an output, and the runs that a person started (the session logs and the command log of the driver);
-- the Wishem effort: the runs of the stages that cost no money, the runs of the check stages, the runs of the judge stages, the judge tokens (the model record), and the in-app agent tokens;
+- the Wishem effort: the runs of the stages that cost no money, the runs of the judge stages, the count of stock steps against the count of steps written in the run (the stages of the pipelines of the slots whose type is a type of Wishem, against the other stages), the judge tokens (the model record), and the in-app agent tokens;
 - the headline: the designer actions (wishes, clicks, and keys) for each slot that passes the evaluation;
 - the gate passes and fails, the picture scores and the set score of each submit, and the count of refused bundles;
 - the pictures made outside the pipeline (`image-call` and `import` lines of the session logs; the target is 0);
@@ -34,7 +34,7 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 ### Requirement: The evaluation of a run
 
-`wishem-image-trial evaluate <run>` SHALL run the final check of the submit (`finalCheck`) on the frozen set of the passing submit, or of the last submit when no submit passed, and SHALL write `private/evaluation.json` and `private/report.md`. It SHALL read each sidecar of the scripts folders of the copy as `submit` does, and SHALL give the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The report SHALL give the run facts of `run.json` (no criteria, no brief text), the end of the run, the result of each slot at submit and at evaluation, each measure, and the outcome: `pass`, `fail`, `pass from luck` (a pass at submit and a fail at evaluation), or `no submit`. It SHALL write `private/sheet.png`, the slots on the background slot at their game size, and `private/sheet-2x.png` at twice that size.
+`wishem-image-trial evaluate <run>` SHALL run the final check of the submit (`finalCheck`) on the frozen set of the passing submit, or of the last submit when no submit passed, and SHALL write `private/evaluation.json` and `private/report.md`. It SHALL read each sidecar of the scripts folders of the copy as `submit` does, and SHALL give the mark `criteria reachable` with the script paths in `evaluation.json` and the report. The report SHALL give the run facts of `run.json` (no criteria, no brief text), the models of the designer, of the in-app agent, of the judge, and of the leak check, the end of the run, the result of each slot at submit and at evaluation, each measure, and the outcome: `pass`, `fail`, `pass from luck` (a pass at submit and a fail at evaluation), or `no submit`. When `run.json` has `baseline` `true` and the run has no baseline, `evaluate` SHALL make the baseline arm after it writes the evaluation and the report, SHALL add the section `## Baseline arm` to the report and `baselineArm` to `run.json`, and SHALL count its cost apart from the cost of the run. A fault of the arm SHALL keep the evaluation files and give `evaluate: the baseline arm failed: <reason>` with exit code 1. It SHALL write `private/sheet.png`, the slots on the background slot at their game size, and `private/sheet-2x.png` at twice that size.
 
 #### Scenario: A pass from luck
 
@@ -64,6 +64,29 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 
 - **WHEN** the criteria marks differ
 - **THEN** the table has no score row, and the line about the scores is printed
+
+### Requirement: The baseline arm
+
+`wishem-image-trial baseline <run>` SHALL send the brief and the slot list of the run to the image service with a plain prompt (the text of the brief, then the name and the description of the slot), with no Wishem stage. It SHALL make 8 options for each slot. The picture judge SHALL pick the best option of each slot by its picture score. The picked pictures SHALL get the final check of a submit (the gates, the picture judge, and the set judge). The requests SHALL go direct to the image service, and their cost SHALL count apart from the budget of the run and SHALL show in the last line of the output and in `private/baseline/report.md`. The judge calls SHALL use the model command of the run with the operator token. The command SHALL make no request when the run has no thresholds, no valid gate set, no brief, or no criteria, or when a prompt has more than 2000 characters. A slot whose size the image service does not take SHALL get its requests at the nearest size with the same aspect ratio that the service takes, each option SHALL be scaled to the slot size with nearest-neighbour before the judge, and the request size SHALL show in the record and in the report. A slot with no such size SHALL get no request. The arm SHALL send 8 requests for each slot and no more. A run that has `private/baseline/result.json` SHALL give `baseline: the baseline of the run exists.` and exit code 1.
+
+#### Scenario: A baseline
+
+- **WHEN** a run has 2 slots and one of them has a size that the service does not take
+- **THEN** the service gets 16 requests, the options of the second slot are scaled to its size, each slot has 8 option files at slot size, and the best option of each slot is in `private/baseline/set/`
+
+#### Scenario: A repeated baseline
+
+- **WHEN** `baseline` runs again after a fault of the judge, and the option files exist
+- **THEN** it sends no request for an option that has a file
+
+### Requirement: The compare of a run with its baseline
+
+`wishem-image-trial compare <run> --baseline` SHALL print a table with the picture score and the gate result of each slot, the set score and the set gate result, and the image cost, for the run (from `private/evaluation.json` and the gateway record) and for the baseline arm. When the judge versions differ, it SHALL print no score and SHALL print `scores are not compared: the judge version or the criteria differ`. A run with no evaluation SHALL give `compare: <run> has no evaluation; run evaluate first`, and a run with no baseline SHALL give `compare: <run> has no baseline; run baseline first`, both with exit code 1.
+
+#### Scenario: The run against the baseline
+
+- **WHEN** a run has an evaluation and a baseline with the same judge version
+- **THEN** the table has one row for each slot and the set, with the score of each arm, and a cost row that shows the cost of the baseline apart from the budget of the run
 
 ### Requirement: The calibration of the thresholds
 

@@ -171,7 +171,7 @@ describe('the test guide: a component field in the command', () => {
       `wishem: model ${model}`,
       `wishem: product ${product}`,
       // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 17 component types, 2 entities',
+      'wishem: 9 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${address}`,
     ])
@@ -229,7 +229,7 @@ describe('the test guide: a component field in the command', () => {
       `wishem: product ${product}`,
       `wishem: warning in state.json:${place}: Entity ${GENERATOR_ENTITY} has the field "target" of "Generator", which refers to the component "${MISSING}", and no component has that ID`,
       // 7 types of the model and the 8 check stages of builtInDefinitions (image-pipeline)
-      'wishem: 17 component types, 2 entities',
+      'wishem: 9 component types, 2 entities',
       'wishem: product: 6 component types, 1 entity, 1 asset',
       `wishem: link at ${again.address}`,
     ])

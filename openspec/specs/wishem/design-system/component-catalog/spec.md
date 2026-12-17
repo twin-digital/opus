@@ -888,7 +888,7 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", and "Stage, no part of the game takes the keys"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", "Stage, no part of the game takes the keys", "Stage, the outline of a selected entity", and "Stage, the outline in a scaled picture"
 
 ### Requirement: A button can have an accessible name
 
@@ -1972,7 +1972,7 @@ The thumbnail with the size `large` SHALL be a square of 128 pixels. It SHALL ha
 
 ### Requirement: The asset list with a keyboard
 
-The asset list SHALL have one option in the Tab order: the selected option when it is shown, else the option that last had the focus when it is shown, else the first shown option. Down and Up SHALL move the focus to the next and the previous shown option, and SHALL stop at the ends. Home and End SHALL move the focus to the first and the last shown option. Enter and Space SHALL select the option with the focus. A move of the focus SHALL NOT select.
+The asset list SHALL have one option in the Tab order: the selected option when it is shown, else the option that last had the focus when it is shown, else the first shown option. Down and Up SHALL move the focus to the next and the previous shown option, and SHALL stop at the ends. Home and End SHALL move the focus to the first and the last shown option. Enter and Space SHALL select the option with the focus, except an option with `aria-disabled="true"`. A move of the focus SHALL NOT select.
 
 #### Scenario: Arrow keys and Enter
 
@@ -1988,6 +1988,11 @@ The asset list SHALL have one option in the Tab order: the selected option when 
 
 - **WHEN** an option has the focus, and its asset goes out of the shown items
 - **THEN** the focus goes to the option of the Tab order, or to the list when no option is shown
+
+#### Scenario: Enter on a run-only option
+
+- **WHEN** an option with `aria-disabled="true"` has the focus, and the designer presses Enter or Space
+- **THEN** the list does not call its select function
 
 ### Requirement: The header of the asset inspector
 
@@ -2060,7 +2065,7 @@ A drag SHALL change the value by the distance of the pointer. The arrow keys of 
 
 ### Requirement: The style guide shows the layout controls
 
-The components section SHALL show, in light mode and in dark mode, the specimens "Panel, folded", "Dock, folded", "Dock, folded with problems", "Dock, set height", "Dock handle", "Run area handle", and "Larger stage, pressed".
+The components section SHALL show, in light mode and in dark mode, the specimens "Panel, folded", "Dock, folded", "Dock, folded with problems", "Dock, set height", "Dock handle", "Run area handle", "Larger stage, pressed", "Stage controls", and "Stage controls, outline off".
 
 #### Scenario: The specimens of the layout controls
 
@@ -2530,3 +2535,103 @@ The components section SHALL show the specimens "Code editor, no file", "Code ed
 
 - **WHEN** a person opens the components section
 - **THEN** it shows each specimen of the code editor in light mode and in dark mode, and the axe check finds no violation
+
+### Requirement: The asset list shows a run-only item
+
+The asset list SHALL show the badge `Added in run` (variant `info`) in the item of a run-only asset, and the option of that item SHALL have `aria-disabled="true"`.
+
+#### Scenario: A run-only asset
+
+- **WHEN** the list gets an asset with the field `runOnly`
+- **THEN** its item shows the badge `Added in run`, and the option has `aria-disabled="true"`
+
+### Requirement: The style guide shows the run-only asset
+
+The style guide SHALL show the specimens `Asset list, run-only item` and `Asset list, run-only item, disabled`, and the specimen `Product panel, running` SHALL show one run-only asset, each in light and dark.
+
+#### Scenario: The specimens
+
+- **WHEN** the style guide shows the asset components
+- **THEN** it shows these specimens, and the axe test of each has no violation
+
+### Requirement: The style guide shows the list of the component types
+
+The style guide SHALL show the list of the component types in these states: no type, types with the badges `Script` and `View` and types with no badge, and the group `No component type`, each in light and dark, with the screenshot tests and the axe tests of the style guide. The list SHALL use the tokens and the components of the catalog, with no new token.
+
+#### Scenario: The specimens of the list
+
+- **WHEN** the screenshot test opens the group `product` of the style guide
+- **THEN** it shows the specimens "Component type list, no type", "Component type list", and "Component type list, no component type", and axe finds no violation
+
+#### Scenario: The marks in the specimen
+
+- **WHEN** the specimen "Component type list" shows
+- **THEN** one row shows the badges `Script` and `View`, one row shows only `View`, and one row shows no badge
+
+### Requirement: The stage frame shows the outline of the selected entity
+
+When the stage frame gets an entity ID to outline, it SHALL draw one ring around the box of each marked picture of that entity: a 2-pixel line in `accent-text` with a 2-pixel gap in `ground` between the box and the line. The rings SHALL be in a layer above the picture that is hidden from a screen reader and takes no press of the pointer. The layer SHALL NOT change the size of the frame or of the picture. The stage frame SHALL add no token.
+
+#### Scenario: Two rings
+
+- **WHEN** the stage frame gets a picture with two marked pictures of the entity `e_player` and one of `e_coin`, and the outline `e_player`
+- **THEN** it shows two rings, each around one picture of `e_player`, and the frame and the picture have the same size as with no outline
+
+#### Scenario: A scaled picture
+
+- **WHEN** the stage frame scales the picture down, and it gets an outline
+- **THEN** each ring is around the scaled box of its picture
+
+### Requirement: The stage controls
+
+The stage controls SHALL be one row above the run bar: the button `Larger stage` when the page is wide, the toggle button `Selection outline`, and the hint `Alt+click selects an entity.` in `text-small` and `fg-muted`. The row SHALL wrap on a narrow width. The row SHALL use the components of the catalog and SHALL add no token.
+
+#### Scenario: A narrow page
+
+- **WHEN** the page is 800 pixels wide
+- **THEN** the row shows `Selection outline` and the hint, and no `Larger stage`
+
+### Requirement: The look of the controls of new code
+
+`New script` and `New view` SHALL be `Button` components of the `maker` variant in one row that wraps. The question for a name SHALL be a `Field` with a `TextInput` and the error line of the field, with `Create` (`maker`) and `Cancel`. The prop map message SHALL be a `Callout` of the variant `info` with `Add to the prop map` (`maker`). The status line SHALL be `text-small` in `fg`. The controls SHALL use no raw colour and SHALL add no token and no component.
+
+#### Scenario: The colors in dark mode
+
+- **WHEN** a person opens the specimen "New code, no file" in dark mode
+- **THEN** each color of the controls comes from a token of the dark theme
+
+### Requirement: The style guide shows the controls of new code
+
+The group `type-panel` of the components section SHALL show the specimens "New code, no file", "New code, no view", "New code, name in use", "New code, making", "New code, not made", "Prop map, missing fields", "Prop map, adding", and "Prop map, not added", in light mode and in dark mode, with screenshot tests and the axe check.
+
+#### Scenario: The states of the controls
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen of new code and of the prop map in light mode and in dark mode, and the axe check finds no violation
+
+### Requirement: The message of a product model that is not correct
+
+The message of a product model that is not correct SHALL be a region with the name `Product model` on `surface`, across the two columns of the product panel, with the padding of the panel. It SHALL hold the callout of the variant `danger` and below it the button `Show problems` of the variant `neutral`. It SHALL follow the width of its container.
+
+#### Scenario: A narrow viewport
+
+- **WHEN** the message is shown in a viewport 320 pixels wide
+- **THEN** the text of the callout wraps, the button is below it, and the page has no horizontal scroll bar
+
+### Requirement: The run bar shows the reason of a disabled Run
+
+The run bar SHALL be able to get a reason. With a reason, `Run` SHALL be disabled, and the run bar SHALL show the reason as UI text in `fg-muted` below the toolbar, with no role `alert`. `Run` SHALL have the reason as its accessible description.
+
+#### Scenario: A reason
+
+- **WHEN** the run bar gets the status `Stopped` and the reason `Run is not available: the model of the product on the disk is not correct.`
+- **THEN** `Run` is disabled, the line shows in `fg-muted`, and the accessible description of `Run` is that line
+
+### Requirement: The style guide shows a product model that is not correct
+
+The components section of the style guide SHALL show the specimens "Product panel, model not correct" and "Run bar, model not correct", in light mode and in dark mode, each with a screenshot test and an axe test.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the two specimens in light mode and in dark mode

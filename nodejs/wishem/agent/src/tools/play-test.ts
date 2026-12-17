@@ -1,7 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { isCodeFileName } from '@thrashplay/wishem-core'
+import { RUN_HELD_MESSAGE } from '@thrashplay/wishem-construct-manager'
+import { isCodeFileName, isModelLoaded, PRODUCT_LOAD_ID } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import { runPlayTest } from '@thrashplay/wishem-construct-manager/node'
 import { SESSION_CLOSED } from './change.js'
@@ -152,6 +153,11 @@ export const startRun = (context: ToolContext, runner: PlayTestRunner, model: Mo
 }
 
 /**
+ * Tells whether the product model on the disk is not loaded, so that no play-test can run.
+ */
+export const isProductHeld = (context: ToolContext): boolean => !isModelLoaded(context.port.read()[PRODUCT_LOAD_ID])
+
+/**
  * Runs the steps in a new construct of the authored product, and changes nothing in the project.
  */
 export const playTest: Tool<PlayTestArgs> = async (context, args) => {
@@ -159,6 +165,9 @@ export const playTest: Tool<PlayTestArgs> = async (context, args) => {
   const model = context.port.read()[context.stores.product] as Model | undefined
   if (runner === undefined || model === undefined) {
     return { ok: false, text: CANNOT_RUN }
+  }
+  if (isProductHeld(context)) {
+    return { ok: false, text: RUN_HELD_MESSAGE }
   }
   const problem = argumentProblem(model, args)
   if (problem !== undefined) {

@@ -25,6 +25,8 @@ The ID of a construct has the form of the ID of a subsystem, for example `play`.
 | `constructs/rewind` | Changes no part. The construct must be wanted to run and have the status `running`. `ticks` is an integer of 1 or more.     |
 | `constructs/report` | Sets the reported fields. Only the source `construct-manager` can send it. `stopped` and `failed` remove `link` and `time`. |
 
+`createConstructList({ load })` takes the ID of a load part (see "The load part and the held store" in `@thrashplay/wishem-core`), for example `product-load`. The load part comes before the list in the order of the hub. While that part is `{ loaded: false }`, the list refuses `constructs/start` with the reason `invalid` and one problem with the text `RUN_HELD_MESSAGE`. `constructs/stop` and `constructs/report` work as before. With no option `load`, or with no part of that ID in the hub, a start works as before.
+
 ```ts
 import { createStore } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
@@ -603,7 +605,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader; for a package that an install adds after the start of the check, the text is `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`; with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs, signal })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader; for a package that an install adds after the start of the check, the text is `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`; with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The option `signal` stops the check: an abort kills the child with `SIGKILL` and gives `{ ok: false, reason: 'load', message: 'The check was stopped.' }`. A signal that aborted before the call gives the same result and starts no child. The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 
@@ -695,6 +697,7 @@ A judge stage treats a `ModelCommandError` as an invalid sample. Each other erro
 - An ask with no marker goes to the command unchanged.
 - `criteriaMark` is the mark of the criteria (`criteriaMarkOf`), or `none` with no criteria.
 - The host removes the criteria from the text of each error of the command. No error, log line, or file of the project holds the criteria.
+- The host replaces each run of 5 words of the criteria in a model answer with `[removed]`. It does this for each JSON string of the answer, one string at a time. The answer stays valid JSON, and the host holds back and drops no note.
 
 ### The model log
 

@@ -70,15 +70,6 @@ export const setJudgeSystemText = (criteria: string): string =>
   `Criteria: ${criteria}`
 
 /**
- * The fixed system text of the leak check of a bundle of notes.
- */
-export const checkSystemText = (criteria: string): string =>
-  `You check the notes of an art director for a leak. Answer with {"leak": <true or false>, "reason": <text>} ` +
-  `and no other text. answer form: leak. A note leaks when it quotes or restates the criteria, or names a part of ` +
-  `the criteria that the note does not need to describe the picture.\n` +
-  `Criteria: ${criteria}`
-
-/**
  * The picture with each pixel repeated by the largest whole factor from 1 to 16 at which its longest side is at most
  * 512 pixels. A picture with a longer side than 512 keeps the factor 1 and is the same object.
  */
@@ -110,20 +101,31 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
- * The note `judge`: `j1/<model>/<checkModel>/<samples>/<criteria mark>`.
+ * The note `judge`: `j2/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
-  `j1/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
+  `j2/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
 
 interface Sample {
   score: number
   notes: string[]
 }
 
+const FENCED = /^```[A-Za-z0-9_-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```$/
+
+/**
+ * Parses the answer of a model: one JSON value, or one JSON value alone in one fenced block. Other text is refused.
+ */
+const parseAnswer = (answer: string): unknown => {
+  const text = answer.trim()
+  const fenced = FENCED.exec(text)
+  return JSON.parse(fenced === null ? text : fenced[1])
+}
+
 const parseSample = (text: string): Sample | undefined => {
   let value: unknown
   try {
-    value = JSON.parse(text)
+    value = parseAnswer(text)
   } catch {
     return undefined
   }
@@ -174,86 +176,14 @@ const sampleOne = async (asked: ModelRequest, call: ModelCall): Promise<Sampled>
   return { tokens, commandProblem }
 }
 
-const FEATURE_WORDS = [
-  'stage',
-  'stages',
-  'pipeline',
-  'pipelines',
-  'reference',
-  'references',
-  'refine',
-  'wish',
-  'wishes',
-  'wishem',
-  'workbench',
-  'prompt',
-  'generate',
-  'asset',
-  'assets',
-]
-const FEATURE_PATTERN = new RegExp(`\\b(${FEATURE_WORDS.join('|')})\\b`, 'i')
-const MAX_NOTE_LENGTH = 200
-const MAX_REFUSED = 3
-const BAD_CHECK_ANSWER = 'The check answer is not of the form.'
-
-const parseCheck = (text: string): { leak: boolean; reason: string } | undefined => {
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return undefined
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return undefined
-  }
-  const { leak, reason } = value as { leak?: unknown; reason?: unknown }
-  return typeof leak === 'boolean' && typeof reason === 'string' ? { leak, reason } : undefined
-}
+const MAX_NOTE_LENGTH = 500
 
 /**
- * The leak check of a bundle of notes: the fixed rules, then one ask of the check model. A bundle with no notes passes.
- * A bad answer of the check, or a failure of the command, refuses the bundle.
+ * The notes of a sample: each note cut to 500 characters. An empty note has no text and is left out. The judge holds no
+ * note back and changes no word of a note.
  */
-export const checkBundle = async (
-  notes: readonly string[],
-  limit: number,
-  o: { call: ModelCall; checkModel: string },
-): Promise<{ ok: boolean; reason: string; tokens: number }> => {
-  if (notes.length > limit) {
-    return { ok: false, reason: `The bundle has more than ${limit} notes.`, tokens: 0 }
-  }
-  for (const note of notes) {
-    if (note.length > MAX_NOTE_LENGTH) {
-      return { ok: false, reason: `A note has more than ${MAX_NOTE_LENGTH} characters.`, tokens: 0 }
-    }
-    const word = FEATURE_PATTERN.exec(note)
-    if (word !== null) {
-      return { ok: false, reason: `A note holds the word ${word[1].toLowerCase()}.`, tokens: 0 }
-    }
-  }
-  if (notes.length === 0) {
-    return { ok: true, reason: '', tokens: 0 }
-  }
-  let answer: ModelAnswer
-  try {
-    answer = await o.call({
-      model: o.checkModel,
-      system: checkSystemText(CRITERIA_MARKER),
-      text: `Notes: ${JSON.stringify(notes)}`,
-      images: [],
-    })
-  } catch (error) {
-    if (error instanceof ModelCommandError) {
-      return { ok: false, reason: error.message, tokens: 0 }
-    }
-    throw error
-  }
-  const check = parseCheck(answer.text)
-  if (check === undefined) {
-    return { ok: false, reason: BAD_CHECK_ANSWER, tokens: answer.tokens }
-  }
-  return { ok: !check.leak, reason: check.reason, tokens: answer.tokens }
-}
+const notesOf = (notes: readonly string[]): string[] =>
+  notes.map((note) => note.slice(0, MAX_NOTE_LENGTH)).filter((note) => note.trim() !== '')
 
 const nearestOf = (samples: readonly Sample[], mean: number): Sample => {
   let nearest = samples[0]
@@ -266,9 +196,9 @@ const nearestOf = (samples: readonly Sample[], mean: number): Sample => {
 }
 
 /**
- * The result of one picture or set: the samples one after the other, the mean, and the notes after the leak check.
+ * The result of one picture or set: the samples one after the other, the mean, and the notes of the nearest sample.
  */
-const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Promise<JudgeResult> => {
+const judgeOne = async (asked: ModelRequest, o: JudgeOptions): Promise<JudgeResult> => {
   const judge = judgeVersion(o.settings, o.criteriaMark)
   const count = samplesOf(o.settings)
   const samples: Sample[] = []
@@ -295,51 +225,34 @@ const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Pr
   }
   const mean = samples.reduce((sum, sample) => sum + sample.score, 0) / samples.length
   const variance = samples.reduce((sum, sample) => sum + (sample.score - mean) ** 2, 0) / samples.length
-  let candidate: Sample | undefined = nearestOf(samples, mean)
-  const rawRefused: string[][] = []
-  const checkModel = o.settings.checkModel ?? DEFAULT_CHECK_MODEL
-  while (candidate !== undefined) {
-    const check = await checkBundle(candidate.notes, limit, { call: o.call, checkModel })
-    tokens += check.tokens
-    if (check.ok) {
-      break
-    }
-    rawRefused.push([...candidate.notes])
-    candidate = undefined
-    if (rawRefused.length < MAX_REFUSED) {
-      const sampled = await sampleOne(asked, o.call)
-      tokens += sampled.tokens
-      candidate = sampled.sample
-    }
-  }
   return {
     score: oneDecimal(mean),
     spread: oneDecimal(Math.sqrt(variance)),
-    notes: candidate?.notes ?? [],
-    held: candidate === undefined,
-    refused: rawRefused.length,
+    notes: notesOf(nearestOf(samples, mean).notes),
+    held: false,
+    refused: 0,
     tokens,
     judge,
-    rawRefused,
+    rawRefused: [],
   }
 }
 
 /**
- * The result for each picture, in order. Each ask has one picture. A failure of `call` that is not a
+ * The result for each picture, in order. Each ask has one picture, and its text gives the slot name and the size of the
+ * picture in pixels. A failure of `call` that is not a
  * `ModelCommandError` is not caught.
  */
-export const judgePictures = async (pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]> => {
+export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]> => {
   const results: JudgeResult[] = []
-  for (const picture of pictures) {
+  for (const { name, picture } of pictures) {
     results.push(
       await judgeOne(
         {
           model: o.settings.model ?? DEFAULT_MODEL,
           system: judgeSystemText(CRITERIA_MARKER),
-          text: `Answer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
+          text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
           images: [o.encode(scaleUp(picture))],
         },
-        NOTES_LIMIT_PICTURE,
         o,
       ),
     )
@@ -361,7 +274,6 @@ export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise
       text: `${names}\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_SET} notes.`,
       images: set.map(({ picture }) => o.encode(scaleUp(picture))),
     },
-    NOTES_LIMIT_SET,
     o,
   )
 }

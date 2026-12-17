@@ -1,6 +1,6 @@
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import type { CodePart, Model } from '@thrashplay/wishem-core'
+import type { CodePart, Id, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 import {
   collectInputMaps,
@@ -21,6 +21,7 @@ import { runState } from './run-state.js'
 import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from './script-fault.js'
 import type { StageState } from './use-stage-link.js'
 import { createStageInput, reasonOf, waitForSend } from './stage-input.js'
+import { useProductLoaded } from './product-load.js'
 import { usePart } from './use-part.js'
 import { useRunKeys } from './run-keys.js'
 
@@ -38,6 +39,14 @@ export interface RunToolProps {
    * The stage link of `play`, which the page opens.
    */
   stage: StageState
+  /**
+   * The entity ID that the stage outlines. No value: no outline.
+   */
+  outline?: Id
+  /**
+   * Gets the entity ID of each Alt+click on a view of the stage.
+   */
+  onPick?: (entity: Id) => void
 }
 
 const CONSTRUCT = 'play'
@@ -70,7 +79,7 @@ const useInputMaps = (code: CodePart | undefined) =>
 /**
  * The run controls and the stage of the product construct `play`. The stage takes the keys of the input maps.
  */
-export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
+export const RunTool = ({ port, input, productViews, stage, outline, onPick }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const product = usePart(port, 'product') as Model | undefined
   const entry = constructs?.constructs[CONSTRUCT]
@@ -91,7 +100,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const [frameElement, setFrameElement] = useState<HTMLElement | null>(null)
   usePlayerInput(frameElement, inputMaps.maps, stagePort, stageInput)
 
-  const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined })
+  const held = !useProductLoaded(port)
+  const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined, held })
   const shown = busy === undefined ? state : { ...state, enabled: new Set<RunControl>() }
 
   const send = async (control: RunControl, message: Input): Promise<boolean> => {
@@ -181,6 +191,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
         notes={[...down, ...inputMaps.notes]}
         takesKeys={inputMaps.maps.length > 0}
         frameRef={setFrameElement}
+        outline={outline}
+        onPick={onPick}
       >
         <Renderer port={stagePort} input={stageInput} views={productViews.views} />
       </StageFrame>

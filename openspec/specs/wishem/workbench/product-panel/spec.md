@@ -855,7 +855,7 @@ In the list control of assets, after an accepted `Remove` of an item, the focus 
 
 ### Requirement: The assets section shows its last assets
 
-When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. The header SHALL show the number of all assets of the model.
+When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. The header SHALL show the number of all assets of the model, plus the run-only assets in the run mode. The run-only assets count as the last items of the list.
 
 #### Scenario: Twenty-three assets
 
@@ -876,6 +876,11 @@ When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets 
 
 - **WHEN** the section shows the last 8 of 23 assets, and a client of the link sends `store/add-asset` for a new asset
 - **THEN** the section shows the new asset last, the first of the 8 earlier shown assets goes out of view, and the text is `8 of 24 shown`, with no reload
+
+#### Scenario: A run-only asset in a long list
+
+- **WHEN** the model holds 8 assets and the run adds `glow`
+- **THEN** the section shows the assets 2 to 8 and `glow`, the text `8 of 9 shown`, and the button `Show all 9`
 
 ### Requirement: The assets section shows all assets on request
 
@@ -1066,7 +1071,7 @@ This requirement applies to the text field of each field type that takes text: `
 
 ### Requirement: A click on an asset selects it
 
-A click on an item of the assets section, or Enter or Space while the item has the focus, SHALL select its asset. The item of the selected asset SHALL be marked as selected. A second selection of the same asset SHALL keep it selected. A selection SHALL send no input.
+A click on an item of the assets section, or Enter or Space while the item has the focus, SHALL select its asset, except an item of a run-only asset (see "A run-only asset cannot be selected"). The item of the selected asset SHALL be marked as selected. A second selection of the same asset SHALL keep it selected. A selection SHALL send no input.
 
 #### Scenario: A click on the row
 
@@ -1561,12 +1566,17 @@ When the closed select of an `asset` field shows the text of an asset option, it
 
 ### Requirement: The section Component types
 
-The left column of the product panel SHALL have a section with the name `Component types`, below the entity list and above the assets section, with the button `New component type`. With no input port, the button SHALL be disabled.
+The left column of the product panel SHALL have a section with the name `Component types`, below the entity list and above the assets section. Its order SHALL be: the title row with the label `Component types` and the number of the component types of the model of the panel, the button `New component type`, the rows of the types, then the group `No component type`. With no input port, the button SHALL be disabled.
 
 #### Scenario: The section
 
 - **WHEN** the product panel shows
 - **THEN** the section `Component types` with `New component type` is between the entity list and the section `Assets`
+
+#### Scenario: The order of the section
+
+- **WHEN** the model has the types `Coin` and `Image`
+- **THEN** the section shows, in this order, the title row `Component types 2`, `New component type`, the rows `Coin` and `Image`
 
 ### Requirement: New component type makes a type and opens its panel
 
@@ -1780,3 +1790,287 @@ Each component of the inspector SHALL have the attribute `data-component` with i
 
 - **WHEN** a go-to names the field `Count` of the component `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`
 - **THEN** the element with `data-field` `c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73:fld_ef085a2e-22ef-4409-bac4-9cd5648d0705` is in view and marked
+
+### Requirement: The assets section shows the run-only assets during a run
+
+In the run mode (see "The inspector shows the live values during a run"), the assets section SHALL show each run-only asset after the assets of the saved model, in the order of the live model. A run-only asset SHALL be an asset of the live model whose ID the saved model does not have. Its item SHALL have the badge `Added in run`, the label, the short ID, a thumbnail, and the number of uses in the live model. The header count SHALL include it.
+
+#### Scenario: A task adds an asset during a run
+
+- **WHEN** the product runs, and a task result of a script adds the asset `glow` with an `Image` component to the live model
+- **THEN** the assets section shows the item of `glow` after the saved assets, with the badge `Added in run`, and the header count is one more than the number of saved assets
+
+#### Scenario: The uses of a run-only asset
+
+- **WHEN** the same task result sets an `asset` field of one live entity to `glow`
+- **THEN** the item of `glow` shows `1 use`
+
+#### Scenario: Paused
+
+- **WHEN** the designer presses `Pause` after the task adds `glow`
+- **THEN** the item of `glow` stays, with the badge `Added in run`
+
+#### Scenario: Stop
+
+- **WHEN** the designer presses `Stop`
+- **THEN** the item of `glow` goes away, and the section shows the assets of the saved model only
+
+#### Scenario: An asset of the saved model
+
+- **WHEN** the live model and the saved model both have the asset `ring`
+- **THEN** the item of `ring` has no badge `Added in run`
+
+### Requirement: No run-only asset with no run mode
+
+With no run mode, and with the model `Workbench (tools)`, the assets section SHALL show no run-only asset.
+
+#### Scenario: The workbench model
+
+- **WHEN** the product runs, a task adds `glow`, and the designer selects `Workbench (tools)`
+- **THEN** the section shows no item of `glow`
+
+### Requirement: A run-only asset cannot be selected
+
+An item of a run-only asset SHALL be an option of the list with `aria-disabled="true"`. The arrow keys, Home, and End SHALL move the focus to it. A click, Enter, or Space on it SHALL NOT select it, and the inspector SHALL NOT show it.
+
+#### Scenario: A click on a run-only asset
+
+- **WHEN** the designer clicks the item of `glow`
+- **THEN** the selection does not change, and the focus goes to the item of `glow`
+
+#### Scenario: The keyboard
+
+- **WHEN** the focus is on the last saved asset, and the designer presses the down arrow and then Enter
+- **THEN** the focus goes to the item of `glow`, and the selection does not change
+
+### Requirement: The run mark tells that Stop removes a run-only asset
+
+When the assets section shows one or more run-only assets, the run mark SHALL also have the text `An asset with the badge Added in run is in the running game only. Stop removes it.`. With no run-only asset, the run mark SHALL NOT have this text.
+
+#### Scenario: The text with a run-only asset
+
+- **WHEN** the product runs, and a task adds `glow`
+- **THEN** the run mark has the text `An asset with the badge Added in run is in the running game only. Stop removes it.`
+
+#### Scenario: No run-only asset
+
+- **WHEN** the product runs, and the live model has no run-only asset
+- **THEN** the run mark does not have that text
+
+### Requirement: The code parts that the list of the component types reads
+
+In addition to the parts of the requirement "The parts that the product panel reads", the product panel SHALL read the parts `product-code` and `code` of the page port. It SHALL read `product-code` for the list of the component types of the model `Game`, and `code` only for the list of the component types of the model `Workbench (tools)`.
+
+#### Scenario: A code part that is missing
+
+- **WHEN** the page port reads no part `product-code`
+- **THEN** the list of the component types shows each type of the product with no mark, and no group `No component type`
+
+#### Scenario: The code of the workbench
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the part `code` has a script sidecar that names the workbench type `AppBar`
+- **THEN** the row `AppBar` of the list shows the mark `Script`
+
+#### Scenario: The code of the game
+
+- **WHEN** the select `Model` is `Game`, and only the part `code` has a script sidecar that names the product type `Image`
+- **THEN** the row `Image` shows no mark `Script`
+
+### Requirement: The list shows each component type of the model
+
+The section `Component types` SHALL show one row for each component type of the model of the select `Model`, also for a type that no entity and no asset uses. The rows SHALL be in the order of the labels, with upper case and lower case equal, and then in the order of the IDs. The list SHALL send no input.
+
+#### Scenario: A new project
+
+- **WHEN** a new project shows, with the types `Image` and `Position` and no entity
+- **THEN** the section shows the rows `Image` and `Position`, in this order, and the title row shows `2`
+
+#### Scenario: The order of the labels
+
+- **WHEN** the model has the types `item`, `Coin`, and `Image`, in this order in the definitions
+- **THEN** the rows are `Coin`, `Image`, `item`
+
+#### Scenario: A model with no type
+
+- **WHEN** the model of the panel has no component type
+- **THEN** the section shows `No component types yet.` below `New component type`, and the title row shows `0`
+
+### Requirement: A row shows the uses of its type
+
+A row SHALL show the label of the type and, below it, the number of the entities and the assets with a component of the type: `0 entities`, `1 entity`, `<n> entities`, `1 asset`, `<n> assets`, or both joined with `and`.
+
+#### Scenario: A type that nothing uses
+
+- **WHEN** a new project shows
+- **THEN** the row `Image` shows `0 entities`
+
+#### Scenario: Entities and an asset
+
+- **WHEN** two entities and one asset have a component of the type `Image`
+- **THEN** the row `Image` shows `2 entities and 1 asset`
+
+### Requirement: A row marks the script and the view of its type
+
+A row SHALL show the badge `Script` when a script sidecar of the code part of the model names the type in `componentType`, and the badge `View` when one or more view sidecars name it. A type with no such sidecar SHALL show no badge. The badges SHALL be after the label.
+
+#### Scenario: A type with a script and a view
+
+- **WHEN** the code part has `scripts/Coin.script.json` and `views/Coin.view.json`, and each names the type `Coin`
+- **THEN** the row `Coin` shows the badges `Script` and `View`
+
+#### Scenario: A type with no script and no view
+
+- **WHEN** no sidecar names the type `Image`
+- **THEN** the row `Image` shows no badge
+
+#### Scenario: A type with only a view
+
+- **WHEN** only `views/Sprite.view.json` names the type `Sprite`
+- **THEN** the row `Sprite` shows the badge `View` and no badge `Script`
+
+### Requirement: A row opens the component type panel of its type
+
+A row SHALL be a button. A click on a row, Enter, or Space SHALL open the component type panel of its type, for the model of the select `Model`. After `Back to the product panel` of a panel that a row opened, the focus SHALL go to the row of that type, and when the row is gone, to `New component type`.
+
+#### Scenario: Open Image
+
+- **WHEN** a new project shows, and the person clicks the row `Image`
+- **THEN** the component type panel of `Image` shows with `No entity`
+
+#### Scenario: Back to the row
+
+- **WHEN** the person opens the panel of `Image` from its row, and presses `Back to the product panel`
+- **THEN** the product panel shows, and the focus is on the row `Image`
+
+#### Scenario: A type of the workbench
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the person presses Enter on the row `AppBar`
+- **THEN** the component type panel of the workbench type `AppBar` shows
+
+### Requirement: The list of the component types with a keyboard
+
+The rows SHALL have one tab stop: the row that last had the focus, else the first row. Tab SHALL move from `New component type` to that row, and from it to the next control after the list. ArrowDown and ArrowUp SHALL move the focus to the next and the previous row, with no wrap. Home and End SHALL move the focus to the first and the last row. A row with the focus SHALL show the focus ring.
+
+#### Scenario: The arrow keys
+
+- **WHEN** the rows are `Coin`, `Image`, and `Position`, the focus is on `New component type`, and the person presses Tab, ArrowDown, and ArrowDown
+- **THEN** the focus is on the row `Position`
+
+#### Scenario: One tab stop
+
+- **WHEN** the focus is on the row `Coin`, and the person presses Tab
+- **THEN** the focus leaves the list of the component types
+
+#### Scenario: Enter opens the row with the focus
+
+- **WHEN** the focus is on the row `Image`, and the person presses Enter
+- **THEN** the component type panel of `Image` shows
+
+### Requirement: The list stays usable with many types
+
+The list SHALL show each row of a model with 50 component types, with no limit and no line of a long list. The 50 rows SHALL be one tab stop.
+
+#### Scenario: Fifty types
+
+- **WHEN** the model has 50 component types
+- **THEN** the section shows 50 rows and the title row shows `50`, and one Tab from the row with the tab stop moves the focus out of the list
+
+### Requirement: The group No component type
+
+The section SHALL show the group `No component type` when the code part of the model has one or more script sidecars (`scripts/<name>.script.json`) or view sidecars (`views/<name>.view.json`) that name no component type of the model: the JSON is not an object, or `componentType` is not the ID of a type of the model. With no such sidecar, the section SHALL show no group.
+
+#### Scenario: A script of a type that does not exist
+
+- **WHEN** the code part has `scripts/Orphan.script.json` with a `componentType` that no type of the model has
+- **THEN** the group `No component type` shows `Orphan.ts` with the badge `Script`, and no row of a type shows the script
+
+#### Scenario: A view sidecar that is not valid JSON
+
+- **WHEN** the code part has `views/Broken.view.json` with the text `{`
+- **THEN** the group `No component type` shows `Broken.tsx` with the badge `View`
+
+#### Scenario: No such sidecar
+
+- **WHEN** each sidecar of the code part names a type of the model
+- **THEN** the section shows no group `No component type`
+
+### Requirement: The items of the group No component type
+
+The group `No component type` SHALL list the file name of the code file of each such sidecar (`<name>.ts` or `<name>.tsx`) with the badge `Script` or `View`, in the order of the file names. An item SHALL NOT be a button and SHALL NOT be a tab stop.
+
+#### Scenario: The items in order
+
+- **WHEN** the loose sidecars are `views/Broken.view.json` and `scripts/Orphan.script.json`
+- **THEN** the group shows `Broken.tsx` with the badge `View`, then `Orphan.ts` with the badge `Script`, and Tab does not stop on them
+
+### Requirement: The list follows the model and the code
+
+The list SHALL show each change of the model of the panel and of its code part with no reload. A definition file that a person adds to the model folder by hand SHALL show as a row in 5 seconds or less.
+
+#### Scenario: A definition file by hand
+
+- **WHEN** the workbench runs, and a person writes a new definition file with the label `Coin` in the `definitions` folder of the model
+- **THEN** the row `Coin` shows in 5 seconds or less, with no reload
+
+#### Scenario: The type of a script comes
+
+- **WHEN** the group `No component type` shows `Coin.ts`, and a person adds the definition file of the type that its sidecar names
+- **THEN** the row of that type shows the badge `Script`, and the group shows no `Coin.ts`
+
+#### Scenario: The select Model
+
+- **WHEN** the select `Model` changes from `Game` to `Workbench (tools)`
+- **THEN** the list shows the types of the workbench model, and the marks and the group of the part `code`
+
+### Requirement: A selection from the stage selects the entity in the product panel
+
+A selection from the stage (`wishem/workbench/stage`, "Alt+click on the stage selects the entity of a view") SHALL set the select `Model` to `Game`, select the entity in the entity list, show it in the inspector, and select the tab `Game` of the left column. An open component type panel SHALL close first, through the check `Leave with text that is not saved?` when its code has such text. The focus SHALL NOT move. An ID that the product model does not hold SHALL change nothing.
+
+#### Scenario: The select Model shows the workbench
+
+- **WHEN** the select `Model` shows `Workbench (tools)`, and a person holds Alt and clicks the coin on the stage
+- **THEN** the select `Model` shows `Game`, the entity list marks the coin, and the inspector shows the coin
+
+#### Scenario: Another tab is selected
+
+- **WHEN** the tab `Packages` is selected, and a person holds Alt and clicks the coin on the stage
+- **THEN** the tab `Game` is selected, and the inspector shows the coin
+
+#### Scenario: An open component type panel with a draft
+
+- **WHEN** the tab `Code` of the component type panel of `Coin` has text that is not saved, and a person holds Alt and clicks the player on the stage
+- **THEN** the check `Leave with text that is not saved?` shows; after `Leave` the inspector shows the player, and after `Cancel` the panel stays open with its text
+
+#### Scenario: An entity that the product model does not hold
+
+- **WHEN** the coin is selected, and the stage reports the selection of an ID that is not in the product model
+- **THEN** the coin stays selected
+
+#### Scenario: The row of the entity in a long list
+
+- **WHEN** the entity list scrolls, the row of the coin is out of view, and a person holds Alt and clicks the coin on the stage
+- **THEN** the row of the coin scrolls into view, and it has `aria-current`
+
+### Requirement: The panel shows the message of a product model that is not correct
+
+While the part `product-load` is `{ "loaded": false }` and the select `Model` is at `Game`, the product panel SHALL show, in place of the entity list, the section `Component types`, the assets section, and the inspector, a callout of the variant `danger` with the title `The model on the disk is not correct` and the text `The product is empty until its files are correct. The problems panel names each fault.`, and a button `Show problems`. The select `Model` SHALL stay.
+
+#### Scenario: A start with a state.json that is not valid JSON
+
+- **WHEN** the workbench started with a product whose `state.json` is not valid JSON, and a person opens the page
+- **THEN** the product panel shows the select `Model` at `Game`, the callout, and the button `Show problems`, and no entity list and no assets section
+
+#### Scenario: Show problems
+
+- **WHEN** the product panel shows the callout, the dock is folded, and the person presses `Show problems`
+- **THEN** the dock opens, the tab `Problems` is selected and has the focus, and its panel shows the row of `state.json`
+
+#### Scenario: The repair
+
+- **WHEN** the product panel shows the callout, and the person saves a correct `state.json`
+- **THEN** in 5 seconds, with no reload, the panel shows the entity list with the entities of the file, and no callout
+
+#### Scenario: The workbench model
+
+- **WHEN** the product panel shows the callout, and the person selects `Workbench (tools)`
+- **THEN** the panel shows the callout of the workbench model and the entities of the workbench, and not the callout of the product

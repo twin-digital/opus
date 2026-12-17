@@ -60,12 +60,13 @@ jobs:
               --filter=@thrashplay/wishem-workbench-app --
               --project=tasks --project=task-wish --project=names --project=import-types
               --project=stage-restart --project=asset-select --project=run --project=live-values
-              --project=scripts --project=reload --project=reload-faults --project=script-waits
+              --project=scripts --project=reload --project=reload-faults --project=script-waits --project=script-problems
               --project=code --project=order --project=structure --project=duplicate --project=workbench
               --project=project-views --project=view-problems --project=project-views-files
               --project=input-map-gamepad --project=list-filter --project=pixel-view
               --project=tool-tabs --project=project-export --project=generate --project=image-history
-              --project=asset-actions
+              --project=asset-actions --project=run-assets --project=new-code
+              --project=type-list --project=stage-select
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
@@ -76,7 +77,7 @@ jobs:
               --project=run-keys --project=run-problems --project=stage-keys --project=problems --project=problem-selection --project=problem-filters
               --project=type-panel --project=code-edit
               --project=asset-list --project=image-list --project=packages --project=session-errors
-              --project=secrets --project=agent-packages --project=project-build
+              --project=secrets --project=agent-packages --project=project-build --project=bad-model
           # Each other package.
           - part: other
             args: --filter=!@thrashplay/wishem-workbench-app

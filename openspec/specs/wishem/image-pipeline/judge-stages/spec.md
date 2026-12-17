@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the judge of Wishem: the stage types `Judge` and `Set judge`, the call of a judge through the model service of the task, the samples and the score, the notes, and the leak check of the notes.
+Defines the judge of Wishem: the stage types `Judge` and `Set judge`, the call of a judge through the model service of the task, the samples and the score, and the notes.
 
 ## Requirements
 
 ### Requirement: A judge calls the model service of the task
 
-The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and of a leak check ask `checkSystemText(CRITERIA_MARKER)`, with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
+The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)` with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. The model host SHALL replace each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time, so that the answer stays valid JSON. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The text of the ask of one picture SHALL give the slot name of the picture (the note `name` of the input picture, else `Picture <n>`) and its size in pixels before the scale (`Slot: <name>. Size: <width> x <height> pixels.`). The text of the ask of a set SHALL give the file name and the slot name of each picture. The final check at submit SHALL use the same asks. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
 
 #### Scenario: One ask
 
@@ -62,32 +62,33 @@ Wishem SHALL give the stage type `Set judge` with a fixed ID in `builtInDefiniti
 - **WHEN** a followed pipeline gets a new result
 - **THEN** the `Set judge` is out of date and waits for a press of `Judge`
 
-### Requirement: The leak check of a bundle
+### Requirement: The notes of a judge
 
-Before a bundle of notes goes into the output, the judge SHALL check it. The fixed rules SHALL refuse a bundle with more notes than the limit, a note of more than 200 characters, or a note that holds a word of the feature list as a whole word, in any case: `stage`, `stages`, `pipeline`, `pipelines`, `reference`, `references`, `refine`, `wish`, `wishes`, `Wishem`, `workbench`, `prompt`, `generate`, `asset`, `assets`. Then one ask of `checkModel` SHALL get the criteria (through the marker) and the notes, and SHALL answer `{"leak": <true or false>, "reason": <text>}`. It SHALL refuse a bundle that quotes or restates the criteria, or names a part of the criteria that the notes do not need to describe the picture. The check SHALL NOT change a note. On a refusal, the judge SHALL make one new sample and use its notes, at most 2 times. After the third refused bundle, the bundle SHALL have the score, no notes, and the note `notes` `The notes were held back.` `refused` SHALL count the refused bundles. An answer of the check that is not of the form SHALL count as a refusal.
+The notes of a judge result SHALL be the notes of the sample that has the score nearest to the mean. The judge SHALL cut a note to 500 characters and SHALL leave out an empty note. The judge SHALL NOT hold back a note, SHALL NOT drop another note, SHALL NOT limit the count of notes, SHALL NOT change a word of a note, and SHALL NOT make a check ask. `refused` SHALL be 0 and `rawRefused` SHALL be empty. The image trial scrubs the notes of its judges (`wishem/asset-trial/image-trial-submit`).
 
-#### Scenario: A feature word
+#### Scenario: A note with ordinary words
 
-- **WHEN** the notes of the nearest sample hold `Use a reference with more contrast.`
-- **THEN** the fixed rules refuse the bundle, no check ask is made for it, the judge makes one new sample, and `refused` is 1
+- **WHEN** the notes of the nearest sample hold `Use a reference with more asset contrast.`
+- **THEN** the picture has the same note after one ask, and `refused` is 0
 
-#### Scenario: A restated criterion
+#### Scenario: Many notes
 
-- **WHEN** the fake check model answers `{"leak": true, "reason": "restates the criteria"}` three times
-- **THEN** the picture has its score, `notes` `The notes were held back.`, and `refused` 3
+- **WHEN** the nearest sample has 6 notes
+- **THEN** the picture has the 6 notes
 
 ### Requirement: The judge version
 
-The note `judge` SHALL be `j1/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j1`.
+The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. The setting `checkModel` is part of the note and has no other use. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j2`.
 
 #### Scenario: Other criteria
 
 - **WHEN** the criteria file of the host changes, and the workbench starts again
 - **THEN** the next run gives a different `judge` note, and the note holds no part of the criteria
+- **AND** a press of Judge with the same settings judges each input picture again, and each held picture in `output` gets the new `judge` note and the new `criteria` note (`wishem/image-pipeline/stage-contract`)
 
 ### Requirement: The judge in a Node.js process
 
-`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give a model call (the `ask` of `createModelHost`, `wishem/update/task-model`), the criteria mark, the settings, and a PNG encoder (`encode`). `image-pipeline/node` SHALL also export `CRITERIA_MARKER`, the three system texts, and `judgeFixedTexts()` (the three texts in the marker form). The result SHALL be the same as the notes of the stages, and SHALL also give each raw bundle that the leak check refused.
+`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give a model call (the `ask` of `createModelHost`, `wishem/update/task-model`), the criteria mark, the settings, and a PNG encoder (`encode`). `image-pipeline/node` SHALL also export `CRITERIA_MARKER`, the two system texts, and `judgeFixedTexts()` (the two texts in the marker form). The result SHALL be the same as the notes of the stages.
 
 #### Scenario: The same result
 

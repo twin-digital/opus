@@ -79,6 +79,9 @@ const leaveCheck = (page: Page) => page.getByText('Leave with text that is not s
 const problemList = (page: Page) => panel(page).locator('[data-code-problems]')
 const marks = (page: Page) => panel(page).locator('.cm-line.cm-problem-line')
 
+/**
+ * The text of a file. The code storage writes a file after the page shows its save, so a check polls.
+ */
 const read = (folder: string, name: string) => readFileSync(join(folder, name), 'utf8')
 
 let folders: Folders
@@ -104,13 +107,25 @@ const restore = async () => {
 
 /**
  * Opens the page with the tab `Code` of the panel of `Counter`.
+ * A page that loads while the tab `Code` is open restores the panel and its file (key `wishem.codeTab`).
  */
 const openCode = async () => {
   await page.goto('/')
-  await page.getByRole('button', { name: /^Counter, Color/ }).click()
-  await page.getByRole('button', { name: 'Counter', exact: true }).click()
-  await expect(panel(page)).toBeVisible()
-  await codeTab(page).click()
+  const list = page.getByRole('button', { name: /^Counter, Color/ })
+  await expect(list.or(panel(page))).toBeVisible()
+  if (!(await panel(page).isVisible())) {
+    await list.click()
+    await page.getByRole('button', { name: 'Counter', exact: true }).click()
+    await expect(panel(page)).toBeVisible()
+  }
+  if ((await codeTab(page).getAttribute('aria-selected')) !== 'true') {
+    await codeTab(page).click()
+  }
+  await expect(fileSelect(page)).toBeVisible()
+  if ((await fileSelect(page).textContent()) !== COUNT) {
+    await fileSelect(page).click()
+    await page.getByRole('option', { name: COUNT, exact: true }).click()
+  }
   await expect(editor(page, COUNT)).toBeVisible()
 }
 
@@ -215,7 +230,7 @@ test('step 2: a changed number is saved and the product adds 2 at each tick', as
   await page.keyboard.press('Control+S')
   await expect(status(page)).toHaveText('Saved.')
   await expect(notSaved(page)).toHaveCount(0)
-  expect(read(folders.scripts, 'Count.ts')).toContain('count + 2 }')
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toContain('count + 2 }')
   await pauseRun()
   await expect.poll(stepped, { message: 'a step adds 2' }).toBe(2)
 })
@@ -229,7 +244,7 @@ test('step 3: a changed view file shows on the stage', async () => {
   await setText(VIEW, viewOriginal.replace('Count {count}', 'Total {count}'))
   await saveButton(page).click()
   await expect(status(page)).toHaveText('Saved.')
-  expect(read(folders.views, 'Count.tsx')).toContain('Total {count}')
+  await expect.poll(() => read(folders.views, 'Count.tsx')).toContain('Total {count}')
   await expect(page.locator(STAGE)).toContainText('Total ')
 })
 
@@ -241,7 +256,7 @@ test('step 4: a type error is saved with a mark and a row', async () => {
   await setText(COUNT, text)
   await page.keyboard.press('Control+S')
   await expect(status(page)).toHaveText('Saved. The check found 1 problem.')
-  expect(read(folders.scripts, 'Count.ts')).toBe(text)
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toBe(text)
   await expect(marks(page)).toHaveCount(1)
   await expect(marks(page)).toContainText('const n')
   await expect(problemList(page)).toContainText(
@@ -256,7 +271,7 @@ test('step 5: a missing closing brace is saved and the workbench stays usable', 
   await setText(COUNT, text)
   await page.keyboard.press('Control+S')
   await expect(status(page)).toContainText('Saved.')
-  expect(read(folders.scripts, 'Count.ts')).toBe(text)
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toBe(text)
   await expect(marks(page).first()).toBeVisible()
   await backButton(page).click()
   await expect(panel(page)).toHaveCount(0)
@@ -297,7 +312,7 @@ test('step 7: a change of the file outside the editor: Load the file, and Keep m
   await expect(notSaved(page)).toBeVisible()
   await saveButton(page).click()
   await expect(status(page)).toHaveText('Saved.')
-  expect(read(folders.scripts, 'Count.ts')).toBe(` ${outside(1)}`)
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toBe(` ${outside(1)}`)
 })
 
 test('step 8: Undo last wish and a rewind show the text from before', async () => {
@@ -326,7 +341,7 @@ test('step 8: Undo last wish and a rewind show the text from before', async () =
   expect(rewound.ok).toBe(true)
   await expect(editor(page, COUNT)).not.toContainText('count + 3')
   await expect(editor(page, COUNT)).toContainText('count + 1')
-  expect(read(folders.scripts, 'Count.ts')).toBe(before)
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toBe(before)
 })
 
 test('step 9: with the keyboard only, and no violation of axe', async () => {
@@ -341,7 +356,7 @@ test('step 9: with the keyboard only, and no violation of axe', async () => {
   await page.keyboard.press('Escape')
   await page.keyboard.press('Tab')
   await expect(saveButton(page)).toBeFocused()
-  expect(read(folders.scripts, 'Count.ts')).toBe(` ${countOriginal}`)
+  await expect.poll(() => read(folders.scripts, 'Count.ts')).toBe(` ${countOriginal}`)
   await expect(panel(page).getByText('Ctrl+S saves. Esc, then Tab, leaves the editor.')).toBeVisible()
   const results = await new AxeBuilder({ page })
     .include('[aria-label="Component type Counter"] [role="tabpanel"]')

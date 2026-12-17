@@ -671,6 +671,41 @@ Stop the server with Ctrl+C.
 
     Result: `10 passed`.
 
+## The list of the component types
+
+The section `Component types` of the product panel shows one row for each component type of the model, and the group `No component type` for the script and view files that name no type. Each step has its result. The automated test is `nodejs/wishem/workbench-app/tests/type-list.guide.spec.ts`.
+
+1. Make copies of the fixture and of the workbench model and its scripts, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/type-list
+   cp -r "$F/model" "$D/model" && cp -r "$F/scripts" "$D/scripts"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --no-view-types --hub-port 0
+   ```
+
+   Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
+
+2. Click the row `Image`. Result: the component type panel of `Image` shows `No entity`. Press `Back to the product panel`. Result: the focus is on the row `Image`.
+3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
+4. Run `cp "$F/coin.json" "$D/model/definitions/"`. Result: in 5 seconds or less, with no reload, the row `Coin` shows first with the badge `Script`, the count shows `3`, and the group `No component type` is gone.
+5. Select `Workbench (tools)` in the select `Model`. Result: the list shows the types of the workbench, and the row `AppBar` has the badge `Script`.
+
+Stop the workbench with Ctrl+C.
+
+### The list as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-list
+   ```
+
+   Result: `1 passed`.
+
 ## Change the code of a component type
 
 The tab `Code` of the component type panel is an editor. It changes the script and the view files of a type. The automated test is `nodejs/wishem/workbench-app/tests/code-edit.guide.spec.ts`.
@@ -896,6 +931,49 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## The run-only assets
+
+Product: a copy of `nodejs/wishem/workbench-app/tests/fixtures/run-asset/product`. It has the definitions `Ring`, `Glow` (no fields), and `Maker`. It has one asset `Ring` and one entity with a `Maker` component. The script `Maker` has the task `make`, which adds one asset with a `Glow` component. The view `Maker.tsx` has the button `Make`.
+
+1. Make the copies and start the workbench:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/run-asset/product
+   cp -r "$F/model" "$D/model"
+   cp -r "$F/scripts" "$D/scripts"
+   cp -r "$F/views" "$D/views"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   node nodejs/wishem/workbench-app/scripts/start.ts --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Select the model `Game`. Result: the assets section shows `Ring`, and the header shows `1`. No badge `Added in run` shows.
+
+2. Press `Run`, then `Make` on the stage. Result: the item `Glow` with the badge `Added in run` shows after `Ring`. The header shows `2`. The run mark has the second paragraph `An asset with the badge Added in run is in the running game only. Stop removes it.`
+
+3. Click the item `Glow`, then press Enter and Space on it. Result: the item gets the focus. The selection and the inspector do not change.
+
+4. Press `Pause`. Result: the mark says `Paused`. The item `Glow` and its badge stay.
+
+5. Press `Stop`. Result: the item `Glow` and the second paragraph go away. The header shows `1`. `state.json` of the copy (`$D/model/state.json`) holds the one asset `Ring` only.
+
+6. Press `Run` again, with no `Make`. Result: no item `Glow` and no second paragraph. Press `Make`. Result: one new item `Glow` with the badge, and the header shows `2`.
+
+Stop the workbench with Ctrl+C.
+
+### The run-only assets as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-assets
+   ```
+
+   Result: `1 passed`.
+
 ## Give an entity a name
 
 An entity gets a name from the field `Name` of its `Name` component. Steps 3 to 6 use the rename of a row in the entity list (F2 or a double click). The numbers of the steps are the numbers of the test guide of the change 1665-entity-name-rename. The automated tests are `nodejs/wishem/command/src/cli.entity-name.guide.test.ts` (steps 1 and 2), `nodejs/wishem/workbench-app/tests/structure.guide.spec.ts` (steps 3, 4, and 6), `nodejs/wishem/workbench-app/src/components/ProductPanel.test.tsx` (step 5), and `nodejs/wishem/agent/src/tools/query.test.ts` (step 8). Step 7 is by hand.
@@ -1037,6 +1115,178 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `1 passed`. The test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind" is in `tests/duplicate.guide.spec.ts`. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again.
+
+## Select an entity on the stage
+
+These are the results after change 1670. No run on `main` is possible.
+
+Start the server with the command below and open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The product has the entity Player (the views `Player` and `Badge`) and the entity Coin (at 200, 120).
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-select --port 4799
+```
+
+1. Press Run. Hold Alt and click the coin. Result: the entity list marks `Coin, Position` (`aria-current`), the inspector shows the coin, and the stage shows one ring around the coin.
+2. Click the wish box. Hold Alt and click the button `Jump`. Result: the entity list marks `Player, Badge`, the text stays `Jumps 0`, and the wish box keeps the focus. Click `Jump` with no key. Result: `Jumps 1`, and `Player, Badge` stays marked.
+3. Result of step 2: the stage shows two rings, one around the view `Player` and one around the view `Badge`, and no ring around the coin.
+4. Select `Coin, Position` in the entity list. Result: one ring around the coin. In the inspector, set `x` of `Position` to 260. Result: the coin and its ring move to the right.
+5. Press `Selection outline`. Result: the button is not pressed, and the stage shows no ring. The coin is at the same place, and the picture has the same size. Hold Alt and click the player. Result: the entity list marks `Player, Badge`, and no ring shows. Press Stop, and reload the page. Result: `Selection outline` is not pressed. Press Run. Hold Alt and click the coin. Result: the entity list marks `Coin, Position`, and no ring shows. Press `Selection outline`. Result: the button is pressed, and one ring shows around the coin. Press Stop.
+6. Press Run, then Pause. Hold Alt and click the coin. Result: the coin is selected. Click `Jump` with no key. Result: `Jumps 1` (the run began after step 5, so the count starts at 0), and the selection does not change.
+7. Select the tab `Packages`. Hold Alt and click the coin. Result: the tab `Game` shows, with the coin in the inspector. Hold Alt and click a free place of the stage. Result: the coin stays selected.
+
+Stop the server with Ctrl+C.
+
+### The selection as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-select
+   ```
+
+   Result: `5 passed`. Each test starts its own run, so the count of `Jump` starts at 0 in each test.
+
+## A script that cannot be loaded
+
+A file of the product scripts with a fault does not stop the workbench. The tab `Problems` shows one row for the file, with the product stopped and with the product running. The terminal shows the problem as before.
+
+1. Make copies of the sample product, put a syntax error in `Count.ts`, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   S=nodejs/wishem/sample-product
+   cp -r "$S/model" "$D/model"
+   cp -r "$S/scripts" "$D/scripts"
+   echo '}' >> "$D/scripts/Count.ts"
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: the terminal shows `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the three lines showed in this order.
+
+2. Open that address and select `Problems`, before a click on Run. Result: one row `Error`, the message `the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, the file `Count.ts`, and the thing `Script Count · Counter`. The tab shows `1 error`. No text holds `$D`. Branch result: the row has these fields (program, and the browser test, step 1).
+
+3. Press Run. Result: the run tool shows `Failed` and the message `Count.ts: the code file cannot be loaded: ...`. Select `Wishes`, then `Problems`: each tab works, and the app bar and the product panel take a click. The row stays. Branch result: `play` was `failed` with that message, the row stayed, and the two tabs worked (browser test, step 2). The browser test also clicked the app bar (the title opens its field and Enter closes it) and the product panel (the first entity becomes the current one).
+
+4. Correct the file in a second terminal, with the same `D`:
+
+   ```bash
+   cp "$S/scripts/Count.ts" "$D/scripts/Count.ts"
+   ```
+
+   Result: in 5 seconds the row of `Count.ts` leaves, with no reload of the page (a mark on `window` stays), and the panel shows one row: the run state `Failed`, with no file. Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances. Branch result: the row of `Count.ts` left after the save, the row of the run state stayed until Run, and after Run the page showed `No problems.` and the count advanced (browser test, step 3).
+
+5. While the product runs, add a syntax error again:
+
+   ```bash
+   echo '}' >> "$D/scripts/Count.ts"
+   ```
+
+   Result: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: ...`. The construct still runs the earlier code. Branch result: one row for `Count.ts` in 0.23 s, `play` stayed `running`, the terminal showed `wishem: construct play: the scripts cannot be loaded again: Count.ts: ...`, and the page showed the line (browser test, step 4).
+
+6. Read the text of the panel. Result: no text holds the folder `$D`. Branch result: no text of the row held the folder of the scripts (program and browser test, step 5).
+
+Stop the workbench with Ctrl+C.
+
+### A script that cannot be loaded as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app exec node scripts/browser-server.ts playwright test --project=script-problems
+   ```
+
+   Result: `2 passed`.
+
+## A product model that is not correct at the start
+
+A product model that is not correct does not stop the workbench. The product panel shows a message, the tab `Problems` shows the fault, and `Run` is disabled. A repair of the file loads the model with no restart.
+
+1. Make a copy of the fixture, and remove the comma of line 17 of `state.json`. Start the workbench on it:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/problems/model
+   cp -r "$F" "$D/product"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   sed -i '0,/^    },$/s//    }/' "$D/product/state.json"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: the terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON`, `wishem: product: the model is not correct, so the product is empty until its files are correct`, `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the program test `src/start.bad-model.guide.test.ts` (its step 1) read `wishem: problem in <folder>/product/state.json:18:5: ...`, then the two lines of the product and of the start in this order, then `wishem: workbench at`.
+
+2. Open that address. Result: the product panel shows the select `Model` at `Game`, the callout `The model on the disk is not correct`, and the button `Show problems`. It shows no list of entities. The run bar shows `Stopped`, `Run` is disabled, and the line `Run is not available: the model of the product on the disk is not correct.` shows below the buttons. Branch result: the browser test showed these (steps 1 and 2).
+
+3. Press `Show problems`. Result: the tab `Problems` is selected and has the focus. The panel shows the row `Error`, `the text is not valid JSON`, `state.json`, `18:5`, and a row `Message`. The tab shows `1 error`. Branch result: the browser test showed these (step 3).
+
+4. Select `Workbench (tools)`. Result: the callout of the workbench model and the entities of the workbench show. Select `Game` again: the callout of the product shows. Branch result: the browser test showed these (step 4).
+
+5. In a second terminal, set `D` and `F` to the values of step 1. Copy the fixture file back:
+
+   ```bash
+   cp "$F/state.json" "$D/product/state.json"
+   ```
+
+   Result: in 5 seconds, with no reload, the entity list shows 2 entities, the rows of the model leave the tab `Problems`, the callout and the line of the reason go, and `Run` is enabled. The terminal shows `wishem: product: the model is correct: 2 component types, 2 entities`. Press `Run`: the status is `Running`. Branch result: the browser test showed these, and a mark on `window` stayed (step 5). The program test `src/start.bad-model.guide.test.ts` (its step 4) read the line `wishem: product: the model is correct: 2 component types, 2 entities`.
+
+6. Read the text of the page. Result: no text holds `$D`. Branch result: the browser test found no folder in the text (step 6).
+
+Stop the workbench with Ctrl+C.
+
+### As a program
+
+7. Run the tests of steps 1 to 5 of the test guide:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app exec vitest run src/start.bad-model.guide.test.ts src/call-tools.bad-model.guide.test.ts
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=bad-model
+   ```
+
+   Result: the first command passes the tests of the start with a model that is not correct (steps 1 to 3 and 5) and of the call tools (step 3). The second command gives `1 passed` (step 4). Branch result: `1 passed (3.5s)` for the project `bad-model` in 5 runs.
+
+## Make a script and a view in the workbench
+
+The tab `Code` of a component type of the product makes the script and the view of the type, and adds the props of new fields to their prop maps. The automated test is `nodejs/wishem/workbench-app/tests/new-code.guide.spec.ts`. The fixture `nodejs/wishem/workbench-app/tests/fixtures/new-code/model` holds the types `Player` (the number fields `x` and `score`), `Health bar`, and `Health-bar` (no field). It also holds two entities. Each entity has a `Player` component (`x` 10 and 20, `score` 3 and 4). The first entity also has a `Health bar` component, and the second has a `Health-bar` component.
+
+1. Make a copy of the fixture with empty folders for the scripts and the views, and start the workbench. `--hub-port` and `--port` are examples. Use free ports.
+
+   ```bash
+   D=$(mktemp -d) && mkdir "$D/scripts" "$D/views" && cp -r nodejs/wishem/workbench-app/tests/fixtures/new-code/model "$D"/
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views" --hub-port 4797 --port 4798
+   ```
+
+   Open the page address that the command prints. Select the entity `Player`, press `Player`, and select the tab `Code`. Result: the tab shows `This type has no script and no view.`, the sentence `Select New script or New view to make one, or make a wish in the tab Wish.`, `New script`, and `New view`.
+
+2. Press `New script`. Result: the status line is `Made scripts/Player.ts.`. `ls "$D/scripts"` lists `Player.script.json` and `Player.ts`. The file `Player.script.json` maps `x` and `score` to the IDs of the fields. `File` shows `scripts/Player.ts`, the editor shows the code and has the focus, and `New script` is gone.
+3. Press Ctrl+S. Result: the status line of the editor is `Saved.` (the check finds no problem).
+   - Type one character in `scripts/Player.ts`, and press `New view` with no save. Result: the status line is `Not made. Save each file first: a new view reloads the page.`, and `ls "$D/views"` lists no file. Press Ctrl+S.
+4. Press `New view`. Result: the page reloads. Then the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line is `Made views/Player.tsx.`. `ls "$D/views"` lists `Player.tsx` and `Player.view.json`, and the sidecar has the props `x` and `score`.
+5. Press `Undo last change`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
+6. Press `Back to the product panel`, and press `Run`. Result: the run state is `Running`. Open the panel of `Player`: the script status is `Hand-written`, and no fault shows. The stage shows `Player`, `x: 10`, `score: 3`, `Player`, `x: 20`, and `score: 4`.
+7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, the callout is gone, and the select `File` has the focus. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
+8. Press `Back to the product panel`. Select the first entity, press `Health bar`, select the tab `Code`, and press `New script`. Result: `Made scripts/HealthBar.ts.`. Press `Back to the product panel`. Select the second entity, press `Health-bar`, select the tab `Code`, and press `New script`. Result: the question shows `The name HealthBar is in use in the scripts folder.` with the focus in `Name`, and no file is written. Type `HealthBar2`, and press `Create`. Result: `Made scripts/HealthBar2.ts.`.
+9. Program only: type one character in `scripts/HealthBar2.ts`, and rewind the hub to the input before step 8. Result: the two `HealthBar` scripts are gone, and `Back to the product panel` closes the panel with no check.
+10. With the keyboard only, open the tab `Code` of `Player` and select `scripts/Player.ts` (the map of the script has no `lives`). Result: Tab reaches `Add to the prop map`, then `File`, then the editor. Press Enter on `Add to the prop map`. Result: `scripts/Player.script.json` has `lives`. Axe finds no violation in the tab `Code`.
+11. Stop the server with Ctrl+C.
+
+### The same steps as a program
+
+12. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code
+    ```
+
+    Result: `10 passed`. The test does the steps 1 to 10 (step 9 only in the test). The server `--new-code` runs the server `--type-edit` with a copy of the fixture and empty folders for the scripts and the views.
+
+13. Run the style guide test of the panel:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "type-panel"
+    ```
+
+    Result: `2 passed`. A run on a computer with no `CI` variable compares no screenshot.
 
 ## What the milestone did not build
 

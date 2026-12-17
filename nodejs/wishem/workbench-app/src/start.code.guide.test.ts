@@ -44,6 +44,7 @@ const PARTS = [
   'product-asset-files',
   'product-bytes',
   'product-code',
+  'product-load',
   'store',
   'tasks',
   'update',

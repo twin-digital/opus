@@ -3,6 +3,7 @@ import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { KEYLESS_NOTE, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
+import { HELD_RUN_REASON } from '../../../tools/run-state.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -32,12 +33,20 @@ const runBarStates = {
     readout: { ticks: 3, seconds: '0.15' },
   },
   failed: { status: 'Failed', enabled: controls('run') },
+  notCorrect: {
+    status: 'Stopped',
+    enabled: controls(),
+    reason: HELD_RUN_REASON,
+  },
   noLink: { status: 'Stopped', enabled: controls() },
 } satisfies Record<string, RunState>
 
 // The content of a picture stands for a product view: it uses inline styles, not the classes of the workbench.
 const ACCENT_BOX: CSSProperties = { height: 180, width: 320, background: 'var(--accent)' }
 const COUNT_LINE: CSSProperties = { margin: 0, color: 'var(--fg)' }
+const VIEW: CSSProperties = { display: 'contents' }
+const MARKED: CSSProperties = { height: 48, width: 120, background: 'var(--accent)' }
+const OTHER: CSSProperties = { height: 48, width: 120, background: 'var(--line)' }
 
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 const FAULT_RELOADED_LINE =
@@ -72,6 +81,11 @@ export const RunControls = () => (
     <Specimen label='Run bar, stopped'>
       <div className='p-4'>
         <RunBar state={runBarStates.stopped} />
+      </div>
+    </Specimen>
+    <Specimen label='Run bar, model not correct'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.notCorrect} />
       </div>
     </Specimen>
     <Specimen label='Run bar, starting'>
@@ -192,6 +206,40 @@ export const RunControls = () => (
             style={{ ...ACCENT_BOX, position: 'absolute', top: 120, left: 200, zIndex: 9999, height: 60, width: 120 }}
           />
           <p style={{ ...COUNT_LINE, position: 'absolute', top: 120, left: 340 }}>At 340, 120</p>
+        </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, the outline of a selected entity'>
+      <div className='flex h-[300px] w-[672px] flex-col p-4'>
+        <StageFrame outline='e_player'>
+          <div style={{ display: 'flex', gap: 24, padding: 8 }}>
+            <div data-wishem-entity='e_player' style={VIEW}>
+              <div style={MARKED} />
+            </div>
+            <div data-wishem-entity='e_coin' style={VIEW}>
+              <div style={OTHER} />
+            </div>
+            <div data-wishem-entity='e_player' style={VIEW}>
+              <div style={MARKED} />
+            </div>
+          </div>
+        </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, the outline in a scaled picture'>
+      <div className='flex h-[300px] w-[672px] flex-col p-4'>
+        <StageFrame outline='e_player'>
+          <div style={{ display: 'flex', gap: 120, padding: 8, width: 900 }}>
+            <div data-wishem-entity='e_player' style={VIEW}>
+              <div style={{ ...MARKED, height: 320 }} />
+            </div>
+            <div data-wishem-entity='e_coin' style={VIEW}>
+              <div style={{ ...OTHER, height: 320 }} />
+            </div>
+            <div data-wishem-entity='e_player' style={VIEW}>
+              <div style={{ ...MARKED, height: 320 }} />
+            </div>
+          </div>
         </StageFrame>
       </div>
     </Specimen>

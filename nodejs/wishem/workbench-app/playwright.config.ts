@@ -52,9 +52,11 @@ const servers = [
   server('stage-fit'),
   server('type-edit'),
   server('code-edit'),
+  server('new-code'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
+  server('stage-select'),
   server('packages'),
   server('agent-packages'),
   server('session-errors'),
@@ -63,6 +65,7 @@ const servers = [
   server('view-problems'),
   server('run-problems'),
   server('problems'),
+  server('bad-model'),
   server('problem-selection'),
   server('problem-filters'),
   server('tool-tabs'),
@@ -275,6 +278,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'new-code',
+      testMatch: 'new-code.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('new-code'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
       use: {
@@ -313,11 +325,29 @@ const config = defineConfig({
       },
     },
     {
+      name: 'stage-select',
+      testMatch: 'stage-select.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('stage-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'problems',
       testMatch: 'problems.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'bad-model',
+      testMatch: 'bad-model.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('bad-model'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -448,6 +478,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'run-assets',
+      testMatch: 'run-assets.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'task-wish',
       testMatch: 'task-wish.guide.spec.ts',
       use: {
@@ -552,6 +591,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'script-problems',
+      testMatch: 'script-problems.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'script-waits',
       testMatch: 'script-waits.guide.spec.ts',
       use: {
@@ -633,6 +681,16 @@ const config = defineConfig({
         ...devices['Desktop Chrome'],
         // The spec starts its own server on this port.
         baseURL: e2eUrl('list-filter'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'type-list',
+      testMatch: 'type-list.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('type-list'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

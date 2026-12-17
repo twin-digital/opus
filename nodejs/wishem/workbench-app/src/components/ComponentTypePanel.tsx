@@ -2,7 +2,18 @@ import type { EditorState } from '@codemirror/state'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { CodeProblem } from '@thrashplay/wishem-agent'
 import type { Id, FieldType, ProblemSeverity } from '@thrashplay/wishem-core'
-import { Button, Badge, Callout, Field, Select, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import {
+  Button,
+  Badge,
+  Callout,
+  Field,
+  Select,
+  Spinner,
+  Tabs,
+  TextInput,
+  type TabItem,
+  ZeroState,
+} from '@thrashplay/wishem-ui'
 import type { CodeDraft } from '../tools/code-drafts.js'
 import { CodeEditor } from './CodeEditor.js'
 import { FieldEditor, type RunSend } from './FieldEditor.js'
@@ -95,6 +106,50 @@ export interface CodeEditProps {
   leaveCheck?: readonly string[]
   onLeave: () => void
   onStay: () => void
+  /**
+   * A value moves the focus into the editor, then the panel calls `onFocused`.
+   */
+  focusKey?: number
+  onFocused?: () => void
+}
+
+/**
+ * The controls `New script` and `New view` of the tab `Code`, for a type of the product.
+ */
+export interface NewCodeProps {
+  /**
+   * Shows `New script`.
+   */
+  script: boolean
+  /**
+   * Shows `New view`.
+   */
+  view: boolean
+  /**
+   * The kind of the call that runs. Its button is busy, and both buttons are disabled.
+   */
+  making?: 'script' | 'view'
+  /**
+   * The question for a name. A new question takes the focus in `Name`.
+   */
+  question?: { kind: 'script' | 'view'; name: string; error?: string }
+  /**
+   * The status line of the controls.
+   */
+  status?: string
+  /**
+   * The sidecar and the labels of the fields with no prop. The panel shows the callout `Add to the prop map`.
+   */
+  missing?: { sidecar: string; labels: readonly string[] }
+  /**
+   * The add runs. The button of the callout is busy and disabled.
+   */
+  adding: boolean
+  onNew: (kind: 'script' | 'view') => void
+  onName: (name: string) => void
+  onCreate: () => void
+  onCancel: () => void
+  onAdd: () => void
 }
 
 export interface ComponentTypePanelProps extends TypeEditProps {
@@ -125,6 +180,10 @@ export interface ComponentTypePanelProps extends TypeEditProps {
   file: string | undefined
   onFile: (path: string) => void
   codeEdit?: CodeEditProps
+  /**
+   * The controls `New script` and `New view`. A type of the workbench has none.
+   */
+  newCode?: NewCodeProps
   /**
    * The line to mark in the shown file, with the text `Line <n>: <message>` below the code.
    */
@@ -189,12 +248,115 @@ const linesOf = (text: string): string[] => {
   return lines.length > 1 && lines.at(-1) === '' ? lines.slice(0, -1) : lines
 }
 
+const KIND_LABEL = { script: 'New script', view: 'New view' } as const
+
+const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
+  const root = useRef<HTMLDivElement>(null)
+  const { question, making, status, missing, adding } = newCode
+  const asked = question !== undefined
+  const error = question?.error
+
+  // A new question, and a new error line, take the focus in `Name`.
+  useLayoutEffect(() => {
+    if (asked) {
+      root.current?.querySelector<HTMLInputElement>('[data-new-name]')?.focus({ preventScroll: true })
+    }
+  }, [asked, question?.kind, error])
+
+  const cancel = () => {
+    const kind = question?.kind
+    newCode.onCancel()
+    if (kind !== undefined) {
+      root.current?.querySelector<HTMLElement>(`[data-new-kind="${kind}"]`)?.focus()
+    }
+  }
+
+  const buttons = (['script', 'view'] as const).filter((kind) => newCode[kind])
+  if (buttons.length === 0 && !asked && status === undefined && missing === undefined) {
+    return null
+  }
+  return (
+    <div ref={root} className='grid gap-2'>
+      {buttons.length > 0 && (
+        <div className='flex flex-wrap gap-2'>
+          {buttons.map((kind) => (
+            <Button
+              key={kind}
+              variant='maker'
+              data-new-kind={kind}
+              loading={making === kind}
+              disabled={making !== undefined}
+              onClick={() => {
+                newCode.onNew(kind)
+              }}
+            >
+              {making === kind ? 'Making…' : KIND_LABEL[kind]}
+            </Button>
+          ))}
+        </div>
+      )}
+      {question !== undefined && (
+        <div
+          className='grid gap-2'
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              event.stopPropagation()
+              cancel()
+            }
+          }}
+        >
+          <Field label='Name' {...(error !== undefined && { error })}>
+            <TextInput
+              data-new-name=''
+              value={question.name}
+              autoComplete='off'
+              spellCheck={false}
+              onChange={(event) => {
+                newCode.onName(event.target.value)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  newCode.onCreate()
+                }
+              }}
+            />
+          </Field>
+          <div className='flex flex-wrap gap-2'>
+            <Button variant='maker' onClick={newCode.onCreate}>
+              Create
+            </Button>
+            <Button onClick={cancel}>Cancel</Button>
+          </div>
+        </div>
+      )}
+      <p role='status' data-new-status='' className='text-small break-words text-fg empty:hidden'>
+        {status}
+      </p>
+      {missing !== undefined && (
+        <div data-new-props=''>
+          <Callout variant='info'>
+            <p className='mb-2'>
+              The prop map of {missing.sidecar} has no prop for {missing.labels.join(', ')}.
+            </p>
+            <Button variant='maker' loading={adding} disabled={adding} onClick={newCode.onAdd}>
+              Add to the prop map
+            </Button>
+          </Callout>
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface CodeFileProps {
   files: readonly { path: string; text: string }[]
   file: string | undefined
   onFile: (path: string) => void
   markedLine: ComponentTypePanelProps['markedLine']
   codeEdit: CodeEditProps | undefined
+  newCode: NewCodeProps | undefined
 }
 
 const problemText = (problem: CodeProblem): string => {
@@ -209,7 +371,7 @@ const moreText = (count: number): string => `${count} more problem${count === 1 
 
 const NOT_SAVED = ' (not saved)'
 
-const CodeFile = ({ files, file, onFile, markedLine, codeEdit }: CodeFileProps) => {
+const CodeFile = ({ files, file, onFile, markedLine, codeEdit, newCode }: CodeFileProps) => {
   const shown = files.find((candidate) => candidate.path === file) ?? files[0]
   const lines = linesOf(shown.text)
   const marked = markedLine !== undefined && markedLine.line >= 1 && markedLine.line <= lines.length
@@ -247,6 +409,7 @@ const CodeFile = ({ files, file, onFile, markedLine, codeEdit }: CodeFileProps) 
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-2' onKeyDown={onKeyDown}>
+      {newCode !== undefined && <NewCodeControls newCode={newCode} />}
       {files.length >= 2 && (
         <Field label='File'>
           <Select
@@ -267,6 +430,8 @@ const CodeFile = ({ files, file, onFile, markedLine, codeEdit }: CodeFileProps) 
             state={draft.state}
             onChange={codeEdit.onChange}
             onSave={codeEdit.onSave}
+            {...(codeEdit.focusKey !== undefined && { focusKey: codeEdit.focusKey })}
+            {...(codeEdit.onFocused !== undefined && { onFocused: codeEdit.onFocused })}
             {...(draft.problems !== undefined && { problems: draft.problems })}
             {...(marked && { markedLine: { line: markedLine.line, severity: markedLine.severity } })}
           />
@@ -544,6 +709,7 @@ export const ComponentTypePanel = ({
   file,
   onFile,
   codeEdit,
+  newCode,
   markedLine,
   codeMark,
   tab,
@@ -693,8 +859,23 @@ export const ComponentTypePanel = ({
           code:
             tab !== 'code' ? null
             : files.length === 0 ?
-              <ZeroState label='Code' message='This type has no script. Make a wish in the tab Wish to make one.' />
-            : <CodeFile files={files} file={file} onFile={onFile} markedLine={markedLine} codeEdit={codeEdit} />,
+              <div className='grid gap-3'>
+                <ZeroState label='Code' message='This type has no script and no view.' />
+                {target === 'product' && (
+                  <p className='text-center text-small text-fg-muted'>
+                    Select New script or New view to make one, or make a wish in the tab Wish.
+                  </p>
+                )}
+                {newCode !== undefined && <NewCodeControls newCode={newCode} />}
+              </div>
+            : <CodeFile
+                files={files}
+                file={file}
+                onFile={onFile}
+                markedLine={markedLine}
+                codeEdit={codeEdit}
+                newCode={newCode}
+              />,
         }}
       />
     </section>

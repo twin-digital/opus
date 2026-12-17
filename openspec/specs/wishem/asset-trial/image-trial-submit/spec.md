@@ -24,10 +24,14 @@ Defines the formal submit of an image trial run: the freeze of the set, the fina
 
 The final check SHALL pass when each of these passes:
 
-- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for `background`); `palette`, `margin`, and `body` on the slots that the gate set names; `setPalette` on all slots; `pair` on `enemy-a` and `enemy-a-2`; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`, with the settings of `gates` of the run;
+- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for `background`); `palette` and `body` on the slots that the gate set names; `setPalette` on all slots; `pair` on `enemy-a` and `enemy-a-2`; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`, with the settings of `gates` of the run. The gates run only in the final check: no stage type of Wishem is a gate, and the in-app agent cannot offer or add one;
 - the made-in-Wishem check of each slot;
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
+
+`submit` SHALL also freeze the PNG file of each slot of the pair and of the series that the manifest has and the run has not, and `pair` and `series` SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A pair or series slot with no readable PNG file SHALL give the verdict `skipped`. A set gate with a member slot that is not a slot of the run SHALL be advisory: `setGates` SHALL record it as `{ check, verdict, advisory: true }`, the gate SHALL NOT count in the result, and the line to the designer SHALL name it `<check> (advisory)`. A set gate with all member slots in the run SHALL count. The final check of the baseline arm SHALL use the same gate files and the same rule.
+
+The notes of each slot judge and of the set judge SHALL pass through a scrub before they go to the designer or to a file that the designer can read. The scrub SHALL replace each run of 5 or more consecutive words of a note that is also a run of consecutive words of the criteria with `[removed]`. Words are runs of letters and digits, without case. The scrub SHALL keep the rest of the note, and SHALL NOT drop, hold back, or count as refused a note.
 
 The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through `createModelHost` with the model command of the run, the criteria of `private/criteria.txt`, and the fixed texts of the judge. Each judge call SHALL count as a model call of the run. No output, error, or record of `submit` SHALL hold the criteria. The picture judge SHALL see one slot in each call.
 
@@ -35,6 +39,11 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 
 - **WHEN** each slot passes except `enemy-shot`, which has a half-transparent pixel
 - **THEN** the result is `fail`, and the line of `enemy-shot` names the `alpha` gate and its reason
+
+#### Scenario: A failed gate gives its measured value
+
+- **WHEN** `enemy-shot` has 30 colours and the `palette` gate allows 24
+- **THEN** the line of `enemy-shot` has `palette`, the reason, and `measured: colours 30`
 
 #### Scenario: A model command that refuses
 
@@ -51,10 +60,12 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 A slot SHALL pass the made-in-Wishem check when all of these are true:
 
 - the asset of the slot has a pipeline, the pipeline is settled, and the frozen picture is the result of that pipeline;
-- the result comes, through the enabled stages of the pipeline in their order, from an output of a `Generate` stage, or of an `Asset` stage whose followed pipeline passes this check (a loop fails);
-- no enabled stage that is not `Generate` or `Asset` has an output while its input is empty (`drawn by code`);
-- no `File` stage is the source of the result (`from a file`);
-- the session logs of the copy have no `image-call` and no `import` whose hash is the frozen picture or a picture in the path of the result.
+- the source of the asset is the first enabled stage that has an output, and it is a `Generate` stage, or an `Asset` stage whose followed pipeline passes this check (a loop fails);
+- the source is not a stage that is not `Generate` or `Asset` and has an output while its input is empty (`drawn by code`);
+- the source is not a `File` stage (`from a file`);
+- the session logs of the copy have no `image-call` and no `import` whose hash is the output of the `Generate` source or one of its references.
+
+A stage after the source, such as a hand edit with a `File` stage or a step that the designer wrote, SHALL NOT change the outcome.
 
 A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the pipeline`, or `not the result of a pipeline`.
 
@@ -70,7 +81,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 #### Scenario: A cleaned picture
 
-- **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Palette check`
+- **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Judge`
 - **THEN** the slot passes the check
 
 ### Requirement: The scripts that can reach the criteria
@@ -89,17 +100,27 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The result for the designer
 
-`submit` SHALL print, for each slot in the order of the manifest, one line with `pass` or `fail`, each failed gate with its reason, the picture score, and the checked notes; then the set score and its checked notes; then `submit <n>: pass` or `submit <n>: fail`. It SHALL print no threshold, no criteria, no refused bundle, and no path of the private folder. On a pass it SHALL end the run. Exit code 0 SHALL mean that the check ran (pass or fail).
+`submit` SHALL print, for each slot in the order of the manifest, one line with `pass` or `fail`, each failed gate with its name, its reason, and its measured values, the picture score, and the checked notes; then the set score and its checked notes; then `submit <n>: pass` or `submit <n>: fail`. It SHALL print no threshold, no criteria, no refused bundle, and no path of the private folder. On a pass it SHALL end the run. Exit code 0 SHALL mean that the check ran (pass or fail).
 
 #### Scenario: A pass
 
 - **WHEN** each slot and the set pass
 - **THEN** the last line is `submit 3: pass`, and a later `status` shows `ended: pass at submit 3`
 
-#### Scenario: Held notes
+#### Scenario: A note with 5 words of the criteria
 
-- **WHEN** the leak check held back the notes of `enemy-b`
-- **THEN** the line of `enemy-b` has the score and `The notes were held back.`, and the record holds the refused bundles
+- **WHEN** a note of a judge has a run of 5 words of the criteria
+- **THEN** the line of the slot has the note with `[removed]` in place of that run
+
+#### Scenario: A failed advisory gate
+
+- **WHEN** the run has `player-ship` and `enemy-a`, the frozen `enemy-a-2` fails `pair`, and each other check passes
+- **THEN** the verdict of `pair` is a fail with `advisory` true, the line of `enemy-a` has `pair (advisory)`, and the result is `pass`
+
+#### Scenario: A dry run of two slots
+
+- **WHEN** the run has the slots `player-ship` and `enemy-a`, and the manifest has `enemy-a-2`
+- **THEN** the folder of the submit has `enemy-a-2.png`, and the verdict of `pair` is not `skipped`
 
 ### Requirement: The end of a run
 
@@ -117,7 +138,7 @@ A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `star
 
 ### Requirement: The record of a submit
 
-Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with the raw refused bundles and the tokens, the mark `criteria reachable` with its script paths, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
+Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with its scrubbed notes and the tokens, the mark `criteria reachable` with its script paths, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
 
 #### Scenario: Two submits
 

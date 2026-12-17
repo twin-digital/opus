@@ -31,5 +31,38 @@
       }
     ],
     "reply": "The tool Lens is ready."
+  },
+  "make a long tool": {
+    "calls": [
+      {
+        "tool": "addEntity",
+        "arguments": {
+          "target": "workbench",
+          "components": [
+            {
+              "type": "ct_00000008-0000-4000-8000-000000000008",
+              "fields": {
+                "fld_00000080-0000-4000-8000-000000000080": "Tool with a very long name"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "tool": "writeView",
+        "arguments": {
+          "target": "workbench",
+          "name": "Lens",
+          "code": "import { Panel } from '@thrashplay/wishem-ui'\nimport type { ViewTools } from '@thrashplay/wishem-renderer-react'\n\ninterface Values {\n  name: string\n}\n\ninterface Props {\n  name: string | undefined\n  wishem: ViewTools<Values>\n}\n\nconst Lens = ({ name }: Props) => <Panel title='Lens'>{name}</Panel>\n\nexport default Lens\n",
+          "sidecar": {
+            "componentType": "ct_00000008-0000-4000-8000-000000000008",
+            "props": {
+              "name": "fld_00000080-0000-4000-8000-000000000080"
+            }
+          }
+        }
+      }
+    ],
+    "reply": "The tool with a long name is ready."
   }
 }

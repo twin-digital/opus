@@ -11,7 +11,6 @@ import {
   type ProductProblem,
 } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
-import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { entityScope, START_VIEW, type ProblemScope, type ProblemView } from './components/problem-view.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
@@ -19,9 +18,11 @@ import { problemPlace, type PlaceResult } from './components/problem-place.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
 import type { Reveal } from './components/reveal.js'
+import { StageControls } from './components/StageControls.js'
 import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
+import { readCodeTab, sessionStore, type CodeTab } from './tools/code-tab.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { ImageTabTool } from './tools/ImageTabTool.js'
 import { PaidPortContext, paidViews } from './tools/paid-views.js'
@@ -90,7 +91,7 @@ interface OpenType {
    * The component of the inspector that opened the type. Only the origin `component` has one.
    */
   component?: Id
-  origin: 'component' | 'new' | 'problem'
+  origin: 'component' | 'new' | 'problem' | 'list'
 }
 
 interface BelowProps {
@@ -105,6 +106,18 @@ interface BelowProps {
   problems: readonly ProductProblem[]
   reveal: Reveal | undefined
   closeGuard: { current?: (next: () => void) => void }
+  /**
+   * The last pick of the stage. A new `n` selects `entity` in the product panel.
+   */
+  pick: { n: number; entity: Id } | undefined
+  /**
+   * Called by the button `Show problems` of the product panel.
+   */
+  onShowProblems: () => void
+  /**
+   * The place of the tab `Code` that a reload kept. It applies to the panel that opens with the page.
+   */
+  restore: CodeTab | undefined
 }
 
 /**
@@ -123,6 +136,9 @@ const Below = ({
   problems,
   reveal,
   closeGuard,
+  pick,
+  onShowProblems,
+  restore,
 }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -136,7 +152,9 @@ const Below = ({
           onOpenType={onOpen}
           onEditImage={onEditImage}
           problems={problems}
+          onShowProblems={onShowProblems}
           {...(reveal && { reveal })}
+          {...(pick && { pick })}
         />
       </div>
       {open && (
@@ -149,6 +167,7 @@ const Below = ({
           selection={selection}
           problems={problems}
           {...(reveal && { reveal })}
+          {...(restore !== undefined && { restore })}
           closeGuard={closeGuard}
           onClose={() => {
             onOpen(undefined)
@@ -162,6 +181,8 @@ const Below = ({
  */
 const HANDLE_WIDTH = 8
 
+const PRODUCT_PREFIX = 'product:'
+
 interface ContentProps extends BelowProps {
   views: ViewTable
   tools: readonly ToolTab[]
@@ -174,6 +195,14 @@ interface ContentProps extends BelowProps {
   productViews: ProductViews | undefined
   layout: PageLayout
   onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
+  /**
+   * Gets the entity ID of each Alt+click on the stage.
+   */
+  onPick: (entity: Id) => void
+  /**
+   * The entity ID that the stage outlines.
+   */
+  outline: Id | undefined
 }
 
 /**
@@ -224,8 +253,13 @@ const Content = ({
   problems,
   reveal,
   closeGuard,
+  onShowProblems,
+  restore,
   layout,
   onLayout,
+  pick,
+  onPick,
+  outline,
 }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -251,6 +285,9 @@ const Content = ({
         problems={problems}
         reveal={reveal}
         closeGuard={closeGuard}
+        pick={pick}
+        onShowProblems={onShowProblems}
+        restore={restore}
       />
     ),
     ...Object.fromEntries(
@@ -329,15 +366,28 @@ const Content = ({
       {...(fixed && { style: { width: RUN_AREA_DEFAULT } })}
       className={`flex flex-col border-b border-line p-4 min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 ${wide && !fixed ? 'min-w-0 flex-1' : 'shrink-0'} ${larger ? '' : 'min-[1200px]:border-l'}`}
     >
-      {wide && (
-        <LargerStageButton
-          pressed={layout.largerStage}
-          onPress={(largerStage) => {
-            onLayout({ largerStage })
-          }}
-        />
-      )}
-      <RunTool port={port} input={input} productViews={productViews} stage={stage} />
+      <StageControls
+        {...(wide && {
+          larger: {
+            pressed: layout.largerStage,
+            onPress: (largerStage: boolean) => {
+              onLayout({ largerStage })
+            },
+          },
+        })}
+        outline={!layout.hideOutline}
+        onOutline={(shown) => {
+          onLayout({ hideOutline: !shown })
+        }}
+      />
+      <RunTool
+        port={port}
+        input={input}
+        productViews={productViews}
+        stage={stage}
+        {...(outline !== undefined && { outline })}
+        onPick={onPick}
+      />
     </aside>
   )
   return (
@@ -376,6 +426,10 @@ interface BottomDockProps {
   folded: boolean
   onHeight: (height: number | undefined) => void
   onFold: (folded: boolean) => void
+  /**
+   * A count. Each change selects the tab `Problems`, opens the dock, and moves the focus to the tab.
+   */
+  showProblems: number
 }
 
 /**
@@ -460,6 +514,7 @@ const BottomDock = ({
   folded,
   onHeight,
   onFold,
+  showProblems,
 }: BottomDockProps) => {
   const frame = useRef<HTMLDivElement>(null)
   const windowHeight = useWindowHeight()
@@ -469,6 +524,24 @@ const BottomDock = ({
   useQuestionTitle(questionWaits)
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const [tab, setTab] = useState('wishes')
+  const seenShow = useRef(showProblems)
+  const focusTab = useRef(false)
+  useEffect(() => {
+    if (showProblems !== seenShow.current) {
+      seenShow.current = showProblems
+      focusTab.current = true
+      setTab('problems')
+      onFold(false)
+    }
+  }, [showProblems, onFold])
+  useLayoutEffect(() => {
+    if (focusTab.current && tab === 'problems') {
+      focusTab.current = false
+      Array.from(frame.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])
+        .find((item) => item.textContent.startsWith('Problems'))
+        ?.focus()
+    }
+  })
   const tabs: DockTab[] = [
     ...(hasAgent ?
       [
@@ -649,7 +722,10 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
 
   const [selection, setSelection] = useState<readonly string[]>([])
   const [problemView, setProblemView] = useState<ProblemView>(START_VIEW)
-  const [open, setOpen] = useState<OpenType>()
+  const [restore, setRestore] = useState(() => readCodeTab(sessionStore()))
+  const [open, setOpen] = useState<OpenType | undefined>(
+    restore && { target: restore.target, type: restore.type, origin: 'component' },
+  )
   const [reveal, setReveal] = useState<Reveal>()
   const closeGuard = useRef<(next: () => void) => void>(undefined)
   const viewRows = useViewProblems(port, productViews, viewFailures)
@@ -663,17 +739,23 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
   const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
+  const pickCount = useRef(0)
+  const [pick, setPick] = useState<{ n: number; entity: Id }>()
+  const [showProblems, setShowProblems] = useState(0)
   const root = useRef<HTMLDivElement>(null)
-  const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
+  const closed = useRef<Pick<OpenType, 'component' | 'origin' | 'type'>>(undefined)
 
   // After a close, the focus goes to the button of the origin, else to the entity list.
   useLayoutEffect(() => {
     if (open === undefined && closed.current !== undefined) {
-      const { component, origin } = closed.current
+      const { component, origin, type } = closed.current
       closed.current = undefined
       const button =
-        origin === 'new' ?
-          root.current?.querySelector<HTMLElement>('[data-new-type]')
+        origin === 'new' ? root.current?.querySelector<HTMLElement>('[data-new-type]')
+        : origin === 'list' ?
+          (Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-row]') ?? []).find(
+            (element) => element.dataset.typeRow === type,
+          ) ?? root.current?.querySelector<HTMLElement>('[data-new-type]'))
         : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
             (element) => element.dataset.typeButton === component,
           )
@@ -692,8 +774,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   }, [tab, images])
 
   const onOpen = (next: OpenType | undefined) => {
+    setRestore(undefined)
     if (next === undefined) {
-      closed.current = open && { component: open.component, origin: open.origin }
+      closed.current = open && { component: open.component, origin: open.origin, type: open.type }
       setReveal(undefined)
     }
     setOpen(next)
@@ -704,6 +787,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       return result
     }
     const { place } = result
+    onTab(GAME_TAB)
     revealCount.current += 1
     const n = revealCount.current
     const show = () => {
@@ -731,12 +815,33 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     }
     return result
   }
+  // An Alt+click on the stage selects the entity in the product panel, after the check of an open type panel.
+  const onPick = (entity: Id) => {
+    if (product?.entities.some((candidate) => candidate.id === entity) !== true) {
+      return
+    }
+    pickCount.current += 1
+    const n = pickCount.current
+    const show = () => {
+      setReveal(undefined)
+      setOpen(undefined)
+      onTab(GAME_TAB)
+      setPick({ n, entity })
+    }
+    if (open === undefined || closeGuard.current === undefined) {
+      show()
+    } else {
+      closeGuard.current(show)
+    }
+  }
+  const first = layout.hideOutline ? undefined : selection[0]
+  const outline = first?.startsWith(PRODUCT_PREFIX) ? first.slice(PRODUCT_PREFIX.length) : undefined
   return (
     <PaidPortContext value={port}>
       <div ref={root} className='flex h-screen flex-col'>
         {port && (
           // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
-          <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
+          <div tabIndex={0} className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
             <PagePartsContext value={port}>
               <Renderer port={port} input={input} views={checked} entities={bar} />
             </PagePartsContext>
@@ -763,8 +868,15 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             problems={problems}
             reveal={reveal}
             closeGuard={closeGuard}
+            onShowProblems={() => {
+              setShowProblems((count) => count + 1)
+            }}
+            restore={restore}
             layout={layout}
             onLayout={setLayout}
+            pick={pick}
+            onPick={onPick}
+            outline={outline}
           />
         : <main className='min-h-48 flex-1 overflow-y-auto'>
             <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -788,6 +900,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             onFold={(dockFolded) => {
               setLayout({ dockFolded })
             }}
+            showProblems={showProblems}
           />
         )}
       </div>

@@ -89,7 +89,6 @@ export interface Checks {
   size(p: Rgba, s: { width: number; height: number }): Verdict
   alpha(p: Rgba, s?: { opaque?: boolean }): Verdict
   palette(p: Rgba, s?: { colours?: number }): Verdict
-  margin(p: Rgba, s?: { margin?: number; min?: number; max?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
   pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
@@ -104,7 +103,7 @@ export interface Checks {
 }
 
 /**
- * `checks` of the stages folder: the file that the stage scripts of the image checks import.
+ * `checks` of the stages folder: the file with the checks of the final check.
  */
 export const loadChecks = async (): Promise<Checks> => {
   registerVersionHook()
@@ -120,16 +119,10 @@ export interface Judge {
   CRITERIA_MARKER: typeof CRITERIA_MARKER
   judgeSystemText(criteria: string): string
   setJudgeSystemText(criteria: string): string
-  checkSystemText(criteria: string): string
   scaleUp(p: Rgba): Rgba
   samplesOf(settings: JudgeSettings): number
   judgeVersion(settings: JudgeSettings, criteriaMark: string): string
-  checkBundle(
-    notes: readonly string[],
-    limit: number,
-    o: { call: ModelCall; checkModel: string },
-  ): Promise<{ ok: boolean; reason: string; tokens: number }>
-  judgePictures(pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]>
+  judgePictures(pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]>
   judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
   contactSheet(set: readonly NamedPicture[]): Rgba
   notesOfResult(result: JudgeResult): PictureNotes
@@ -174,7 +167,7 @@ const loadJudgeFile = async (): Promise<Judge> => {
 let judge: Promise<Judge> | undefined
 
 /**
- * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, `checkBundle`, and
+ * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, and
  * `notesOfResult`. The caller gives a model call, the criteria mark, the settings, and a PNG encoder.
  */
 export const loadJudge = (): Promise<Judge> => (judge ??= loadJudgeFile())
@@ -197,19 +190,12 @@ export const setJudgeSystemText = async (criteria: string): Promise<string> =>
   (await loadJudge()).setJudgeSystemText(criteria)
 
 /**
- * The fixed system text of the leak check.
- */
-export const checkSystemText = async (criteria: string): Promise<string> =>
-  (await loadJudge()).checkSystemText(criteria)
-
-/**
- * The three fixed system texts of the judge in the marker form: the judge of a picture, the judge of a set, and the
- * leak check. The model host puts the criteria in place of the marker of each one.
+ * The fixed system texts of the judge in the marker form: the judge of a picture and the judge of a set. The model host puts the criteria in place of the marker of each one.
  */
 export const judgeFixedTexts = async (): Promise<readonly string[]> => {
   const loaded = await loadJudge()
   const marker = loaded.CRITERIA_MARKER
-  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker), loaded.checkSystemText(marker)]
+  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker)]
 }
 
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'

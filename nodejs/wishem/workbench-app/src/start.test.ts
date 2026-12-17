@@ -905,6 +905,7 @@ describe('the start script of the workbench', () => {
             'product',
             'product-asset-files',
             'product-bytes',
+            'product-load',
             'store',
           ])
           expect(JSON.stringify(reader.read().product)).toContain('#1d4ed8')
@@ -927,30 +928,53 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'names the absolute path and serves no page when the product is not valid JSON',
+      'names the absolute path and serves the page when the product is not valid JSON',
       { timeout: 30000 },
       async () => {
         writeFileSync(join(product, 'state.json'), '{ not json')
         const run = start(['--port', '0', '--hub-port', '0', '--product', product])
+        await until(
+          () => run.output().includes('workbench at') || run.child.exitCode !== null,
+          () => run.output(),
+        )
 
-        expect(await run.exit).toBe(1)
         expect(run.output()).toContain(
           `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
         )
-        expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
-        expect(run.output()).not.toContain('workbench at')
+        expect(run.output()).toContain(
+          'wishem: product: the model is not correct, so the product is empty until its files are correct',
+        )
+        expect(run.output()).toContain('workbench at')
+        expect(run.output()).not.toContain('did not start')
       },
     )
 
-    it('does not start a construct when the product is not valid JSON', { timeout: 30000 }, async () => {
+    it('holds the product and starts no construct when the product is not valid JSON', { timeout: 30000 }, async () => {
       writeFileSync(join(product, 'state.json'), '{ not json')
-
-      await expect(
-        startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
-      ).rejects.toThrow(StartError)
-
-      expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
-      await expect(hostModule.startConstruct.mock.results[0]?.value).rejects.toThrow()
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.resolve(),
+        httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+        close: () => Promise.resolve(),
+      })
+      const workbench = await startWorkbench({
+        model,
+        product,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: () => undefined,
+      })
+      try {
+        expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
+        expect(workbench.hub.read()['product-load']).toEqual({ loaded: false })
+        const result = await workbench.hub
+          .attach({ id: 'held-check', kind: 'input' })
+          .submit(constructInputs.start('play'))
+        expect(result.ok).toBe(false)
+      } finally {
+        await workbench.close()
+      }
     })
 
     it('starts the sample product alone with 4 component types and 1 entity', async () => {
@@ -1094,6 +1118,7 @@ describe('the start script of the workbench', () => {
             'product-asset-files',
             'product-bytes',
             'product-code',
+            'product-load',
             'store',
           ])
 
@@ -1284,9 +1309,10 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'prints the error that names two sidecars, and starts nothing, for two scripts of one type',
+      'prints the error that names two sidecars, then starts the workbench with the problem in the part, for two scripts of one type',
       { timeout: 30000 },
       async () => {
+        fakeServer()
         const path = scriptsFolder('double-scripts', {
           'One.script.json': SIDECAR,
           'One.ts': SCRIPT_CODE,
@@ -1295,21 +1321,34 @@ describe('the start script of the workbench', () => {
         })
         const lines: string[] = []
 
-        await expect(
-          startWorkbench({
-            ...base(),
-            product,
-            productScripts: path,
-            log: (line) => lines.push(line),
-          }),
-        ).rejects.toThrow(StartError)
+        const workbench = await startWorkbench({
+          ...base(),
+          product,
+          productScripts: path,
+          log: (line) => lines.push(line),
+        })
 
-        const last = lines.at(-1) ?? ''
-        expect(last).toMatch(/^wishem: the product scripts are not correct: /)
-        expect(last).toContain('One.script.json')
-        expect(last).toContain('Two.script.json')
-        expect(hostModule.startConstruct).not.toHaveBeenCalled()
-        expect(vite.createServer).not.toHaveBeenCalled()
+        try {
+          const index = lines.findIndex((line) => line.startsWith('wishem: the product scripts are not correct: '))
+          expect(index).toBeGreaterThanOrEqual(0)
+          expect(lines[index]).toContain('One.script.json')
+          expect(lines[index]).toContain('Two.script.json')
+          expect(lines[index + 1]).toBe('wishem: the workbench starts with this problem; the problems panel shows it')
+          expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
+          await vi.waitFor(
+            () => {
+              const rows = (workbench.hub.read().problems as Record<string, { message: string; source: string }[]>)
+                .scripts
+              expect(rows).toHaveLength(1)
+              expect(rows[0].source).toBe('script')
+              expect(rows[0].message).toContain('One.script.json')
+              expect(JSON.stringify(rows)).not.toContain(folder)
+            },
+            { timeout: 10000, interval: 25 },
+          )
+        } finally {
+          await workbench.close()
+        }
       },
     )
 
@@ -1406,7 +1445,7 @@ describe('the start script of the workbench', () => {
     )
 
     it(
-      'prints the reason for scripts that are not correct with the script, and stops with exit code 1',
+      'prints the reason for scripts that are not correct with the script, and starts the workbench',
       { timeout: 30000 },
       async () => {
         const target = scriptsFolder('bad-scripts', {
@@ -1414,10 +1453,16 @@ describe('the start script of the workbench', () => {
           'Thing.ts': SCRIPT_CODE,
         })
         const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', target])
+        await until(
+          () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
+          () => run.output(),
+        )
 
-        expect(await run.exit).toBe(1)
+        expect(run.child.exitCode).toBeNull()
         expect(run.output()).toMatch(/^wishem: the product scripts are not correct: .*Thing\.script\.json/m)
-        expect(run.output()).not.toContain('wishem: workbench at')
+        expect(run.output()).toMatch(
+          /Thing\.script\.json.*\nwishem: the workbench starts with this problem; the problems panel shows it\n(.*\n)*wishem: workbench at /,
+        )
       },
     )
 
@@ -1898,6 +1943,7 @@ describe('the start script of the workbench', () => {
           'product-asset-files',
           'product-bytes',
           'product-code',
+          'product-load',
           'store',
         ])
       } finally {
@@ -2077,6 +2123,7 @@ describe('the start script of the workbench', () => {
       'change-runner:input',
       'change-runner-reader:output',
       'code-editor:input',
+      'code-new:input',
       'agent-runner:input',
       'agent-runner-reader:output',
       'view-types:output',
@@ -2088,6 +2135,7 @@ describe('the start script of the workbench', () => {
       'agent-runner',
       'agent-runner-reader',
       'code-editor',
+      'code-new',
       'change-runner',
       'change-runner-reader',
     ])

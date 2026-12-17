@@ -140,3 +140,12 @@ export type {
   SetProblemsPayload,
 } from './problems.js'
 export { modelProblemThing } from './problem-thing.js'
+export {
+  HELD_STORE_MESSAGE,
+  PRODUCT_LOADER_ID,
+  PRODUCT_LOAD_ID,
+  createModelLoad,
+  holdStore,
+  isModelLoaded,
+} from './model-load.js'
+export type { ModelLoadOptions, ModelLoadPart } from './model-load.js'

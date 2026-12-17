@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useId, useRef, type KeyboardEvent } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
 import type { RunControl, RunState } from './run-bar-types.js'
 
@@ -44,7 +44,8 @@ const labelClass = 'font-mono text-label font-medium uppercase'
  */
 export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBarProps) => {
   const bar = useRef<HTMLDivElement>(null)
-  const { status, enabled, readout } = state
+  const { status, enabled, readout, reason } = state
+  const reasonId = useId()
   const active = status === 'Starting' || status === 'Running' || status === 'Paused'
   const controls: { control: RunControl; label: string; maker?: boolean }[] = [
     active ? { control: 'stop', label: 'Stop' } : { control: 'run', label: 'Run', maker: true },
@@ -118,6 +119,7 @@ export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBar
               title={`${label} (${KEYS[control].title})`}
               aria-keyshortcuts={KEYS[control].aria}
               tabIndex={index === stop ? 0 : -1}
+              {...(reason !== undefined && control === 'run' && { 'aria-describedby': reasonId })}
               onClick={() => onControl?.(control)}
             >
               {label}
@@ -131,6 +133,11 @@ export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBar
           )}
         </div>
       </div>
+      {reason !== undefined && (
+        <p id={reasonId} className='text-sm text-fg-muted'>
+          {reason}
+        </p>
+      )}
       {lines.length > 0 && (
         <div role='alert' className='grid gap-1 text-ui text-danger-text'>
           {lines.map((text, index) => (
