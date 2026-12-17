@@ -697,6 +697,7 @@ A judge stage treats a `ModelCommandError` as an invalid sample. Each other erro
 - An ask with no marker goes to the command unchanged.
 - `criteriaMark` is the mark of the criteria (`criteriaMarkOf`), or `none` with no criteria.
 - The host removes the criteria from the text of each error of the command. No error, log line, or file of the project holds the criteria.
+- The host replaces each run of 5 words of the criteria in a model answer with `[removed]`. It does this for each JSON string of the answer, one string at a time. The answer stays valid JSON, and the host holds back and drops no note.
 
 ### The model log
 

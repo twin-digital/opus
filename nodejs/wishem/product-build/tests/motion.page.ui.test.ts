@@ -130,7 +130,9 @@ test('steps 8 and 9: the page draws a smooth value, and shows 0 and Start after 
     const values = (await within('the read', restart, RESTART_LIMIT_MS + WAIT_MS)).filter((value) => value !== null)
     expect(values.at(-1)).toBe('0')
     const before = values.slice(0, -1).map(Number)
-    expect(before.length).toBeGreaterThan(1)
+    // The read may see one value before the stop; a value below FAR is a blend toward 0.
+    expect(before.length).toBeGreaterThan(0)
+    expect(before.every((value) => value > FAR)).toBe(true)
     await expect(start).toBeVisible({ timeout: SHOW_MS })
     await expect(ball).toHaveAttribute('data-x', '0', { timeout: WAIT_MS })
 

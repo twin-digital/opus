@@ -20,7 +20,7 @@ export const DropOverlay = ({ contained = false }: DropOverlayProps) => {
     >
       <div className='absolute inset-3 rounded-sm border-2 border-dashed border-maker' />
       <p className='relative rounded-sm bg-surface px-4 py-2 text-ui text-fg'>
-        Drop PNG files to add assets to the product
+        Drop files to add assets to the product
       </p>
     </div>
   )

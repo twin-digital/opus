@@ -51,6 +51,14 @@ describe('finalCheck with the real made check', () => {
     expect((await madeOf(RESULT)).made).toBe('ok')
   })
 
+  it('passes a generated picture with a written pixel-edit step', async () => {
+    await writeCopy(copy, RESULT, true)
+    const edited = await madeOf(RESULT)
+    await writeCopy(copy, RESULT)
+    expect(edited.made).toBe('ok')
+    expect(edited.pass).toBe((await madeOf(RESULT)).pass)
+  })
+
   it('fails the slot when the frozen bytes are not the result', async () => {
     expect(await madeOf(OTHER)).toMatchObject({ made: 'not the result of a pipeline', pass: false })
   })

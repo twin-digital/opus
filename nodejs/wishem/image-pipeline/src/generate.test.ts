@@ -630,7 +630,7 @@ describe('a refine makes new pictures from selected results', () => {
     const service = await startService()
     const { store, settings } = earlier()
     const references = [{ image: store.hold(colored(9)), notes: { name: 'hero' } }]
-    const values = { refine: 'Generate 1.1,Generate 1.2', instructions: 'blue' }
+    const values = { refine: 'Generate 1.1\nGenerate 1.2', instructions: 'blue' }
 
     const { output } = await run(service, { ...settings, prompt: '', references }, { store, values })
 
@@ -643,10 +643,21 @@ describe('a refine makes new pictures from selected results', () => {
     expect(notesOf(output)[0]).not.toHaveProperty('references')
   })
 
+  it('takes the labels of a stage name with a comma', async () => {
+    const service = await startService()
+    const { store, settings } = earlier()
+    const values = { refine: 'Hero, v2 1.1\nHero, v2 1.2', instructions: 'blue' }
+
+    const { output } = await run(service, { ...settings, name: 'Hero, v2' }, { store, values })
+
+    expect(requestsOf(service)[0].body.edit_images).toHaveLength(2)
+    expect(notesOf(output)[0]).toMatchObject({ from: 'Hero, v2 1.1, Hero, v2 1.2' })
+  })
+
   it('refuses a label that names no result', async () => {
     const service = await startService()
     const { store, settings } = earlier()
-    const values = { refine: 'Generate 1.2, Generate 7.1', instructions: 'longer wings' }
+    const values = { refine: 'Generate 1.2\nGenerate 7.1', instructions: 'longer wings' }
 
     await expect(run(service, settings, { store, values })).rejects.toThrow(
       'The picture Generate 7.1 is not a result of this stage.',

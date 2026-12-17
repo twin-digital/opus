@@ -290,10 +290,15 @@ export const stateOfHub = (slot: Slot): Promise<PipelineState> => stateOfHubSlot
 
 /**
  * Writes a copy whose slot `ship` is the result of a Generate stage that made `png`.
+ * With `edited`, a stage `Recolour` that comes after Generate makes `png`.
  */
-export const writeCopy = async (copy: string, png: Buffer): Promise<string> => {
+export const writeCopy = async (copy: string, png: Buffer, edited = false): Promise<string> => {
   const frozen = `sha256-${createHash('sha256').update(png).digest('hex')}`
-  const real = await stateOfHub({ asset: A, specs: [GEN([frozen])], bytes: frozen })
+  const real = await stateOfHub({
+    asset: A,
+    specs: edited ? [GEN([hash('3')]), { type: RECOLOUR_TYPE, output: [frozen] }] : [GEN([frozen])],
+    bytes: frozen,
+  })
   await writeModel(join(copy, 'product', 'model'), real.product, real.product.definitions)
   await writeModel(join(copy, 'workbench', 'model'), real.workbench, real.workbench.definitions)
   await mkdir(join(copy, 'product', 'model', 'assets'), { recursive: true })

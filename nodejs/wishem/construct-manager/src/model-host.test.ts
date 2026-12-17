@@ -366,6 +366,51 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     expect(JSON.parse(answer.text)).toEqual({ notes: ['[criteria]', '[criteria]'] })
   })
 
+  describe('the scrub of the notes', () => {
+    const NOTE_CRITERIA = 'fake private alpha beta gamma delta epsilon'
+    const answerOf = async (result: string, leakCheck?: 'on' | 'off') => {
+      const host = createModelHost({
+        command: [sayWrapper],
+        criteria: NOTE_CRITERIA,
+        ...(leakCheck === undefined ? {} : { leakCheck }),
+        fixedTexts: [FIXED],
+        env: { SAY_STDOUT: JSON.stringify({ result }) },
+      })
+      return (await host.ask(request({ system: FIXED }))).text
+    }
+
+    it('replaces a 5-word run of the criteria in a note and keeps the JSON valid', async () => {
+      const text = await answerOf('{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here.","Fine."]}')
+      expect(text).toContain('[removed]')
+      expect(JSON.parse(text)).toEqual({ score: 70, notes: ['Good edge. [removed] here.', 'Fine.'] })
+    })
+
+    it('keeps a note word for word when the leak check is off', async () => {
+      const result = '{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here."]}'
+      expect(await answerOf(result, 'off')).toBe(result)
+      expect(await answerOf(result, 'on')).toContain('[removed]')
+    })
+
+    it('keeps a whole copy of the criteria word for word when the leak check is off', async () => {
+      const escaped = JSON.stringify(NOTE_CRITERIA).slice(1, -1)
+      const result = JSON.stringify({ notes: [`Copy: ${NOTE_CRITERIA}.`, `Escaped: ${escaped}`] })
+      expect(await answerOf(result, 'off')).toBe(result)
+      const on = await answerOf(result, 'on')
+      expect(on).toContain('[criteria]')
+      expect(on).not.toContain(NOTE_CRITERIA)
+    })
+
+    it('keeps a run that spans the end of one note and the start of the next', async () => {
+      const result = '{"notes":["x fake private alpha","beta gamma y"]}'
+      expect(await answerOf(result)).toBe(result)
+    })
+
+    it('keeps a clean answer as it is', async () => {
+      const result = '{"score":70,"notes":["The ship is clear.","Edges are \\"soft\\"."]}'
+      expect(await answerOf(result)).toBe(result)
+    })
+  })
+
   it('fails at once when the command is not on the path', async () => {
     const host = createModelHost({ command: [join(root, 'missing-command')] })
     const failure = await host.ask(request()).catch((e: unknown) => e)

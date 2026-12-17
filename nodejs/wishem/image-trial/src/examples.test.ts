@@ -40,6 +40,7 @@ describe('run-config.example.json', () => {
     expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(
       [
         'agentModel',
+        'baseline',
         'designerModel',
         'gatewayPort',
         'gates',

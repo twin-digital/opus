@@ -40,7 +40,7 @@ A judge runs only from an action of a person: the person presses `Judge`, or the
 
 The host of the workbench holds the criteria. The stage, the agent, and this topic never see them. The designer sets the criteria file of the host when the workbench starts.
 
-- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes` (at most 3 notes, or `The notes were held back.`), `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
+- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes`, `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
 - `Set judge` scores a set of pictures together. It has the reference setting `set`. See "References". Its output is one picture, the contact sheet of the set, with the same notes. `readPipeline` gives the notes with each picture.
 
 A run can take minutes. A stop keeps the pictures that are judged so far.
@@ -65,7 +65,7 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
 
 `runStage` gives the values of a run in `values`:
 
-- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
+- `refine`: the labels of pictures of the runs of the stage, one label on each line (separate the labels with `\n`). A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
 - `instructions`: the text of a refine. It is the description of the edit.
 - `add`: `true` adds the new pictures to the output of the stage. With no `add`, the new pictures replace it.
 
@@ -77,6 +77,21 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
       "asset": "<asset ID>",
       "stage": "Generate",
       "values": { "refine": "Generate 1.2", "instructions": "make the wings longer" }
+    }
+  }
+]
+```
+
+A refine of two pictures:
+
+```json
+[
+  {
+    "tool": "runStage",
+    "arguments": {
+      "asset": "<asset ID>",
+      "stage": "Generate",
+      "values": { "refine": "Generate 1.1\nGenerate 1.2", "instructions": "make the wings longer" }
     }
   }
 ]

@@ -39,7 +39,9 @@ export const compareBaseline = async (run: string): Promise<string> => {
   const comparable = evaluation.judge === baseline.judge
   const names = [...new Set([...evaluation.slots, ...baseline.slots].map(({ slot }) => slot))]
   const setGates = (result: SubmitResult | BaselineResult): string =>
-    result.setGates.every(({ verdict }) => verdict === 'skipped' || verdict.pass) ? 'gates pass' : 'gates fail'
+    result.setGates.every(({ verdict, advisory }) => advisory === true || verdict === 'skipped' || verdict.pass) ?
+      'gates pass'
+    : 'gates fail'
   const runCost = (await readGatewayRecord(run)).reduce(
     (sum, { cost }) => sum + (typeof cost === 'number' ? cost : 0),
     0,

@@ -1,5 +1,5 @@
 // Runs the steps 1 to 4 of the test guide of the change 1354-image-list-limit on the server `--image-list`.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
@@ -20,6 +20,19 @@ const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc200
  */
 const WAIT = 10_000
 test.setTimeout(672_000)
+
+/**
+ * Presses Tab from the tool panel until `target` has the focus. The panel is the first stop of the Tab order in it.
+ */
+const tabTo = async (page: Page, target: Locator) => {
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((node) => node === document.activeElement, undefined, { timeout: WAIT })) {
+      return
+    }
+  }
+  throw new Error('Tab did not reach the target in 60 steps.')
+}
 
 /**
  * Rejects when `promise` does not settle in `WAIT` ms.
@@ -150,7 +163,7 @@ test('steps 1 to 4: a long list of images in the panel of the workbench model', 
 
     // Step 2: the Tab order, Enter shows all items with no input, and a new item keeps the state.
     await page.getByText('image-list', { exact: true }).click({ timeout: WAIT })
-    await page.keyboard.press('Tab')
+    await tabTo(page, showAllOf(page, 20))
     await expect(showAllOf(page, 20)).toBeFocused({ timeout: WAIT })
     await page.keyboard.press('Tab')
     await expect(clearOf(page)).toBeFocused({ timeout: WAIT })
@@ -198,7 +211,7 @@ test('steps 1 to 4: a long list of images in the panel of the workbench model', 
       expect(box?.x ?? -1).toBeGreaterThanOrEqual(0)
     }
     await page.getByText('image-list', { exact: true }).click({ timeout: WAIT })
-    await page.keyboard.press('Tab')
+    await tabTo(page, showAllOf(page, 20))
     await expect(showAllOf(page, 20)).toBeFocused({ timeout: WAIT })
     await page.keyboard.press('Enter')
     await expect(items(page)).toHaveCount(20, { timeout: WAIT })

@@ -16,7 +16,7 @@ export const menuItemClass = [
   itemDisabledClass,
 ].join(' ')
 
-export const menuPopupClass = `max-w-[min(320px,calc(100vw-16px))] min-w-[160px] ${popupClass}`
+export const menuPopupClass = `max-h-(--available-height) max-w-[min(320px,calc(100vw-16px))] min-w-[160px] overflow-y-auto ${popupClass}`
 
 /**
  * Moves the focus over the items that are not disabled, as Base UI keeps a disabled item in the arrow order.
