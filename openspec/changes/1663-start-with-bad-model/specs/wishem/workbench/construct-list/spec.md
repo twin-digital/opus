@@ -4,7 +4,7 @@
 
 ### Requirement: An input starts a product construct
 
-The input `constructs/start` SHALL hold the ID of a construct and an optional `running` value, which is `true` by default. The ID SHALL have the form of the ID of a subsystem. The construct list SHALL set the wanted state of that construct to `running`, SHALL keep the `running` value as the time state at the start. While the part named by the option `load` is `{ "loaded": false }`, the construct list SHALL refuse the input (see "A start waits for the product model").
+The input `constructs/start` SHALL hold the ID of a construct and an optional `running` value, which is `true` by default. The ID SHALL have the form of the ID of a subsystem. The construct list SHALL set the wanted state of that construct to `running`, SHALL keep the `running` value as the time state at the start, and SHALL keep the sequence number of the input in the workbench record as the start number. A start of a construct that is wanted to run SHALL keep the same part.
 
 #### Scenario: A new construct
 
@@ -56,12 +56,3 @@ When the workbench construct has the part `product-load`, the construct list SHA
 
 - **WHEN** the workbench construct has no part `product-load`, and the page sends `constructs/start` with `play`
 - **THEN** the part `constructs` holds `play` with the wanted state `running`, as before
-
-### Requirement: A second start keeps the part
-
-A start of a construct that is wanted to run SHALL keep the same part. The construct list SHALL keep the sequence number of the input in the workbench record as the start number.
-
-#### Scenario: A start of a construct that runs
-
-- **WHEN** the construct `play` is wanted to run, and an input subsystem sends `constructs/start` with `play` again
-- **THEN** the part `constructs` is the same object as before

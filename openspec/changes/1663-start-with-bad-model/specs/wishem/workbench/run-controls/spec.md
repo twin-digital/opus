@@ -4,7 +4,7 @@
 
 ### Requirement: Run and Stop start and stop the product construct
 
-When `play` is not in the list, or is wanted to stop, the button `Run` SHALL send `constructs/start` with `play`. When `play` failed, `Run` SHALL send `constructs/stop` and then `constructs/start` with `play`. While `play` is wanted to run, the button in the same place SHALL be `Stop`, and it SHALL send `constructs/stop` with `play`. While the part `product-load` is `{ "loaded": false }`, Run SHALL be disabled (see "Run is disabled while the product model is not correct").
+When `play` is not in the list, or is wanted to stop, the button `Run` SHALL send `constructs/start` with `play`. When `play` failed, `Run` SHALL send `constructs/stop` and then `constructs/start` with `play`. While `play` is wanted to run, the button in the same place SHALL be `Stop`, and it SHALL send `constructs/stop` with `play`. Each input SHALL go through the input port of the page.
 
 #### Scenario: Run
 
@@ -36,12 +36,3 @@ While the part `product-load` is `{ "loaded": false }`, the button `Run` SHALL b
 
 - **WHEN** the run bar shows the line of the reason, and the person saves a correct `state.json`
 - **THEN** in 5 seconds `Run` is enabled, the line goes, and a press of `Run` gives the status `Running`
-
-### Requirement: The inputs of Run and Stop use the input port of the page
-
-Each input of `Run` and `Stop` SHALL go through the input port of the page.
-
-#### Scenario: The source of an input
-
-- **WHEN** `play` is not in the list, and the designer presses `Run`
-- **THEN** the workbench record holds `constructs/start` with `play` from the source `page-<hex>-input`
