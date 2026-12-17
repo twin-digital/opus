@@ -323,6 +323,7 @@ With no file: the `ZeroState` `This type has no script and no view.`, then `Sele
 | `@thrashplay/wishem`                 | private   | patch | depends on workbench-app and agent             |
 | `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                       |
 | `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app and agent             |
+| `@thrashplay/wishem-designer-driver` | private   | patch | depends on workbench-app                       |
 
 The architecture does not change: the relationship of the page to the workbench process (`saves code [HTTP]`) covers the two routes. No package or dependency between packages changes.
 
@@ -330,7 +331,7 @@ The architecture does not change: the relationship of the page to the workbench 
 
 - #2534 (the draft of a file that leaves the code part): fixed by D10 in Task 3.
 - #1673 (the stage message of a product with no view): not fixed here. It will name `New view` of this change. Its AC 3 (the first view shows with no reload) is not met by D12, which keeps the reload.
-- #2559 (the UI sweep fails at step 5 of `code-edit.guide.spec.ts`): the change does not change the save path or that spec. Not fixed here.
+- #2559 (the UI sweep fails at step 5 of `code-edit.guide.spec.ts`): the change does not change the save path. It changes `openCode()` of that spec, because a page load restores the open tab `Code` (D12). Not fixed here.
 
 ## Rules of the tests
 
