@@ -229,9 +229,11 @@ The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` re
 
 The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The option `onAssetScan` gives a test the scans of the asset files. The option `onAssetWrite` gives it the writes of the asset files and the byte files.
 
-### Route of a save of code
+### Routes of code
 
-The plugin `codePlugin` in `scripts/code-routes.ts` answers `POST /@wishem/code/save` at the page address. It is in `startWorkbench` after the plugin of the secrets. The pathname must be exactly `/@wishem/code/save`. Each other path goes to the next handler. The plugin calls `ToolServer.saveCode` (`Workbench.tools`). The page side is `saveCode` in `src/tools/save-code.ts`.
+The plugin `codePlugin` in `scripts/code-routes.ts` answers three routes at the page address: `POST /@wishem/code/save`, `POST /@wishem/code/new`, and `POST /@wishem/code/props`. It is in `startWorkbench` after the plugin of the secrets. The pathname must be exactly one of the three paths. Each other path goes to the next handler. The plugin calls `ToolServer.saveCode`, `ToolServer.newCode`, and `ToolServer.addProps` (`Workbench.tools`). The three routes have one guard: the same origin and host rule, the method rule, and the limit of 2 MiB. The page side is `saveCode`, `newCode`, and `addProps` in `src/tools/save-code.ts`.
+
+The body of `POST /@wishem/code/new` is `{ "kind": "script" or "view", "componentType", "name" }` with strings. The body of `POST /@wishem/code/props` is `{ "path", "fields" }`: a string and a list of at most 1000 strings. Each of them gives `200` with the outcome of `newCode` or `addProps` as JSON. A body of another shape gives `400`. A refusal writes nothing.
 
 | Request                                                                            | Answer                                                                                       |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

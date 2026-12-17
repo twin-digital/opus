@@ -1657,9 +1657,16 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
-          codePlugin((args) => tools.saveCode(args), {
-            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
-          }),
+          codePlugin(
+            {
+              save: (args) => tools.saveCode(args),
+              newCode: (args) => tools.newCode(args),
+              addProps: (args) => tools.addProps(args),
+            },
+            {
+              pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+            },
+          ),
           ...(sessionState.log === undefined ?
             []
           : [
