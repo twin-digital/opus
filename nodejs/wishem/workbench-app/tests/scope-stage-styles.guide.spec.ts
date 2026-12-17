@@ -311,7 +311,8 @@ test('a rule of a view does not reach the error state of another view', async ({
       expect(before.length).toBeGreaterThan(0)
       await addRules(page)
       await expect(probe(page)).toHaveCSS('background-color', RED, WITHIN)
-      expect(await look()).toEqual(before)
+      // The page can draw the error again, so each try reads the error that stands in the page.
+      await expect.poll(look, WITHIN).toEqual(before)
     } finally {
       await writeFile(path, original)
     }
