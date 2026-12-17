@@ -714,6 +714,108 @@ describe('StageFrame', () => {
       expect(seen).toEqual(['frame', 'frame'])
     })
 
+    // A view with a native and a React click listener on the control.
+    const listening = () => {
+      const seen: string[] = []
+      const element = (children: ReactNode) => (
+        <StageFrame onPick={vi.fn()}>
+          <div onClick={() => seen.push('react click')}>{children}</div>
+        </StageFrame>
+      )
+      const { frame } = mount(element, view)
+      const button = at(frame, '#jump')
+      button.addEventListener('click', () => seen.push('native click'))
+      return { seen, button }
+    }
+
+    const altDown = (button: Element) => {
+      act(() => {
+        button.dispatchEvent(
+          new PointerLike('pointerdown', { bubbles: true, cancelable: true, button: 0, altKey: true }),
+        )
+      })
+    }
+
+    const click = (button: Element) => {
+      act(() => {
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      })
+    }
+
+    it('lets a keyboard click reach the control after an Alt pointerdown with no click', () => {
+      const { seen, button } = listening()
+      altDown(button)
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+      click(button)
+      expect(seen).toEqual(['native click', 'react click'])
+    })
+
+    it('stops the click of a full Alt press after a repeated Alt keydown, then lets a later click through', () => {
+      vi.useFakeTimers()
+      try {
+        const seen: string[] = []
+        const onPick = vi.fn<(entity: string) => void>()
+        const element = (children: ReactNode) => (
+          <StageFrame onPick={onPick}>
+            <div onClick={() => seen.push('react click')}>{children}</div>
+          </StageFrame>
+        )
+        const { frame } = mount(element, view)
+        const button = at(frame, '#jump')
+        for (const type of ['mouseup', 'click']) {
+          button.addEventListener(type, () => seen.push(`native ${type}`))
+        }
+        const base = { bubbles: true, cancelable: true, button: 0, altKey: true }
+        const send = (event: Event) => {
+          act(() => {
+            button.dispatchEvent(event)
+          })
+        }
+        send(new PointerLike('pointerdown', base))
+        send(new MouseEvent('mousedown', base))
+        send(new PointerLike('pointerup', base))
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', repeat: true, altKey: true, bubbles: true }))
+        })
+        send(new MouseEvent('mouseup', base))
+        send(new MouseEvent('click', base))
+        expect(seen).toEqual([])
+        expect(onPick).toHaveBeenCalledTimes(1)
+        act(() => {
+          vi.runAllTimers()
+        })
+        click(button)
+        expect(seen).toEqual(['native click', 'react click'])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('lets a click reach the control after an Alt pointerdown and a pointercancel', () => {
+      const { seen, button } = listening()
+      altDown(button)
+      act(() => {
+        button.dispatchEvent(new PointerLike('pointercancel', { bubbles: true, cancelable: true }))
+      })
+      click(button)
+      expect(seen).toEqual(['native click', 'react click'])
+    })
+
+    it('leaves no timer at unmount with a pending pointerup timer', () => {
+      vi.useFakeTimers()
+      try {
+        const { frame, unmount } = mount(withPick(vi.fn()), view)
+        press(at(frame, '#jump'))
+        expect(vi.getTimerCount()).toBeGreaterThan(0)
+        unmount()
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('lets the events after a click with no Alt reach the view', () => {
       const seen: string[] = []
       const { frame } = mount(withPick(vi.fn()), view)
@@ -727,7 +829,7 @@ describe('StageFrame', () => {
     it('adds the listeners only with onPick', () => {
       const add = vi.spyOn(window, 'addEventListener')
       mount((children) => <StageFrame>{children}</StageFrame>, view)
-      expect(add.mock.calls.filter(([type]) => TYPES.includes(type))).toEqual([])
+      expect(add.mock.calls.filter(([type]) => [...TYPES, 'pointercancel', 'keydown'].includes(type))).toEqual([])
     })
 
     it('adds no second listener for a new onPick function, and calls the new one', () => {

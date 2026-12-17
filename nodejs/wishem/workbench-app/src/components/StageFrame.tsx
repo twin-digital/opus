@@ -52,6 +52,7 @@ const KEYS_CLASS =
 
 const ENTITY = '[data-wishem-entity]'
 
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Alt', 'Control', 'Shift', 'Meta'])
 const PRESS_EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick'] as const
 
 const MOVE = 0.5
@@ -352,11 +353,19 @@ export const StageFrame = ({
       return undefined
     }
     let swallow = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const release = () => {
+      clearTimeout(timer)
+      timer = undefined
+      swallow = false
+    }
     const handle = (event: Event) => {
       const inner = picture.current
       const target = event.target
       const inside = inner !== null && target instanceof Node && inner.contains(target)
       if (event.type === 'pointerdown') {
+        clearTimeout(timer)
+        timer = undefined
         const press = event as PointerEvent
         swallow = inside && press.button === 0 && press.isPrimary && press.altKey
         if (swallow) {
@@ -377,15 +386,29 @@ export const StageFrame = ({
       }
       if (event.type === 'click') {
         swallow = false
+      } else if (event.type === 'pointerup' && swallow) {
+        clearTimeout(timer)
+        timer = setTimeout(release, 0)
       }
+    }
+    const reset = (event: Event) => {
+      if (event.type === 'keydown' && MODIFIER_KEYS.has((event as KeyboardEvent).key)) {
+        return
+      }
+      release()
     }
     for (const type of PRESS_EVENTS) {
       window.addEventListener(type, handle, true)
     }
+    window.addEventListener('pointercancel', reset, true)
+    window.addEventListener('keydown', reset, true)
     return () => {
+      release()
       for (const type of PRESS_EVENTS) {
         window.removeEventListener(type, handle, true)
       }
+      window.removeEventListener('pointercancel', reset, true)
+      window.removeEventListener('keydown', reset, true)
     }
   }, [picks])
 
