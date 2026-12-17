@@ -804,7 +804,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product, product-code, store, and the parts of the asset files', () => {
+  it('reads no part other than product, store, product-code, code, constructs, and the parts of the asset files', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -816,9 +816,10 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    const allowed = ['product', 'product-code', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    const allowed = ['product', 'product-code', 'code', 'store', 'constructs', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
     expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
+    expect(accessed).toContain('code')
   })
 
   describe('a script fault of the stage link', () => {
