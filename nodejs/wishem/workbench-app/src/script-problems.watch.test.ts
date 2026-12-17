@@ -233,7 +233,7 @@ describe('startScriptProblems with a held check', () => {
 })
 
 describe('startScriptProblems with the real check', () => {
-  it('shows a syntax error in 5 seconds and removes it at the repair', async () => {
+  it('shows a syntax error and removes it at the repair', async () => {
     const problems = startScriptProblems({ folder, quietMs: QUIET })
     open = problems
     const kept: ProductProblem[][] = []

@@ -7,7 +7,7 @@ See proposal.md, "Why". This change is applied after #1636 merges. It uses these
 The current state:
 
 - `checkScripts` of `workbench-app/scripts/start.ts` runs `checkProductScripts` of `construct-manager` before the construct starts. For the reason `scripts` it prints `wishem: the product scripts are not correct: <message>`, for the reason `load` it prints `wishem: the product scripts <folder> cannot be loaded: <message>`, and in each case it throws a `StartError`.
-- `checkProductScripts` forks one child that loads the folder with `loadScripts` and answers `checked` or `refused`. It has a limit of 5 seconds and no stop signal.
+- `checkProductScripts` forks one child that loads the folder with `loadScripts` and answers `checked` or `refused`. It fails when the child does not start the load in 20 seconds or gives no answer in 5 seconds after that, and it has no stop signal.
 - Each `ScriptError` of the loader (`scripts/src/read-sources.ts`, `sidecar.ts`, `check.ts`, `code-file.ts`) starts with `<file>: `, except the error of two sidecars with one component type and the error of a folder that cannot be read. An error of an import can hold absolute paths and `file://` URLs with the query `?load=<token>`.
 - Only a running product loads the scripts again (`watchProductScripts` in the product construct). A failed reload sets `reloadError` of the part `update` of the stage link, and `RunTool` shows the callout `The scripts cannot be loaded again: ...`.
 - `watchScripts` of `@thrashplay/wishem-scripts/node` watches one folder and calls `onChange` once for each burst of changes of code file names.
@@ -27,7 +27,7 @@ Non-goals: the line and the column of a syntax error (#1642); one row for each f
 
 ### D2: One check at a time
 
-The source runs at most one check. A burst of changes during a check sets a flag; when the check ends, one more check starts. Each check runs `checkProductScripts` with the links of the start (`linksOf(productScripts)`), so the rules of the start apply (a child process, `--permission`, the limit of 5 seconds). The child lines go to the terminal with `wishem: check: `, as at the start. A later check prints no other line (design-record.md). The option `check` replaces `checkProductScripts` in tests; a test holds a check at a known point with it.
+The source runs at most one check. A burst of changes during a check sets a flag; when the check ends, one more check starts. Each check runs `checkProductScripts` with the links of the start (`linksOf(productScripts)`), so the rules of the start apply (a child process, `--permission`, the limits of 20 seconds and 5 seconds). The child lines go to the terminal with `wishem: check: `, as at the start. A later check prints no other line (design-record.md). The option `check` replaces `checkProductScripts` in tests; a test holds a check at a known point with it.
 
 ### D3: The rows of a result
 

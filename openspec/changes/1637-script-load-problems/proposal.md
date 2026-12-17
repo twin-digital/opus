@@ -34,4 +34,5 @@ This change is applied after #1636 (the problems panel) merges. It uses the part
 ## Impact
 
 - Packages: `construct-manager` (the signal), `workbench-app` (the source and the start script), `@thrashplay/wishem` (`wishem workbench`: its test of a script that cannot be loaded). `command` (`wishem start`, `wishem build`) does not change.
+- Bug #1647 (the restart message at Ctrl+C) touches the same stop path; this change does not change it.
 - No new process, store, or package. One more short child process runs for each burst of saves in the product scripts folder.

@@ -1066,7 +1066,7 @@ A file of the product scripts with a fault does not stop the workbench. The tab 
    cp "$S/scripts/Count.ts" "$D/scripts/Count.ts"
    ```
 
-   Result: in 5 seconds the panel shows `No problems.`, with no reload of the page (a mark on `window` stays). Press Run: the count advances. Branch result: the rows were empty 0.23 s after the save, and `play` was `running`. The page showed `No problems.` and the count advanced (browser test, step 3).
+   Result: in 5 seconds the row of `Count.ts` leaves, with no reload of the page (a mark on `window` stays), and the panel shows one row: the run state `Failed`, with no file. Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances. Branch result: the row of `Count.ts` left after the save, the row of the run state stayed until Run, and after Run the page showed `No problems.` and the count advanced (browser test, step 3).
 
 5. While the product runs, add a syntax error again:
 
