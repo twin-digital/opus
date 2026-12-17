@@ -213,6 +213,34 @@ describe('judgePictures', () => {
     expect(result.problem).toBe('0 of 1 samples are valid.')
   })
 
+  it.each([
+    ['a fence with the language json', '```json\n{"score":60,"notes":["x"]}\n```'],
+    ['a fence with no language', '```\n{"score":60,"notes":["x"]}\n```'],
+    ['a fence with spaces around it', '\n  ```json\n{"score":60,\n "notes":["x"]}\n```  \n'],
+  ])('accepts one JSON object in %s', async (_name, text) => {
+    const { call, requests } = fake([{ text, tokens: 4 }, okCheck()])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(2)
+    expect(result).toMatchObject({ score: 60, notes: ['x'], tokens: 4 })
+  })
+
+  it.each([
+    ['text before the fence', 'Here it is:\n```json\n{"score":60,"notes":[]}\n```'],
+    ['text after the fence', '```json\n{"score":60,"notes":[]}\n```\nDone.'],
+    ['text inside the fence', '```json\nScore: {"score":60,"notes":[]}\n```'],
+    ['two fences', '```json\n{"score":60,"notes":[]}\n```\n```json\n{"score":60,"notes":[]}\n```'],
+    ['a fence that is not closed', '```json\n{"score":60,"notes":[]}'],
+    ['a fence of a JSON array', '```json\n[1]\n```'],
+  ])('refuses %s', async (_name, text) => {
+    const { call, requests } = fake([
+      { text, tokens: 0 },
+      { text, tokens: 0 },
+    ])
+    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    expect(requests).toHaveLength(2)
+    expect(result.problem).toBe('0 of 1 samples are valid.')
+  })
+
   it('accepts the scores 0 and 100', async () => {
     const { call } = fake([answer(0, []), answer(100, [])])
     const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 2 }))
@@ -399,6 +427,22 @@ describe('checkBundle', () => {
     const { result } = await run(['Fine.'], 3, [{ text, tokens: 3 }])
     expect(result.ok).toBe(false)
     expect(result.tokens).toBe(3)
+    expect(result.reason).toBe('The check answer is not of the form.')
+  })
+
+  it.each([
+    ['json', '```json\n{"leak":true,"reason":"x"}\n```'],
+    ['no language', '```\n{"leak":true,"reason":"x"}\n```'],
+  ])('accepts one check answer in a fence with %s', async (_name, text) => {
+    const { result } = await run(['Fine.'], 3, [{ text, tokens: 3 }])
+    expect(result).toEqual({ ok: false, reason: 'x', tokens: 3 })
+  })
+
+  it.each([
+    ['text before the fence', 'Sure:\n```json\n{"leak":false,"reason":"x"}\n```'],
+    ['text after the fence', '```json\n{"leak":false,"reason":"x"}\n```\nDone.'],
+  ])('refuses a fenced check answer with %s', async (_name, text) => {
+    const { result } = await run(['Fine.'], 3, [{ text, tokens: 3 }])
     expect(result.reason).toBe('The check answer is not of the form.')
   })
 
