@@ -40,6 +40,7 @@ The operator starts the workbench of the run with these variables:
 | `WISHEM_MODEL_LOG`       | `<run>/private/model.jsonl`            |
 | `WISHEM_MODEL_COMMAND`   | the path of `wishem-image-trial-model` |
 | `WISHEM_IMAGE_TRIAL_RUN` | `<run>`                                |
+| `WISHEM_AGENT_MODEL`     | `agentModel` of `run.json`             |
 
 ## init
 
@@ -51,7 +52,8 @@ Each path is absolute. The configuration file, the brief, and the criteria file 
 `<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
-`judge`, `designerModel`, and `agentModel`. The four models (`designerModel`, `agentModel`, `judge.model`, and
+`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. The workbench
+passes `WISHEM_AGENT_MODEL` to `claude` of the in-app agent with `--model`. The four models (`designerModel`, `agentModel`, `judge.model`, and
 `judge.checkModel`) are texts, and `run.json` and the report hold them. The text `none` records a role with no model
 call. A missing key or a wrong value ends `init` with
 `init: <file>: <key> <fault>` and exit code 1. When the pin check of `pin` fails, `init` prints the fault lines of the

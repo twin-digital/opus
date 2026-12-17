@@ -196,6 +196,20 @@ describe('init makes the run folder', () => {
   )
 
   it(
+    'uses claude-opus-5-5 as the model of the in-app agent when the config has no agentModel, and records it',
+    async () => {
+      const made = await setup()
+      const { agentModel: _omitted, ...rest } = config()
+      await writeFile(made.configFile, JSON.stringify(rest))
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.agentModel).toBe('claude-opus-5-5')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'ends with a fault when the folder exists and is not empty, and changes no file',
     async () => {
       const made = await setup()

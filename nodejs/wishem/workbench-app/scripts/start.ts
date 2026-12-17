@@ -310,6 +310,10 @@ export interface WorkbenchOptions {
    */
   claudeCommand?: readonly string[]
   /**
+   * The model of the Claude adapter (`--model`). Default: `WISHEM_AGENT_MODEL`, else the model of the Claude command.
+   */
+  agentModel?: string
+  /**
    * Default: write to the terminal.
    */
   log?: (line: string) => void
@@ -1562,6 +1566,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('the tool server cannot start')
   }
 
+  const agentModel =
+    options.agentModel ?? (process.env.WISHEM_AGENT_MODEL === '' ? undefined : process.env.WISHEM_AGENT_MODEL)
   let agent: AgentRunner
   try {
     agent = attachAgent({
@@ -1569,7 +1575,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       tools,
       adapter:
         options.agent ??
-        createClaudeAdapter(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+        createClaudeAdapter({
+          ...(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+          ...(agentModel === undefined ? {} : { model: agentModel }),
+        }),
       ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
       onTimes: wishTimesWriter({ folder: model, log }),
       log,

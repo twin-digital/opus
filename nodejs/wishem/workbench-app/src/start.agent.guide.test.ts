@@ -86,10 +86,10 @@ describe('the workbench runs wishes: the test guide', () => {
   /**
    * Starts with the fake command. The file `fake` is a copy of the script of the fake with a record.
    */
-  const withFake = async (name: string) => {
+  const withFake = async (name: string, extra: Parameters<typeof startGuide>[1] = {}) => {
     const copy = copyFakeScript(join(FAKES, name), scratch)
     process.env.WISHEM_FAKE_CLAUDE = copy.script
-    return { ...(await start({ claudeCommand: FAKE_COMMAND })), record: copy.record }
+    return { ...(await start({ claudeCommand: FAKE_COMMAND, ...extra })), record: copy.record }
   }
 
   const partOf = (client: Client) => client.output.read().agent as AgentPart
@@ -319,6 +319,13 @@ describe('the workbench runs wishes: the test guide', () => {
       expect(await untilNoProcess(folders.root)).toEqual([])
     },
   )
+
+  it('the option agentModel gives the model to the Claude command with --model', { timeout: TEST_MS }, async () => {
+    const { guide, driven, record } = await withFake('flicker.json', { agentModel: 'model-x' })
+    await step1(guide, driven, newWishId())
+    const argv = (JSON.parse(readFileSync(record, 'utf8')) as { argv: string[] }).argv
+    expect(argv.slice(argv.indexOf('--model'), argv.indexOf('--model') + 2)).toEqual(['--model', 'model-x'])
+  })
 
   it('step 1 with the Claude adapter and the fake command', { timeout: TEST_MS }, async () => {
     const { guide, driven, record } = await withFake('flicker.json')
