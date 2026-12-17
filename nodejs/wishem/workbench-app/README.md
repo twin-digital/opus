@@ -57,6 +57,10 @@ With `--product`, the script mounts the model of that folder as the store `produ
 pnpm --filter @thrashplay/wishem-workbench-app start --product nodejs/wishem/sample-product/model
 ```
 
+#### A product model that is not correct
+
+A product model that is not correct does not stop the start. The script passes `holdProduct: true` to `startConstruct` and `{ load: PRODUCT_LOAD_ID }` to `createConstructList`. The script prints each problem, then `wishem: product: the model is not correct, so the product is empty until its files are correct`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then the address of the page. The line of the second kind prints one time, also when the check of the product scripts failed. The part `product-load` is `{ "loaded": false }`, the part `product` is empty, and the part `problems` holds the rows under the key `model`. `constructs/start` and each change of the product are refused. No file of the product folder changes. When a save makes the files correct, the product loader loads the model in 5 seconds, and the script prints `wishem: product: the model is correct: <counts>`. A product folder that does not exist, and a workbench model that is not correct, still stop the start with exit code 1. The session log accepts the source `product-loader` as storage of the product. The tests `src/start.bad-model.guide.test.ts` and `src/call-tools.bad-model.guide.test.ts` show this with real processes.
+
 ### Start from a program
 
 The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both take a `WorkbenchOptions` object. The options match the options of the command line (`scripts` and `noScripts` for `--scripts` and `--no-scripts`), and also have more options that the command line does not have.

@@ -47,7 +47,10 @@ import {
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
+  isModelLoaded,
   ModelError,
+  PRODUCT_LOAD_ID,
+  PRODUCT_LOADER_ID,
   TASKS_ID,
   type CodePart,
   type InstalledVersions,
@@ -389,23 +392,59 @@ const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
  */
 const SESSION_ROLES: SourceRoles = {
   isPage: (source) => PAGE_INPUT_ID.test(source),
-  isProductStorage: (source) => source === PRODUCT_FILES_ID,
+  isProductStorage: (source) => source === PRODUCT_FILES_ID || source === PRODUCT_LOADER_ID,
   isAgent: (source) => source === AGENT_RUNNER_ID || isWishId(source),
+}
+
+const STARTS_WITH_PROBLEM = 'wishem: the workbench starts with this problem; the problems panel shows it'
+const HELD_READ_LIMIT_MS = 10_000
+
+/**
+ * Waits for the first read of the product loader: it sets the key `model` of the problems, or it loads the product.
+ * Stops at the limit.
+ */
+const untilFirstRead = async (hub: Hub): Promise<void> => {
+  const reader = hub.attach({ id: 'start-first-read', kind: 'output' })
+  const done = () => {
+    const state = hub.read()
+    return (
+      isModelLoaded(state[PRODUCT_LOAD_ID]) || (state.problems as { model?: unknown } | undefined)?.model !== undefined
+    )
+  }
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, HELD_READ_LIMIT_MS)
+    const finish = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const unsubscribe = reader.subscribe(() => {
+      if (done()) {
+        unsubscribe()
+        finish()
+      }
+    })
+    if (done()) {
+      unsubscribe()
+      finish()
+    }
+  })
+  reader.close()
 }
 
 /**
  * Logs the reason when the first check of the product scripts fails, and then the line that the workbench starts.
  */
-const logScriptsCheck = (folder: string, check: ProductScriptsCheck, log: (line: string) => void) => {
+const logScriptsCheck = (folder: string, check: ProductScriptsCheck, log: (line: string) => void): boolean => {
   if (check.ok) {
-    return
+    return false
   }
   log(
     check.reason === 'scripts' ?
       `wishem: the product scripts are not correct: ${check.message}`
     : `wishem: the product scripts ${folder} cannot be loaded: ${check.message}`,
   )
-  log('wishem: the workbench starts with this problem; the problems panel shows it')
+  log(STARTS_WITH_PROBLEM)
+  return true
 }
 
 /**
@@ -1179,10 +1218,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       stopSignal.addEventListener('abort', abortCheck, { once: true })
     }
   }
+  let startsPrinted = false
   if (scriptProblems !== undefined && productScripts !== undefined) {
     const firstCheck = await scriptProblems.first
     if (stopSignal?.aborted !== true) {
-      logScriptsCheck(productScripts, firstCheck, log)
+      startsPrinted = logScriptsCheck(productScripts, firstCheck, log)
     }
   }
   const closeProblems = async () => {
@@ -1314,11 +1354,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       port: hubPort,
       log,
       problems: true,
+      ...(product === undefined ? {} : { holdProduct: true }),
       code: { store: storeCode, ...(productCode === undefined ? {} : { product: productCode }) },
       ...(options.onCodeSync === undefined ? {} : { onCodeSync: options.onCodeSync }),
       ...(options.holdCodeWrite === undefined ? {} : { holdCodeWrite: options.holdCodeWrite }),
       subsystems: [
-        ...(product === undefined ? [] : [createConstructList()]),
+        ...(product === undefined ? [] : [createConstructList({ load: PRODUCT_LOAD_ID })]),
         createWishList(),
         ...(project === undefined ? [] : [createBuildState({ project: basename(project.root) }), createExportState()]),
         createChangeList(),
@@ -1427,7 +1468,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
-  if (product !== undefined) {
+  if (product !== undefined && construct.productHeld === true) {
+    await untilFirstRead(construct.hub)
+    log('wishem: product: the model is not correct, so the product is empty until its files are correct')
+    if (!startsPrinted) {
+      log(STARTS_WITH_PROBLEM)
+    }
+  } else if (product !== undefined) {
     log(`wishem: product: ${describeCounts(construct.hub.read()[PRODUCT_ID] as Model)}`)
   }
 

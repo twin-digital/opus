@@ -258,6 +258,7 @@ describe('the test guide: each product construct runs in a process of its own', 
       'product-asset-files',
       'product-bytes',
       'product-code',
+      'product-load',
       'store',
     ])
 
