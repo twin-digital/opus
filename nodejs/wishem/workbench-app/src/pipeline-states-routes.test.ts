@@ -35,6 +35,7 @@ let history: PipelineHistory | undefined
 const origin = () => `http://127.0.0.1:${String(port)}`
 
 const fakeHistory = (): PipelineHistory => ({
+  ready: () => Promise.resolve(),
   list: () => [],
   listStates: (asset) => {
     asked.push(asset)
