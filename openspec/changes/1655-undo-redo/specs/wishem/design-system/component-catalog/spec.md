@@ -9,7 +9,7 @@ The undo bar SHALL be a section with the label `Changes`, a bottom border, the n
 #### Scenario: The states of the specimen
 
 - **WHEN** a person opens the components section of the style guide in light and in dark
-- **THEN** the specimens "Undo bar" show both steps, an undo step only, a redo step only, no step, a limit, `A wish runs.`, busy, a done line, and a refusal line, and axe finds no violation
+- **THEN** the specimens "Undo bar" show both steps, an undo step only, a redo step only, no step, a limit, `A wish runs.`, `Not connected.`, busy, a done line, and a refusal line, and axe finds no violation
 
 ### Requirement: The other states of the undo bar
 

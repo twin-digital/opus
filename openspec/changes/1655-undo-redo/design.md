@@ -45,7 +45,7 @@ Reason for `update/send` and `tasks/` (FR-M3): a rewind over them removes the re
 `lastStep(live, startSeq)` gives `{ step?: FoundStep; limit?: StepLimit }`:
 
 1. Go back from the end to the last change input or stop input `E`. None: `{}`.
-2. `E` is a stop, and it is not between the open mark and the close mark of a closed group of its source (rule 4): `{ limit }` of `E`. A stop inside such a group is part of the group, for example the `update/send` of a pipeline plan that runs a stage.
+2. `E` is a stop, and it is not between the open mark and the close mark of a closed group of its source (rule 4): `{ limit }` of `E`. A stop inside such a group is part of the group.
 3. The source `W` of `E` is a wish (`isWishId`): `first` is the first live input of `W`. When `laterChanges(live, W, first.seq)` has a `seq`: `{ limit: 'wish' }`. When `first.seq - 1 < startSeq`: `{ limit: 'record' }`. Else a wish step `{ kind: 'wish', seq: E.seq, first: first.seq, source: W, wish: W }`.
 4. The source `S` of `E` is not a wish. Find the last group mark of `S` in `live`. When it is open: `{ limit: 'group' }`. When it is a close `K` and the open mark `O` of `S` before it has `O.seq < E.seq < K.seq`, and no live `hub/rewind` is between `O` and `E`: the inputs are each change input and stop input of `S` between `O` and `K`, and `first` is the first of them. Else the inputs are `E` only, and `first` is `E`.
 5. When a change input, a stop input, or an agent input of another source is live between `first` and `E`: `{ limit }` of the first such input (`wish` for an agent input, `group` for a change input).
@@ -369,7 +369,7 @@ None. The part `changes` is in memory. Its old form has no reader after the chan
 
 Each item is a recommendation. The apply follows it unless the owner decides otherwise.
 
-1. **An undo over a wish into earlier hand changes.** Recommendation: no. The walk stops with `Undo stops at a wish.`. Reason: the rewind would remove the entries of the wish dock, and the agent runner keeps them only for its own undo.
+1. **An undo over a wish into earlier hand changes.** Recommendation: no. The walk stops with `Undo stops at a wish.`. Reason: the rewind would remove the entries of the wish dock, and the agent runner keeps them only for its own undo. This includes a wish that is undone: the report of its undo is a live `agent/` input, so the walk gives `limit: 'wish'` for each earlier hand change until a redo of the wish.
 2. **A wish step with a hand change inside the wish.** Recommendation: no step, `limit: 'wish'`, and `Undo last wish` with its list of later changes stays the control for it.
 3. **The keys on macOS.** Recommendation: Ctrl only, as the run keys. Cmd+Z is a follow-up.
 4. **A stop at `update/send` and `tasks/`.** Recommendation: yes (FR-M3). A rewind over a result of a script or a task removes it with no note.

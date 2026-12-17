@@ -18,7 +18,7 @@ Only the merge order applies: the change that merges second merges the code of t
 
 ## Related issues
 
-- #2070 (Task, R1 Tech Debt): this change covers FR-M2 (one input for each step, no join over a rewind) and FR-M3 (`update/send` and `tasks/` stop the undo with a named limit). Close #2070 with the merge.
+- #2070 (Task, R1 Tech Debt): this change covers FR-M2 (one input for each step, no join over a rewind). FR-M3 is covered for `update/send`, `tasks/`, and `packages/install`. `packages/lock` and `packages/report` stay quiet (D2 gives the reason). The comment that closes #2070 gives this ruling. Close #2070 with the merge.
 - #2056 (Task, R1 Tech Debt): not covered. The runner keeps the gap for a raw rewind into the window of a pending action. The field is `action` after this change, so the text of #2056 needs that name.
 - No open issue of the type `Bug` touches these files or this behavior.
 

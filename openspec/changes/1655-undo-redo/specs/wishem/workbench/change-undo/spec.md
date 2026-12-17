@@ -208,6 +208,11 @@ A stop input that is not inside a closed group of its source SHALL end the walk 
 - **WHEN** a wish runs, a different program saves a file, and then the wish ends
 - **THEN** the part has no `last`, and `limit` is `wish`
 
+#### Scenario: An undone wish after a hand edit
+
+- **WHEN** a person edits a field, a wish runs, and the person undoes the wish
+- **THEN** the part has no `last`, `limit` is `wish`, and `next` names the wish
+
 ### Requirement: A wish is one step
 
 When the last change input of the walk has a wish source, `last` SHALL be a wish step: `first` is the first live input of the wish, and `wish` is its ID. When a later change of that wish (as the agent subsystem defines it) is live, there SHALL be no `last`, and `limit` SHALL be `wish`.
