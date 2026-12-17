@@ -23,7 +23,7 @@ const definition = {
 
 const SIDECAR = JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD, target: TARGET_FIELD } })
 
-const problemsOf = (code: string, files: Record<string, string> = {}) => {
+const problemsOf = (code: string, files: Record<string, string> = {}, isStage = false) => {
   const types = scriptSidecarTypes('A.script.json', SIDECAR, [definition], 'checkScript')
   const codePath = join(FOLDER, 'A.ts')
   const probePath = join(FOLDER, '__wishem_probe__.ts')
@@ -55,7 +55,7 @@ const problemsOf = (code: string, files: Record<string, string> = {}) => {
       codePath,
       probePath,
       propNames: new Set(Object.keys(types.props ?? {})),
-      isStage: false,
+      isStage,
     }),
   }
 }
@@ -64,6 +64,22 @@ const messages = (code: string) => problemsOf(code).problems.map((problem) => pr
 
 const TYPES =
   "import type { Handlers, Props, Refs } from './A.script.gen.ts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n"
+
+describe('the script of a stage type', () => {
+  const STAGE_MESSAGE = 'A.ts: the script of a stage type is made with stage()'
+  const stageMessages = (code: string) => problemsOf(code, {}, true).problems.map((problem) => problem.message)
+
+  it('refuses a run made with task()', () => {
+    const code =
+      "import { task } from '@thrashplay/wishem-scripts'\nexport default { run: task(async () => undefined) }\n"
+    expect(stageMessages(code)).toEqual([STAGE_MESSAGE])
+  })
+
+  it('accepts a script made with stage()', () => {
+    const code = "import { stage } from '@thrashplay/wishem-scripts'\nexport default stage(() => ({ pictures: [] }))\n"
+    expect(stageMessages(code)).toEqual([])
+  })
+})
 
 describe('the default export of a script', () => {
   it('accepts the form of the sample scripts', () => {

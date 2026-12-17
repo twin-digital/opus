@@ -6,12 +6,13 @@ import {
   PIPELINE_NOTES,
   RESERVED_NOTES,
   STAGE_FIELDS,
+  STAGE_MARK,
   stage,
   stageMark,
   type StageContext,
   type StageRequest,
 } from './stage.js'
-import { taskOptions } from './task.js'
+import { task, taskOptions } from './task.js'
 import type { PropValue, StageSidecar } from './types.js'
 
 type Make = Parameters<typeof stage>[0]
@@ -162,6 +163,12 @@ describe('stage', () => {
     const script = stage(() => ({ pictures: [] }))
     expect(Object.keys(script)).toEqual(['run'])
     expect(taskOptions(script.run)).toEqual({ timeLimit: 120, partial: true })
+  })
+
+  it('sets the stage mark on its run task, and task() does not', () => {
+    expect(STAGE_MARK).toBe(Symbol.for('wishem.stage'))
+    expect(stage(() => ({ pictures: [] })).run[STAGE_MARK]).toBe(true)
+    expect(STAGE_MARK in task(() => Promise.resolve(undefined))).toBe(false)
   })
 
   it('gives the time limit of the options to the task', () => {

@@ -14,7 +14,8 @@ export interface StageSidecarInput {
 }
 
 /**
- * The problems of the sidecar of a stage script: its key `stage`, and the standard fields of its component type.
+ * The problems of the sidecar of a stage script: its key `stage`, the standard fields of its component type, and the
+ * standard fields that its prop map maps.
  */
 export const stageSidecarProblems = ({
   file,
@@ -30,7 +31,15 @@ export const stageSidecarProblems = ({
     return [error instanceof Error ? error.message : String(error)]
   }
   const definition = definitions.find(({ id }) => id === componentType)
-  return STANDARD_FIELDS.filter((field) => definition === undefined || !meetsRequirement(definition, [field]).ok).map(
-    ({ name, type }) => `${file}: the component type has no field "${name}" of the type ${type}`,
-  )
+  const missingFields = STANDARD_FIELDS.filter(
+    (field) => definition === undefined || !meetsRequirement(definition, [field]).ok,
+  ).map(({ name, type }) => `${file}: the component type has no field "${name}" of the type ${type}`)
+  const unmapped =
+    props === undefined ?
+      []
+    : STANDARD_FIELDS.filter(({ name, type }) => {
+        const result = definition === undefined ? undefined : meetsRequirement(definition, [{ name, type }])
+        return result?.ok === true && props[name] !== result.props[name]
+      }).map(({ name }) => `${file}: the prop map does not map "${name}" to the standard field "${name}"`)
+  return [...missingFields, ...unmapped]
 }

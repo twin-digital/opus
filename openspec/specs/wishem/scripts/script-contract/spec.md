@@ -1297,6 +1297,15 @@ The context of a handler and of a task SHALL give the lookup `assetComponent(ass
 - **WHEN** a task result adds the asset `A`, and a later task of the workbench calls `assetComponent(A, <Image>)`
 - **THEN** the result gives the component of `A`
 
+### Requirement: stage() marks its run task
+
+`stage()` SHALL set the mark `STAGE_MARK` (`Symbol.for('wishem.stage')`) on its `run` task, and the type of the task SHALL have the brand of the mark. `task()` SHALL NOT set it. The package index SHALL export `STAGE_MARK`.
+
+#### Scenario: A run of stage() and a run of task()
+
+- **WHEN** a script has `run` from `stage()`, and another has `run` from `task()`
+- **THEN** only the first `run` has the property `STAGE_MARK`
+
 ### Requirement: The sidecar of a script can mark a stage type
 
 `parseScriptSidecar` SHALL accept the optional key `stage` and SHALL give it in the sidecar and in the loaded script. It SHALL apply the rules of `wishem/image-pipeline/stage-contract`, "The key stage of a sidecar". A sidecar with no key `stage` SHALL load as before.

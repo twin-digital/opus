@@ -182,13 +182,19 @@ const inferredResults = (checker: ts.TypeChecker, target: ts.Symbol): [string, t
   })
 }
 
-const isTaskType = (checker: ts.TypeChecker, type: ts.Type): boolean =>
-  checker.getPropertiesOfType(type).some((property) => property.name.startsWith('__@TASK_MARK@'))
+const hasMark = (checker: ts.TypeChecker, type: ts.Type, mark: string): boolean =>
+  checker.getPropertiesOfType(type).some((property) => property.name.startsWith(`__@${mark}@`))
 
 /**
- * True when the handler `run` can be a task. The handler of an object literal counts, not its declared type.
+ * True when the handler `run` can be the task of `stage()`: it has the task mark and the stage mark.
  */
-const hasTaskRun = (checker: ts.TypeChecker, found: NonNullable<ReturnType<typeof defaultExportOf>>): boolean => {
+const isStageRunType = (checker: ts.TypeChecker, type: ts.Type): boolean =>
+  hasMark(checker, type, 'TASK_MARK') && hasMark(checker, type, 'STAGE_MARK')
+
+/**
+ * True when the handler `run` can be the task of `stage()`. The handler of an object literal counts, not its declared type.
+ */
+const hasStageRun = (checker: ts.TypeChecker, found: NonNullable<ReturnType<typeof defaultExportOf>>): boolean => {
   const { declaration, target, type } = found
   const written = objectLiteral(valueOf(target))?.properties.find(
     (property) => property.name !== undefined && nameOf(checker, property.name) === 'run',
@@ -199,7 +205,7 @@ const hasTaskRun = (checker: ts.TypeChecker, found: NonNullable<ReturnType<typeo
     : declared ? checker.getTypeOfSymbolAtLocation(declared, declaration)
     : undefined
   return (
-    run !== undefined && constituents(checker.getNonNullableType(run)).some((member) => isTaskType(checker, member))
+    run !== undefined && constituents(checker.getNonNullableType(run)).some((member) => isStageRunType(checker, member))
   )
 }
 
@@ -249,7 +255,7 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
   if (!isHandlerObject(checker, type)) {
     return [notObject]
   }
-  if (isStage && !hasTaskRun(checker, found)) {
+  if (isStage && !hasStageRun(checker, found)) {
     return [at(declaration, `${label}: the script of a stage type is made with stage()`)]
   }
 
