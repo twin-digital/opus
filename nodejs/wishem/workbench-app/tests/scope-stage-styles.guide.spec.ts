@@ -349,7 +349,14 @@ for (const [index, [name, source]] of SHOT_VIEWS.entries()) {
         await page.mouse.move(0, 0)
         await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
           // The free room of the stage: the frame height follows the picture.
-          mask: [stage(page).locator('xpath=..'), tick, seconds, page.getByRole('log', { name: 'Conversation' })],
+          // The line of the last change: the files of a step depend on the timing of the earlier tests.
+          mask: [
+            stage(page).locator('xpath=..'),
+            tick,
+            seconds,
+            page.getByRole('log', { name: 'Conversation' }),
+            page.getByRole('region', { name: 'Changes' }).getByText(/^Last change:/),
+          ],
           ...WITHIN,
         })
       } finally {
