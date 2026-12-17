@@ -202,6 +202,13 @@ describe('the toolkit section of the topic view-api', () => {
       "- Show the preview of an image with `Thumbnail` and `size='large'`. It does not smooth the pixels. An image with a width or a height of more than 126 pixels becomes smaller, and that preview does not show each pixel. Do not use `img` for this preview.",
     )
   })
+
+  it('has a rule for the fixed and absolute elements of a view', async () => {
+    const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
+    expect(section).toContain(
+      '- The page contains and clips each element of a view with `position: fixed` or `position: absolute`. A `fixed` element is not fixed to the window. The group of the views has a maximum height of 30 percent of the window. The part of an element that is above or left of the group cannot be reached with a scroll. Do not give such an element a `bottom` or `right` anchor if it can be larger than the group. Anchor it with `top` and `left`.',
+    )
+  })
 })
 
 describe('the tsx blocks of the guide that import the toolkit', () => {

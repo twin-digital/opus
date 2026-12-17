@@ -61,6 +61,16 @@ const AppBar = () => (
 export default AppBar
 `
 
+// A project view of `AppBar` with a line of 100 pixels and a `fixed` element of 600 pixels that has the anchors `bottom` and `right`.
+const ANCHORED_BAR = `const AppBar = () => (
+  <div style={{ height: 100 }}>
+    <div data-anchored style={{ position: 'fixed', bottom: 0, right: 0, width: 200, height: 600 }} />
+  </div>
+)
+
+export default AppBar
+`
+
 const list = (page: Page) => page.getByRole('tablist', { name: 'Workbench' })
 const tab = (page: Page, name: string) => list(page).getByRole('tab', { name, exact: true })
 const more = (page: Page) => list(page).locator('xpath=..').getByRole('button', { name: 'More', exact: true })
@@ -310,6 +320,42 @@ test.describe('a project view of the app bar', () => {
     await selectTab(page, 'Mirror')
     await expectContained(page, line, 'Mirror')
     await expectEachTool(page)
+  })
+})
+
+test.describe('a project view of the app bar with a fixed element that has the anchors bottom and right', () => {
+  test.afterEach(async () => {
+    await rm(BAR_VIEW, { force: true })
+    await rm(BAR_SIDECAR, { force: true })
+  })
+
+  test('that is larger than the line has a top part that no scroll reaches', async ({ page }) => {
+    await open(page)
+    await writeOnce(BAR_SIDECAR, BAR_SIDE)
+    await writeOnce(BAR_VIEW, ANCHORED_BAR)
+    const line = appBarLine(page)
+    const anchored = line.locator('[data-anchored]')
+    await expect(anchored).toBeAttached({ timeout: READY_MS })
+    await ready(page)
+
+    // The element is higher than the line, and the line clips it.
+    const lineBox = await boxOf(line)
+    expect((await boxOf(anchored)).height).toBeGreaterThan(lineBox.height)
+    // The line has no scroll range that reaches the part above its top edge.
+    const reach = await line.evaluate((node) => {
+      const top = (target: Element) => target.getBoundingClientRect().top
+      const element = node.querySelector('[data-anchored]')
+      if (!element) {
+        throw new Error('The element is missing.')
+      }
+      node.scrollTop = node.scrollHeight
+      const atEnd = top(element) - top(node)
+      node.scrollTop = 0
+      const atStart = top(element) - top(node)
+      return { atEnd, atStart }
+    })
+    expect(reach.atStart).toBeLessThan(0)
+    expect(reach.atEnd).toBeLessThan(0)
   })
 })
 

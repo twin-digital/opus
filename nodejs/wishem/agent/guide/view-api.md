@@ -82,6 +82,7 @@ The rules of a view of the target `workbench`:
 - Show the preview of an image with `Thumbnail` and `size='large'`. It does not smooth the pixels. An image with a width or a height of more than 126 pixels becomes smaller, and that preview does not show each pixel. Do not use `img` for this preview.
 - The panel gives the space between its children. For a row, use a `div` with utility classes, for example `className='flex flex-wrap items-center gap-2'`. For text that is less important, use `className='text-small text-fg-muted'`.
 - Use only the colour classes of the tokens. A view has no `style` prop and no raw colour (`#…`, `rgb(…)`, or a class such as `bg-[#…]`).
+- The page contains and clips each element of a view with `position: fixed` or `position: absolute`. A `fixed` element is not fixed to the window. The group of the views has a maximum height of 30 percent of the window. The part of an element that is above or left of the group cannot be reached with a scroll. Do not give such an element a `bottom` or `right` anchor if it can be larger than the group. Anchor it with `top` and `left`.
 - A view of the target `product` has no toolkit, and these rules do not apply to it.
 
 ## The props
