@@ -94,6 +94,7 @@ const pictureArgument = (
 }
 
 export const removePictures: Tool<RemovePicturesArgs> = async (context, args) => {
+  await context.history?.ready()
   const kept = keptOf(context, args.asset)
   const applied = await apply(
     context,
@@ -122,6 +123,7 @@ const planOf = (context: ToolContext, state: PipelineState, asset: Id | undefine
   garbagePlan(state, (held) => keptOf(context, held), asset)
 
 export const collectGarbage: Tool<CollectGarbageArgs> = async (context, { asset, confirm }) => {
+  await context.history?.ready()
   const read = readable(context, asset)
   if (isResult(read)) {
     return read
