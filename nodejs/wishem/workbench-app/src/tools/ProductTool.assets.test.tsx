@@ -5,6 +5,7 @@ import {
   builtInDefinitions,
   FILE_FIELDS,
   FILE_TYPE,
+  GENERATE_TYPE,
   PIPELINE_FIELDS,
   PIPELINE_TYPE,
 } from '@thrashplay/wishem-image-pipeline'
@@ -633,7 +634,7 @@ describe('ProductTool, the selection of an asset', () => {
       expect(container.querySelector('[role="alert"]')).toBeNull()
     })
 
-    it('sets file of the File stage, the first stage of the pipeline, and not the picture', async () => {
+    const pipelineSetup = (stageType: string, workbenchDefinitions: Model['definitions'] = [...builtInDefinitions]) => {
       const sized: Model['definitions'] = [
         {
           id: IMAGE_TYPE,
@@ -647,9 +648,9 @@ describe('ProductTool, the selection of an asset', () => {
         definitions[1],
       ]
       const target = `c_${ASSET_2.slice(2)}`
-      const FILE_STAGE = 'c_77777777-7777-4777-8777-777777777777'
+      const stage = 'c_77777777-7777-4777-8777-777777777777'
       const stages: Model = {
-        definitions: [...builtInDefinitions],
+        definitions: workbenchDefinitions,
         assets: [],
         entities: [
           {
@@ -657,10 +658,10 @@ describe('ProductTool, the selection of an asset', () => {
             enabled: true,
             components: [
               {
-                id: FILE_STAGE,
-                type: FILE_TYPE,
+                id: stage,
+                type: stageType,
                 enabled: true,
-                fields: { [FILE_FIELDS.name]: 'File', [FILE_FIELDS.file]: H1 },
+                fields: stageType === FILE_TYPE ? { [FILE_FIELDS.name]: 'File', [FILE_FIELDS.file]: H1 } : {},
               },
               {
                 id: 'c_88888888-8888-4888-8888-888888888888',
@@ -669,22 +670,60 @@ describe('ProductTool, the selection of an asset', () => {
                 fields: {
                   [PIPELINE_FIELDS.name]: 'Result',
                   [PIPELINE_FIELDS.target]: target,
-                  [PIPELINE_FIELDS.stages]: [FILE_STAGE],
+                  [PIPELINE_FIELDS.stages]: [stage],
                 },
               },
             ],
           },
         ],
       }
-      const { hub, output, input } = setup({ [H3]: RING }, { ...model, definitions: sized }, stages)
+      return { stage, target, ...setup({ [H3]: RING }, { ...model, definitions: sized }, stages) }
+    }
+
+    it('sets file of the File stage, the first stage of the pipeline, and not the picture', async () => {
+      const { hub, output, input, stage } = pipelineSetup(FILE_TYPE)
       draw(output, input)
       pressElement(options()[1])
       await pick(PNG_BYTES, 'gold.png')
       expect(hub.record()).toHaveLength(1)
       expect(hub.record()[0]).toMatchObject({
         type: 'store/set-field',
-        payload: { component: FILE_STAGE, field: FILE_FIELDS.file, value: H3 },
+        payload: { component: stage, field: FILE_FIELDS.file, value: H3 },
       })
+    })
+
+    it('sets the image field of the asset when the first stage of the pipeline is not a File stage', async () => {
+      const { hub, output, input, target } = pipelineSetup(GENERATE_TYPE)
+      draw(output, input)
+      pressElement(options()[1])
+      await pick(PNG_BYTES, 'gold.png')
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'product/set-field',
+        payload: { component: target, field: IMAGE_BYTES_FIELD, value: H3 },
+      })
+    })
+
+    it('sends no input when the File stage has no file field', async () => {
+      const [file, ...others] = builtInDefinitions.filter((definition) => definition.id === FILE_TYPE)
+      expect(others).toHaveLength(0)
+      const withoutBytes: Model['definitions'] = [
+        ...builtInDefinitions.filter((definition) => definition.id !== FILE_TYPE),
+        {
+          ...file,
+          fields: file.fields.map((field) =>
+            field.id === FILE_FIELDS.file ? { id: field.id, label: field.label, type: 'string' as const } : field,
+          ),
+        },
+      ]
+      const { hub, output, input } = pipelineSetup(FILE_TYPE, withoutBytes)
+      draw(output, input)
+      pressElement(options()[1])
+      await pick(PNG_BYTES, 'gold.png')
+      expect(hub.record()).toHaveLength(0)
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        'The image is not replaced. The File stage has no file field.',
+      )
     })
 
     it('shows the alert of a file that is not an image, and sends nothing', async () => {

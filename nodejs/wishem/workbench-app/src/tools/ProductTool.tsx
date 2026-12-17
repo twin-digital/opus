@@ -607,9 +607,12 @@ export const ProductTool = ({
                 workbench.definitions
                   .flatMap((definition) => definition.fields)
                   .find((candidate) => candidate.id === stage.field)
+              if (stage && stageField?.type !== 'bytes') {
+                return { saved: false, reason: 'The File stage has no file field.' }
+              }
               const field =
-                stage && stageField?.type === 'bytes' ?
-                  { component: stage.component, field: stage.field, accept: stageField.accept ?? [] }
+                stage ?
+                  { component: stage.component, field: stage.field, accept: stageField?.accept ?? [] }
                 : target && assetImageField(target, product.definitions)
               if (!field) {
                 return { saved: false, reason: 'The asset has no image field.' }
