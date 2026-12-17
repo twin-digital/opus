@@ -27,12 +27,17 @@ The estimate SHALL be the price of a request times the number of requests that `
 
 ### Requirement: A run records its price
 
-A run of `Generate` SHALL give each picture of an answer with `usage.type` `usd` the note `price`: `usage.usd` divided by the number of pictures that the run keeps from the answer. It SHALL give the sum of the prices of the answers as `spent`, also for a run that ends with a problem. An answer with no price SHALL add nothing.
+A run of `Generate` SHALL give each picture of an answer the note `price`: the price of the answer divided by its kept pictures. The price is `usage.usd` when `usage.type` is `usd`, else `last_response.usage_cost_usd` when it is a number. The run SHALL give the sum of the prices as `spent`, also for a run that ends with a problem. An answer with no price adds nothing. A stop or a failed job read after the service accepted a request records no price. Then `spent` can be lower than the charge.
 
 #### Scenario: Two answers
 
 - **WHEN** a run gets two answers with one picture each and `usage.usd` `0.08`
 - **THEN** each picture has the note `price` `0.08`, and the field `spent` grows by `0.16`
+
+#### Scenario: A job of generations
+
+- **WHEN** a completed job has `usage.type` `generations` and `last_response.usage_cost_usd` `0.05`
+- **THEN** the picture has the note `price` `0.05`, and the field `spent` grows by `0.05`
 
 ### Requirement: The totals of the asset and of the project
 
