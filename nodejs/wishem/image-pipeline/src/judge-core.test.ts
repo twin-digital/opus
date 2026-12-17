@@ -395,11 +395,21 @@ describe('checkBundle', () => {
     expect((await run(['a', 'b', 'c'], 3)).result.ok).toBe(true)
   })
 
-  it('refuses a note of more than 200 characters, and passes 200', async () => {
-    const long = await run(['x'.repeat(201)], 3)
+  it('refuses a note of more than 500 characters, and passes 500', async () => {
+    const long = await run(['x'.repeat(501)], 3)
     expect(long.result.ok).toBe(false)
+    expect(long.result.reason).toBe('A note has more than 500 characters.')
     expect(long.requests).toHaveLength(0)
-    expect((await run(['x'.repeat(200)], 3)).result.ok).toBe(true)
+    expect((await run(['x'.repeat(500)], 3)).result.ok).toBe(true)
+  })
+
+  it('passes a bundle of long notes that only describe the pictures', async () => {
+    const note =
+      'The ship is dark blue and the edge is soft. The wings are wide and the lights near the nose are small, so the shape is easy to read at a small size. The colours stay close to each other and the body has no sharp break.'
+    expect(note.length).toBeGreaterThan(200)
+    const { result, requests } = await run([note, note, note], 3)
+    expect(result.ok).toBe(true)
+    expect(requests).toHaveLength(1)
   })
 
   it('asks the check model with the check text, the notes, and no image', async () => {
