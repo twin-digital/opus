@@ -1373,6 +1373,21 @@ describe('Page', () => {
       expect(list).toHaveLength(4)
     })
 
+    it('selects the tab Game when another left tab is selected', async () => {
+      const layout = JSON.stringify({ version: 1, dockFolded: false, tab: 'settings' })
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => (key === LAYOUT_KEY ? layout : null),
+        setItem: () => undefined,
+      })
+      await setup()
+      const selectedLeft = () =>
+        container.querySelector('[role="tablist"][aria-label="Workbench"] [role="tab"][aria-selected="true"]')
+          ?.textContent
+      expect(selectedLeft()).toBe('Settings')
+      goTo('bad count')
+      expect(selectedLeft()).toBe('Game')
+    })
+
     it('shows the line of a place that is found', async () => {
       await setup()
       goTo('bad count')
