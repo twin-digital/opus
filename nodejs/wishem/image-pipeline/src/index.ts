@@ -3,12 +3,14 @@ export {
   ALPHA_CHECK_TYPE,
   ASSET_TYPE,
   BODY_CHECK_TYPE,
+  FILE_FIELDS,
   FILE_TYPE,
   GENERATE_TYPE,
   JUDGE_TYPE,
   MARGIN_CHECK_TYPE,
   PAIR_CHECK_TYPE,
   PALETTE_CHECK_TYPE,
+  PIPELINE_FIELDS,
   PIPELINE_TYPE,
   RECONCILER_SOURCE,
   SERIES_CHECK_TYPE,
@@ -22,7 +24,7 @@ export { stageTypesOf } from './stage-types.js'
 export type { StageType } from './stage-types.js'
 export { componentMark } from './mark.js'
 export { pipelineCost, projectCost } from './cost.js'
-export { readPipeline, readPipelines, referenceLoop } from './read.js'
+export { fileStageOf, readPipeline, readPipelines, referenceLoop } from './read.js'
 export type { PipelineState, PipelineView, RunView, StageView } from './read.js'
 export { actions } from './actions.js'
 export type { Actions, NewId } from './actions.js'

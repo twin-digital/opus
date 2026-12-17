@@ -1,7 +1,13 @@
 import type { ByteEntry, Model } from '@thrashplay/wishem-core'
 import { byteIndexInputs, createByteIndex, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { createHub, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
-import { builtInDefinitions, PIPELINE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import {
+  builtInDefinitions,
+  FILE_FIELDS,
+  FILE_TYPE,
+  PIPELINE_FIELDS,
+  PIPELINE_TYPE,
+} from '@thrashplay/wishem-image-pipeline'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import {
   IMAGE_BYTES_FIELD,
@@ -240,12 +246,12 @@ describe('ProductTool, the selection of an asset', () => {
     container.remove()
   })
 
-  const setup = (bytes: Record<string, ByteEntry> = {}, product: Model = model) => {
+  const setup = (bytes: Record<string, ByteEntry> = {}, product: Model = model, store: Model = workbench) => {
     const hub: Hub = createHub({
       subsystems: [
         createByteIndex({ id: 'bytes', entries: { [H3]: RING } }),
         createByteIndex({ id: 'product-bytes', entries: bytes }),
-        createStore({ model: workbench }),
+        createStore({ model: store }),
         createStore({ id: 'product', model: product }),
       ],
     })
@@ -625,6 +631,60 @@ describe('ProductTool, the selection of an asset', () => {
         payload: { component: `c_${ASSET_2.slice(2)}`, field: IMAGE_BYTES_FIELD, value: H3 },
       })
       expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('sets file of the File stage, the first stage of the pipeline, and not the picture', async () => {
+      const sized: Model['definitions'] = [
+        {
+          id: IMAGE_TYPE,
+          label: 'Image',
+          fields: [
+            { id: IMAGE_BYTES_FIELD, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: WIDTH_FIELD, label: 'width', type: 'number' },
+            { id: HEIGHT_FIELD, label: 'height', type: 'number' },
+          ],
+        },
+        definitions[1],
+      ]
+      const target = `c_${ASSET_2.slice(2)}`
+      const FILE_STAGE = 'c_77777777-7777-4777-8777-777777777777'
+      const stages: Model = {
+        definitions: [...builtInDefinitions],
+        assets: [],
+        entities: [
+          {
+            id: 'e_55555555-5555-4555-8555-555555555555',
+            enabled: true,
+            components: [
+              {
+                id: FILE_STAGE,
+                type: FILE_TYPE,
+                enabled: true,
+                fields: { [FILE_FIELDS.name]: 'File', [FILE_FIELDS.file]: H1 },
+              },
+              {
+                id: 'c_88888888-8888-4888-8888-888888888888',
+                type: PIPELINE_TYPE,
+                enabled: true,
+                fields: {
+                  [PIPELINE_FIELDS.name]: 'Result',
+                  [PIPELINE_FIELDS.target]: target,
+                  [PIPELINE_FIELDS.stages]: [FILE_STAGE],
+                },
+              },
+            ],
+          },
+        ],
+      }
+      const { hub, output, input } = setup({ [H3]: RING }, { ...model, definitions: sized }, stages)
+      draw(output, input)
+      pressElement(options()[1])
+      await pick(PNG_BYTES, 'gold.png')
+      expect(hub.record()).toHaveLength(1)
+      expect(hub.record()[0]).toMatchObject({
+        type: 'store/set-field',
+        payload: { component: FILE_STAGE, field: FILE_FIELDS.file, value: H3 },
+      })
     })
 
     it('shows the alert of a file that is not an image, and sends nothing', async () => {

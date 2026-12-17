@@ -410,7 +410,7 @@ To undo an import, rewind (see "Undo"). The asset goes away. To change the image
 
 Rename an asset. Focus its row and press F2. For an asset that is not an image of your product, you can also double-click the row. A double click on an image of your product opens its image tab. Type the new name and press Enter. Press Escape to keep the old name. The row, the header, and each select of the asset show the new name. You can also use the row menu: right-click the row (or press Shift+F10) and choose `Rename`.
 
-Replace the image of an asset. Select the asset and press `Replace image` in its header, or choose `Replace image` in the row menu. Select one PNG, JPEG, or WebP file. Each use of the asset shows the new picture. `Replace image` is disabled for the model `Workbench (tools)` and for an asset that has no image field.
+Replace the image of an asset. Select the asset and press `Replace image` in its header, or choose `Replace image` in the row menu. Select one PNG, JPEG, or WebP file. Each use of the asset shows the new picture. When the pipeline of the asset starts with a `File` stage, the file is the new `file` of that stage, and the steps after it run again. `Replace image` is disabled for the model `Workbench (tools)` and for an asset that has no image field.
 
 Remove an asset. Focus its row and press Delete, press `Remove asset` in its header, or choose `Remove` in the row menu. A check shows the asset and the number of uses that the removal clears. Press `Remove` to remove the asset. Press `Cancel` or Escape to keep it. To get the asset back, press `Undo last change` in the bar `Changes`. The undo gives back the asset and each cleared use.
 

@@ -15,7 +15,7 @@ import {
 import type { PropValue, StagePicture } from '@thrashplay/wishem-scripts'
 import { pipelineCost } from './cost.js'
 import { IMAGE_REQUIRES } from './definitions.js'
-import { PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
+import { FILE_FIELDS, FILE_TYPE, PIPELINE_FIELDS, PIPELINE_TYPE } from './ids.js'
 import { componentMark, propsMark } from './mark.js'
 import { followsOf, loopIn, referenceSettingsOf, type GraphNode, type ReferenceGraph } from './references.js'
 import { STANDARD_FIELDS, type StageType, type StandardName } from './stage-types.js'
@@ -292,6 +292,20 @@ export const pipelineOf = (product: Model, workbench: Model, asset: Id) => {
     }
   }
   return undefined
+}
+
+/**
+ * The `file` field of the first stage of the pipeline of an asset, when that stage is a `File` stage. Else no value.
+ */
+export const fileStageOf = (
+  product: Model,
+  workbench: Model,
+  asset: Id,
+): { readonly component: Id; readonly field: Id } | undefined => {
+  const found = pipelineOf(product, workbench, asset)
+  const first = found?.entity.components.find((candidate) => candidate.id === listOf(found.component)[0])
+  const isFile = first?.type === FILE_TYPE && first.enabled
+  return isFile ? { component: first.id, field: FILE_FIELDS.file } : undefined
 }
 
 /**
