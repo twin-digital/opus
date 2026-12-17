@@ -78,7 +78,7 @@ Before a bundle of notes goes into the output, the judge SHALL check it. The fix
 
 ### Requirement: The judge version
 
-The note `judge` SHALL be `j1/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j1`.
+The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j2`.
 
 #### Scenario: Other criteria
 

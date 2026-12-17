@@ -116,12 +116,12 @@ describe('the system texts', () => {
 })
 
 describe('judgeVersion', () => {
-  it('is j1, the models, the samples, and the criteria mark', () => {
-    expect(judgeVersion({ samples: 3, model: 'm1', checkModel: 'm2' }, MARK)).toBe(`j1/m1/m2/3/${MARK}`)
+  it('is j2, the models, the samples, and the criteria mark', () => {
+    expect(judgeVersion({ samples: 3, model: 'm1', checkModel: 'm2' }, MARK)).toBe(`j2/m1/m2/3/${MARK}`)
   })
 
   it('uses the defaults', () => {
-    expect(judgeVersion({}, MARK)).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/3/${MARK}`)
+    expect(judgeVersion({}, MARK)).toBe(`j2/claude-opus-5-5/claude-haiku-5-5/3/${MARK}`)
   })
 })
 
@@ -143,7 +143,7 @@ describe('judgePictures', () => {
       held: false,
       refused: 0,
       tokens: 1280,
-      judge: `j1/claude-opus-5-5/claude-haiku-5-5/1/${MARK}`,
+      judge: `j2/claude-opus-5-5/claude-haiku-5-5/1/${MARK}`,
       rawRefused: [],
     })
     expect(result.problem).toBeUndefined()

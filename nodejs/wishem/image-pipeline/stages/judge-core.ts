@@ -110,10 +110,10 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
- * The note `judge`: `j1/<model>/<checkModel>/<samples>/<criteria mark>`.
+ * The note `judge`: `j2/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
-  `j1/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
+  `j2/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
 
 interface Sample {
   score: number
