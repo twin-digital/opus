@@ -231,9 +231,10 @@ describe('Tabs', () => {
       }
     })
 
-    it('scrolls the row of the tabs that do not fit sideways, with no vertical scroll', () => {
+    it('scrolls the row of the tabs that do not fit sideways, with room for the focus ring', () => {
       view.draw(<FillHarness fill more='More' />)
-      expect(classesOf(row())).toEqual(expect.arrayContaining(['overflow-x-auto', 'min-w-0', 'pb-px']))
+      expect(classesOf(row())).toEqual(expect.arrayContaining(['overflow-x-auto', 'min-w-0', '-my-1', 'py-1']))
+      expect(classesOf(row()?.firstElementChild)).toEqual(expect.arrayContaining(['border-b', 'w-max', 'min-w-full']))
     })
 
     it('gives none of these classes with no fill', () => {

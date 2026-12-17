@@ -428,7 +428,8 @@ test.describe('a tool with a long name', () => {
     await expect(tab(page, LONG_NAME)).toHaveAttribute('aria-selected', 'true', { timeout: WISH_MS })
     await expect(more(page)).toBeVisible()
 
-    const row = more(page).locator('xpath=..')
+    // The scroll area of the row is the parent of the row with the tabs and More.
+    const row = more(page).locator('xpath=../..')
     const handle = page.getByRole('separator', { name: 'Panel width' })
     expect((await boxOf(row)).x + (await boxOf(row)).width).toBeLessThanOrEqual((await boxOf(handle)).x + 0.5)
 
@@ -453,6 +454,10 @@ test.describe('a tool with a long name', () => {
     const moreBox = await boxOf(more(page))
     expect(moreBox.x).toBeGreaterThanOrEqual(rowBox.x - 0.5)
     expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5)
+    // The scroll area leaves room for the focus ring (2 pixels and an offset of 2 pixels) above and below a tab.
+    const tabBox = await boxOf(tab(page, LONG_NAME))
+    expect(tabBox.y - rowBox.y).toBeGreaterThanOrEqual(4)
+    expect(rowBox.y + rowBox.height - (tabBox.y + tabBox.height)).toBeGreaterThanOrEqual(4)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menu')).toBeVisible()
     await page.keyboard.press('Escape')
