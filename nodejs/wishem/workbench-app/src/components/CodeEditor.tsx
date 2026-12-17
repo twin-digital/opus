@@ -16,6 +16,10 @@ export interface CodeEditorProps {
   onSave: () => void
   problems?: readonly CodeProblem[]
   markedLine?: { line: number; severity: ProblemSeverity }
+  /**
+   * A new value moves the focus into the editor.
+   */
+  focusKey?: number
 }
 
 interface LineMark {
@@ -200,7 +204,7 @@ const applyMarks = (view: EditorView, props: Pick<CodeEditorProps, 'problems' | 
  * One editor for one file. The owner gives the state (each file keeps its own undo) and gets each new state in
  * `onChange`. `Mod-s` calls `onSave` and never opens the save dialog of the browser.
  */
-export const CodeEditor = ({ path, state, onChange, onSave, problems, markedLine }: CodeEditorProps) => {
+export const CodeEditor = ({ path, state, onChange, onSave, problems, markedLine, focusKey }: CodeEditorProps) => {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const lastState = useRef(state)
@@ -246,6 +250,12 @@ export const CodeEditor = ({ path, state, onChange, onSave, problems, markedLine
     }
     applyMarks(view, { problems, markedLine })
   }, [state, problems, markedLine])
+
+  useEffect(() => {
+    if (focusKey !== undefined) {
+      viewRef.current?.focus()
+    }
+  }, [focusKey])
 
   return <div ref={host} className='h-full min-h-0' data-path={path} />
 }

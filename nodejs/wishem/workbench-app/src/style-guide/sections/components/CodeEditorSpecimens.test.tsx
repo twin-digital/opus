@@ -40,8 +40,9 @@ describe('the specimens of the code editor', () => {
 
   it('shows the panel states of the editor', () => {
     view.draw(<CodeEditorSpecimens />)
+    expect(specimen('Code editor, no file').textContent).toContain('This type has no script and no view.')
     expect(specimen('Code editor, no file').textContent).toContain(
-      'This type has no script. Make a wish in the tab Wish to make one.',
+      'Select New script or New view to make one, or make a wish in the tab Wish.',
     )
     const notSaved = specimen('Code editor, not saved')
     expect(notSaved.textContent).toContain('Not saved')

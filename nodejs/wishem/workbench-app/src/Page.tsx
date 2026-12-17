@@ -22,6 +22,7 @@ import type { Reveal } from './components/reveal.js'
 import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
+import { readCodeTab, sessionStore, type CodeTab } from './tools/code-tab.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { ImageTabTool } from './tools/ImageTabTool.js'
 import { PaidPortContext, paidViews } from './tools/paid-views.js'
@@ -105,6 +106,10 @@ interface BelowProps {
   problems: readonly ProductProblem[]
   reveal: Reveal | undefined
   closeGuard: { current?: (next: () => void) => void }
+  /**
+   * The place of the tab `Code` that a reload kept. It applies to the panel that opens with the page.
+   */
+  restore: CodeTab | undefined
 }
 
 /**
@@ -123,6 +128,7 @@ const Below = ({
   problems,
   reveal,
   closeGuard,
+  restore,
 }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -149,6 +155,7 @@ const Below = ({
           selection={selection}
           problems={problems}
           {...(reveal && { reveal })}
+          {...(restore !== undefined && { restore })}
           closeGuard={closeGuard}
           onClose={() => {
             onOpen(undefined)
@@ -224,6 +231,7 @@ const Content = ({
   problems,
   reveal,
   closeGuard,
+  restore,
   layout,
   onLayout,
 }: ContentProps) => {
@@ -251,6 +259,7 @@ const Content = ({
         problems={problems}
         reveal={reveal}
         closeGuard={closeGuard}
+        restore={restore}
       />
     ),
     ...Object.fromEntries(
@@ -649,7 +658,10 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
 
   const [selection, setSelection] = useState<readonly string[]>([])
   const [problemView, setProblemView] = useState<ProblemView>(START_VIEW)
-  const [open, setOpen] = useState<OpenType>()
+  const [restore, setRestore] = useState(() => readCodeTab(sessionStore()))
+  const [open, setOpen] = useState<OpenType | undefined>(
+    restore && { target: restore.target, type: restore.type, origin: 'component' },
+  )
   const [reveal, setReveal] = useState<Reveal>()
   const closeGuard = useRef<(next: () => void) => void>(undefined)
   const viewRows = useViewProblems(port, productViews, viewFailures)
@@ -692,6 +704,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   }, [tab, images])
 
   const onOpen = (next: OpenType | undefined) => {
+    setRestore(undefined)
     if (next === undefined) {
       closed.current = open && { component: open.component, origin: open.origin }
       setReveal(undefined)
@@ -763,6 +776,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             problems={problems}
             reveal={reveal}
             closeGuard={closeGuard}
+            restore={restore}
             layout={layout}
             onLayout={setLayout}
           />

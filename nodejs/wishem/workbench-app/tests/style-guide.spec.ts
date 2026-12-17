@@ -2903,6 +2903,11 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'Code editor, changed outside',
     'Code editor, leave check',
     'Component type panel, no script',
+    'New code, no file',
+    'New code, no view',
+    'New code, name in use',
+    'New code, making',
+    'New code, not made',
     'Component type panel, error',
     'Component type panel, working',
     'Component type panel, another wish runs',
@@ -3040,7 +3045,10 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(none.getByText('No fields')).toBeVisible()
       await expect(none.getByText('No entity')).toBeVisible()
       await none.getByRole('tab', { name: 'Code' }).click()
-      await expect(none.getByText('This type has no script. Make a wish in the tab Wish to make one.')).toBeVisible()
+      await expect(none.getByText('This type has no script and no view.')).toBeVisible()
+      await expect(
+        none.getByText('Select New script or New view to make one, or make a wish in the tab Wish.'),
+      ).toBeVisible()
       const working = panel(page, 'Component type panel, working')
       await expect(working.getByRole('button', { name: 'Stop' })).toBeVisible()
       const other = panel(page, 'Component type panel, another wish runs')
@@ -3052,6 +3060,43 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       const gone = specimen(page, 'Component type panel, gone')
       await expect(gone.getByText('This component type is not in the product.')).toBeVisible()
       await expect(gone.getByRole('tablist')).toHaveCount(0)
+    })
+
+    test(`${theme}: the controls of new code show in each state`, async ({ page }) => {
+      const none = panel(page, 'New code, no file')
+      await expect(none.getByText('This type has no script and no view.')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'New script' })).toBeVisible()
+      await expect(none.getByRole('button', { name: 'New view' })).toBeVisible()
+      const noView = panel(page, 'New code, no view')
+      await expect(noView.getByRole('button', { name: 'New script' })).toHaveCount(0)
+      await expect(noView.getByRole('button', { name: 'New view' })).toBeVisible()
+      await expect(noView.getByRole('status').filter({ hasText: 'Made scripts/Player.ts.' })).toBeVisible()
+      const used = panel(page, 'New code, name in use')
+      await expect(used.getByRole('textbox', { name: 'Name' })).toHaveValue('HealthBar')
+      await expect(used.getByText('The name HealthBar is in use in the scripts folder.')).toBeVisible()
+      await expect(used.getByRole('button', { name: 'Create' })).toBeVisible()
+      await expect(used.getByRole('button', { name: 'Cancel' })).toBeVisible()
+      const making = panel(page, 'New code, making')
+      await expect(making.getByRole('button', { name: 'Making…' })).toBeDisabled()
+      await expect(making.getByRole('button', { name: 'New view' })).toBeDisabled()
+      await expect(panel(page, 'New code, not made').getByText('Not made. The workbench did not answer.')).toBeVisible()
+    })
+
+    test(`${theme}: the controls of new code use tokens and the focus order of the spec`, async ({ page }) => {
+      const used = panel(page, 'New code, name in use')
+      const colors = await used
+        .getByRole('button', { name: 'Create' })
+        .evaluate((e) => ({ color: getComputedStyle(e).color, background: getComputedStyle(e).backgroundColor }))
+      expect(colors.color).not.toBe(colors.background)
+      await used.getByRole('button', { name: 'New script' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'New view' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('textbox', { name: 'Name' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'Create' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'Cancel' })).toBeFocused()
     })
 
     test(`${theme}: the narrow panel has 320 pixels, stacked rows, and no horizontal scroll`, async ({ page }) => {
