@@ -43,6 +43,10 @@ export interface BaselineLine {
   status: number
   price: number
   cost: number
+  /**
+   * The size of the request, when it differs from the slot size.
+   */
+  size?: { width: number; height: number }
   error?: string
 }
 
@@ -78,6 +82,10 @@ export interface BaselineResult extends Omit<SubmitResult, 'n'> {
   options: number
   picks: readonly BaselinePick[]
   skipped: readonly { slot: string; reason: string }[]
+  /**
+   * The slots that the arm requested at a size other than the slot size.
+   */
+  scaled?: readonly { slot: string; width: number; height: number }[]
   cost: { usd: number; requests: number; failed: number }
 }
 
@@ -115,6 +123,60 @@ export const sizeProblem = (width: number, height: number, transparent: boolean)
     return 'the area is above the limit of the service'
   }
   return undefined
+}
+
+const ASPECT_TOLERANCE = 0.03
+
+/**
+ * The size of the request for a slot: the slot size when the service takes it, else the nearest size that the service
+ * takes with the same aspect ratio (within 3 percent), or `undefined` when there is none.
+ */
+export const requestSize = (
+  width: number,
+  height: number,
+  transparent: boolean,
+): { width: number; height: number } | undefined => {
+  if (sizeProblem(width, height, transparent) === undefined) {
+    return { width, height }
+  }
+  if (!(width > 0) || !(height > 0)) {
+    return undefined
+  }
+  const aspect = Math.log(width / height)
+  const area = Math.log(width * height)
+  let best: { width: number; height: number; distance: number } | undefined
+  for (let w = MIN_SIDE; w <= MAX_SIDE; w += 4) {
+    for (let h = MIN_SIDE; h <= MAX_SIDE; h += 4) {
+      if (sizeProblem(w, h, transparent) !== undefined || Math.abs(Math.log(w / h) - aspect) > ASPECT_TOLERANCE) {
+        continue
+      }
+      const distance = Math.abs(Math.log(w * h) - area)
+      if (best === undefined || distance < best.distance) {
+        best = { width: w, height: h, distance }
+      }
+    }
+  }
+  return best === undefined ? undefined : { width: best.width, height: best.height }
+}
+
+/**
+ * Scales a picture to a size with nearest-neighbour.
+ */
+export const scaleNearest = (
+  picture: { width: number; height: number; data: Uint8Array },
+  width: number,
+  height: number,
+): { width: number; height: number; data: Uint8Array } => {
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 0; y < height; y += 1) {
+    const sy = Math.min(picture.height - 1, Math.floor(((y + 0.5) * picture.height) / height))
+    for (let x = 0; x < width; x += 1) {
+      const sx = Math.min(picture.width - 1, Math.floor(((x + 0.5) * picture.width) / width))
+      const from = (sy * picture.width + sx) * 4
+      data.set(picture.data.subarray(from, from + 4), (y * width + x) * 4)
+    }
+  }
+  return { width, height, data }
 }
 
 /**
@@ -210,7 +272,9 @@ const readable = (bytes: Uint8Array) => {
  * The requests go to the service direct, not through the gateway, so the cost counts apart from the budget of the run.
  * The record is `private/baseline.jsonl`, the options and the picked set are in `private/baseline/`, and the result and
  * the report are `result.json` and `report.md` there. An option that is already in `private/baseline/options/` is not
- * requested again. A slot whose size the service does not take gets no request. Rejects with a `RunError` before the
+ * requested again. A slot whose size the service does not take gets its requests at the nearest size with the same
+ * aspect ratio, and each option is scaled to the slot size with nearest-neighbour. A slot with no such size gets no
+ * request. Rejects with a `RunError` before the
  * first request when the run has no thresholds, no valid gate set, no brief, no criteria, a prompt above 2000
  * characters, or no key.
  */
@@ -239,12 +303,20 @@ export const runBaseline = async (
     ({ name }) => facts.slots === 'all' || facts.slots.includes(name),
   )
   const skipped: { slot: string; reason: string }[] = []
+  const scaled: { slot: string; width: number; height: number }[] = []
   const wanted = manifest.flatMap((slot) => {
     const transparent = slot.name !== 'background'
-    const problem = sizeProblem(slot.width, slot.height, transparent)
-    if (problem !== undefined) {
-      skipped.push({ slot: slot.name, reason: problem })
+    const size = requestSize(slot.width, slot.height, transparent)
+    if (size === undefined) {
+      skipped.push({
+        slot: slot.name,
+        reason: sizeProblem(slot.width, slot.height, transparent) ?? 'the service takes no size with this aspect ratio',
+      })
       return []
+    }
+    const resized = size.width !== slot.width || size.height !== slot.height
+    if (resized) {
+      scaled.push({ slot: slot.name, ...size })
     }
     const description = plainPrompt(brief, slot)
     if (description.length > PROMPT_LIMIT) {
@@ -252,7 +324,7 @@ export const runBaseline = async (
         `the plain prompt of the slot ${slot.name} has ${String(description.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
       )
     }
-    return [{ slot, transparent, description }]
+    return [{ slot, transparent, description, size, resized }]
   })
   const key = options.key ?? (await readKey())
   const service = (options.imageService ?? DEFAULT_SERVICE).replace(/\/+$/, '')
@@ -260,7 +332,7 @@ export const runBaseline = async (
   const clock = options.clock ?? Date.now
 
   await mkdir(join(run, PRIVATE, FOLDER), { recursive: true, mode: 0o700 })
-  for (const { slot, transparent, description } of wanted) {
+  for (const { slot, transparent, description, size, resized } of wanted) {
     await mkdir(join(run, PRIVATE, FOLDER, 'options', slot.name), { recursive: true, mode: 0o700 })
     for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
       if ((await readBytes(optionFile(run, slot.name, option))) !== undefined) {
@@ -268,17 +340,25 @@ export const runBaseline = async (
       }
       const body = {
         description,
-        image_size: { width: slot.width, height: slot.height },
+        image_size: size,
         no_background: transparent,
       }
       const sent = await requestOne(service, key, body, price(ENDPOINT, body), options.timeoutMs ?? SERVICE_TIMEOUT_MS)
-      const line: BaselineLine = { at: new Date(clock()).toISOString(), slot: slot.name, option, ...sent.line }
+      const line: BaselineLine = {
+        at: new Date(clock()).toISOString(),
+        slot: slot.name,
+        option,
+        ...sent.line,
+        ...(resized ? { size } : {}),
+      }
       await appendFile(join(run, PRIVATE, RECORD), `${JSON.stringify(line)}\n`, { mode: 0o600 })
       if (sent.line.status === 401 || sent.line.status === 402) {
         throw new RunError(`the image service refused the request: ${String(sent.line.status)}.`)
       }
       if (sent.png !== undefined) {
-        await writeFile(optionFile(run, slot.name, option), sent.png, { mode: 0o600 })
+        const picture = resized ? readable(sent.png) : undefined
+        const bytes = picture === undefined ? sent.png : writePng(scaleNearest(picture, slot.width, slot.height))
+        await writeFile(optionFile(run, slot.name, option), bytes, { mode: 0o600 })
       }
     }
   }
@@ -355,6 +435,7 @@ export const runBaseline = async (
       options: BASELINE_OPTIONS,
       picks,
       skipped,
+      ...(scaled.length > 0 ? { scaled } : {}),
       cost: {
         usd: await spentOf(run),
         requests: record.length,
@@ -378,6 +459,13 @@ export const runBaseline = async (
 
 const scoreText = (score: number | undefined): string => (score === undefined ? '-' : score.toFixed(1))
 
+const requestText = (result: BaselineResult, slot: string): string => {
+  const size = result.scaled?.find((one) => one.slot === slot)
+  return size === undefined ? '' : (
+      `  requested at ${String(size.width)}x${String(size.height)}, scaled to the slot size`
+    )
+}
+
 /**
  * The lines of the report of a baseline: one line for each slot, the line of the set, and the cost of the arm.
  */
@@ -389,7 +477,7 @@ export const formatBaseline = (result: BaselineResult): string[] => [
     return `${slot.slot.padEnd(NAME_WIDTH)}${
       pick === undefined ?
         `no option (${result.skipped.find(({ slot: name }) => name === slot.slot)?.reason ?? 'no picture'})`
-      : `option ${String(pick.option)}  score ${scoreText(slot.judge?.score)}  ${gates}`
+      : `option ${String(pick.option)}  score ${scoreText(slot.judge?.score)}  ${gates}${requestText(result, slot.slot)}`
     }`
   }),
   `${'set'.padEnd(NAME_WIDTH)}score ${scoreText(result.set?.score)}`,

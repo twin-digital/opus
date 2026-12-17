@@ -6,7 +6,14 @@ import { readPng } from '@thrashplay/wishem-art-judge'
 import type { ModelCall } from '@thrashplay/wishem-image-pipeline/node'
 import { FAKE_PNGS, startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BASELINE_OPTIONS, readBaseline, readBaselineRecord, runBaseline, sizeProblem } from './baseline.js'
+import {
+  BASELINE_OPTIONS,
+  requestSize,
+  readBaseline,
+  readBaselineRecord,
+  runBaseline,
+  sizeProblem,
+} from './baseline.js'
 import { runCli } from './cli.js'
 import { writePipelineCopy } from './made-fixture.js'
 import type { RunFacts } from './run.js'
@@ -72,10 +79,10 @@ interface World {
 const SLOTS = [
   { name: 'player-ship', width: 32, height: 32 },
   { name: 'enemy-a', width: 32, height: 32 },
-  { name: 'player-shot', width: 6, height: 20 },
+  { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF): Promise<World> => {
+const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -85,7 +92,7 @@ const makeWorld = async (brief = BRIEF): Promise<World> => {
   await mkdir(copy)
   await writePipelineCopy(
     copy,
-    SLOTS.map((slot) => ({ ...slot, png: goodPicture() })),
+    slots.map((slot) => ({ ...slot, png: goodPicture(slot.width, slot.height) })),
   )
   const facts: RunFacts = {
     trial: 'asset-trial-1',
@@ -93,7 +100,7 @@ const makeWorld = async (brief = BRIEF): Promise<World> => {
     pin: 'pin-folder',
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
-    slots: SLOTS.map(({ name }) => name),
+    slots: slots.map(({ name }) => name),
     thresholds: { picture: 41.5, set: 43.5 },
     gates: GATES,
     judge: JUDGE,
@@ -160,11 +167,11 @@ describe('the baseline arm', () => {
         ['player-ship', BEST_OPTION],
         ['enemy-a', BEST_OPTION],
       ])
-      expect(result.skipped.map(({ slot }) => slot)).toEqual(['player-shot'])
+      expect(result.skipped.map(({ slot }) => slot)).toEqual(['strip'])
       const picked = await readFile(join(world.privateFolder, 'baseline', 'set', 'player-ship.png'))
       expect(new Uint8Array(picked)).toEqual(FAKE_PNGS[BEST_OPTION - 1])
       expect((await readdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'))).length).toBe(8)
-      expect(result.slots.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a', 'player-shot'])
+      expect(result.slots.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a', 'strip'])
       expect(result.set?.score).toBeDefined()
       expect(result.cost.requests).toBe(16)
       expect(result.cost.usd).toBeCloseTo(16 * 0.08, 6)
@@ -173,6 +180,71 @@ describe('the baseline arm', () => {
       expect((await readBaseline(world.run))?.cost.usd).toBeCloseTo(1.28, 6)
     },
   )
+
+  it(
+    'requests a slot below 32 at a valid size and scales each option to the slot',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(BRIEF, [
+        { name: 'dot', width: 8, height: 8 },
+        { name: 'shot', width: 12, height: 16 },
+      ])
+      const service = await startService()
+
+      const { result, report } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const sizes = service.requests().map(({ body }) => (body as { image_size: unknown }).image_size)
+      expect(sizes).toHaveLength(16)
+      expect(sizes.slice(0, 8)).toEqual(Array.from({ length: 8 }, () => ({ width: 16, height: 16 })))
+      expect(sizes.slice(8)).toEqual(Array.from({ length: 8 }, () => ({ width: 36, height: 48 })))
+      expect(result.skipped).toEqual([])
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['dot', 'shot'])
+      const shot = readPng(new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'set', 'shot.png'))))
+      expect([shot.width, shot.height]).toEqual([12, 16])
+      const option = readPng(
+        new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'options', 'dot', '1.png'))),
+      )
+      expect([option.width, option.height]).toEqual([8, 8])
+      expect((await readBaselineRecord(world.run))[0]?.size).toEqual({ width: 16, height: 16 })
+      expect(report).toContain('requested at 36x48')
+    },
+  )
+
+  it(
+    'requests a slot above the area limit at a valid size with the same aspect ratio',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(BRIEF, [{ name: 'background', width: 608, height: 688 }])
+      const service = await startService()
+
+      const { result } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const sizes = service
+        .requests()
+        .map(({ body }) => (body as { image_size: { width: number; height: number } }).image_size)
+      expect(sizes).toHaveLength(8)
+      expect(sizes.every(({ width, height }) => width * height <= 512 * 512 && width < 608)).toBe(true)
+      expect(Math.abs(Math.log(sizes[0].width / sizes[0].height) - Math.log(608 / 688))).toBeLessThan(0.03)
+      expect(result.picks).toHaveLength(1)
+      const set = readPng(
+        new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'set', 'background.png'))),
+      )
+      expect([set.width, set.height]).toEqual([608, 688])
+    },
+  )
+
+  it('gives a slot with no valid request size no request', () => {
+    expect(requestSize(2, 2000, true)).toBeUndefined()
+    expect(requestSize(32, 32, true)).toEqual({ width: 32, height: 32 })
+  })
 
   it('refuses a second baseline and does not request an option twice', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()

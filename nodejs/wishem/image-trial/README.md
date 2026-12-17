@@ -396,14 +396,16 @@ wishem-image-trial baseline <run> [--image-service <url>]
 
 The requests do not go through the gateway. Their cost counts apart from the budget of the run. The command prints the cost of the arm in its last line.
 
+The arm sends 8 requests for each slot of the run and no more; a rerun does not request an option that exists. The owner approves the arm with the count of requests and the estimate (count x the price of one request).
+
 Each request is a paid call. Run `baseline` only with the approval of the owner, as for the run. The key comes from the secret store of the user.
 
-`baseline` stops before the first request, with exit code 1, when the run has no thresholds, no valid gate set, no brief, or no criteria, or when the prompt of a slot has more than 2000 characters. A slot whose size the service does not take (a side below 16 or above 768, a side that is not a multiple of 4, a side below 32 with no square, or an area above 512 by 512 pixels, or above 256 by 256 pixels for a transparent picture) gets no request. The report names it as a slot with no option. A status 401 or 402 of the service stops the command. A run that has a baseline gives `baseline: the baseline of the run exists.`
+`baseline` stops before the first request, with exit code 1, when the run has no thresholds, no valid gate set, no brief, or no criteria, or when the prompt of a slot has more than 2000 characters. A slot whose size the service does not take (a side below 16 or above 768, a side that is not a multiple of 4, a side below 32 with no square, or an area above 512 by 512 pixels, or above 256 by 256 pixels for a transparent picture) gets its requests at the nearest size with the same aspect ratio that the service takes, and each option is scaled to the slot size with nearest-neighbour before the judge. The report gives the request size. A slot with no such size gets no request, and the report names it as a slot with no option. A status 401 or 402 of the service stops the command. A run that has a baseline gives `baseline: the baseline of the run exists.`
 
 The files are in `private/`:
 
 ```
-baseline.jsonl             one line for each request: slot, option, status, price, cost, and error
+baseline.jsonl             one line for each request: slot, option, status, price, cost, the request size (when it differs from the slot size), and error
 baseline/options/<slot>/<n>.png  the pictures of the options
 baseline/set/<slot>.png    the picked pictures
 baseline/result.json       the picks, the scores, the final check, and the cost
