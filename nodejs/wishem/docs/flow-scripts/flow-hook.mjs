@@ -258,7 +258,7 @@ const dispatchCheck = async (call, role, models, input = {}) => {
   if (other !== null)
     return {
       kind: 'usage',
-      refused: `dispatch check: the brief has the line "Issue: #${named}" and also names another issue: ${other}. Write the brief again from the head of brief-head.mjs, and do not copy an old brief.`,
+      refused: `dispatch check: the brief has the line "Issue: #${named}" and also names another issue: ${other}. Write the brief again with the lines of the brief head of the lead card, and do not copy an old brief. When the brief names another issue on purpose, put it on the line "Also: #<m>".`,
     }
   let words
   try {
