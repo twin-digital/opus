@@ -1,0 +1,7 @@
+# Ledger of 2668-designer-sees-pictures
+
+Worktree: /workspace/opus/.claude/worktrees/2668-apply (branch 2668-apply).
+Rulings of the plan: /workspace/.agent/wishem/reports/2668/2668-r1-rulings.txt (applied in the merged plan).
+
+- Sublead run 1: Tasks 1 to 4. Task 5 follows in a second run. #1667 is merged (archived 2026-12-17).
+- Task 1: done, reviewed (T1-M1 deferred).

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parseConfig, RunError } from './config.js'
 import { gateSetProblem } from './final-check.js'
+import { designerSettings, type DesignerSettings } from './run.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -56,27 +57,30 @@ describe('run-config.example.json', () => {
 })
 
 describe('designer-settings.example.json', () => {
-  const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/SECRET-STORE', '/PATH/TO/PIN']
+  const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/PIN', '/PATH/TO/SECRET-STORE/secrets.json']
 
-  const read = async (): Promise<{ permissions: { allow: string[]; deny: string[] } }> =>
-    JSON.parse(await readExample('designer-settings.example.json')) as {
-      permissions: { allow: string[]; deny: string[] }
-    }
+  const read = async (): Promise<DesignerSettings> =>
+    JSON.parse(await readExample('designer-settings.example.json')) as DesignerSettings
+
+  it('has the keys and the rule forms that init writes', async () => {
+    const made = designerSettings({
+      run: '/PATH/TO/RUN',
+      project: '/PATH/TO/COPY',
+      work: '/PATH/TO/RUN/work',
+      kit: ['/PATH/TO/TRIAL-KIT'],
+      pin: '/PATH/TO/PIN',
+      stores: ['/PATH/TO/SECRET-STORE/secrets.json'],
+    })
+
+    expect(await read()).toEqual(made)
+  })
 
   it('denies Read and Bash on each private place', async () => {
     const { deny } = (await read()).permissions
 
     for (const place of PLACES) {
-      expect(deny).toContain(`Read(/${place}/**)`)
+      expect(deny.some((rule) => rule.startsWith('Read(//') && rule.includes(place))).toBe(true)
       expect(deny.some((rule) => rule.startsWith('Bash(') && rule.includes(place))).toBe(true)
-    }
-  })
-
-  it('writes each Read deny rule with an absolute path', async () => {
-    const { deny } = (await read()).permissions
-
-    for (const rule of deny.filter((r) => r.startsWith('Read('))) {
-      expect(rule.startsWith('Read(//')).toBe(true)
     }
   })
 
@@ -84,16 +88,6 @@ describe('designer-settings.example.json', () => {
     const { deny } = (await read()).permissions
 
     expect(deny.filter((rule) => rule.startsWith('Grep(') || rule.startsWith('Glob('))).toEqual([])
-  })
-
-  it('allows only the driver, submit, and status', async () => {
-    const { allow } = (await read()).permissions
-
-    expect(allow).toEqual([
-      'Bash(wishem-driver *)',
-      'Bash(wishem-image-trial submit /PATH/TO/RUN)',
-      'Bash(wishem-image-trial status /PATH/TO/RUN)',
-    ])
   })
 
   it('holds no text of the trial', async () => {

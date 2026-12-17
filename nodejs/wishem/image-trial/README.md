@@ -8,16 +8,19 @@ same work for code.
 
 ## The run folder
 
-`init` makes the run folder. All files of the run are in the subfolder `private/` (mode 0700). The designer never reads
-this folder.
+`init` makes the run folder. The files of the run are in the subfolder `private/` (mode 0700). The designer never reads
+this folder. The work folder `work/` (mode 0700) is empty after `init`. The designer agent may read it: it holds the
+screenshots of the driver session and the picture copies.
 
 ```
 <run>/
+  work/            the folder of the designer agent (mode 0700)
   private/
     run.json       the configuration and the facts of the run
     brief.md       a copy of the designer brief
     secrets.json   the secret store of the workbench of the run
     criteria.txt   the criteria as one line (mode 0600)
+    designer-settings.json  the permission settings of the designer agent (mode 0600)
     state.json     startedAt (made by start), submits, and ended
     submits/<n>/   set/ (the frozen PNG files) and result.json of each submit
     submits.jsonl  one summary line for each submit
@@ -25,7 +28,7 @@ this folder.
 ```
 
 `run.json` holds the configuration, `project`, the sha256 of the brief and of the criteria, the criteria mark,
-`createdAt`, and the commit and the sha256 of `trial-pin.json` of the pin. It holds no text of the brief and no text of
+`createdAt`, `work` (the absolute path of `<run>/work`), and the commit and the sha256 of `trial-pin.json` of the pin. It holds no text of the brief and no text of
 the criteria.
 
 `secrets.json` is a secret store of Wishem. It holds the secret `pixellab` with a new token of 32 hexadecimal
@@ -63,11 +66,20 @@ check, exits with code 1, and makes no folder.
 Its `image` is `http://127.0.0.1:<gatewayPort>/v2`. A `Generate` stage with no `service` sends its requests to this URL.
 `init` also writes the definition file of `Services` when the copy has none. It changes no other file of the copy.
 
+`init` makes `<run>/work/` (mode 0700) and writes `private/designer-settings.json` (mode 0600), a settings file of
+Claude Code (see "The example files"). The file sets the permission mode `dontAsk`, gives the copy and `work/` as
+additional working folders, allows `Read` on both, and allows `wishem-driver *`, `wishem-image-trial submit <run>`,
+`wishem-image-trial status <run>`, and `wishem-image-trial pictures <run>`. It refuses `Read` and each shell command
+that names a private place, in this order: `<run>/private`, the folders of `--config`, `--brief`, and `--criteria`, the
+folder of the pin, the secret store of the user, and the store of `WISHEM_SECRETS_FILE` when it is set.
+
 `init` prints `init: <run>` and nothing else. These faults end it with exit code 1 and change no file:
 
 - `init: <run> exists and is not empty`
 - `init: the project has a Services component`
 - `init: the brief must be outside the run folder and the project` (also for the config and the criteria)
+- `init: the run folder must be outside <folder>` and `init: the project must be outside <folder>`, for a folder of the
+  trial kit or the folder of the pin
 
 ## start
 
@@ -333,14 +345,13 @@ or no `--path`, gives exit code 2.
   1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 5. It has no `pin` path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
-- `designer-settings.example.json`: the permission settings of the designer agent. The `Read` deny
-  rules refuse `Read`, `Grep`, and `Glob` on the private folder of the run, the trial kit folder, the secret stores,
-  and the folder of the pin (Claude Code applies a `Read` deny rule to `Grep` and `Glob`; it does not match a `Grep` or
-  `Glob` rule with a path). The `Bash` deny rules refuse a shell command that names one of these places. The allow
-  rules give `wishem-driver *`, `wishem-image-trial submit <run>`, and `wishem-image-trial status <run>`. The operator
-  replaces each `PATH/TO/...` place with the real absolute path at run time. A `Read` rule starts with `//` (an
-  absolute path for Claude Code). A `Read` rule with one `/` is relative to the settings file and refuses nothing
-  outside it.
+- `designer-settings.example.json`: the form of `private/designer-settings.json`, with `/PATH/TO/...` places. `init`
+  writes the real file for each run, and the operator fills nothing. The test `examples.test.ts` checks that `init`
+  writes the same keys and rule forms. The `Read` deny rules refuse `Read`, `Grep`, and `Glob` on the private folder of
+  the run, the trial kit folders, the folder of the pin, and the secret stores (Claude Code applies a `Read` deny rule
+  to `Grep` and `Glob`; it does not match a `Grep` or `Glob` rule with a path). The `Bash` deny rules refuse a shell
+  command that names one of these places. A `Read` rule starts with `//` (an absolute path for Claude Code). A `Read`
+  rule with one `/` is relative to the settings file and refuses nothing outside it.
 
 ## The procedure of a trial
 
@@ -369,7 +380,7 @@ harness runs from a checkout of the same commit. A change of the tools between r
    `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder").
 7. Approve the start of the dry run. (`owner`)
 8. Run the dry run. (`agent`) Run `start <run>` just before the designer agent starts. Start the designer agent with
-   the text of the designer brief, the settings of `designer-settings.example.json` (filled), and the two slots only.
+   the text of the designer brief, the settings `private/designer-settings.json` (`init` writes it), and the two slots only.
    Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate`,
    `measures`, and `scan`.
 9. Review the dry run. (`owner`) The owner can change the limit `modelCalls` from the numbers of the dry run.

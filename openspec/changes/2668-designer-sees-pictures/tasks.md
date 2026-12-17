@@ -7,10 +7,10 @@ Read: design.md "Context", D1, D2, "Interfaces", "Rules of the tests", "The test
 Files: `nodejs/wishem/image-trial/src/run.ts`, `nodejs/wishem/image-trial/src/run.test.ts`, `nodejs/wishem/image-trial/src/examples.test.ts`, `nodejs/wishem/image-trial/designer-settings.example.json`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/docs/architecture/README.md`, `nodejs/wishem/docs/architecture/render.mjs`
 Interfaces: produces `designerSettings`, `DesignerSettings`, `RunFacts.work`, `<run>/work/`, and `private/designer-settings.json` for Tasks 3, 4, and 5
 
-- [ ] 1.1 Add tests: `init` makes `work/` (mode 0700) and writes `work` to `run.json`; `private/designer-settings.json` (mode 0600) has the mode, the two additional folders, the allow rules, and the deny rules of D2 in their order, with `WISHEM_SECRETS_FILE` set and not set, and with `XDG_CONFIG_HOME` set; a run folder or a copy inside a kit folder or the pin gives the refusal and makes no folder; show the failing run
-- [ ] 1.2 Add `designerSettings` and call it from `initRun`; add the refusals; verify the tests of 1.1 and all tests of `run.test.ts` pass
-- [ ] 1.3 Change `designer-settings.example.json` to the shape of D2 with `/PATH/TO/...` places, and add a test in `examples.test.ts` that `init` writes the same keys and rule forms; verify it passes
-- [ ] 1.4 Change the README sections "The run folder", "init", and "The example files"; edit the rows "Image trial run folder" and "Image trial command" of the container table and the harness paragraph (README.md:67: the work folder and `designer-settings.json`); run `render.mjs` and `render.mjs --check`
+- [x] 1.1 Add tests: `init` makes `work/` (mode 0700) and writes `work` to `run.json`; `private/designer-settings.json` (mode 0600) has the mode, the two additional folders, the allow rules, and the deny rules of D2 in their order, with `WISHEM_SECRETS_FILE` set and not set, and with `XDG_CONFIG_HOME` set; a run folder or a copy inside a kit folder or the pin gives the refusal and makes no folder; show the failing run
+- [x] 1.2 Add `designerSettings` and call it from `initRun`; add the refusals; verify the tests of 1.1 and all tests of `run.test.ts` pass
+- [x] 1.3 Change `designer-settings.example.json` to the shape of D2 with `/PATH/TO/...` places, and add a test in `examples.test.ts` that `init` writes the same keys and rule forms; verify it passes
+- [x] 1.4 Change the README sections "The run folder", "init", and "The example files"; edit the rows "Image trial run folder" and "Image trial command" of the container table and the harness paragraph (README.md:67: the work folder and `designer-settings.json`); run `render.mjs` and `render.mjs --check`
 
 ## Task 2: The work folder of a driver session
 
