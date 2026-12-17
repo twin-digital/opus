@@ -259,6 +259,7 @@ test('step 4: New view makes the view, and the page keeps the panel through the 
   await expect(codeTab(page, 'Player')).toHaveAttribute('aria-selected', 'true')
   await expect(fileSelect(page, 'Player')).toHaveText(PLAYER_VIEW)
   await expect(madeLine(page, 'Player')).toHaveText('Made views/Player.tsx.')
+  await focused(editor(page, 'Player', PLAYER_VIEW))
   expect(names(folders.views)).toEqual(['Player.tsx', 'Player.view.json'])
   expect(sidecar(folders.views, 'Player.view.json')).toEqual({
     kind: 'react',
@@ -278,6 +279,7 @@ test('step 5: Undo last change removes the view, and New view makes it again', a
   await reloaded(() => newButton(page, 'Player', 'view').click(), 'Player')
   await expect(fileSelect(page, 'Player')).toHaveText(PLAYER_VIEW)
   await expect(madeLine(page, 'Player')).toHaveText('Made views/Player.tsx.')
+  await focused(editor(page, 'Player', PLAYER_VIEW))
   expect(names(folders.views)).toEqual(['Player.tsx', 'Player.view.json'])
 })
 

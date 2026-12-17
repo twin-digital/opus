@@ -103,7 +103,7 @@ At each new code part, the tool removes the draft of each path that the part doe
 
 The page server reloads the page after a new, removed, or changed product view file or view sidecar (`viewsListPlugin` of `scripts/start.ts`). The change keeps this reload. So `New view`, its undo, and `Add to the prop map` for a sidecar in `views/` reload the page.
 
-- While the tab `Code` of a panel is open, `ComponentTypeTool` writes the sessionStorage key `wishem.codeTab`: `{ target, type, file?, status?, pending? }`. It removes the key when the panel closes or the tab `Wish` is selected. `file` is the shown file. `status` is the status line.
+- While the tab `Code` of a panel is open, `ComponentTypeTool` writes the sessionStorage key `wishem.codeTab`: `{ target, type, file?, status?, pending?, focus? }`. It removes the key when the panel closes or the tab `Wish` is selected. `file` is the shown file. `status` is the status line. `focus` is the path that gets the focus of the editor after the reload: a panel that starts from a key with `focus` gives the focus to that file when the part holds it, then removes `focus` from the key.
 - Before the call of `newCode` with `kind` `view`, it writes `pending: { kind: 'view', path: 'views/<Name>.tsx' }` and `file: 'views/<Name>.tsx'`. Before the call of `addProps` with a path in `views/`, it writes `pending: { kind: 'props', path, fields }`. An outcome that arrives before the reload replaces `pending` with `status`.
 - At its first render, `Page` takes `{ target, type }` of the key as `open`. `ComponentTypeTool` then starts on the tab `Code` with `file`, and shows `status`. With `pending`, when the part holds `path` (view) or the map holds a prop for each of `fields` (props), it shows `Made <path>.` or `Added to the prop map: <names>.`, and for a view it bumps `focusKey`. Then it removes `pending`.
 - While a file has text that is not saved, `New view` and `Add to the prop map` for a sidecar in `views/` send nothing. The status line is `Not made. Save each file first: a new view reloads the page.` or `Not added. Save each file first: a change of a view sidecar reloads the page.` So the check before an unload never shows.
@@ -135,7 +135,11 @@ export const addProps: (context: SaveCodeContext, args: AddPropsArgs) => Promise
 
 // src/tools/code-templates.ts (new)
 export const scriptTemplate: (name: string) => string
-export const viewTemplate: (label: string, name: string, props: readonly { name: string; label: string; type: FieldType }[]) => string
+export const viewTemplate: (
+  label: string,
+  name: string,
+  props: readonly { name: string; label: string; type: FieldType }[],
+) => string
 export const addPropNames: (
   map: Readonly<Record<string, Id>>,
   fields: readonly FieldDefinition[],

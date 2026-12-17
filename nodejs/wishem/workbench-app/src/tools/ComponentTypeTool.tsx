@@ -162,6 +162,8 @@ export const ComponentTypeTool = ({
   const [newStatus, setNewStatus] = useState(restore?.status)
   const [pending, setPending] = useState(restore?.pending)
   const [opened, setOpened] = useState<string>()
+  const [focus, setFocus] = useState(restore?.focus)
+  const [fromFocus] = useState(restore?.focus !== undefined)
   const [focusKey, setFocusKey] = useState<number>()
   const calling = useRef(false)
   const busy = useRef(false)
@@ -253,9 +255,19 @@ export const ComponentTypeTool = ({
     if (pending?.kind === 'view' && Object.hasOwn(code, pending.path)) {
       setPending(undefined)
       setNewStatus(`Made ${pending.path}.`)
+      setFocus(pending.path)
       setFocusKey((key) => (key ?? 0) + 1)
     }
   }, [code, pending])
+
+  // A panel that starts from a key with `focus` gives the focus to the file after the reload.
+  useEffect(() => {
+    if (fromFocus && focus !== undefined && Object.hasOwn(code, focus)) {
+      setFocus(undefined)
+      setFile(focus)
+      setFocusKey((key) => (key ?? 0) + 1)
+    }
+  }, [code, focus, fromFocus])
 
   // A pending add that the part holds is done, also after a reload.
   useEffect(() => {
@@ -341,6 +353,7 @@ export const ComponentTypeTool = ({
     ...(placeFile !== undefined && { file: placeFile }),
     ...(newStatus !== undefined && { status: newStatus }),
     ...(pending !== undefined && { pending }),
+    ...(focus !== undefined && { focus }),
   }
   useEffect(() => {
     if (tab === 'code') {
@@ -350,7 +363,7 @@ export const ComponentTypeTool = ({
     }
     // `place` is made of the listed values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, shownFile, newStatus, pending, target, type])
+  }, [tab, shownFile, newStatus, pending, focus, target, type])
   useEffect(
     () => () => {
       clearCodeTab(sessionStore())
@@ -383,6 +396,9 @@ export const ComponentTypeTool = ({
       setNewStatus(madeText(outcome))
       setFile(outcome.path)
       setOpened(outcome.path)
+      if (kind === 'view') {
+        setFocus(outcome.path)
+      }
     } else if (outcome.status === 'name-used') {
       setQuestion({ kind, name, error: outcome.text })
     } else {

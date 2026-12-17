@@ -39,6 +39,15 @@ describe('the key wishem.codeTab', () => {
     expect(readCodeTab(storage)).toEqual(value)
   })
 
+  it('writes and reads the focus, and refuses a focus that is not text', () => {
+    const storage = store()
+    const value = { target: 'product', type: 'ct_1', file: 'views/Player.tsx', focus: 'views/Player.tsx' } as const
+    writeCodeTab(storage, value)
+    expect(readCodeTab(storage)).toEqual(value)
+    storage.setItem(CODE_TAB_KEY, JSON.stringify({ ...value, focus: 5 }))
+    expect(readCodeTab(storage)).toBeUndefined()
+  })
+
   it('reads a pending prop map', () => {
     const storage = store()
     const value = {

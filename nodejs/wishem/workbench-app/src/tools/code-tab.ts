@@ -16,6 +16,8 @@ export interface CodeTab {
   file?: string
   status?: string
   pending?: CodeTabPending
+  /** The path that gets the focus of the editor after the reload. */
+  focus?: string
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -50,13 +52,14 @@ export const readCodeTab = (storage: Storage | undefined): CodeTab | undefined =
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return undefined
     }
-    const { target, type, file, status, pending } = value as Record<string, unknown>
+    const { target, type, file, status, pending, focus } = value as Record<string, unknown>
     const made = pendingOf(pending)
     if (
       (target !== 'product' && target !== 'workbench') ||
       !isText(type) ||
       (file !== undefined && !isText(file)) ||
       (status !== undefined && !isText(status)) ||
+      (focus !== undefined && !isText(focus)) ||
       made === false
     ) {
       return undefined
@@ -67,6 +70,7 @@ export const readCodeTab = (storage: Storage | undefined): CodeTab | undefined =
       ...(file !== undefined && { file }),
       ...(status !== undefined && { status }),
       ...(made !== undefined && { pending: made }),
+      ...(focus !== undefined && { focus }),
     }
   } catch {
     return undefined

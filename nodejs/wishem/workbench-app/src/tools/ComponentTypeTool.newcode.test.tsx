@@ -435,6 +435,41 @@ describe('ComponentTypeTool New script and New view', () => {
       expect(stored()?.status).toBe('Made views/Player.tsx.')
     })
 
+    it.each([
+      ['after the part holds the file', false],
+      ['before the part holds the file', true],
+    ])('keeps the focus of a made view through a reload, %s', async (_name, holdsFirst) => {
+      make.mockImplementation(() => {
+        if (holdsFirst) {
+          set(WITH_BOTH)
+        }
+        return Promise.resolve(made('views/Player.tsx'))
+      })
+      draw(WITH_SCRIPT)
+      openCode()
+      await press('New view')
+      expect(stored()?.focus).toBe('views/Player.tsx')
+      const key = window.sessionStorage.getItem(CODE_TAB_KEY)
+      view.draw(null)
+      window.sessionStorage.setItem(CODE_TAB_KEY, key ?? '')
+      const restore = stored()
+      draw(WITH_BOTH, { restore })
+      expect(view.container.querySelector('[data-path="views/Player.tsx"]')).not.toBeNull()
+      expect(status()).toBe('Made views/Player.tsx.')
+      expect(document.activeElement).toBe(view.container.querySelector('.cm-content'))
+      expect(stored()?.focus).toBeUndefined()
+    })
+
+    it('waits for the part to hold the file of the focus, and keeps the key of a panel that did not start from it', () => {
+      draw(WITH_SCRIPT, {
+        restore: { target: 'product', type: COLOR_TYPE, file: 'views/Player.tsx', focus: 'views/Player.tsx' },
+      })
+      expect(stored()?.focus).toBe('views/Player.tsx')
+      set(WITH_BOTH)
+      expect(document.activeElement).toBe(view.container.querySelector('.cm-content'))
+      expect(stored()?.focus).toBeUndefined()
+    })
+
     it('waits for the part to hold the pending view', () => {
       draw(WITH_SCRIPT, {
         restore: {
