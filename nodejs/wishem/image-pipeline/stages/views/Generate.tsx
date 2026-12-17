@@ -225,7 +225,7 @@ const GenerateView = ({
         </p>
         <Button
           disabled={working || labels.length === 0 || instructions.trim() === ''}
-          onClick={() => void start({ refine: labels.join(', '), instructions })}
+          onClick={() => void start({ refine: labels.join('\n'), instructions })}
         >
           Refine
         </Button>
