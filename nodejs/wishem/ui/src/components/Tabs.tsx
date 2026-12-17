@@ -341,6 +341,9 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
 
   const panelClass = filled ? 'min-h-0 flex-1 overflow-auto pt-3' : 'pt-3'
   const rowClass = `flex gap-1 border-b border-line${filled ? ' shrink-0' : ''}`
+  // The scroll area has 4 pixels of padding and the same negative margin, so the focus ring of a tab is not clipped. The inner row keeps the border.
+  const scrollAreaClass = `relative -my-1 min-w-0 overflow-x-auto py-1${filled ? ' shrink-0' : ''}`
+  const scrollRowClass = 'flex w-max min-w-full gap-1 border-b border-line'
 
   const inRow = hasMore || closable
   const tabList = (
@@ -398,34 +401,36 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
       className={[filled ? 'flex h-full min-h-0 flex-col' : '', hasMore ? 'min-w-0' : ''].join(' ').trim() || undefined}
     >
       {inRow ?
-        <div ref={rowRef} className={`relative ${rowClass}`}>
-          {tabList}
-          {shown.map((item) =>
-            item.close === undefined ?
-              null
-            : <button
-                key={item.id}
-                type='button'
-                aria-label={item.close.label}
-                tabIndex={item.id === selected ? 0 : -1}
-                style={{ order: (orderOf(item.id)?.order ?? 0) + 1 }}
-                onClick={() => {
-                  close(item.id)
-                }}
-                className={`${closeClass} cursor-pointer st-hover:text-fg ${item.id === selected ? 'border-accent-text' : 'border-transparent'}`}
-              >
-                {closeMark}
-              </button>,
-          )}
-          {hidden.length > 0 && more !== undefined && (
-            <MoreMenu
-              label={more}
-              items={hidden}
-              onSelect={onSelect}
-              tabOf={tabOf}
-              order={closable ? 2 * items.length : undefined}
-            />
-          )}
+        <div ref={rowRef} className={hasMore ? scrollAreaClass : `relative ${rowClass}`}>
+          <div className={hasMore ? scrollRowClass : 'contents'}>
+            {tabList}
+            {shown.map((item) =>
+              item.close === undefined ?
+                null
+              : <button
+                  key={item.id}
+                  type='button'
+                  aria-label={item.close.label}
+                  tabIndex={item.id === selected ? 0 : -1}
+                  style={{ order: (orderOf(item.id)?.order ?? 0) + 1 }}
+                  onClick={() => {
+                    close(item.id)
+                  }}
+                  className={`${closeClass} cursor-pointer st-hover:text-fg ${item.id === selected ? 'border-accent-text' : 'border-transparent'}`}
+                >
+                  {closeMark}
+                </button>,
+            )}
+            {hidden.length > 0 && more !== undefined && (
+              <MoreMenu
+                label={more}
+                items={hidden}
+                onSelect={onSelect}
+                tabOf={tabOf}
+                order={closable ? 2 * items.length : undefined}
+              />
+            )}
+          </div>
           {hasMore && (
             <div aria-hidden='true' className='invisible absolute inset-x-0 top-0 h-0 overflow-hidden'>
               <div ref={copiesRef} className='flex w-max gap-1'>
@@ -451,6 +456,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
             id={panelId(item.id)}
             aria-labelledby={tabId(item.id)}
             hidden={item.id !== selected}
+            tabIndex={filled ? 0 : undefined}
             className={panelClass}
           >
             {panels[item.id]}
