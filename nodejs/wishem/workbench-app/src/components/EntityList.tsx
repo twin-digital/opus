@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject, type Ref } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
 import { Badge, Button, Menu, ZeroState, type MenuItem } from '@thrashplay/wishem-ui'
 import type { ChangeOutcome } from './FieldRow.js'
@@ -63,6 +63,10 @@ export interface EntityListProps {
    */
   filterRef?: Ref<HTMLInputElement>
   /**
+   * Each render, the IDs of the rows that the filter shows, in order.
+   */
+  shownRef?: RefObject<readonly Id[]>
+  /**
    * The first text of the filter, for the style guide and the tests.
    */
   initialFilter?: string
@@ -122,6 +126,7 @@ export const EntityList = ({
   onCreate,
   initialCreate,
   filterRef,
+  shownRef,
   initialFilter = '',
   actions,
   duplicateError,
@@ -248,6 +253,11 @@ export const EntityList = ({
 
   const filtering = filter.trim() !== ''
   const shown = items.filter((item) => matchesFilter(filter, item.terms ?? [item.name, item.id]))
+  useEffect(() => {
+    if (shownRef) {
+      shownRef.current = shown.map(({ id }) => id)
+    }
+  })
 
   const moveTo = (id: Id) => {
     onSelect(id)
