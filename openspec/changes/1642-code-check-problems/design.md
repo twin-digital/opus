@@ -372,15 +372,15 @@ Each step is an automated test. The results are the results after the change. Th
 
 ## Measurements
 
-Task 4 fills this table from step 5 on the branch, 3 runs, and gives the median.
+Step 5 on the branch, 3 runs, the median of each value. The first file takes about 0.55 s; each next file takes about 25 ms, because the checker keeps its process.
 
-| Measure                      | Value    |
-| ---------------------------- | -------- |
-| Files                        | 40       |
-| First pass                   | (Task 4) |
-| One file, median and maximum | (Task 4) |
-| Code check process, peak     | (Task 4) |
-| Bench process, RSS change    | (Task 4) |
+| Measure                      | Value                    |
+| ---------------------------- | ------------------------ |
+| Files                        | 40                       |
+| First pass                   | 1.76 s                   |
+| One file, median and maximum | 24 ms, 557 ms            |
+| Code check process, peak     | 308 MB                   |
+| Bench process, RSS change    | 120 MB to 126 MB (+6 MB) |
 
 ## Risks / Trade-offs
 

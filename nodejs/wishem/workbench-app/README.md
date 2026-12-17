@@ -465,6 +465,16 @@ Exit code 0 is a good run. Exit code 1 is a failed run (a refused call, a wish t
 
 The script runs the built packages. Build them first with `pnpm build --filter '@thrashplay/wishem-workbench-app^...'`. The numbers of one run are in `docs/measurements/wish-time.md`.
 
+### Measure the code check
+
+The script `scripts/code-check-bench.ts` times the first pass of the code check of a product with 20 scripts and 20 views. It copies the fixture of the code check under new names and new component types in a temporary folder, runs the first pass with a real checker, and removes the folder. It prints one JSON line with `files`, `checks`, `rows`, `firstPassMs`, `perFileMs` (`median` and `max`), `checkProcessPeakMb` (`VmHWM` of the code check process), and `benchRssMb` (`before` and `after`). The option `--count <n>` sets the number of scripts and of views. Exit code 1 is a failed run, also a first pass that gives a row.
+
+```
+node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts
+```
+
+The median of 3 runs with 40 files: first pass 1.76 s; one file 24 ms (maximum 557 ms); code check process peak 308 MB; bench process RSS 120 MB before and 126 MB after.
+
 ### Send tool calls from a file
 
 The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It also sends the inputs of the file to the workbench construct. It needs no agent. It is not a part of the workbench archive.
