@@ -23,8 +23,9 @@ test.setTimeout(TEST_MS)
 const expect = baseExpect.configure({ timeout: WAIT })
 
 const BROKEN = 'const Count = () => {\n  const x = 1\n  return <div>{x</div>\n}\n\nexport default Count\n'
+// The type of the view is correct, so the code check gives no row; the row is the one of the fault at run time.
 const UNDEFINED_READ =
-  'const Count = (props: { missing?: { value: string } }) => <p>{props.missing!.value}</p>\n\nexport default Count\n'
+  'const Count = (props: object) => <p>{(props as { missing?: { value: string } }).missing!.value}</p>\n\nexport default Count\n'
 const BOOM = "throw new Error('boom')\n\nexport default () => null\n"
 const MISSING_TYPE = 'ct_missing'
 
