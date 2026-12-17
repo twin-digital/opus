@@ -218,7 +218,7 @@ test('a reference blocks the removal of its entity until Clear target removes th
       components: [{ id: LINK_COMPONENT, type: LINK_TYPE, enabled: true, fields: { [TARGET_FIELD]: SAMPLE_ENTITY } }],
     })
     await writeFile(statePath, JSON.stringify(state))
-    await page.getByRole('button', { name: /^Link/ }).click()
+    await page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Link/ }).click()
     await expect(page.getByRole('combobox', { name: 'target' })).toBeVisible()
     const removal = { type: 'product/remove-entity', payload: { entity: SAMPLE_ENTITY } }
     const refused = await port.submit(removal)

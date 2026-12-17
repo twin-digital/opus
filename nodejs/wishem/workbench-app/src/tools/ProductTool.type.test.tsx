@@ -1,4 +1,4 @@
-import { createStore, type Model } from '@thrashplay/wishem-core'
+import { createCode, createStore, type Model } from '@thrashplay/wishem-core'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
 import { act } from 'react'
@@ -147,5 +147,93 @@ describe('ProductTool, New component type', () => {
   it('disables the button with no input port', () => {
     setup(false)
     expect(buttonOf(container, 'New component type')?.disabled).toBe(true)
+  })
+})
+
+describe('ProductTool, the list of the component types', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  const sidecar = (type: string) => JSON.stringify({ componentType: type, props: {} })
+  const draw = (onOpenType?: ProductToolProps['onOpenType']) => {
+    const hub: Hub = createHub({
+      subsystems: [
+        createStore({
+          model: {
+            definitions: [{ id: 'ct_0ba40000-0000-4000-8000-00000000ba01', label: 'AppBar', fields: [] }],
+            entities: [],
+          },
+        }),
+        createStore({ id: 'product', model: productModel }),
+        createCode({
+          id: 'code',
+          files: { 'scripts/AppBar.script.json': sidecar('ct_0ba40000-0000-4000-8000-00000000ba01') },
+        }),
+        createCode({ id: 'product-code', files: { 'scripts/Color.script.json': sidecar(COLOR_TYPE) } }),
+      ],
+    })
+    hub.start()
+    const output: Port = hub.attach({ id: 'screen', kind: 'output' })
+    act(() => {
+      root.render(
+        <ProductTool
+          port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+          input={undefined}
+          stage={STAGE_OFF}
+          onOpenType={onOpenType}
+        />,
+      )
+    })
+  }
+  const row = (type: string) => container.querySelector(`[data-type-row="${type}"]`)
+
+  it('reads the part product-code for the source product', () => {
+    draw()
+    expect(row(COLOR_TYPE)?.textContent).toContain('Script')
+    expect(row('ct_0ba40000-0000-4000-8000-00000000ba01')).toBeNull()
+  })
+
+  it('reads the part code for the source workbench', () => {
+    draw()
+    const trigger = (
+      Array.from(container.querySelectorAll('label')).find((l) => l.textContent === 'Model') as HTMLLabelElement
+    ).control as Element
+    const pointer = (element: Element) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    pointer(trigger)
+    pointer(
+      Array.from(document.querySelectorAll('[role="option"]')).find(
+        (o) => o.textContent === 'Workbench (tools)',
+      ) as Element,
+    )
+    expect(row('ct_0ba40000-0000-4000-8000-00000000ba01')?.textContent).toContain('Script')
+  })
+
+  it('gives onOpenType the target, the type, and the origin list on a click of a row', () => {
+    const onOpenType = vi.fn()
+    draw(onOpenType)
+    act(() => {
+      ;(row(COLOR_TYPE) as HTMLElement).click()
+    })
+    expect(onOpenType).toHaveBeenCalledExactlyOnceWith({ target: 'product', type: COLOR_TYPE, origin: 'list' })
   })
 })

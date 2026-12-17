@@ -665,6 +665,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'type-list',
+      testMatch: 'type-list.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('type-list'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'generate',
       testMatch: 'generate.guide.spec.ts',
       use: {

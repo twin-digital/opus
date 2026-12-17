@@ -94,10 +94,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
           throw new RunError(`${pictures}/${label}/${name}.png is not a PNG file`)
         }
       }
-      const results = await judge.judgePictures(
-        named.map(({ picture }) => picture),
-        options,
-      )
+      const results = await judge.judgePictures(named, options)
       const full = names.every((name) => list.includes(name))
       const set =
         full ?

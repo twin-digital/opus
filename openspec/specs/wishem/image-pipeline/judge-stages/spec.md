@@ -8,7 +8,7 @@ Defines the judge of Wishem: the stage types `Judge` and `Set judge`, the call o
 
 ### Requirement: A judge calls the model service of the task
 
-The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and of a leak check ask `checkSystemText(CRITERIA_MARKER)`, with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
+The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and of a leak check ask `checkSystemText(CRITERIA_MARKER)`, with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The text of the ask of one picture SHALL give the slot name of the picture (the note `name` of the input picture, else `Picture <n>`) and its size in pixels before the scale (`Slot: <name>. Size: <width> x <height> pixels.`). The text of the ask of a set SHALL give the file name and the slot name of each picture. The final check at submit SHALL use the same asks. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
 
 #### Scenario: One ask
 
@@ -64,7 +64,7 @@ Wishem SHALL give the stage type `Set judge` with a fixed ID in `builtInDefiniti
 
 ### Requirement: The leak check of a bundle
 
-Before a bundle of notes goes into the output, the judge SHALL check it. The fixed rules SHALL refuse a bundle with more notes than the limit, a note of more than 200 characters, or a note that holds a word of the feature list as a whole word, in any case: `stage`, `stages`, `pipeline`, `pipelines`, `reference`, `references`, `refine`, `wish`, `wishes`, `Wishem`, `workbench`, `prompt`, `generate`, `asset`, `assets`. Then one ask of `checkModel` SHALL get the criteria (through the marker) and the notes, and SHALL answer `{"leak": <true or false>, "reason": <text>}`. It SHALL refuse a bundle that quotes or restates the criteria, or names a part of the criteria that the notes do not need to describe the picture. The check SHALL NOT change a note. On a refusal, the judge SHALL make one new sample and use its notes, at most 2 times. After the third refused bundle, the bundle SHALL have the score, no notes, and the note `notes` `The notes were held back.` `refused` SHALL count the refused bundles. An answer of the check that is not of the form SHALL count as a refusal.
+Before a bundle of notes goes into the output, the judge SHALL check it. The fixed rules SHALL refuse a bundle with more notes than the limit, a note of more than 500 characters, or a note that holds a word of the feature list as a whole word, in any case: `stage`, `stages`, `pipeline`, `pipelines`, `reference`, `references`, `refine`, `wish`, `wishes`, `Wishem`, `workbench`, `prompt`, `generate`, `asset`, `assets`. Then one ask of `checkModel` SHALL get the criteria (through the marker) and the notes, and SHALL answer `{"leak": <true or false>, "reason": <text>}`. It SHALL refuse a bundle that quotes or restates the criteria, or names a part of the criteria that the notes do not need to describe the picture. The check SHALL NOT change a note. On a refusal, the judge SHALL make one new sample and use its notes, at most 2 times. After the third refused bundle, the bundle SHALL have the score, no notes, and the note `notes` `The notes were held back.` `refused` SHALL count the refused bundles. An answer of the check that is not of the form SHALL count as a refusal.
 
 #### Scenario: A feature word
 
@@ -78,7 +78,7 @@ Before a bundle of notes goes into the output, the judge SHALL check it. The fix
 
 ### Requirement: The judge version
 
-The note `judge` SHALL be `j1/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j1`.
+The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j2`.
 
 #### Scenario: Other criteria
 
