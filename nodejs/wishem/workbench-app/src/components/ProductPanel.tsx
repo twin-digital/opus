@@ -40,6 +40,7 @@ import {
   assetUses,
   pathsOf,
   type AssetFilesByStore,
+  type AssetItem,
 } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView, componentListView } from './component-field.js'
@@ -196,6 +197,10 @@ export interface ProductPanelProps {
    * The run mode. With a value and the source `product`, the panel shows the run mark and the live values.
    */
   run?: 'running' | 'paused'
+  /**
+   * The run-only assets. They show after the assets of the model, with the source `product` only.
+   */
+  liveAssets?: readonly AssetItem[]
   onKeepLive?: (change: { component: Id; field: Id; value: FieldValue | undefined }) => Promise<ChangeOutcome>
   /**
    * The models that a removal looks at for the fields that it breaks or that block it, each with its store.
@@ -265,6 +270,7 @@ export const ProductPanel = ({
   newType,
   live,
   run,
+  liveAssets = [],
   onKeepLive,
   holders = scope,
   makeId = newId,
@@ -274,6 +280,7 @@ export const ProductPanel = ({
   onDuplicated,
 }: ProductPanelProps) => {
   const runMode = source === 'product' ? run : undefined
+  const runOnlyAssets = source === 'product' && run ? liveAssets : []
   const root = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
@@ -639,6 +646,9 @@ export const ProductPanel = ({
           <Callout variant='info' title={runMode === 'running' ? 'Running' : 'Paused'}>
             <p>{runMode === 'running' ? 'Running' : 'Paused'}: the inspector shows live values.</p>
             <p>An edit changes the saved model and the running game.</p>
+            {runOnlyAssets.length > 0 && (
+              <p>An asset with the badge Added in run is in the running game only. Stop removes it.</p>
+            )}
           </Callout>
         </div>
       )}
@@ -691,7 +701,7 @@ export const ProductPanel = ({
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
-            items={assetItems(model, modelFiles)}
+            items={[...assetItems(model, modelFiles), ...runOnlyAssets]}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
             cost={cost}

@@ -448,6 +448,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'run-assets',
+      testMatch: 'run-assets.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'task-wish',
       testMatch: 'task-wish.guide.spec.ts',
       use: {
@@ -545,6 +554,15 @@ const config = defineConfig({
     {
       name: 'reload-faults',
       testMatch: 'reload-faults.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'script-problems',
+      testMatch: 'script-problems.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('run'),

@@ -896,6 +896,49 @@ Stop the server with Ctrl+C.
 
    Result: not run: UI run. The project has 3 tests.
 
+## The run-only assets
+
+Product: a copy of `nodejs/wishem/workbench-app/tests/fixtures/run-asset/product`. It has the definitions `Ring`, `Glow` (no fields), and `Maker`. It has one asset `Ring` and one entity with a `Maker` component. The script `Maker` has the task `make`, which adds one asset with a `Glow` component. The view `Maker.tsx` has the button `Make`.
+
+1. Make the copies and start the workbench:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/run-asset/product
+   cp -r "$F/model" "$D/model"
+   cp -r "$F/scripts" "$D/scripts"
+   cp -r "$F/views" "$D/views"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   node nodejs/wishem/workbench-app/scripts/start.ts --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Open `http://127.0.0.1:4797/`. Select the model `Game`. Result: the assets section shows `Ring`, and the header shows `1`. No badge `Added in run` shows.
+
+2. Press `Run`, then `Make` on the stage. Result: the item `Glow` with the badge `Added in run` shows after `Ring`. The header shows `2`. The run mark has the second paragraph `An asset with the badge Added in run is in the running game only. Stop removes it.`
+
+3. Click the item `Glow`, then press Enter and Space on it. Result: the item gets the focus. The selection and the inspector do not change.
+
+4. Press `Pause`. Result: the mark says `Paused`. The item `Glow` and its badge stay.
+
+5. Press `Stop`. Result: the item `Glow` and the second paragraph go away. The header shows `1`. `state.json` of the copy (`$D/model/state.json`) holds the one asset `Ring` only.
+
+6. Press `Run` again, with no `Make`. Result: no item `Glow` and no second paragraph. Press `Make`. Result: one new item `Glow` with the badge, and the header shows `2`.
+
+Stop the workbench with Ctrl+C.
+
+### The run-only assets as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=run-assets
+   ```
+
+   Result: `1 passed`.
+
 ## Give an entity a name
 
 An entity gets a name from the field `Name` of its `Name` component. Steps 3 to 6 use the rename of a row in the entity list (F2 or a double click). The numbers of the steps are the numbers of the test guide of the change 1665-entity-name-rename. The automated tests are `nodejs/wishem/command/src/cli.entity-name.guide.test.ts` (steps 1 and 2), `nodejs/wishem/workbench-app/tests/structure.guide.spec.ts` (steps 3, 4, and 6), `nodejs/wishem/workbench-app/src/components/ProductPanel.test.tsx` (step 5), and `nodejs/wishem/agent/src/tools/query.test.ts` (step 8). Step 7 is by hand.
@@ -1037,6 +1080,58 @@ Stop the server with Ctrl+C.
    ```
 
    Result: `1 passed`. The test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind" is in `tests/duplicate.guide.spec.ts`. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again.
+
+## A script that cannot be loaded
+
+A file of the product scripts with a fault does not stop the workbench. The tab `Problems` shows one row for the file, with the product stopped and with the product running. The terminal shows the problem as before.
+
+1. Make copies of the sample product, put a syntax error in `Count.ts`, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   S=nodejs/wishem/sample-product
+   cp -r "$S/model" "$D/model"
+   cp -r "$S/scripts" "$D/scripts"
+   echo '}' >> "$D/scripts/Count.ts"
+   pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: the terminal shows `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the three lines showed in this order.
+
+2. Open that address and select `Problems`, before a click on Run. Result: one row `Error`, the message `the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected`, the file `Count.ts`, and the thing `Script Count · Counter`. The tab shows `1 error`. No text holds `$D`. Branch result: the row has these fields (program, and the browser test, step 1).
+
+3. Press Run. Result: the run tool shows `Failed` and the message `Count.ts: the code file cannot be loaded: ...`. Select `Wishes`, then `Problems`: each tab works, and the app bar and the product panel take a click. The row stays. Branch result: `play` was `failed` with that message, the row stayed, and the two tabs worked (browser test, step 2). The browser test also clicked the app bar (the title opens its field and Enter closes it) and the product panel (the first entity becomes the current one).
+
+4. Correct the file in a second terminal, with the same `D`:
+
+   ```bash
+   cp "$S/scripts/Count.ts" "$D/scripts/Count.ts"
+   ```
+
+   Result: in 5 seconds the row of `Count.ts` leaves, with no reload of the page (a mark on `window` stays), and the panel shows one row: the run state `Failed`, with no file. Press Run: the run tool shows `Running`, the panel shows `No problems.`, the tab shows `0 errors`, and the count advances. Branch result: the row of `Count.ts` left after the save, the row of the run state stayed until Run, and after Run the page showed `No problems.` and the count advanced (browser test, step 3).
+
+5. While the product runs, add a syntax error again:
+
+   ```bash
+   echo '}' >> "$D/scripts/Count.ts"
+   ```
+
+   Result: the panel shows one row for `Count.ts`, and the run tool shows `The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: ...`. The construct still runs the earlier code. Branch result: one row for `Count.ts` in 0.23 s, `play` stayed `running`, the terminal showed `wishem: construct play: the scripts cannot be loaded again: Count.ts: ...`, and the page showed the line (browser test, step 4).
+
+6. Read the text of the panel. Result: no text holds the folder `$D`. Branch result: no text of the row held the folder of the scripts (program and browser test, step 5).
+
+Stop the workbench with Ctrl+C.
+
+### A script that cannot be loaded as a program
+
+7. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app exec node scripts/browser-server.ts playwright test --project=script-problems
+   ```
+
+   Result: `2 passed`.
 
 ## What the milestone did not build
 
