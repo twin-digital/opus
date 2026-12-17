@@ -143,6 +143,18 @@ test('skips the tasks check when the branch changes no file of openspec/changes'
   assert.equal(result.output.split('\n').at(-1), 'GATE pass')
 })
 
+test('fails a direct-fix name when a change of the issue exists and the branch changes no openspec file', () => {
+  for (const name of ['9-fix', '9', '9-typo']) {
+    const result = make({
+      argv: [name, '--receipt', '/r/abc.json'],
+      io: { changed: () => ['nodejs/wishem/core/src/a.ts', '.changeset/9-01-core.md'] },
+    })
+    assert.ok(line(result, 'tasks').startsWith(`FAIL tasks: no folder openspec/changes/${name}`), name)
+    if (name !== '9-typo') assert.ok(line(result, 'tasks').endsWith('; the change is 9-x'), name)
+    assert.equal(result.code, 1, name)
+  }
+})
+
 test('fails a change name with no folder when the branch changes a file of openspec/changes', () => {
   const result = make({
     argv: ['9', '--receipt', '/r/abc.json'],
@@ -159,7 +171,7 @@ test('fails <issue>-fix when a change of the issue exists', () => {
 
 test('fails a change name with a typo', () => {
   const result = make({ argv: ['9-y', '--receipt', '/r/abc.json'] })
-  assert.equal(line(result, 'tasks'), 'FAIL tasks: no folder openspec/changes/9-y')
+  assert.equal(line(result, 'tasks'), 'FAIL tasks: no folder openspec/changes/9-y; the change is 9-x')
   assert.equal(result.code, 1)
 })
 

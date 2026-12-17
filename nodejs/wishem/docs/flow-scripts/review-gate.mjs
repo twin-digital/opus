@@ -3,8 +3,9 @@
 // <change> is the folder name of the OpenSpec change. A direct fix with no OpenSpec change gives <issue>-fix or the issue number.
 // The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
 // It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
-// tasks: each box of tasks.md is checked. SKIP when the folder does not exist and the branch changes no file of
-//   openspec/changes/ (a direct fix).
+// tasks: each box of tasks.md is checked. SKIP when the folder does not exist, no folder openspec/changes/<issue>-*
+//   exists, and the branch changes no file of openspec/changes/ (a direct fix). Also SKIP for <issue>-fix with no
+//   folder openspec/changes/<issue>-*.
 // changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on
 //   one. A package with only changed `.md` files needs one new changeset (an empty one counts), as in `changeset status`.
 //   Each name in a new changeset is a package of the workspace.
@@ -207,11 +208,16 @@ export const gate = (argv, overrides = {}) => {
     else out.push(note === undefined ? `PASS ${name}` : `PASS ${name}: ${note}`)
   }
   const folders = io.changes()
-  const issue = /^(\d+)-fix$/.exec(change)?.[1]
+  const issue = /^(\d+)(?:-|$)/.exec(change)?.[1]
+  const isFix = /^\d+-fix$/.test(change)
   const sibling = issue === undefined ? undefined : folders.find((name) => name.startsWith(`${issue}-`))
   if (folders.includes(change)) report('tasks', { problem: checkTasks(io, change) })
-  else if (issue !== undefined && sibling === undefined) report('tasks', { skip: 'no OpenSpec change' })
-  else if (!io.changed().some((path) => path.startsWith('openspec/changes/')))
+  else if (isFix && sibling === undefined) report('tasks', { skip: 'no OpenSpec change' })
+  else if (
+    sibling === undefined &&
+    issue !== undefined &&
+    !io.changed().some((path) => path.startsWith('openspec/changes/'))
+  )
     report('tasks', { skip: 'no OpenSpec change' })
   else
     report('tasks', {
