@@ -7,3 +7,5 @@ T3-M1 | M | spec does not read the inspector | deferred | follow-up: Minor log
 T3-M2 | M | axe and stopPlay calls have no own limit | deferred | follow-up: Minor log
 T3-M3 | M | header count locator fragile, comment overclaims | deferred | follow-up: Minor log
 T3-M4 | M | field title not in the guide paragraph | deferred | follow-up: Minor log
+F-I3 | I | dependents have no UI part in the receipt | rejected | the UI selection of ui-select.mjs is the flow rule (briefs-and-reviews.md); the dependents have selection none
+F-M2 | M | no own changeset for the test guide section | deferred | follow-up: Minor log
