@@ -1,0 +1,30 @@
+{
+  "entities": [
+    {
+      "id": "e_5b3a8d02-c7f1-4e96-9a40-1d2e6f8b7c35",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_9a6e2f40-1b8d-4c73-a5e9-7f0d3b1c8e24",
+          "type": "ct_e4a07c18-6d23-4b95-8f0e-3a9b1d5c2f67",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a_3e7c1b95-4d20-4f8a-b6c3-0a9d5e2f1b78",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_f1d84a07-6e32-4b59-8c90-2b7a5e3d9c16",
+          "type": "ct_7c1e4a92-3b58-4d06-a1f7-92e8b0c5d341",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    }
+  ]
+}

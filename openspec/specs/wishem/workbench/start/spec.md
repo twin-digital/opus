@@ -183,7 +183,7 @@ The option `--product-scripts <folder>` SHALL name the folder of the scripts of 
 #### Scenario: Scripts that are not correct
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder in which two scripts have one component type
-- **THEN** the command prints `wishem: the product scripts are not correct: ` and the error that names the two sidecars, serves no page, and stops with a non-zero exit code
+- **THEN** the command prints `wishem: the product scripts are not correct: ` and the error that names the two sidecars, then `wishem: the workbench starts with this problem; the problems panel shows it`, and serves the page
 
 #### Scenario: Product scripts with no product
 
@@ -202,7 +202,12 @@ The `start` script SHALL load and check the scripts of `--product-scripts` in a 
 #### Scenario: A script that does not end at the check
 
 - **WHEN** a person runs the script with `--product-scripts` and a folder with a script that does not end when it loads
-- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, serves no page, and stops with a non-zero exit code
+- **THEN** at most 7 seconds after the check starts to load the scripts, the command prints `wishem: the product scripts <absolute path> cannot be loaded: The check did not end in 5 seconds.`, then `wishem: the workbench starts with this problem; the problems panel shows it`, serves the page, and the part `problems` holds the row `The check did not end in 5 seconds.`
+
+#### Scenario: A script with a syntax error
+
+- **WHEN** a person runs the script with `--product-scripts` and a folder in which `Count.ts` has a syntax error
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.ts: the code file cannot be loaded: ` and the error, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then `wishem: workbench at <address>`
 
 ### Requirement: The start script serves the tool server
 
@@ -534,3 +539,12 @@ The start script SHALL take the option `--project <folder>` (`project: { root }`
 
 - **WHEN** the start script runs with `--project my-game` and no `--product`
 - **THEN** it prints `wishem: --project needs --product`, serves no page, and stops with a non-zero exit code
+
+### Requirement: A failed check of the product scripts does not stop the start
+
+When the check of `--product-scripts` fails, the start script SHALL print the line of the problem, then `wishem: the workbench starts with this problem; the problems panel shows it`, and SHALL start the workbench. A fault of the workbench scripts (`--scripts`) SHALL still stop the start.
+
+#### Scenario: A sidecar with no prop map
+
+- **WHEN** a person runs the script with `--product-scripts` and a folder in which `Count.script.json` has no prop map
+- **THEN** the command prints `wishem: the product scripts are not correct: Count.script.json: the sidecar has no prop map. Run the generator to write it.`, then `wishem: the workbench starts with this problem; the problems panel shows it`, and then `wishem: workbench at <address>`

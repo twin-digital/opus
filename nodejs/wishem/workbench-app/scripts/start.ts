@@ -33,13 +33,13 @@ import { attachExportRunner, type ExportRunner } from './export-runner.ts'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   attachConstructManager,
-  checkProductScripts,
   childProcessLauncher,
   attachScriptHost,
   attachTaskStorage,
   startScriptHost,
   type AttachedScriptHost,
   type ConstructManager,
+  type ProductScriptsCheck,
   type ModelHost,
   type ScriptHost,
   type TaskStorage,
@@ -90,6 +90,7 @@ import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { startScriptProblems } from './script-problems.ts'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { startModelService } from './model-service.ts'
 import { packageServeFolders } from './serve-folders.ts'
@@ -196,6 +197,10 @@ export interface WorkbenchOptions {
    * The start of the first script input waits for this promise. Only a test sets it.
    */
   holdScriptsStart?: Promise<void>
+  /**
+   * An abort of this signal stops the check of the product scripts at once, also during the first check.
+   */
+  stopSignal?: AbortSignal
   /**
    * The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project.
    */
@@ -389,25 +394,28 @@ const SESSION_ROLES: SourceRoles = {
 }
 
 /**
- * Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used.
+ * Logs the reason when the first check of the product scripts fails, and then the line that the workbench starts.
  */
-const checkScripts = async (folder: string, log: (line: string) => void, links?: readonly PackageLink[]) => {
-  const check = await checkProductScripts(folder, {
-    ...(links === undefined ? {} : { links }),
-    onLine: (line) => {
-      log(`wishem: check: ${line}`)
-    },
-  })
+const logScriptsCheck = (folder: string, check: ProductScriptsCheck, log: (line: string) => void) => {
   if (check.ok) {
     return
   }
-  if (check.reason === 'scripts') {
-    log(`wishem: the product scripts are not correct: ${check.message}`)
-    throw new StartError('the product scripts are not correct')
-  }
-  log(`wishem: the product scripts ${folder} cannot be loaded: ${check.message}`)
-  throw new StartError('the product scripts cannot be loaded')
+  log(
+    check.reason === 'scripts' ?
+      `wishem: the product scripts are not correct: ${check.message}`
+    : `wishem: the product scripts ${folder} cannot be loaded: ${check.message}`,
+  )
+  log('wishem: the workbench starts with this problem; the problems panel shows it')
 }
+
+/**
+ * The label of a component type in the part `product`.
+ */
+const labelOfProduct =
+  (hub: Hub) =>
+  (componentType: string): string | undefined =>
+    (hub.read()[PRODUCT_ID] as Model | undefined)?.definitions.find((definition) => definition.id === componentType)
+      ?.label
 
 const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
@@ -1146,8 +1154,39 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   if (productViews !== undefined) {
     await logRefusedViewFiles(productViews, productLog)
   }
-  if (productScripts !== undefined) {
-    await checkScripts(productScripts, log, linksOf(productScripts))
+  const checkLinks = linksOf(productScripts)
+  const scriptProblems =
+    productScripts === undefined ? undefined : (
+      startScriptProblems({
+        folder: productScripts,
+        ...(checkLinks === undefined ? {} : { links: checkLinks }),
+        onLine: (line) => {
+          log(`wishem: check: ${line}`)
+        },
+        onWatchError: (message) => {
+          log(`wishem: the watch of the product scripts stopped: ${message}`)
+        },
+      })
+    )
+  const { stopSignal } = options
+  if (scriptProblems !== undefined && stopSignal !== undefined) {
+    const abortCheck = () => {
+      scriptProblems.close().catch(() => undefined)
+    }
+    if (stopSignal.aborted) {
+      abortCheck()
+    } else {
+      stopSignal.addEventListener('abort', abortCheck, { once: true })
+    }
+  }
+  if (scriptProblems !== undefined && productScripts !== undefined) {
+    const firstCheck = await scriptProblems.first
+    if (stopSignal?.aborted !== true) {
+      logScriptsCheck(productScripts, firstCheck, log)
+    }
+  }
+  const closeProblems = async () => {
+    await scriptProblems?.close()
   }
 
   let host: ScriptHost | undefined
@@ -1184,6 +1223,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       })
     } catch (error) {
       log(`wishem: the workbench scripts are not correct: ${errorMessage(error)}`)
+      await closeProblems()
       throw new StartError('the workbench scripts are not correct')
     }
     log(`wishem: workbench scripts run in the process ${String(host.pid)}`)
@@ -1316,6 +1356,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     await taskStorage?.close()
     await closeScripts().catch(() => undefined)
+    await closeProblems().catch(() => undefined)
     if (error instanceof ModelError) {
       error.problems.forEach((problem) => {
         log(formatProblem(problem))
@@ -1331,6 +1372,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   started.packageStorage = construct.packageStorage
+  if (construct.problems !== undefined) {
+    scriptProblems?.attach(construct.problems, labelOfProduct(construct.hub))
+  }
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
   let changeUndo: ChangeUndoRunner | undefined
@@ -1408,6 +1452,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         attachConstructManager({ hub: construct.hub, launch, log, onRestart: productLoaded, onLoaded: productLoaded })
       )
   } catch (error) {
+    await closeProblems().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
@@ -1508,6 +1553,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     })
   } catch (error) {
     await closeManager().catch(() => undefined)
+    await closeProblems().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     log(
@@ -1531,6 +1577,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     await tools.close().catch(() => undefined)
     await closeManager().catch(() => undefined)
+    await closeProblems().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
@@ -1704,6 +1751,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
     await closeManager().catch(() => undefined)
+    await closeProblems().catch(() => undefined)
     await closeConstruct()
     await closeScripts().catch(() => undefined)
     if (sessionState.log !== undefined) {
@@ -1775,6 +1823,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           await server.close()
         } finally {
           try {
+            await closeProblems()
             await closeConstruct()
           } finally {
             await closeScripts()
@@ -1815,17 +1864,19 @@ export const runWorkbench = async (
   try {
     // The handler is in place before the start prints the addresses.
     const stopState: { requested: boolean; run?: () => void } = { requested: false }
+    const stopController = new AbortController()
     const stop = () => {
       if (stopState.requested) {
         return
       }
       process.exitCode = 0 // Vite keeps an exit code that is set
       stopState.requested = true
+      stopController.abort()
       stopState.run?.()
     }
     process.on('SIGINT', stop)
     process.on('SIGTERM', stop)
-    const workbench = await startWorkbench(options)
+    const workbench = await startWorkbench({ ...options, stopSignal: stopController.signal })
     const stopWorkbench = (code = 0) => {
       workbench.close().then(
         () => process.exit(code),
