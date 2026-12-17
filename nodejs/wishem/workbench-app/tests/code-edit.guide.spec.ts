@@ -107,13 +107,25 @@ const restore = async () => {
 
 /**
  * Opens the page with the tab `Code` of the panel of `Counter`.
+ * A page that loads while the tab `Code` is open restores the panel and its file (key `wishem.codeTab`).
  */
 const openCode = async () => {
   await page.goto('/')
-  await page.getByRole('button', { name: /^Counter, Color/ }).click()
-  await page.getByRole('button', { name: 'Counter', exact: true }).click()
-  await expect(panel(page)).toBeVisible()
-  await codeTab(page).click()
+  const list = page.getByRole('button', { name: /^Counter, Color/ })
+  await expect(list.or(panel(page))).toBeVisible()
+  if (!(await panel(page).isVisible())) {
+    await list.click()
+    await page.getByRole('button', { name: 'Counter', exact: true }).click()
+    await expect(panel(page)).toBeVisible()
+  }
+  if ((await codeTab(page).getAttribute('aria-selected')) !== 'true') {
+    await codeTab(page).click()
+  }
+  await expect(fileSelect(page)).toBeVisible()
+  if ((await fileSelect(page).textContent()) !== COUNT) {
+    await fileSelect(page).click()
+    await page.getByRole('option', { name: COUNT, exact: true }).click()
+  }
   await expect(editor(page, COUNT)).toBeVisible()
 }
 
