@@ -239,7 +239,7 @@ export const startDesigner = async (
   let pending = ''
   let stopped: string | undefined
   let handling = false
-  let endFailed = false
+  let endFailed = false as boolean
   const queue: Promise<void>[] = []
 
   const stop = async (file: string): Promise<void> => {
