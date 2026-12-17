@@ -32,8 +32,11 @@ interface Walk {
 const hashesOf = (items: readonly { image: string }[]): string[] => items.map(({ image }) => image)
 
 /**
- * The outcome of the source of a pipeline: its first enabled stage with a picture. A later stage, such as a hand edit
- * or a written step, does not change the outcome.
+ * The outcome of the source of a pipeline. A pipeline with an enabled Generate stage that has output gives `ok`, at
+ * any place in its stage list. With no such stage, the first enabled Asset stage with output gives the outcome of the
+ * followed pipeline. With neither, the first enabled stage with output that is a File stage or has an empty input gives `from a file` or `drawn by
+ * code`. Otherwise the outcome is `not the result of a pipeline`. A later stage, such as a hand edit or a written step,
+ * does not change the outcome.
  */
 const walkPipeline = (
   view: PipelineView,
@@ -47,27 +50,26 @@ const walkPipeline = (
     return fail(NOT_A_RESULT)
   }
   const seen = new Set(visited).add(view.asset)
-  for (const stage of view.stages.filter(({ enabled }) => enabled)) {
-    if (stage.output.length === 0) {
-      continue
-    }
-    if (stage.type === GENERATE_TYPE) {
+  const stages = view.stages.filter(({ enabled, output }) => enabled && output.length > 0)
+  const generates = stages.filter(({ type }) => type === GENERATE_TYPE)
+  if (generates.length > 0) {
+    for (const stage of generates) {
       hashesOf(stage.output).forEach((hash) => path.add(hash))
       for (const { items } of stage.references) {
         hashesOf(items).forEach((hash) => path.add(hash))
       }
-      return { made: 'ok', path }
     }
+    return { made: 'ok', path }
+  }
+  const asset = stages.find(({ type }) => type === ASSET_TYPE)
+  if (asset !== undefined) {
+    const follows = asset.references.flatMap(({ items }) => items).at(0)?.notes.follows
+    const followed = typeof follows === 'string' ? byAsset.get(assetOf.get(follows) ?? '') : undefined
+    return followed === undefined ? fail(NOT_A_RESULT) : walkPipeline(followed, byAsset, assetOf, seen)
+  }
+  for (const stage of stages) {
     if (stage.type === FILE_TYPE) {
       return fail('from a file')
-    }
-    if (stage.type === ASSET_TYPE) {
-      const follows = stage.references.flatMap(({ items }) => items).at(0)?.notes.follows
-      const followed = typeof follows === 'string' ? byAsset.get(assetOf.get(follows) ?? '') : undefined
-      if (followed === undefined) {
-        return fail(NOT_A_RESULT)
-      }
-      return walkPipeline(followed, byAsset, assetOf, seen)
     }
     if (stage.input.length === 0) {
       return fail('drawn by code')

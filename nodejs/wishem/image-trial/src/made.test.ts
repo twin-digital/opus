@@ -66,6 +66,26 @@ describe('madeOfSlot', () => {
     expect(verdict([{ asset: A, specs: [GEN([hash('1')])] }], [imageCall(hash('1'))])).toBe('from outside the pipeline')
   })
 
+  it('passes a File placeholder then Generate', () => {
+    const specs: Spec[] = [{ type: FILE_TYPE, output: [hash('1')], values: { file: hash('1') } }, GEN([hash('2')])]
+    expect(verdict([{ asset: A, specs }])).toBe('ok')
+  })
+
+  it('passes a drawing stage with an empty input then Generate', () => {
+    const specs: Spec[] = [{ type: DRAW_TYPE, output: [hash('1')] }, GEN([hash('2')])]
+    expect(verdict([{ asset: A, specs }])).toBe('ok')
+  })
+
+  it('refuses an image-call hash of the Generate output after a File placeholder', () => {
+    const specs: Spec[] = [{ type: FILE_TYPE, output: [hash('1')], values: { file: hash('1') } }, GEN([hash('2')])]
+    expect(verdict([{ asset: A, specs }], [imageCall(hash('2'))])).toBe('from outside the pipeline')
+  })
+
+  it('passes Generate then a Draw stage that writes its own picture', () => {
+    const specs: Spec[] = [GEN([hash('1')]), { type: DRAW_TYPE, output: [hash('2')] }]
+    expect(verdict([{ asset: A, specs }])).toBe('ok')
+  })
+
   it('ignores a disabled stage that draws', () => {
     const specs: Spec[] = [GEN([hash('1')]), { type: DRAW_TYPE, output: [hash('9')], enabled: false }]
     expect(verdict([{ asset: A, specs }])).toBe('ok')
