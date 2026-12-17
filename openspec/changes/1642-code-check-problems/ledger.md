@@ -1,0 +1,15 @@
+# Ledger
+
+Plan of #1642. The branch starts from `main`. #1636, #1637, #1638, #1640, and #1641 are merged.
+
+## Decisions of the planner
+
+- Outline: 4 tasks, no part that can merge alone with an effect (the rule of D10 needs the key `check`), so one change.
+- Ruling: one key `check` for all files, as the comment of #1636 on #1642 says (D1). Cost if wrong: one key for each file, near the limit of 100 keys.
+- Ruling: the source reads the hub (the code part, the definitions, the installed packages), not the disk (D1, R2). Cost if wrong: a watch of two folders.
+- Ruling: a second checker in the start script, not the checker of the tool server (R1). Cost if wrong: a `ToolServer` method and a change of `agent`.
+- Ruling: the rule of one row is on the page, in `joinProblems` (D10), and it hides only a syntax error of the loader and a transform error with a line. Cost if wrong: a rule in the workbench process that reads three keys.
+- Ruling: a change of `installed.product` checks each file (R3). The issue does not name it.
+- Ruling: the progress is one constant `message` row (R4).
+- Ruling: the fixture is two scripts (`Color`, `Count`) and two views (`Count`, `ClearColor`) of `sample-product`, in `workbench-app/tests/fixtures/code-check/`.
+- Bug #2614 touches the start tests; the change does not correct it (Task 2.3 names it on a failure).
