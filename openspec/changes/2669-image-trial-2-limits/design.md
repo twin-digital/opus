@@ -207,6 +207,17 @@ The checks are read-only on the record; the gateway writes one record line for e
 | Package                          | Published or private | Bump  | Why                                                                                                                                                               |
 | -------------------------------- | -------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-image-trial` | private              | minor | New keys `limits.groups` and `limits.groupUsd`, the group limit of the gateway, and `modelCalls` `null`. No breaking change: a trial 1 configuration stays valid. |
+| `@thrashplay/wishem-docs-check`  | private              | patch | Dev dependent of image-trial; no behavior change.                                                                                                                 |
+
+## The test guide
+
+Each step has an automated test (see tasks 1.2, 2.1, and 2.2). Each result is the result after the change.
+
+1. `init` with a group and no `limits.groupUsd`. Result: `init: <file>: limits.groupUsd is missing` and exit code 1. Test: 2.1.
+2. `init` with a group slot `floor-13`. Result: `init: <file>: limits.groups names no slot of the manifest: floor-13` and exit code 1. Test: 2.1.
+3. `init` with the two example groups, then `start` with a fake image service. Result: `run.json` holds `groups` and `groupUsd`. Record $1.40 for `enemy-a` and $1.55 for `enemy-a-2`, then send a request for `enemy-a-2` at $0.08. Result: status 402 with the text of the group limit. Test: 2.2.
+4. Stop the gateway and start it again. Send the same request for `enemy-a`. Result: the same refusal, because the cost of each slot is read again from `private/gateway.jsonl` (1.40 and 1.55, not the start value 0). Test: 2.2.
+5. `modelCalls` `null` with 500 model calls of the phase `run` in the record. Result: the model command runs the fake Claude command. With the time ended. Result: exit code 3 and `The time of the run ended.` Test: 1.2.
 
 ## Risks / Trade-offs
 

@@ -28,7 +28,7 @@ The configuration file SHALL be JSON with `trial`, `run` (a number), `pin` (the 
 
 ### Requirement: The slot groups of a run
 
-`limits.groups` SHALL be an object: each key is the name of a slot group, and each value is a list of one or more slot names of the manifest of the copy. A slot SHALL be in one group at most. A group can name a slot that is not in `slots` of the run. With one group or more, `limits.groupUsd` (a number above 0) SHALL be present. A configuration with no `groups` SHALL have no slot group. Each fault SHALL give `init: <file>: <key> <fault>` and exit code 1.
+`limits.groups` SHALL be an object: each key is the name of a slot group, and each value is a list of one or more slot names of the manifest of the copy. A slot SHALL be in one group at most. A group can name a slot that is not in `slots` of the run. A slot of a group that is not in `slots` of the run gets no request of the run, so it adds no cost to its group. With one group or more, `limits.groupUsd` (a number above 0) SHALL be present. A configuration with no `groups` SHALL have no slot group. Each fault SHALL give `init: <file>: <key> <fault>` and exit code 1.
 
 #### Scenario: Two groups
 
