@@ -136,10 +136,10 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
 
   // Removes each 5-word run of the criteria from each JSON string of a model answer.
   const scrubAnswer = (text: string): string => {
-    const whole = scrub(text)
     if (!hasCriteria || leakCheck === 'off') {
-      return whole
+      return text
     }
+    const whole = scrub(text)
     return whole.replace(/"(?:[^"\\]|\\.)*"/g, (literal) => {
       try {
         const value = JSON.parse(literal) as string

@@ -7,7 +7,7 @@ import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { baselineCost, formatBaseline, readBaseline, runBaseline, type BaselineOptions } from './baseline.js'
 import { RunError } from './config.js'
 import { finalCheck, gateOnlySlots, type SlotResult, type SubmitResult } from './final-check.js'
-import { formatMeasures, measureRun } from './measures.js'
+import { formatMeasures, measureRun, writtenStepsOf } from './measures.js'
 import { ensureOperatorToken } from './model-command.js'
 import { judgeRaw, type RawResult } from './raw.js'
 import { readRun, type RunFacts } from './run.js'
@@ -388,6 +388,8 @@ export const evaluateRun = async (
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)
+  const writtenSteps = await writtenStepsOf(facts)
+  await writeFile(join(folder, 'run.json'), `${JSON.stringify({ ...facts, writtenSteps }, null, 2)}\n`, { mode: 0o600 })
   const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, raw, ended, measures, scan })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
   const full = facts.baseline === true ? await withBaseline(run, report, baseline) : report

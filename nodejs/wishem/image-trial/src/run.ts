@@ -26,6 +26,10 @@ export interface RunFacts extends RunConfig {
    */
   startSlots?: Readonly<Record<string, string>>
   /**
+   * The steps that the designer wrote, one entry for each non-built-in stage of a slot. `evaluate` records them.
+   */
+  writtenSteps?: readonly { slot: string; step: string }[]
+  /**
    * The baseline arm that `evaluate` made: the time, the options for each slot, and its cost apart from the run cost.
    */
   baselineArm?: { at: string; options: number; requests: number; failed: number; usd: number }

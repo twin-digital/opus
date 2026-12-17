@@ -24,7 +24,7 @@ const NOT_A_RESULT: Made = 'not the result of a pipeline'
 interface Walk {
   made: Made
   /**
-   * The hashes of the path of the result.
+   * The hashes of the Generate output and its references.
    */
   path: ReadonlySet<string>
 }
@@ -32,7 +32,8 @@ interface Walk {
 const hashesOf = (items: readonly { image: string }[]): string[] => items.map(({ image }) => image)
 
 /**
- * The outcome of the path of a pipeline, from its last enabled stage back to its source.
+ * The outcome of the source of a pipeline: its first enabled stage with a picture. A later stage, such as a hand edit
+ * or a written step, does not change the outcome.
  */
 const walkPipeline = (
   view: PipelineView,
@@ -46,12 +47,12 @@ const walkPipeline = (
     return fail(NOT_A_RESULT)
   }
   const seen = new Set(visited).add(view.asset)
-  for (const stage of view.stages.filter(({ enabled }) => enabled).reverse()) {
+  for (const stage of view.stages.filter(({ enabled }) => enabled)) {
     if (stage.output.length === 0) {
       continue
     }
-    hashesOf(stage.output).forEach((hash) => path.add(hash))
     if (stage.type === GENERATE_TYPE) {
+      hashesOf(stage.output).forEach((hash) => path.add(hash))
       for (const { items } of stage.references) {
         hashesOf(items).forEach((hash) => path.add(hash))
       }
@@ -66,9 +67,7 @@ const walkPipeline = (
       if (followed === undefined) {
         return fail(NOT_A_RESULT)
       }
-      const inner = walkPipeline(followed, byAsset, assetOf, seen)
-      inner.path.forEach((hash) => path.add(hash))
-      return { made: inner.made, path }
+      return walkPipeline(followed, byAsset, assetOf, seen)
     }
     if (stage.input.length === 0) {
       return fail('drawn by code')
@@ -109,7 +108,7 @@ export const madeOfSlot = (state: PipelineState, lines: readonly SessionLine[], 
     return made
   }
   const outside = outsideHashes(lines)
-  return outside.has(frozen) || [...path].some((hash) => outside.has(hash)) ? 'from outside the pipeline' : 'ok'
+  return [...path].some((hash) => outside.has(hash)) ? 'from outside the pipeline' : 'ok'
 }
 
 const readModel = async (folder: string, targets: readonly Model[] = []): Promise<Model | undefined> => {

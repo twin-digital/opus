@@ -60,10 +60,12 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 A slot SHALL pass the made-in-Wishem check when all of these are true:
 
 - the asset of the slot has a pipeline, the pipeline is settled, and the frozen picture is the result of that pipeline;
-- the result comes, through the enabled stages of the pipeline in their order, from an output of a `Generate` stage, or of an `Asset` stage whose followed pipeline passes this check (a loop fails);
-- no enabled stage that is not `Generate` or `Asset` has an output while its input is empty (`drawn by code`);
-- no `File` stage is the source of the result (`from a file`);
-- the session logs of the copy have no `image-call` and no `import` whose hash is the frozen picture or a picture in the path of the result.
+- the source of the asset is the first enabled stage that has an output, and it is a `Generate` stage, or an `Asset` stage whose followed pipeline passes this check (a loop fails);
+- the source is not a stage that is not `Generate` or `Asset` and has an output while its input is empty (`drawn by code`);
+- the source is not a `File` stage (`from a file`);
+- the session logs of the copy have no `image-call` and no `import` whose hash is the output of the `Generate` source or one of its references.
+
+A stage after the source, such as a hand edit with a `File` stage or a step that the designer wrote, SHALL NOT change the outcome.
 
 A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the pipeline`, or `not the result of a pipeline`.
 

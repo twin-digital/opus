@@ -391,6 +391,15 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
       expect(await answerOf(result, 'on')).toContain('[removed]')
     })
 
+    it('keeps a whole copy of the criteria word for word when the leak check is off', async () => {
+      const escaped = JSON.stringify(NOTE_CRITERIA).slice(1, -1)
+      const result = JSON.stringify({ notes: [`Copy: ${NOTE_CRITERIA}.`, `Escaped: ${escaped}`] })
+      expect(await answerOf(result, 'off')).toBe(result)
+      const on = await answerOf(result, 'on')
+      expect(on).toContain('[criteria]')
+      expect(on).not.toContain(NOTE_CRITERIA)
+    })
+
     it('keeps a run that spans the end of one note and the start of the next', async () => {
       const result = '{"notes":["x fake private alpha","beta gamma y"]}'
       expect(await answerOf(result)).toBe(result)

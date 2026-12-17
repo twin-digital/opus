@@ -223,6 +223,16 @@ describe('evaluate of a run with a passing submit', () => {
     expect([two.width, two.height]).toEqual([one.width * 2, one.height * 2])
   })
 
+  it('records each written step in run.json', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+
+    await evaluate(world)
+
+    const facts = await readJson(join(world.privateFolder, 'run.json'))
+    expect(facts.writtenSteps).toEqual([{ slot: 'enemy-c', step: 'Recolour' }])
+  })
+
   it('picks the passing submit and not the last one', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     await raise(world)

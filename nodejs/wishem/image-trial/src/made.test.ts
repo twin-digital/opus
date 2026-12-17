@@ -52,6 +52,20 @@ describe('madeOfSlot', () => {
     expect(verdict([{ asset: A, specs }])).toBe('ok')
   })
 
+  it('passes Generate then a File stage (a hand edit)', () => {
+    const specs: Spec[] = [GEN([hash('1')]), { type: FILE_TYPE, output: [hash('2')], values: { file: hash('2') } }]
+    expect(verdict([{ asset: A, specs }])).toBe('ok')
+  })
+
+  it('passes Generate then a stage whose output is an image-call hash', () => {
+    const specs: Spec[] = [GEN([hash('1')]), { type: RECOLOUR_TYPE, output: [hash('2')] }]
+    expect(verdict([{ asset: A, specs }], [imageCall(hash('2'))])).toBe('ok')
+  })
+
+  it('refuses an image-call hash of the Generate output', () => {
+    expect(verdict([{ asset: A, specs: [GEN([hash('1')])] }], [imageCall(hash('1'))])).toBe('from outside the pipeline')
+  })
+
   it('ignores a disabled stage that draws', () => {
     const specs: Spec[] = [GEN([hash('1')]), { type: DRAW_TYPE, output: [hash('9')], enabled: false }]
     expect(verdict([{ asset: A, specs }])).toBe('ok')
@@ -116,14 +130,19 @@ describe('madeOfSlot', () => {
     const slots = [{ asset: A, specs }]
 
     it.each([
-      ['an image-call of the frozen picture', [imageCall(hash('2'))]],
       ['an image-call of a picture of the path', [imageCall(hash('1'))]],
       ['an image-call of a reference of Generate', [imageCall(hash('5'))]],
-      ['an import of the frozen picture', importOf(3, hash('2'))],
       ['an import of a picture of the path', importOf(3, hash('1'))],
       ['an import of a reference of Generate', importOf(3, hash('5'))],
     ])('give "from outside the pipeline" for %s', (_name, lines) => {
       expect(verdict(slots, lines)).toBe('from outside the pipeline')
+    })
+
+    it.each([
+      ['an image-call of the frozen picture', [imageCall(hash('2'))]],
+      ['an import of the frozen picture', importOf(3, hash('2'))],
+    ])('give no fail for %s of a later stage', (_name, lines) => {
+      expect(verdict(slots, lines)).toBe('ok')
     })
 
     it('give no fail for the hash of an unrelated picture', () => {
