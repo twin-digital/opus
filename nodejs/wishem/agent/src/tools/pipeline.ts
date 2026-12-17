@@ -604,7 +604,7 @@ const sendRun = async (
   asked?: { run: AskedRun; asset: Id },
 ): Promise<RunSend> => {
   const target = args.stage === undefined ? args : { ...args, stage: component }
-  let changed = false
+  let changed = false as boolean
   const applied = await apply(context, 'runStage', fallbackOf(args), (state) => {
     // The state is read after the hold, so a change during the hold shows here.
     if (asked !== undefined) {
