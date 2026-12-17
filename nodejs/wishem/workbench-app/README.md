@@ -186,6 +186,12 @@ The view `src/views/AppBar.tsx` also reads the part `export`, and gives the app 
 
 The tests are `scripts/export-runner.test.ts`, `scripts/export-routes.test.ts`, and `src/start.project.test.ts`. `tests/project-export.guide.spec.ts` runs the export from the page on its own server `--project-build`, which uses a fake Electron release and a cache of its own.
 
+### The guide of a project
+
+`GET /@wishem/guide` and `HEAD /@wishem/guide` of the page server (`scripts/guide-routes.ts`) send the file `PROJECT-GUIDE.md` of the project root of `--project` as `text/plain; charset=utf-8` with `Cache-Control: no-store`. The route reads the file at each request, so a change shows with no restart. With no `--project`, or with no such file, the answer is 404 with `GUIDE_MISSING`. A read error that is not `ENOENT` gives 500 with `The guide cannot be read.`. A different method gets 405. No answer holds an absolute path.
+
+`GUIDE_PATH` of `src/tools/page-parts.ts` is the same path for the page. Issue #1921 uses it for the link `Guide` of the menu `Project` (`guideHref` of `AppBar`). The tests are `scripts/guide-routes.test.ts` and `src/start.project.test.ts`. `tests/guide-walk.guide.spec.ts` (project `guide-walk`) does the steps of part 1 of the guide in a copy of the fixture `tests/fixtures/guide-walk/` on its own server `--guide-walk`.
+
 ### Product constructs
 
 With `--product`, the script adds the construct list (the model subsystem `constructs`) to the construct of the workbench and attaches the construct manager. The `welcome` message of the link then has the parts `store`, `product`, and `constructs`. A client of the link starts a product construct with the input `constructs/start`. Each product construct runs in a product construct process, a child process of the script, with its own link on a port that the system selects. The script prints `wishem: construct <id> runs in the process <pid>` and then `wishem: construct <id> runs, link at <address>`. The script prints each line that the child writes to its output as `wishem: construct <id>: <line>`. A product construct process that ends or does not answer gives the status `failed` and the line `wishem: construct <id> failed: <message>`. When the script ends, each product construct process ends. The construct manager gives the product construct each later change of the product model. When the script stops, it stops the product constructs first.

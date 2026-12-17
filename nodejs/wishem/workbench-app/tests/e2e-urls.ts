@@ -35,6 +35,7 @@ export const E2E_SERVERS = [
   'run-problems',
   'names',
   'project-build',
+  'guide-walk',
   'project-export',
   'problems',
   'bad-model',

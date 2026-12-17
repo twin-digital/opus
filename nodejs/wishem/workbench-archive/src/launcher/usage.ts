@@ -6,4 +6,5 @@ export const USAGE = [
   '       wishem export --build <folder> --out <file.zip> [--replace]',
   '       wishem test [<folder>]',
   '       wishem actions [<folder>] [--session <id>] [--json]',
+  '       wishem id <entity|component|component-type|field|asset>',
 ].join('\n')

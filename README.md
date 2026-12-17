@@ -64,7 +64,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-construct-manager](./nodejs/wishem/construct-manager): The construct manager of the Wishem workbench: the construct list, which holds each product construct that must run, and the changes of a product model. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-core](./nodejs/wishem/core): The model, the validation, and the store of Wishem. Runs with no Node.js API.
 - [@thrashplay/wishem-designer-driver](./nodejs/wishem/designer-driver): The command wishem-driver: an agent opens the workbench of a Wishem project in a browser, sends wishes, and reads the page.
-- [@thrashplay/wishem-docs-check](./nodejs/wishem/docs-check): Tests that the architecture document of Wishem agrees with the packages.
+- [@thrashplay/wishem-docs-check](./nodejs/wishem/docs-check): Tests that the architecture document of Wishem agrees with the packages, and that the guide of a project agrees with the guide topics of the agent.
 - [@thrashplay/wishem-fake-image-service](./nodejs/wishem/fake-image-service): A local HTTP service that stands in for PixelLab in Wishem tests and test guides. Needs a key, gives one known PNG, and logs each request.
 - [@thrashplay/wishem-host-nodejs](./nodejs/wishem/host-nodejs): Runs a Wishem construct in a Node.js process. Reads and writes a model folder and serves the link of the hub over local WebSocket.
 - [@thrashplay/wishem-hub](./nodejs/wishem/hub): The hub of a Wishem construct. Joins the joined state, orders the inputs, and keeps the record. Runs with no Node.js API.

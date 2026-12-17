@@ -334,13 +334,22 @@ The guide has twelve topics:
 
 To add a topic, add a file `guide/<name>.md`. Start it with a line `# <Title>`, then an empty line and a summary paragraph. No code changes.
 
+## The guide of a project
+
+The file `project-guide/PROJECT-GUIDE.md` is the guide of a project that `wishem new` copies into a new project. Part 1 gives the steps of a first game in the page. Part 2 gives the layout of the project, the format of each file, and one full example game with a kept play-test.
+
+The subpath `@thrashplay/wishem-agent/project-guide` exports `PROJECT_GUIDE_FILE`: the absolute path of that file. It loads no other module of the package. The `files` list of the package has `project-guide`.
+
+The guide and the guide topics `model-contract`, `script-api`, `view-api`, and `sidecars` hold the same text for each format. A shared part is the text between the line `<!-- shared: <name> -->` and the line `<!-- /shared -->`. The docs check (`@thrashplay/wishem-docs-check`) compares the two texts. A shared part names no tool of the agent in backticks and has no words "the topic". The tool `guide` gives the text of a topic with its markers. The test `src/guide-topics.test.ts` checks these two rules.
+
 ## The code examples
 
-Each fenced block of a topic with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
+Each fenced block of a topic, and of `project-guide/PROJECT-GUIDE.md`, with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
 
 - It gives each `ts` and `tsx` block to the TypeScript compiler API as one module, with the options of `tsconfig.json` of the package and `jsx: react-jsx`. The examples import `@thrashplay/wishem-scripts`, `@thrashplay/wishem-core`, and `@thrashplay/wishem-renderer-react`.
 - It parses each `json` block with `JSON.parse`.
-- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the topic.
+- It makes the file `<Name>.script.gen.ts` of each script of `PROJECT-GUIDE.md` in memory, from the block of the sidecar `product/scripts/<Name>.script.json` and the block of the definition file.
+- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the block. The file is the topic, or `PROJECT-GUIDE.md`.
 
 Follow these rules when you write an example:
 
