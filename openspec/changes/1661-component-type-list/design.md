@@ -277,7 +277,7 @@ Browser test (Task 4): `tests/type-list.guide.spec.ts` (new) on its own server, 
 - `scripts/`: `Coin.ts`, `Coin.script.json` (the `componentType` `ct_0c01ce00-0000-4000-8000-000000000001`, `props` `{}`), and `Coin.script.gen.ts`, in the form of `sample-product/scripts/Count.*`. The handler changes nothing.
 - `coin.json`: the definition of the type `Coin` with that ID and no field. It is outside `model/`: the test copies it into `definitions` by hand.
 
-The server starts with `--product <copy>/model --product-scripts <copy>/scripts --model <copy of the workbench model> --no-view-types --hub-port 0`. When the start refuses the script of a type that is not in the model, the implementer reports it and writes the script files after the start, in place of the fixture copy.
+The server starts with `--product <copy>/model --product-scripts <copy>/scripts --model <copy of the workbench model> --scripts <copy of the workbench scripts> --no-view-types (a start with --model and no --scripts runs no workbench script, so the type AppBar shows no Script) --hub-port 0`. When the start refuses the script of a type that is not in the model, the implementer reports it and writes the script files after the start, in place of the fixture copy.
 
 ## The test guide
 
