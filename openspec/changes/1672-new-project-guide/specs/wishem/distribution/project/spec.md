@@ -1,20 +1,36 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: One command makes a new project
+
+`wishem new <folder>` SHALL make the folder of a new project, print its absolute path, run no package manager, and end with exit code 0. The folder SHALL hold `README.txt`, `PROJECT-GUIDE.md`, `.gitignore`, `workbench/model/` (a copy of the base model folder), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, `product/scripts/`, `product/tests/`, and the files of `wishem/distribution/project-packages`.
+
+#### Scenario: A new project
+
+- **WHEN** the designer runs `wishem new my-game` in a folder that has no `my-game`
+- **THEN** the terminal shows `wishem: project at <absolute path>/my-game`, and the folder `my-game` holds each file and folder of the layout
+
+#### Scenario: The README of the project
+
+- **WHEN** the designer reads `README.txt` of a new project
+- **THEN** it gives the commands `wishem workbench`, `wishem test`, and `wishem build` with the paths of the project, and the `wishem build` command names `--product-scripts product/scripts`, and it names `PROJECT-GUIDE.md` and the command `wishem id <kind>`
+
+#### Scenario: A new project has no installed package
+
+- **WHEN** the designer runs `wishem new my-game`
+- **THEN** `my-game` has no `node_modules/` and no `pnpm-lock.yaml`, and `.gitignore` holds the lines `.wishem/`, `build/`, and `node_modules/`
+
 ## ADDED Requirements
 
 ### Requirement: A new project has the guide
 
-`wishem new` SHALL write `GUIDE.md` (the guide of `wishem/distribution/project-guide`) into the root of the new project, with the bytes of the guide of the installed workbench. `README.txt` SHALL name `GUIDE.md` and the command `wishem id <kind>`. A failure of the write of the guide SHALL leave no part of a project at the folder.
+`wishem new` SHALL write `PROJECT-GUIDE.md` (the guide of `wishem/distribution/project-guide`) into the root of the new project, with the bytes of `project-guide/PROJECT-GUIDE.md` of the package `@thrashplay/wishem-agent` in the installed workbench. A failure of the write of the guide SHALL leave no part of a project at the folder.
 
 #### Scenario: The guide of a new project
 
 - **WHEN** the designer runs `wishem new my-game`
-- **THEN** `my-game/GUIDE.md` has the same bytes as the guide of the installed workbench
-
-#### Scenario: The README names the guide
-
-- **WHEN** the designer reads `README.txt` of a new project
-- **THEN** it names `GUIDE.md` and the command `wishem id <kind>`
+- **THEN** `my-game/PROJECT-GUIDE.md` has the same bytes as `project-guide/PROJECT-GUIDE.md` of the package `@thrashplay/wishem-agent` in the installed workbench
 
 #### Scenario: The guide cannot be written
 
@@ -48,12 +64,3 @@ A kind that is not in the list of "wishem id prints a new ID", no kind, or more 
 
 - **WHEN** a person runs `wishem id`
 - **THEN** the command prints the line of the kinds and the usage lines, and ends with exit code 2
-
-### Requirement: The usage lines name wishem id
-
-The usage lines of the launcher SHALL hold the line `wishem id <entity|component|component-type|field|asset>`.
-
-#### Scenario: The usage
-
-- **WHEN** a person runs `wishem` with no argument
-- **THEN** the usage lines hold the line of `wishem id`

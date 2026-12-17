@@ -8,11 +8,11 @@ Defines the guide file of a Wishem project: the steps of a first game in the pag
 
 ### Requirement: The guide has a part for the page and a part for the files
 
-`GUIDE.md` SHALL have the heading `Part 1: Make a game in the page` and the heading `Part 2: The files of the project`, in this order. The guide SHALL use ASD-STE100 Simplified Technical English and the terms of the glossary of Wishem.
+`PROJECT-GUIDE.md` SHALL have the heading `Part 1: Make a game in the page` and the heading `Part 2: The files of the project`, in this order. The guide SHALL use ASD-STE100 Simplified Technical English and the terms of the glossary of Wishem.
 
 #### Scenario: The two parts
 
-- **WHEN** a person opens `GUIDE.md` of a new project
+- **WHEN** a person opens `PROJECT-GUIDE.md` of a new project
 - **THEN** the person finds the heading of part 1 before the heading of part 2
 
 ### Requirement: Part 1 gives the steps of a first game in the page
@@ -53,7 +53,7 @@ A new project with each example file of part 2 at its path SHALL pass `wishem te
 
 #### Scenario: The example in a new project
 
-- **WHEN** the test runs `wishem new`, writes each example block of the new `GUIDE.md` to its path, and runs `wishem test`
+- **WHEN** the test runs `wishem new`, writes each example block of the new `PROJECT-GUIDE.md` to its path, and runs `wishem test`
 - **THEN** the kept play-test of the score passes, and `wishem build` with the paths of `README.txt` ends with exit code 0
 
 #### Scenario: An example file that the code does not read
@@ -63,7 +63,7 @@ A new project with each example file of part 2 at its path SHALL pass `wishem te
 
 ### Requirement: A shared part has the same text in the guide and in a guide topic
 
-A shared part SHALL start with the line `<!-- shared: <name> -->` and end with the line `<!-- /shared -->`. Each name SHALL be in `GUIDE.md` one time and in exactly one guide topic of the agent one time. The text between the markers SHALL be the same in the two files. The guide SHALL hold at least the shared parts `ids`, `field-types`, `model-files`, `script-files`, `view-files`, `view-sidecar`, and `prop-map`.
+A shared part SHALL start with the line `<!-- shared: <name> -->` and end with the line `<!-- /shared -->`. Each name SHALL be in `PROJECT-GUIDE.md` one time and in exactly one guide topic of the agent one time. The text between the markers SHALL be the same in the two files. The guide SHALL hold at least the shared parts `ids`, `field-types`, `model-files`, `script-files`, `view-files`, `view-sidecar`, `prop-map`, and `input-map`.
 
 #### Scenario: Two equal texts
 
@@ -82,7 +82,7 @@ A shared part SHALL start with the line `<!-- shared: <name> -->` and end with t
 
 ### Requirement: The guide names no path of a computer
 
-The docs check SHALL fail when `GUIDE.md` holds an absolute path of a computer: a path that starts with `/home/`, `/Users/`, `/root/`, `/workspace`, `/tmp/`, or `/var/`, or a drive letter with `:\` or `:/`. The only game of the guide SHALL be the example game of part 2 (the player, the coin, and the score).
+The docs check SHALL fail when `PROJECT-GUIDE.md` holds an absolute path of a computer: a path that starts with `/home/`, `/Users/`, `/root/`, `/workspace`, `/tmp/`, or `/var/`, or a drive letter with `:\` or `:/`. The only game of the guide SHALL be the example game of part 2 (the player, the coin, and the score).
 
 #### Scenario: A path of a computer
 

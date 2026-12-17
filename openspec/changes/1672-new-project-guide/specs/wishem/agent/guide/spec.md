@@ -18,9 +18,9 @@ The guide topics `model-contract`, `script-api`, `view-api`, and `sidecars` SHAL
 
 ### Requirement: The code examples of the guide of a project pass the type check
 
-Each fenced code block of `project-guide/GUIDE.md` with the language `ts` or `tsx` SHALL pass the type check of "Each code example of the guide passes the type check", and each `json` block SHALL be valid JSON. A failure SHALL name `GUIDE.md`, the line of the block, and the error.
+Each fenced code block of `project-guide/PROJECT-GUIDE.md` with the language `ts` or `tsx` SHALL pass the type check of "Each code example of the guide passes the type check", and each `json` block SHALL be valid JSON. A failure SHALL name `PROJECT-GUIDE.md`, the line of the block, and the error.
 
 #### Scenario: The script of the example
 
 - **WHEN** the tests of the package run, and the script `Player.ts` of the example returns a `string` for the number prop `score`
-- **THEN** the check fails, and its message names `GUIDE.md`, the line of the block, and the error of TypeScript
+- **THEN** the check fails, and its message names `PROJECT-GUIDE.md`, the line of the block, and the error of TypeScript
