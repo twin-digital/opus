@@ -167,11 +167,10 @@ describe('the test guide: a start with a product model that is not correct', () 
       // Step 4: the repair loads the product, and Run works.
       writeFileSync(join(product, 'state.json'), correct)
       await until(
-        () => loaded(port) === true,
-        () => JSON.stringify(port.read()['product-load']),
+        () => loaded(port) === true && rows(port) === undefined,
+        () => JSON.stringify([port.read()['product-load'], rows(port)]),
         LOAD_LIMIT_MS,
       )
-      expect(rows(port)).toBeUndefined()
       expect(run.output()).toContain('wishem: product: the model is correct: 2 component types, 2 entities')
       expect(await port.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
       await until(
