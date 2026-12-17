@@ -18,7 +18,7 @@ The left column of the product panel SHALL have a section with the name `Compone
 
 ### Requirement: The parts that the product panel reads
 
-The product panel SHALL read only the parts `product`, `store`, `product-code`, `code`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and `store` of the stage link. The requirements "The use of each part of the product panel" and "The code parts that the list of the component types reads" limit the reads. It SHALL read the asset file parts only for an asset label. A part of the asset files that is missing or not valid SHALL give no path.
+The product panel SHALL read only the parts `product`, `store`, `product-code`, `code`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and the part `store` of the stage link. The requirements "The use of each part of the product panel" and "The code parts that the list of the component types reads" limit the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
 
 #### Scenario: A part of the asset files that is not valid
 

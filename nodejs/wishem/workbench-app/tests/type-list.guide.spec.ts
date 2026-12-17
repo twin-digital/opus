@@ -139,9 +139,13 @@ test('steps 1 to 5: the list of the component types', async ({ page }) => {
     await expect(row(page, 'Image')).toBeVisible()
 
     // Step 4: a definition file by hand shows the row `Coin` in 5 seconds, with no reload.
+    await page.evaluate(() => {
+      ;(window as { __noReload?: boolean }).__noReload = true
+    })
     await copyFile(join(fixture, 'coin.json'), join(folder, 'model', 'definitions', 'coin.json'))
     await expect(list(page).getByRole('button').first()).toContainText('Coin', { timeout: 5_000 })
     await expect(row(page, 'Coin').locator('[data-type-badges]')).toContainText('Script')
+    expect(await page.evaluate(() => (window as { __noReload?: boolean }).__noReload)).toBe(true)
     await expect(section(page).locator('[data-type-count]')).toHaveText('3')
     await expect(group(page)).toHaveCount(0)
 

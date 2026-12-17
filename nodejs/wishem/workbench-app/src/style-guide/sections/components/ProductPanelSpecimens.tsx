@@ -30,7 +30,7 @@ import { typeList } from '../../../components/type-list.js'
 import { Drive, type DriveSteps } from '../../Drive.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
-import { idleImports, RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
+import { idleImports, RING_HASH, runOnlyItem, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
 import { colorType, counterType, specimenTypes, SWITCH_TYPE, switchType, TARGET_FIELD } from './specimen-types.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
@@ -1001,6 +1001,7 @@ export const ProductPanelSpecimens = () => (
           onChange={keep}
           onClear={keep}
           run='running'
+          liveAssets={[runOnlyItem]}
           live={{ [COUNTER_COMPONENT]: { [COUNT_FIELD]: 7 } }}
           onKeepLive={keep}
         />

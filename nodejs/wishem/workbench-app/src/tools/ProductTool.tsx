@@ -36,7 +36,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { replaceImage } from './replace-image.js'
 import { NewImageDialog } from '../components/NewImageDialog.js'
-import { assetImageField, assetImageHash } from '../components/assets.js'
+import { assetImageField, assetImageHash, runOnlyItems } from '../components/assets.js'
 import { typeLabelError } from '../components/type-edit.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { newId } from './new-id.js'
@@ -98,6 +98,7 @@ export interface ProductToolProps {
   /**
    * Gets the model, the component type, and the origin. The origin `component` has the component: the designer
    * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
+   * The origin `list` has none: the designer pressed a row of the list of the component types.
    */
   onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' | 'list' }) => void
   /**
@@ -369,6 +370,10 @@ export const ProductTool = ({
         Object.fromEntries(entity.components.map(({ id, fields }) => [id, fields] as const))
       : undefined
   }, [run, liveModel, entityId])
+  const liveAssets = useMemo(
+    () => (run && liveModel && product ? runOnlyItems(product, liveModel, files.product) : undefined),
+    [run, liveModel, product, files.product],
+  )
   const asset = exists && selected.kind === 'asset' ? model?.assets.find(({ id }) => id === selected.id) : undefined
   const hash = asset && model && assetImageHash(asset, model.definitions)
   const assetEntry = useByteEntry(port, source === 'product' ? 'product-bytes' : 'bytes', hash)
@@ -521,6 +526,7 @@ export const ProductTool = ({
         waiting={waiting}
         live={live}
         run={run}
+        liveAssets={liveAssets}
         onKeepLive={
           input &&
           (async ({ component, field, value }) => {
