@@ -91,6 +91,35 @@ test('run of a Playwright package gives the files to turbo', () => {
   assert.deepEqual(made.calls, [`.$ pnpm exec turbo run test:ui --filter=${PIXI} -- tests/reconnect.spec.ts`])
 })
 
+test('matrix gives the style guide spec as 8 shard parts of its own, and no other part has it', () => {
+  const made = world(['nodejs/wishem/workbench-app/src/App.tsx'])
+  assert.equal(main(['matrix', '--base', 'abc'], made.io), 0)
+  const parts = partsOf(made.outputs).filter((part) => part.package === APP)
+  const guide = parts.filter((part) => part.files.includes('style-guide.spec.ts'))
+  assert.deepEqual(
+    guide.map((part) => [part.id, part.files]),
+    Array.from({ length: 8 }, (_, at) => [
+      `wishem-workbench-app-guide-${at + 1}`,
+      `tests/style-guide.spec.ts --project=style-guide --fully-parallel --shard=${at + 1}/8`,
+    ]),
+  )
+  const others = parts.filter((part) => !guide.includes(part)).flatMap((part) => part.files.split(' '))
+  assert.deepEqual(
+    others.sort(),
+    allSpecs(ROOT, 'nodejs/wishem/workbench-app').filter((file) => file !== 'tests/style-guide.spec.ts'),
+  )
+  assert.ok(parts.every((part) => part.files.split(' ').filter((file) => file.endsWith('.ts')).length <= 7))
+})
+
+test('run of a style guide shard sets the variable that stops the e2e servers, in loose env mode', () => {
+  const made = world([])
+  const files = ['tests/style-guide.spec.ts', '--project=style-guide', '--fully-parallel', '--shard=2/8']
+  assert.equal(main(['run', APP, ...files], made.io), 0)
+  assert.deepEqual(made.calls, [
+    `.$ env WISHEM_E2E_SERVERS=none pnpm exec turbo run test:ui --filter=${APP} --env-mode=loose -- ${files.join(' ')}`,
+  ])
+})
+
 test('run of a node --test package builds, then runs the files in the package folder', () => {
   const made = world([])
   const name = '@thrashplay/wishem-product-build'

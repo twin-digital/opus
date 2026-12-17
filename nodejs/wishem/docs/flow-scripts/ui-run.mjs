@@ -4,7 +4,7 @@
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { discoverPackages, UI_SPECS_PER_PART } from './check-change.mjs'
+import { discoverPackages, STYLE_GUIDE_SPEC, styleGuideSplit, UI_SPECS_PER_PART } from './check-change.mjs'
 import { isMain } from './main-guard.mjs'
 import { allSpecs, directSteps, isDirect, selectUi } from './ui-select.mjs'
 
@@ -20,15 +20,27 @@ const matrix = (base, io) => {
     .filter(([, specs]) => specs !== 'none')
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([name, selected]) => {
-      const specs = selected === 'all' ? allSpecs(io.root, io.packages.get(name).dir) : selected
+      const all = selected === 'all' ? allSpecs(io.root, io.packages.get(name).dir) : selected
+      const guide = styleGuideSplit(name)
+      const sharded = guide !== undefined && all.includes(STYLE_GUIDE_SPEC)
+      const specs = sharded ? all.filter((file) => file !== STYLE_GUIDE_SPEC) : all
       io.out(
         `UI-RUN ${name}: ${selected === 'all' ? 'all (' : ''}${specs.length} specs${selected === 'all' ? ')' : ''}`,
       )
-      return Array.from({ length: Math.ceil(specs.length / UI_SPECS_PER_PART) }, (_, at) => ({
-        id: `${name.split('/').pop()}-${at + 1}`,
+      const base = name.split('/').pop()
+      const lists = Array.from({ length: Math.ceil(specs.length / UI_SPECS_PER_PART) }, (_, at) => ({
+        id: `${base}-${at + 1}`,
         package: name,
         files: specs.slice(at * UI_SPECS_PER_PART, (at + 1) * UI_SPECS_PER_PART).join(' '),
       }))
+      if (!sharded) return lists
+      // Each shard of the style guide spec is a part of its own.
+      const shards = Array.from({ length: guide.shards }, (_, at) => ({
+        id: `${base}-guide-${at + 1}`,
+        package: name,
+        files: [STYLE_GUIDE_SPEC, ...guide.args, `--shard=${at + 1}/${guide.shards}`].join(' '),
+      }))
+      return [...lists, ...shards]
     })
   io.output(`parts=${JSON.stringify(parts)}`)
   return 0
@@ -47,8 +59,16 @@ const run = (name, files, io) => {
     io.out(`UI-RUN ${name} has no test:ui`)
     return 2
   }
-  if (!isDirect(script))
-    return io.exec(['pnpm', 'exec', 'turbo', 'run', 'test:ui', `--filter=${name}`, '--', ...files], io.root)
+  if (!isDirect(script)) {
+    const guide = styleGuideSplit(name)
+    const env = guide !== undefined && files.some((file) => guide.args.includes(file)) ? guide.env : undefined
+    const turbo = ['pnpm', 'exec', 'turbo', 'run', 'test:ui', `--filter=${name}`]
+    // turbo passes a variable that turbo.json does not name only in the loose mode.
+    return io.exec(
+      [...(env ? ['env', ...env] : []), ...turbo, ...(env ? ['--env-mode=loose'] : []), '--', ...files],
+      io.root,
+    )
+  }
   const built = io.exec(
     [
       'pnpm',
