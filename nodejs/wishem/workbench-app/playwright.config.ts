@@ -55,6 +55,7 @@ const servers = [
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
+  server('stage-select'),
   server('packages'),
   server('agent-packages'),
   server('session-errors'),
@@ -309,6 +310,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-keys'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-select',
+      testMatch: 'stage-select.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('stage-select'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

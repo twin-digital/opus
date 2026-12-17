@@ -1,0 +1,5 @@
+{
+  "id": "ct_42ebc682-17f8-499f-af01-dbaa23f04798",
+  "label": "Badge",
+  "fields": [{ "id": "fld_66072188-528d-47d3-8d48-bc20728f1518", "label": "text", "type": "string" }]
+}
