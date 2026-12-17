@@ -71,6 +71,27 @@ test('reconcile: only the claims of the current session stay', (t) => {
   )
 })
 
+test('reconcile: during a handover the claims of the drain session and of the lead session stay', (t) => {
+  const s = setup(t, { L: fact(), D: fact({ session: 'S0' }), X: fact({ session: 'S9' }) })
+  lead(s.put)
+  s.put(20, { ev: 'dispatched', issue: 5, agent: 'D', session: 'S0' })
+  s.put(20, { ev: 'dispatched', issue: 6, agent: 'X', session: 'S9' })
+  reconcile(s.state(), {
+    now: NOW,
+    facts: (id) => s.table[id],
+    drain: 'S0',
+    append: (fields) => {
+      s.written.push(fields)
+      appendEventTo(s.dir, fields, new Date(NOW))
+    },
+  })
+  assert.deepEqual(s.written, [{ ev: 'returned', agent: 'X', why: 'other session', by: 'reconcile' }])
+  assert.deepEqual(
+    s.state().agents.map((claim) => claim.id),
+    ['L', 'D'],
+  )
+})
+
 test('reconcile: an unread log keeps the claim, lists it as unread, and writes no event', (t) => {
   const s = setup(t, { A1: fact({ unread: true }) })
   s.put(20, { ev: 'dispatched', issue: 5, agent: 'A1' })

@@ -18,6 +18,7 @@ import {
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { STATE_DIR } from './control-lib.mjs'
+import { drainSession } from './drain-lib.mjs'
 import { applyControl, orderLine, readControl } from './milestone-control.mjs'
 import { logFacts } from './claim-check.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
@@ -451,6 +452,7 @@ export const buildSnapshot = async ({
         reconciled = reconcile(events.state, {
           now,
           facts,
+          drain: drainSession(),
           append: (fields) => appendEventTo(dir, fields, new Date(now)),
         })
         eventsError = reconciled.error ?? eventsError
