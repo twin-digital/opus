@@ -1065,7 +1065,15 @@ const runParts = async (context) => {
           continue
         }
       }
-      const env = item.unit ? { WISHEM_HEAVY_UNIT: '1', VITEST_MAX_WORKERS: String(item.unit) } : undefined
+      const env =
+        item.unit ?
+          {
+            WISHEM_HEAVY_UNIT: '1',
+            // The part keeps its place in the unit queue across calls.
+            WISHEM_HEAVY_PLACE: sha256(`${io.root}\0${item.id}`).slice(0, 16),
+            VITEST_MAX_WORKERS: String(item.unit),
+          }
+        : undefined
       result = await io.exec({ command: item.command, root: io.root, wait, env })
       if (result.status !== 75 || io.stopSignal?.()) break
     }
