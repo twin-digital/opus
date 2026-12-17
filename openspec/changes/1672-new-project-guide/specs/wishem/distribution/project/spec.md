@@ -4,7 +4,7 @@
 
 ### Requirement: One command makes a new project
 
-`wishem new <folder>` SHALL make the folder of a new project, print its absolute path, run no package manager, and end with exit code 0. The folder SHALL hold `README.txt`, `PROJECT-GUIDE.md`, `.gitignore`, `workbench/model/` (a copy of the base model folder), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, `product/scripts/`, `product/tests/`, and the files of `wishem/distribution/project-packages`.
+The command `wishem new <folder>` SHALL make the folder of a new project and print its absolute path. The folder SHALL hold `README.txt`, `PROJECT-GUIDE.md`, `.gitignore`, `workbench/model/` (a copy of the model folder of the base workbench), `product/model/definitions/`, `product/model/state.json`, `product/views/react/`, `product/scripts/`, `product/tests/`, and the workspace files of `wishem/distribution/project-packages`. The command SHALL run no package manager and end with exit code 0.
 
 #### Scenario: A new project
 
