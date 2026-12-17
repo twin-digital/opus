@@ -10,6 +10,7 @@ import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
 import { formatMeasures, measureRun, writeMeasures } from './measures.js'
 import { copyPictures } from './pictures.js'
+import { preflight, type Colour } from './preflight.js'
 import { initRun, readRun, startRun } from './run.js'
 import { scanTranscript } from './scan.js'
 import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
@@ -26,6 +27,7 @@ export const USAGE = `usage:
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
   wishem-image-trial pictures <run>
+  wishem-image-trial preflight <run>
   wishem-image-trial designer <run>
   wishem-image-trial measures <run>
   wishem-image-trial evaluate <run> [--image-service <url>]
@@ -50,6 +52,7 @@ export interface CliOptions {
   clock?: () => number
   submit?: SubmitOptions
   baseline?: BaselineOptions
+  preflight?: { driver?: string; colour?: Colour }
   /**
    * Ends the command `gateway`. The default is `SIGTERM` or `SIGINT`.
    */
@@ -142,6 +145,9 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         `${[...lines, `pictures: ${String(files.length)} files in ${join((await readRun(run)).work ?? '', 'pictures')}`].join('\n')}\n`,
       )
       return 0
+    }
+    if (command === 'preflight' && count === 2) {
+      return (await preflight(run, { ...options.preflight, io })).pass ? 0 : 1
     }
     if (command === 'designer' && count === 2) {
       return await runDesigner(run, { io })

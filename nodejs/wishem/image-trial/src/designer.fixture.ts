@@ -97,6 +97,12 @@ export const finalLine = (denials: readonly { id: string; file: string; tool?: s
   })
 
 /**
+ * The `result` line of a call with the last answer text. It has no refusal.
+ */
+export const answerLine = (text: string): string =>
+  JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: text, permission_denials: [] })
+
+/**
  * A fake Claude command for tests: a Node.js script. `FAKE_CLAUDE_BEHAVIOR` (JSON) gives its behavior:
  * `record` (a file for the arguments, the standard input, the working folder, the environment, and the pid),
  * `child` (a file for the pid of a child in the same process group), `ignoreTerm`, `waitBefore` (a file that the test

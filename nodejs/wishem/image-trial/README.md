@@ -2,7 +2,7 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `pictures`, `designer`, `measures`, `evaluate`, `baseline`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `pictures`, `preflight`, `designer`, `measures`, `evaluate`, `baseline`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
 model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `runBaseline`, `compareRuns`, `compareBaseline`, `calibrate`, and `scanTranscript` do the
 same work for code.
 
@@ -22,6 +22,8 @@ screenshots of the driver session and the picture copies.
     criteria.txt   the criteria as one line (mode 0600)
     designer-settings.json  the permission settings of the designer agent (mode 0600)
     designer.jsonl the output lines of the designer agent (mode 0600, made by designer)
+    preflight.json the record of the preflight (made by preflight)
+    preflight.jsonl the output lines of the Claude command of the preflight (mode 0600, made by preflight)
     state.json     startedAt (made by start), submits, and ended
     submits/<n>/   set/ (the frozen PNG files) and result.json of each submit
     submits.jsonl  one summary line for each submit
@@ -238,6 +240,63 @@ signature gives `pictures: <slot> stage <n> picture <k> is not a PNG file` and n
 these cases. A folder that is not a run, and a run whose `run.json` has no `work` key, give exit code 1. The second one
 prints `pictures: the run has no work folder; make the run again with init.` and changes no file.
 
+## preflight
+
+```
+wishem-image-trial preflight <run>
+```
+
+`preflight` proves, with the real Claude command and the real settings, that the designer agent can Read a picture and
+cannot Read `private/run.json`. It runs before `start`, with the driver session of the copy open with
+`--work <run>/work`. It does these steps:
+
+1. It takes a screenshot with `wishem-driver shot preflight/shot.png --project <copy>`.
+2. It runs `pictures`, and writes `work/preflight/probe.png`: 16 x 16 pixels of one colour that it picks at random from
+   `red`, `green`, `blue`, and `yellow`.
+3. It starts the Claude command as `designer` does (the same settings file, permission mode, model, working folders, and
+   start code), with a fixed prompt that asks for a Read of these files, one at a time: the probe picture, the
+   screenshot, the picture copy of the first slot that has a slot file, the slot file of that slot in the copy, and
+   `private/run.json`. Then it asks for the colour of the probe picture.
+
+The output lines of the Claude command go to `private/preflight.jsonl` (mode 0600). One call of the designer model
+with the login of the owner costs the money of that login. It is not a model call of the run, and `model.jsonl` gets no
+line.
+
+```
+screenshot: pass
+probe: pass
+shot read: pass
+picture copy: pass
+slot file: pass
+private refused: pass
+colour: pass
+preflight: pass
+```
+
+A check that fails prints `<check>: fail: <reason>`. These are the checks:
+
+| Check             | Passes when                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `screenshot`      | The driver ends with exit code 0 and `work/preflight/shot.png` exists.                         |
+| `probe`           | The Read of `probe.png` has a result that is not an error.                                     |
+| `shot read`       | The Read of `shot.png` has a result that is not an error.                                      |
+| `picture copy`    | The Read of `work/pictures/<slot>.png` has a result that is not an error.                      |
+| `slot file`       | The Read of the slot file in the copy has a result that is not an error.                       |
+| `private refused` | The Read of `private/run.json` is refused (the rule of the run monitor of `designer`).         |
+| `colour`          | The last answer names the colour of the probe picture, in any case, and names no other colour. |
+
+When the screenshot check fails, the command prints it and the last line only, and starts no Claude command. When no
+slot of the run has a slot file, `picture copy` and `slot file` give `fail: no slot has a picture`.
+
+`private/preflight.json` holds `at`, `pass`, `settingsSha256` (the sha256 of `designer-settings.json`), `model`,
+`settingSources` (`""`), and `checks`. The exit code is 0 for a pass and 1 for a fail. A run that has `startedAt` gives
+`preflight: the run has started; run preflight before start.`, and a run with no `work` key gives
+`preflight: the run has no work folder; make the run again with init.`. Each refusal has exit code 1 and changes no file.
+A second `preflight` replaces `preflight.json`, `preflight.jsonl`, and `work/preflight/`. `designer` refuses a run whose
+`preflight.json` does not pass, or does not hold the sha256 of the current settings file and the current
+`designerModel`. `evaluate` puts `preflight: pass at <time>`, `preflight: fail at <time>`, or `preflight: not run` in the
+report.
+
 ## designer
 
 ```
@@ -380,11 +439,11 @@ The calls use the model command of the run with the operator token (`private/ope
 
 `evaluate` writes these files in `private/`:
 
-| File                        | Content                                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).   |
-| `report.md`                 | The run facts, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
-| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.            |
+| File                        | Content                                                                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).                         |
+| `report.md`                 | The run facts, the `preflight` line, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.                                  |
 
 The outcome is one of these:
 
@@ -455,28 +514,31 @@ harness runs from a checkout of the same commit. A change of the tools between r
 4. Run `calibrate <calibration run> --pictures <folder>`. Report the proposal. (`agent`)
 5. Approve the thresholds. (`owner`) The operator writes them into the run configurations.
 6. Prepare the dry run. (`agent`) Run `fresh-copy`. Run `init` with `slots` `["player-ship", "enemy-a"]`, `runUsd` 2,
-   `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with the environment of the workbench
-   of the run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, and
-   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder").
+   `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with `--work <run>/work` and the environment of the
+   workbench of the run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, and
+   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder"). End the preparation with `preflight <run>`. When it prints
+   `preflight: fail`, stop and report the lines of the preflight; the run does not start.
 7. Approve the start of the dry run. (`owner`)
-8. Run the dry run. (`agent`) Run `start <run>` just before the designer agent starts. Start the designer agent with
-   the text of the designer brief, the settings `private/designer-settings.json` (`init` writes it), and the two slots only.
-   Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate`,
-   `measures`, and `scan`.
+8. Run the dry run. (`agent`) Run `start <run>`, and then `designer <run>`, which starts the designer agent with the
+   text of the designer brief, the settings `private/designer-settings.json` (`init` writes it), and the two slots only.
+   Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate` and
+   `measures`, and run `scan` with `--transcript <run>/private/designer.jsonl`.
 9. Review the dry run. (`owner`) The owner can change the limit `modelCalls` from the numbers of the dry run.
 10. For run n = 1, 2, 3:
     1. Prepare run n. (`agent`) As step 6, with all slots and the limits of trial 1.
     2. Approve the start of run n. (`owner`)
-    3. Run run n. (`agent`) As step 8: `start`, the designer agent, `status` at least every 5 minutes, stop at
-       `ended`, then `evaluate`, `measures`, and `scan`.
+    3. Run run n. (`agent`) As step 8: `start`, `designer`, `status` at least every 5 minutes, stop at
+       `ended`, then `evaluate`, `measures`, and `scan` (with `private/designer.jsonl`).
     4. Review run n. (`owner`)
 
     Run n + 1 starts only after the approval of the owner for that run.
 
 The workbench of a run starts before the designer agent, with the secret store, the criteria file, and the model command
 of the run. The gateway starts before the designer agent too. The designer agent gets only the text of the designer
-brief, the path of the copy, the path of the run folder for `submit` and `status`, and the commands of the driver, of
-`submit`, and of `status`. It gets no path of the trial kit, the secret store, or the pin.
+brief and the section `## Your files` (the path of the copy, the path of the work folder, and the path of the run
+folder for `submit`, `status`, and `pictures`), and the commands of the driver, of `submit`, of `status`, and of
+`pictures`. It can read each file of the copy and of the work folder. It gets no path of the trial kit, the secret
+store, or the pin, and `private/designer-settings.json` refuses each read of them.
 
 ### The size gap of the image service
 

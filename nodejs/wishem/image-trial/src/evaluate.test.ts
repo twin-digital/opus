@@ -665,3 +665,31 @@ describe('the count of tries of scan', () => {
     expect(done.report).not.toContain('[3, 9]')
   })
 })
+
+describe('the preflight in the report', () => {
+  it('gives pass and fail with the time, and not run without a record', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    const none = await evaluate(world)
+    expect(none.report).toContain('\npreflight: not run\n')
+
+    for (const [pass, text] of [
+      [true, 'preflight: pass at 2026-12-18T10:02:00.000Z'],
+      [false, 'preflight: fail at 2026-12-18T10:02:00.000Z'],
+    ] as const) {
+      await writeFile(
+        join(world.privateFolder, 'preflight.json'),
+        JSON.stringify({
+          at: '2026-12-18T10:02:00.000Z',
+          pass,
+          settingsSha256: 's',
+          model: 'm',
+          settingSources: '',
+          checks: [],
+        }),
+      )
+      const done = await evaluate(world)
+      expect(done.report).toContain(`\n${text}\n`)
+    }
+  })
+})

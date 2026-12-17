@@ -8,3 +8,4 @@ Rulings of the plan: /workspace/.agent/wishem/reports/2668/2668-r1-rulings.txt (
 - Task 2: done in code (UI test passed 5 runs: 3 plain, 2 under load; break test shown in report). Review T2-I1 (Important, no red run of the UI test) escalated to the lead. T2-M1 deferred. Tasks 3 and 4 not started.
 - Sublead run 2: Task 3 done and reviewed (T3-M1, T3-M2 deferred).
 - Task 4: code done and reviewed. T4-I1 (Important) escalated: needs a ruling, then a fixer and re-review. T4-M1, T4-M2 deferred. Task 5 not started.
+- Sublead run 3: Task 5 done and reviewed (T5-M1, T5-M2 deferred). All tasks done.

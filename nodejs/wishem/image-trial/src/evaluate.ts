@@ -145,6 +145,21 @@ const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string 
   : ended.why === 'pass' ? `pass at submit ${String(ended.submit)}`
   : ended.why
 
+const preflightText = async (run: string): Promise<string> => {
+  const text = await readOrNull(join(run, PRIVATE, 'preflight.json'))
+  if (text === null) {
+    return 'preflight: not run'
+  }
+  try {
+    const { at, pass } = JSON.parse(text) as { at?: unknown; pass?: unknown }
+    return typeof at === 'string' && typeof pass === 'boolean' ?
+        `preflight: ${pass ? 'pass' : 'fail'} at ${at}`
+      : 'preflight: not run'
+  } catch {
+    return 'preflight: not run'
+  }
+}
+
 const reachableText = (paths: readonly string[]): string => (paths.length === 0 ? 'none' : paths.join(', '))
 
 const reportOf = (o: {
@@ -157,6 +172,7 @@ const reportOf = (o: {
   ended: Awaited<ReturnType<typeof runStatus>>['ended']
   measures: readonly string[]
   scan: number | undefined
+  preflight: string
 }): string => {
   const { facts, chosen, evaluated } = o
   const prior = priorSlots(chosen)
@@ -174,6 +190,8 @@ const reportOf = (o: {
     `- Model of the judge: ${facts.judge.model}`,
     `- Model of the leak check: ${facts.judge.checkModel}`,
     `- Leak check: ${facts.leakCheck ?? 'on'}`,
+    '',
+    o.preflight,
     '',
     `Outcome: ${o.outcome} (submit ${String(chosen.n)})`,
     '',
@@ -388,9 +406,21 @@ export const evaluateRun = async (
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)
+  const preflight = await preflightText(run)
   const writtenSteps = await writtenStepsOf(facts)
   await writeFile(join(folder, 'run.json'), `${JSON.stringify({ ...facts, writtenSteps }, null, 2)}\n`, { mode: 0o600 })
-  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, raw, ended, measures, scan })
+  const report = reportOf({
+    facts,
+    at: evaluated.at,
+    chosen,
+    outcome,
+    evaluated,
+    raw,
+    ended,
+    measures,
+    scan,
+    preflight,
+  })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
   const full = facts.baseline === true ? await withBaseline(run, report, baseline) : report
   return { outcome, report: full, summary: summaryOf(outcome, chosen.n, evaluated) }
