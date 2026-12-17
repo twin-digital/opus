@@ -6,7 +6,18 @@ To make a project, run `wishem new <folder>`. To start the workbench, go into th
 
 ## Part 1: Make a game in the page
 
-The steps of this part come with the controls of the page.
+The steps of this part use only the page. Each step names a control by its label and gives the result that you see. The code of the script and of the view is in part 2, in the blocks `Player.ts` and `Player.tsx` of the section "The example game".
+
+1. Run `wishem new my-game`. Run `cd my-game`. Run `wishem workbench`. Open the address that the command prints in a browser. Result: the page shows the text `No entities yet.` and the button `Create entity`.
+2. Select `Create entity`. Result: the list `Entities` shows one entity, and the inspector shows the heading `No components`.
+3. Select `New component type`. Type `Player` in the field `Label`. Select `Create`. Result: the panel `Component type Player` opens and shows `No fields`.
+4. Make four fields, one after the other, with the labels `x`, `move`, `coinX`, and `score`. For each field, select `Add field`, type the name in the field `Label`, select `number` in the select `Type`, and select `Add`. Result: the panel shows `x · number`, `move · number`, `coinX · number`, and `score · number`.
+5. Select `Back to the product panel`. Select the entity in the list `Entities`. In the select `Component type`, select `Player`. Select `Add component`. Result: the inspector shows the component `Player` with its four fields.
+6. In the inspector, select the button `Player`. In the panel, select the tab `Code`. Select `New script`. Result: the page shows `Made scripts/Player.ts.`, and the editor has the focus.
+7. Press `Ctrl+A` in the editor. Type the code of the block `Player.ts` of part 2. Press `Ctrl+S`. Result: the page shows `Saved.`
+8. Select `New view`. Result: the page loads again, the panel stays open, and it shows `Made views/Player.tsx.` Press `Ctrl+A` in the editor. Type the code of the block `Player.tsx` of part 2. Press `Ctrl+S`. Result: the page shows `Saved.`
+9. Select `Back to the product panel`. Reload the page in the browser. In the toolbar `Product controls`, select `Run`. Result: the state is `Running`. The stage shows `Score 0`, the button `Player`, and the text `Coin`.
+10. Click the stage. Hold the key `ArrowRight`. Result: the button `Player` moves to the right. When it reaches the coin, the stage shows `Score 1`. Release the key.
 
 ## Part 2: The files of the project
 

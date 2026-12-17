@@ -190,7 +190,7 @@ The tests are `scripts/export-runner.test.ts`, `scripts/export-routes.test.ts`, 
 
 `GET /@wishem/guide` and `HEAD /@wishem/guide` of the page server (`scripts/guide-routes.ts`) send the file `PROJECT-GUIDE.md` of the project root of `--project` as `text/plain; charset=utf-8` with `Cache-Control: no-store`. The route reads the file at each request, so a change shows with no restart. With no `--project`, or with no such file, the answer is 404 with `GUIDE_MISSING`. A read error that is not `ENOENT` gives 500 with `The guide cannot be read.`. A different method gets 405. No answer holds an absolute path.
 
-`GUIDE_PATH` of `src/tools/page-parts.ts` is the same path for the page. Issue #1921 uses it for the link `Guide` of the menu `Project` (`guideHref` of `AppBar`). The tests are `scripts/guide-routes.test.ts` and `src/start.project.test.ts`.
+`GUIDE_PATH` of `src/tools/page-parts.ts` is the same path for the page. Issue #1921 uses it for the link `Guide` of the menu `Project` (`guideHref` of `AppBar`). The tests are `scripts/guide-routes.test.ts` and `src/start.project.test.ts`. `tests/guide-walk.guide.spec.ts` (project `guide-walk`) does the steps of part 1 of the guide in a copy of the fixture `tests/fixtures/guide-walk/` on its own server `--guide-walk`.
 
 ### Product constructs
 
