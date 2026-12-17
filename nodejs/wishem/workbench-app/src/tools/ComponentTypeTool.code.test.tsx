@@ -361,6 +361,39 @@ describe('ComponentTypeTool tab Code with an editor', () => {
     expect(text()).not.toContain('Not saved')
   })
 
+  it('shows a text that lands during the save, after the answer', async () => {
+    let finish: (outcome: SaveCodeOutcome) => void = () => undefined
+    save.mockReturnValue(new Promise((done) => (finish = done)))
+    draw()
+    type('x')
+    await press('Save')
+    set(codeOf(`x${SCRIPT}`))
+    set(codeOf('export default { wish: 1 }\n'))
+    await act(async () => {
+      finish({ status: 'saved', seq: 1, problems: [], more: 0 })
+      await new Promise((done) => setTimeout(done, 0))
+    })
+    expect(doc()).toBe('export default { wish: 1 }\n')
+    expect(text()).not.toContain('Not saved')
+    expect(text()).not.toContain('changed outside the editor')
+  })
+
+  it('asks for a text that lands during the save when the draft is dirty after the answer', async () => {
+    let finish: (outcome: SaveCodeOutcome) => void = () => undefined
+    save.mockReturnValue(new Promise((done) => (finish = done)))
+    draw()
+    type('x')
+    await press('Save')
+    set(codeOf('export default { wish: 1 }\n'))
+    type('y')
+    await act(async () => {
+      finish({ status: 'saved', seq: 1, problems: [], more: 0 })
+      await new Promise((done) => setTimeout(done, 0))
+    })
+    expect(doc()).toBe(`yx${SCRIPT}`)
+    expect(text()).toContain('scripts/Count.ts changed outside the editor.')
+  })
+
   it('marks the line of a go-to in the editor', () => {
     const reveal: Reveal = {
       n: 1,

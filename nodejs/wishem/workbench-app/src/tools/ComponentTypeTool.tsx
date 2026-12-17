@@ -182,6 +182,7 @@ export const ComponentTypeTool = ({
   leavingRef.current = leaving
   const pendingClose = useRef<() => void>(undefined)
   const savingPath = useRef<string>(undefined)
+  const skipped = useRef(new Map<string, string>())
 
   const info = scriptStatus({ part: code, componentType: type, fault })
   const definition = model?.definitions.find((candidate) => candidate.id === type)
@@ -201,6 +202,26 @@ export const ComponentTypeTool = ({
   }
 
   // A new text of a file with a draft: a clean draft shows it; a dirty draft keeps its text and asks.
+  const compareText = (path: string, current: Record<string, string>): boolean => {
+    const draft = drafts.current.get(path)
+    const text = Object.hasOwn(current, path) ? current[path] : undefined
+    if (draft === undefined || text === undefined || text === draft.base) {
+      return false
+    }
+    if (savingPath.current === path) {
+      skipped.current.set(path, text)
+      return false
+    }
+    if (draft.state.doc.toString() === text) {
+      drafts.current.set(path, { ...draft, base: text })
+    } else if (isDirty(draft)) {
+      setOutside(path)
+    } else {
+      drafts.current.set(path, { base: text, state: createEditorState(path, text) })
+    }
+    return true
+  }
+
   useEffect(() => {
     let changed = false
     // A file that leaves the code part leaves with its draft.
@@ -223,19 +244,8 @@ export const ComponentTypeTool = ({
         setLeaving(remaining)
       }
     }
-    for (const [path, draft] of drafts.current) {
-      const text = Object.hasOwn(code, path) ? code[path] : undefined
-      if (text === undefined || text === draft.base || savingPath.current === path) {
-        continue
-      }
-      changed = true
-      if (draft.state.doc.toString() === text) {
-        drafts.current.set(path, { ...draft, base: text })
-      } else if (isDirty(draft)) {
-        setOutside(path)
-      } else {
-        drafts.current.set(path, { base: text, state: createEditorState(path, text) })
-      }
+    for (const path of Array.from(drafts.current.keys())) {
+      changed = compareText(path, code) || changed
     }
     if (changed) {
       touch()
@@ -309,6 +319,7 @@ export const ComponentTypeTool = ({
     const path = shownFile
     const text = draft.state.doc.toString()
     savingPath.current = path
+    skipped.current.delete(path)
     setSaving(true)
     const outcome = await saveCode({ target, path, code: text, base: draft.base })
     savingPath.current = undefined
@@ -330,6 +341,11 @@ export const ComponentTypeTool = ({
         more: outcome.more,
         note: savedText(outcome),
       })
+      // A text that landed during the save is compared again.
+      const landed = skipped.current.get(path)
+      if (landed !== undefined && compareText(path, { [path]: landed })) {
+        touch()
+      }
     }
   }
   const takeText = (path: string, keep: boolean) => {
