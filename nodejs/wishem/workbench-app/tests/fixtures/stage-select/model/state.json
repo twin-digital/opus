@@ -1,0 +1,40 @@
+{
+  "entities": [
+    {
+      "id": "e_dccdb8b7-e959-4132-98fb-ccad114ac830",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_b805b062-f697-4e5e-9ec5-93238b6695ee",
+          "type": "ct_791be2b4-19c0-497b-869d-20bd038597ec",
+          "enabled": true,
+          "fields": { "fld_ad728115-f368-4c90-b2f4-d6b2567ca6bf": 0 }
+        },
+        {
+          "id": "c_d3612aba-29cb-45dc-bc8b-f3349325b009",
+          "type": "ct_42ebc682-17f8-499f-af01-dbaa23f04798",
+          "enabled": true,
+          "fields": { "fld_66072188-528d-47d3-8d48-bc20728f1518": "Hero" }
+        }
+      ]
+    },
+    {
+      "id": "e_ab75ca18-a771-4183-9646-9a6f4b0b352d",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_520f60ed-71ef-44a0-ad97-71277454565a",
+          "type": "ct_5e26a6ac-f217-457a-9007-89dffeaa70d0",
+          "enabled": true,
+          "fields": { "fld_371644e4-2bde-4ed2-8aed-38299d030b3e": 1 }
+        },
+        {
+          "id": "c_0b6c3a52-8f4e-4d1a-9a57-3c2e7d9b1f60",
+          "type": "ct_5994c154-8574-4b2e-a8ce-732c5d4c3159",
+          "enabled": true,
+          "fields": { "fld_eb7270db-cc2c-4c2e-b20d-8343eaf13d88": 200, "fld_1ed7b2ab-88ad-4ac3-a18c-296b7f42b0e5": 120 }
+        }
+      ]
+    }
+  ]
+}

@@ -1116,6 +1116,36 @@ Stop the server with Ctrl+C.
 
    Result: `1 passed`. The test "steps 1 to 8: duplicate, the menu, the keys, a run, and a rewind" is in `tests/duplicate.guide.spec.ts`. In a `finally`, it rewinds the hub, stops `play`, and writes the original `state.json` again.
 
+## Select an entity on the stage
+
+These are the results after change 1670. No run on `main` is possible.
+
+Start the server with the command below and open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The product has the entity Player (the views `Player` and `Badge`) and the entity Coin (at 200, 120).
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-select --port 4799
+```
+
+1. Press Run. Hold Alt and click the coin. Result: the entity list marks `Coin, Position` (`aria-current`), the inspector shows the coin, and the stage shows one ring around the coin.
+2. Click the wish box. Hold Alt and click the button `Jump`. Result: the entity list marks `Player, Badge`, the text stays `Jumps 0`, and the wish box keeps the focus. Click `Jump` with no key. Result: `Jumps 1`, and `Player, Badge` stays marked.
+3. Result of step 2: the stage shows two rings, one around the view `Player` and one around the view `Badge`, and no ring around the coin.
+4. Select `Coin, Position` in the entity list. Result: one ring around the coin. In the inspector, set `x` of `Position` to 260. Result: the coin and its ring move to the right.
+5. Press `Selection outline`. Result: the button is not pressed, and the stage shows no ring. The coin is at the same place, and the picture has the same size. Hold Alt and click the player. Result: the entity list marks `Player, Badge`, and no ring shows. Press Stop, and reload the page. Result: `Selection outline` is not pressed. Press Run. Hold Alt and click the coin. Result: the entity list marks `Coin, Position`, and no ring shows. Press `Selection outline`. Result: the button is pressed, and one ring shows around the coin. Press Stop.
+6. Press Run, then Pause. Hold Alt and click the coin. Result: the coin is selected. Click `Jump` with no key. Result: `Jumps 1` (the run began after step 5, so the count starts at 0), and the selection does not change.
+7. Select the tab `Packages`. Hold Alt and click the coin. Result: the tab `Game` shows, with the coin in the inspector. Hold Alt and click a free place of the stage. Result: the coin stays selected.
+
+Stop the server with Ctrl+C.
+
+### The selection as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=stage-select
+   ```
+
+   Result: `5 passed`. Each test starts its own run, so the count of `Jump` starts at 0 in each test.
+
 ## A script that cannot be loaded
 
 A file of the product scripts with a fault does not stop the workbench. The tab `Problems` shows one row for the file, with the product stopped and with the product running. The terminal shows the problem as before.

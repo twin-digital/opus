@@ -1,0 +1,5 @@
+{
+  "id": "ct_791be2b4-19c0-497b-869d-20bd038597ec",
+  "label": "Player",
+  "fields": [{ "id": "fld_ad728115-f368-4c90-b2f4-d6b2567ca6bf", "label": "jumps", "type": "number" }]
+}

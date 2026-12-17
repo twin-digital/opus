@@ -20,6 +20,7 @@ describe('constants', () => {
       version: 1,
       dockFolded: false,
       largerStage: false,
+      hideOutline: false,
     })
   })
 })
@@ -32,6 +33,7 @@ describe('readLayout', () => {
       dockFolded: true,
       panelWidth: 520,
       largerStage: false,
+      hideOutline: true,
       tab: 'packages',
     }
     const storage = storageOf(JSON.stringify(full))
@@ -91,6 +93,23 @@ describe('readLayout', () => {
       dockFolded: true,
       largerStage: true,
     })
+  })
+
+  it('gives hideOutline false for a record with no field', () => {
+    const layout = readLayout(storageOf('{"version":1,"dockFolded":false,"largerStage":false}'))
+    expect(layout.hideOutline).toBe(false)
+  })
+
+  it.each(['"true"', '1', '0', 'null', '[]', '{}'])('gives hideOutline false for a field that is %s', (value) => {
+    expect(readLayout(storageOf(`{"version":1,"hideOutline":${value}}`)).hideOutline).toBe(false)
+  })
+
+  it('reads and stores hideOutline true', () => {
+    const layout = readLayout(storageOf('{"version":1,"hideOutline":true}'))
+    expect(layout.hideOutline).toBe(true)
+    const storage = { setItem: vi.fn() }
+    writeLayout(storage, layout)
+    expect(JSON.parse(storage.setItem.mock.calls[0]?.[1] as string)).toMatchObject({ hideOutline: true })
   })
 
   it('keeps the tab', () => {

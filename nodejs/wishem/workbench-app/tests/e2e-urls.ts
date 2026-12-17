@@ -25,6 +25,7 @@ export const E2E_SERVERS = [
   'input-map',
   'run-keys',
   'stage-keys',
+  'stage-select',
   'packages',
   'agent-packages',
   'session-errors',
