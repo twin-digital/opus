@@ -170,7 +170,10 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     expect(removedFourth).toMatchObject({ ok: true })
     await expect(sectionItems).toHaveCount(3, { timeout: WAIT })
 
-    await page.getByRole('button', { name: /^Generator/ }).click({ timeout: WAIT })
+    await page
+      .getByRole('navigation', { name: 'Entities' })
+      .getByRole('button', { name: /^Generator/ })
+      .click({ timeout: WAIT })
     await expect(page.getByText('asset-list', { exact: true })).toHaveCount(1, { timeout: WAIT })
     await expect(items(page)).toHaveCount(2, { timeout: WAIT })
     await expect(items(page).nth(0)).toContainText('a_1fffffff', { timeout: WAIT })
