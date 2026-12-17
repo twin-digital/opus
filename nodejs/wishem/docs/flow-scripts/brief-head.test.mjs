@@ -1,7 +1,7 @@
 // Usage: node --test brief-head.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { briefHead, checkLine } from './brief-head.mjs'
+import { briefHead, checkLine, issueFault } from './brief-head.mjs'
 import { argvFaults } from './dispatch-check.mjs'
 import { DELEGATION_ROLES, ROLE_MODELS } from './role.mjs'
 
@@ -58,4 +58,14 @@ test('each role of ROLE_MODELS gets a Check line that has no fault, and only DEL
     ]
     assert.deepEqual(argvFaults(argv), [], role)
   }
+})
+
+test('issueFault() finds the number of an old issue in a copied brief', () => {
+  const brief = (body) => `Role: planner\nIssue: #2590\nCheck: --row "#2590 x"\n${body}\n`
+  assert.equal(issueFault(brief('Do issue #2590. gh api repos/twin-digital/opus/issues/2590'), 2590), null)
+  assert.equal(issueFault(brief('Mention #11 and PR #5.'), 2590), null)
+  assert.equal(issueFault(`Role: planner\nIssue: #2590\nCheck: --row "#1918 x"\n`, 2590), '#1918 in the line Check')
+  assert.equal(issueFault(brief('Do issue #1918.'), 2590), '#1918 in "issue #1918"')
+  assert.equal(issueFault(brief('gh api repos/twin-digital/opus/issues/1661'), 2590), '#1661 in "issues/1661"')
+  assert.equal(issueFault(brief('Closes #1661'), 2590), '#1661 in "Closes #1661"')
 })

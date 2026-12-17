@@ -13,3 +13,21 @@ export const checkLine = (role = '<role>', { counts = false } = {}) => {
 
 /** Returns the three lines of the brief head: `Role:`, `Issue:`, and the `Check:` line of the role. */
 export const briefHead = (role = '<role>', issue = '<n>') => `Role: ${role}\nIssue: #${issue}\n${checkLine(role)}`
+
+// The places of a brief where a number is the issue of the work: the line Check, a `Closes` word, an API path.
+const ISSUE_PLACES = [/^[ \t]*Check:.*?#(\d+)/gm, /\b(?:issue|Closes|Fixes|Resolves) #(\d+)/gi, /\bissues\/(\d+)\b/g]
+
+/**
+ * Returns a text that names the first number of another issue than `issue` in the places of the brief where the number is
+ * the issue of the work, or `null`. A copy of an old brief keeps the old number in these places.
+ */
+export const issueFault = (brief, issue) => {
+  const body = brief.replace(/^[ \t]*Issue:.*$/m, '')
+  for (const place of ISSUE_PLACES)
+    for (const found of body.matchAll(place)) {
+      if (Number(found[1]) === issue) continue
+      const text = found[0].replace(/^[ \t]*Check:.*?(?=#)/, '')
+      return `#${found[1]} in ${/^[ \t]*Check:/.test(found[0]) ? 'the line Check' : `"${text}"`}`
+    }
+  return null
+}
