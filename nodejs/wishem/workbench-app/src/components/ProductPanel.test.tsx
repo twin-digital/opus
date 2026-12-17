@@ -1480,6 +1480,63 @@ describe('ProductPanel', () => {
       expect(section()?.querySelector<HTMLButtonElement>('[data-new-type]')?.disabled).toBe(true)
     })
 
+    describe('the list of the component types', () => {
+      const rowIds = () =>
+        Array.from(section()?.querySelectorAll('[data-type-row]') ?? []).map((row) => row.textContent)
+      const sidecar = (type: string) => JSON.stringify({ componentType: type, props: {} })
+
+      it('orders the section: title row, the button, the rows, the group, then Assets', () => {
+        draw({
+          code: {
+            'scripts/Color.script.json': sidecar(COLOR_TYPE),
+            'scripts/Orphan.script.json': sidecar('ct_none'),
+          },
+        })
+        const parts = Array.from(
+          container.querySelectorAll('[data-type-count], [data-new-type], [data-type-row], [data-loose-files]'),
+        ).map((element) => Object.keys((element as HTMLElement).dataset)[0])
+        expect(parts[0]).toBe('typeCount')
+        expect(parts[1]).toBe('newType')
+        expect(parts.at(-1)).toBe('looseFiles')
+        expect(parts.filter((part) => part === 'typeRow')).toHaveLength(3)
+        const assets = container.querySelector('section[aria-label="Assets"]') as Element
+        expect(
+          (section()?.querySelector('[data-loose-files]') as Element).compareDocumentPosition(assets) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      })
+
+      it('shows a row for each type, with the mark of its script', () => {
+        draw({ code: { 'scripts/Color.script.json': sidecar(COLOR_TYPE) } })
+        expect(rowIds()).toHaveLength(3)
+        const color = section()?.querySelector(`[data-type-row="${COLOR_TYPE}"]`)
+        expect(color?.textContent).toContain('Script')
+      })
+
+      it('shows no mark and no group with no code', () => {
+        draw()
+        expect(section()?.textContent).not.toContain('Script')
+        expect(section()?.querySelector('[data-loose-files]')).toBeNull()
+      })
+
+      it('calls onOpenListType with the type of the row', () => {
+        const onOpenListType = vi.fn()
+        draw({ onOpenListType })
+        pressElement(section()?.querySelector(`[data-type-row="${COUNTER_TYPE}"]`) as Element)
+        expect(onOpenListType).toHaveBeenCalledExactlyOnceWith(COUNTER_TYPE)
+      })
+
+      it('shows the row of a new definition with no new mount', () => {
+        draw()
+        const before = section()?.querySelector('[data-new-type]')
+        draw({
+          model: { ...model, definitions: [...model.definitions, { id: 'ct_new', label: 'Zed', fields: [] }] },
+        })
+        expect(rowIds()).toHaveLength(4)
+        expect(section()?.querySelector('[data-new-type]')).toBe(before)
+      })
+    })
+
     it('sends the new label through newType and shows its form', async () => {
       const create = vi.fn(() => Promise.resolve({ ok: true as const }))
       draw({ newType: { create, labelError: () => undefined } })

@@ -350,7 +350,10 @@ export const inspect = async (
   await onGameTab(page, async () => {
     await page.getByRole('combobox', { name: 'Model' }).click()
     await page.getByRole('option', { name: model, exact: true }).click()
-    await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
+    await page
+      .getByRole('navigation', { name: 'Entities' })
+      .getByRole('button', { name: new RegExp(`^${type}`) })
+      .click()
   })
 }
 

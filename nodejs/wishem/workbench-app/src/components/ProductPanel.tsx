@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { IMAGE_REQUIRES } from '@thrashplay/wishem-image-pipeline/definitions'
 import { entityNames, meetsRequirement, type ReferenceScope as Scope } from '@thrashplay/wishem-core'
 import type {
+  CodePart,
   Asset,
   AssetFilesPart,
   FieldDefinition,
@@ -51,7 +52,9 @@ import { EntityList } from './EntityList.js'
 import { liveRow } from './live-values.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Callout, Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
-import { NewTypeForm, type NewType } from './NewTypeForm.js'
+import type { NewType } from './NewTypeForm.js'
+import { ComponentTypeList } from './ComponentTypeList.js'
+import { typeList, type TypeList } from './type-list.js'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 import type { MarkSeverity } from './problem-place.js'
 import type { Reveal } from './reveal.js'
@@ -191,6 +194,14 @@ export interface ProductPanelProps {
    */
   newType?: NewType
   /**
+   * The code part of the model of the panel: `product-code` for `product`, `code` for `workbench`. Default: `{}`.
+   */
+  code?: CodePart
+  /**
+   * Opens the component type panel of a type of the list.
+   */
+  onOpenListType?: (type: Id) => void
+  /**
    * The live values of the components of the selected entity, by component ID.
    */
   live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
@@ -240,15 +251,22 @@ export interface ProductPanelProps {
 
 type Origin = 'list' | 'inspector'
 
+const NO_CODE: CodePart = {}
+
 /**
- * The section `Component types`: its heading, the button `New component type`, and the form.
+ * The section `Component types`: the list of the types of the model, the button `New component type`, and the form.
  */
-export const ComponentTypesSection = ({ newType }: { newType?: NewType }) => (
+export const ComponentTypesSection = ({
+  list,
+  newType,
+  onOpen,
+}: {
+  list: TypeList
+  newType?: NewType
+  onOpen?: (type: Id) => void
+}) => (
   <section aria-label='Component types' data-component-types className='border-t border-line'>
-    <div className='px-4 py-2'>
-      <span className='font-mono text-label font-medium text-fg-muted uppercase'>Component types</span>
-    </div>
-    <NewTypeForm newType={newType} />
+    <ComponentTypeList rows={list.rows} loose={list.loose} newType={newType} onOpen={onOpen} />
   </section>
 )
 
@@ -277,6 +295,8 @@ export const ProductPanel = ({
   waiting = [],
   onOpenType,
   newType,
+  code = NO_CODE,
+  onOpenListType,
   live,
   run,
   liveAssets = [],
@@ -292,6 +312,7 @@ export const ProductPanel = ({
 }: ProductPanelProps) => {
   const held = notCorrect && source === 'product'
   const runMode = source === 'product' ? run : undefined
+  const types = typeList(model, code)
   const runOnlyAssets = source === 'product' && run ? liveAssets : []
   const root = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
@@ -715,7 +736,7 @@ export const ProductPanel = ({
                 })
               }
             />
-            <ComponentTypesSection newType={newType} />
+            <ComponentTypesSection list={types} newType={newType} onOpen={onOpenListType} />
             <section aria-label='Assets' data-assets className='border-t border-line'>
               <AssetList
                 key={source}
