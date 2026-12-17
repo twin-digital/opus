@@ -1184,7 +1184,7 @@ A product model that is not correct does not stop the workbench. The product pan
      --no-view-types --port 4797 --hub-port 0
    ```
 
-   Result: the terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON`, `wishem: product: the model is not correct, so the product is empty until its files are correct`, `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the e2e server printed these lines in this order.
+   Result: the terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON`, `wishem: product: the model is not correct, so the product is empty until its files are correct`, `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the program test `src/start.bad-model.guide.test.ts` (its step 1) read `wishem: problem in <folder>/product/state.json:18:5: ...`, then the two lines of the product and of the start in this order, then `wishem: workbench at`.
 
 2. Open that address. Result: the product panel shows the select `Model` at `Game`, the callout `The model on the disk is not correct`, and the button `Show problems`. It shows no list of entities. The run bar shows `Stopped`, `Run` is disabled, and the line `Run is not available: the model of the product on the disk is not correct.` shows below the buttons. Branch result: the browser test showed these (steps 1 and 2).
 
@@ -1198,7 +1198,7 @@ A product model that is not correct does not stop the workbench. The product pan
    cp "$F/state.json" "$D/product/state.json"
    ```
 
-   Result: in 5 seconds, with no reload, the entity list shows 2 entities, the rows of the model leave the tab `Problems`, the callout and the line of the reason go, and `Run` is enabled. The terminal shows `wishem: product: the model is correct: 2 component types, 2 entities`. Press `Run`: the status is `Running`. Branch result: the browser test showed these, and a mark on `window` stayed (step 5).
+   Result: in 5 seconds, with no reload, the entity list shows 2 entities, the rows of the model leave the tab `Problems`, the callout and the line of the reason go, and `Run` is enabled. The terminal shows `wishem: product: the model is correct: 2 component types, 2 entities`. Press `Run`: the status is `Running`. Branch result: the browser test showed these, and a mark on `window` stayed (step 5). The program test `src/start.bad-model.guide.test.ts` (its step 4) read the line `wishem: product: the model is correct: 2 component types, 2 entities`.
 
 6. Read the text of the page. Result: no text holds `$D`. Branch result: the browser test found no folder in the text (step 6).
 
