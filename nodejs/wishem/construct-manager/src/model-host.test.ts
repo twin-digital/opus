@@ -368,10 +368,11 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
 
   describe('the scrub of the notes', () => {
     const NOTE_CRITERIA = 'fake private alpha beta gamma delta epsilon'
-    const answerOf = async (result: string) => {
+    const answerOf = async (result: string, leakCheck?: 'on' | 'off') => {
       const host = createModelHost({
         command: [sayWrapper],
         criteria: NOTE_CRITERIA,
+        ...(leakCheck === undefined ? {} : { leakCheck }),
         fixedTexts: [FIXED],
         env: { SAY_STDOUT: JSON.stringify({ result }) },
       })
@@ -382,6 +383,12 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
       const text = await answerOf('{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here.","Fine."]}')
       expect(text).toContain('[removed]')
       expect(JSON.parse(text)).toEqual({ score: 70, notes: ['Good edge. [removed] here.', 'Fine.'] })
+    })
+
+    it('keeps a note word for word when the leak check is off', async () => {
+      const result = '{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here."]}'
+      expect(await answerOf(result, 'off')).toBe(result)
+      expect(await answerOf(result, 'on')).toContain('[removed]')
     })
 
     it('keeps a run that spans the end of one note and the start of the next', async () => {

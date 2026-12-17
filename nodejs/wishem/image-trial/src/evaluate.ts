@@ -173,6 +173,7 @@ const reportOf = (o: {
     `- Model of the in-app agent: ${facts.agentModel}`,
     `- Model of the judge: ${facts.judge.model}`,
     `- Model of the leak check: ${facts.judge.checkModel}`,
+    `- Leak check: ${facts.leakCheck ?? 'on'}`,
     '',
     `Outcome: ${o.outcome} (submit ${String(chosen.n)})`,
     '',
@@ -315,6 +316,7 @@ export const evaluateRun = async (
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },

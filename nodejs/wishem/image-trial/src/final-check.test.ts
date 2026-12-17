@@ -178,11 +178,11 @@ const slot = (result: Awaited<ReturnType<typeof run>>['result'], name: string) =
 
 const LEAK_CRITERIA = 'fake private alpha beta gamma delta epsilon'
 
-const notesOf = async (note: string): Promise<readonly string[] | undefined> => {
+const notesOf = async (note: string, leakCheck?: 'on' | 'off'): Promise<readonly string[] | undefined> => {
   const { call } = fakeCall([80], 70)
   const files = new Map([['enemy-a', goodFiles().get('enemy-a') as Uint8Array]])
   const result = await finalCheck({
-    run: runFacts({ slots: ['enemy-a'] }),
+    run: runFacts({ slots: ['enemy-a'], ...(leakCheck === undefined ? {} : { leakCheck }) }),
     folder,
     files,
     call: (request) =>
@@ -200,6 +200,12 @@ describe('finalCheck notes', () => {
     expect(await notesOf('Edge is soft. Fake private alpha beta gamma delta here.')).toEqual([
       'Edge is soft. [removed] here.',
     ])
+  })
+
+  it('passes a note word for word when the leak check is off, and scrubs it when the check is on', async () => {
+    const note = 'Edge is soft. Fake private alpha beta gamma delta here.'
+    expect(await notesOf(note, 'off')).toEqual([note])
+    expect(await notesOf(note, 'on')).toEqual(['Edge is soft. [removed] here.'])
   })
 
   it('keeps a note with a 4-word overlap and a clean note', async () => {

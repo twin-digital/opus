@@ -38,6 +38,10 @@ export interface ModelHostOptions {
    */
   fixedTexts?: readonly string[]
   /**
+   * `off` turns off the word-for-word scrub of the JSON strings of a model answer. Default: `on`.
+   */
+  leakCheck?: 'on' | 'off'
+  /**
    * The file of the model log. With no value, the host writes no log.
    */
   log?: string
@@ -110,7 +114,7 @@ export const readCriteriaFile = async (file: string): Promise<string> =>
  * process group, with the login of the user. The host never gives the criteria to a log or to an error.
  */
 export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
-  const { criteria, fixedTexts = [], log, env = {}, timeoutMs = LIMIT_MS } = options
+  const { criteria, fixedTexts = [], leakCheck = 'on', log, env = {}, timeoutMs = LIMIT_MS } = options
   const hasCriteria = criteria !== undefined && criteria !== ''
   const killers = new Set<() => void>()
   const pending = new Set<Promise<unknown>>()
@@ -133,7 +137,7 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
   // Removes each 5-word run of the criteria from each JSON string of a model answer.
   const scrubAnswer = (text: string): string => {
     const whole = scrub(text)
-    if (!hasCriteria) {
+    if (!hasCriteria || leakCheck === 'off') {
       return whole
     }
     return whole.replace(/"(?:[^"\\]|\\.)*"/g, (literal) => {

@@ -17,6 +17,10 @@ export interface RunConfig {
    * True when `evaluate` also makes the baseline arm. Absent means false.
    */
   baseline?: boolean
+  /**
+   * `off` turns off the word-for-word scrub of the judge notes in the final check and in the model host. Absent means `on`.
+   */
+  leakCheck?: 'on' | 'off'
   designerModel: string
   agentModel: string
 }
@@ -143,6 +147,10 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     data.baseline === undefined ?
       false
     : need(file, 'baseline', data.baseline, (v): v is boolean => typeof v === 'boolean', 'is not true or false')
+  const leakCheck =
+    data.leakCheck === undefined ?
+      'on'
+    : need(file, 'leakCheck', data.leakCheck, (v): v is 'on' | 'off' => v === 'on' || v === 'off', 'is not on or off')
   const designerModel = need(file, 'designerModel', data.designerModel, isText, 'is not a text')
   const agentModel =
     data.agentModel === undefined ?
@@ -166,6 +174,7 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     gates,
     judge,
     baseline,
+    leakCheck,
     designerModel,
     agentModel,
   }

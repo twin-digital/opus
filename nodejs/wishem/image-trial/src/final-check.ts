@@ -153,7 +153,9 @@ export const finalCheck = async (o: {
   })
   const options = { call, criteriaMark, settings: run.judge, encode: writePng }
   const scrub = (one: JudgeResult): JudgeResult =>
-    criteria === undefined ? one : { ...one, notes: one.notes.map((note) => scrubNote(note, criteria)) }
+    criteria === undefined || run.leakCheck === 'off' ?
+      one
+    : { ...one, notes: one.notes.map((note) => scrubNote(note, criteria)) }
   const pictureJudges = (await judge.judgePictures(judged, options)).map(scrub)
   const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
   const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)

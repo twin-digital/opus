@@ -112,6 +112,7 @@ interface WorldOptions {
   gates?: RunFacts['gates']
   startedAt?: number
   agent?: 'idle' | 'busy'
+  leakCheck?: 'on' | 'off'
 }
 
 const SLOT_NAMES = ['player-ship', 'enemy-a']
@@ -152,6 +153,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
     thresholds: options.thresholds ?? { picture: PICTURE_LIMIT, set: SET_LIMIT },
     gates: options.gates ?? GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
     project: copy,
@@ -499,6 +501,54 @@ describe('the notes of a submit and the criteria', () => {
     expect(result.err).toBe('')
     expect(result.out).toContain('judge 80.0: Soft edge. [removed] here.')
     expect(result.out).not.toContain('alpha beta gamma delta')
+  })
+})
+
+describe('the notes of a submit with the leak check off', () => {
+  it('shows a note word for word', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ leakCheck: 'off' })
+    await writeFile(join(world.privateFolder, 'criteria.txt'), 'fake private alpha beta gamma delta epsilon')
+    const queue = join(world.base, 'queue.txt')
+    const answers = [
+      JSON.stringify({ score: 80, notes: ['Soft edge. Fake private alpha beta gamma delta here.'] }),
+      JSON.stringify({ score: 80, notes: ['The set is even.'] }),
+    ]
+    await writeFile(queue, `${answers.map((answer) => JSON.stringify(answer)).join('\n')}\n`)
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.out).toContain('judge 80.0: Soft edge. Fake private alpha beta gamma delta here.')
+    expect(result.out).not.toContain('[removed]')
+  })
+})
+
+describe('a slot file that is still the starting picture', () => {
+  it('refuses the submit, names the slot, and counts nothing', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const facts = (await readJson(join(world.privateFolder, 'run.json'))) as unknown as RunFacts
+    const slotPath = join(world.copy, 'product', 'model', 'assets', 'player-ship.png')
+    await writeFacts(world, { ...facts, startSlots: { 'player-ship': sha256Of(await readFile(slotPath)) } })
+    const queue = join(world.base, 'queue.txt')
+    await writeFile(queue, '')
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const refused = await cli(world, ['submit'])
+
+    expect(refused.code).not.toBe(0)
+    expect(refused.err).toContain('player-ship')
+    expect(refused.err).toContain('still the starting picture')
+    expect(refused.err).toContain('Make the slot asset itself produce the picture')
+    expect(refused.err).not.toContain('enemy-a')
+    await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+
+    await writeFile(slotPath, goodPicture(16, 16))
+    const accepted = await cli(world, ['submit'])
+
+    expect(accepted.err).not.toContain('starting picture')
+    expect(await runStatus(world.run)).toMatchObject({ submits: 1 })
   })
 })
 

@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { builtInDefinitions, SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
-import { checkPin, readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { checkPin, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { parseConfig, RunError, type RunConfig } from './config.js'
 
 export { RunError, type RunConfig } from './config.js'
@@ -21,6 +21,10 @@ export interface RunFacts extends RunConfig {
   pinCommit: string
   pinSha256: string
   createdAt: string
+  /**
+   * The sha256 of the slot file of each slot of the manifest at `init`. A slot with no file is not in the table. Absent for a run that `init` made before the table.
+   */
+  startSlots?: Readonly<Record<string, string>>
   /**
    * The baseline arm that `evaluate` made: the time, the options for each slot, and its cost apart from the run cost.
    */
@@ -152,6 +156,18 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     throw new RunError(checked.faults.join('\n'), true)
   }
 
+  const startSlots: Record<string, string> = {}
+  for (const { name } of (await readAssetSlots(project)).slots) {
+    const bytes = await readFile(join(project, slotFile(name))).catch((error: unknown) => {
+      if (missing(error)) {
+        return undefined
+      }
+      throw error
+    })
+    if (bytes !== undefined) {
+      startSlots[name] = sha256Of(bytes)
+    }
+  }
   const criteria = criteriaText.replace(/\s+/g, ' ').trim()
   const facts: RunFacts = {
     ...config,
@@ -162,6 +178,7 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     pinCommit: checked.pin.commit,
     pinSha256: checked.pinSha256,
     createdAt: new Date().toISOString(),
+    startSlots,
   }
   const token = randomBytes(16).toString('hex')
 

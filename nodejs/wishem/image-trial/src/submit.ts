@@ -298,6 +298,26 @@ const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(byte
 const slotNames = async (facts: RunFacts): Promise<readonly string[]> =>
   facts.slots === 'all' ? (await readAssetSlots(facts.project)).slots.map(({ name }) => name) : facts.slots
 
+/**
+ * The slots of the run whose slot file has the bytes of the start of the trial game.
+ */
+const untouchedSlots = async (facts: RunFacts): Promise<string[]> => {
+  const start = facts.startSlots ?? {}
+  const found: string[] = []
+  for (const name of await slotNames(facts)) {
+    const bytes = await readFile(join(facts.project, slotFile(name))).catch((error: unknown) => {
+      if (missing(error)) {
+        return undefined
+      }
+      throw error
+    })
+    if (bytes !== undefined && start[name] === sha256Of(bytes)) {
+      found.push(name)
+    }
+  }
+  return found
+}
+
 const writeRecord = async (run: string, n: number, record: object, line: string, at: string): Promise<void> => {
   const folder = join(run, PRIVATE, 'submits', String(n))
   await writeFile(join(folder, 'result.json'), `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 })
@@ -337,6 +357,12 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
+  const untouched = await untouchedSlots(facts)
+  if (untouched.length > 0) {
+    throw new RunError(
+      `the slot file of ${untouched.join(', ')} is still the starting picture. No submit is counted. Make the slot asset itself produce the picture, then run submit again.`,
+    )
+  }
   const n = (state.submits ?? 0) + 1
   await writeState(run, { ...state, submits: n })
   const setFolder = join(run, PRIVATE, 'submits', String(n), 'set')
@@ -369,6 +395,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run },
