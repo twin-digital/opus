@@ -58,6 +58,7 @@ import type { Reveal } from './reveal.js'
 import { RemoveCheck } from './RemoveCheck.js'
 import { assetRemoval, componentRemoval, entityRemoval, hasImpact, type RemovalHolder } from './removal.js'
 import { FAILED } from './use-structure-action.js'
+import { ProductModelMessage } from './ProductModelMessage.js'
 import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
 /**
@@ -227,6 +228,14 @@ export interface ProductPanelProps {
    * Called after the outcome `saved` of the `add-entity` input of Duplicate, with the ID of the copy.
    */
   onDuplicated?: (entity: Id) => void
+  /**
+   * With the source `product`, the panel shows the message of a product model that is not correct and no lists.
+   */
+  notCorrect?: boolean
+  /**
+   * Called by the button `Show problems` of the message. With no value, the message has no button.
+   */
+  onShowProblems?: () => void
 }
 
 type Origin = 'list' | 'inspector'
@@ -278,7 +287,10 @@ export const ProductPanel = ({
   reveal,
   marks,
   onDuplicated,
+  notCorrect = false,
+  onShowProblems,
 }: ProductPanelProps) => {
+  const held = notCorrect && source === 'product'
   const runMode = source === 'product' ? run : undefined
   const runOnlyAssets = source === 'product' && run ? liveAssets : []
   const root = useRef<HTMLDivElement>(null)
@@ -652,7 +664,7 @@ export const ProductPanel = ({
           </Callout>
         </div>
       )}
-      <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
+      <div className={`min-w-0 border-b border-line ${held ? 'md:col-span-2' : 'md:border-e md:border-b-0'}`}>
         <div className='border-b border-line px-4 py-3'>
           <Field label='Model'>
             <Select
@@ -664,212 +676,222 @@ export const ProductPanel = ({
             />
           </Field>
         </div>
-        <EntityList
-          key={source}
-          filterRef={filterRef}
-          items={items}
-          selected={entity?.id}
-          onSelect={onSelect}
-          actions={actions}
-          duplicateError={duplicateError}
-          onRename={
+        {held ?
+          <ProductModelMessage onShowProblems={onShowProblems} />
+        : <>
+            <EntityList
+              key={source}
+              filterRef={filterRef}
+              items={items}
+              selected={entity?.id}
+              onSelect={onSelect}
+              actions={actions}
+              duplicateError={duplicateError}
+              onRename={
+                onChange &&
+                ((id, name) =>
+                  onChange({
+                    operation: 'set-entity-name',
+                    payload: {
+                      entity: id,
+                      name,
+                      ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                    },
+                  }))
+              }
+              onCreate={
+                onChange &&
+                (async () => {
+                  setDuplicateError(undefined)
+                  const id = makeId('e')
+                  const outcome = await onChange({
+                    operation: 'add-entity',
+                    payload: { entity: { id, components: [] } },
+                  })
+                  if (outcome.saved) {
+                    onCreated?.(id)
+                  }
+                  return outcome
+                })
+              }
+            />
+            <ComponentTypesSection newType={newType} />
+            <section aria-label='Assets' data-assets className='border-t border-line'>
+              <AssetList
+                key={source}
+                items={[...assetItems(model, modelFiles), ...runOnlyAssets]}
+                bytesUrl={bytesUrl}
+                controls={<ImportControls {...imports} />}
+                cost={cost}
+                selected={asset?.id}
+                revealed={
+                  reveal?.place.kind === 'asset' ?
+                    { asset: reveal.place.asset, n: reveal.n, severity: reveal.severity }
+                  : undefined
+                }
+                onSelect={onSelectAsset}
+                onRemove={
+                  onChange &&
+                  ((id) => {
+                    onSelectAsset?.(id)
+                    pressAsset('row', id)
+                  })
+                }
+                names={Object.fromEntries(
+                  model.assets.flatMap((candidate): [Id, string][] => {
+                    const name = nameOf(candidate, model.definitions)
+                    return name === undefined ? [] : [[candidate.id, name]]
+                  }),
+                )}
+                onReplace={
+                  onReplaceImage &&
+                  ((id) => {
+                    onSelectAsset?.(id)
+                    setPickFor(id)
+                  })
+                }
+                canReplace={(id) => {
+                  const candidate = model.assets.find((one) => one.id === id)
+                  return candidate !== undefined && assetImageField(candidate, model.definitions) !== undefined
+                }}
+                onRename={
+                  onChange &&
+                  ((id, name) =>
+                    onChange({
+                      operation: 'set-asset-name',
+                      payload: {
+                        asset: id,
+                        name,
+                        ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
+                      },
+                    }))
+                }
+                onOpen={editImage}
+                canOpen={(id) => {
+                  const found = model.assets.find((candidate) => candidate.id === id)
+                  return found !== undefined && isImageAsset(found, model.definitions)
+                }}
+              />
+            </section>
+          </>
+        }
+      </div>
+      {!held && (
+        <EntityInspector
+          key={owner && `${entity ? 'entity' : 'asset'}:${owner.id}`}
+          entity={inspected}
+          mark={
+            (
+              reveal?.place.kind === 'entity' &&
+              reveal.place.entity === entity?.id &&
+              reveal.place.component !== undefined
+            ) ?
+              {
+                component: reveal.place.component,
+                ...(reveal.place.field !== undefined && { field: reveal.place.field }),
+                severity: reveal.severity,
+                n: reveal.n,
+              }
+            : undefined
+          }
+          asset={
+            asset && {
+              hash,
+              bytesUrl,
+              entry: assetEntry,
+              uses: assetUses(model).get(asset.id) ?? 0,
+              onReplace: onReplaceImage && imageField && ((file) => onReplaceImage(asset.id, file)),
+              pickerRef: picker,
+              accept: imageField && IMPORT_TYPES.filter((type) => acceptsMediaType(imageField.accept, type)),
+            }
+          }
+          onEditImage={
+            editImage && asset && isImageAsset(asset, model.definitions) ?
+              () => {
+                editImage(asset.id)
+              }
+            : undefined
+          }
+          fault={fault && { component: fault.component, text: fault.text }}
+          waits={Object.fromEntries(
+            (entity?.components ?? []).flatMap((component): [Id, string][] => {
+              const text = waitTexts.get(component.type)
+              return text === undefined ? [] : [[component.id, text]]
+            }),
+          )}
+          options={options}
+          types={model.definitions}
+          onAddComponent={
             onChange &&
-            ((id, name) =>
+            entity &&
+            ((type) =>
               onChange({
-                operation: 'set-entity-name',
-                payload: {
-                  entity: id,
-                  name,
-                  ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
-                },
+                operation: 'add-component',
+                payload: { entity: entity.id, component: { id: makeId('c'), type, fields: {} } },
               }))
           }
-          onCreate={
+          onRemoveEntity={
             onChange &&
-            (async () => {
-              setDuplicateError(undefined)
-              const id = makeId('e')
-              const outcome = await onChange({ operation: 'add-entity', payload: { entity: { id, components: [] } } })
-              if (outcome.saved) {
-                onCreated?.(id)
-              }
-              return outcome
+            entity &&
+            (() => {
+              press('entity')
             })
           }
-        />
-        <ComponentTypesSection newType={newType} />
-        <section aria-label='Assets' data-assets className='border-t border-line'>
-          <AssetList
-            key={source}
-            items={[...assetItems(model, modelFiles), ...runOnlyAssets]}
-            bytesUrl={bytesUrl}
-            controls={<ImportControls {...imports} />}
-            cost={cost}
-            selected={asset?.id}
-            revealed={
-              reveal?.place.kind === 'asset' ?
-                { asset: reveal.place.asset, n: reveal.n, severity: reveal.severity }
-              : undefined
-            }
-            onSelect={onSelectAsset}
-            onRemove={
-              onChange &&
-              ((id) => {
-                onSelectAsset?.(id)
-                pressAsset('row', id)
-              })
-            }
-            names={Object.fromEntries(
-              model.assets.flatMap((candidate): [Id, string][] => {
-                const name = nameOf(candidate, model.definitions)
-                return name === undefined ? [] : [[candidate.id, name]]
-              }),
-            )}
-            onReplace={
-              onReplaceImage &&
-              ((id) => {
-                onSelectAsset?.(id)
-                setPickFor(id)
-              })
-            }
-            canReplace={(id) => {
-              const candidate = model.assets.find((one) => one.id === id)
-              return candidate !== undefined && assetImageField(candidate, model.definitions) !== undefined
-            }}
-            onRename={
-              onChange &&
-              ((id, name) =>
-                onChange({
-                  operation: 'set-asset-name',
-                  payload: {
-                    asset: id,
-                    name,
-                    ids: { componentType: makeId('ct'), field: makeId('fld'), component: makeId('c') },
-                  },
-                }))
-            }
-            onOpen={editImage}
-            canOpen={(id) => {
-              const found = model.assets.find((candidate) => candidate.id === id)
-              return found !== undefined && isImageAsset(found, model.definitions)
-            }}
-          />
-        </section>
-      </div>
-      <EntityInspector
-        key={owner && `${entity ? 'entity' : 'asset'}:${owner.id}`}
-        entity={inspected}
-        mark={
-          (
-            reveal?.place.kind === 'entity' &&
-            reveal.place.entity === entity?.id &&
-            reveal.place.component !== undefined
-          ) ?
-            {
-              component: reveal.place.component,
-              ...(reveal.place.field !== undefined && { field: reveal.place.field }),
-              severity: reveal.severity,
-              n: reveal.n,
-            }
-          : undefined
-        }
-        asset={
-          asset && {
-            hash,
-            bytesUrl,
-            entry: assetEntry,
-            uses: assetUses(model).get(asset.id) ?? 0,
-            onReplace: onReplaceImage && imageField && ((file) => onReplaceImage(asset.id, file)),
-            pickerRef: picker,
-            accept: imageField && IMPORT_TYPES.filter((type) => acceptsMediaType(imageField.accept, type)),
+          onRemoveAsset={
+            onChange &&
+            asset &&
+            (() => {
+              pressAsset()
+            })
           }
-        }
-        onEditImage={
-          editImage && asset && isImageAsset(asset, model.definitions) ?
-            () => {
-              editImage(asset.id)
-            }
-          : undefined
-        }
-        fault={fault && { component: fault.component, text: fault.text }}
-        waits={Object.fromEntries(
-          (entity?.components ?? []).flatMap((component): [Id, string][] => {
-            const text = waitTexts.get(component.type)
-            return text === undefined ? [] : [[component.id, text]]
-          }),
-        )}
-        options={options}
-        types={model.definitions}
-        onAddComponent={
-          onChange &&
-          entity &&
-          ((type) =>
-            onChange({
-              operation: 'add-component',
-              payload: { entity: entity.id, component: { id: makeId('c'), type, fields: {} } },
-            }))
-        }
-        onRemoveEntity={
-          onChange &&
-          entity &&
-          (() => {
-            press('entity')
-          })
-        }
-        onRemoveAsset={
-          onChange &&
-          asset &&
-          (() => {
-            pressAsset()
-          })
-        }
-        onRemoveComponent={
-          onChange &&
-          entity &&
-          ((component) => {
-            press(component)
-          })
-        }
-        removing={busyTarget !== undefined && busyTarget !== open ? busyTarget : undefined}
-        removeError={failed && failed.target !== open ? { target: failed.target, text: failed.text } : undefined}
-        entityCheck={checkOf('entity') ?? checkOf('asset')}
-        componentCheck={
-          componentCheckTarget !== undefined && componentCheck !== undefined ?
-            { component: componentCheckTarget, node: componentCheck }
-          : undefined
-        }
-        onOpenType={onOpenType}
-        live={runMode && entity ? (live ?? {}) : undefined}
-        run={runMode}
-        onKeepLive={onKeepLive && ((component, field, value) => onKeepLive({ component, field, value }))}
-        bytesUrl={bytesUrl}
-        onChange={
-          onChange &&
-          owner &&
-          ((component, field, change) =>
-            onChange(
-              change.operation === 'set-field' ?
-                { operation: 'set-field', payload: { component, field, value: change.value } }
-              : { operation: change.operation, payload: { component, field, reference: change.reference } },
-            ))
-        }
-        onSetEntityEnabled={
-          onChange &&
-          owner &&
-          ((enabled) =>
-            onChange(
-              asset ?
-                { operation: 'set-asset-enabled', payload: { asset: asset.id, enabled } }
-              : { operation: 'set-entity-enabled', payload: { entity: owner.id, enabled } },
-            ))
-        }
-        onSetComponentEnabled={
-          onChange &&
-          owner &&
-          ((component, enabled) => onChange({ operation: 'set-component-enabled', payload: { component, enabled } }))
-        }
-        onClear={onClear && owner && ((component, field) => onClear({ component, field }))}
-      />
+          onRemoveComponent={
+            onChange &&
+            entity &&
+            ((component) => {
+              press(component)
+            })
+          }
+          removing={busyTarget !== undefined && busyTarget !== open ? busyTarget : undefined}
+          removeError={failed && failed.target !== open ? { target: failed.target, text: failed.text } : undefined}
+          entityCheck={checkOf('entity') ?? checkOf('asset')}
+          componentCheck={
+            componentCheckTarget !== undefined && componentCheck !== undefined ?
+              { component: componentCheckTarget, node: componentCheck }
+            : undefined
+          }
+          onOpenType={onOpenType}
+          live={runMode && entity ? (live ?? {}) : undefined}
+          run={runMode}
+          onKeepLive={onKeepLive && ((component, field, value) => onKeepLive({ component, field, value }))}
+          bytesUrl={bytesUrl}
+          onChange={
+            onChange &&
+            owner &&
+            ((component, field, change) =>
+              onChange(
+                change.operation === 'set-field' ?
+                  { operation: 'set-field', payload: { component, field, value: change.value } }
+                : { operation: change.operation, payload: { component, field, reference: change.reference } },
+              ))
+          }
+          onSetEntityEnabled={
+            onChange &&
+            owner &&
+            ((enabled) =>
+              onChange(
+                asset ?
+                  { operation: 'set-asset-enabled', payload: { asset: asset.id, enabled } }
+                : { operation: 'set-entity-enabled', payload: { entity: owner.id, enabled } },
+              ))
+          }
+          onSetComponentEnabled={
+            onChange &&
+            owner &&
+            ((component, enabled) => onChange({ operation: 'set-component-enabled', payload: { component, enabled } }))
+          }
+          onClear={onClear && owner && ((component, field) => onClear({ component, field }))}
+        />
+      )}
     </div>
   )
 }

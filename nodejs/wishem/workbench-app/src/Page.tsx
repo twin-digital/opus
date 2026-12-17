@@ -105,6 +105,10 @@ interface BelowProps {
   problems: readonly ProductProblem[]
   reveal: Reveal | undefined
   closeGuard: { current?: (next: () => void) => void }
+  /**
+   * Called by the button `Show problems` of the product panel.
+   */
+  onShowProblems: () => void
 }
 
 /**
@@ -123,6 +127,7 @@ const Below = ({
   problems,
   reveal,
   closeGuard,
+  onShowProblems,
 }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -136,6 +141,7 @@ const Below = ({
           onOpenType={onOpen}
           onEditImage={onEditImage}
           problems={problems}
+          onShowProblems={onShowProblems}
           {...(reveal && { reveal })}
         />
       </div>
@@ -224,6 +230,7 @@ const Content = ({
   problems,
   reveal,
   closeGuard,
+  onShowProblems,
   layout,
   onLayout,
 }: ContentProps) => {
@@ -251,6 +258,7 @@ const Content = ({
         problems={problems}
         reveal={reveal}
         closeGuard={closeGuard}
+        onShowProblems={onShowProblems}
       />
     ),
     ...Object.fromEntries(
@@ -376,6 +384,10 @@ interface BottomDockProps {
   folded: boolean
   onHeight: (height: number | undefined) => void
   onFold: (folded: boolean) => void
+  /**
+   * A count. Each change selects the tab `Problems`, opens the dock, and moves the focus to the tab.
+   */
+  showProblems: number
 }
 
 /**
@@ -460,6 +472,7 @@ const BottomDock = ({
   folded,
   onHeight,
   onFold,
+  showProblems,
 }: BottomDockProps) => {
   const frame = useRef<HTMLDivElement>(null)
   const windowHeight = useWindowHeight()
@@ -469,6 +482,24 @@ const BottomDock = ({
   useQuestionTitle(questionWaits)
   const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
   const [tab, setTab] = useState('wishes')
+  const seenShow = useRef(showProblems)
+  const focusTab = useRef(false)
+  useEffect(() => {
+    if (showProblems !== seenShow.current) {
+      seenShow.current = showProblems
+      focusTab.current = true
+      setTab('problems')
+      onFold(false)
+    }
+  }, [showProblems, onFold])
+  useLayoutEffect(() => {
+    if (focusTab.current && tab === 'problems') {
+      focusTab.current = false
+      Array.from(frame.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])
+        .find((item) => item.textContent.startsWith('Problems'))
+        ?.focus()
+    }
+  })
   const tabs: DockTab[] = [
     ...(hasAgent ?
       [
@@ -663,6 +694,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
   const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
+  const [showProblems, setShowProblems] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
@@ -763,6 +795,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             problems={problems}
             reveal={reveal}
             closeGuard={closeGuard}
+            onShowProblems={() => {
+              setShowProblems((count) => count + 1)
+            }}
             layout={layout}
             onLayout={setLayout}
           />
@@ -788,6 +823,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             onFold={(dockFolded) => {
               setLayout({ dockFolded })
             }}
+            showProblems={showProblems}
           />
         )}
       </div>

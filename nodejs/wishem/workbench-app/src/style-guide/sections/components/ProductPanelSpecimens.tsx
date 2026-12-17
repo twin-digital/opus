@@ -1015,5 +1015,20 @@ export const ProductPanelSpecimens = () => (
         />
       </div>
     </Specimen>
+    <Specimen label='Product panel, model not correct'>
+      <div className='w-[720px] max-w-full' data-testid='product-panel-model-not-correct'>
+        <ProductPanel
+          model={model}
+          scope={[{ store: 'product', model }]}
+          source='product'
+          bytesUrl={specimenBytesUrl}
+          imports={idleImports}
+          onSource={select}
+          onSelect={select}
+          notCorrect
+          onShowProblems={() => undefined}
+        />
+      </div>
+    </Specimen>
   </>
 )
