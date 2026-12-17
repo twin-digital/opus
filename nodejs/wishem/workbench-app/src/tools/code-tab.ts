@@ -16,7 +16,9 @@ export interface CodeTab {
   file?: string
   status?: string
   pending?: CodeTabPending
-  /** The path that gets the focus of the editor after the reload. */
+  /**
+   * The path that gets the focus of the editor after the reload.
+   */
   focus?: string
 }
 
