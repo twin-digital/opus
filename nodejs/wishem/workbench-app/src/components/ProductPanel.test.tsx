@@ -2410,6 +2410,48 @@ describe('ProductPanel', () => {
         },
       )
 
+      describe('with a filter that hides an entity', () => {
+        const K1 = 'e_keep-0000-4000-8000-000000000601'
+        const HID = 'e_hide-0000-4000-8000-000000000602'
+        const K2 = 'e_keep-0000-4000-8000-000000000603'
+        const mixed = plain(K1, HID, K2)
+        const filterBy = (text: string) => {
+          const input = container.querySelector<HTMLInputElement>('input[aria-label="Filter entities"]')
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+          act(() => {
+            setter?.call(input, text)
+            input?.dispatchEvent(new Event('input', { bubbles: true }))
+          })
+        }
+
+        it.each([
+          ['the first shown', K1, K2],
+          ['the last shown', K2, K1],
+        ])('selects the next shown entity after the removal of %s', async (_n, gone, next) => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          const onSelect = vi.fn()
+          drawModel(mixed, { selected: gone, onChange, onSelect })
+          filterBy('keep')
+          call(() => actions()?.remove(gone))
+          await settle(wait)
+          expect(onSelect).toHaveBeenLastCalledWith(next)
+        })
+
+        it('selects no entity and focuses Create entity after the removal of the only shown entity', async () => {
+          const wait = deferred()
+          const onChange = vi.fn(() => wait.promise)
+          const onSelect = vi.fn()
+          drawModel(plain(K1, HID), { selected: K1, onChange, onSelect })
+          filterBy('keep')
+          call(() => actions()?.remove(K1))
+          await settle(wait)
+          expect(onSelect).not.toHaveBeenCalled()
+          drawModel(plain(HID), { onChange, onSelect })
+          expect(document.activeElement).toBe(container.querySelector('[data-create-entity]'))
+        })
+      })
+
       it('the part first: the focus moves when the outcome arrives', async () => {
         const wait = deferred()
         const onChange = vi.fn(() => wait.promise)
