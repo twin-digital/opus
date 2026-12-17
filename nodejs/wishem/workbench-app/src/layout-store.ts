@@ -38,6 +38,10 @@ export interface PageLayout {
   panelWidth?: number
   largerStage: boolean
   /**
+   * The toggle `Selection outline` is not pressed: the stage shows no outline. A record with no field gives `false`.
+   */
+  hideOutline: boolean
+  /**
    * The selected tab of the tab list `Workbench`: `game`, `packages`, `settings`, an entity ID, or an asset ID.
    */
   tab?: string
@@ -51,6 +55,7 @@ export const DEFAULT_LAYOUT: PageLayout = {
   version: 1,
   dockFolded: false,
   largerStage: false,
+  hideOutline: false,
 }
 
 const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0
@@ -99,6 +104,7 @@ export const readLayout = (storage: Pick<Storage, 'getItem'> | undefined): PageL
     dockFolded: flag(fields.dockFolded),
     ...(isSize(fields.panelWidth) ? { panelWidth: fields.panelWidth } : {}),
     largerStage: flag(fields.largerStage),
+    hideOutline: flag(fields.hideOutline),
     ...(isText(fields.tab) ? { tab: fields.tab } : {}),
     ...(images.length > 0 ? { images } : {}),
   }

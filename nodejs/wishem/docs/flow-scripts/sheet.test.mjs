@@ -101,6 +101,62 @@ test('no-start refuses a call that is not valid and changes no sheet', () => {
   }
 })
 
+const sections =
+  '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n## Open promises (R-026)\n- p1 wait\n- p2 wait\n\n## Waiting work\n- p1 other\n- w1 wait\n'
+test('line replaces the line of the named section after lines moved above it', () => {
+  for (const above of ['', 'new 1\nnew 2\nnew 3\n']) {
+    const content = sections.replace('# Lead\n', `# Lead\n${above}`)
+    const result = runOn(content, 'line', 'Open promises', 'p1', '- p1 done')
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, '- p1 done\n')
+    assert.equal(
+      result.text,
+      content.replace('- p1 wait', '- p1 done').replace('2026-01-01 00:00', /Updated: (.*) UTC/.exec(result.text)[1]),
+    )
+  }
+})
+test('line fails when the section is not found and changes no sheet', () => {
+  const result = runOn(sections, 'line', 'No such section', 'p1', '- x')
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /0 sections start with "No such section"/)
+  assert.equal(result.text, sections)
+})
+test('line fails when the match is only in another section or in the heading', () => {
+  for (const match of ['w1', 'R-026', 'zzz']) {
+    const result = runOn(sections, 'line', 'Open promises', match, '- x')
+    assert.equal(result.status, 1, match)
+    assert.equal(result.text, sections)
+  }
+})
+test('line fails when the match has two lines in the section or two sections have the name', () => {
+  assert.equal(runOn(sections, 'line', 'Open promises', 'wait', '- x').status, 1)
+  const twice = `${sections}\n## Open promises again\n- p1 x\n`
+  const result = runOn(twice, 'line', 'Open promises', 'p1', '- x')
+  assert.equal(result.status, 1)
+  assert.equal(result.text, twice)
+})
+test('append adds a line at the end of the named section and fails when it is not found', () => {
+  const result = runOn(sections, 'append', 'Open promises', '- p3 new')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.text, /- p2 wait\n- p3 new\n\n## Waiting work/)
+  const last = runOn(sections, 'append', 'Waiting work', '- w2')
+  assert.match(last.text, /- w1 wait\n- w2\n$/)
+  assert.equal(runOn(sections, 'append', 'Nothing', '- x').status, 1)
+})
+test('line and append refuse a call that is not valid and change no sheet', () => {
+  for (const args of [
+    ['line'],
+    ['line', 'S', 'm'],
+    ['line', 'S', 'm', 'a\nb'],
+    ['line', 'S', 'm', '## H'],
+    ['append', 'S'],
+    ['append', 'S', ''],
+  ]) {
+    const result = runOn(sections, ...args)
+    assert.equal(result.status, 2, JSON.stringify(args))
+    assert.equal(result.text, sections)
+  }
+})
 test('row does not match the header row', () => assert.equal(run('row', 'Agent id', 'x').status, 1))
 test('drop does not match the header row', () => assert.equal(run('drop', 'Status').status, 1))
 test('row changes a body row', () => assert.match(run('row', 'a1', 'a1 | done').text, /\| a1 \| done \|/))

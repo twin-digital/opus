@@ -110,7 +110,16 @@ The page SHALL reload after a new, removed, or changed view file or view sidecar
 #### Scenario: Add to the prop map reloads the page
 
 - **WHEN** a person selects `Add to the prop map` for `views/Player.view.json`, and the page reloads before the answer
-- **THEN** the panel shows the tab `Code`, and the status line is `Added to the prop map: lives.`
+- **THEN** the panel shows the tab `Code`, the status line is `Added to the prop map: lives.`, and the select `File` has the focus
+
+### Requirement: The focus moves one time after a make or an add
+
+After `Add to the prop map` adds the props, also after a reload, the focus SHALL be in the select `File`. The editor SHALL take the focus one time for each make, and SHALL NOT take it again when it mounts again.
+
+#### Scenario: A new editor keeps the place of the focus
+
+- **WHEN** a person makes a file, then selects a different file in `File` and the first file again, or opens the tab `Wish` and the tab `Code`
+- **THEN** the focus stays on the control in use
 
 ### Requirement: A draft stops a write that reloads the page
 

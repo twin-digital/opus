@@ -118,6 +118,17 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-keys'),")
   })
 
+  it('has a mode for the selection on the stage with its own folders and its fixture', () => {
+    expect(modes.find((mode) => mode.flag === 'withStageSelect')?.name).toBe('stage-select')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-stage-select-${name}-'))`)
+      expect(ignored).toContain(`.e2e-stage-select-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'stage-select'")
+    expect(playwrightConfig).toContain("server('stage-select'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('stage-select'),")
+  })
+
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
     expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
     for (const name of ['model', 'product', 'scripts', 'views']) {

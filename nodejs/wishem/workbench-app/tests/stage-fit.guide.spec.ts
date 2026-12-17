@@ -263,7 +263,7 @@ const absoluteAt = ({ x, y }: { x: number; y: number }) => `position: 'absolute'
 
 const placed = (page: Page, name: string) => stage(page).locator(`[data-placed='${name}']`)
 
-const picture = (page: Page) => stage(page).locator('> div > div')
+const picture = (page: Page) => stage(page).locator('> div > div:not([data-stage-outline])')
 
 /**
  * Writes the views `Count` and `ClearColor` with the styles, runs the body, and restores both views.

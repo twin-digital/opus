@@ -81,6 +81,8 @@ const REFUSED = [
   'node /x/sheet.mjs add x',
   'node /x/sheet.mjs drop 7',
   'node /x/sheet.mjs no-start 45 why',
+  'node /x/sheet.mjs line "Open promises" p1 "- x"',
+  'node /x/sheet.mjs append "Open promises" "- x"',
   'echo x > /w/state/lead.md',
   'echo x | tee lead.md',
   'sed -i s/a/b/ lead.md',

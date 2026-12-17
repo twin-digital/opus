@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --stage-select | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -79,6 +79,9 @@
 // With `--stage-keys`, the server is `--input-map` with its own folders `.e2e-stage-keys-{model,product,scripts,views}-<id>/`.
 // The view `Runner.tsx` is `tests/fixtures/stage-keys/RunnerA.tsx` (a button `Move` that reads the keys, and a button `Jump`).
 // The product has no input map.
+// With `--stage-select`, the server is `--input-map` with its own folders `.e2e-stage-select-{model,product,scripts,views}-<id>/`.
+// The product model, the scripts, and the views are the fixture `tests/fixtures/stage-select/` (the entity Player with two views,
+// and the entity Coin at 200, 120). The scripts of the adapter are those of the fixture `input-map`.
 // With `--packages`, the workbench is the base model in a new folder `.e2e-packages-model-<id>/`, and the product is a copy of
 // the sample product in `.e2e-packages-product-<id>/`. The scripts and the views of the sample product (no test file) are
 // copied to `.e2e-packages-scripts-<id>/` and `.e2e-packages-views-<id>/`. The project of the packages (the two
@@ -144,7 +147,7 @@
 // `/__run-problems-folders` answers the four folders.
 // Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `stage-select`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -190,6 +193,7 @@ const { values } = parseArgs({
     'input-map': { type: 'boolean' },
     'run-keys': { type: 'boolean' },
     'stage-keys': { type: 'boolean' },
+    'stage-select': { type: 'boolean' },
     packages: { type: 'boolean' },
     'agent-packages': { type: 'boolean' },
     'session-errors': { type: 'boolean' },
@@ -233,10 +237,11 @@ const withToolTabs = values['tool-tabs'] === true
 const withInputMap = values['input-map'] === true
 const withRunKeys = values['run-keys'] === true
 const withStageKeys = values['stage-keys'] === true
+const withStageSelect = values['stage-select'] === true
 /**
  * The modes with the product of the fixture `input-map`.
  */
-const withInputMapFixture = withInputMap || withRunKeys || withStageKeys
+const withInputMapFixture = withInputMap || withRunKeys || withStageKeys || withStageSelect
 const withSessionErrors = values['session-errors'] === true
 const withPackages = values.packages === true || withSessionErrors
 const withAgentPackages = values['agent-packages'] === true
@@ -494,6 +499,12 @@ const stageKeysFolders = {
   scripts: withStageKeys ? owned(await mkdtemp(resolve(root, '.e2e-stage-keys-scripts-'))) : '',
   views: withStageKeys ? owned(await mkdtemp(resolve(root, '.e2e-stage-keys-views-'))) : '',
 }
+const stageSelectFolders = {
+  model: withStageSelect ? owned(await mkdtemp(resolve(root, '.e2e-stage-select-model-'))) : '',
+  product: withStageSelect ? owned(await mkdtemp(resolve(root, '.e2e-stage-select-product-'))) : '',
+  scripts: withStageSelect ? owned(await mkdtemp(resolve(root, '.e2e-stage-select-scripts-'))) : '',
+  views: withStageSelect ? owned(await mkdtemp(resolve(root, '.e2e-stage-select-views-'))) : '',
+}
 const inputMapFolders = {
   model: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-model-'))) : '',
   product: withInputMap ? owned(await mkdtemp(resolve(root, '.e2e-input-map-product-'))) : '',
@@ -536,6 +547,7 @@ const adapterFolders =
   : withInputMap ? inputMapFolders
   : withRunKeys ? runKeysFolders
   : withStageKeys ? stageKeysFolders
+  : withStageSelect ? stageSelectFolders
   : withTypePanel ? typePanelFolders
   : wishBoxFolders
 const copy = resolve(
@@ -656,6 +668,7 @@ const modeName =
   : withInputMap ? 'input-map'
   : withRunKeys ? 'run-keys'
   : withStageKeys ? 'stage-keys'
+  : withStageSelect ? 'stage-select'
   : withSessionErrors ? 'session-errors'
   : withPackages ? 'packages'
   : withTypePanel ? 'type-panel'
@@ -767,6 +780,8 @@ if (withRefsWrite) {
   await cp(resolve(root, 'tests', 'fixtures', 'refs', 'product'), productCopy, { recursive: true })
 } else if (withNewCode) {
   await cp(resolve(root, 'tests', 'fixtures', 'new-code', 'model'), productCopy, { recursive: true })
+} else if (withStageSelect) {
+  await cp(resolve(root, 'tests', 'fixtures', 'stage-select', 'model'), productCopy, { recursive: true })
 } else if (withInputMapFixture) {
   await cp(resolve(inputMapFixture, 'model'), productCopy, { recursive: true })
 } else if (withProblems) {
@@ -829,7 +844,11 @@ if (withSecrets) {
 if (withScripts) {
   await cp(scriptsFolder, workbenchScriptsCopy, { recursive: true })
 }
-if (withInputMapFixture) {
+if (withStageSelect) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'stage-select')
+  await cp(resolve(fixture, 'scripts'), scriptsCopy, { recursive: true })
+  await cp(resolve(fixture, 'views'), viewsCopy, { recursive: true })
+} else if (withInputMapFixture) {
   await cp(resolve(inputMapFixture, 'scripts'), scriptsCopy, { recursive: true })
   // The first wish of the guide writes the input map.
   await cp(resolve(inputMapFixture, 'views'), viewsCopy, {
