@@ -313,4 +313,37 @@ describe('RunBar', () => {
       expect(named('Step').getAttribute('title')).toBe('Step (F10)')
     })
   })
+
+  describe('with a reason', () => {
+    const REASON = 'Run is not available: the model of the product on the disk is not correct.'
+    const held = () => {
+      draw({ state: state({ status: 'Stopped', enabled: new Set<RunControl>(), readout: undefined, reason: REASON }) })
+    }
+    const line = () => container.querySelector<HTMLElement>('p[id]')
+    const run = () => buttons()[0]
+
+    it('shows the line with an id below the toolbar and with no role alert', () => {
+      held()
+      expect(line()?.textContent).toBe(REASON)
+      expect(line()?.id).not.toBe('')
+      expect(toolbar().contains(line())).toBe(false)
+      expect(line()?.className).toContain('text-fg-muted')
+      expect(line()?.className).toContain('text-sm')
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('gives Run the line as its description, and keeps Run disabled in the tab order', () => {
+      held()
+      expect(run().textContent).toBe('Run')
+      expect(run().getAttribute('aria-describedby')).toBe(line()?.id)
+      expect(run().getAttribute('aria-disabled')).toBe('true')
+      expect(run().tabIndex).toBe(0)
+    })
+
+    it('shows no line and no description with no reason', () => {
+      draw({ state: state({ status: 'Stopped', enabled: new Set<RunControl>(['run']) }) })
+      expect(line()).toBeNull()
+      expect(run().hasAttribute('aria-describedby')).toBe(false)
+    })
+  })
 })

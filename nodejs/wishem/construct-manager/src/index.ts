@@ -1,5 +1,5 @@
 export { CONSTRUCTS_ID, CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
-export { constructInputs, createConstructList } from './construct-list.js'
+export { RUN_HELD_MESSAGE, constructInputs, createConstructList } from './construct-list.js'
 export type {
   ConstructEntry,
   ConstructList,

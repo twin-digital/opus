@@ -52,6 +52,7 @@ import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText }
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { useByteEntry } from './use-byte-entry.js'
+import { useProductLoaded } from './product-load.js'
 import { usePart } from './use-part.js'
 import { usePipelineState } from './use-pipeline.js'
 import { keptHashes, readStates, type ListedState } from './use-pipeline-states.js'
@@ -122,6 +123,10 @@ export interface ProductToolProps {
    * The last pick of the stage. A new `n` selects `entity` of the product.
    */
   pick?: { n: number; entity: Id }
+  /**
+   * Called by the button `Show problems` of the message of a product model that is not correct.
+   */
+  onShowProblems?: () => void
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
@@ -252,6 +257,7 @@ export const ProductTool = ({
   problems,
   reveal,
   pick,
+  onShowProblems,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -478,6 +484,15 @@ export const ProductTool = ({
       scrollToMark(wrapper.current?.querySelector(`[data-entity-row="${id}"]`))
     }
   }, [selected])
+  const loaded = useProductLoaded(port)
+  const onMessageButton = useRef(false)
+  // The focus on `Show problems` goes to the entity list when the model loads.
+  useLayoutEffect(() => {
+    if (loaded && onMessageButton.current) {
+      onMessageButton.current = false
+      wrapper.current?.querySelector<HTMLElement>('nav')?.focus()
+    }
+  }, [loaded])
 
   const marks = useMemo(
     () =>
@@ -491,6 +506,11 @@ export const ProductTool = ({
 
   const track = (event: FocusEvent<HTMLDivElement>, entering: boolean) => {
     const target = event.target as HTMLElement
+    if (entering) {
+      onMessageButton.current = target.closest('section[aria-label="Product model"]') !== null
+    } else if (target.isConnected) {
+      onMessageButton.current = false
+    }
     if (entering) {
       focusInInspector.current = !target.closest('nav, [data-assets]')
     } else if (target.isConnected && !event.relatedTarget) {
@@ -543,6 +563,8 @@ export const ProductTool = ({
           : [...(workbench ? [{ store: 'store', model: workbench }] : []), { store: 'product', model: product }]
         }
         source={source}
+        notCorrect={!loaded}
+        onShowProblems={onShowProblems}
         reveal={mark}
         marks={marks}
         onSource={(next) => {

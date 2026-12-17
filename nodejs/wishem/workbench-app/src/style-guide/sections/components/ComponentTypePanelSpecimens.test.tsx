@@ -1,3 +1,4 @@
+import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../../../test/render.js'
 import { ComponentTypePanelSpecimens } from './ComponentTypePanelSpecimens.js'
@@ -7,7 +8,7 @@ describe('the field specimens of the component type panel', () => {
   const settle = () =>
     vi.waitFor(
       () => {
-        expect(view.container.querySelector('button[aria-busy="true"]')).not.toBeNull()
+        expect(region('Component type panel, saving').querySelector('button[aria-busy="true"]')).not.toBeNull()
       },
       { timeout: 5000, interval: 50 },
     )
@@ -68,5 +69,61 @@ describe('the field specimens of the component type panel', () => {
     expect(region('Code, line not in the file').querySelector('mark')).toBeNull()
     expect(text('Code, line not in the file')).toContain('Line 40 is not in the file now.')
     expect(region('Code, files of a type').querySelector('[role="combobox"]')?.textContent).toBe('scripts/Color.ts')
+  })
+
+  it('shows each state of the controls of new code', () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    const buttons = (name: string) =>
+      Array.from(region(name).querySelectorAll('[role="tabpanel"]:not([hidden]) button')).map((b) => b.textContent)
+    const none = region('New code, no file')
+    expect(none.textContent).toContain('This type has no script and no view.')
+    expect(none.textContent).toContain('Select New script or New view to make one, or make a wish in the tab Wish.')
+    expect(buttons('New code, no file')).toEqual(['New script', 'New view'])
+    const noView = region('New code, no view')
+    expect(buttons('New code, no view')).toContain('New view')
+    expect(buttons('New code, no view')).not.toContain('New script')
+    expect(noView.querySelector('[data-new-status]')?.textContent).toBe('Made scripts/Player.ts.')
+    const used = region('New code, name in use')
+    expect(used.querySelector<HTMLInputElement>('input[data-new-name]')?.value).toBe('HealthBar')
+    expect(used.querySelector('[data-shown-error]')?.textContent).toBe(
+      'The name HealthBar is in use in the scripts folder.',
+    )
+    expect(buttons('New code, name in use')).toEqual(expect.arrayContaining(['Create', 'Cancel']))
+    const making = region('New code, making').querySelector('button[aria-busy="true"]')
+    expect(making?.textContent).toBe('Making…')
+    expect((making as HTMLButtonElement).disabled).toBe(true)
+    expect(region('New code, not made').querySelector('[data-new-status]')?.textContent).toBe(
+      'Not made. The workbench did not answer.',
+    )
+  })
+
+  it('shows each state of the prop map callout', () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    const callout = (name: string) => region(name).querySelector('[data-new-props]')
+    const add = (name: string) =>
+      Array.from(region(name).querySelectorAll('button')).find((b) => b.textContent === 'Add to the prop map')
+    expect(callout('Prop map, missing fields')?.textContent).toContain(
+      'The prop map of views/Player.view.json has no prop for score, lives.',
+    )
+    expect(add('Prop map, missing fields')?.disabled).toBe(false)
+    const adding = add('Prop map, adding')
+    expect(adding?.getAttribute('aria-busy')).toBe('true')
+    expect(adding?.disabled).toBe(true)
+    expect(region('Prop map, not added').querySelector('[data-new-status]')?.textContent).toBe(
+      'Not added. The workbench did not answer.',
+    )
+    expect(callout('Prop map, not added')).not.toBeNull()
+  })
+
+  it('lets the name and the Cancel of the question work in the specimen', () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    const used = region('New code, name in use')
+    expect(used.querySelector('[data-new-name]')).not.toBeNull()
+    act(() => {
+      Array.from(used.querySelectorAll('button'))
+        .find((b) => b.textContent === 'Cancel')
+        ?.click()
+    })
+    expect(region('New code, name in use').querySelector('[data-new-name]')).toBeNull()
   })
 })

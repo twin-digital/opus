@@ -65,7 +65,8 @@ jobs:
               --project=project-views --project=view-problems --project=project-views-files
               --project=input-map-gamepad --project=list-filter --project=pixel-view
               --project=tool-tabs --project=project-export --project=generate --project=image-history
-              --project=asset-actions --project=run-assets --project=type-list --project=stage-select
+              --project=asset-actions --project=run-assets --project=new-code
+              --project=type-list --project=stage-select
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
@@ -76,7 +77,7 @@ jobs:
               --project=run-keys --project=run-problems --project=stage-keys --project=problems --project=problem-selection --project=problem-filters
               --project=type-panel --project=code-edit
               --project=asset-list --project=image-list --project=packages --project=session-errors
-              --project=secrets --project=agent-packages --project=project-build
+              --project=secrets --project=agent-packages --project=project-build --project=bad-model
           # Each other package.
           - part: other
             args: --filter=!@thrashplay/wishem-workbench-app

@@ -1,5 +1,5 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { createCode, createStore } from '@thrashplay/wishem-core'
+import { createCode, createModelLoad, createStore, PRODUCT_LOADER_ID, storeInputs } from '@thrashplay/wishem-core'
 import {
   CONSTRUCT_MANAGER_ID,
   constructInputs,
@@ -227,6 +227,51 @@ describe('RunTool', () => {
     expect(button('Run').getAttribute('aria-disabled')).toBeNull()
     expect(button('Pause').getAttribute('aria-disabled')).toBe('true')
     expect(container.querySelector('[role="status"]')?.textContent).toBe('Stopped')
+  })
+
+  describe('while the product model is not correct', () => {
+    const REASON = 'Run is not available: the model of the product on the disk is not correct.'
+    const held = () => {
+      hub = createHub({
+        subsystems: [
+          createStore(),
+          createConstructList(),
+          createCode({ id: 'product-code', files: {} }),
+          createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded: false }),
+        ],
+      })
+      hub.start()
+      output = hub.attach({ id: 'screen', kind: 'output' })
+      input = hub.attach({ id: 'screen-input', kind: 'input' })
+      draw()
+    }
+    const line = () => container.querySelector<HTMLElement>('p[id]')
+
+    it('disables Run, shows the line, and sends nothing for a press or for Ctrl+P', async () => {
+      held()
+      expect(button('Run').getAttribute('aria-disabled')).toBe('true')
+      expect(line()?.textContent).toBe(REASON)
+      expect(button('Run').getAttribute('aria-describedby')).toBe(line()?.id)
+      await press('Run')
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, bubbles: true }))
+      })
+      await settle()
+      expect(lastInputs()).toEqual([])
+    })
+
+    it('enables Run and removes the line when the part changes to loaded', async () => {
+      held()
+      await act(async () => {
+        await hub
+          .attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+          .submit(storeInputs('product').replaceModel({ definitions: [], entities: [], assets: [] }))
+      })
+      expect(button('Run').getAttribute('aria-disabled')).toBeNull()
+      expect(line()).toBeNull()
+      await press('Run')
+      expect(lastInputs()[0]).toMatchObject({ type: 'constructs/start' })
+    })
   })
 
   it('sends constructs/start through the input port when Run is pressed', async () => {

@@ -8,7 +8,9 @@ import {
   createCode,
   createPackages,
   createProblems,
+  createModelLoad,
   createStore,
+  PRODUCT_LOADER_ID,
   storeInputs,
   type Model,
 } from '@thrashplay/wishem-core'
@@ -27,6 +29,7 @@ import { SEEN_TOOLS_KEY } from './seen-tools.js'
 import { createViewFailures } from './view-failures.js'
 import { guardViews } from './view-guard.js'
 import { useRender } from './test/render.js'
+import { pressElement } from './test/press.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
@@ -301,6 +304,95 @@ describe('Page', () => {
       const label = Array.from(container.querySelectorAll('main label')).find((item) => item.textContent === 'Model')
       expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Game')
       expect(container.querySelectorAll('main nav li button')).toHaveLength(1)
+    })
+
+    describe('a product model that is not correct', () => {
+      const heldHub = (loaded: boolean): Hub => {
+        const hub = createHub({
+          subsystems: [
+            createStore({ model: { definitions: [definition], entities: state.entities } }),
+            createStore({ id: 'product', model: productModel }),
+            createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded }),
+            createWishList(),
+            createProblems(),
+          ],
+        })
+        hub.start()
+        return hub
+      }
+      const showProblems = () =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('main button')).find(
+          (button) => button.textContent === 'Show problems',
+        )
+      const dockTab = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]')).find(
+          (tab) => tab.textContent.startsWith('Problems'),
+        )
+      const store = (record: Record<string, unknown>) => {
+        localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, ...record }))
+      }
+
+      beforeEach(() => {
+        const items = new Map<string, string>()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => items.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            items.set(key, value)
+          },
+        })
+      })
+
+      it('shows the message and no entity list while the product is not loaded', () => {
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(container.querySelector('main section[aria-label="Product model"]')).not.toBeNull()
+        expect(container.querySelector('main nav[aria-label="Entities"]')).toBeNull()
+      })
+
+      it('selects the tab Problems and moves the focus to it with Show problems', () => {
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('false')
+        pressElement(showProblems() as HTMLButtonElement)
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('true')
+        expect(document.activeElement).toBe(dockTab())
+      })
+
+      it('unfolds a folded dock with Show problems', () => {
+        store({ dockFolded: true })
+        draw({ port: heldHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        expect(container.querySelector('[data-folded]')).not.toBeNull()
+        pressElement(showProblems() as HTMLButtonElement)
+        expect(container.querySelector('[data-folded]')).toBeNull()
+        expect(dockTab()?.getAttribute('aria-selected')).toBe('true')
+        expect(document.activeElement).toBe(dockTab())
+      })
+
+      it('moves the focus to the entity list when the model loads while the focus is on the button', async () => {
+        const hub = heldHub(false)
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        act(() => {
+          showProblems()?.focus()
+        })
+        expect(document.activeElement).toBe(showProblems())
+        await act(async () => {
+          await hub
+            .attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+            .submit(storeInputs('product').replaceModel({ definitions: [], entities: [], assets: [] }))
+        })
+        expect(container.querySelector('main section[aria-label="Product model"]')).toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('main nav[aria-label="Entities"]'))
+      })
+
+      it('moves the focus nowhere when the model loads while the focus is elsewhere', async () => {
+        const hub = heldHub(false)
+        draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+        const before = document.activeElement
+        await act(async () => {
+          await hub
+            .attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+            .submit(storeInputs('product').replaceModel({ definitions: [], entities: [], assets: [] }))
+        })
+        expect(document.activeElement).toBe(before)
+      })
     })
 
     it('shows the zero state and no panel with no part product', () => {
@@ -998,6 +1090,69 @@ describe('Page', () => {
         kind: 'component-type',
         target: 'product',
       })
+    })
+  })
+
+  describe('with the key wishem.codeTab', () => {
+    const key = (value: unknown) => {
+      sessionStorage.setItem('wishem.codeTab', JSON.stringify(value))
+    }
+    const panelOf = () => container.querySelector('section[aria-label="Component type Counter"]')
+    const draw2 = () => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [{ id: COUNTER_TYPE, label: 'Counter', fields: [] }],
+              entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, {})] }],
+            },
+          }),
+        ],
+      })
+      hub.start()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+    }
+
+    it('opens the panel of the key on the tab Code with its status line', () => {
+      key({ target: 'product', type: COUNTER_TYPE, status: 'Not made. The workbench did not answer.' })
+      draw2()
+      expect(panelOf()).not.toBeNull()
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Code')
+      expect(panelOf()?.querySelector('[data-new-status]')?.textContent).toBe('Not made. The workbench did not answer.')
+      expect(document.activeElement).not.toBe(panelOf()?.querySelector('h2'))
+    })
+
+    it('opens no panel with no key, and with a key that is not correct', () => {
+      draw2()
+      expect(panelOf()).toBeNull()
+      act(() => {
+        root.render(null)
+      })
+      sessionStorage.setItem('wishem.codeTab', '{"target":"x"}')
+      draw2()
+      expect(panelOf()).toBeNull()
+    })
+
+    it('removes the key at the close of the panel, and a new open of the type shows the tab Wish', () => {
+      key({ target: 'product', type: COUNTER_TYPE })
+      draw2()
+      act(() => {
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent.includes('Back'))
+          ?.click()
+      })
+      expect(sessionStorage.getItem('wishem.codeTab')).toBeNull()
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
+      })
+      act(() => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('legend button'))
+          .find((b) => b.textContent === 'Counter')
+          ?.click()
+      })
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Wish')
     })
   })
 

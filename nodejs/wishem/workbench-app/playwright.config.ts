@@ -52,6 +52,7 @@ const servers = [
   server('stage-fit'),
   server('type-edit'),
   server('code-edit'),
+  server('new-code'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
@@ -64,6 +65,7 @@ const servers = [
   server('view-problems'),
   server('run-problems'),
   server('problems'),
+  server('bad-model'),
   server('problem-selection'),
   server('problem-filters'),
   server('tool-tabs'),
@@ -276,6 +278,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'new-code',
+      testMatch: 'new-code.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('new-code'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'input-map',
       testMatch: 'input-map.guide.spec.ts',
       use: {
@@ -328,6 +339,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'bad-model',
+      testMatch: 'bad-model.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('bad-model'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

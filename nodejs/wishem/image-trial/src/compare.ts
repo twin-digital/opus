@@ -88,7 +88,7 @@ const valueText = (value: Measure['value'] | undefined): string =>
         .join(', ')
   : String(value)
 
-const table = (rows: readonly (readonly string[])[]): string[] => {
+export const table = (rows: readonly (readonly string[])[]): string[] => {
   const widths = (rows[0] ?? []).map((_, column) => Math.max(...rows.map((row) => row[column]?.length ?? 0)))
   return rows.map((row) =>
     row

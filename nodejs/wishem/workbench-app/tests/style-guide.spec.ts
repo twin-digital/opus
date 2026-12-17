@@ -199,6 +199,29 @@ test('the narrow inspector is 390 pixels wide, puts Add component below the sele
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the message of a model not correct wraps at 320 pixels, puts the button below the callout, and needs no horizontal scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await open(page, 'components-product-light')
+  const limit = { timeout: SPECIMEN_MS }
+  const panel = page.getByTestId('product-panel-model-not-correct')
+  const text = panel.getByText('The product is empty until its files are correct.')
+  await expect(text).toBeVisible(limit)
+  const lineHeight = await text.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight), undefined, limit)
+  expect((await text.boundingBox(limit))?.height ?? 0).toBeGreaterThan(lineHeight * 2)
+  const callout = panel.locator('[data-shown-error]')
+  const button = panel.getByRole('button', { name: 'Show problems' })
+  const [outer, inner] = [await callout.boundingBox(limit), await button.boundingBox(limit)]
+  expect(inner?.y ?? 0).toBeGreaterThanOrEqual((outer?.y ?? 0) + (outer?.height ?? 0))
+  expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+  expect(
+    await page.evaluate(
+      () => (document.scrollingElement?.scrollWidth ?? 0) - (document.scrollingElement?.clientWidth ?? 0),
+    ),
+  ).toBe(0)
+})
+
 test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
   const limit = { timeout: SPECIMEN_MS }
@@ -767,6 +790,46 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(panel.getByRole('navigation', { name: 'Entities' }).locator('[aria-current]')).toHaveCount(0)
       await expect(panel.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(panel.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '0 uses'])
+    })
+
+    test(`${id}: the specimen of a model not correct shows the message in place of the lists`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      const panel = specimen(page, id, 'Product panel, model not correct')
+      await expect(panel.getByRole('combobox', { name: 'Model' })).toHaveText('Game')
+      const message = panel.getByRole('region', { name: 'Product model', exact: true })
+      await expect(message.locator('[data-slot="title"]')).toHaveText('The model on the disk is not correct')
+      await expect(message).toContainText(
+        'The product is empty until its files are correct. The problems panel names each fault.',
+      )
+      await expect(message.getByRole('button', { name: 'Show problems' })).toBeVisible()
+      await expect(panel.getByRole('navigation', { name: 'Entities' })).toHaveCount(0)
+      await expect(panel.getByRole('region', { name: 'Assets', exact: true })).toHaveCount(0)
+      await expect(panel.getByRole('region', { name: 'Component types', exact: true })).toHaveCount(0)
+    })
+
+    test(`${id}: the specimen of the run bar with a model not correct disables Run and gives it the reason`, async ({
+      page,
+    }) => {
+      await open(page, `components-run-${theme}`)
+      const bar = specimen(page, id, 'Run bar, model not correct')
+      const run = bar.getByRole('button', { name: 'Run', exact: true })
+      await expect(run).toHaveAttribute('aria-disabled', 'true')
+      await expect(bar.getByRole('status')).toHaveText('Stopped')
+      await expect(run).toHaveAccessibleDescription(
+        'Run is not available: the model of the product on the disk is not correct.',
+      )
+      await expect(bar.getByRole('alert')).toHaveCount(0)
+    })
+
+    test(`${id}: the specimens of a model not correct have no accessibility violation`, async ({ page }) => {
+      await open(page, `components-product-${theme}`, `components-run-${theme}`)
+      const results = await new AxeBuilder({ page })
+        .include('section[aria-label="Product panel, model not correct"]')
+        .include('section[aria-label="Run bar, model not correct"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze()
+      expect(results.violations).toEqual([])
+      expect(results.passes.length).toBeGreaterThan(0)
     })
 
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
@@ -2903,6 +2966,14 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'Code editor, changed outside',
     'Code editor, leave check',
     'Component type panel, no script',
+    'New code, no file',
+    'New code, no view',
+    'New code, name in use',
+    'New code, making',
+    'New code, not made',
+    'Prop map, missing fields',
+    'Prop map, adding',
+    'Prop map, not added',
     'Component type panel, error',
     'Component type panel, working',
     'Component type panel, another wish runs',
@@ -3040,7 +3111,10 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(none.getByText('No fields')).toBeVisible()
       await expect(none.getByText('No entity')).toBeVisible()
       await none.getByRole('tab', { name: 'Code' }).click()
-      await expect(none.getByText('This type has no script. Make a wish in the tab Wish to make one.')).toBeVisible()
+      await expect(none.getByText('This type has no script and no view.')).toBeVisible()
+      await expect(
+        none.getByText('Select New script or New view to make one, or make a wish in the tab Wish.'),
+      ).toBeVisible()
       const working = panel(page, 'Component type panel, working')
       await expect(working.getByRole('button', { name: 'Stop' })).toBeVisible()
       const other = panel(page, 'Component type panel, another wish runs')
@@ -3052,6 +3126,57 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       const gone = specimen(page, 'Component type panel, gone')
       await expect(gone.getByText('This component type is not in the product.')).toBeVisible()
       await expect(gone.getByRole('tablist')).toHaveCount(0)
+    })
+
+    test(`${theme}: the controls of new code show in each state`, async ({ page }) => {
+      const none = panel(page, 'New code, no file')
+      await expect(none.getByText('This type has no script and no view.')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'New script' })).toBeVisible()
+      await expect(none.getByRole('button', { name: 'New view' })).toBeVisible()
+      const noView = panel(page, 'New code, no view')
+      await expect(noView.getByRole('button', { name: 'New script' })).toHaveCount(0)
+      await expect(noView.getByRole('button', { name: 'New view' })).toBeVisible()
+      await expect(noView.getByRole('status').filter({ hasText: 'Made scripts/Player.ts.' })).toBeVisible()
+      const used = panel(page, 'New code, name in use')
+      await expect(used.getByRole('textbox', { name: 'Name' })).toHaveValue('HealthBar')
+      await expect(used.getByText('The name HealthBar is in use in the scripts folder.')).toBeVisible()
+      await expect(used.getByRole('button', { name: 'Create' })).toBeVisible()
+      await expect(used.getByRole('button', { name: 'Cancel' })).toBeVisible()
+      const making = panel(page, 'New code, making')
+      await expect(making.getByRole('button', { name: 'Making…' })).toBeDisabled()
+      await expect(making.getByRole('button', { name: 'New view' })).toBeDisabled()
+      await expect(panel(page, 'New code, not made').getByText('Not made. The workbench did not answer.')).toBeVisible()
+    })
+
+    test(`${theme}: the prop map callout shows in each state`, async ({ page }) => {
+      const missing = panel(page, 'Prop map, missing fields')
+      await expect(
+        missing.getByText('The prop map of views/Player.view.json has no prop for score, lives.'),
+      ).toBeVisible()
+      await expect(missing.getByRole('button', { name: 'Add to the prop map' })).toBeEnabled()
+      await expect(panel(page, 'Prop map, adding').getByRole('button', { name: 'Add to the prop map' })).toBeDisabled()
+      const notAdded = panel(page, 'Prop map, not added')
+      await expect(
+        notAdded.getByRole('status').filter({ hasText: 'Not added. The workbench did not answer.' }),
+      ).toBeVisible()
+      await expect(notAdded.getByRole('button', { name: 'Add to the prop map' })).toBeVisible()
+    })
+
+    test(`${theme}: the controls of new code use tokens and the focus order of the spec`, async ({ page }) => {
+      const used = panel(page, 'New code, name in use')
+      const colors = await used
+        .getByRole('button', { name: 'Create' })
+        .evaluate((e) => ({ color: getComputedStyle(e).color, background: getComputedStyle(e).backgroundColor }))
+      expect(colors.color).not.toBe(colors.background)
+      await used.getByRole('button', { name: 'New script' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'New view' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('textbox', { name: 'Name' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'Create' })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(used.getByRole('button', { name: 'Cancel' })).toBeFocused()
     })
 
     test(`${theme}: the narrow panel has 320 pixels, stacked rows, and no horizontal scroll`, async ({ page }) => {

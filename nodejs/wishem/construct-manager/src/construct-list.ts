@@ -1,5 +1,6 @@
+import { isModelLoaded } from '@thrashplay/wishem-core'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import type { Input, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
+import type { ApplyContext, Input, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCTS_ID } from './ids.js'
 
 export type WantedState = 'running' | 'stopped'
@@ -67,6 +68,18 @@ const STOP = `${CONSTRUCTS_ID}/stop`
 const SEND = `${CONSTRUCTS_ID}/send`
 const REWIND = `${CONSTRUCTS_ID}/rewind`
 const REPORT = `${CONSTRUCTS_ID}/report`
+
+/**
+ * The text of the refusal of a start while the model of the product on the disk is not correct.
+ */
+export const RUN_HELD_MESSAGE = 'The model of the product on the disk is not correct. Repair the file, then press Run.'
+
+export interface ConstructListOptions {
+  /**
+   * The ID of a load part that is earlier in the hub. A start is refused while that part is `{ loaded: false }`.
+   */
+  load?: string
+}
 
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -190,7 +203,9 @@ const report = (part: ConstructList, input: RecordedInput): ConstructList => {
   return sameJson(next, entry) ? part : withEntry(part, id, next)
 }
 
-const handlers: Record<string, (part: ConstructList, input: RecordedInput) => ConstructList> = {
+type Handler = (part: ConstructList, input: RecordedInput) => ConstructList
+
+const handlers: Record<string, Handler> = {
   [START]: start,
   [STOP]: stop,
   [SEND]: send,
@@ -202,14 +217,21 @@ const FIRST: ConstructList = Object.freeze({ constructs: Object.freeze({}) })
 
 /**
  * The model subsystem `constructs`. Its first part has no construct.
+ * With the option `load`, it refuses `constructs/start` while the load part of that ID is not loaded.
  */
-export const createConstructList = (): ModelSubsystem<ConstructList> => ({
+export const createConstructList = (options: ConstructListOptions = {}): ModelSubsystem<ConstructList> => ({
   id: CONSTRUCTS_ID,
   inputs: Object.keys(handlers),
   initial: FIRST,
-  apply: (part, input) => {
+  apply: (part, input, context: ApplyContext) => {
     const handler = Object.hasOwn(handlers, input.type) ? handlers[input.type] : undefined
-    return handler === undefined ? refuse(`The list does not apply "${input.type}"`, ['type']) : handler(part, input)
+    if (handler === undefined) {
+      return refuse(`The list does not apply "${input.type}"`, ['type'])
+    }
+    if (input.type === START && options.load !== undefined && !isModelLoaded(context.read()[options.load])) {
+      return refuse(RUN_HELD_MESSAGE, [])
+    }
+    return handler(part, input)
   },
 })
 

@@ -3,6 +3,7 @@ import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { KEYLESS_NOTE, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
+import { HELD_RUN_REASON } from '../../../tools/run-state.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
@@ -32,6 +33,11 @@ const runBarStates = {
     readout: { ticks: 3, seconds: '0.15' },
   },
   failed: { status: 'Failed', enabled: controls('run') },
+  notCorrect: {
+    status: 'Stopped',
+    enabled: controls(),
+    reason: HELD_RUN_REASON,
+  },
   noLink: { status: 'Stopped', enabled: controls() },
 } satisfies Record<string, RunState>
 
@@ -75,6 +81,11 @@ export const RunControls = () => (
     <Specimen label='Run bar, stopped'>
       <div className='p-4'>
         <RunBar state={runBarStates.stopped} />
+      </div>
+    </Specimen>
+    <Specimen label='Run bar, model not correct'>
+      <div className='p-4'>
+        <RunBar state={runBarStates.notCorrect} />
       </div>
     </Specimen>
     <Specimen label='Run bar, starting'>
