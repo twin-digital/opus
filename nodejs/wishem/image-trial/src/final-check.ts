@@ -15,7 +15,7 @@ import type { Made } from './made.js'
 import { madeInWishem } from './made.js'
 import type { RunFacts } from './run.js'
 import { scanScripts } from './scan-scripts.js'
-import { scrubNote } from './scrub-notes.js'
+import { scrubNote } from '@thrashplay/wishem-scripts'
 
 export type { Made } from './made.js'
 

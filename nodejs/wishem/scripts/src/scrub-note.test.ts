@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { scrubNote } from './scrub-notes.js'
+import { scrubNote } from './scrub-note.js'
 
 const CRITERIA = 'fake private alpha beta gamma delta epsilon'
 
