@@ -1,7 +1,7 @@
 // Usage: node --test resource-log.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, statfsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -17,7 +17,8 @@ after(() => {
 
 const OLD_HEADER =
   'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,cpu_psi_some10,mem_max_events,oom_kills,heavy_lock_held,heavy_procs,node_procs'
-const ADDED = ['cpu_psi_some60', 'cpu_psi_full60', 'mem_psi_some60', 'mem_psi_full60']
+const DISK = ['disk_used_gb', 'disk_avail_gb', 'disk_pct']
+const ADDED = ['cpu_psi_some60', 'cpu_psi_full60', 'mem_psi_some60', 'mem_psi_full60', ...DISK]
 const OLD_ROW = '2026-11-28T03:33:02.646Z,10234,10240,99.9,8209,944,0,7.27,8.0,90.9,49.0,0.00,4.28,420,0,1,10,36'
 
 /** Runs the logger until its first sample, and gives the lines of the log. */
@@ -46,18 +47,18 @@ const firstSample = async (before, env = {}) => {
   return lines
 }
 
-test('a new log has the four avg60 columns at its end, with a value in each', async () => {
+test('a new log has the avg60 and disk columns at its end, with a value in each', async () => {
   const [header, row] = await firstSample()
   assert.equal(header, `${OLD_HEADER},${ADDED.join(',')}`)
   const cells = row.split(',')
   assert.equal(cells.length, header.split(',').length)
-  for (const cell of cells.slice(-ADDED.length)) assert.match(cell, /^\d+\.\d+$/)
+  for (const cell of cells.slice(-ADDED.length)) assert.match(cell, /^\d+\.\d$|^\d+\.\d\d$/)
 })
 
-test('a log with the header that has no avg60 columns gets them, and keeps its rows', async () => {
+test('a log with the header that has no avg60 and disk columns gets them, and keeps its rows', async () => {
   const [header, old, added] = await firstSample(`${OLD_HEADER}\n${OLD_ROW}\n`)
   assert.equal(header, `${OLD_HEADER},${ADDED.join(',')}`)
-  assert.equal(old, `${OLD_ROW},,,,`)
+  assert.equal(old, `${OLD_ROW},,,,,,,`)
   assert.equal(added.split(',').length, header.split(',').length)
 })
 
@@ -94,6 +95,23 @@ test('each pressure column holds the value of its file, line, and window', async
     mem_psi_some60: '3.60',
     mem_psi_full60: '4.60',
   })
+})
+
+test('the disk columns give the used, the available, and the percent of the file system of the disk folder', async () => {
+  const folder = mkdtempSync(join(base, 'disk-'))
+  const [header, row] = await firstSample(undefined, { WISHEM_DISK_DIR: folder })
+  const cells = row.split(',')
+  const cell = (name) => cells[header.split(',').indexOf(name)]
+  assert.deepEqual(header.split(',').slice(-3), DISK)
+  const GB = 1024 ** 3
+  const { blocks, bfree, bavail, bsize } = statfsSync(folder)
+  const used = Number(cell('disk_used_gb'))
+  const avail = Number(cell('disk_avail_gb'))
+  const pct = Number(cell('disk_pct'))
+  for (const name of DISK) assert.match(cell(name), /^\d+\.\d$/, name)
+  assert.ok(Math.abs(used - (blocks - bfree) * (bsize / GB)) < 1, 'used')
+  assert.ok(Math.abs(avail - bavail * (bsize / GB)) < 1, 'avail')
+  assert.ok(Math.abs(pct - (100 * used) / (used + avail)) < 0.5, 'pct')
 })
 
 /** Starts the logger, waits for its log file, and returns the child, the state folder, and the exit promise. */
