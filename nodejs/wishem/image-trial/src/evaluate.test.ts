@@ -89,8 +89,18 @@ interface World {
   facts: RunFacts
 }
 
+const rawPicture = (): Buffer => {
+  const data = new Uint8Array(8 * 8 * 4)
+  for (let y = 1; y < 7; y += 1) {
+    for (let x = 1; x < 7; x += 1) {
+      data.set([30, 180, 30, 255], (y * 8 + x) * 4)
+    }
+  }
+  return Buffer.from(writePng({ width: 8, height: 8, data }))
+}
+
 const makeWorld = async (
-  options: { slots?: readonly string[]; limits?: Partial<RunFacts['limits']>; startedAt?: number } = {},
+  options: { slots?: readonly string[]; raw?: boolean; limits?: Partial<RunFacts['limits']>; startedAt?: number } = {},
 ): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-evaluate-'))
   folders.push(base)
@@ -102,7 +112,13 @@ const makeWorld = async (
   const slots = options.slots ?? ['enemy-c']
   await writePipelineCopy(
     copy,
-    slots.map((name) => ({ name, png: goodPicture(), width: 8, height: 8 })),
+    slots.map((name) => ({
+      name,
+      png: goodPicture(),
+      ...(options.raw === true ? { raw: rawPicture() } : {}),
+      width: 8,
+      height: 8,
+    })),
   )
   const driver = join(base, 'driver.sh')
   await writeFile(driver, '#!/bin/sh\necho "agent: idle"\n', { mode: 0o755 })
@@ -218,6 +234,37 @@ describe('evaluate of a run with a passing submit', () => {
     expect(row).toContain('50.0')
     expect(row).toContain('30.0')
     assertClean(done.report)
+  })
+})
+
+describe('the lift of each slot', () => {
+  it('shows the final score, the raw score, and final minus raw', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ raw: true })
+    await doSubmit(world)
+    const queue = join(world.base, 'queue.txt')
+    const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
+    // Order of the calls: the final picture, the set, the raw picture.
+    await writeFile(queue, `${line(70)}\n${line(70)}\n${line(40)}\n`)
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const done = await evaluate(world)
+
+    const row = done.report.split('\n').find((text) => text.startsWith('| enemy-c'))
+    expect(row).toMatch(/\| 70\.0 \| 40\.0 \| \+30\.0 \|$/)
+    expect(done.report).toContain('| raw score | final minus raw |')
+    const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
+    expect(evaluation).toMatchObject({ slots: [{ slot: 'enemy-c', lift: 30, raw: { judge: { score: 40 } } }] })
+    assertClean(done.report)
+  })
+
+  it('shows no raw score for a slot with no raw picture', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+
+    const done = await evaluate(world)
+
+    const row = done.report.split('\n').find((text) => text.startsWith('| enemy-c'))
+    expect(row).toMatch(/\| - \| - \|$/)
   })
 })
 

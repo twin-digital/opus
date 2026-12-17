@@ -318,6 +318,10 @@ export interface CopySlot {
    */
   placeholder?: boolean
   png: Buffer
+  /**
+   * A raw picture of the Generate stage. It has a byte file in the workbench model folder.
+   */
+  raw?: Buffer
   width: number
   height: number
 }
@@ -330,13 +334,18 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
   const hashOf = (bytes: Uint8Array | string) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
   const entries = slots.map((slot) => ({ ...slot, asset: ident('a', slot.name), frozen: hashOf(slot.png) }))
   const real = await stateOfHubSlots(
-    entries.map(({ asset, name, frozen, placeholder }) => ({
+    entries.map(({ asset, name, frozen, placeholder, raw }) => ({
       asset,
       bytes: frozen,
       specs:
         placeholder ?
           [{ type: FILE_TYPE, output: [frozen], values: { file: frozen } }]
-        : [GEN([hashOf(`generated-${name}`)]), { type: RECOLOUR_TYPE, output: [frozen] }],
+        : [
+            raw === undefined ?
+              GEN([hashOf(`generated-${name}`)])
+            : { ...GEN([hashOf(raw)]), values: { references: [], runs: [item(hashOf(raw))] } },
+            { type: RECOLOUR_TYPE, output: [frozen] },
+          ],
     })),
   )
   await writeModel(join(copy, 'product', 'model'), real.product, real.product.definitions)
@@ -344,6 +353,12 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
   await mkdir(join(copy, 'product', 'model', 'assets'), { recursive: true })
   await Promise.all(
     entries.map(({ name, png }) => writeFile(join(copy, 'product', 'model', 'assets', `${name}.png`), png)),
+  )
+  await mkdir(join(copy, 'workbench', 'model', 'bytes'), { recursive: true })
+  await Promise.all(
+    entries.flatMap(({ raw }) =>
+      raw === undefined ? [] : [writeFile(join(copy, 'workbench', 'model', 'bytes', `${hashOf(raw)}.png`), raw)],
+    ),
   )
   await writeFile(
     join(copy, 'product', 'model', 'asset-files.json'),
