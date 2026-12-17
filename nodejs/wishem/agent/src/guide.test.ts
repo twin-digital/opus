@@ -1,6 +1,7 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fieldName } from '@thrashplay/wishem-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { GuideTopicError, listGuideTopics, readGuideTopic } from './guide.js'
 import { guide } from './tools/guide.js'
@@ -136,5 +137,19 @@ describe('the tool guide', () => {
   it('gives the error result for a name with a path', async () => {
     const result = await guide(context(), { topic: '../prompt/system' })
     expect(result.ok).toBe(false)
+  })
+})
+
+describe('the guide on the names of props', () => {
+  const text = async (name: string) => readFile(join(import.meta.dirname, '..', 'guide', `${name}.md`), 'utf8')
+
+  it('gives the rule for a word in capitals, with the label `HP max`', async () => {
+    const sidecars = await text('sidecars')
+    expect(sidecars).toContain('`HP max` gives the name `hPMax`')
+    expect(fieldName('HP max')).toBe('hPMax')
+  })
+
+  it('gives the name of a label with a word in capitals in the contract of the component field', async () => {
+    expect(await text('model-contract')).toContain('`HP max` gives `hPMax`')
   })
 })
