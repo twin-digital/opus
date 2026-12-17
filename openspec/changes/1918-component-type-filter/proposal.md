@@ -33,7 +33,7 @@ None.
 
 ## Impact
 
-- `@thrashplay/wishem-workbench-app` (private): the list component of #1661, `ProductPanel.tsx`, their tests, the style guide section `ProductPanelSpecimens.tsx`, the screenshot baselines of the group `product`, `README.md`, the browser test `tests/list-filter.guide.spec.ts`.
+- `@thrashplay/wishem-workbench-app` (private): `ComponentTypeList`, `ProductPanel.tsx`, their tests, the style guide section `ProductPanelSpecimens.tsx`, the screenshot baselines of the group `product`, `README.md`, the browser test `tests/list-filter.guide.spec.ts`.
 - `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`: the steps of the filter.
 - No change of `core`, `ui`, the hub, or a renderer. No new dependency.
-- Order: after #1661 (the list of the component types). The list is not on `main`, and #1661 has no plan. The apply starts only after #1661 merges. design.md "Other work" gives the facts that this plan expects from #1661.
+- Order: #1661 (the list of the component types) is on `main`. This change adds the filter to `ComponentTypeList`.
