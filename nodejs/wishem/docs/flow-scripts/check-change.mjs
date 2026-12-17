@@ -49,7 +49,7 @@ const HEAVY = join(dirname(fileURLToPath(import.meta.url)), 'heavy.mjs')
 const FORMAT = 3
 /** The most spec files in one UI part of a list. */
 export const UI_SPECS_PER_PART = 7
-const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
+export const STYLE_GUIDE_SPEC = 'tests/style-guide.spec.ts'
 const UI_RUN = 'nodejs/wishem/docs/flow-scripts/ui-run.mjs'
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
@@ -124,6 +124,8 @@ const UI_SPLITS = {
     env: [`WISHEM_DRIVER_UI_PART=${String(part)}`],
   })),
 }
+/** Gives the split of the style guide spec of a package (shards, Playwright arguments, variables), or undefined. */
+export const styleGuideSplit = (name) => UI_SPLITS[name]?.find(({ args }) => args.includes('--project=style-guide'))
 // The spec that the env parts of a split divide.
 const SPLIT_SPECS = { '@thrashplay/wishem-designer-driver': 'tests/driver.ui.test.ts' }
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
