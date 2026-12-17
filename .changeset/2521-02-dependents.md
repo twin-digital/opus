@@ -1,7 +1,8 @@
 ---
+'@thrashplay/wishem-designer-driver': patch
 '@thrashplay/wishem-docs-check': patch
 '@thrashplay/wishem-three-renderers': patch
 '@thrashplay/wishem': patch
 ---
 
-Update the Wishem dependencies for the workbench app change.
+Bump the version of each package that depends on a changed Wishem package.
