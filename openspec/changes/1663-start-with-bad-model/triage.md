@@ -1,1 +1,4 @@
 T1-M1 | M | hub test uses a local writes wrapper, not createWritesStore | deferred | follow-up: core cannot import update
+T2-M1 | M | diagram images not viewed in each theme, only SVG text read | deferred | follow-up: no renderer allowed by R-004
+T2-M2 | M | rewind while held can leave synced old; no test | deferred | follow-up: the loader still loads the fresh folder
+T2-M3 | M | alt text of architecture README differs from render.mjs | deferred | follow-up: check does not compare it

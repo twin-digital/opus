@@ -115,6 +115,33 @@ The option `code` of `startConstruct` is `{ store?, product? }`. Each target has
 - The options `onCodeSync(store, sync)` and `holdCodeWrite(store, paths)` are for tests. `store` is `store` or `product`.
 - The package exports `CODE_ID` (`code`), `PRODUCT_CODE_ID` (`product-code`), `repairCodeFolders`, and the types `CodeFolders` and `CodeSync`.
 
+## A product that is not correct at the start
+
+The option `holdProduct` of `startConstruct` is `true` or absent. It needs the option `product`. Without it, a product model that is not correct stops the start with a `ModelError`, as before.
+
+With it, `startConstruct` mounts the part `product-load` and the store `product` with `holdStore` of `@thrashplay/wishem-core`. The start continues in these cases:
+
+- The product is correct. The part `product-load` is `{ "loaded": true }`, and the start is as without the option. `construct.productHeld` is `false`.
+- The product read gives problems. `construct.productHeld` is `true`. The part `product-load` is `{ "loaded": false }`, the store `product` is empty, `product-bytes` has no entry, and `product-asset-files` has no path. The store refuses each change of `product` with `HELD_STORE_MESSAGE` of `core`. The workbench folder is read with no targets.
+
+Two cases still stop the start with a `ModelError`: a problem of the workbench folder (the error also holds the problems of the product), and a product folder that does not exist.
+
+While the product is held, the product loader (`attachProductLoader`) runs. It attaches the input port `product-loader` and the output port `product-loader-reader`, and it watches the product folder and `definitions/` with a quiet time of 50 ms. It writes no file of the product folder and of its hidden store, and it sends no input before a load. Each read gives rows to the key `model` of the problem list: the problems of the read, and then one row of the severity `message` with `HELD_MESSAGE`. The loader prints the problem lines and `wishem: product: the product stays empty until its files are correct` only when the rows change. A save during a read gives one more read after it.
+
+When a read gives a correct model, the loader does these steps:
+
+1. It writes the bytes of the files to the hidden store.
+2. It sends `product-bytes/add` for each entry that the index does not have.
+3. It sends `product/replace-model` from the source `product-loader`. The part `product-load` is then `{ "loaded": true }`.
+4. It sends `product-asset-files/set` with the paths of the asset files.
+5. It sets the key `model` to the rows of the warnings.
+
+The loader then calls `onLoaded` one time. `startConstruct` attaches the storage subsystem of the product with the model of the read and starts its watch. The loader prints `wishem: product: the model is correct: <counts>`. A step 2 or 3 that the hub refuses prints the problem, gives the rows, and keeps the product held. The next save tries again.
+
+The storage subsystem of the product has the option `held`. While it gives `true`, a read returns at once, a write job writes no file, and a scan of the asset files sends no input. `startConstruct` gives `() => !isModelLoaded(...)` for the part `product-load`. A rewind to before the load gives `{ "loaded": false }` again: the storage subsystem writes nothing, and the loader reads the folder and loads it again.
+
+While the product is held, `construct.bytes.product` reads the hidden store. Its `put` rejects with `the model of the product is not correct`, and its `ensure` and `fileOf` give `undefined`.
+
 ## The problems of the product
 
 The option `problems` of `startConstruct` is `true` or absent. With it, `startConstruct` does these steps:
