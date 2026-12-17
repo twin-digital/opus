@@ -106,6 +106,7 @@ interface World {
 interface WorldOptions {
   placeholders?: boolean
   slots?: readonly string[]
+  manifestSlots?: readonly string[]
   limits?: Partial<RunFacts['limits']>
   thresholds?: RunFacts['thresholds']
   gates?: RunFacts['gates']
@@ -129,7 +130,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
   await mkdir(copy)
   await writePipelineCopy(
     copy,
-    slots.map((name) => ({
+    (options.manifestSlots ?? slots).map((name) => ({
       name,
       png: goodPicture(),
       width: 8,
@@ -244,6 +245,47 @@ describe('submit of a copy whose slots hold their placeholders', () => {
     const summary = lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8'))
     expect(summary).toHaveLength(1)
     expect(JSON.parse(summary[0])).toMatchObject({ n: 1, result: 'fail' })
+  })
+})
+
+describe('submit of a dry run whose slots omit the pair slots', () => {
+  it('freezes the pair slot and runs the pair gate at the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ manifestSlots: ['player-ship', 'enemy-a', 'enemy-a-2'] })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.code).toBe(0)
+    const rows = lines(result.out)
+    const enemy = rows.find((one) => one.startsWith('enemy-a'))
+    expect(enemy).toContain('fail')
+    expect(enemy).toContain('pair:')
+    expect(rows.at(-1)).toBe('submit 1: fail')
+    const record = join(world.privateFolder, 'submits', '1')
+    expect((await readdir(join(record, 'set'))).sort()).toEqual(['enemy-a-2.png', 'enemy-a.png', 'player-ship.png'])
+    const saved = await readJson(join(record, 'result.json'))
+    expect((saved.slots as { slot: string }[]).map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+    expect(saved.gateSlots).toEqual([
+      { slot: 'enemy-a-2', sha256: sha256Of(await readFile(join(record, 'set', 'enemy-a-2.png'))) },
+    ])
+    expect(
+      (saved.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair'),
+    ).not.toMatchObject({
+      verdict: 'skipped',
+    })
+    assertClean(world, result.out + result.err)
+  })
+
+  it('skips the pair gate when the manifest has no pair slot', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    await cli(world, ['submit'])
+
+    const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
+    expect(saved).not.toHaveProperty('gateSlots')
+    expect(
+      (saved.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair')?.verdict,
+    ).toBe('skipped')
   })
 })
 

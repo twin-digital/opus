@@ -21,6 +21,10 @@ export interface RunFacts extends RunConfig {
   pinCommit: string
   pinSha256: string
   createdAt: string
+  /**
+   * The baseline arm that `evaluate` made: the time, the options for each slot, and its cost apart from the run cost.
+   */
+  baselineArm?: { at: string; options: number; requests: number; failed: number; usd: number }
 }
 
 const PRIVATE = 'private'

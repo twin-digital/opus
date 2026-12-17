@@ -149,12 +149,19 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true })
 })
 
-const run = async (o: { run?: RunFacts; files?: Map<string, Uint8Array>; scores?: number[]; setScore?: number }) => {
+const run = async (o: {
+  run?: RunFacts
+  files?: Map<string, Uint8Array>
+  gateFiles?: Map<string, Uint8Array>
+  scores?: number[]
+  setScore?: number
+}) => {
   const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70)
   const result = await finalCheck({
     run: o.run ?? runFacts(),
     folder,
     files: o.files ?? goodFiles(),
+    ...(o.gateFiles === undefined ? {} : { gateFiles: o.gateFiles }),
     call,
     criteriaMark: 'mark-1',
   })
@@ -421,6 +428,51 @@ describe('finalCheck', () => {
     expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
     expect(result.result).toBe('pass')
     expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, ['enemy-a', 'shield-block'], expect.any(Map))
+  })
+
+  it('runs the pair and the series checks of a dry run on the gate files, and judges no gate file', async () => {
+    const all = goodFiles()
+    const gateFiles = new Map(
+      ['enemy-a-2', 'shield-block-2', 'shield-block-3'].map((n) => [n, all.get(n) as Uint8Array]),
+    )
+    const { result, calls } = await run({
+      run: runFacts({ slots: ['enemy-a', 'shield-block'] }),
+      files: new Map(['enemy-a', 'shield-block'].map((n) => [n, all.get(n) as Uint8Array])),
+      gateFiles,
+      scores: [80, 80],
+    })
+    expect(result.slots.map((s) => s.slot)).toEqual(['enemy-a', 'shield-block'])
+    expect(result.setGates.map((g) => [g.check, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual([
+      ['setPalette', true],
+      ['pair', true],
+      ['series', true],
+    ])
+    expect(calls.pictures).toBe(2)
+    expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
+    expect(result.result).toBe('pass')
+  })
+
+  it('fails a dry run when the pair check fails on a gate file', async () => {
+    const all = goodFiles()
+    const { result } = await run({
+      run: runFacts({ slots: ['enemy-a'] }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles: new Map([['enemy-a-2', all.get('enemy-a') as Uint8Array]]),
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'pair')?.verdict).toMatchObject({ pass: false })
+    expect(result.result).toBe('fail')
+  })
+
+  it('skips the pair check when a gate file is not a PNG file', async () => {
+    const all = goodFiles()
+    const { result } = await run({
+      run: runFacts({ slots: ['enemy-a'] }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles: new Map([['enemy-a-2', new Uint8Array([1, 2, 3])]]),
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'pair')?.verdict).toBe('skipped')
   })
 
   it('fails when a set check fails', async () => {

@@ -52,7 +52,7 @@ Each path is absolute. The configuration file, the brief, and the criteria file 
 `<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
-`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. The workbench
+`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). `run.json` holds the value of each key. The workbench
 passes `WISHEM_AGENT_MODEL` to `claude` of the in-app agent with `--model`. The four models (`designerModel`, `agentModel`, `judge.model`, and
 `judge.checkModel`) are texts, and `run.json` and the report hold them. The text `none` records a role with no model
 call. A missing key or a wrong value ends `init` with
@@ -142,12 +142,15 @@ wishem-image-trial submit <run>
 3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
    does not come, it prints the reason, exits with code 2, and counts no submit.
 4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
-   the final check on these copies only.
+   the final check on these copies only. It also copies the PNG file of each slot of the pair (`enemy-a`, `enemy-a-2`)
+   and of the series (`shield-block`, `shield-block-2`, `shield-block-3`) that is in the manifest and not in the run.
+   The set gates `pair` and `series` use these copies, so they run for a run of a few slots. The judges and the
+   gates of a slot do not use them. A pair or series slot that has no PNG file gives a `skipped` gate.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
 
 The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
 `private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
-Each picture and the set get `judge.samples` samples, one after the other, and one check call. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
+Each picture and the set get `judge.samples` samples (default 5), one after the other, and one check call. The leak check never refuses a note: when it finds a part of a note that repeats the criteria, it gives the notes with only that part changed, and the designer gets the changed notes. A clean note passes unchanged. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
 name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
@@ -163,7 +166,7 @@ refuses at the safety stop (`The safety stop of the model calls is <n>.`), the r
 
 ### The record of a submit
 
-`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix), each gate verdict with its
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the pair and series slots that are not in the run), each gate verdict with its
 measures, the made-in-Wishem outcome of each slot, each judge result with the refused bundles and the tokens, the set
 gates, `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
@@ -261,7 +264,7 @@ of numbers (printed as `key value, key value`).
 | `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
 | `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
 | `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
-| `refused bundles`                                                                         | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `refused bundles` (the bundles that the leak check changed)                               | the note `refused` of the judge stages, and `result.json` of each submit          |
 | `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
 
 A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
@@ -271,7 +274,7 @@ count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of
 ## evaluate
 
 ```
-wishem-image-trial evaluate <run>
+wishem-image-trial evaluate <run> [--image-service <url>]
 ```
 
 The operator runs `evaluate` after a run. It checks again the frozen set of one submit with new judge calls:
@@ -297,6 +300,8 @@ The outcome is one of these:
 - `no submit`: the run had no submit.
 
 `criteria reachable` lists the script paths that can reach the criteria (`scanScripts`), or `none`. `scan` is `scan: <n> tries` when `private/scan.json` exists (see `scan`), else `scan: not run`. The owner decides if the run is valid. The report holds no criteria, no threshold, and no brief text.
+
+When `run.json` has `baseline` `true` and the run has no baseline, `evaluate` makes the baseline arm after it writes the evaluation and the report (see `baseline`; `--image-service` is the same option). It adds the section `## Baseline arm` to `report.md` and the key `baselineArm` (`at`, `options`, `requests`, `failed`, `usd`) to `run.json`. The cost of the arm counts apart from the cost of the run. A fault of the arm keeps the evaluation files, prints `evaluate: the baseline arm failed: <reason>`, and ends with exit code 1. A run that has a baseline gets no new request.
 
 The report takes its measures after the judge calls. The measure `judge tokens` counts the lines of the phase `operator` of that evaluation.
 

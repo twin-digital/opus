@@ -7,7 +7,7 @@ import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashpla
 import { judgeFixedTexts, loadJudge, type JudgeResult, type Verdict } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
-import { finalCheck, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
+import { finalCheck, gateOnlySlots, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
 import { readGatewayRecord } from './gateway.js'
 import { lowestPrice, usdText } from './price.js'
 import { readRun, type RunFacts } from './run.js'
@@ -333,22 +333,29 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   await writeState(run, { ...state, submits: n })
   const setFolder = join(run, PRIVATE, 'submits', String(n), 'set')
   await mkdir(setFolder, { recursive: true, mode: 0o700 })
-  const files = new Map<string, Uint8Array>()
-  for (const name of await slotNames(facts)) {
-    const target = join(setFolder, `${name}.png`)
-    const copied = await copyFile(join(facts.project, slotFile(name)), target).then(
-      () => true,
-      (error: unknown) => {
-        if (missing(error)) {
-          return false
-        }
-        throw error
-      },
-    )
-    if (copied) {
-      files.set(name, await readFile(target))
+  const names = await slotNames(facts)
+  const freeze = async (list: readonly string[]): Promise<Map<string, Uint8Array>> => {
+    const frozen = new Map<string, Uint8Array>()
+    for (const name of list) {
+      const target = join(setFolder, `${name}.png`)
+      const copied = await copyFile(join(facts.project, slotFile(name)), target).then(
+        () => true,
+        (error: unknown) => {
+          if (missing(error)) {
+            return false
+          }
+          throw error
+        },
+      )
+      if (copied) {
+        frozen.set(name, await readFile(target))
+      }
     }
+    return frozen
   }
+  const files = await freeze(names)
+  const manifest = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
+  const gateFiles = await freeze(gateOnlySlots(names, manifest))
   await options.hold?.('frozen')
 
   const host = createModelHost({
@@ -364,6 +371,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       run: facts,
       folder: facts.project,
       files,
+      gateFiles,
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
     })

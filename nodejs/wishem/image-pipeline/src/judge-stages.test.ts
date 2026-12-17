@@ -409,9 +409,23 @@ describe('the output of a judge', () => {
     expect(notesOf(result, image)).toMatchObject({ score: 70, notes: 'The outline is thick. | The light is flat.' })
   })
 
-  it('gives the notes The notes were held back. for a bundle that the leak check refuses three times', async () => {
+  it('passes the rewritten notes of a leaking bundle on, with refused 1', async () => {
+    const answer = JSON.stringify({ score: 60, notes: ['FAKE-PRIVATE line. Soft edge.'] })
+    const rewrite = JSON.stringify({ leak: true, reason: 'A leak.', notes: ['Soft edge.'] })
+    const { host } = await startHost({ queue: [answer, rewrite] })
+    const store = storage()
+    const image = store.png(solid(36))
+    const { run } = execute(store, host)
+
+    const result = await within(run({ samples: 1, input: [item(image)] }))
+
+    expect(notesOf(result, image)).toMatchObject({ score: 60, notes: 'Soft edge.', refused: 1 })
+    expect(JSON.stringify(result)).not.toContain('FAKE-PRIVATE')
+  })
+
+  it('gives the notes The notes were held back. for a bundle that the leak check cannot rewrite three times', async () => {
     const answer = JSON.stringify({ score: 60, notes: ['A note.'] })
-    const leak = JSON.stringify({ leak: true, reason: 'A leak.' })
+    const leak = 'not json'
     const { host } = await startHost({ queue: [answer, leak, answer, leak, answer, leak] })
     const store = storage()
     const image = store.png(solid(31))
@@ -841,9 +855,22 @@ describe('the stage type Set judge', () => {
     )
   })
 
-  it('gives the notes The notes were held back. for a bundle that the leak check refuses three times', async () => {
+  it('passes the rewritten notes of a leaking set bundle on, with refused 1', async () => {
+    const answer = JSON.stringify({ score: 60, notes: ['FAKE-PRIVATE line. Soft edge.'] })
+    const rewrite = JSON.stringify({ leak: true, reason: 'A leak.', notes: ['Soft edge.'] })
+    const { host } = await startHost({ queue: [answer, rewrite] })
+    const store = storage()
+    const { run } = execute(store, host, { script: 'Set judge' })
+
+    const result = await within(run({ samples: 1, set: setItems(store, [84, 85]) }))
+
+    expect(sheetOf(result).notes).toMatchObject({ score: 60, notes: 'Soft edge.', refused: 1 })
+    expect(JSON.stringify(result)).not.toContain('FAKE-PRIVATE')
+  })
+
+  it('gives the notes The notes were held back. for a bundle that the leak check cannot rewrite three times', async () => {
     const answer = JSON.stringify({ score: 60, notes: ['A note.'] })
-    const leak = JSON.stringify({ leak: true, reason: 'A leak.' })
+    const leak = 'not json'
     const { host } = await startHost({ queue: [answer, leak, answer, leak, answer, leak] })
     const store = storage()
     const { run } = execute(store, host, { script: 'Set judge' })

@@ -29,6 +29,8 @@ The final check SHALL pass when each of these passes:
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
 
+`submit` SHALL also freeze the PNG file of each slot of the pair and of the series that the manifest has and the run has not, and `pair` and `series` SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A pair or series slot with no readable PNG file SHALL give the verdict `skipped`.
+
 The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through `createModelHost` with the model command of the run, the criteria of `private/criteria.txt`, and the fixed texts of the judge. Each judge call SHALL count as a model call of the run. No output, error, or record of `submit` SHALL hold the criteria. The picture judge SHALL see one slot in each call.
 
 #### Scenario: A fail of one gate
@@ -103,8 +105,18 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 #### Scenario: Held notes
 
-- **WHEN** the leak check held back the notes of `enemy-b`
+- **WHEN** the check of the notes of `enemy-b` gives no usable answer three times
 - **THEN** the line of `enemy-b` has the score and `The notes were held back.`, and the record holds the refused bundles
+
+#### Scenario: A note with a leak
+
+- **WHEN** the leak check finds a part of a note of `enemy-b` that repeats the criteria
+- **THEN** the line of `enemy-b` has the score and the note with only that part changed, and the record holds the raw bundle
+
+#### Scenario: A dry run of two slots
+
+- **WHEN** the run has the slots `player-ship` and `enemy-a`, and the manifest has `enemy-a-2`
+- **THEN** the folder of the submit has `enemy-a-2.png`, and the verdict of `pair` is not `skipped`
 
 ### Requirement: The end of a run
 

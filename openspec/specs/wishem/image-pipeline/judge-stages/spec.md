@@ -64,16 +64,26 @@ Wishem SHALL give the stage type `Set judge` with a fixed ID in `builtInDefiniti
 
 ### Requirement: The leak check of a bundle
 
-Before a bundle of notes goes into the output, the judge SHALL check it. The fixed rules SHALL refuse a bundle with more notes than the limit, a note of more than 500 characters, or a note that holds a word of the feature list as a whole word, in any case: `stage`, `stages`, `pipeline`, `pipelines`, `reference`, `references`, `refine`, `wish`, `wishes`, `Wishem`, `workbench`, `prompt`, `generate`, `asset`, `assets`. Then one ask of `checkModel` SHALL get the criteria (through the marker) and the notes, and SHALL answer `{"leak": <true or false>, "reason": <text>}`. It SHALL refuse a bundle that quotes or restates the criteria, or names a part of the criteria that the notes do not need to describe the picture. The check SHALL NOT change a note. On a refusal, the judge SHALL make one new sample and use its notes, at most 2 times. After the third refused bundle, the bundle SHALL have the score, no notes, and the note `notes` `The notes were held back.` `refused` SHALL count the refused bundles. An answer of the check that is not of the form SHALL count as a refusal.
+Before a bundle of notes goes into the output, the judge SHALL check it. The check SHALL NOT refuse a bundle for a leak: it SHALL rewrite the bundle and pass the rewrite on. The fixed rules SHALL cut a bundle to the first notes up to the limit, cut a note to 500 characters, drop an empty note, and replace each whole word of the feature list in any case with `[removed]`: `stage`, `stages`, `pipeline`, `pipelines`, `reference`, `references`, `refine`, `wish`, `wishes`, `Wishem`, `workbench`, `prompt`, `generate`, `asset`, `assets`. Then one ask of `checkModel` SHALL get the criteria (through the marker) and the notes, and SHALL answer `{"leak": <true or false>, "reason": <text>, "notes": [<text>]}`. A note leaks when it quotes or restates the criteria, or names a part of the criteria that the note does not need to describe the picture. When no note leaks, the notes after the fixed rules SHALL pass unchanged. When a note leaks, the answer SHALL give in `notes` the same notes with only the leaking part of each note changed, and the judge SHALL pass these notes on, after the fixed rules. A bundle with no notes SHALL need no check ask. An answer of the check that is not of the form (a leak with no `notes` also is not of the form), or a failure of the command, SHALL count as a refusal: the judge SHALL make one new sample and use its notes, at most 2 times. After the third refusal, the bundle SHALL have the score, no notes, and the note `notes` `The notes were held back.` `refused` SHALL count the bundles that the check or the fixed rules changed, and the refusals. The raw notes of each such bundle SHALL be in `rawRefused`.
 
 #### Scenario: A feature word
 
 - **WHEN** the notes of the nearest sample hold `Use a reference with more contrast.`
-- **THEN** the fixed rules refuse the bundle, no check ask is made for it, the judge makes one new sample, and `refused` is 1
+- **THEN** the picture has the note `Use a [removed] with more contrast.` after one check ask, no new sample is made, and `refused` is 1
 
 #### Scenario: A restated criterion
 
-- **WHEN** the fake check model answers `{"leak": true, "reason": "restates the criteria"}` three times
+- **WHEN** the fake check model answers `{"leak": true, "reason": "restates the criteria", "notes": ["The edge is soft."]}` for a bundle that quotes a part of the criteria
+- **THEN** the picture has its score and the notes `The edge is soft.`, no new sample is made, `refused` is 1, and `rawRefused` has the raw notes
+
+#### Scenario: A clean note
+
+- **WHEN** the fake check model answers `{"leak": false, "reason": "fine"}`
+- **THEN** the notes pass unchanged and `refused` is 0
+
+#### Scenario: A check answer that is not usable
+
+- **WHEN** the fake check model answers `not json` three times
 - **THEN** the picture has its score, `notes` `The notes were held back.`, and `refused` 3
 
 ### Requirement: The judge version
@@ -87,7 +97,7 @@ The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. T
 
 ### Requirement: The judge in a Node.js process
 
-`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give a model call (the `ask` of `createModelHost`, `wishem/update/task-model`), the criteria mark, the settings, and a PNG encoder (`encode`). `image-pipeline/node` SHALL also export `CRITERIA_MARKER`, the three system texts, and `judgeFixedTexts()` (the three texts in the marker form). The result SHALL be the same as the notes of the stages, and SHALL also give each raw bundle that the leak check refused.
+`loadJudge()` of `@thrashplay/wishem-image-pipeline/node` SHALL give `judgePictures` and `judgeSet` of the same file that the stage scripts use. The caller SHALL give a model call (the `ask` of `createModelHost`, `wishem/update/task-model`), the criteria mark, the settings, and a PNG encoder (`encode`). `image-pipeline/node` SHALL also export `CRITERIA_MARKER`, the three system texts, and `judgeFixedTexts()` (the three texts in the marker form). The result SHALL be the same as the notes of the stages, and SHALL also give each raw bundle that the leak check changed or refused.
 
 #### Scenario: The same result
 

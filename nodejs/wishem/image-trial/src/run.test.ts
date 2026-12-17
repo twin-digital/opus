@@ -210,6 +210,39 @@ describe('init makes the run folder', () => {
   )
 
   it(
+    'records 5 judge samples in run.json when the config has no samples, and keeps a value that the config gives',
+    async () => {
+      const made = await setup()
+      const { samples: _omitted, ...judge } = config().judge
+      await writeFile(made.configFile, JSON.stringify({ ...config(), judge }))
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.judge).toEqual({ samples: 5, model: 'judge-model', checkModel: 'check-model' })
+      expect((await readRun(made.run)).judge.samples).toBe(5)
+
+      const other = await setup({ judge: { samples: 2, model: 'judge-model', checkModel: 'check-model' } })
+      await init(other)
+      expect((await readRun(other.run)).judge.samples).toBe(2)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records baseline false when the config has none, and true when it says so',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).baseline).toBe(false)
+
+      const other = await setup({ baseline: true })
+      await init(other)
+      expect((await readRun(other.run)).baseline).toBe(true)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'ends with a fault when the folder exists and is not empty, and changes no file',
     async () => {
       const made = await setup()
@@ -339,6 +372,7 @@ describe('the run configuration', () => {
     ['gates', { palette: { maxColors: 'x' } }, 'palette.maxColors is not a number or a flag'],
     ['judge', { samples: 0, model: 'm', checkModel: 'c' }, 'samples is not a whole number above 0'],
     ['designerModel', 7, 'is not a text'],
+    ['baseline', 'yes', 'is not true or false'],
   ])(
     'names the key %s with the value %j',
     async (key, value, fault) => {

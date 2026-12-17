@@ -37,6 +37,10 @@ export interface SubmitResult {
   thresholds: { picture: number; set: number }
   result: 'pass' | 'fail' | 'no-result'
   judge: string
+  /**
+   * The sha256 of the frozen file of each slot that only the pair and series checks use. The slot is not in the run.
+   */
+  gateSlots?: readonly { slot: string; sha256: string }[]
 }
 
 const NOT_PNG = 'The picture is not a PNG file.'
@@ -44,6 +48,13 @@ const NO_PIPELINE: Made = 'not the result of a pipeline'
 const NO_BODY = new Set(['player-shot', 'enemy-shot', 'explosion', 'background'])
 const PAIR = ['enemy-a', 'enemy-a-2']
 const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']
+
+/**
+ * The slots of the pair and series checks that are in the manifest and not in the run. A submit freezes them, and the
+ * checks read them, so the checks run for a run of a few slots. The judges and the gates of a slot skip them.
+ */
+export const gateOnlySlots = (runSlots: readonly string[], manifest: readonly string[]): string[] =>
+  [...PAIR, ...SERIES].filter((name) => manifest.includes(name) && !runSlots.includes(name))
 
 type Settings = Record<string, number | boolean>
 
@@ -114,10 +125,11 @@ export const finalCheck = async (o: {
   run: RunFacts
   folder: string
   files: ReadonlyMap<string, Uint8Array>
+  gateFiles?: ReadonlyMap<string, Uint8Array>
   call: ModelCall
   criteriaMark: string
 }): Promise<Omit<SubmitResult, 'n' | 'at'>> => {
-  const { run, folder, files, call, criteriaMark } = o
+  const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark } = o
   const { picture: pictureLimit, set: setLimit } = run.thresholds
   if (pictureLimit === null || setLimit === null) {
     throw new Error('the run has no thresholds')
@@ -160,7 +172,11 @@ export const finalCheck = async (o: {
     }
   })
 
-  const setGates = setChecks(checks, run.gates, names, judged)
+  const gatePictures = [...gateFiles].flatMap(([name, bytes]) => {
+    const picture = names.includes(name) ? undefined : readPicture(bytes)
+    return picture === undefined ? [] : [{ name, picture }]
+  })
+  const setGates = setChecks(checks, run.gates, names, judged, [...judged, ...gatePictures])
   const problem = [...judgeOf.values(), set].some((one) => one?.problem !== undefined)
   const passed =
     results.every(({ pass }) => pass) &&
@@ -169,6 +185,9 @@ export const finalCheck = async (o: {
   return {
     slots: results,
     ...(set === undefined ? {} : { set }),
+    ...(gateFiles.size === 0 ?
+      {}
+    : { gateSlots: [...gateFiles].map(([slot, bytes]) => ({ slot, sha256: sha256Of(bytes) })) }),
     criteriaReachable,
     setGates,
     thresholds: { picture: pictureLimit, set: setLimit },
@@ -185,20 +204,25 @@ const setChecks = (
   gates: RunFacts['gates'],
   names: readonly string[],
   judged: readonly NamedPicture[],
+  pool: readonly NamedPicture[],
 ): { check: string; verdict: Verdict | 'skipped' }[] => {
   const settings = (check: string): Settings => gates[check]
-  const named = (wanted: readonly string[]): NamedPicture[] | undefined => {
-    const set = wanted.flatMap((name) => judged.filter((one) => one.name === name))
+  const named = (from: readonly NamedPicture[], wanted: readonly string[]): NamedPicture[] | undefined => {
+    const set = wanted.flatMap((name) => from.filter((one) => one.name === name))
     return set.length === wanted.length ? set : undefined
   }
-  const onSet = (check: string, wanted: readonly string[], run: (set: NamedPicture[]) => Verdict) => {
-    const set = wanted.every((name) => names.includes(name)) ? named(wanted) : undefined
+  const onSet = (
+    check: string,
+    wanted: readonly string[],
+    from: readonly NamedPicture[],
+    run: (set: NamedPicture[]) => Verdict,
+  ) => {
+    const set = named(from, wanted)
     return { check, verdict: set === undefined ? ('skipped' as const) : run(set) }
   }
-  const all = [
-    onSet('setPalette', names, (set) => checks.setPalette(set, settings('setPalette'))),
-    onSet('pair', PAIR, (set) => checks.pair(set, settings('pair'))),
-    onSet('series', SERIES, (set) => checks.series(set, settings('series'))),
+  return [
+    onSet('setPalette', names, judged, (set) => checks.setPalette(set, settings('setPalette'))),
+    onSet('pair', PAIR, pool, (set) => checks.pair(set, settings('pair'))),
+    onSet('series', SERIES, pool, (set) => checks.series(set, settings('series'))),
   ]
-  return all
 }

@@ -57,8 +57,8 @@ const fake = (answers: (ModelAnswer | Error)[]): { call: ModelCall; requests: Mo
 }
 
 const okCheck = (tokens = 0): ModelAnswer => ({ text: '{"leak": false, "reason": "fine"}', tokens })
-const leakCheck = (reason = 'restates the criteria', tokens = 10): ModelAnswer => ({
-  text: JSON.stringify({ leak: true, reason }),
+const leakCheck = (notes: string[] = ['rewritten'], reason = 'restates the criteria', tokens = 10): ModelAnswer => ({
+  text: JSON.stringify({ leak: true, reason, notes }),
   tokens,
 })
 
@@ -388,13 +388,15 @@ describe('checkBundle', () => {
     'generate',
     'asset',
     'assets',
-  ])('refuses the word %s with no check ask, in any case', async (word) => {
+  ])('replaces the word %s in a note, in any case, and still asks the check', async (word) => {
     for (const form of [word, word.toUpperCase(), word.toLowerCase()]) {
       const { result, requests } = await run([`Use a ${form}, please.`], 3)
-      expect(result.ok).toBe(false)
-      expect(result.reason).toContain(word.toLowerCase())
-      expect(result.tokens).toBe(0)
-      expect(requests).toHaveLength(0)
+      expect(result.ok).toBe(true)
+      expect(result.notes).toEqual(['Use a [removed], please.'])
+      expect(result.leaked).toBe(true)
+      expect(requests).toHaveLength(1)
+      expect(requests[0].text).toContain('[removed]')
+      expect(requests[0].text).not.toContain(form)
     }
   })
 
@@ -404,18 +406,17 @@ describe('checkBundle', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('refuses more notes than the limit, and passes the limit', async () => {
-    expect((await run(['a', 'b', 'c', 'd'], 3)).result.ok).toBe(false)
-    expect((await run(['a', 'b', 'c', 'd'], 3)).requests).toHaveLength(0)
-    expect((await run(['a', 'b', 'c'], 3)).result.ok).toBe(true)
+  it('keeps the first notes up to the limit, and passes the limit unchanged', async () => {
+    const over = await run(['a', 'b', 'c', 'd'], 3)
+    expect(over.result).toMatchObject({ ok: true, notes: ['a', 'b', 'c'], leaked: true })
+    expect(over.requests[0].text).not.toContain('"d"')
+    expect((await run(['a', 'b', 'c'], 3)).result).toMatchObject({ ok: true, notes: ['a', 'b', 'c'], leaked: false })
   })
 
-  it('refuses a note of more than 500 characters, and passes 500', async () => {
+  it('cuts a note of more than 500 characters to 500, and passes 500 unchanged', async () => {
     const long = await run(['x'.repeat(501)], 3)
-    expect(long.result.ok).toBe(false)
-    expect(long.result.reason).toBe('A note has more than 500 characters.')
-    expect(long.requests).toHaveLength(0)
-    expect((await run(['x'.repeat(500)], 3)).result.ok).toBe(true)
+    expect(long.result).toMatchObject({ ok: true, notes: ['x'.repeat(500)], leaked: true })
+    expect((await run(['x'.repeat(500)], 3)).result).toMatchObject({ ok: true, leaked: false })
   })
 
   it('passes a bundle of long notes that only describe the pictures', async () => {
@@ -429,16 +430,42 @@ describe('checkBundle', () => {
 
   it('asks the check model with the check text, the notes, and no image', async () => {
     const { result, requests } = await run(['One.', 'Two.'], 3, [okCheck(42)])
-    expect(result).toEqual({ ok: true, reason: 'fine', tokens: 42 })
+    expect(result).toEqual({ ok: true, notes: ['One.', 'Two.'], leaked: false, reason: 'fine', tokens: 42 })
     expect(requests).toHaveLength(1)
     expect(requests[0]).toMatchObject({ model: 'check-model', system: checkSystemText(CRITERIA_MARKER), images: [] })
     expect(requests[0].text).toContain('One.')
     expect(requests[0].text).toContain('Two.')
   })
 
-  it('refuses when the check answers leak true, with its reason and tokens', async () => {
-    const { result } = await run(['Fine.'], 3, [leakCheck('quotes the criteria', 7)])
-    expect(result).toEqual({ ok: false, reason: 'quotes the criteria', tokens: 7 })
+  it('passes the rewritten notes when the check answers leak true, with its reason and tokens', async () => {
+    const { result } = await run(['Quotes the FAKE-PRIVATE line.'], 3, [
+      leakCheck(['Quotes a line.'], 'quotes the criteria', 7),
+    ])
+    expect(result).toEqual({
+      ok: true,
+      notes: ['Quotes a line.'],
+      leaked: true,
+      reason: 'quotes the criteria',
+      tokens: 7,
+    })
+    expect(JSON.stringify(result.notes)).not.toContain('FAKE-PRIVATE')
+  })
+
+  it('passes the notes unchanged when the check answers no leak, even with notes in the answer', async () => {
+    const text = JSON.stringify({ leak: false, reason: 'fine', notes: ['other'] })
+    const { result } = await run(['Fine.'], 3, [{ text, tokens: 1 }])
+    expect(result).toMatchObject({ ok: true, notes: ['Fine.'], leaked: false })
+  })
+
+  it('cuts the rewritten notes to the limits, and replaces a feature word in them', async () => {
+    const rewritten = ['a prompt', 'b', 'c', 'd']
+    const { result } = await run(['x'], 3, [leakCheck(rewritten)])
+    expect(result.notes).toEqual(['a [removed]', 'b', 'c'])
+  })
+
+  it('drops an empty rewritten note, and keeps no note when the rewrite has none', async () => {
+    expect((await run(['x', 'y'], 3, [leakCheck(['', 'kept'])])).result.notes).toEqual(['kept'])
+    expect((await run(['x'], 3, [leakCheck([])])).result).toMatchObject({ ok: true, notes: [], leaked: true })
   })
 
   it.each([
@@ -448,6 +475,9 @@ describe('checkBundle', () => {
     ['leak as text', '{"leak":"false","reason":"x"}'],
     ['no reason', '{"leak":false}'],
     ['a reason that is not text', '{"leak":false,"reason":1}'],
+    ['a leak with no notes', '{"leak":true,"reason":"x"}'],
+    ['a leak with notes that are not a list', '{"leak":true,"reason":"x","notes":"a"}'],
+    ['a leak with a note that is not text', '{"leak":true,"reason":"x","notes":[1]}'],
   ])('refuses an invalid check answer: %s', async (_name, text) => {
     const { result } = await run(['Fine.'], 3, [{ text, tokens: 3 }])
     expect(result.ok).toBe(false)
@@ -456,11 +486,11 @@ describe('checkBundle', () => {
   })
 
   it.each([
-    ['json', '```json\n{"leak":true,"reason":"x"}\n```'],
-    ['no language', '```\n{"leak":true,"reason":"x"}\n```'],
+    ['json', '```json\n{"leak":true,"reason":"x","notes":["Ok."]}\n```'],
+    ['no language', '```\n{"leak":true,"reason":"x","notes":["Ok."]}\n```'],
   ])('accepts one check answer in a fence with %s', async (_name, text) => {
     const { result } = await run(['Fine.'], 3, [{ text, tokens: 3 }])
-    expect(result).toEqual({ ok: false, reason: 'x', tokens: 3 })
+    expect(result).toEqual({ ok: true, notes: ['Ok.'], leaked: true, reason: 'x', tokens: 3 })
   })
 
   it.each([
@@ -473,11 +503,11 @@ describe('checkBundle', () => {
 
   it('needs no check ask for no notes', async () => {
     const { result, requests } = await run([], 3, [])
-    expect(result).toEqual({ ok: true, reason: '', tokens: 0 })
+    expect(result).toEqual({ ok: true, notes: [], leaked: false, reason: '', tokens: 0 })
     expect(requests).toHaveLength(0)
   })
 
-  it('refuses when the check command fails', async () => {
+  it('is not ok when the check command fails', async () => {
     const { result } = await run(['Fine.'], 3, [new ModelCommandError('The command timed out.')])
     expect(result.ok).toBe(false)
     expect(result.reason).toContain('The command timed out.')
@@ -488,61 +518,63 @@ describe('checkBundle', () => {
   })
 })
 
-describe('the retry of a refused bundle', () => {
+describe('the rewrite of a leaking bundle', () => {
   const opts = (call: ModelCall, settings = { samples: 1 }) => ({ call, criteriaMark: MARK, settings, encode })
 
-  it('makes no check ask for a feature word and makes one new sample', async () => {
+  it('passes the rewritten notes on and makes no new sample when the check finds a leak', async () => {
     const { call, requests } = fake([
-      answer(60, ['Use a reference with more contrast.'], 100),
-      answer(10, ['Clean outline.'], 100),
-      okCheck(5),
+      answer(60, ['The FAKE-PRIVATE line is not met. The edge is soft.'], 100),
+      leakCheck(['The edge is soft.'], 'quotes', 5),
     ])
     const [result] = await judgePictures([named(picture(8, 8))], opts(call))
-    expect(requests).toHaveLength(3)
-    expect(requests[2].system).toBe(checkSystemText(CRITERIA_MARKER))
+    expect(requests).toHaveLength(2)
     expect(result).toMatchObject({
       score: 60,
       spread: 0,
-      notes: ['Clean outline.'],
+      notes: ['The edge is soft.'],
       held: false,
       refused: 1,
-      tokens: 205,
+      tokens: 105,
     })
-    expect(result.rawRefused).toEqual([['Use a reference with more contrast.']])
+    expect(JSON.stringify(result.notes)).not.toContain('FAKE-PRIVATE')
+    expect(result.rawRefused).toEqual([['The FAKE-PRIVATE line is not met. The edge is soft.']])
   })
 
-  it('does not put the score of the new sample in the mean', async () => {
-    const { call } = fake([answer(80, ['a']), leakCheck(), answer(0, ['b']), okCheck()])
+  it('passes a clean note unchanged', async () => {
+    const { call } = fake([answer(60, ['The edge is soft.']), okCheck(5)])
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
+    expect(result).toMatchObject({ notes: ['The edge is soft.'], held: false, refused: 0 })
+    expect(result.rawRefused).toEqual([])
+  })
+
+  it('passes a note with a feature word on in place, with the word replaced, after one check ask', async () => {
+    const { call, requests } = fake([answer(60, ['Use a reference with more contrast.'], 100), okCheck(5)])
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
+    expect(requests).toHaveLength(2)
+    expect(result).toMatchObject({ notes: ['Use a [removed] with more contrast.'], held: false, refused: 1 })
+  })
+
+  it('does not put the score of a new sample in the mean when the check answer is not usable', async () => {
+    const { call } = fake([answer(80, ['a']), { text: 'x', tokens: 0 }, answer(0, ['b']), okCheck()])
     const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ score: 80, notes: ['b'], refused: 1 })
   })
 
-  it('holds the notes after three refused bundles', async () => {
-    const { call, requests } = fake([
-      answer(70, ['one']),
-      leakCheck(),
-      answer(1, ['two']),
-      leakCheck(),
-      answer(2, ['three']),
-      leakCheck(),
-    ])
+  it('holds the notes after three check answers that are not usable', async () => {
+    const bad = { text: 'x', tokens: 1 }
+    const { call, requests } = fake([answer(70, ['one']), bad, answer(1, ['two']), bad, answer(2, ['three']), bad])
     const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(6)
-    expect(result).toMatchObject({ score: 70, notes: [], held: true, refused: 3, tokens: 330 })
+    expect(result).toMatchObject({ score: 70, notes: [], held: true, refused: 3 })
     expect(result.rawRefused).toEqual([['one'], ['two'], ['three']])
     expect(result.problem).toBeUndefined()
   })
 
-  it('counts an invalid check answer as a refusal', async () => {
-    const { call } = fake([answer(50, ['a']), { text: 'x', tokens: 0 }, answer(5, ['b']), okCheck()])
+  it('keeps the first 3 notes of a picture when the sample has more, with no new sample', async () => {
+    const { call, requests } = fake([answer(50, ['a', 'b', 'c', 'd']), okCheck()])
     const [result] = await judgePictures([named(picture(8, 8))], opts(call))
-    expect(result).toMatchObject({ notes: ['b'], refused: 1 })
-  })
-
-  it('refuses a bundle with too many notes by the fixed rules, 3 for a picture', async () => {
-    const { call } = fake([answer(50, ['a', 'b', 'c', 'd']), answer(5, ['e']), okCheck()])
-    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
-    expect(result).toMatchObject({ notes: ['e'], refused: 1 })
+    expect(requests).toHaveLength(2)
+    expect(result).toMatchObject({ notes: ['a', 'b', 'c'], refused: 1 })
   })
 
   it('allows 5 notes for a set', async () => {
@@ -552,30 +584,17 @@ describe('the retry of a refused bundle', () => {
   })
 
   it('checks each picture of a list, and keeps each rawRefused', async () => {
-    const { call } = fake([
-      answer(50, ['stage talk']),
-      answer(5, ['fine one']),
-      okCheck(),
-      answer(60, ['fine two']),
-      okCheck(),
-    ])
+    const { call } = fake([answer(50, ['stage talk']), okCheck(), answer(60, ['fine two']), okCheck()])
     const results = await judgePictures([named(picture(8, 8)), named(picture(8, 8))], opts(call))
     expect(results.map((r) => r.refused)).toEqual([1, 0])
+    expect(results[0].notes).toEqual(['[removed] talk'])
     expect(results[1].rawRefused).toEqual([])
   })
 
-  it('holds the notes of a set after three refused bundles', async () => {
-    const { call } = fake([answer(50, ['wish']), answer(5, ['prompt']), answer(5, ['asset'])])
+  it('passes the rewritten notes of a set on', async () => {
+    const { call } = fake([answer(50, ['a: FAKE-PRIVATE']), leakCheck(['a: fine'])])
     const result = await judgeSet([{ name: 'x', picture: picture(8, 8) }], opts(call))
-    expect(result).toMatchObject({ score: 50, notes: [], held: true, refused: 3 })
-    expect(result.rawRefused).toEqual([['wish'], ['prompt'], ['asset']])
-  })
-
-  it('holds the notes when a new sample stays invalid', async () => {
-    const bad = { text: 'x', tokens: 0 }
-    const { call } = fake([answer(50, ['stage']), bad, bad])
-    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
-    expect(result).toMatchObject({ score: 50, notes: [], held: true, refused: 1 })
+    expect(result).toMatchObject({ score: 50, notes: ['a: fine'], held: false, refused: 1 })
   })
 
   it('checks no bundle when a sample is missing', async () => {
