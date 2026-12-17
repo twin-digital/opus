@@ -165,6 +165,7 @@ export const ComponentTypeTool = ({
   const [focus, setFocus] = useState(restore?.focus)
   const [fromFocus] = useState(restore?.focus !== undefined)
   const [focusKey, setFocusKey] = useState<number>()
+  const [focusFile, setFocusFile] = useState(false)
   const calling = useRef(false)
   const busy = useRef(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -269,6 +270,14 @@ export const ComponentTypeTool = ({
     }
   }, [code, focus, fromFocus])
 
+  // After an add to the prop map, the focus goes to the select `File`, because the callout with the button is gone.
+  useEffect(() => {
+    if (focusFile && tab === 'code') {
+      setFocusFile(false)
+      wrapper.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+    }
+  }, [focusFile, tab])
+
   // A pending add that the part holds is done, also after a reload.
   useEffect(() => {
     if (pending?.kind !== 'props') {
@@ -278,6 +287,7 @@ export const ComponentTypeTool = ({
     if (names !== undefined) {
       setPending(undefined)
       setNewStatus(`Added to the prop map: ${names.join(', ')}.`)
+      setFocusFile(true)
     }
   }, [code, pending])
 
@@ -552,6 +562,9 @@ export const ComponentTypeTool = ({
       }
     },
     ...(focusKey !== undefined && { focusKey }),
+    onFocused: () => {
+      setFocusKey(undefined)
+    },
     ...(leaving !== undefined && { leaveCheck: leaving }),
     onLeave: () => {
       const next = pendingClose.current
