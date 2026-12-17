@@ -283,9 +283,7 @@ describe('the lift of each slot', () => {
       const row = done.report.split('\n').find((text) => text.startsWith('| enemy-c'))
       expect(row).toMatch(/\| 70\.0 \| 55\.0 \| \+15\.0 \|$/)
       const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
-      const sha256 = `sha256-${createHash('sha256')
-        .update(pictures[picked] as Buffer)
-        .digest('hex')}`
+      const sha256 = `sha256-${createHash('sha256').update(pictures[picked]).digest('hex')}`
       expect(evaluation).toMatchObject({
         slots: [{ slot: 'enemy-c', lift: 15, raw: { sha256, judge: { score: 55 } } }],
       })

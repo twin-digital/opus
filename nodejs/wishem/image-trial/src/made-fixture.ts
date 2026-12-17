@@ -344,7 +344,7 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
             raws === undefined || raws.length === 0 ?
               GEN([hashOf(`generated-${name}`)])
             : {
-                ...GEN([hashOf(raws[0] as Buffer)]),
+                ...GEN([hashOf(raws[0])]),
                 values: { references: [], runs: raws.map((raw) => item(hashOf(raw))) },
               },
             { type: RECOLOUR_TYPE, output: [frozen] },
