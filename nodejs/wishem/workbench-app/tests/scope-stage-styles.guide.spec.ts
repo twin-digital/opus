@@ -348,8 +348,7 @@ for (const [index, [name, source]] of SHOT_VIEWS.entries()) {
         // The pointer would show a hover state.
         await page.mouse.move(0, 0)
         await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
-          // The free room of the stage: the frame height follows the picture.
-          // The line of the last change: the files of a step depend on the timing of the earlier tests.
+          // Masks: the free room of the stage, the clocks, the log, and the files of the last step (the timing decides).
           mask: [
             stage(page).locator('xpath=..'),
             tick,
