@@ -7,6 +7,7 @@ import { isEqual } from './equality.js'
 import { ModelError } from './errors.js'
 import * as api from './index.js'
 import * as mediaTypes from './media-types.js'
+import * as modelLoad from './model-load.js'
 import * as names from './names.js'
 import { FIELD_TYPES } from './model.js'
 import * as problemThing from './problem-thing.js'
@@ -81,6 +82,15 @@ describe('the package exports', () => {
     expect(api.problemsInputs).toBe(problems.problemsInputs)
     expect(api.attachProblemList).toBe(problems.attachProblemList)
     expect(api.modelProblemThing).toBe(problemThing.modelProblemThing)
+  })
+
+  it('gives the load part and the held store', () => {
+    expect(api.PRODUCT_LOAD_ID).toBe(modelLoad.PRODUCT_LOAD_ID)
+    expect(api.PRODUCT_LOADER_ID).toBe(modelLoad.PRODUCT_LOADER_ID)
+    expect(api.HELD_STORE_MESSAGE).toBe(modelLoad.HELD_STORE_MESSAGE)
+    expect(api.createModelLoad).toBe(modelLoad.createModelLoad)
+    expect(api.isModelLoaded).toBe(modelLoad.isModelLoaded)
+    expect(api.holdStore).toBe(modelLoad.holdStore)
   })
 
   it('gives FIELD_TYPES with the eleven field types', () => {

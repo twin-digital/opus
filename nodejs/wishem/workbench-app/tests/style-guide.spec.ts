@@ -199,6 +199,29 @@ test('the narrow inspector is 390 pixels wide, puts Add component below the sele
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the message of a model not correct wraps at 320 pixels, puts the button below the callout, and needs no horizontal scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await open(page, 'components-product-light')
+  const limit = { timeout: SPECIMEN_MS }
+  const panel = page.getByTestId('product-panel-model-not-correct')
+  const text = panel.getByText('The product is empty until its files are correct.')
+  await expect(text).toBeVisible(limit)
+  const lineHeight = await text.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight), undefined, limit)
+  expect((await text.boundingBox(limit))?.height ?? 0).toBeGreaterThan(lineHeight * 2)
+  const callout = panel.locator('[data-shown-error]')
+  const button = panel.getByRole('button', { name: 'Show problems' })
+  const [outer, inner] = [await callout.boundingBox(limit), await button.boundingBox(limit)]
+  expect(inner?.y ?? 0).toBeGreaterThanOrEqual((outer?.y ?? 0) + (outer?.height ?? 0))
+  expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+  expect(
+    await page.evaluate(
+      () => (document.scrollingElement?.scrollWidth ?? 0) - (document.scrollingElement?.clientWidth ?? 0),
+    ),
+  ).toBe(0)
+})
+
 test('the narrow remove check is 390 pixels wide and needs no horizontal scroll', async ({ page }) => {
   const column = page.getByTestId('components-structure-light').getByTestId('remove-check-narrow')
   const limit = { timeout: SPECIMEN_MS }
@@ -767,6 +790,46 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(panel.getByRole('navigation', { name: 'Entities' }).locator('[aria-current]')).toHaveCount(0)
       await expect(panel.getByRole('checkbox', { name: 'Asset enabled' })).toBeEnabled()
       await expect(panel.locator('dd')).toHaveText(['image/png', '2 \u00d7 2 px', '0 uses'])
+    })
+
+    test(`${id}: the specimen of a model not correct shows the message in place of the lists`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      const panel = specimen(page, id, 'Product panel, model not correct')
+      await expect(panel.getByRole('combobox', { name: 'Model' })).toHaveText('Game')
+      const message = panel.getByRole('region', { name: 'Product model', exact: true })
+      await expect(message.locator('[data-slot="title"]')).toHaveText('The model on the disk is not correct')
+      await expect(message).toContainText(
+        'The product is empty until its files are correct. The problems panel names each fault.',
+      )
+      await expect(message.getByRole('button', { name: 'Show problems' })).toBeVisible()
+      await expect(panel.getByRole('navigation', { name: 'Entities' })).toHaveCount(0)
+      await expect(panel.getByRole('region', { name: 'Assets', exact: true })).toHaveCount(0)
+      await expect(panel.getByRole('region', { name: 'Component types', exact: true })).toHaveCount(0)
+    })
+
+    test(`${id}: the specimen of the run bar with a model not correct disables Run and gives it the reason`, async ({
+      page,
+    }) => {
+      await open(page, `components-run-${theme}`)
+      const bar = specimen(page, id, 'Run bar, model not correct')
+      const run = bar.getByRole('button', { name: 'Run', exact: true })
+      await expect(run).toHaveAttribute('aria-disabled', 'true')
+      await expect(bar.getByRole('status')).toHaveText('Stopped')
+      await expect(run).toHaveAccessibleDescription(
+        'Run is not available: the model of the product on the disk is not correct.',
+      )
+      await expect(bar.getByRole('alert')).toHaveCount(0)
+    })
+
+    test(`${id}: the specimens of a model not correct have no accessibility violation`, async ({ page }) => {
+      await open(page, `components-product-${theme}`, `components-run-${theme}`)
+      const results = await new AxeBuilder({ page })
+        .include('section[aria-label="Product panel, model not correct"]')
+        .include('section[aria-label="Run bar, model not correct"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze()
+      expect(results.violations).toEqual([])
+      expect(results.passes.length).toBeGreaterThan(0)
     })
 
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {

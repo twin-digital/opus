@@ -21,6 +21,7 @@ import { runState } from './run-state.js'
 import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from './script-fault.js'
 import type { StageState } from './use-stage-link.js'
 import { createStageInput, reasonOf, waitForSend } from './stage-input.js'
+import { useProductLoaded } from './product-load.js'
 import { usePart } from './use-part.js'
 import { useRunKeys } from './run-keys.js'
 
@@ -91,7 +92,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const [frameElement, setFrameElement] = useState<HTMLElement | null>(null)
   usePlayerInput(frameElement, inputMaps.maps, stagePort, stageInput)
 
-  const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined })
+  const held = !useProductLoaded(port)
+  const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined, held })
   const shown = busy === undefined ? state : { ...state, enabled: new Set<RunControl>() }
 
   const send = async (control: RunControl, message: Input): Promise<boolean> => {

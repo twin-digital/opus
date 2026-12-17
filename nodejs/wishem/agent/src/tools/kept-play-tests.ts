@@ -6,13 +6,14 @@ import {
   keptPlayTestPath,
   parseKeptPlayTest,
 } from '@thrashplay/wishem-construct-manager/kept-play-test'
+import { RUN_HELD_MESSAGE } from '@thrashplay/wishem-construct-manager'
 import type { KeptPlayTestProblem } from '@thrashplay/wishem-construct-manager/kept-play-test'
 import { codeInputs } from '@thrashplay/wishem-core'
 import type { CodePart, Model } from '@thrashplay/wishem-core'
 import { SESSION_CLOSED, submit } from './change.js'
 import { codeTexts } from './code-state.js'
 import type { KeepPlayTestArgs, PlayTestArgs, PlayTestNameArgs, RunPlayTestsArgs } from './schemas.js'
-import { BUSY, CANNOT_RUN, startRun } from './play-test.js'
+import { BUSY, CANNOT_RUN, isProductHeld, startRun } from './play-test.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
 import type { Tool, ToolContext, ToolResult } from './types.js'
 
@@ -50,6 +51,9 @@ export const keepPlayTest: Tool<KeepPlayTestArgs> = async (context, args) => {
   }
   if (!hasFolder(context)) {
     return refusal(NO_FOLDER)
+  }
+  if (isProductHeld(context)) {
+    return refusal(RUN_HELD_MESSAGE)
   }
   const { name, rule, steps, expect } = args
   const text = formatKeptPlayTest({ name, rule, steps, expect })
@@ -196,6 +200,9 @@ export const runPlayTests: Tool<RunPlayTestsArgs> = async (context, { names }) =
   const runner = context.playTest
   if (runner === undefined) {
     return refusal(CANNOT_RUN)
+  }
+  if (isProductHeld(context)) {
+    return refusal(RUN_HELD_MESSAGE)
   }
   const kept = new Map(
     Object.entries(codeTexts(product.part, 'tests'))

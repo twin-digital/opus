@@ -2,6 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
+import { RUN_HELD_MESSAGE } from '@thrashplay/wishem-construct-manager'
+import { createModelLoad, PRODUCT_LOADER_ID } from '@thrashplay/wishem-core'
 import type { CodePart } from '@thrashplay/wishem-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -70,7 +72,9 @@ afterEach(async () => {
   }
 }, HOOK_MS)
 
-const open = async (options: { playTest?: Partial<PlayTestOptions>; code?: CodePart; noFolder?: boolean } = {}) => {
+const open = async (
+  options: { playTest?: Partial<PlayTestOptions>; code?: CodePart; noFolder?: boolean; held?: boolean } = {},
+) => {
   const inner = inProcessLauncher({ productScripts: SCRIPTS })
   fixture = await within(
     startFixture({
@@ -78,6 +82,9 @@ const open = async (options: { playTest?: Partial<PlayTestOptions>; code?: CodeP
       folders: { product: { scripts: SCRIPTS, ...(options.noFolder === true ? {} : { tests }) } },
       ...(options.code === undefined ? {} : { code: { 'product-code': options.code } }),
       playTest: { launch: inner, ...options.playTest },
+      ...(options.held === true ?
+        { subsystems: [createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded: false })] }
+      : {}),
     }),
     WAIT_MS,
   )
@@ -100,6 +107,33 @@ const codeKeys = (part: CodePart) => Object.keys(part).filter((path) => path.sta
 
 const fileOf = (rule: string, steps: unknown[], expect: unknown[]) =>
   `${JSON.stringify({ rule, steps, expect }, null, 2)}\n`
+
+describe('the play-test tools with a product model that is not loaded', () => {
+  it(
+    'give the held message and launch no construct, and keepPlayTest keeps no file',
+    async () => {
+      let launched = 0
+      const inner = inProcessLauncher({ productScripts: SCRIPTS })
+      const launch: typeof inner = (start, hooks) => {
+        launched += 1
+        return inner(start, hooks)
+      }
+      const { call, code } = await open({ held: true, playTest: { launch } })
+      const before = codeKeys(code())
+
+      for (const [name, args] of [
+        ['keepPlayTest', KEEP],
+        ['runPlayTests', {}],
+        ['playTest', { steps: [advance(1)], read: [] }],
+      ] as const) {
+        expect(await call(name, args)).toMatchObject({ isError: true, text: RUN_HELD_MESSAGE })
+      }
+      expect(launched).toBe(0)
+      expect(codeKeys(code())).toEqual(before)
+    },
+    TEST_MS,
+  )
+})
 
 describe('keepPlayTest', () => {
   it(

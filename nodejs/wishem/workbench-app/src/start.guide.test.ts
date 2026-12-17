@@ -193,6 +193,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       'product-asset-files',
       'product-bytes',
       'product-code',
+      'product-load',
       'store',
     ])
     expect(await upgradeStatus(new URL('constructs/play/link', page))).toBe(404)

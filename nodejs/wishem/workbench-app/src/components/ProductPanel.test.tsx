@@ -3155,4 +3155,48 @@ describe('ProductPanel', () => {
       expect(rowText()).toBe('Switch')
     })
   })
+
+  describe('a model that is not correct', () => {
+    const selectModel = () =>
+      Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model')
+
+    it('keeps the select Model and shows the message in place of the lists', () => {
+      draw({ notCorrect: true })
+      expect(selectModel()?.control?.textContent).toBe('Game')
+      expect(container.querySelector('section[aria-label="Product model"]')).not.toBeNull()
+      expect(container.textContent).toContain('The model on the disk is not correct')
+      expect(container.querySelector('nav[aria-label="Entities"]')).toBeNull()
+      expect(container.querySelector('nav')).toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).toBeNull()
+      expect(container.querySelector('section[aria-label="Component types"]')).toBeNull()
+      expect(container.querySelector('[data-component-types]')).toBeNull()
+    })
+
+    it('calls onShowProblems with the button Show problems, after the select Model', () => {
+      const onShowProblems = vi.fn()
+      draw({ notCorrect: true, onShowProblems })
+      const button = Array.from(container.querySelectorAll('button')).find(
+        (item) => item.textContent === 'Show problems',
+      )
+      expect(button).toBeDefined()
+      expect(selectModel()?.control?.compareDocumentPosition(button as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      pressElement(button as HTMLButtonElement)
+      expect(onShowProblems).toHaveBeenCalledOnce()
+    })
+
+    it('shows the lists and no message with notCorrect false', () => {
+      draw({ notCorrect: false })
+      expect(container.querySelector('section[aria-label="Product model"]')).toBeNull()
+      expect(container.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).not.toBeNull()
+    })
+
+    it('shows the workbench model as before with the source workbench', () => {
+      draw({ notCorrect: true, source: 'workbench' })
+      expect(container.querySelector('section[aria-label="Product model"]')).toBeNull()
+      expect(container.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
+      expect(container.querySelector('section[aria-label="Assets"]')).not.toBeNull()
+      expect(container.textContent).toContain('These are the entities of the workbench itself.')
+    })
+  })
 })

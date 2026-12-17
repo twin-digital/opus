@@ -25,6 +25,8 @@ The ID of a construct has the form of the ID of a subsystem, for example `play`.
 | `constructs/rewind` | Changes no part. The construct must be wanted to run and have the status `running`. `ticks` is an integer of 1 or more.     |
 | `constructs/report` | Sets the reported fields. Only the source `construct-manager` can send it. `stopped` and `failed` remove `link` and `time`. |
 
+`createConstructList({ load })` takes the ID of a load part (see "The load part and the held store" in `@thrashplay/wishem-core`), for example `product-load`. The load part comes before the list in the order of the hub. While that part is `{ loaded: false }`, the list refuses `constructs/start` with the reason `invalid` and one problem with the text `RUN_HELD_MESSAGE`. `constructs/stop` and `constructs/report` work as before. With no option `load`, or with no part of that ID in the hub, a start works as before.
+
 ```ts
 import { createStore } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
