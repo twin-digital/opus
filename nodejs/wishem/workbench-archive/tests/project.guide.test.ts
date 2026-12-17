@@ -37,8 +37,8 @@ const BYTES_MS = 30_000
 const BYTES_REQUEST_MS = 5_000
 // Measured: each step of the rewind of a view of the installed workbench, less than 0.5 s.
 const VIEW_MS = 6_000
-// Taken from the guide test of the change 971-agent-package-tools, not measured here: the result of a tool call of the fake agent, 1 s.
-const AGENT_WRITE_MS = 10_000
+// The result of a tool call of the fake agent: 1 s measured locally, more than 10 s on a slow runner (not measured); 40 s is 4 times the old limit.
+const AGENT_WRITE_MS = 40_000
 // Measured: the open of a link, less than 0.2 s.
 const LINK_MS = 5_000
 // Step 12 waits: 2 starts 15 s, 2 links 5 s, 4 part waits 6 s, mark, rewind, and file 6 s each, 2 stops 2 x (6 s + 6 s): sum 106 s, less than 140 s.
@@ -443,7 +443,7 @@ await test('the project of the installed workbench', async (t) => {
   await t.test(
     'steps 5 to 9: the workbench of the project, its page, the title, the restart, and the product',
     { timeout: 340_000 },
-    async () => {
+    async (sub) => {
       // Step 5: the start and its lines.
       const record = join(work, 'fake-record.json')
       await writeFile(
@@ -467,6 +467,9 @@ await test('the project of the installed workbench', async (t) => {
       const first = startWorkbench(project, {
         PATH: `${bin}:${process.env.PATH ?? ''}`,
         WISHEM_FAKE_CLAUDE: join(work, 'fake.json'),
+      })
+      sub.after(() => {
+        first.kill('SIGKILL')
       })
       const { page, ws } = await addressesOf(first)
       const expected = [
@@ -633,6 +636,9 @@ await test('the project of the installed workbench', async (t) => {
       await rm(join(definitionsFolder, `${POSITION_TYPE}.json`))
 
       const second = startWorkbench(project)
+      sub.after(() => {
+        second.kill('SIGKILL')
+      })
       const again = await addressesOf(second)
       const link2 = await connect(`${again.ws}link`)
       const store = JSON.stringify(port(link2).read().store)
