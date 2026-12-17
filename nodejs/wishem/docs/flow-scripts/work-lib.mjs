@@ -452,7 +452,7 @@ export const buildSnapshot = async ({
         reconciled = reconcile(events.state, {
           now,
           facts,
-          drain: drainSession(),
+          drain: drainSession({ proc: process.env.WISHEM_PROC_DIR ?? '/proc' }),
           append: (fields) => appendEventTo(dir, fields, new Date(now)),
         })
         eventsError = reconciled.error ?? eventsError

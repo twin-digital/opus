@@ -22,9 +22,10 @@ const reopenWhy = (released, state, facts) => {
 
 /**
  * Reopens, then releases. `state` is the folded state. `facts(id)` gives the log facts of an agent, `append(fields)`
- * writes one event line. `drain` is the drain session during a lead handover: its claims stay like those of the lead. Returns `{ released, reopened, unread, error }`: the claims that this pass released or
- * reopened, the claims that stay with an unreadable log, and the message of the first fault of `append`, or `null`.
- * A fault of one `append` does not stop the pass.
+ * writes one event line. `drain` is the drain session during a lead handover. The claims of the drain session stay, as
+ * the claims of the lead session stay. Returns `{ released, reopened, unread, error }`: the claims that this pass
+ * released or reopened, the claims that stay with an unreadable log, and the message of the first fault of `append`,
+ * or `null`. A fault of one `append` does not stop the pass.
  */
 export const reconcile = (state, { now = Date.now(), facts, append, drain }) => {
   const reopened = []
