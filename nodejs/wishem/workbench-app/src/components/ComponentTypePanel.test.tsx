@@ -263,7 +263,7 @@ describe('ComponentTypePanel', () => {
 
   it('shows the text for a type with no script in the tab Code', () => {
     draw({ tab: 'code', files: [], info: { status: 'none', views: [], secrets: [] } })
-    expect(text()).toContain('This type has no script. Make a wish in the tab Wish to make one.')
+    expect(text()).toContain('This type has no script and no view.')
     expect(view.container.querySelector('pre')).toBeNull()
   })
 
@@ -668,7 +668,7 @@ describe('ComponentTypePanel tab Code', () => {
 
   it('shows the text of no script for no file', () => {
     draw({ files: [] })
-    expect(view.container.textContent).toContain('This type has no script. Make a wish in the tab Wish to make one.')
+    expect(view.container.textContent).toContain('This type has no script and no view.')
     expect(region()).toBeNull()
   })
 })

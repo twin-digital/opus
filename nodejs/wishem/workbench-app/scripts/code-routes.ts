@@ -1,15 +1,27 @@
-// The route `POST /@wishem/code/save` of the workbench process.
+// The routes `POST /@wishem/code/save`, `/new`, and `/props` of the workbench process.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { SaveCodeArgs, SaveCodeOutcome } from '@thrashplay/wishem-agent'
+import type {
+  AddPropsArgs,
+  AddPropsOutcome,
+  NewCodeArgs,
+  NewCodeOutcome,
+  SaveCodeArgs,
+  SaveCodeOutcome,
+} from '@thrashplay/wishem-agent'
 import type { Plugin } from 'vite'
 import { readBody } from './secret-routes.ts'
 
 export const CODE_SAVE_PATH = '/@wishem/code/save'
+export const CODE_NEW_PATH = '/@wishem/code/new'
+export const CODE_PROPS_PATH = '/@wishem/code/props'
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024
 const FOREIGN = 'The request is not from the page of the workbench.'
 const NOT_ALLOWED = 'The method is not allowed.'
+const MAX_FIELDS = 1000
 const NOT_SHAPE = 'The body is not { "target": "product" | "workbench", "path", "code", "base" } with strings.'
+const NOT_SHAPE_NEW = 'The body is not { "kind": "script" | "view", "componentType", "name" } with strings.'
+const NOT_SHAPE_PROPS = `The body is not { "path": string, "fields": string[] } with at most ${String(MAX_FIELDS)} fields.`
 
 export interface CodeRoutesOptions {
   /**
@@ -18,7 +30,11 @@ export interface CodeRoutesOptions {
   pageOrigin: () => string
 }
 
-type Save = (args: SaveCodeArgs) => Promise<SaveCodeOutcome>
+export interface CodeCalls {
+  save: (args: SaveCodeArgs) => Promise<SaveCodeOutcome>
+  newCode: (args: NewCodeArgs) => Promise<NewCodeOutcome>
+  addProps: (args: AddPropsArgs) => Promise<AddPropsOutcome>
+}
 
 const answer = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
   if (response.destroyed || response.headersSent) {
@@ -45,10 +61,7 @@ const hostOf = (origin: string): string | undefined => {
   }
 }
 
-/**
- * Gives the arguments of a save, or `undefined` when the body is not of the shape.
- */
-const argsOf = (body: string): SaveCodeArgs | undefined => {
+const objectOf = (body: string): Record<string, unknown> | undefined => {
   let parsed: unknown
   try {
     parsed = JSON.parse(body)
@@ -58,7 +71,14 @@ const argsOf = (body: string): SaveCodeArgs | undefined => {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return undefined
   }
-  const { target, path, code, base } = parsed as Record<string, unknown>
+  return parsed as Record<string, unknown>
+}
+
+/**
+ * Gives the arguments of a save, or `undefined` when the body is not of the shape.
+ */
+const saveArgsOf = (body: string): SaveCodeArgs | undefined => {
+  const { target, path, code, base } = objectOf(body) ?? {}
   if ((target !== 'product' && target !== 'workbench') || typeof path !== 'string') {
     return undefined
   }
@@ -68,14 +88,62 @@ const argsOf = (body: string): SaveCodeArgs | undefined => {
   return { target, path, code, base }
 }
 
+const newArgsOf = (body: string): NewCodeArgs | undefined => {
+  const { kind, componentType, name } = objectOf(body) ?? {}
+  if ((kind !== 'script' && kind !== 'view') || typeof componentType !== 'string' || typeof name !== 'string') {
+    return undefined
+  }
+  return { kind, componentType, name }
+}
+
+const propsArgsOf = (body: string): AddPropsArgs | undefined => {
+  const { path, fields } = objectOf(body) ?? {}
+  if (typeof path !== 'string' || !Array.isArray(fields) || fields.length > MAX_FIELDS) {
+    return undefined
+  }
+  if (!fields.every((field): field is string => typeof field === 'string')) {
+    return undefined
+  }
+  return { path, fields }
+}
+
+interface Route {
+  shape: string
+  run: (body: string) => Promise<unknown> | undefined
+}
+
 /**
- * Makes the handler of the route `POST /@wishem/code/save`. A good body calls `save` and gets 200 with the outcome as JSON.
- * The handler gives `false`, and answers nothing, for a different path.
+ * Makes the handler of the routes `POST /@wishem/code/save`, `/new`, and `/props`. A good body calls the function of the
+ * route and gets 200 with the outcome as JSON. The handler gives `false`, and answers nothing, for a different path.
  *
- * Only the exact origin and host of the page can use the route. A refusal saves nothing.
+ * Only the exact origin and host of the page can use a route. A refusal writes nothing.
  */
-export const createCodeRoutes = (save: Save, options: CodeRoutesOptions) => {
-  const handle = async (request: IncomingMessage, response: ServerResponse) => {
+export const createCodeRoutes = (calls: CodeCalls, options: CodeRoutesOptions) => {
+  const routes: Record<string, Route> = {
+    [CODE_SAVE_PATH]: {
+      shape: NOT_SHAPE,
+      run: (text) => {
+        const args = saveArgsOf(text)
+        return args === undefined ? undefined : calls.save(args)
+      },
+    },
+    [CODE_NEW_PATH]: {
+      shape: NOT_SHAPE_NEW,
+      run: (text) => {
+        const args = newArgsOf(text)
+        return args === undefined ? undefined : calls.newCode(args)
+      },
+    },
+    [CODE_PROPS_PATH]: {
+      shape: NOT_SHAPE_PROPS,
+      run: (text) => {
+        const args = propsArgsOf(text)
+        return args === undefined ? undefined : calls.addProps(args)
+      },
+    },
+  }
+
+  const handle = async (request: IncomingMessage, response: ServerResponse, route: Route) => {
     if ((request.method ?? '') !== 'POST') {
       refuse(response, 405, NOT_ALLOWED, { Allow: 'POST' })
       return
@@ -101,12 +169,12 @@ export const createCodeRoutes = (save: Save, options: CodeRoutesOptions) => {
       tooLarge()
       return
     }
-    const args = argsOf(body.text)
-    if (args === undefined) {
-      refuse(response, 400, NOT_SHAPE)
+    const call = route.run(body.text)
+    if (call === undefined) {
+      refuse(response, 400, route.shape)
       return
     }
-    answer(response, 200, await save(args))
+    answer(response, 200, await call)
   }
 
   return async (request: IncomingMessage, response: ServerResponse): Promise<boolean> => {
@@ -116,18 +184,19 @@ export const createCodeRoutes = (save: Save, options: CodeRoutesOptions) => {
     } catch {
       return false
     }
-    if (pathname !== CODE_SAVE_PATH) {
+    if (!Object.hasOwn(routes, pathname)) {
       return false
     }
+    const route = routes[pathname]
     request.on('error', () => undefined)
     response.on('error', () => undefined)
     try {
-      await handle(request, response)
+      await handle(request, response, route)
     } catch {
       if (response.headersSent) {
         response.destroy()
       } else {
-        refuse(response, 500, 'The save failed.')
+        refuse(response, 500, 'The call failed.')
       }
     }
     return true
@@ -135,10 +204,10 @@ export const createCodeRoutes = (save: Save, options: CodeRoutesOptions) => {
 }
 
 /**
- * A Vite plugin that answers the route `/@wishem/code/save` in the page server.
+ * A Vite plugin that answers the routes of the code in the page server.
  */
-export const codePlugin = (save: Save, options: CodeRoutesOptions): Plugin => {
-  const handle = createCodeRoutes(save, options)
+export const codePlugin = (calls: CodeCalls, options: CodeRoutesOptions): Plugin => {
+  const handle = createCodeRoutes(calls, options)
   return {
     name: 'wishem-code-save',
     configureServer: (server) => {
