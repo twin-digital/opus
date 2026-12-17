@@ -13,3 +13,7 @@ Plan of #1642. The branch starts from `main`. #1636, #1637, #1638, #1640, and #1
 - Ruling: the progress is one constant `message` row (R4).
 - Ruling: the fixture is two scripts (`Color`, `Count`) and two views (`Count`, `ClearColor`) of `sample-product`, in `workbench-app/tests/fixtures/code-check/`.
 - Bug #2614 touches the start tests; the change does not correct it (Task 2.3 names it on a failure).
+
+## Apply
+
+- Task 1: done (implementer, review, 1 Minor deferred). Review: `.superpowers/T1-review.txt`.
