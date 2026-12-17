@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Step 3 of the test guide of the change 1642: a script of the agent repairs a row of the code check.
+// Step 3 of the test guide of the change 1642: a script of the agent repairs a row of the code check, and a held first check shows the running row.
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { agentInputs, createCodeChecker, newWishId, type CodeChecker, type WishEntry } from '@thrashplay/wishem-agent'
@@ -104,6 +104,41 @@ describe('a script of the agent repairs a row of the code check', () => {
       await guide.until(() => !holds('Color.ts'), 'no row of Color.ts', IDLE_MS)
       expect(read(colorTs)).toBe(good)
       expect(names.filter((name) => name === 'Color').length).toBe(before + 1)
+    },
+  )
+
+  it(
+    'shows the running row while the first check is held, and no key check after it',
+    { timeout: TEST_MS },
+    async () => {
+      const checker = createCodeChecker()
+      real = checker
+      let release: () => void = () => undefined
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let first = true
+      const wrapper: CodeChecker = {
+        checkCode: async (kind, name, ...rest) => {
+          if (first) {
+            first = false
+            await held
+          }
+          return checker.checkCode(kind, name, ...rest)
+        },
+        resolvePackage: (files, specifiers) => checker.resolvePackage(files, specifiers),
+        close: () => checker.close(),
+      }
+      guide = await startGuide(folders, { codeCheck: { checker: wrapper } })
+      const client = await guide.connect(guide.pageLink, 'guide')
+      const rows = (): Row[] | undefined => (client.output.read().problems as { check?: Row[] } | undefined)?.check
+      try {
+        await guide.until(() => rows() !== undefined, 'the running row', ROW_MS)
+        expect(rows()).toEqual([{ severity: 'message', source: 'script', message: RUNS_TEXT }])
+      } finally {
+        release()
+      }
+      await guide.until(() => rows() === undefined, 'no key check after the first pass', IDLE_MS)
     },
   )
 })

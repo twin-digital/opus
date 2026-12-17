@@ -25,7 +25,6 @@ const STOP_LIMIT_MS = 15_000
 const FIRST_PASS_END_LIMIT_MS = 20_000
 const STEP_TIMEOUT = 60_000
 
-const RUNS_TEXT = 'The code check of the scripts and the views runs.'
 const COLOR_ERROR_LINE = "  'time/advance': () => ({ color: 7 }),"
 const COLOR_TYPE = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 
@@ -87,7 +86,6 @@ describe('the test guide: a start with the code check of the product files', () 
   let link: RemoteLink | undefined
   let port: Port
   const sets: SetPayload[] = []
-  const seenKeys: string[][] = []
   const originals = new Map<string, string>()
   const seenChecks = new Set<number>()
 
@@ -179,7 +177,6 @@ describe('the test guide: a start with the code check of the product files', () 
     port.subscribe((event) => {
       if (event.type === 'applied' && event.input.type === 'problems/set') {
         sets.push(event.input.payload as SetPayload)
-        seenKeys.push(Object.keys(part()))
       }
     })
   }, START_LIMIT_MS * 2)
@@ -208,19 +205,17 @@ describe('the test guide: a start with the code check of the product files', () 
   })
 
   it(
-    'does the step 1: the start prints the page address, and the first pass shows the running row',
+    'does the step 1: the start prints the page address, and the first pass runs and ends',
     {
       timeout: STEP_TIMEOUT,
     },
     async () => {
       expect(output).toContain('wishem: workbench at')
       await until(
-        () => sets.some((set) => set.key === 'check'),
-        () => `no set of the key check: ${output}`,
+        () => output.includes('wishem: test: the code check of'),
+        () => `no line of a first check: ${output}`,
         FIRST_PASS_LIMIT_MS,
       )
-      const firstSet = sets.find((set) => set.key === 'check')
-      expect(firstSet?.problems).toEqual([{ severity: 'message', source: 'script', message: RUNS_TEXT }])
       await until(
         () => rows('check') === undefined,
         () => JSON.stringify(rows('check')),
