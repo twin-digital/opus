@@ -17,9 +17,10 @@ export interface CodeEditorProps {
   problems?: readonly CodeProblem[]
   markedLine?: { line: number; severity: ProblemSeverity }
   /**
-   * A new value moves the focus into the editor.
+   * A value moves the focus into the editor, then the editor calls `onFocused`.
    */
   focusKey?: number
+  onFocused?: () => void
 }
 
 interface LineMark {
@@ -204,7 +205,16 @@ const applyMarks = (view: EditorView, props: Pick<CodeEditorProps, 'problems' | 
  * One editor for one file. The owner gives the state (each file keeps its own undo) and gets each new state in
  * `onChange`. `Mod-s` calls `onSave` and never opens the save dialog of the browser.
  */
-export const CodeEditor = ({ path, state, onChange, onSave, problems, markedLine, focusKey }: CodeEditorProps) => {
+export const CodeEditor = ({
+  path,
+  state,
+  onChange,
+  onSave,
+  problems,
+  markedLine,
+  focusKey,
+  onFocused,
+}: CodeEditorProps) => {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const lastState = useRef(state)
@@ -254,7 +264,10 @@ export const CodeEditor = ({ path, state, onChange, onSave, problems, markedLine
   useEffect(() => {
     if (focusKey !== undefined) {
       viewRef.current?.focus()
+      onFocused?.()
     }
+    // `onFocused` is read at the focus only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey])
 
   return <div ref={host} className='h-full min-h-0' data-path={path} />

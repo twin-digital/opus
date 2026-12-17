@@ -248,6 +248,55 @@ describe('ComponentTypeTool New script and New view', () => {
     expect(document.activeElement).toBe(view.container.querySelector('.cm-content'))
   })
 
+  it('does not take the focus again when the editor mounts again', async () => {
+    make.mockImplementation(() => {
+      set({ ...WITH_SCRIPT, 'scripts/Other.ts': '', 'scripts/Other.script.json': '{}' }, 'Player')
+      return Promise.resolve(made('scripts/Player.ts'))
+    })
+    draw()
+    openCode()
+    await press('New script')
+    const select = () => view.container.querySelector('[role="combobox"]') as HTMLElement
+    const choose = (path: string) => {
+      act(() => {
+        pressElement(select())
+      })
+      const option = Array.from(document.querySelectorAll('[role="option"]')).find((entry) =>
+        entry.textContent.startsWith(path),
+      )
+      act(() => {
+        pressElement(option as HTMLElement)
+      })
+    }
+    act(() => {
+      select().focus()
+    })
+    choose('scripts/Player.script.json')
+    choose('scripts/Player.ts')
+    expect(view.container.querySelector('[data-path="scripts/Player.ts"]')).not.toBeNull()
+    expect(document.activeElement).not.toBe(view.container.querySelector('.cm-content'))
+  })
+
+  it('does not take the focus again after the tab Wish and back to the tab Code', async () => {
+    make.mockImplementation(() => {
+      set(WITH_SCRIPT, 'Player')
+      return Promise.resolve(made('scripts/Player.ts'))
+    })
+    draw()
+    openCode()
+    await press('New script')
+    act(() => {
+      button('Wish')?.click()
+    })
+    const tab = button('Code') as HTMLElement
+    act(() => {
+      tab.focus()
+      tab.click()
+    })
+    expect(view.container.querySelector('[data-path="scripts/Player.ts"]')).not.toBeNull()
+    expect(document.activeElement).not.toBe(view.container.querySelector('.cm-content'))
+  })
+
   it('shows File and the focus when the part holds the file only after the answer', async () => {
     make.mockResolvedValue(made('scripts/Player.ts'))
     draw()

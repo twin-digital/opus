@@ -84,6 +84,13 @@ test('the card names the command that writes the no-start lines', () => {
   assert.ok(turn.includes('sheet.mjs no-start <number> "<reason>"'))
 })
 
+test('the card names the commands that edit a section of the sheet and forbids sed with a line number', () => {
+  const record = section('flow/lead-card.md', '## The record')
+  assert.ok(record.includes('sheet.mjs line <section> <match> "<new line>"'))
+  assert.ok(record.includes('sheet.mjs append <section> "<line>"'))
+  assert.match(record, /Do not use `sed` with a line number on the sheet/)
+})
+
 test('step 3 of the dispatch gives the check to the hook', () => {
   const step = section('flow/lead-card.md', '## The dispatch')
     .split('\n')
