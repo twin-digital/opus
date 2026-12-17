@@ -216,7 +216,7 @@ if (isMain(import.meta.url)) {
     if (answer !== null) {
       console.log(JSON.stringify(answer))
       const reason = answer.hookSpecificOutput.permissionDecisionReason.slice(REASON_PREFIX.length)
-      appendFault(state, { hook: 'bash-hook', kind: 'usage', reason })
+      appendFault(state, { hook: 'bash-hook', kind: 'subagent', reason })
     }
   } catch (error) {
     try {
