@@ -206,7 +206,7 @@ describe('the toolkit section of the topic view-api', () => {
   it('has a rule for the fixed and absolute elements of a view', async () => {
     const section = sectionOf((await topics()).find((topic) => topic.name === 'view-api')?.text ?? '')
     expect(section).toContain(
-      '- The page contains and clips each element of a view with `position: fixed` or `position: absolute`. A `fixed` element is not fixed to the window. The group of the views has a maximum height of 30 percent of the window. The part of an element that is above or left of the group cannot be reached with a scroll. Do not give such an element a `bottom` or `right` anchor if it can be larger than the group. Anchor it with `top` and `left`.',
+      '- The page contains and clips each element of a view with `position: fixed` or `position: absolute`. A `fixed` element is not fixed to the window. The line of the app bar has a maximum height of 30 percent of the window. A view in a tab is in a box with the height of the tab or of its content. The part of an element that is above or left of its box cannot be reached with a scroll. Do not give such an element a `bottom` or `right` anchor if it can be larger than its box. Anchor it with `top` and `left`.',
     )
   })
 })
