@@ -51,7 +51,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, stat
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { appendEvent, briefIssue, cachedMilestone, takeHandOff, textIssue, textPr } from './work-events.mjs'
-import { briefHead, checkLine } from './brief-head.mjs'
+import { briefHead, checkLine, issueFault } from './brief-head.mjs'
 import { appendFault } from './hook-faults.mjs'
 import { dispatchNote } from './work-fold.mjs'
 
@@ -252,6 +252,13 @@ const dispatchCheck = async (call, role, models, input = {}) => {
     return {
       kind: 'usage',
       refused: `dispatch check: the brief has no line Check. Start the brief with these lines:\n${briefHead(role, issue ?? '<n>')}`,
+    }
+  const named = briefIssue(brief)
+  const other = named === undefined ? null : issueFault(brief, named)
+  if (other !== null)
+    return {
+      kind: 'usage',
+      refused: `dispatch check: the brief has the line "Issue: #${named}" and also names another issue: ${other}. Write the brief again with the lines of the brief head of the lead card, and do not copy an old brief. When the brief names another issue on purpose, put it on the line "Also: #<m>".`,
     }
   let words
   try {

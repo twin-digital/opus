@@ -787,6 +787,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       return result
     }
     const { place } = result
+    onTab(GAME_TAB)
     revealCount.current += 1
     const n = revealCount.current
     const show = () => {

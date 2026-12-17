@@ -457,7 +457,7 @@ describe('the view of Generate', () => {
     type(field('Instructions'), 'red')
     await press(button('Refine'))
     expect(stub.calls).toEqual([
-      { kind: 'send', name: 'run', values: { refine: 'Generate 1.1, Generate 1.2', instructions: 'red' } },
+      { kind: 'send', name: 'run', values: { refine: 'Generate 1.1\nGenerate 1.2', instructions: 'red' } },
     ])
   })
 

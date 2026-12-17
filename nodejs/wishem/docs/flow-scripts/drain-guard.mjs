@@ -2,7 +2,7 @@
 // PreToolUse guard of the outgoing lead during a drain (design: openspec change 2101-lead-handover, D8).
 // Usage: node drain-guard.mjs < hook-input.json. It refuses, in the drain session only, an edit of the lead sheet
 // and each Bash command that writes the sheet, reads or acks mail as lead, marks a due item done, or runs
-// land.mjs, dispatch-check.mjs, or sheet.mjs row|add|drop|no-start.
+// land.mjs, dispatch-check.mjs, or sheet.mjs row|add|drop|no-start|line|append.
 // After `drain end` the rules stay on while the process of the outgoing session runs.
 // With no drain that applies, a different session, or a fault: no output and exit code 0.
 // Each refusal adds one row (hook drain-guard, class correct) to hook-faults.csv.
@@ -25,7 +25,7 @@ const BASH_RULES = [
   { test: (c) => /due\.mjs\s+done\b/.test(c), what: 'does not mark a due item done' },
   { test: (c) => /\bland\.mjs\b/.test(c), what: 'does not run land.mjs' },
   { test: (c) => /\bdispatch-check\.mjs\b/.test(c), what: 'does not run dispatch-check.mjs' },
-  { test: (c) => /sheet\.mjs\s+(row|add|drop|no-start)\b/.test(c), what: 'does not write the lead sheet' },
+  { test: (c) => /sheet\.mjs\s+(row|add|drop|no-start|line|append)\b/.test(c), what: 'does not write the lead sheet' },
   {
     test: (c) => /lead\.md/.test(c) && /(>|\btee\b|\bsed\s+-\S*i|\bmv\b|\bcp\b|\brm\b)/.test(c),
     what: 'does not write the lead sheet',

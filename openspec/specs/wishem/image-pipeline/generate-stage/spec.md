@@ -103,7 +103,7 @@ Each new picture of a run SHALL have the notes `prompt` (the prompt, or the inst
 
 ### Requirement: A refine makes new pictures from selected results
 
-A run with the value `refine` SHALL be a refine. `refine` SHALL hold labels of pictures of `runs` of the stage, with commas. The run SHALL send the pictures and the value `instructions` to `edit-images-v2`. The request SHALL hold no reference. A label that names no picture SHALL fail the run with `The picture <label> is not a result of this stage.`, and empty instructions SHALL fail it with `The instructions are empty.`, each before the first request.
+A run with the value `refine` SHALL be a refine. `refine` SHALL hold labels of pictures of `runs` of the stage, one label on each line. The run SHALL send the pictures and the value `instructions` to `edit-images-v2`. The request SHALL hold no reference. A label that names no picture SHALL fail the run with `The picture <label> is not a result of this stage.`, and empty instructions SHALL fail it with `The instructions are empty.`, each before the first request.
 
 #### Scenario: A refine of one result
 
