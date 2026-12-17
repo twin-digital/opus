@@ -2,7 +2,7 @@
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, the badge `Added in run` (variant `info`) for a run-only asset, and the short ID and the number of uses as mono labels in `fg-muted`. Each item SHALL be an option of a listbox with the name `Assets`. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. Each item SHALL be an option of a listbox with the name `Assets`. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 
@@ -18,11 +18,6 @@ The asset list SHALL show the mono label `Assets` and the number of assets in `f
 
 - **WHEN** the list gets 20 assets
 - **THEN** the header shows `Assets` and `20`, the number of all assets, and the list shows 8 items
-
-#### Scenario: A run-only asset
-
-- **WHEN** the list gets an asset with the field `runOnly`
-- **THEN** its item shows the badge `Added in run`, and the option has `aria-disabled="true"`
 
 ### Requirement: The asset list with a keyboard
 
@@ -49,6 +44,15 @@ The asset list SHALL have one option in the Tab order: the selected option when 
 - **THEN** the list does not call its select function
 
 ## ADDED Requirements
+
+### Requirement: The asset list shows a run-only item
+
+The asset list SHALL show the badge `Added in run` (variant `info`) in the item of a run-only asset, and the option of that item SHALL have `aria-disabled="true"`.
+
+#### Scenario: A run-only asset
+
+- **WHEN** the list gets an asset with the field `runOnly`
+- **THEN** its item shows the badge `Added in run`, and the option has `aria-disabled="true"`
 
 ### Requirement: The style guide shows the run-only asset
 
