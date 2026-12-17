@@ -349,6 +349,8 @@ test('the menu More selects a tool with the mouse and with the keyboard', async 
   await more(page).focus()
   await page.keyboard.press('Enter')
   await expect(items.nth(0)).toHaveAttribute('data-highlighted', '')
+  // The highlight comes before the focus. The Arrow keys move from the focused item.
+  await expect(items.nth(0)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(items.nth(1)).toHaveAttribute('data-highlighted', '')
   await page.keyboard.press('Enter')
