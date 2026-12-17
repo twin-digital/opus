@@ -1078,6 +1078,69 @@ describe('Page', () => {
     })
   })
 
+  describe('with the key wishem.codeTab', () => {
+    const key = (value: unknown) => {
+      sessionStorage.setItem('wishem.codeTab', JSON.stringify(value))
+    }
+    const panelOf = () => container.querySelector('section[aria-label="Component type Counter"]')
+    const draw2 = () => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [{ id: COUNTER_TYPE, label: 'Counter', fields: [] }],
+              entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, {})] }],
+            },
+          }),
+        ],
+      })
+      hub.start()
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+    }
+
+    it('opens the panel of the key on the tab Code with its status line', () => {
+      key({ target: 'product', type: COUNTER_TYPE, status: 'Not made. The workbench did not answer.' })
+      draw2()
+      expect(panelOf()).not.toBeNull()
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Code')
+      expect(panelOf()?.querySelector('[data-new-status]')?.textContent).toBe('Not made. The workbench did not answer.')
+      expect(document.activeElement).not.toBe(panelOf()?.querySelector('h2'))
+    })
+
+    it('opens no panel with no key, and with a key that is not correct', () => {
+      draw2()
+      expect(panelOf()).toBeNull()
+      act(() => {
+        root.render(null)
+      })
+      sessionStorage.setItem('wishem.codeTab', '{"target":"x"}')
+      draw2()
+      expect(panelOf()).toBeNull()
+    })
+
+    it('removes the key at the close of the panel, and a new open of the type shows the tab Wish', () => {
+      key({ target: 'product', type: COUNTER_TYPE })
+      draw2()
+      act(() => {
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent.includes('Back'))
+          ?.click()
+      })
+      expect(sessionStorage.getItem('wishem.codeTab')).toBeNull()
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav li button')?.click()
+      })
+      act(() => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('legend button'))
+          .find((b) => b.textContent === 'Counter')
+          ?.click()
+      })
+      expect(panelOf()?.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Wish')
+    })
+  })
+
   describe('a row of the Problems panel goes to its place', () => {
     const rows = {
       entity: {

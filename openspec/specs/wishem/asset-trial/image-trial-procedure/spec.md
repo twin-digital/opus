@@ -17,7 +17,7 @@ The README of `@thrashplay/wishem-image-trial` SHALL hold the section "The proce
 
 ### Requirement: The example configuration holds no private text
 
-`run-config.example.json` SHALL be a valid configuration of `init` with the gate set of the final check, `limits` `runUsd` 10, `slotUsd` 1.5, `minutes` 180, `thresholds` `null`, and the judge settings with `samples` 3. It SHALL hold no criteria, no brief text, and no path of a machine.
+`run-config.example.json` SHALL be a valid configuration of `init` with the gate set of the final check, `limits` `runUsd` 10, `slotUsd` 1.5, `minutes` 180, `thresholds` `null`, and the judge settings with `samples` 5. It SHALL hold no criteria, no brief text, and no path of a machine.
 
 #### Scenario: A check of the example
 

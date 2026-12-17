@@ -75,6 +75,11 @@
 .e2e-code-edit-scripts-*/
 .e2e-code-edit-views-*/
 .e2e-code-edit-wb-views/
+.e2e-new-code-model-*/
+.e2e-new-code-product-*/
+.e2e-new-code-scripts-*/
+.e2e-new-code-views-*/
+.e2e-new-code-wb-views/
 .e2e-tool-tabs-model-*/
 .e2e-tool-tabs-product-*/
 .e2e-tool-tabs-scripts-*/

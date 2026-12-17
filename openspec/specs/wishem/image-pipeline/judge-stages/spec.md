@@ -8,7 +8,7 @@ Defines the judge of Wishem: the stage types `Judge` and `Set judge`, the call o
 
 ### Requirement: A judge calls the model service of the task
 
-The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and of a leak check ask `checkSystemText(CRITERIA_MARKER)`, with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
+The judge stage types SHALL declare `model: true` and no secret. The judge SHALL ask through `context.model.ask` (`wishem/update/task-model`). The `system` text of a judge ask SHALL be `judgeSystemText(CRITERIA_MARKER)` or `setJudgeSystemText(CRITERIA_MARKER)`, and of a leak check ask `checkSystemText(CRITERIA_MARKER)`, with no other text. The judge SHALL NOT get the criteria: the host of the model service puts them in place of the marker. Each picture SHALL go in the ask as the PNG bytes of the picture, scaled up with nearest-neighbour by the largest whole factor from 1 to 16 at which its longest side is at most 512 pixels. The text of the ask of one picture SHALL give the slot name of the picture (the note `name` of the input picture, else `Picture <n>`) and its size in pixels before the scale (`Slot: <name>. Size: <width> x <height> pixels.`). The text of the ask of a set SHALL give the file name and the slot name of each picture. The final check at submit SHALL use the same asks. The judge SHALL count the tokens of each ask as the `tokens` of the answer. The repository SHALL hold no criteria other than fake criteria of the tests.
 
 #### Scenario: One ask
 
@@ -78,7 +78,7 @@ Before a bundle of notes goes into the output, the judge SHALL check it. The fix
 
 ### Requirement: The judge version
 
-The note `judge` SHALL be `j1/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j1`.
+The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. The criteria mark SHALL be `criteriaMark` of the model service: the first 12 hexadecimal digits of the FNV-1a hash of 64 bits of the criteria. A change of the code of the judge that changes its scores SHALL raise `j2`.
 
 #### Scenario: Other criteria
 

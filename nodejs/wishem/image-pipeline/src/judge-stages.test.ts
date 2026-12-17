@@ -285,6 +285,17 @@ describe('a judge calls the model service of the task', () => {
     TEST_TIMEOUT,
   )
 
+  it('gives the name and the size of the picture in the text of the ask', async () => {
+    const { host } = await startHost()
+    const store = storage()
+    const image = store.png(solid(14))
+    const { run, asked } = execute(store, host)
+
+    await within(run({ samples: 1, input: [{ image, notes: { name: 'player-ship' } }] }))
+
+    expect(asked[0].text).toContain('Slot: player-ship. Size: 8 x 8 pixels.')
+  })
+
   it('gives the picture of a judge with the settings of the stage', async () => {
     const { host, fakeLog } = await startHost()
     const store = storage()
@@ -294,7 +305,7 @@ describe('a judge calls the model service of the task', () => {
     const result = await within(run({ samples: 2, model: 'model-a', checkModel: 'model-b', input: [item(image)] }))
 
     expect((await fakeLog()).map(({ model }) => model)).toEqual(['model-a', 'model-a', 'model-b'])
-    expect(notesOf(result, image)?.judge).toBe(`j1/model-a/model-b/2/${host.criteriaMark}`)
+    expect(notesOf(result, image)?.judge).toBe(`j2/model-a/model-b/2/${host.criteriaMark}`)
   })
 
   it('fails the run when the host has no criteria', async () => {
@@ -326,7 +337,7 @@ describe('loadJudge', () => {
 
       const judging = await loadJudge()
       const [result] = await within(
-        judging.judgePictures([picture], {
+        judging.judgePictures([{ name: 'Picture 1', picture }], {
           call: (request) => host.ask(request),
           criteriaMark: host.criteriaMark,
           settings: { samples: 2 },
@@ -337,7 +348,7 @@ describe('loadJudge', () => {
       // The stage adds the numbers of the run and of the picture.
       const { run: _run, number: _number, ...stagedNotes } = notesOf(staged, image) ?? {}
       expect(judging.notesOfResult(result)).toEqual(stagedNotes)
-      expect(result.judge).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`)
+      expect(result.judge).toBe(`j2/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`)
       expect(result.rawRefused).toEqual([])
       expect(await loadJudge()).toBe(judging)
     },
@@ -371,7 +382,7 @@ describe('the output of a judge', () => {
           notes: 'fake note',
           tokens: 3600,
           refused: 0,
-          judge: `j1/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`,
+          judge: `j2/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`,
         })
       }
       const log = await fakeLog()
@@ -441,7 +452,7 @@ describe('the output of a judge', () => {
     expect(notesOf(two, image)).toMatchObject({
       score: 90,
       notes: 'New note.',
-      judge: `j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
+      judge: `j2/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
       run: 1,
       number: 1,
     })
@@ -790,7 +801,7 @@ describe('the stage type Set judge', () => {
       expect(png.decode(bytes as Uint8Array)).toMatchObject({ width: 8 * 4 + 6, height: 8 })
       // The fake scores 40 plus 10 for each image.
       expect(sheet.notes).toMatchObject({ score: 80, spread: 0, notes: 'fake note', refused: 0 })
-      expect(sheet.notes.judge).toBe(`j1/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`)
+      expect(sheet.notes.judge).toBe(`j2/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`)
       expect(result.problem).toBeUndefined()
     },
     TEST_TIMEOUT,
@@ -860,7 +871,7 @@ describe('the stage type Set judge', () => {
     expect(sheetOf(two).notes).toMatchObject({
       score: 90,
       notes: 'New note.',
-      judge: `j1/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
+      judge: `j2/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`,
     })
     expect(JSON.stringify(two)).not.toContain('Old note.')
   })

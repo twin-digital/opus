@@ -3,6 +3,7 @@ import {
   ComponentTypePanel,
   type ComponentTypePanelProps,
   type EditOutcome,
+  type NewCodeProps,
   type TypeEditProps,
 } from '../../../components/ComponentTypePanel.js'
 import { ScriptStatusBadge } from '../../../components/ScriptStatusBadge.js'
@@ -175,6 +176,60 @@ const PlayerPanel = ({
 
 const MARKS = ['error', 'warning', 'message'] as const
 
+const playerScript = [
+  { path: 'scripts/Player.ts', text: 'export default {}\n' },
+  { path: 'scripts/Player.script.json', text: SIDECAR },
+]
+
+const playerView = [
+  { path: 'views/Player.tsx', text: 'export const Player = () => null\n' },
+  { path: 'views/Player.view.json', text: SIDECAR },
+]
+const missingOf = { sidecar: 'views/Player.view.json', labels: ['score', 'lives'] }
+const viewInfo: ScriptInfo = { status: 'none', views: [{ name: 'Player', kind: 'view' }], secrets: [] }
+
+const newCodeOf = (extra: Partial<NewCodeProps> = {}): NewCodeProps => ({
+  script: true,
+  view: true,
+  adding: false,
+  onNew: noop,
+  onName: noop,
+  onCreate: noop,
+  onCancel: noop,
+  onAdd: noop,
+  ...extra,
+})
+
+/**
+ * The panel of `Player` on the tab `Code`, with the controls of new code. The question takes a name and closes.
+ */
+const NewCodePanel = ({ newCode, ...props }: Partial<ComponentTypePanelProps> & { newCode: NewCodeProps }) => {
+  const { question: first, ...rest } = newCode
+  const [question, setQuestion] = useState(first)
+  return (
+    <Panel
+      label={player.label}
+      fields={player.fields}
+      info={player.info}
+      entityCount={player.entityCount}
+      box={{ key: 0, draft: '' }}
+      tab='code'
+      files={[]}
+      {...props}
+      newCode={{
+        ...rest,
+        ...(question !== undefined && { question }),
+        onName: (name) => {
+          setQuestion((current) => current && { kind: current.kind, name })
+        },
+        onCancel: () => {
+          setQuestion(undefined)
+        },
+      }}
+    />
+  )
+}
+
 const sprite: ScriptInfo = { status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] }
 
 /**
@@ -237,6 +292,79 @@ export const ComponentTypePanelSpecimens = () => (
     <Specimen label='Component type panel, no script'>
       <div data-testid='ctp-none'>
         <Panel label='Sprite' fields={[]} files={[]} info={sprite} entityCount={0} box={{ key: 0, draft: '' }} />
+      </div>
+    </Specimen>
+    <Specimen label='New code, no file'>
+      <div data-testid='ctp-new-none'>
+        <NewCodePanel newCode={newCodeOf()} />
+      </div>
+    </Specimen>
+    <Specimen label='New code, no view'>
+      <div data-testid='ctp-new-no-view'>
+        <NewCodePanel
+          newCode={newCodeOf({ script: false, status: 'Made scripts/Player.ts.' })}
+          files={playerScript}
+          file='scripts/Player.ts'
+          info={{ status: 'hand-written', codePath: 'scripts/Player.ts', views: [], secrets: [] }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='New code, name in use'>
+      <div data-testid='ctp-new-used'>
+        <NewCodePanel
+          newCode={newCodeOf({
+            question: {
+              kind: 'script',
+              name: 'HealthBar',
+              error: 'The name HealthBar is in use in the scripts folder.',
+            },
+          })}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='New code, making'>
+      <div data-testid='ctp-new-making'>
+        <NewCodePanel newCode={newCodeOf({ making: 'script' })} />
+      </div>
+    </Specimen>
+    <Specimen label='New code, not made'>
+      <div data-testid='ctp-new-not-made'>
+        <NewCodePanel newCode={newCodeOf({ status: 'Not made. The workbench did not answer.' })} />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, missing fields'>
+      <div data-testid='ctp-props-missing'>
+        <NewCodePanel
+          newCode={newCodeOf({ script: false, view: false, missing: missingOf })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, adding'>
+      <div data-testid='ctp-props-adding'>
+        <NewCodePanel
+          newCode={newCodeOf({ script: false, view: false, missing: missingOf, adding: true })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, not added'>
+      <div data-testid='ctp-props-not-added'>
+        <NewCodePanel
+          newCode={newCodeOf({
+            script: false,
+            view: false,
+            missing: missingOf,
+            status: 'Not added. The workbench did not answer.',
+          })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
       </div>
     </Specimen>
     <Specimen label='Component type panel, error'>

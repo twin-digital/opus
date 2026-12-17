@@ -2,10 +2,12 @@ import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
 import { isWishId } from '../wishes/ids.js'
 import { isLaterType, itemsOf } from '../runner/undo.js'
+import { CODE_NEW_SOURCE } from '../tools/new-code.js'
 import { isPageSource } from './ids.js'
 
 /**
- * The last change step: the inputs of one source that a rewind removes together.
+ * The last change step: the inputs of one source that a rewind removes together. A page source and the source
+ * `code-new` have one input in a step.
  */
 export interface ChangeStep {
   /**
@@ -49,7 +51,7 @@ export const lastStep = (live: readonly RecordedInput[], startSeq: number): Chan
   }
   const { source } = last
   let begin = end
-  if (!isPageSource(source)) {
+  if (!isPageSource(source) && source !== CODE_NEW_SOURCE) {
     for (let index = end - 1; index >= 0; index -= 1) {
       const input = live[index]
       if (input.source === source) {

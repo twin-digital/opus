@@ -184,6 +184,23 @@ describe('lastStep', () => {
     },
   )
 
+  it('gives a step of one input for each of two inputs of code-new in a row', () => {
+    const live = build(
+      at('code-new', 'product-code/set-files', { files: { 'scripts/A.ts': 'a', 'scripts/A.script.json': '{}' } }),
+      at('code-new', 'product-code/set-files', { files: { 'views/B.tsx': 'b', 'views/B.view.json': '{}' } }),
+    )
+    expect(lastStep(live, 0)).toMatchObject({ seq: 2, first: 2, source: 'code-new' })
+    expect(lastStep(live.slice(0, 1), 0)).toMatchObject({ seq: 1, first: 1, source: 'code-new' })
+  })
+
+  it('still joins two inputs of code-editor in a row', () => {
+    const live = build(
+      at('code-editor', 'product-code/set-files', { files: { 'scripts/A.ts': 'a' } }),
+      at('code-editor', 'product-code/set-files', { files: { 'scripts/B.ts': 'b' } }),
+    )
+    expect(lastStep(live, 0)).toMatchObject({ seq: 2, first: 1, source: 'code-editor' })
+  })
+
   it('keeps a step when the agent input is before the step', () => {
     const live = build(at('agent', 'agent/wish'), at('files', 'store/set'))
     expect(lastStep(live, 0)).toMatchObject({ seq: 2, first: 2 })

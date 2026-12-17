@@ -2123,6 +2123,7 @@ describe('the start script of the workbench', () => {
       'change-runner:input',
       'change-runner-reader:output',
       'code-editor:input',
+      'code-new:input',
       'agent-runner:input',
       'agent-runner-reader:output',
       'view-types:output',
@@ -2134,6 +2135,7 @@ describe('the start script of the workbench', () => {
       'agent-runner',
       'agent-runner-reader',
       'code-editor',
+      'code-new',
       'change-runner',
       'change-runner-reader',
     ])
