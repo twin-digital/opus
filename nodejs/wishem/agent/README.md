@@ -480,6 +480,18 @@ The outcome is one of these:
 
 A save writes only the code file, never the sidecar, and applies no rule of the stored wish.
 
+## New code of a person
+
+`ToolServer.newCode({ kind, componentType, name })` writes a new script (`kind: "script"`) or view (`kind: "view"`) of a product type for a person, and `ToolServer.addProps({ path, fields })` adds the props of fields to a sidecar. Both are for the product only. The tool server attaches the hub port `code-new` (kind `input`) at its start, and closes it in `close()`. Each call sends one input `code/setFiles` with the source `code-new` (`CODE_NEW_SOURCE`). A change step holds one such input, so `Undo last change` removes only the last call.
+
+`newCode` writes `scripts/<name>.ts` or `views/<name>.tsx` from the template (`scriptTemplate`, `viewTemplate`) and the sidecar with the prop map of each field of the type, after a check. The names of the props come from `addPropNames`: the label in camel case, and the smallest number from 2 for a reserved name or a name of the map (`lives2`). The outcome is one of these:
+
+- `{ status: "made", seq, path, problems, more, checkNote? }`: the two files are written. A check with problems writes. When the check cannot run for a reason other than the size or a close, the files are written and `checkNote` is the text of the check error.
+- `{ status: "name-used", text }`: a file directly in the folder has the name before its first dot, in any case, in the code part or on the disk, also when it arrives during the check. The text is `The name <name> is in use in the <scripts|views> folder.` No input is sent.
+- `{ status: "refused", text }`: no input is sent. The causes are a name that does not match `^[A-Za-z][A-Za-z0-9]*$`, a type that is not in the product, a type that has a script or a view (`The component type <label> has a script.`), a field label with no prop name, a folder that is only read, a tool server that closes, and a refusal of the hub.
+
+`addProps` adds one prop for each field of `fields` that the type has and that the prop map does not name. It keeps each other entry of the sidecar and its order. The outcome is `{ status: "added", seq, names }`, `{ status: "unchanged" }` when no field needs a prop, or `{ status: "refused", text }`. The causes of a refusal are a path that is not the sidecar of a script or a view in the code part (`<path> is not the sidecar of a script or a view.`), a sidecar that is not correct (`<path> is not a correct sidecar.`), a type that is not in the product, a field label with no prop name, a tool server that closes, a change of the sidecar during the call (`<path> changed while the props were added. Try again.`), and a refusal of the hub. A second call gives `unchanged`.
+
 ## The remove tools
 
 `removeScript` and `removeView` remove a script or a view of the target. Each has the arguments `target` and `name`.

@@ -8,6 +8,7 @@ import { RunError } from './config.js'
 import { finalCheck, type SlotResult, type SubmitResult } from './final-check.js'
 import { formatMeasures, measureRun } from './measures.js'
 import { ensureOperatorToken } from './model-command.js'
+import { judgeRaw, type RawResult } from './raw.js'
 import { readRun, type RunFacts } from './run.js'
 import { readScanCount } from './scan.js'
 import { drawSheets } from './sheet.js'
@@ -124,9 +125,18 @@ const passText = (pass: boolean | undefined): string =>
   : pass ? 'pass'
   : 'fail'
 
-const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>): string => {
+/**
+ * The final score minus the score of the best raw generator picture, or no value when one of them has no score.
+ */
+const liftOf = (slot: SlotResult, raw: RawResult | undefined): number | undefined =>
+  slot.judge?.score === undefined || raw?.judge.score === undefined ? undefined : slot.judge.score - raw.judge.score
+
+const liftText = (lift: number | undefined): string =>
+  lift === undefined ? '-' : `${lift > 0 ? '+' : ''}${lift.toFixed(1)}`
+
+const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>, raw: RawResult | undefined): string => {
   const before = prior.get(slot.slot)
-  return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} |`
+  return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} | ${score(raw?.judge)} | ${liftText(liftOf(slot, raw))} |`
 }
 
 const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string =>
@@ -142,6 +152,7 @@ const reportOf = (o: {
   chosen: Chosen
   outcome: Outcome
   evaluated: SubmitResult
+  raw: ReadonlyMap<string, RawResult>
   ended: Awaited<ReturnType<typeof runStatus>>['ended']
   measures: readonly string[]
   scan: number | undefined
@@ -172,9 +183,9 @@ const reportOf = (o: {
     '',
     '## Slots',
     '',
-    '| slot | submit | evaluation | made in Wishem | picture score at submit | picture score at evaluation |',
-    '| --- | --- | --- | --- | --- | --- |',
-    ...evaluated.slots.map((slot) => slotRow(slot, prior)),
+    '| slot | submit | evaluation | made in Wishem | picture score at submit | picture score at evaluation | raw score | final minus raw |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...evaluated.slots.map((slot) => slotRow(slot, prior, o.raw.get(slot.slot))),
     '',
     `Set score: ${score(priorSet)} at submit, ${score(evaluated.set)} at evaluation`,
     '',
@@ -274,11 +285,19 @@ export const evaluateRun = async (
     env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },
   })
   let evaluated: SubmitResult
+  let raw: ReadonlyMap<string, RawResult>
   try {
     const done = await finalCheck({
       run: facts,
       folder: facts.project,
       files,
+      call: (request) => host.ask(request),
+      criteriaMark: host.criteriaMark,
+    })
+    raw = await judgeRaw({
+      run: facts,
+      folder: facts.project,
+      slots: done.slots.map(({ slot }) => slot),
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
     })
@@ -292,9 +311,11 @@ export const evaluateRun = async (
   } finally {
     await host.stop()
   }
-  const problem = [...evaluated.slots.map((slot) => slot.judge), evaluated.set].find(
-    (judge) => judge?.problem !== undefined,
-  )
+  const problem = [
+    ...evaluated.slots.map((slot) => slot.judge),
+    ...[...raw.values()].map((one) => one.judge),
+    evaluated.set,
+  ].find((judge) => judge?.problem !== undefined)
   if (problem !== undefined) {
     throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
   }
@@ -305,7 +326,20 @@ export const evaluateRun = async (
   await rotate(folder)
   await writeFile(
     join(folder, `${EVALUATION}.json`),
-    `${JSON.stringify({ outcome, submit: atSubmit ?? null, ...evaluated }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        outcome,
+        submit: atSubmit ?? null,
+        ...evaluated,
+        slots: evaluated.slots.map((slot) => {
+          const best = raw.get(slot.slot)
+          const lift = liftOf(slot, best)
+          return { ...slot, ...(best === undefined ? {} : { raw: best }), ...(lift === undefined ? {} : { lift }) }
+        }),
+      },
+      null,
+      2,
+    )}\n`,
     { mode: 0o600 },
   )
   const manifest = (await readAssetSlots(facts.project)).slots.filter(({ name }) => names.includes(name))
@@ -315,7 +349,7 @@ export const evaluateRun = async (
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)
-  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, ended, measures, scan })
+  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, raw, ended, measures, scan })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
   return { outcome, report, summary: summaryOf(outcome, chosen.n, evaluated) }
 }

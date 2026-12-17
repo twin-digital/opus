@@ -416,6 +416,42 @@ describe('saveCode of the tool server', () => {
   }, 60_000)
 })
 
+describe('newCode and addProps of the tool server', () => {
+  const IMAGE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
+  const BYTES = 'fld_88820135-b958-4773-8066-73a2691fafa5'
+  const start = async () => {
+    await fixture.stop()
+    fixture = await startFixture({
+      product: await sampleProductModel(),
+      folders: { product: { scripts: wishemPath('sample-product/scripts') } },
+      code: { 'product-code': {} },
+    })
+  }
+
+  it('writes a script and adds props through the port code-new, each one input', async () => {
+    await start()
+    const made = await fixture.server.newCode({ kind: 'script', componentType: IMAGE, name: 'Player' })
+    expect(made).toMatchObject({ status: 'made', path: 'scripts/Player.ts', problems: [] })
+    const sidecar = (fixture.hub.read()['product-code'] as Record<string, string>)['scripts/Player.script.json']
+    expect(JSON.parse(sidecar)).toEqual({ componentType: IMAGE, props: { bytes: BYTES } })
+    const added = await fixture.server.addProps({ path: 'scripts/Player.script.json', fields: [BYTES] })
+    expect(added).toEqual({ status: 'unchanged' })
+    expect(fixture.hub.record().map((input) => [input.type, input.source])).toEqual([
+      ['product-code/set-files', 'code-new'],
+    ])
+  }, 60_000)
+
+  it('refuses after close, and sends no input', async () => {
+    await start()
+    await fixture.server.close()
+    const made = await fixture.server.newCode({ kind: 'script', componentType: IMAGE, name: 'Player' })
+    expect(made).toEqual({ status: 'refused', text: 'The workbench is stopping, so the files were not written.' })
+    const added = await fixture.server.addProps({ path: 'scripts/Player.script.json', fields: [BYTES] })
+    expect(added.status).toBe('refused')
+    expect(fixture.hub.record()).toHaveLength(0)
+  }, 60_000)
+})
+
 describe('readProjectFile through a session', () => {
   it('reads a project file through a session', async () => {
     const root = await mkdtemp(join(tmpdir(), 'wishem-project-'))

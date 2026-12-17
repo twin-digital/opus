@@ -52,6 +52,7 @@ const servers = [
   server('stage-fit'),
   server('type-edit'),
   server('code-edit'),
+  server('new-code'),
   server('input-map'),
   server('run-keys'),
   server('stage-keys'),
@@ -271,6 +272,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('code-edit'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'new-code',
+      testMatch: 'new-code.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('new-code'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

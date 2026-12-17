@@ -168,4 +168,21 @@ describe('CodeEditor', () => {
     expect(marker).not.toBeNull()
     expect(getComputedStyle(marker).backgroundColor).toBe('var(--color-danger-text)')
   })
+
+  it('has no focus with no focusKey', () => {
+    draw()
+    expect(document.activeElement).not.toBe(content())
+  })
+
+  it('moves the focus into the editor for a focusKey, and again for a new one', () => {
+    draw({ focusKey: 1 })
+    expect(document.activeElement).toBe(content())
+    act(() => {
+      ;(document.activeElement as HTMLElement).blur()
+    })
+    draw({ focusKey: 1 })
+    expect(document.activeElement).not.toBe(content())
+    draw({ focusKey: 2 })
+    expect(document.activeElement).toBe(content())
+  })
 })
