@@ -290,8 +290,9 @@ Task 4 adds the section "The list of the component types" to `nodejs/wishem/docs
    F=nodejs/wishem/workbench-app/tests/fixtures/type-list
    cp -r "$F/model" "$D/model" && cp -r "$F/scripts" "$D/scripts"
    cp -r nodejs/wishem/workbench/model "$D/wb-model"
-   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/model" \
-     --product-scripts "$D/scripts" --no-view-types --hub-port 0
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --no-view-types --hub-port 0
    ```
 
    Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
@@ -303,7 +304,7 @@ Task 4 adds the section "The list of the component types" to `nodejs/wishem/docs
 
 Stop the workbench with Ctrl+C.
 
-Then the subsection "The list as a program" runs `pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-list`. Result: `1 passed`.
+6. The subsection "The list as a program" runs `pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=type-list`. Result: `1 passed`.
 
 ## Other work
 
