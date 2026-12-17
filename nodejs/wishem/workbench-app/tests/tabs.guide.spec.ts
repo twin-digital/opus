@@ -5,6 +5,7 @@
  * load, WISH_MS (40 s) for the wish, and WAIT_MS (20 s) for each other wait and action. The test timeout is 600 s: the
  * test of the narrow page clicks each control of fourteen tabs.
  */
+import AxeBuilder from '@axe-core/playwright'
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -388,4 +389,147 @@ test('each tab is usable at 800 by 700', async ({ page }) => {
       }
     })
   }
+})
+
+const LONG_NAME = 'Tool with a very long name'
+
+const storeLayout = async (page: Page, panelWidth: number) => {
+  await page.goto('/')
+  await page.evaluate(
+    ([key, width]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ version: 1, dockFolded: false, largerStage: false, panelWidth: width }),
+      )
+    },
+    [LAYOUT_KEY, panelWidth] as const,
+  )
+  await page.reload()
+  // At a narrow width the first tool is in the menu: the menu shows after the views load.
+  await expect(more(page)).toBeVisible({ timeout: READY_MS })
+}
+
+test.describe('a tool with a long name', () => {
+  test.afterEach(async ({ page }) => {
+    // The wish stays in the model of the server: the undo removes the tool.
+    const undo = wishes(page).getByRole('button', { name: 'Undo last wish' })
+    if (await undo.isEnabled()) {
+      await undo.click()
+      await expect(tab(page, LONG_NAME)).toHaveCount(0, { timeout: WISH_MS })
+    }
+  })
+
+  test('the tab row stays in the left column at 320 pixels, and More takes the keyboard', async ({ page }) => {
+    await storeLayout(page, 320)
+    await expect.poll(async () => (await boxOf(column(page))).width).toBeCloseTo(320, 0)
+    await wishBox(page).fill('make a long tool')
+    await wishBox(page).press('Enter')
+    // The write of the view reloads the page, and the tool takes the selection.
+    await expect(tab(page, LONG_NAME)).toHaveAttribute('aria-selected', 'true', { timeout: WISH_MS })
+    await expect(more(page)).toBeVisible()
+
+    const row = more(page).locator('xpath=..')
+    const handle = page.getByRole('separator', { name: 'Panel width' })
+    expect((await boxOf(row)).x + (await boxOf(row)).width).toBeLessThanOrEqual((await boxOf(handle)).x + 0.5)
+
+    const hits = await page.evaluate(() => {
+      const separator = document.querySelector('[role=separator][aria-label="Panel width"]')
+      const area = document.querySelector('[aria-label=Run]')
+      if (!separator || !area) {
+        return undefined
+      }
+      const h = separator.getBoundingClientRect()
+      const a = area.getBoundingClientRect()
+      const onHandle = document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2)
+      const inRun = document.elementFromPoint(a.left + 4, a.top + a.height / 2)
+      return { handle: separator.contains(onHandle), run: area.contains(inRun) }
+    })
+    expect(hits).toEqual({ handle: true, run: true })
+
+    await tab(page, LONG_NAME).focus()
+    await page.keyboard.press('Tab')
+    await expect(more(page)).toBeFocused()
+    const rowBox = await boxOf(row)
+    const moreBox = await boxOf(more(page))
+    expect(moreBox.x).toBeGreaterThanOrEqual(rowBox.x - 0.5)
+    expect(moreBox.x + moreBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+    expect(await row.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0)
+  })
+})
+
+test('a menu with more items than the window shows scrolls, and takes its last item', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 400 })
+  await storeLayout(page, 320)
+  await expect(more(page)).toBeVisible()
+  await more(page).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  const items = page.getByRole('menuitem')
+  const count = await items.count()
+  const popup = await menu.evaluate((node) => ({ scroll: node.scrollHeight, client: node.clientHeight }))
+  expect(popup.scroll).toBeGreaterThan(popup.client)
+  const box = await boxOf(menu)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(400)
+
+  await page.mouse.move(0, 0)
+  await page.keyboard.press('End')
+  const last = items.nth(count - 1)
+  await expect(last).toHaveAttribute('data-highlighted', '')
+  await expect(last).toBeInViewport({ ratio: 0.9 })
+  const name = (await last.innerText()).trim()
+  await last.click()
+  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
+})
+
+test.describe('a scroll area with no control', () => {
+  test.afterEach(async () => {
+    await rm(BAR_VIEW, { force: true })
+    await rm(BAR_SIDECAR, { force: true })
+  })
+
+  const axe = async (page: Page) => {
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(results.violations).toEqual([])
+  }
+
+  test('a tall tool panel takes the focus and scrolls with the keys', async ({ page }) => {
+    await open(page)
+    await selectTab(page, 'Tall')
+    const area = panel(page, 'Tall')
+    await expect(area).toHaveAttribute('tabindex', '0')
+    await tab(page, 'Tall').focus()
+    await page.keyboard.press('Tab')
+    // The button More is after the selected tab when tabs do not fit.
+    if (await more(page).evaluate((node) => node === document.activeElement)) {
+      await page.keyboard.press('Tab')
+    }
+    await expect(area).toBeFocused()
+    await page.keyboard.press('End')
+    await expect
+      .poll(() => area.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThanOrEqual(1)
+    await axe(page)
+  })
+
+  test('a tall app bar line takes the focus and scrolls with the keys', async ({ page }) => {
+    await open(page)
+    await writeOnce(BAR_SIDECAR, BAR_SIDE)
+    await writeOnce(BAR_VIEW, FLOATING_BAR)
+    const line = appBarLine(page)
+    await expect(line.locator('[data-cover]').first()).toBeAttached({ timeout: READY_MS })
+    await ready(page)
+    // Chromium focuses a scroll area by itself: the attribute keeps the same order in a browser that does not.
+    await expect(line).toHaveAttribute('tabindex', '0')
+    await page.keyboard.press('Tab')
+    await expect(line).toBeFocused()
+    await page.keyboard.press('End')
+    await expect
+      .poll(() => line.evaluate((node) => node.scrollHeight - node.scrollTop - node.clientHeight))
+      .toBeLessThanOrEqual(1)
+    await axe(page)
+  })
 })

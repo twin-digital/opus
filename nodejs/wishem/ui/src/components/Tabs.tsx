@@ -341,6 +341,8 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
 
   const panelClass = filled ? 'min-h-0 flex-1 overflow-auto pt-3' : 'pt-3'
   const rowClass = `flex gap-1 border-b border-line${filled ? ' shrink-0' : ''}`
+  // The row scrolls sideways. A 1-pixel padding and an inset line replace the border, so the overlap of the tabs makes no vertical scroll.
+  const scrollRowClass = `flex min-w-0 gap-1 overflow-x-auto pb-px shadow-[inset_0_-1px_0_0_var(--line)]${filled ? ' shrink-0' : ''}`
 
   const inRow = hasMore || closable
   const tabList = (
@@ -398,7 +400,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
       className={[filled ? 'flex h-full min-h-0 flex-col' : '', hasMore ? 'min-w-0' : ''].join(' ').trim() || undefined}
     >
       {inRow ?
-        <div ref={rowRef} className={`relative ${rowClass}`}>
+        <div ref={rowRef} className={`relative ${hasMore ? scrollRowClass : rowClass}`}>
           {tabList}
           {shown.map((item) =>
             item.close === undefined ?
@@ -451,6 +453,7 @@ export const Tabs = ({ label, items, selected, onSelect, children, panels, fill,
             id={panelId(item.id)}
             aria-labelledby={tabId(item.id)}
             hidden={item.id !== selected}
+            tabIndex={filled ? 0 : undefined}
             className={panelClass}
           >
             {panels[item.id]}

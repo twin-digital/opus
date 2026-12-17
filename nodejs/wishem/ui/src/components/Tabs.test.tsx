@@ -219,6 +219,23 @@ describe('Tabs', () => {
       }
     })
 
+    it('puts each filled panel in the focus order', () => {
+      view.draw(<FillHarness fill />)
+      expect(panels().map((panel) => panel.getAttribute('tabindex'))).toEqual(['0', '0', '0'])
+    })
+
+    it('gives no panel a tabindex with no fill', () => {
+      view.draw(<FillHarness />)
+      for (const panel of panels()) {
+        expect(panel.hasAttribute('tabindex')).toBe(false)
+      }
+    })
+
+    it('scrolls the row of the tabs that do not fit sideways, with no vertical scroll', () => {
+      view.draw(<FillHarness fill more='More' />)
+      expect(classesOf(row())).toEqual(expect.arrayContaining(['overflow-x-auto', 'min-w-0', 'pb-px']))
+    })
+
     it('gives none of these classes with no fill', () => {
       view.draw(<FillHarness />)
       for (const element of [root(), row(), ...panels()]) {
