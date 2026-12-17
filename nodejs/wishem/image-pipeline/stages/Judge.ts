@@ -1,10 +1,13 @@
-import { stage, type PictureNotes, type PngImage } from '@thrashplay/wishem-scripts'
+import { stage, type PictureNotes, type PngImage, type StagePicture } from '@thrashplay/wishem-scripts'
 import { judgePictures, notesOfResult, samplesOf, type JudgeSettings, type ModelCall } from './judge-core.ts'
 
 const TIME_LIMIT = 3600
 // The limit of the runner starts before this handler starts.
 const TIME_LIMIT_MARGIN = 10
 const NOT_PNG = 'The picture is not a PNG file.'
+
+const nameOf = ({ notes }: StagePicture, at: number): string =>
+  typeof notes.name === 'string' ? notes.name : `Picture ${String(at + 1)}`
 
 class Stopped extends Error {}
 
@@ -38,7 +41,8 @@ export default stage<JudgeSettings>(
     const dropped: { image: string; reason: string }[] = []
     const failed: string[] = []
     let stopped = false
-    for (const { image } of input) {
+    for (const item of input) {
+      const { image } = item
       if (aborted()) {
         stopped = true
         break
@@ -55,7 +59,7 @@ export default stage<JudgeSettings>(
       } else {
         asked = 0
         try {
-          const [result] = await judgePictures([picture], {
+          const [result] = await judgePictures([{ name: nameOf(item, at), picture }], {
             call,
             criteriaMark: model.criteriaMark,
             settings,

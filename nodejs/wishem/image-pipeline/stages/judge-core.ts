@@ -336,18 +336,19 @@ const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Pr
 }
 
 /**
- * The result for each picture, in order. Each ask has one picture. A failure of `call` that is not a
+ * The result for each picture, in order. Each ask has one picture, and its text gives the slot name and the size of the
+ * picture in pixels. A failure of `call` that is not a
  * `ModelCommandError` is not caught.
  */
-export const judgePictures = async (pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]> => {
+export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]> => {
   const results: JudgeResult[] = []
-  for (const picture of pictures) {
+  for (const { name, picture } of pictures) {
     results.push(
       await judgeOne(
         {
           model: o.settings.model ?? DEFAULT_MODEL,
           system: judgeSystemText(CRITERIA_MARKER),
-          text: `Answer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
+          text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
           images: [o.encode(scaleUp(picture))],
         },
         NOTES_LIMIT_PICTURE,

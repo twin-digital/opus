@@ -21,6 +21,8 @@ import type { Judge } from './node.js'
 // Compile-time check: the `Judge` type of `./node` describes the module.
 const _judgeShape: Judge = judgeCore
 
+const named = (picture: Rgba, name = 'slot-a'): NamedPicture => ({ name, picture })
+
 const picture = (width: number, height: number, fill = 7): Rgba => ({
   width,
   height,
@@ -128,7 +130,7 @@ describe('judgePictures', () => {
 
   it('asks once for one picture with one sample, and counts the tokens', async () => {
     const { call, requests } = fake([answer(72, ['Good outline.'], 1280), okCheck()])
-    const [result] = await judgePictures([picture(64, 64)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(64, 64))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(2)
     expect(requests[0].system).toBe(judgeSystemText(CRITERIA_MARKER))
     expect(requests[0].model).toBe('claude-opus-5-5')
@@ -149,33 +151,33 @@ describe('judgePictures', () => {
 
   it('uses the model of the settings', async () => {
     const { call, requests } = fake([answer(50), okCheck()])
-    await judgePictures([picture(8, 8)], opts(call, { samples: 1, model: 'other-model' }))
+    await judgePictures([named(picture(8, 8))], opts(call, { samples: 1, model: 'other-model' }))
     expect(requests[0].model).toBe('other-model')
   })
 
   it('gives the mean, the spread, and the notes of the second sample for 60, 70, 80', async () => {
     const { call } = fake([answer(60, ['first']), answer(70, ['second']), answer(80, ['third']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ score: 70, spread: 8.2, notes: ['second'], tokens: 300 })
   })
 
   it('takes the notes of the first of two equal samples', async () => {
     const { call } = fake([answer(10, ['low']), answer(40, ['mid a']), answer(40, ['mid b']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result.notes).toEqual(['mid a'])
     expect(result.score).toBe(30)
   })
 
   it('rounds the mean to one decimal, and picks the notes by the unrounded mean', async () => {
     const { call } = fake([answer(10, ['a']), answer(11, ['b']), answer(11, ['c']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result.score).toBe(10.7)
     expect(result.notes).toEqual(['b'])
   })
 
   it('tries a bad answer one more time', async () => {
     const { call, requests } = fake([{ text: 'not json', tokens: 5 }, answer(60, ['x'], 10), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(3)
     expect(result).toMatchObject({ score: 60, tokens: 15 })
   })
@@ -183,7 +185,7 @@ describe('judgePictures', () => {
   it('has no score and the problem when a sample answers not json two times', async () => {
     const bad = { text: 'not json', tokens: 1 }
     const { call, requests } = fake([bad, bad, answer(60), answer(70)])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(4)
     expect(result.score).toBeUndefined()
     expect(result.spread).toBeUndefined()
@@ -208,7 +210,7 @@ describe('judgePictures', () => {
       { text, tokens: 0 },
       { text, tokens: 0 },
     ])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(2)
     expect(result.problem).toBe('0 of 1 samples are valid.')
   })
@@ -219,7 +221,7 @@ describe('judgePictures', () => {
     ['a fence with spaces around it', '\n  ```json\n{"score":60,\n "notes":["x"]}\n```  \n'],
   ])('accepts one JSON object in %s', async (_name, text) => {
     const { call, requests } = fake([{ text, tokens: 4 }, okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(2)
     expect(result).toMatchObject({ score: 60, notes: ['x'], tokens: 4 })
   })
@@ -236,14 +238,14 @@ describe('judgePictures', () => {
       { text, tokens: 0 },
       { text, tokens: 0 },
     ])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(2)
     expect(result.problem).toBe('0 of 1 samples are valid.')
   })
 
   it('accepts the scores 0 and 100', async () => {
     const { call } = fake([answer(0, []), answer(100, [])])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 2 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 2 }))
     expect(result).toMatchObject({ score: 50, spread: 50, notes: [] })
   })
 
@@ -258,9 +260,20 @@ describe('judgePictures', () => {
       active -= 1
       return request.system === checkSystemText(CRITERIA_MARKER) ? okCheck() : answer(50)
     }
-    const results = await judgePictures([picture(8, 8, 1), picture(8, 8, 2)], opts(call, { samples: 2 }))
+    const results = await judgePictures([named(picture(8, 8, 1)), named(picture(8, 8, 2))], opts(call, { samples: 2 }))
     expect(results).toHaveLength(2)
     expect(order.filter((o) => o !== '')).toEqual(['128x128:1', '128x128:1', '128x128:2', '128x128:2'])
+  })
+
+  it('gives the slot name and the size of the picture in the text of each ask', async () => {
+    const { call, requests } = fake([answer(10), okCheck(), answer(20), okCheck()])
+    await judgePictures(
+      [named(picture(16, 8), 'player-ship'), named(picture(4, 4), 'enemy')],
+      opts(call, { samples: 1 }),
+    )
+    const asks = requests.filter((request) => request.model.startsWith('claude-opus'))
+    expect(asks[0].text).toContain('Slot: player-ship. Size: 16 x 8 pixels.')
+    expect(asks[1].text).toContain('Slot: enemy. Size: 4 x 4 pixels.')
   })
 
   it('gives one picture one image in each ask', async () => {
@@ -274,7 +287,7 @@ describe('judgePictures', () => {
       answer(6),
       okCheck(),
     ])
-    await judgePictures([picture(8, 8), picture(8, 8)], opts(call))
+    await judgePictures([named(picture(8, 8)), named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(8)
     expect(
       requests
@@ -288,7 +301,7 @@ describe('judgePictures', () => {
       new ModelCommandError('The command timed out: claude -p'),
       new ModelCommandError('The command timed out: claude -p'),
     ])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(requests).toHaveLength(2)
     expect(result.score).toBeUndefined()
     expect(result.problem).toContain('0 of 1 samples are valid.')
@@ -297,14 +310,16 @@ describe('judgePictures', () => {
 
   it('uses the answer of the second try after a ModelCommandError', async () => {
     const { call } = fake([new ModelCommandError('The command failed.'), answer(40), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call, { samples: 1 }))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples: 1 }))
     expect(result.score).toBe(40)
     expect(result.problem).toBeUndefined()
   })
 
   it('ends the run for another error of the call', async () => {
     const { call } = fake([new Error('The model service has no criteria.')])
-    await expect(judgePictures([picture(8, 8)], opts(call))).rejects.toThrow('The model service has no criteria.')
+    await expect(judgePictures([named(picture(8, 8))], opts(call))).rejects.toThrow(
+      'The model service has no criteria.',
+    )
   })
 
   it('reads samples as a whole number from 1 to 5 and uses 3 for another value', async () => {
@@ -316,7 +331,7 @@ describe('judgePictures', () => {
       [2.5, 3],
     ] as const) {
       const { call, requests } = fake(Array.from({ length: 10 }, (_, i) => (i === asks ? okCheck() : answer(50))))
-      const [result] = await judgePictures([picture(8, 8)], opts(call, { samples }))
+      const [result] = await judgePictures([named(picture(8, 8))], opts(call, { samples }))
       expect(requests).toHaveLength(asks + 1)
       expect(result.judge).toBe(judgeVersion({ samples: asks }, MARK))
     }
@@ -482,7 +497,7 @@ describe('the retry of a refused bundle', () => {
       answer(10, ['Clean outline.'], 100),
       okCheck(5),
     ])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(3)
     expect(requests[2].system).toBe(checkSystemText(CRITERIA_MARKER))
     expect(result).toMatchObject({
@@ -498,7 +513,7 @@ describe('the retry of a refused bundle', () => {
 
   it('does not put the score of the new sample in the mean', async () => {
     const { call } = fake([answer(80, ['a']), leakCheck(), answer(0, ['b']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ score: 80, notes: ['b'], refused: 1 })
   })
 
@@ -511,7 +526,7 @@ describe('the retry of a refused bundle', () => {
       answer(2, ['three']),
       leakCheck(),
     ])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(6)
     expect(result).toMatchObject({ score: 70, notes: [], held: true, refused: 3, tokens: 330 })
     expect(result.rawRefused).toEqual([['one'], ['two'], ['three']])
@@ -520,13 +535,13 @@ describe('the retry of a refused bundle', () => {
 
   it('counts an invalid check answer as a refusal', async () => {
     const { call } = fake([answer(50, ['a']), { text: 'x', tokens: 0 }, answer(5, ['b']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ notes: ['b'], refused: 1 })
   })
 
   it('refuses a bundle with too many notes by the fixed rules, 3 for a picture', async () => {
     const { call } = fake([answer(50, ['a', 'b', 'c', 'd']), answer(5, ['e']), okCheck()])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ notes: ['e'], refused: 1 })
   })
 
@@ -544,7 +559,7 @@ describe('the retry of a refused bundle', () => {
       answer(60, ['fine two']),
       okCheck(),
     ])
-    const results = await judgePictures([picture(8, 8), picture(8, 8)], opts(call))
+    const results = await judgePictures([named(picture(8, 8)), named(picture(8, 8))], opts(call))
     expect(results.map((r) => r.refused)).toEqual([1, 0])
     expect(results[1].rawRefused).toEqual([])
   })
@@ -559,14 +574,14 @@ describe('the retry of a refused bundle', () => {
   it('holds the notes when a new sample stays invalid', async () => {
     const bad = { text: 'x', tokens: 0 }
     const { call } = fake([answer(50, ['stage']), bad, bad])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(result).toMatchObject({ score: 50, notes: [], held: true, refused: 1 })
   })
 
   it('checks no bundle when a sample is missing', async () => {
     const bad = { text: 'x', tokens: 0 }
     const { call, requests } = fake([bad, bad])
-    const [result] = await judgePictures([picture(8, 8)], opts(call))
+    const [result] = await judgePictures([named(picture(8, 8))], opts(call))
     expect(requests).toHaveLength(2)
     expect(result.held).toBe(false)
     expect(result.problem).toBe('0 of 1 samples are valid.')

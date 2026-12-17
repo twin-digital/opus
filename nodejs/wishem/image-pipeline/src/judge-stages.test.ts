@@ -285,6 +285,17 @@ describe('a judge calls the model service of the task', () => {
     TEST_TIMEOUT,
   )
 
+  it('gives the name and the size of the picture in the text of the ask', async () => {
+    const { host } = await startHost()
+    const store = storage()
+    const image = store.png(solid(14))
+    const { run, asked } = execute(store, host)
+
+    await within(run({ samples: 1, input: [{ image, notes: { name: 'player-ship' } }] }))
+
+    expect(asked[0].text).toContain('Slot: player-ship. Size: 8 x 8 pixels.')
+  })
+
   it('gives the picture of a judge with the settings of the stage', async () => {
     const { host, fakeLog } = await startHost()
     const store = storage()
@@ -326,7 +337,7 @@ describe('loadJudge', () => {
 
       const judging = await loadJudge()
       const [result] = await within(
-        judging.judgePictures([picture], {
+        judging.judgePictures([{ name: 'Picture 1', picture }], {
           call: (request) => host.ask(request),
           criteriaMark: host.criteriaMark,
           settings: { samples: 2 },
