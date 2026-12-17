@@ -905,6 +905,7 @@ describe('the start script of the workbench', () => {
             'product',
             'product-asset-files',
             'product-bytes',
+            'product-load',
             'store',
           ])
           expect(JSON.stringify(reader.read().product)).toContain('#1d4ed8')
@@ -927,30 +928,53 @@ describe('the start script of the workbench', () => {
     })
 
     it(
-      'names the absolute path and serves no page when the product is not valid JSON',
+      'names the absolute path and serves the page when the product is not valid JSON',
       { timeout: 30000 },
       async () => {
         writeFileSync(join(product, 'state.json'), '{ not json')
         const run = start(['--port', '0', '--hub-port', '0', '--product', product])
+        await until(
+          () => run.output().includes('workbench at') || run.child.exitCode !== null,
+          () => run.output(),
+        )
 
-        expect(await run.exit).toBe(1)
         expect(run.output()).toContain(
           `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
         )
-        expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
-        expect(run.output()).not.toContain('workbench at')
+        expect(run.output()).toContain(
+          'wishem: product: the model is not correct, so the product is empty until its files are correct',
+        )
+        expect(run.output()).toContain('workbench at')
+        expect(run.output()).not.toContain('did not start')
       },
     )
 
-    it('does not start a construct when the product is not valid JSON', { timeout: 30000 }, async () => {
+    it('holds the product and starts no construct when the product is not valid JSON', { timeout: 30000 }, async () => {
       writeFileSync(join(product, 'state.json'), '{ not json')
-
-      await expect(
-        startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
-      ).rejects.toThrow(StartError)
-
-      expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
-      await expect(hostModule.startConstruct.mock.results[0]?.value).rejects.toThrow()
+      vite.createServer.mockResolvedValue({
+        listen: () => Promise.resolve(),
+        httpServer: { address: () => ({ port: 5555 }), on: () => undefined },
+        close: () => Promise.resolve(),
+      })
+      const workbench = await startWorkbench({
+        model,
+        product,
+        views,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: () => undefined,
+      })
+      try {
+        expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
+        expect(workbench.hub.read()['product-load']).toEqual({ loaded: false })
+        const result = await workbench.hub
+          .attach({ id: 'held-check', kind: 'input' })
+          .submit(constructInputs.start('play'))
+        expect(result.ok).toBe(false)
+      } finally {
+        await workbench.close()
+      }
     })
 
     it('starts the sample product alone with 4 component types and 1 entity', async () => {
@@ -1094,6 +1118,7 @@ describe('the start script of the workbench', () => {
             'product-asset-files',
             'product-bytes',
             'product-code',
+            'product-load',
             'store',
           ])
 
@@ -1918,6 +1943,7 @@ describe('the start script of the workbench', () => {
           'product-asset-files',
           'product-bytes',
           'product-code',
+          'product-load',
           'store',
         ])
       } finally {

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
 import type { InProcessConstruct } from '@thrashplay/wishem-construct-manager/node'
-import { createByteIndex } from '@thrashplay/wishem-core'
+import { RUN_HELD_MESSAGE } from '@thrashplay/wishem-construct-manager'
+import { createByteIndex, createModelLoad, PRODUCT_LOADER_ID } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import type { Input, SubmitResult } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -192,6 +193,19 @@ const deferred = <T = void>() => {
 const never = new Promise<SubmitResult>(() => undefined)
 
 describe('playTest', { timeout: TEST_MS }, () => {
+  it('gives the held message and launches no construct while the product model is not loaded', async () => {
+    const { connection } = await open(
+      {},
+      { subsystems: [createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded: false })] },
+    )
+
+    expect(await call(connection, { steps: [advance(1)], read: [COUNTER_COMPONENT] })).toEqual({
+      isError: true,
+      text: RUN_HELD_MESSAGE,
+    })
+    expect(launches).toEqual([])
+  })
+
   it('runs an advance of 3 ticks and gives the values in the order of read', async () => {
     const { connection } = await open()
     const result = await run(connection, [advance(3)], [COLOR_COMPONENT, COUNTER_COMPONENT])

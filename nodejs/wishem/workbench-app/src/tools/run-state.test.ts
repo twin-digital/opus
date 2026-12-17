@@ -1,7 +1,7 @@
 import type { ConstructEntry } from '@thrashplay/wishem-construct-manager'
 import { describe, expect, it } from 'vitest'
 import type { RunControl } from '../components/run-bar-types.js'
-import { runState } from './run-state.js'
+import { HELD_RUN_REASON, runState } from './run-state.js'
 
 const entry = (patch: Partial<ConstructEntry> = {}): ConstructEntry => ({
   want: 'running',
@@ -118,5 +118,37 @@ describe('runState', () => {
   it('disables each control with a fault and no input port', () => {
     const state = runState({ entry: entry({ time: 'paused' }), time: time(3, false), canSend: false, fault: true })
     expect(state.enabled.size).toBe(0)
+  })
+
+  describe('with held', () => {
+    it('has no Run and the reason, and the status Stopped', () => {
+      const state = runState({ canSend: true, held: true })
+      expect(state.status).toBe('Stopped')
+      expect(state.enabled).toEqual(enabled())
+      expect(state.reason).toBe('Run is not available: the model of the product on the disk is not correct.')
+      expect(state.reason).toBe(HELD_RUN_REASON)
+    })
+
+    it('has no Run after a failure, and keeps the message', () => {
+      const state = runState({ entry: entry({ status: 'failed', message: 'It broke.' }), canSend: true, held: true })
+      expect(state.status).toBe('Failed')
+      expect(state.enabled).toEqual(enabled())
+      expect(state.message).toBe('It broke.')
+      expect(state.reason).toBe(HELD_RUN_REASON)
+    })
+
+    it('keeps Stop, Pause, Step, and Step back as before', () => {
+      const running = runState({ entry: entry(), time: time(3), canSend: true, held: true })
+      expect(running.enabled).toEqual(enabled('stop', 'pause'))
+      expect(running.reason).toBe(HELD_RUN_REASON)
+      const paused = runState({ entry: entry({ time: 'paused' }), time: time(3, false), canSend: true, held: true })
+      expect(paused.enabled).toEqual(enabled('stop', 'resume', 'step', 'back'))
+    })
+
+    it('has no reason with held false or with no value', () => {
+      expect(runState({ canSend: true, held: false }).reason).toBeUndefined()
+      expect(runState({ canSend: true }).reason).toBeUndefined()
+      expect(runState({ canSend: true }).enabled).toEqual(enabled('run'))
+    })
   })
 })

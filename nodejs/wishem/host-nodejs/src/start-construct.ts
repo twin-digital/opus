@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   ASSET_FILES_ID,
@@ -6,17 +5,21 @@ import {
   createAssetFilesPart,
   createByteIndex,
   createCode,
+  createModelLoad,
   createPackages,
   createProblems,
   createStore,
+  holdStore,
+  isModelLoaded,
   ModelError,
   packagesInputs,
   PRODUCT_ASSET_FILES_ID,
+  PRODUCT_LOAD_ID,
+  PRODUCT_LOADER_ID,
   problemsInputs,
   setAssetFilesType,
   setFilesType,
   TASKS_RESTORE,
-  validateModel,
 } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodeRole, Model, Problem, ProblemList } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
@@ -24,22 +27,23 @@ import type { Hub, ModelSubsystem } from '@thrashplay/wishem-hub'
 import { firstAssetPaths } from './asset-files.js'
 import { withBytes } from './bytes-handler.js'
 import type { BytesSource } from './bytes-handler.js'
-import { createByteStore } from './byte-store.js'
 import type { StoredBytes } from './byte-store.js'
 import { readCodeFolders } from './code-folders.js'
 import type { CodeFolders } from './code-folders.js'
 import { attachCodeStorage } from './code-storage.js'
 import type { CodeStorage, CodeSync } from './code-storage.js'
-import { contentHash } from './content-hash.js'
 import { formatProblem } from './format.js'
 import { LINK_PATH } from './link-server.js'
-import { readModelBytes } from './model-bytes.js'
 import { attachPackageStorage, readPackageFiles } from './package-storage.js'
 import type { ConstructPackages, PackageStorage } from './package-storage.js'
 import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
+import { FOLDER_MISSING } from './model-problems.js'
+import { attachProductLoader } from './product-loader.js'
+import type { ProductLoader } from './product-loader.js'
 import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
-import { locateProblems, readModelFolder, toAbsoluteSources, withSource } from './read-model-folder.js'
+import { toAbsoluteSources } from './read-model-folder.js'
+import { keepFiles, readModelState } from './read-product.js'
 import { repairCodeFolders, repairModelFolder } from './repair-code-folders.js'
 import { serveHub } from './serve-hub.js'
 import type { HubServer } from './serve-hub.js'
@@ -125,6 +129,12 @@ export interface ConstructOptions {
    * the product under the key `model`. A client of the link cannot send `problems/set`.
    */
   problems?: boolean
+  /**
+   * A product model that is not correct at the start holds the store `product`: the construct starts with an empty
+   * product and the part `product-load` at `{ loaded: false }`, and the product loader loads the model when its files
+   * are correct. A missing product folder and a model of `store` that is not correct still stop the start. Needs `product`.
+   */
+  holdProduct?: boolean
 }
 
 export interface Construct {
@@ -153,6 +163,10 @@ export interface Construct {
    */
   readonly problems?: ProblemList
   /**
+   * With `holdProduct`: `true` when the product was not correct at the start.
+   */
+  readonly productHeld?: boolean
+  /**
    * Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call.
    */
   close(): Promise<void>
@@ -161,6 +175,8 @@ export interface Construct {
 export const DEFAULT_PORT = 4747
 
 const STORE_ID = 'store'
+
+const EMPTY_MODEL: Model = { definitions: [], entities: [], assets: [] }
 
 /**
  * The bytes of a store, with the entries of its byte index part now.
@@ -174,28 +190,6 @@ const bytesSource = (hub: Hub, partId: string, stored: StoredBytes): BytesSource
  * The path of an asset file for a line: absolute for a product, else relative to the model folder.
  */
 const displayPath = (folder: string, file: string, absolute: boolean) => (absolute ? path.resolve(folder, file) : file)
-
-/**
- * Writes to the hidden store the bytes of each asset file and of each byte file that it does not have.
- */
-const keepFiles = async (folder: string, bytes: ModelBytes) => {
-  const hidden = createByteStore({ folder })
-  for (const [file, hash] of bytes.files) {
-    if (bytes.edits.some((edit) => edit.path === file)) {
-      continue
-    }
-    const data = new Uint8Array(await readFile(path.join(folder, file)))
-    if (contentHash(data) === hash) {
-      await hidden.write(data)
-    }
-  }
-  for (const [file, hash] of bytes.byteFiles) {
-    const data = new Uint8Array(await readFile(path.join(folder, file)))
-    if (contentHash(data) === hash) {
-      await hidden.write(data)
-    }
-  }
-}
 
 /**
  * Rejects with a `ModelError` when a model is not correct at the start. A problem of the product names the
@@ -228,24 +222,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
 
   const readValid = async (target: string, absolute: boolean, targets?: readonly Model[]) => {
-    const read = await readModelFolder(target)
-    const checked = read.data === undefined ? undefined : validateModel(read.data, { targets })
-    const named = (problems: Problem[]) => (absolute ? toAbsoluteSources(problems, target) : problems)
-    if (checked?.ok !== true) {
-      return {
-        problems: named(
-          checked === undefined ? read.problems : locateProblems(withSource(checked.problems, read), read),
-        ),
-        warnings: [],
-      }
-    }
-    const bytes = await readModelBytes(target, checked.model)
-    return {
-      model: checked.model,
-      bytes,
-      problems: named(bytes.problems),
-      warnings: named([...locateProblems(withSource(checked.warnings, read), read), ...bytes.warnings]),
-    }
+    const state = await readModelState(target, { targets })
+    const named = (list: Problem[]) => (absolute ? toAbsoluteSources(list, target) : list)
+    return { ...state, problems: named(state.problems), warnings: named(state.warnings) }
   }
 
   /**
@@ -261,6 +240,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     ),
   ]
 
+  if (options.holdProduct === true && options.product === undefined) {
+    throw new Error('the option holdProduct needs a product')
+  }
   const productLog = (line: string) => {
     log(nameProduct(line))
   }
@@ -269,34 +251,44 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
   await repairModelFolder({ modelFolder: folder, log })
   const productInitial = options.product === undefined ? undefined : await readValid(options.product, true)
+  const productHeld =
+    options.holdProduct === true &&
+    productInitial !== undefined &&
+    productInitial.problems.length > 0 &&
+    !productInitial.problems.some((problem) => FOLDER_MISSING.test(problem.message))
   const initial = await readValid(
     folder,
     false,
-    productInitial?.model === undefined ? undefined : [productInitial.model],
+    productHeld || productInitial?.model === undefined ? undefined : [productInitial.model],
   )
   const problems = [...initial.problems, ...(productInitial?.problems ?? [])]
-  if (problems.length > 0 || initial.model === undefined) {
+  if (
+    (productHeld ? initial.problems : problems).length > 0 ||
+    initial.model === undefined ||
+    initial.bytes === undefined
+  ) {
     throw new ModelError(problems)
   }
   initial.warnings.forEach((warning) => {
     log(formatProblem(warning))
   })
   const first = initial.model
-  const productFirst = productInitial?.model
+  const productFirst = productHeld ? EMPTY_MODEL : productInitial?.model
+  const productBytes = productHeld ? undefined : productInitial?.bytes
   productInitial?.warnings.forEach((warning) => {
     log(nameProduct(formatProblem(warning)))
   })
   fileLines(folder, initial.bytes, false).forEach((line) => {
     log(`wishem: ${line}`)
   })
-  if (options.product !== undefined && productInitial?.bytes !== undefined) {
-    fileLines(options.product, productInitial.bytes, true).forEach((line) => {
+  if (options.product !== undefined && productBytes !== undefined) {
+    fileLines(options.product, productBytes, true).forEach((line) => {
       log(`wishem: ${line}`)
     })
   }
   await keepFiles(folder, initial.bytes)
-  if (options.product !== undefined && productInitial?.bytes !== undefined) {
-    await keepFiles(options.product, productInitial.bytes)
+  if (options.product !== undefined && productBytes !== undefined) {
+    await keepFiles(options.product, productBytes)
   }
 
   const codeTargets = [
@@ -333,10 +325,14 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   const packagesOptions = options.packages
   const store = createStore({ model: first, byteIndex: BYTES_ID })
   const productStore =
-    productFirst === undefined || productInitial?.bytes === undefined ?
+    productFirst === undefined || (productBytes === undefined && !productHeld) ?
       undefined
     : createStore({ id: PRODUCT_ID, model: productFirst, byteIndex: PRODUCT_BYTES_ID })
-  const mountedProduct = productStore === undefined ? undefined : (options.wrapProduct?.(productStore) ?? productStore)
+  const heldProduct =
+    productStore === undefined || options.holdProduct !== true ?
+      productStore
+    : holdStore(productStore, { load: PRODUCT_LOAD_ID, loader: PRODUCT_LOADER_ID })
+  const mountedProduct = heldProduct === undefined ? undefined : (options.wrapProduct?.(heldProduct) ?? heldProduct)
   if (mountedProduct !== undefined && mountedProduct.id !== PRODUCT_ID) {
     throw new Error(
       `wrapProduct must give a subsystem with the ID "${PRODUCT_ID}", but it gave the ID "${mountedProduct.id}"`,
@@ -347,14 +343,17 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
       createByteIndex({ id: BYTES_ID, entries: initial.bytes.entries }),
       ...(options.wrapStore?.(store) ?? [store]),
       createAssetFilesPart({ id: ASSET_FILES_ID, paths: firstAssetPaths(first, initial.bytes) }),
-      ...(mountedProduct === undefined || productFirst === undefined || productInitial?.bytes === undefined ?
+      ...(mountedProduct === undefined || productFirst === undefined ?
         []
       : [
-          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }),
+          ...(options.holdProduct === true ?
+            [createModelLoad({ store: PRODUCT_ID, loader: PRODUCT_LOADER_ID, loaded: !productHeld })]
+          : []),
+          createByteIndex({ id: PRODUCT_BYTES_ID, entries: productBytes?.entries }),
           mountedProduct,
           createAssetFilesPart({
             id: PRODUCT_ASSET_FILES_ID,
-            paths: firstAssetPaths(productFirst, productInitial.bytes),
+            paths: productBytes === undefined ? undefined : firstAssetPaths(productFirst, productBytes),
           }),
         ]),
       ...codeTargets.map((target) => createCode({ id: target.id, files: codeReads.get(target.id)?.files })),
@@ -402,37 +401,68 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   ]
   const codeStorages: CodeStorage[] = []
   const packageStorages: PackageStorage[] = []
-  const closeStorages = () =>
-    Promise.all([...storages, ...codeStorages, ...packageStorages].map((storage) => storage.close()))
-  if (options.product !== undefined && productFirst !== undefined && productInitial?.bytes !== undefined) {
-    try {
-      storages.push(
-        attachModelFolderStorage({
-          folder: options.product,
-          hub,
-          first: productFirst,
-          log: (line) => {
-            log(nameProduct(line))
+  const productFolder = options.product
+  const attachProductStorage = (firstModel: Model, firstBytes: ModelBytes) =>
+    attachModelFolderStorage({
+      folder: productFolder as string,
+      hub,
+      first: firstModel,
+      log: (line) => {
+        log(nameProduct(line))
+      },
+      onWatchError: options.onWatchError,
+      storeId: PRODUCT_ID,
+      subsystemIds: { input: PRODUCT_FILES_ID, output: PRODUCT_FILES_WRITER_ID },
+      absoluteSources: true,
+      byteIndex: PRODUCT_BYTES_ID,
+      firstBytes,
+      assetFilesPart: PRODUCT_ASSET_FILES_ID,
+      onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
+      onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
+      onIdle: () => options.onStorageIdle?.(PRODUCT_ID),
+      ...(options.holdProduct === true ? { held: () => !isModelLoaded(hub.read()[PRODUCT_LOAD_ID]) } : {}),
+      ...(problemList === undefined ?
+        {}
+      : {
+          onProblems: (rows) => {
+            void problemList.set('model', rows)
           },
-          onWatchError: options.onWatchError,
-          storeId: PRODUCT_ID,
-          subsystemIds: { input: PRODUCT_FILES_ID, output: PRODUCT_FILES_WRITER_ID },
-          absoluteSources: true,
-          byteIndex: PRODUCT_BYTES_ID,
-          firstBytes: productInitial.bytes,
-          assetFilesPart: PRODUCT_ASSET_FILES_ID,
-          onAssetScan: (scan) => options.onAssetScan?.(PRODUCT_ID, scan),
-          onAssetWrite: (write) => options.onAssetWrite?.(PRODUCT_ID, write),
-          onIdle: () => options.onStorageIdle?.(PRODUCT_ID),
-          ...(problemList === undefined ?
-            {}
-          : {
-              onProblems: (rows) => {
-                void problemList.set('model', rows)
-              },
-            }),
         }),
-      )
+    })
+  let productLoader: ProductLoader | undefined
+  const closeStorages = () =>
+    Promise.all(
+      [...(productLoader === undefined ? [] : [productLoader]), ...storages, ...codeStorages, ...packageStorages].map(
+        (storage) => storage.close(),
+      ),
+    )
+  if (productFolder !== undefined && productFirst !== undefined && productBytes !== undefined) {
+    try {
+      storages.push(attachProductStorage(productFirst, productBytes))
+    } catch (error) {
+      await closeStorages()
+      throw error
+    }
+  }
+  if (productFolder !== undefined && productHeld) {
+    try {
+      productLoader = attachProductLoader({
+        folder: productFolder,
+        hub,
+        log,
+        problems: problemList,
+        targets: () => [],
+        onWatchError: options.onWatchError,
+        onLoaded: ({ model, bytes }) => {
+          fileLines(productFolder, bytes, true).forEach((line) => {
+            log(`wishem: ${line}`)
+          })
+          const attached = attachProductStorage(model, bytes)
+          storages.push(attached)
+          productLoader?.useBytes(attached.bytes as StoredBytes)
+          attached.watch()
+        },
+      })
     } catch (error) {
       await closeStorages()
       throw error
@@ -503,9 +533,12 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
-  const sources: BytesSource[] = storages.flatMap((storage, index) =>
-    storage.bytes === undefined ? [] : [bytesSource(hub, index === 0 ? BYTES_ID : PRODUCT_BYTES_ID, storage.bytes)],
-  )
+  const storeBytes = storages[0].bytes
+  const productStored = productLoader?.bytes ?? storages[1]?.bytes
+  const sources: BytesSource[] = [
+    ...(storeBytes === undefined ? [] : [bytesSource(hub, BYTES_ID, storeBytes)]),
+    ...(productStored === undefined ? [] : [bytesSource(hub, PRODUCT_BYTES_ID, productStored)]),
+  ]
   const handleRequest = withBytes(sources)
 
   let server: HubServer
@@ -530,7 +563,12 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
 
   try {
-    ;[...storages, ...codeStorages, ...packageStorages].forEach((storage) => {
+    ;[
+      ...storages,
+      ...codeStorages,
+      ...packageStorages,
+      ...(productLoader === undefined ? [] : [productLoader]),
+    ].forEach((storage) => {
       storage.watch()
     })
   } catch (error) {
@@ -548,11 +586,11 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     hub,
     ...(packageStorages.length === 0 ? {} : { packageStorage: packageStorages[0] }),
     ...(problemList === undefined ? {} : { problems: problemList }),
-    bytes: Object.fromEntries(
-      storages.flatMap((storage, index) =>
-        storage.bytes === undefined ? [] : [[index === 0 ? STORE_ID : PRODUCT_ID, storage.bytes] as const],
-      ),
-    ),
+    ...(options.holdProduct === true ? { productHeld } : {}),
+    bytes: Object.fromEntries([
+      ...(storeBytes === undefined ? [] : [[STORE_ID, storeBytes] as const]),
+      ...(productStored === undefined ? [] : [[PRODUCT_ID, productStored] as const]),
+    ]),
     close: () => {
       closing ??= (async () => {
         problemList?.close()

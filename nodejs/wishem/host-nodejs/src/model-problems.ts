@@ -3,7 +3,7 @@ import { modelProblemThing } from '@thrashplay/wishem-core'
 import type { Problem, ProductProblem } from '@thrashplay/wishem-core'
 import { modelRowMessage } from './read-model-folder.js'
 
-const FOLDER_MISSING = /^the model folder .* does not exist$/
+export const FOLDER_MISSING = /^the model folder .* does not exist$/
 
 /**
  * The file of a problem for a row: relative to the model folder, with `/`. Absent for a problem of the folder itself.
@@ -47,3 +47,9 @@ export const modelProblemRows = (input: {
   const message = input.waitFile === undefined ? STAYS : `${STAYS} Saves wait until ${input.waitFile} is fixed.`
   return [...rows, { severity: 'message', message, source: 'model' }]
 }
+
+/**
+ * The row of the severity `message` that a held product has after the rows of its problems.
+ */
+export const HELD_MESSAGE =
+  'The model on the disk is not correct, so the product is empty. It loads when the files are correct.'

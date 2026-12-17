@@ -1168,6 +1168,53 @@ Stop the workbench with Ctrl+C.
 
    Result: `2 passed`.
 
+## A product model that is not correct at the start
+
+A product model that is not correct does not stop the workbench. The product panel shows a message, the tab `Problems` shows the fault, and `Run` is disabled. A repair of the file loads the model with no restart.
+
+1. Make a copy of the fixture, and remove the comma of line 17 of `state.json`. Start the workbench on it:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/problems/model
+   cp -r "$F" "$D/product"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   sed -i '0,/^    },$/s//    }/' "$D/product/state.json"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --product "$D/product" \
+     --no-view-types --port 4797 --hub-port 0
+   ```
+
+   Result: the terminal shows `wishem: problem in <folder>/product/state.json:18:5: the text is not valid JSON`, `wishem: product: the model is not correct, so the product is empty until its files are correct`, `wishem: the workbench starts with this problem; the problems panel shows it`, and `wishem: workbench at http://127.0.0.1:4797/`. The workbench does not stop. Branch result: the program test `src/start.bad-model.guide.test.ts` (its step 1) read `wishem: problem in <folder>/product/state.json:18:5: ...`, then the two lines of the product and of the start in this order, then `wishem: workbench at`.
+
+2. Open that address. Result: the product panel shows the select `Model` at `Game`, the callout `The model on the disk is not correct`, and the button `Show problems`. It shows no list of entities. The run bar shows `Stopped`, `Run` is disabled, and the line `Run is not available: the model of the product on the disk is not correct.` shows below the buttons. Branch result: the browser test showed these (steps 1 and 2).
+
+3. Press `Show problems`. Result: the tab `Problems` is selected and has the focus. The panel shows the row `Error`, `the text is not valid JSON`, `state.json`, `18:5`, and a row `Message`. The tab shows `1 error`. Branch result: the browser test showed these (step 3).
+
+4. Select `Workbench (tools)`. Result: the callout of the workbench model and the entities of the workbench show. Select `Game` again: the callout of the product shows. Branch result: the browser test showed these (step 4).
+
+5. In a second terminal, set `D` and `F` to the values of step 1. Copy the fixture file back:
+
+   ```bash
+   cp "$F/state.json" "$D/product/state.json"
+   ```
+
+   Result: in 5 seconds, with no reload, the entity list shows 2 entities, the rows of the model leave the tab `Problems`, the callout and the line of the reason go, and `Run` is enabled. The terminal shows `wishem: product: the model is correct: 2 component types, 2 entities`. Press `Run`: the status is `Running`. Branch result: the browser test showed these, and a mark on `window` stayed (step 5). The program test `src/start.bad-model.guide.test.ts` (its step 4) read the line `wishem: product: the model is correct: 2 component types, 2 entities`.
+
+6. Read the text of the page. Result: no text holds `$D`. Branch result: the browser test found no folder in the text (step 6).
+
+Stop the workbench with Ctrl+C.
+
+### As a program
+
+7. Run the tests of steps 1 to 5 of the test guide:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app exec vitest run src/start.bad-model.guide.test.ts src/call-tools.bad-model.guide.test.ts
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=bad-model
+   ```
+
+   Result: the first command passes the tests of the start with a model that is not correct (steps 1 to 3 and 5) and of the call tools (step 3). The second command gives `1 passed` (step 4). Branch result: `1 passed (3.5s)` for the project `bad-model` in 5 runs.
+
 ## Make a script and a view in the workbench
 
 The tab `Code` of a component type of the product makes the script and the view of the type, and adds the props of new fields to their prop maps. The automated test is `nodejs/wishem/workbench-app/tests/new-code.guide.spec.ts`. The fixture `nodejs/wishem/workbench-app/tests/fixtures/new-code/model` holds the types `Player` (the number fields `x` and `score`), `Health bar`, and `Health-bar` (no field). It also holds two entities. Each entity has a `Player` component (`x` 10 and 20, `score` 3 and 4). The first entity also has a `Health bar` component, and the second has a `Health-bar` component.
