@@ -339,8 +339,11 @@ describe('the workbench runs wishes: the test guide', () => {
         const argv = (JSON.parse(readFileSync(record, 'utf8')) as { argv: string[] }).argv
         expect(argv.slice(argv.indexOf('--model'), argv.indexOf('--model') + 2)).toEqual(['--model', 'model-env'])
       } finally {
-        if (saved === undefined) delete process.env.WISHEM_AGENT_MODEL
-        else process.env.WISHEM_AGENT_MODEL = saved
+        if (saved === undefined) {
+          delete process.env.WISHEM_AGENT_MODEL
+        } else {
+          process.env.WISHEM_AGENT_MODEL = saved
+        }
       }
     },
   )
