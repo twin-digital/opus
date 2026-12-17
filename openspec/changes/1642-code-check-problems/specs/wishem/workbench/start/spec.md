@@ -8,8 +8,8 @@ With a product, the start script SHALL start the code check of the product scrip
 
 #### Scenario: A product with a type error
 
-- **WHEN** a person runs the script with `--product` and `--product-scripts`, and `Label.ts` has a type error
-- **THEN** the command prints `wishem: workbench at <address>`, and in 30 seconds the part `problems` holds the row of `Label.ts` under the key `check`
+- **WHEN** a person runs the script with `--product` and `--product-scripts`, and `Color.ts` has a type error
+- **THEN** the command prints `wishem: workbench at <address>`, and in 30 seconds the part `problems` holds the row of `Color.ts` under the key `check`
 
 #### Scenario: No product
 

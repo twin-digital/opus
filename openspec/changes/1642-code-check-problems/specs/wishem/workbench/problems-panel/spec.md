@@ -13,8 +13,8 @@ The panel and the counts of the tab SHALL NOT show a row of the key `scripts` wh
 
 #### Scenario: A syntax error in a view
 
-- **WHEN** `Label.tsx` has a syntax error, so the key `views` holds the row of the page server with a line and the key `check` holds a row `TS1...` with a line
-- **THEN** the panel shows only the row of the check for `Label.tsx`
+- **WHEN** `Count.tsx` has a syntax error, so the key `views` holds the row of the page server with a line and the key `check` holds a row `TS1...` with a line
+- **THEN** the panel shows only the row of the check for `Count.tsx`
 
 #### Scenario: A load fault that is not a syntax error
 

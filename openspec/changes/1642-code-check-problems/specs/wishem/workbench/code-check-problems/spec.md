@@ -26,13 +26,13 @@ The source SHALL set its rows under the key `check`. Each problem of the check S
 
 #### Scenario: A handler returns a number for a text field
 
-- **WHEN** a handler of `Label.ts` at line 4 returns a number for a field of the type `text`
-- **THEN** the key `check` holds a row with `error`, the source `script`, the file `Label.ts`, the line 4, a column, and a message that starts with `TS2322 `
+- **WHEN** the handler of `Color.ts` at line 7 returns a number for the field `color` of the type `string`
+- **THEN** the key `check` holds a row with `error`, the source `script`, the file `Color.ts`, the line 7, a column, and a message that starts with `TS2322 `, and the product still runs
 
 #### Scenario: A view reads a prop that its prop map does not have
 
-- **WHEN** `Label.tsx` reads at line 3 a prop that `Label.view.json` does not map
-- **THEN** the key `check` holds a row with `error`, the source `view`, the file `Label.tsx`, and the line 3
+- **WHEN** the props of `Count.tsx` have the member `label: string`, which `Count.view.json` does not map, and the view reads it
+- **THEN** the key `check` holds a row with `error`, the source `view`, the file `Count.tsx`, and the line of its default export
 
 #### Scenario: A syntax error
 
@@ -45,12 +45,12 @@ A row of a problem of the checked code file or of its sidecar SHALL have the thi
 
 #### Scenario: The thing of a script row
 
-- **WHEN** the component type `Label` has the label `Label` and the check of `Label.ts` gives a problem in `Label.ts`
-- **THEN** the row has the thing `{ kind: 'script', script: 'Label', componentType, label: 'Script Label · Label' }`
+- **WHEN** the component type of `Color.script.json` has the label `Color`, and the check of `Color.ts` gives a problem in `Color.ts`
+- **THEN** the row has the thing `{ kind: 'script', script: 'Color', componentType, label: 'Script Color · Color' }`
 
 #### Scenario: A problem of a helper file
 
-- **WHEN** the checks of `Count.ts` and of `Label.ts` each give the same problem of `util.ts`
+- **WHEN** the checks of `Count.ts` and of `Color.ts` each give the same problem of `util.ts`
 - **THEN** the key `check` holds one row for that problem, with the file `util.ts` and no thing
 
 ### Requirement: A warning of the check is a row of the severity warning
@@ -95,13 +95,13 @@ After a change of the code part of the product, the source SHALL check: the chan
 
 #### Scenario: A repair
 
-- **WHEN** the key `check` holds a row of `Label.ts`, and the person saves a correct `Label.ts`, with no restart
-- **THEN** in 10 seconds the key `check` holds no row of `Label.ts`
+- **WHEN** the key `check` holds a row of `Color.ts`, and the person saves a correct `Color.ts`, with no restart
+- **THEN** in 10 seconds the key `check` holds no row of `Color.ts`
 
 #### Scenario: A field removed from a definition
 
-- **WHEN** a person removes the field `text` from the definition file of the component type `Label`, and `Label.ts` and `Label.tsx` use the field
-- **THEN** in 10 seconds the key `check` holds a row of `Label.ts` and a row of `Label.tsx`, with no change of a code file
+- **WHEN** a person removes the field `color` from the definition file of the component type `Color`, and `Color.ts` and `ClearColor.tsx` use the field
+- **THEN** in 10 seconds the key `check` holds a row of `Color.ts` and a row of `ClearColor.tsx` or of `ClearColor.view.json`, with no change of a code file
 
 #### Scenario: A removed script
 
