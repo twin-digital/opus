@@ -281,7 +281,7 @@ const creating: NewType = { ...newType, create: () => new Promise(() => undefine
 const typesSection = (props: { newType?: NewType; drive?: (steps: DriveSteps) => Promise<void> }) => {
   const section = (
     <div className='w-[288px] max-w-full bg-surface'>
-      <ComponentTypesSection newType={props.newType} />
+      <ComponentTypesSection list={typeList(model, {})} newType={props.newType} />
     </div>
   )
   return props.drive === undefined ? section : <Drive drive={props.drive}>{section}</Drive>

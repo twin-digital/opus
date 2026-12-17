@@ -1017,7 +1017,9 @@ describe('Page', () => {
         thing: { kind: 'entity' as const, entity: 'e_gone0000', label: 'Entity e_gone0000' },
       },
     }
-    const goHub = (options: { second?: boolean; agent?: boolean } = {}) => {
+    const ZETA_TYPE = 'ct_7a1e0000-0000-4000-8000-00000000007a'
+    let lastHub: Hub | undefined
+    const goHub = (options: { second?: boolean; agent?: boolean; zeta?: boolean } = {}) => {
       const hub = createHub({
         subsystems: [
           createStore({ model: { definitions: [definition], entities: state.entities } }),
@@ -1026,6 +1028,7 @@ describe('Page', () => {
             model: {
               definitions: [
                 { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+                ...(options.zeta ? [{ id: ZETA_TYPE, label: 'Zeta', fields: [] }] : []),
               ],
               entities: [
                 {
@@ -1059,13 +1062,18 @@ describe('Page', () => {
       hub.start()
       return hub
     }
-    const setup = async (options: { second?: boolean; agent?: boolean } = {}) => {
+    const setup = async (options: { second?: boolean; agent?: boolean; zeta?: boolean; input?: boolean } = {}) => {
       const hub = goHub(options)
+      lastHub = hub
       const list = attachProblemList(hub)
       seen.panel.length = 0
       seen.product.length = 0
       seen.type.length = 0
-      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      draw({
+        port: hub.attach({ id: 'screen', kind: 'output' }),
+        input: options.input ? hub.attach({ id: 'screen-input', kind: 'input' }) : undefined,
+        views,
+      })
       await act(async () => {
         await list.set('model', [rows.entity, rows.type, rows.code, rows.gone])
       })
@@ -1320,6 +1328,31 @@ describe('Page', () => {
       goTo('bad type')
       press(back())
       expect(document.activeElement).toBe(container.querySelector('nav'))
+    })
+
+    describe('the origin list', () => {
+      const row = (type: string) => container.querySelector<HTMLElement>(`[data-type-row="${type}"]`)
+
+      it('opens the type of a row and puts the focus on that row after the close, not on the first row', async () => {
+        await setup({ zeta: true })
+        press(row(ZETA_TYPE) ?? undefined)
+        expect(seen.type.at(-1)).toBeDefined()
+        press(back())
+        expect(document.activeElement).toBe(row(ZETA_TYPE))
+        expect(document.activeElement).not.toBe(row(COUNTER_TYPE))
+      })
+
+      it('puts the focus on New component type after the close when the type is gone', async () => {
+        await setup({ zeta: true, input: true })
+        press(row(ZETA_TYPE) ?? undefined)
+        const input = lastHub?.attach({ id: 'remover', kind: 'input' })
+        await act(async () => {
+          await input?.submit({ type: 'product/remove-component-type', payload: { componentType: ZETA_TYPE } })
+        })
+        press(back())
+        expect(row(ZETA_TYPE)).toBeNull()
+        expect(document.activeElement).toBe(container.querySelector('[data-new-type]'))
+      })
     })
   })
 
