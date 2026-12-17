@@ -207,6 +207,35 @@ when the image cost of the run plus the lowest price of one image request is mor
 model command refuses a judge call at the safety stop (`model-calls`). The first command that sees an end writes it to
 `private/state.json`. A message of the designer does not end a run.
 
+## pictures
+
+```
+wishem-image-trial pictures <run>
+```
+
+`pictures` copies the pictures of the slots into `<run>/work/pictures/`, where the designer agent may read them with its
+Read tool. For each slot of the run it writes the slot file of the copy to `<slot>.png`, and each output picture of each
+stage of the pipeline of the asset of the slot to `<slot>/<n>-<stage>-<k>.png`. `<n>` is the place of the stage in the
+pipeline, from 1. `<stage>` is the name of the stage in lower case, with each run of characters other than `a` to `z`
+and `0` to `9` replaced by `-`. `<k>` is the place of the picture in the output, from 1. The bytes come from the hidden
+byte store `.wishem/blobs/` of the workbench model folder. They are written as they are.
+
+`pictures` first removes `work/pictures/`, so a copy is never stale. It reads no file of `private/` other than
+`run.json`, and writes only in `work/`.
+
+```
+pictures: shield-block has no picture
+pictures: rock stage 2 picture 2 has no bytes
+pictures: rock stage 2 picture 3 is not a PNG file
+pictures: 9 files in /t/run/work/pictures
+```
+
+A slot with no slot file gives no `<slot>.png` and the line `pictures: <slot> has no picture`. A picture whose bytes are
+not in the store gives `pictures: <slot> stage <n> picture <k> has no bytes`. A file that does not start with the PNG
+signature gives `pictures: <slot> stage <n> picture <k> is not a PNG file` and no file. The exit code is 0 in each of
+these cases. A folder that is not a run, and a run whose `run.json` has no `work` key, give exit code 1. The second one
+prints `pictures: the run has no work folder; make the run again with init.` and changes no file.
+
 ## The model command
 
 The bin `wishem-image-trial-model` stands in place of `claude` in the workbench of a run. The model host runs it with the

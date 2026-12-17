@@ -30,9 +30,9 @@ Read: design.md "Context", D4, "Interfaces", "Examples", "Rules of the tests", "
 Files: `nodejs/wishem/image-trial/src/pictures.ts`, `nodejs/wishem/image-trial/src/pictures.test.ts`, `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/src/index.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/docs/architecture/README.md`, `nodejs/wishem/docs/architecture/render.mjs`
 Interfaces: consumes `RunFacts.work` (Task 1), `readPipelines`, `readModelFolder`, `slotFile`; produces `copyPictures(run)` for Task 5
 
-- [ ] 3.1 Add tests with a copy whose pipeline has a stage with 2 output pictures in the hidden byte store: the slot file and the stage pictures get the names of the spec; a second run removes stale files; a slot with no file and a picture with no bytes give their lines and exit code 0; a run with no `work` key gives the refusal; show the failing run
-- [ ] 3.2 Implement `copyPictures` and the command `pictures` (USAGE, `runCli`); verify the tests of 3.1 pass
-- [ ] 3.3 Add the section `pictures` to the README; edit the row "Image trial command", the relationship to the hidden byte stores, the label of the designer agent to the image trial command, the relationship of the designer agent to the run folder in `render.mjs` with the alt text, and the harness paragraph (`pictures`); run `render.mjs` and `render.mjs --check`, and look at the changed SVG files in both themes
+- [x] 3.1 Add tests with a copy whose pipeline has a stage with 2 output pictures in the hidden byte store: the slot file and the stage pictures get the names of the spec; a second run removes stale files; a slot with no file and a picture with no bytes give their lines and exit code 0; a run with no `work` key gives the refusal; show the failing run
+- [x] 3.2 Implement `copyPictures` and the command `pictures` (USAGE, `runCli`); verify the tests of 3.1 pass
+- [x] 3.3 Add the section `pictures` to the README; edit the row "Image trial command", the relationship to the hidden byte stores, the label of the designer agent to the image trial command, the relationship of the designer agent to the run folder in `render.mjs` with the alt text, and the harness paragraph (`pictures`); run `render.mjs` and `render.mjs --check`, and look at the changed SVG files in both themes
 
 ## Task 4: The command designer and the run monitor
 

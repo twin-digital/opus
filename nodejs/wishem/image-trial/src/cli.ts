@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { calibrate, formatCalibration } from './calibrate.js'
 import { runBaseline, formatBaseline, type BaselineOptions } from './baseline.js'
@@ -7,7 +8,8 @@ import { RunError } from './config.js'
 import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
 import { formatMeasures, measureRun, writeMeasures } from './measures.js'
-import { initRun, startRun } from './run.js'
+import { copyPictures } from './pictures.js'
+import { initRun, readRun, startRun } from './run.js'
 import { scanTranscript } from './scan.js'
 import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
 
@@ -22,6 +24,7 @@ export const USAGE = `usage:
   wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
+  wishem-image-trial pictures <run>
   wishem-image-trial measures <run>
   wishem-image-trial evaluate <run> [--image-service <url>]
   wishem-image-trial baseline <run> [--image-service <url>]
@@ -129,6 +132,13 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
     }
     if (command === 'submit' && count === 2) {
       io.out(`${formatResult(await submit(run, options.submit)).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'pictures' && count === 2) {
+      const { files, lines } = await copyPictures(run)
+      io.out(
+        `${[...lines, `pictures: ${String(files.length)} files in ${join((await readRun(run)).work ?? '', 'pictures')}`].join('\n')}\n`,
+      )
       return 0
     }
     if (command === 'measures' && count === 2) {
