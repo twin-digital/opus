@@ -37,7 +37,7 @@ const BYTES_MS = 30_000
 const BYTES_REQUEST_MS = 5_000
 // Measured: each step of the rewind of a view of the installed workbench, less than 0.5 s.
 const VIEW_MS = 6_000
-// Measured: the wish to the result of a tool call of the fake agent, 1 s locally. A slow runner takes more than 10 s.
+// The result of a tool call of the fake agent: 1 s measured locally, more than 10 s on a slow runner (not measured); 40 s is 4 times the old limit.
 const AGENT_WRITE_MS = 40_000
 // Measured: the open of a link, less than 0.2 s.
 const LINK_MS = 5_000
