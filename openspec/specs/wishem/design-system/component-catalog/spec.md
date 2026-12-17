@@ -1972,7 +1972,7 @@ The thumbnail with the size `large` SHALL be a square of 128 pixels. It SHALL ha
 
 ### Requirement: The asset list with a keyboard
 
-The asset list SHALL have one option in the Tab order: the selected option when it is shown, else the option that last had the focus when it is shown, else the first shown option. Down and Up SHALL move the focus to the next and the previous shown option, and SHALL stop at the ends. Home and End SHALL move the focus to the first and the last shown option. Enter and Space SHALL select the option with the focus. A move of the focus SHALL NOT select.
+The asset list SHALL have one option in the Tab order: the selected option when it is shown, else the option that last had the focus when it is shown, else the first shown option. Down and Up SHALL move the focus to the next and the previous shown option, and SHALL stop at the ends. Home and End SHALL move the focus to the first and the last shown option. Enter and Space SHALL select the option with the focus, except an option with `aria-disabled="true"`. A move of the focus SHALL NOT select.
 
 #### Scenario: Arrow keys and Enter
 
@@ -1988,6 +1988,11 @@ The asset list SHALL have one option in the Tab order: the selected option when 
 
 - **WHEN** an option has the focus, and its asset goes out of the shown items
 - **THEN** the focus goes to the option of the Tab order, or to the list when no option is shown
+
+#### Scenario: Enter on a run-only option
+
+- **WHEN** an option with `aria-disabled="true"` has the focus, and the designer presses Enter or Space
+- **THEN** the list does not call its select function
 
 ### Requirement: The header of the asset inspector
 
@@ -2530,3 +2535,21 @@ The components section SHALL show the specimens "Code editor, no file", "Code ed
 
 - **WHEN** a person opens the components section
 - **THEN** it shows each specimen of the code editor in light mode and in dark mode, and the axe check finds no violation
+
+### Requirement: The asset list shows a run-only item
+
+The asset list SHALL show the badge `Added in run` (variant `info`) in the item of a run-only asset, and the option of that item SHALL have `aria-disabled="true"`.
+
+#### Scenario: A run-only asset
+
+- **WHEN** the list gets an asset with the field `runOnly`
+- **THEN** its item shows the badge `Added in run`, and the option has `aria-disabled="true"`
+
+### Requirement: The style guide shows the run-only asset
+
+The style guide SHALL show the specimens `Asset list, run-only item` and `Asset list, run-only item, disabled`, and the specimen `Product panel, running` SHALL show one run-only asset, each in light and dark.
+
+#### Scenario: The specimens
+
+- **WHEN** the style guide shows the asset components
+- **THEN** it shows these specimens, and the axe test of each has no violation
