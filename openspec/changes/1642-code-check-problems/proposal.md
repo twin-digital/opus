@@ -39,3 +39,5 @@ A syntax error or a type error in a product script or a product view has no line
 - One more code check process: the workbench process starts its own code checker for this source. The checker ends its process after 60 seconds with no check.
 - Docs: the architecture document (the start script starts the code check process), the README of `workbench-app`, `nodejs/wishem/CLAUDE.md`, and the test guide of the milestone.
 - Bug #2614 (`start.bad-model.guide.test.ts`) uses the start script. This change does not correct it. The check does not run while the product model is not loaded, so that test gets no extra load before its repair.
+- Bug #1647 (Ctrl+C reaches the child processes of the same process group) also reaches the code check process. This change does not correct it. The source drops each result after the stop starts.
+- Bugs #2348 and #2321 (time-outs of `project.guide.test.ts` of `@thrashplay/wishem`) use `wishem workbench`. The check adds one code check process after the page. This change does not correct them; the final review names them on a failure.

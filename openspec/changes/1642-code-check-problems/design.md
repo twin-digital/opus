@@ -4,10 +4,8 @@
 
 See proposal.md, "Why". The current state on `main`:
 
-- The part `problems` (#1636) holds the rows of each key. `ProblemList.set(key, rows)` replaces the rows of one key, sends no input for equal rows, keeps 499 rows and adds one `message` row above 500 rows, and cuts a message above 2000 characters. A file of a row is a relative path with `/` and no `..`. The sources of a row are `model`, `script`, `view`, `run`, and `task`.
-- The key `scripts` (#1637, `scripts/script-problems.ts`) holds one row of a load fault of the product scripts, with no line. A syntax error gives `<file>: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: ...`. `scriptProblemRows` makes the thing `Script <s> · <label>` (the short ID with `shortId` when the type has no label).
-- The key `views` (#1638, `scripts/view-problems.ts`) holds a row for each view file that the page server cannot transform (with the line and the column when Vite gives them) and a `warning` for a refused file.
-- The page joins the rows with `joinProblems` (`src/tools/problem-sources.ts`). The panel counts and orders the joined list. The go-to of #1640 opens the tab `Code` at the line of a row of the source `script` or `view`.
+The facts of #1636, #1637, #1638, and the page are in `design-record.md`, "Context of main".
+
 - The code check of `agent`: `createCodeChecker(options)` gives `checkCode(kind, name, code, sidecar, definitions, files, { isWanted })`. It forks one code check process at the first check, runs one check at a time, keeps at most 4 waiting checks, and ends the process after `idleMs` (60 s) with no check. Its limits: 10 s, 512 MB of heap, 256 KiB of code, 64 KiB of sidecar. A `CodeCheck` has at most 50 `problems` (`file`, `message`, `line?`, `column?`, `code?`), `more`, and `warnings` (texts that start with `<file>: `). A limit or a fault rejects with `CodeCheckError` (`reason`: `time`, `memory`, `size`, `files`, `busy`, `closed`, `failed`). The check reports semantic problems only when the files have no syntax problem.
 - The agent tools (`tools/check-code.ts`, `tools/write-code.ts` `runCheck`) check a product file with: `folder` = the folder of the role, no `importRoot` and no `packages` for the product, `texts` = the files of the code part `product-code` under `<role>/`, `sidecar` = the text of the sidecar in the code part, and `definitions` of the part `product`.
 - The tool server owns its own checker. The start script owns no checker.
@@ -72,7 +70,7 @@ The first pass starts when the source starts and the part `product` is there, or
 
 ### D8: The start and the stop
 
-`startWorkbench` with a product makes the checker with `createCodeChecker(options.codeCheck?.checkerOptions)`, or takes `options.codeCheck?.checker`, and starts the source after the line `wishem: workbench at <address>`. A start with no product, or with no `--product-scripts` and no `--product-views`, starts no source. `close()` of the source sets the closed flag, removes the subscription, closes the port, calls `checker.close()` (which ends the running check with `closed` and kills the process), and waits for the loop. `closeProblems` of the start calls it before `scriptProblems.close()`, so the stop ends the check before the construct closes. The source owns the checker that it gets.
+`startWorkbench` with a product makes the checker with `createCodeChecker(options.codeCheck?.checkerOptions)`, or takes `options.codeCheck?.checker`, and starts the source after the line `wishem: workbench at <address>`. A start with no product, or with no `--product-scripts` and no `--product-views`, starts no source. `close()` of the source sets the closed flag, removes the subscription, closes the port, calls `checker.close()` (which ends the running check with `closed` and kills the process), and waits for the loop. The source also closes at the abort of `options.stopSignal`, as `scriptProblems` does (`start.ts:1214`), and `close()` of `startWorkbench` calls its `close()` first, next to `viewProblems?.close()`. After `close()` starts, a rejection of a check gives no row and starts no next check. The source owns the checker that it gets.
 
 ### D9: The thing of a script, shared
 
@@ -82,9 +80,9 @@ The first pass starts when the source starts and the part `product` is there, or
 
 `joinProblems` removes a row of another source when the check reports the same syntax error (spec `wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The rule is on the page, so the part keeps each fact, and the counts and the go-to use the joined list. A row of `scripts` must hold `ERR_INVALID_TYPESCRIPT_SYNTAX`; a row of `views` must be an `error` with a line, and the check row must start with `TS1`. Reason: a load fault that is not a syntax error (a missing package, a throw at the load) is a second fault, and the panel keeps it.
 
-## Open owner decisions (recommendations)
+## Decisions of the planner (R1 to R5)
 
-Each item is a recommendation of the planner. The plan follows it. The owner can change it at the plan review.
+The plan follows each item. The owner can change each one at the plan review.
 
 - **R1: An own checker, not the checker of the tool server.** The start script makes a second `createCodeChecker`, so `agent` does not change and a wish never waits behind a check of the panel. Cost: a second code check process while both check; each ends after 60 s with no check.
 - **R2: The source reads the hub, not the disk** (D1).
@@ -129,6 +127,8 @@ export interface CodeCheckProblemsOptions {
   folders: { scripts?: string; views?: string }
   /** Gets the line of a fault of the source, with no prefix. */
   log?: (line: string) => void
+  /** Gets `wishem: test: the code check of <name> starts` before each `checkCode`. `startWorkbench` passes it only with `WISHEM_TEST_CODE_CHECK_LOG=1`. */
+  testLog?: (line: string) => void
 }
 
 export interface CodeCheckProblems {
@@ -163,7 +163,7 @@ export interface WorkbenchOptions {
 }
 ```
 
-The caller of `checker` and `checkerOptions` is a test, the bench, and `scripts/e2e-server.ts` (the hold of D8 in "The test guide", step 4). The hub, the list, and the folders come from `startWorkbench`: `construct.hub`, `construct.problems`, `productScripts`, `productViews`.
+`codeCheck.checker` is the checker of the problems source only. `checker` stays the checker of the tool server. The caller of `codeCheck` is a test, the bench, and `scripts/e2e-server.ts` (the hold of D8 in "The test guide", step 4). The hub, the list, and the folders come from `startWorkbench`: `construct.hub`, `construct.problems`, `productScripts`, `productViews`.
 
 ### `workbench-app` (`src/tools/problem-sources.ts`, changed)
 
@@ -267,20 +267,6 @@ The part `problems` after `Color.ts` returns a number (line 7) and `Count.ts` ha
         "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
         "label": "Script Color · Color"
       }
-    },
-    {
-      "severity": "error",
-      "message": "TS1005 '}' expected.",
-      "source": "script",
-      "file": "Count.ts",
-      "line": 1,
-      "column": 17,
-      "thing": {
-        "kind": "script",
-        "script": "Count",
-        "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
-        "label": "Script Count · Counter"
-      }
     }
   ],
   "scripts": [
@@ -311,18 +297,11 @@ The terminal gets no line for a row of the check. A fault of the source (an erro
 
 ## UI
 
-No new component, no new token, and no change of the style guide. The panel of #1636 and #1641 shows the rows. With the example above, the panel (D10 hides the row of `scripts`):
+No new component, no new token, and no change of the style guide. The panel of #1636 and #1641 shows the rows. With the first row of the example above (D10 hides the row of `scripts`):
 
 ```
 │  SEVERITY  MESSAGE                                                   FILE      LINE   THING                   │
 │  [ERROR]   TS2322 Type 'number' is not assignable to type 'string'.  Color.ts  7:34   Script Color · Color    │
-│  [ERROR]   TS1005 '}' expected.                                      Count.ts  1:17   Script Count · Counter  │
-```
-
-During the first pass:
-
-```
-│  [MESSAGE] The code check of the scripts and the views runs.                                                │
 ```
 
 The states, the narrow view, the keyboard, the filters, the go-to, and the themes are those of #1636, #1640, and #1641.
@@ -358,9 +337,9 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 1: the check in a real start
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check.guide.test.ts` (new). The start runs as a child process with `--product`, `--product-scripts`, `--product-views`, `--port 0 --hub-port 0`. A link client reads the part `problems`. Each wait for the part has a limit of 30 s for the first pass (expected 8 s) and 10 s after a change (expected 3 s); timeout 180 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check.guide.test.ts` (new). The start runs as a child process with `--product`, `--product-scripts`, `--product-views`, `--port 0 --hub-port 0`. A link client reads the part `problems`. Each sub-step is one `it`, as in `src/start.script-problems.guide.test.ts` of #1637, with one shared start. The timeout of each `it` is 60 s. The expected time of the whole file is about 45 s, which is less than one third of the 140 s of `heavy.mjs`. Each wait for the part has a limit of 30 s for the first pass (expected 8 s) and 10 s after a change (expected 3 s).
 
-(1) The output has `wishem: workbench at`. The part holds the key `check` with the row `The code check of the scripts and the views runs.` before the first pass ends, or the test reads it from the first `problems/set` of the record; after the first pass the part has no key `check`.
+(1) The output has `wishem: workbench at`. The first `problems/set` of the key `check` in the record of the hub holds the row `The code check of the scripts and the views runs.`; after the first pass the part has no key `check`.
 (2) Save `Color.ts` with line 7 `'time/advance': () => ({ color: 7 }),`: in 10 s the key `check` holds one `error` row of `Color.ts`, the line 7, a column, a message that starts with `TS2322 `, and the thing `Script Color · Color`. `constructs/start` of `play` gives a running construct.
 (3) Restore `Color.ts`: in 10 s the key `check` has no row of `Color.ts`.
 (4) Save `Count.ts` as `export default {`: in 10 s the key `check` holds one row of `Count.ts` with the line 1, a column, and a message that starts with `TS1005 `; the key `scripts` holds the row of the loader (the page hides it, step 4). Restore.
@@ -368,15 +347,15 @@ Each step is an automated test. The results are the results after the change. Th
 (6) Remove the field `color` from `model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json`: in 10 s the key `check` holds a row of `Color.ts` and a row of `ClearColor.tsx` or `ClearColor.view.json`, and no code file changed. Restore.
 (7) Save `Count.ts` with 60 lines `export const aN: number = 'x'` (N from 0 to 59) after its code: in 10 s the key `check` holds 50 `error` rows of `Count.ts` and the row `10 more problems of Count.ts are not shown.`. Restore.
 (8) In each step, no text of the part holds the temporary folder.
-(9) Save `Count.ts` with the slow types of `UNION` (a copy in `src/test/slow-types.ts`) and send SIGINT while its check runs: the code check process (a child of the workbench process whose command line holds `check/process`, read from `/proc`) is gone (`untilGone` of `src/test/process-gone.ts`), and the exit code is 0.
+(9) The start runs with `WISHEM_TEST_CODE_CHECK_LOG=1` (a test hook of `start.ts`, as `WISHEM_TEST_HOLD_START`; only the tests set it). The source then prints `wishem: test: the code check of <name> starts` before each `checkCode`. Save `Count.ts` with the slow types of `UNION` (a copy in `src/test/slow-types.ts`). The test waits for this line for `Count` (the check of `Color` came first, so the code check process already runs), and sends the signal after that line. The slow types keep the check running for up to 10 s. Send SIGINT to the process group of the workbench (`process.kill(-pid, 'SIGINT')`, as Ctrl+C; the test spawns with `detached: true`). Then check that the record of the hub has no `problems/set` of the key `check` after the signal, that the code check process (a child of the workbench process whose command line holds `check/process`, read from `/proc`) is gone (`untilGone` of `src/test/process-gone.ts`, 20 s, expected 2 s), and that the exit code is 0.
 
 ### Step 2: the limits of the check
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/code-check-problems.process.test.ts` (new). The source with a real hub, the code part of a fixture copy, and a real checker with `timeoutMs: 2000`. `Count.ts` holds the slow types: in 15 s the key `check` holds one `message` row of `Count.ts` with the message of the time limit, and the row of a type error of `Color.ts` (saved before) is there too. Timeout 60 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/code-check-problems.process.test.ts` (new). The source with a real hub, the code part of a fixture copy, and a real checker with `timeoutMs: 2000`. `Count.ts` holds the slow types: in 15 s (expected 5 s) the key `check` holds one `message` row of `Count.ts` with the message of the time limit, and the row of a type error of `Color.ts` (saved before) is there too. Timeout 60 s.
 
 ### Step 3: a script of the agent
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check-agent.test.ts` (new). `startWorkbench` in the process, with the fixture and a scripted adapter (`createScriptedAdapter`, as `src/start.agent.guide.test.ts`) whose wish calls `writeScript` for `Color` with code that passes the check of the agent. After `idle()` of the source: the key `check` has no row of `Color.ts`. Timeout 90 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check-agent.test.ts` (new). `startWorkbench` in the process, with the fixture and a scripted adapter (`createScriptedAdapter`, as `src/start.agent.guide.test.ts`) Before the wish, save `Color.ts` with the type error of step 1 (2) and wait until the key `check` holds its row. The wish calls `writeScript` for `Color` with correct code that passes the check of the agent. After `idle()` of the source (limit 30 s, expected 6 s), the key `check` has no row of `Color.ts`, and the checker (a wrapper of the real checker through `codeCheck.checker`) got one check of `Color` after the write. The failing run: the source does not react to a change of `product-code`. Timeout 90 s.
 
 ### Step 4: the panel in the browser
 
@@ -389,19 +368,19 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 5: the measurement
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, read through `onStarted`), and `workbenchRssMb` (before and after). It removes the folder.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, the pid from `onStarted`, read after `idle()` and before `close()`), and `benchRssMb` (the RSS of the bench process before and after). Expected first pass: about 2 s for each file (80 s); with more than 120 s, the run uses `WISHEM_HEAVY_TIMEOUT_MS` with the reason. It removes the folder.
 
 ## Measurements
 
 Task 4 fills this table from step 5 on the branch, 3 runs, and gives the median.
 
-| Measure                       | Value    |
-| ----------------------------- | -------- |
-| Files                         | 40       |
-| First pass                    | (Task 4) |
-| One file, median and maximum  | (Task 4) |
-| Code check process, peak      | (Task 4) |
-| Workbench process, RSS change | (Task 4) |
+| Measure                      | Value    |
+| ---------------------------- | -------- |
+| Files                        | 40       |
+| First pass                   | (Task 4) |
+| One file, median and maximum | (Task 4) |
+| Code check process, peak     | (Task 4) |
+| Bench process, RSS change    | (Task 4) |
 
 ## Risks / Trade-offs
 
