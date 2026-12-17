@@ -60,7 +60,7 @@ A script or a view gets one prop for each name of the map. A field that the map 
 
 `checkScript` and `checkView` take a sidecar with no `props`. The check then makes the prop map from the labels of the fields of the component type, with the rule of the generator, and gives the map in the result. The check writes no file. A label that gives no usable name is a problem of the sidecar.
 
-The generator makes the name of each prop from the label of the field: it joins the words of the label in camel case. The label `Hit points` gives the name `hitPoints`. A label that gives no usable name is an error: an empty name, a name that starts with a digit, a reserved name, or the same name for two fields.
+The generator makes the name of each prop from the label of the field: it joins the words of the label in camel case. The label `Hit points` gives the name `hitPoints`. The generator changes only the first letter of each word: to lower case for the first word, and to upper case for each other word. It keeps the other letters. A word in capitals keeps its capitals: the label `HP max` gives the name `hPMax`, and the label `TILE SIZE` gives the name `tILESIZE`. To get the name `hpMax`, write the label `Hp max`. A label that gives no usable name is an error: an empty name, a name that starts with a digit, a reserved name, or the same name for two fields.
 
 A name never changes after the generator writes it. A new label of a field changes no name. A removed field leaves its name in the map, and the generator gives a warning.
 
