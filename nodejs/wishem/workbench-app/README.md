@@ -782,6 +782,20 @@ The test guide of a product model that is not correct is in `tests/bad-model.gui
 
 The tests are `src/script-problems.test.ts` (the functions) and `src/script-problems.watch.test.ts` (the source with a real folder, a held check, and the real check).
 
+## The code check of the product files
+
+`startCodeCheckProblems` (`scripts/code-check-problems.ts`) owns the key `check` of the problem list. It checks each script and each view of the product with the code check of `agent` (`CodeChecker`), one file at a time, and sets the rows of the results.
+
+- It reads the hub through one output port, `code-check-problems`: the code part `product-code`, the part `product` (the definitions), and the part `packages` (`installed.product`). It reads no file from the disk and has no watch.
+- A checked file is a script `scripts/<n>.ts` with `scripts/<n>.script.json`, or a view `views/<n>.tsx` with `views/<n>.view.json`, where `<n>` matches `^[A-Za-z][A-Za-z0-9]*$`. The order is the scripts by name, then the views by name. The input of a check is the input of the agent tools `checkScript` and `checkView`.
+- The queue holds each file one time. The text of a checked code file adds that file. Each other change of a file under `scripts/` or `views/` adds each checked file of that folder. A change of the definitions or of `installed.product` adds each checked file. A result of a file that changed during its check is dropped, and the file is checked again. A file that leaves the list loses its queue entry and its rows at once.
+- While the part `product` is not there, or its model is not loaded, the source checks no file and sets no row. The first pass starts when the source starts with the part there, or when the model loads. During it, the key holds the row `The code check of the scripts and the views runs.`, and the rows of the files that ended. The row leaves when the queue is empty the first time.
+- `codeCheckRows` gives the rows of one result: an `error` row for each problem (`<code> <message>`, with `line` and `column`), a `warning` row for each warning, one `message` row `<n> more problems of <file> are not shown.`, and one `message` row for a `CodeCheckError` of a limit or a fault. A `closed` error gives no row. A problem file outside the folder (`..`, a leading `/`, or a drive letter) gives no file, and its message starts with the last name. `relativeText` removes each absolute path of the folder.
+- A row of the code file or of the sidecar of the checked file has the thing of the script (`scriptThing`) or of the view (`View <n> · <label>`). A row of a helper file has no thing. A row that is equal to an earlier row (source, file, line, column, message) is dropped.
+- `idle()` resolves when the queue is empty and no check runs. `close()` ends the check that runs, closes the checker, and waits for the loop. No `set` comes after it. `log` gets each fault of the source. `testLog` gets `wishem: test: the code check of <name> starts` before each check.
+
+The tests are `src/code-check-problems.test.ts` (`codeCheckRows`), `src/code-check-problems.hub.test.ts` (the source with a real hub and a held fake checker), and `src/code-check-problems.process.test.ts` (a real checker; it needs `pnpm --filter @thrashplay/wishem-agent build` first). The fixture is `tests/fixtures/code-check/`.
+
 ## The component type panel
 
 The panel of one component type shows in the place of the product panel. In the inspector, the button with the label of a component type opens it (`onOpenType` of `EntityInspector`). `Page` holds the open type. `ProductTool` stays mounted and hidden while the panel shows, so its selection stays. `ComponentTypeTool` in `src/tools/` reads the definitions and the parts and gives them to `ComponentTypePanel` of the catalog. The button `Back to the product panel` closes it, and the focus goes to the button of the type in the inspector.
