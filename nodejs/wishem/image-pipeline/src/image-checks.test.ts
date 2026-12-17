@@ -118,60 +118,6 @@ describe('palette', () => {
   })
 })
 
-describe('margin', () => {
-  /**
-   * 20 by 20 with a body of 196 pixels (49 percent).
-   */
-  const body = (extra: (x: number, y: number) => boolean = () => false): Rgba =>
-    make(20, 20, (x, y) => ((x >= 3 && x <= 16 && y >= 3 && y <= 16) || extra(x, y) ? RED : CLEAR))
-
-  it('fails an opaque pixel at the top edge', () => {
-    const verdict = checks.margin(body((x, y) => x === 10 && y === 0))
-    expect(verdict.pass).toBe(false)
-    expect(verdict.reason).toBe('1 pixel in the margin of 1 pixel is not transparent.')
-    expect(verdict.measures).toEqual({ marginPixels: 1, fill: 49.25 })
-  })
-
-  it('passes a clear margin and a fill between 25 and 90 percent', () => {
-    const verdict = checks.margin(body())
-    expect(verdict).toEqual({ pass: true, reason: '', measures: { marginPixels: 0, fill: 49 } })
-  })
-
-  it('takes the width of the margin', () => {
-    expect(
-      checks.margin(
-        body((x, y) => x === 2 && y === 10),
-        { margin: 2 },
-      ).pass,
-    ).toBe(true)
-    expect(
-      checks.margin(
-        body((x, y) => x === 1 && y === 10),
-        { margin: 2 },
-      ).pass,
-    ).toBe(false)
-  })
-
-  it('fails a fill below min and above max', () => {
-    const low = checks.margin(make(10, 10, (x, y) => (x > 0 && x < 3 && y > 0 && y < 3 ? RED : CLEAR)))
-    expect(low.pass).toBe(false)
-    expect(low.reason).toBe('The opaque pixels are 4 percent of the picture, not 25 to 90 percent.')
-    expect(checks.margin(make(10, 10, (x, y) => (x > 0 && x < 9 && y > 0 && y < 9 ? RED : CLEAR))).pass).toBe(true)
-    expect(
-      checks.margin(
-        make(10, 10, (x, y) => (x > 0 && x < 9 && y > 0 && y < 9 ? RED : CLEAR)),
-        { max: 50 },
-      ).pass,
-    ).toBe(false)
-    expect(checks.margin(body(), { min: 50 }).pass).toBe(false)
-  })
-
-  it('compares the limit with the unrounded value', () => {
-    const third = make(3, 1, (x) => (x === 0 ? RED : CLEAR))
-    expect(checks.margin(third, { margin: 0, min: 33.333 })).toMatchObject({ pass: true, measures: { fill: 33.33 } })
-  })
-})
-
 describe('body', () => {
   it('fails two groups of 60 and 40 pixels', () => {
     const verdict = checks.body(

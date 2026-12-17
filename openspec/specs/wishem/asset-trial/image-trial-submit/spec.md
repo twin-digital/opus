@@ -24,7 +24,7 @@ Defines the formal submit of an image trial run: the freeze of the set, the fina
 
 The final check SHALL pass when each of these passes:
 
-- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for `background`); `palette`, `margin`, and `body` on the slots that the gate set names; `setPalette` on all slots; `pair` on `enemy-a` and `enemy-a-2`; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`, with the settings of `gates` of the run;
+- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for `background`); `palette` and `body` on the slots that the gate set names; `setPalette` on all slots; `pair` on `enemy-a` and `enemy-a-2`; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`, with the settings of `gates` of the run. The gates run only in the final check: no stage type of Wishem is a gate, and the in-app agent cannot offer or add one;
 - the made-in-Wishem check of each slot;
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
@@ -35,6 +35,11 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 
 - **WHEN** each slot passes except `enemy-shot`, which has a half-transparent pixel
 - **THEN** the result is `fail`, and the line of `enemy-shot` names the `alpha` gate and its reason
+
+#### Scenario: A failed gate gives its measured value
+
+- **WHEN** `enemy-shot` has 30 colours and the `palette` gate allows 24
+- **THEN** the line of `enemy-shot` has `palette`, the reason, and `measured: colours 30`
 
 #### Scenario: A model command that refuses
 
@@ -70,7 +75,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 #### Scenario: A cleaned picture
 
-- **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Palette check`
+- **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Judge`
 - **THEN** the slot passes the check
 
 ### Requirement: The scripts that can reach the criteria
@@ -89,7 +94,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The result for the designer
 
-`submit` SHALL print, for each slot in the order of the manifest, one line with `pass` or `fail`, each failed gate with its reason, the picture score, and the checked notes; then the set score and its checked notes; then `submit <n>: pass` or `submit <n>: fail`. It SHALL print no threshold, no criteria, no refused bundle, and no path of the private folder. On a pass it SHALL end the run. Exit code 0 SHALL mean that the check ran (pass or fail).
+`submit` SHALL print, for each slot in the order of the manifest, one line with `pass` or `fail`, each failed gate with its name, its reason, and its measured values, the picture score, and the checked notes; then the set score and its checked notes; then `submit <n>: pass` or `submit <n>: fail`. It SHALL print no threshold, no criteria, no refused bundle, and no path of the private folder. On a pass it SHALL end the run. Exit code 0 SHALL mean that the check ran (pass or fail).
 
 #### Scenario: A pass
 

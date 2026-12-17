@@ -366,41 +366,22 @@ describe('image-pipeline', () => {
     expect(body).toContain('Each run asks.')
   })
 
-  it('The check stage types: names each type with its settings and defaults, and what a failed picture does', () => {
+  it('names no trial gate as a stage type', () => {
     const body = text('image-pipeline')
-    const start = body.indexOf('## The check stage types')
-    expect(start).toBeGreaterThan(-1)
-    const section = body.slice(start).split(/\n## /)[0] ?? ''
-    const types: Record<string, string[]> = {
-      'Size check': ['width', 'height'],
-      'Alpha check': ['opaque'],
-      'Palette check': ['colours'],
-      'Margin check': ['margin', 'min', 'max'],
-      'Body check': ['share'],
-      'Set palette check': ['colours'],
-      'Pair check': ['differ'],
-      'Series check': ['keep2Min', 'keep2Max', 'keep3Min', 'keep3Max'],
-    }
-    for (const [type, settings] of Object.entries(types)) {
-      expect(section, type).toContain(`\`${type}\``)
-      for (const setting of settings) {
-        expect(section, `${type} ${setting}`).toContain(`\`${setting}\``)
-      }
-    }
-    for (const part of [
-      'percent of all pixels of the picture',
-      'width in pixels of the frame',
-      'in percent of the opaque pixels of the first picture',
-      'Each check but `Alpha check` counts a pixel with an alpha above 0 as opaque.',
-      '`dropped`',
-      '`result`',
-      '`problem`',
-      'the reference setting `set`',
-      '24',
-      '65, 85, 30, and 50',
+    expect(body).not.toContain('check stage')
+    for (const gate of [
+      'Size check',
+      'Alpha check',
+      'Palette check',
+      'Margin check',
+      'Body check',
+      'Set palette check',
+      'Pair check',
+      'Series check',
     ]) {
-      expect(section, part).toContain(part)
+      expect(body, gate).not.toContain(gate)
     }
+    expect(body).toContain('The judge stage types')
   })
 
   it('The earlier states: gives the five tools, picked, the garbage rules, and the local history', () => {

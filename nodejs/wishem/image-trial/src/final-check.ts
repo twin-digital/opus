@@ -80,9 +80,6 @@ const slotChecks = (
     ['alpha', (p) => checks.alpha(p, slot.name === 'background' ? { opaque: true } : undefined)],
     ['palette', (p) => checks.palette(p, settings('palette'))],
   ]
-  if (slot.name !== 'background') {
-    entries.push(['margin', (p) => checks.margin(p, settings('margin'))])
-  }
   if (!NO_BODY.has(slot.name)) {
     entries.push(['body', (p) => checks.body(p, settings('body'))])
   }
@@ -92,8 +89,8 @@ const slotChecks = (
 const sha256Of = (bytes: Uint8Array | undefined): string =>
   bytes === undefined ? '' : createHash('sha256').update(bytes).digest('hex')
 
-const KNOWN_CHECKS = ['size', 'alpha', 'palette', 'margin', 'body', 'setPalette', 'pair', 'series']
-const REQUIRED_CHECKS = ['palette', 'margin', 'body', 'setPalette', 'pair', 'series']
+const KNOWN_CHECKS = ['size', 'alpha', 'palette', 'body', 'setPalette', 'pair', 'series']
+const REQUIRED_CHECKS = ['palette', 'body', 'setPalette', 'pair', 'series']
 
 /**
  * The problem of a gate set: an unknown check name or a missing required check name, or `undefined` when it is fine.

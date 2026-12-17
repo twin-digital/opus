@@ -1,22 +1,14 @@
 export { builtInDefinitions, imageType } from './definitions.js'
 export {
-  ALPHA_CHECK_TYPE,
   ASSET_TYPE,
-  BODY_CHECK_TYPE,
   FILE_TYPE,
   GENERATE_TYPE,
   JUDGE_TYPE,
-  MARGIN_CHECK_TYPE,
-  PAIR_CHECK_TYPE,
-  PALETTE_CHECK_TYPE,
   PIPELINE_TYPE,
   RECONCILER_SOURCE,
-  SERIES_CHECK_TYPE,
   SERVICES_FIELDS,
   SERVICES_TYPE,
   SET_JUDGE_TYPE,
-  SET_PALETTE_CHECK_TYPE,
-  SIZE_CHECK_TYPE,
 } from './ids.js'
 export { stageTypesOf } from './stage-types.js'
 export type { StageType } from './stage-types.js'

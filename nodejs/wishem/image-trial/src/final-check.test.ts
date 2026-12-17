@@ -69,7 +69,6 @@ const GATES = {
   size: {},
   alpha: {},
   palette: { colours: 24 },
-  margin: { margin: 1, min: 15, max: 90 },
   body: { share: 80 },
   setPalette: { colours: 24 },
   pair: { differ: 8 },
@@ -206,8 +205,8 @@ describe('finalCheck', () => {
   it('runs the gates of D1 on the slots that the gate set names', async () => {
     const { result } = await run({})
     const checks = (name: string) => slot(result, name).gates.map((g) => g.check)
-    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'margin', 'body'])
-    expect(checks('enemy-shot')).toEqual(['size', 'alpha', 'palette', 'margin'])
+    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'body'])
+    expect(checks('enemy-shot')).toEqual(['size', 'alpha', 'palette'])
     expect(checks('background')).toEqual(['size', 'alpha', 'palette'])
   })
 
@@ -221,7 +220,7 @@ describe('finalCheck', () => {
     const files = new Map(slots.map((s) => [s.name, picture(s.width, s.height, block(s.width, s.height))]))
     const { result } = await run({ files, scores: [80, 80, 80] })
     for (const s of result.slots) {
-      expect(s.gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'margin'])
+      expect(s.gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette'])
     }
   })
 
@@ -268,13 +267,11 @@ describe('finalCheck', () => {
       ...GATES,
       palette: { colours: 1 },
       setPalette: { colours: 1 },
-      margin: { margin: 1, min: 70, max: 90 },
     }
     const { result } = await run({ run: runFacts({ gates }) })
     expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'palette')?.verdict.reason).toBe(
       'The picture has 2 colours, more than 1.',
     )
-    expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'margin')?.verdict.pass).toBe(false)
     const set = result.setGates.find((g) => g.check === 'setPalette')
     expect(set?.verdict).toMatchObject({ pass: false, reason: expect.stringContaining('more than 1') as string })
   })
@@ -292,8 +289,7 @@ describe('finalCheck', () => {
   })
 
   it('refuses a gate set with an unknown check before any model call', async () => {
-    const { margin: _margin, ...rest } = GATES
-    const facts = runFacts({ gates: { ...rest, margn: GATES.margin } })
+    const facts = runFacts({ gates: { ...GATES, margn: {} } })
     const { call, calls } = fakeCall([], 0)
     await expect(finalCheck({ run: facts, folder, files: goodFiles(), call, criteriaMark: 'm' })).rejects.toThrow(
       'the gate set of the run has an unknown check: margn',
@@ -302,11 +298,25 @@ describe('finalCheck', () => {
     expect(vi.mocked(madeInWishem)).not.toHaveBeenCalled()
   })
 
+  it('refuses a gate set with the margin gate before any model call', async () => {
+    const { call, calls } = fakeCall([], 0)
+    await expect(
+      finalCheck({
+        run: runFacts({ gates: { ...GATES, margin: { margin: 1, min: 15, max: 90 } } }),
+        folder,
+        files: goodFiles(),
+        call,
+        criteriaMark: 'm',
+      }),
+    ).rejects.toThrow('the gate set of the run has an unknown check: margin')
+    expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
+  })
+
   it('refuses an empty gate set before any model call', async () => {
     const { call, calls } = fakeCall([], 0)
     await expect(
       finalCheck({ run: runFacts({ gates: {} }), folder, files: goodFiles(), call, criteriaMark: 'm' }),
-    ).rejects.toThrow('the gate set of the run has no check: palette, margin, body, setPalette, pair, series')
+    ).rejects.toThrow('the gate set of the run has no check: palette, body, setPalette, pair, series')
     expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
   })
 
@@ -315,7 +325,7 @@ describe('finalCheck', () => {
     const files = goodFiles()
     files.set('enemy-a', picture(6, 6, block(6, 6)))
     const { result } = await run({ run: runFacts({ gates }), files })
-    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'margin', 'body'])
+    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body'])
     expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'size')?.verdict.pass).toBe(false)
   })
 

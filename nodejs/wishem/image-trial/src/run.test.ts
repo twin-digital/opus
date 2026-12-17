@@ -176,6 +176,26 @@ describe('init makes the run folder', () => {
   )
 
   it(
+    'records the four models in run.json, and `none` for a role with no model call',
+    async () => {
+      const made = await setup({
+        agentModel: 'none',
+        judge: { samples: 3, model: 'judge-model', checkModel: 'none' },
+      })
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect([saved.designerModel, saved.agentModel, saved.judge.model, saved.judge.checkModel]).toEqual([
+        'designer-model',
+        'none',
+        'judge-model',
+        'none',
+      ])
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'ends with a fault when the folder exists and is not empty, and changes no file',
     async () => {
       const made = await setup()
