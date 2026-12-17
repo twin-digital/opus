@@ -98,8 +98,9 @@ export interface ProductToolProps {
   /**
    * Gets the model, the component type, and the origin. The origin `component` has the component: the designer
    * pressed the label of a type. The origin `new` has none: the designer made the type with `New component type`.
+   * The origin `list` has none: the designer pressed a row of the list of the component types.
    */
-  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' }) => void
+  onOpenType?: (open: { target: PanelModel; type: Id; component?: Id; origin: 'component' | 'new' | 'list' }) => void
   /**
    * Opens the image tab of an asset of the product. With no value, the panel offers no image tab.
    */
@@ -249,6 +250,7 @@ export const ProductTool = ({
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const productCode = usePart(port, 'product-code') as CodePart | undefined
+  const workbenchCode = usePart(port, 'code') as CodePart | undefined
   const workbenchPaths = usePart(port, ASSET_FILES_ID)
   const productPaths = usePart(port, PRODUCT_ASSET_FILES_ID)
   const files = useMemo(
@@ -561,6 +563,13 @@ export const ProductTool = ({
           onOpenType &&
           ((component, type) => {
             onOpenType({ target: source, type, component, origin: 'component' })
+          })
+        }
+        code={source === 'product' ? productCode : workbenchCode}
+        onOpenListType={
+          onOpenType &&
+          ((type) => {
+            onOpenType({ target: source, type, origin: 'list' })
           })
         }
         newType={

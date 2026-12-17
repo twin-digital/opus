@@ -73,7 +73,7 @@ const remove = (page: Page, short: keyof typeof NAME) =>
   page.getByRole('button', { name: `Remove ${NAME[short]} · ${short}`, exact: true })
 
 const selectDeck = async (page: Page) => {
-  await page.getByRole('button', { name: /^Deck/ }).click()
+  await page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Deck/ }).click()
   await expect(cardsGroup(page)).toBeVisible()
 }
 

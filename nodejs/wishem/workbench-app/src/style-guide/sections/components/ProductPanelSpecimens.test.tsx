@@ -29,6 +29,30 @@ describe('ProductPanelSpecimens', () => {
     )
   })
 
+  it('shows the list of the component types in each state', () => {
+    view.draw(<ProductPanelSpecimens />)
+    const none = specimen('Component type list, no type')
+    expect(none.textContent).toContain('No component types yet.')
+    expect(none.querySelector('[data-type-count]')?.textContent).toBe('0')
+    expect(none.querySelector<HTMLButtonElement>('[data-new-type]')?.disabled).toBe(false)
+    const rows = (name: string) =>
+      Array.from(specimen(name).querySelectorAll('[data-type-row]')).map((row) => row.textContent)
+    expect(rows('Component type list')).toEqual([
+      'CoinScriptView0 entities',
+      'Image2 entities and 1 asset',
+      'SpriteView0 entities',
+    ])
+    const full = specimen('Component type list')
+    expect(full.querySelector('[data-loose-files]')).toBeNull()
+    expect(full.querySelector('[data-force="focus"]')?.textContent).toContain('Image')
+    const loose = specimen('Component type list, no component type')
+    expect(rows('Component type list, no component type')).toHaveLength(2)
+    expect(Array.from(loose.querySelectorAll('[data-loose-files] li')).map((item) => item.textContent)).toEqual([
+      'Broken.tsxView',
+      'Orphan.tsScript',
+    ])
+  })
+
   it('shows the field row of a list of components in each state', () => {
     view.draw(<ProductPanelSpecimens />)
     const lines = (name: string) => Array.from(specimen(name).querySelectorAll('ol li')).map((line) => line.textContent)
