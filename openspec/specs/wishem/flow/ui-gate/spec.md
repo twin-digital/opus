@@ -2,13 +2,13 @@
 
 ## Purpose
 
-The gate of a change and CI run only the UI spec files that the change adds or edits. Only a scheduled run runs the full UI suite. The receipt check needs the same selection as the run.
+The gate of a change and CI run only the UI specs that the change selects. A changed file of `src/` selects all specs of its package and of each package with `test:ui` that depends on it. The receipt check needs the same selection as the run.
 
 ## Requirements
 
 ### Requirement: The UI selection gives one result for each UI package
 
-The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of two results: `none` or a sorted list of spec files. A spec file is a file of `tests/` that ends with `.spec.ts`, `.ui.test.ts`, or `.guide.test.ts`, or the file `tests/local-registry.test.ts`. The result SHALL join the results of all changed files, with no spec two times. No changed file SHALL select all specs.
+The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of three results: `none`, `all`, or a sorted list of spec files. A spec file is a file of `tests/` that ends with `.spec.ts`, `.ui.test.ts`, or `.guide.test.ts`, or the file `tests/local-registry.test.ts`. The result SHALL join the results of all changed files, with no spec two times.
 
 #### Scenario: Two changed files join
 
