@@ -6,13 +6,13 @@ Run each heavy command as `node nodejs/wishem/docs/flow-scripts/heavy.mjs <comma
 
 Read: design.md "Context", D1, D3, "Rules of the tests", "The test guide", "Interfaces", "Package Impact"
 
-Files: `nodejs/wishem/workbench-app/scripts/start.ts`, `nodejs/wishem/workbench-app/src/start.options.test.ts` (new), `nodejs/wishem/workbench-app/src/start.test.ts`, `nodejs/wishem/workbench-app/src/start.agent.guide.test.ts`, `.changeset/2650-start-option-functions.md` (new), `.changeset/2650-workbench-app-dependents.md` (new)
+Files: `nodejs/wishem/workbench-app/scripts/start.ts`, `nodejs/wishem/workbench-app/src/start.options.test.ts` (new), `nodejs/wishem/workbench-app/src/start.test.ts`, `.changeset/2650-start-option-functions.md` (new), `.changeset/2650-workbench-app-dependents.md` (new)
 
 - [ ] 1.1 Write `src/start.options.test.ts` with each case of D1 for `optionsFromArgs` and `claudeAdapterOptions`. Run it and record the failing run (the two exports do not exist yet).
 - [ ] 1.2 Add `optionsFromArgs` and `claudeAdapterOptions` to `scripts/start.ts` as D1 and "Interfaces" say. Make `main` call `optionsFromArgs(process.argv.slice(2))` inside its `try`, and `startWorkbench` call `createClaudeAdapter(claudeAdapterOptions(options, process.env))`. Run the new file until it passes.
 - [ ] 1.3 For each case of D1 that moves, break the code that it checks, run the new case, record the failing line, and put the code back (see "Rules of the tests").
-- [ ] 1.4 Remove from `start.test.ts` the moved child cases: the 4 rows of the `it.each` of the port numbers except `['--port', 'abc']` (K8), the empty `--product` case, the empty `--product-scripts` case, and the four `INIT_CWD` cases (`--model`, `--product`, `--product-scripts`, `--product-views`). Keep K12. Remove the case `WISHEM_AGENT_MODEL ...` from `start.agent.guide.test.ts`.
-- [ ] 1.5 Run step 1, 2, and 3 of "The test guide" and record the output and the exit codes. Run `start.test.ts`, `start.options.test.ts`, and `start.agent.guide.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app` with a turbo filter.
+- [ ] 1.4 Remove from `start.test.ts` the moved child cases: the 4 rows of the `it.each` of the port numbers except `['--port', 'abc']` (K8), the empty `--product` case, the empty `--product-scripts` case, and the four `INIT_CWD` cases (`--model`, `--product`, `--product-scripts`, `--product-views`). Keep K12.
+- [ ] 1.5 Run step 1, 2, and 3 of "The test guide" and record the output and the exit codes. Run `start.test.ts` and `start.options.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app` with a turbo filter.
 - [ ] 1.6 Add the patch changeset `2650-start-option-functions.md` for `@thrashplay/wishem-workbench-app`, and the patch changeset `2650-workbench-app-dependents.md` for `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem`.
 
 ## Task 2: The start cases in the test process

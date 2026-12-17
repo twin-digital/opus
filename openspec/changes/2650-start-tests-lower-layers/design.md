@@ -57,13 +57,13 @@ The new file `src/start.options.test.ts` (no mocks, `// @vitest-environment node
 - `optionsFromArgs(['--no-view-types']).viewTypes` is `false`, and `optionsFromArgs([]).viewTypes` is `true`.
 - `claudeAdapterOptions`: `agentModel` wins over `WISHEM_AGENT_MODEL`; `WISHEM_AGENT_MODEL` applies when `agentModel` is not set; an empty `WISHEM_AGENT_MODEL` gives no `model`; no value gives no `model` key; `claudeCommand` gives `command`.
 
-`main` keeps the format `wishem: <message>` and the exit code 1. The child case K8 (see D3) checks them for one port row, and the child case "rejects the removed option --product-code" stays a child case as K12 for the strict parse in `main`. The case "WISHEM_AGENT_MODEL gives the model to the Claude command" of `start.agent.guide.test.ts` moves to `start.options.test.ts`. The case "the option agentModel gives the model to the Claude command with --model" stays a real guide case: it checks that `startWorkbench` gives the result of `claudeAdapterOptions` to the adapter. `agent/src/adapters/claude.test.ts` already checks that `model` gives `--model`.
+`main` keeps the format `wishem: <message>` and the exit code 1. The child case K8 (see D3) checks them for one port row, and the child case "rejects the removed option --product-code" stays a child case as K12 for the strict parse in `main`. The case "WISHEM_AGENT_MODEL gives the model to the Claude command" stays a real guide case: it checks that `startWorkbench` gives `process.env` to `claudeAdapterOptions`. The case "the option agentModel gives the model to the Claude command with --model" stays a real guide case: it checks that `startWorkbench` gives the result of `claudeAdapterOptions` to the adapter. `agent/src/adapters/claude.test.ts` already checks that `model` gives `--model`.
 
 ### D2: The in-process start helper
 
 The new file `src/test/start-in-process.ts` holds `runInProcess` (see "Interfaces"). It calls `startWorkbench({ ...optionsFromArgs(args), log, ...extra })`. A moved case keeps its command-line arguments, so the options are the same as in the child start. `log` adds each line and `'\n'` to one text, so `output()` gives the same text as the stdout of the child for the lines that `startWorkbench` prints.
 
-A moved case changes only the way it starts and stops. The checks stay. These rules map the child forms:
+`runInProcess` applies the two limits itself (`START_MS` and `CLOSE_MS`, 20 s each); each test timeout is at least 30 s. A moved case changes only the way it starts and stops. The checks stay. These rules map the child forms:
 
 | Child form                                                         | In-process form                                                                |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
@@ -112,7 +112,7 @@ The other 4 rows of the `it.each` of K8, the empty `--product` and `--product-sc
 The new file `src/start.views.in-process.test.ts` takes the child cases of three describe blocks of `start.test.ts`. Each keeps its checks under the rules of D2, and the file keeps the describe names.
 
 - "the generated files of the views": "writes the generated file when the script starts"; "writes the new comment, and prints one line with no prop name, after a label change"; "changes no generated file and prints no line after a change to state.json"; "writes the prop map and the generated file of a new sidecar, with one line for the sidecar"; the child part of "prints the error and continues to serve the page when two labels give one name".
-- "the product links and the product views": each case that starts the script (`startProduct`), also the two cases of the quick restore.
+- "the product links and the product views": each case that starts the script (`startProduct`) except the `INIT_CWD` case (D1), also the two cases of the quick restore.
 - "the prop maps of the product views": each case except the describe "in this process", which stays.
 
 The case "writes and changes no generated file with --no-view-types" is the same as the in-process case "writes and changes no generated file with viewTypes false", except the option. It is removed, and the check of the option is the `--no-view-types` case of D1. The cases "stops with a message when the folder does not exist" and "stops with a message when --product-views has no --product" become refused starts (`rejects.toBeInstanceOf(StartError)`) with the same line checks.
@@ -139,7 +139,7 @@ In `e2e-server.modes.test.ts`:
 
 ### D6: The guide start tests stay at their layer
 
-Each test of the 37 files `src/start*guide*.test.ts` is sorted in "The sort of the tests". A test that does a step of a test guide stays a real start. The flow requires it. A case that is not a step moves only when a lower layer checks the same thing. In this part, only the case `WISHEM_AGENT_MODEL` of `start.agent.guide.test.ts` moves (D1).
+Each test of the 37 files `src/start*guide*.test.ts` is sorted in "The sort of the tests". A test that does a step of a test guide stays a real start. The flow requires it. A case that is not a step moves only when a lower layer checks the same thing. In this part, no guide case moves.
 
 ### D7: The page-server files stay at their layer
 
@@ -155,7 +155,7 @@ The last task measures the same files with the same command as "Time before the 
 - `e2e-server.modes.test.ts`: the cases with no start (the modes, the source checks, the cleanup steps with fake servers) stay. The real starts of `--tasks-fixture` (one), `--task-wish` (the service and the port in use), `--project-build` (both), the stale views folder, the refusal row `['--tasks-fixture', 'tasks-milestone']`, and the cleanup of a real server stay. The cases of D5 move.
 - `start.project-views.test.ts`, `start.view-packages.test.ts`: each case needs the page server (D7).
 - Guide files: each case whose name gives a step (a step number, `step`, or `steps`) needs a real start. The cases with no step:
-  - `start.agent.guide.test.ts`: "WISHEM_AGENT_MODEL ..." moves (D1). "the option agentModel ..." needs a real start (D1). "the stop of the workbench ends the agent before it closes the tool server" needs real processes (the order of the stop). "the scripts of the guide hold the same calls ..." has no start.
+  - `start.agent.guide.test.ts`: "WISHEM_AGENT_MODEL ..." needs a real start (the environment of `startWorkbench`, D1). "the option agentModel ..." needs a real start (D1). "the stop of the workbench ends the agent before it closes the tool server" needs real processes (the order of the stop). "the scripts of the guide hold the same calls ..." has no start.
   - `start.stored-wish-status.guide.test.ts` (8 cases), `start.type-panel.guide.test.ts` (2), `start.wish-box.guide.test.ts` (1): each case runs a wish of the fake Claude command, the write of a real file, and the code storage. No lower layer joins these parts. Real start.
   - `start.tasks-status.guide.test.ts`: "keeps the facts in the file, restores them, ..." checks a restart; "passes the code check of the view of Generator ..." checks the code check process. Real start.
   - `start.bad-model.guide.test.ts`, `start.bytes.guide.test.ts`, `start.import.guide.test.ts`, `start.change-undo.guide.test.ts`: the cases with no step check the output of a start or a route of the page server. They share a start or cost less than 1 s. Real start.
@@ -195,9 +195,9 @@ export const claudeAdapterOptions: (
 export interface InProcessRun {
   /** Each line of `log`, each one with '\n', as one text. */
   output: () => string
-  /** The workbench, or the error of `startWorkbench`. */
+  /** The workbench, or the error of `startWorkbench`; rejects with an error that names the start after START_MS (20 s). */
   started: Promise<Workbench>
-  /** Closes the workbench when it started. Resolves also after a refused start. Can be called more than once. */
+  /** Closes the workbench when it started. Resolves also after a refused start. Can be called more than once; rejects with an error that names the stop after CLOSE_MS (20 s). */
   close: () => Promise<void>
 }
 export const runInProcess: (args: readonly string[], extra?: Partial<WorkbenchOptions>) => InProcessRun
@@ -217,6 +217,8 @@ export const copyTasksFixture: (options: {
 }) => Promise<void>
 ```
 
+`copyTasksFixture` returns with no copy when `<tasksRoot>/workbench/model/state.json` exists. `e2e-server.ts` calls it in place of the `else if` branch.
+
 `@thrashplay/wishem-agent` exports the type `ClaudeAdapterOptions`. The callers: `main` calls `optionsFromArgs`; `startWorkbench` calls `claudeAdapterOptions`; the new test files call `runInProcess`; `e2e-server.ts` calls `tasksRefusal` and `copyTasksFixture`.
 
 ## Package Impact
@@ -232,7 +234,7 @@ Changesets (one for each distinct change, `~/.claude/rules/changesets.md`): `265
 
 ## Bugs that touch the same files
 
-No open issue of the type `Bug` names `start.test.ts`, `e2e-server.modes.test.ts`, `e2e-server.ts`, or a guide start test (search of 2026-12-17). #2621 is a UI test of `tabs.guide.spec.ts`; this change does not touch it.
+No open issue of the type `Bug` names `start.test.ts`, `e2e-server.modes.test.ts`, `e2e-server.ts`, or a guide start test, except #2614 (search of 2026-12-17). #2621 is a UI test of `tabs.guide.spec.ts`; this change does not touch it. #2614 (`start.bad-model.guide.test.ts` fails on main, the repair does not load in time): this change sorts the file and does not change it. The fix stays in #2614. A failure of this file in the run of Task 5.1 is reported, not fixed. #1647 (the workbench prints the restart message at Ctrl+C): K3 and K10 stay child cases and do not change; the fix stays in #1647.
 
 ## Architecture
 
@@ -243,12 +245,11 @@ No package, process, relationship, or import of a package changes. `docs/archite
 Each item is a recommendation. The lead agent or the owner can change it at the review of the plan.
 
 1. **One change, not more.** Each task changes its own files, so each one could merge alone. Recommendation: one change, because #2650 is already part A of the split of #2427, and each extra change repeats a final review.
-2. **The guide start tests stay.** Recommendation: keep each step of a test guide as a real start (flow rule), and move only the case `WISHEM_AGENT_MODEL`. The 8 cases of `start.stored-wish-status.guide.test.ts` (12.0 s) cost the most of the cases with no step. A faster form needs a lower layer that joins the agent, the code storage, and the files. Part E (#2654) can read that cost.
-3. **#2208 stays open.** #2208 asks for a sort of each test of each `start.*` file of `workbench-app` (67 files). This part sorts the files that #2650 names. Recommendation: the comment on #2208 names what is done, and #2208 stays open until part F (#2655) closes it, or the owner closes it.
+2. **The guide start tests stay.** Recommendation: keep each step of a test guide as a real start (flow rule). The 8 cases of `start.stored-wish-status.guide.test.ts` (12.0 s) cost the most of the cases with no step. A faster form needs a lower layer that joins the agent, the code storage, and the files. Part E (#2654) can read that cost.
+3. **#2208 stays open.** #2208 asks for a sort of each test of each `start.*` file of `workbench-app` (70 files `start*.test.ts` in `src/`). This part sorts the files that #2650 names. Recommendation: the comment on #2208 names what is done, and #2208 stays open until part F (#2655) closes it, or the owner closes it.
 4. **The expected saving is smaller than the estimate of #2208.** The estimate was 100 to 200 s. The page-server files are already 16.7 s (were 78.3 s). This part saves an estimated 20 to 30 s of `start.test.ts` and about 4 s of `e2e-server.modes.test.ts`. Recommendation: accept, and report the real numbers in the comment.
 
 ## Risks / Trade-offs
 
 - An in-process start shares the process with the test runner. A process-wide listener of Vite or a change of `process.env` can leak to the next case. Mitigation: each case closes its run, and the `INIT_CWD` cases put back the value.
-- The wiring from `startWorkbench` to `claudeAdapterOptions` is checked only by the case "the option agentModel ..." of the guide (D1), not for the environment value. A break of the environment branch shows in `start.options.test.ts`.
 - `src/start.test.ts` gets smaller, but the new files add their own first start of Vite (about 1 s each).
