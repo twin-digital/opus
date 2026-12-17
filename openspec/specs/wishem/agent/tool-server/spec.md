@@ -1051,7 +1051,7 @@ The tool `addStageType` SHALL take `label`, the optional `each` and `cost` (a nu
 
 ### Requirement: writeScript accepts the key stage of the sidecar
 
-The argument `sidecar` of `writeScript` SHALL accept the key `stage`. A write with no `stage` SHALL keep the key of the sidecar. The check before the write SHALL give the problems of a stage script, and with a problem nothing SHALL be written. A stage script SHALL have a `run` with the stage mark of `stage()`: a `run` made with `task()` is a problem. The prop map of a stage sidecar SHALL map each standard field.
+The argument `sidecar` of `writeScript` SHALL accept the key `stage`. A write with no `stage` SHALL keep the key of the sidecar. The check before the write SHALL give the problems of a stage script, and with a problem nothing SHALL be written. A stage script SHALL have a `run` with the stage mark of `stage()`: a `run` made with `task()` is a problem. The prop map of a stage sidecar SHALL map each standard field to the ID of the field with that label in the component type.
 
 #### Scenario: A stage script with a handler changed
 

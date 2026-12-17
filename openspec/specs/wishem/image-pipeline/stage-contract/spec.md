@@ -155,7 +155,7 @@ The stage context SHALL give `self`, the lookups, `ref`, `bytes`, `fetch`, `secr
 
 ### Requirement: The key stage of a sidecar
 
-The key `stage` of a script sidecar SHALL be an object with the optional keys `state` and `references` (lists of prop names of the prop map), `each` (a boolean), `cost` (a number from 0: the price of one run in US dollars), `from` (a text), and `action` (a text of at most 24 characters). An empty object SHALL be valid. An entry `run` SHALL be a problem. A sidecar with the key `stage` whose script has no task handler `run` SHALL be a problem of the check.
+The key `stage` of a script sidecar SHALL be an object with the optional keys `state` and `references` (lists of prop names), `each` (a boolean), `cost` (a number from 0, in US dollars), `from` (a text), and `action` (a text of at most 24 characters). An empty object SHALL be valid. An entry `run` SHALL be a problem. The check SHALL give a problem for a `run` with no stage mark of `stage()`, and for a prop map that does not map each standard field to the ID of the field with that label.
 
 #### Scenario: An empty key
 
@@ -176,6 +176,16 @@ The key `stage` of a script sidecar SHALL be an object with the optional keys `s
 
 - **WHEN** a sidecar has the key `stage`, and the default export of its script has no task handler `run`
 - **THEN** the check gives the problem `<name>: the script of a stage type is made with stage()`
+
+#### Scenario: A run made with task()
+
+- **WHEN** a sidecar has the key `stage`, and the `run` of its script is made with `task()`
+- **THEN** the check gives the problem `<name>: the script of a stage type is made with stage()`
+
+#### Scenario: A prop map with a different field ID
+
+- **WHEN** the prop map of a stage sidecar maps "input" to the ID of a different field
+- **THEN** the check gives the problem `<file>: the prop map does not map "input" to the standard field "input"`
 
 #### Scenario: A name of state that is not a prop
 

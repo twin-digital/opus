@@ -38,6 +38,20 @@ describe('the stage sidecar check', () => {
 
   it('names only the standard field that the prop map leaves out', () => {
     const { input: _input, ...rest } = fullMap
-    expect(problemsOf(rest)).toEqual(['Flip.script.json: the prop map does not map the standard field "input"'])
+    expect(problemsOf(rest)).toEqual([
+      'Flip.script.json: the prop map does not map "input" to the standard field "input"',
+    ])
+  })
+
+  it('names the standard field that the prop map maps to the ID of a different field of the type', () => {
+    expect(problemsOf({ ...fullMap, input: idOf(STANDARD_FIELDS.length - 1) })).toEqual([
+      'Flip.script.json: the prop map does not map "input" to the standard field "input"',
+    ])
+  })
+
+  it('names the standard field that the prop map maps to an ID that the type does not have', () => {
+    expect(problemsOf({ ...fullMap, input: idOf(999) })).toEqual([
+      'Flip.script.json: the prop map does not map "input" to the standard field "input"',
+    ])
   })
 })

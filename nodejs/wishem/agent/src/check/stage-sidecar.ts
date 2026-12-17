@@ -37,8 +37,9 @@ export const stageSidecarProblems = ({
   const unmapped =
     props === undefined ?
       []
-    : STANDARD_FIELDS.filter(({ name }) => !Object.hasOwn(props, name)).map(
-        ({ name }) => `${file}: the prop map does not map the standard field "${name}"`,
-      )
+    : STANDARD_FIELDS.filter(({ name, type }) => {
+        const result = definition === undefined ? undefined : meetsRequirement(definition, [{ name, type }])
+        return result?.ok === true && props[name] !== result.props[name]
+      }).map(({ name }) => `${file}: the prop map does not map "${name}" to the standard field "${name}"`)
   return [...missingFields, ...unmapped]
 }
