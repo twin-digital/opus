@@ -1,6 +1,6 @@
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import type { CodePart, Model } from '@thrashplay/wishem-core'
+import type { CodePart, Id, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 import {
   collectInputMaps,
@@ -38,6 +38,14 @@ export interface RunToolProps {
    * The stage link of `play`, which the page opens.
    */
   stage: StageState
+  /**
+   * The entity ID that the stage outlines. No value: no outline.
+   */
+  outline?: Id
+  /**
+   * Gets the entity ID of each Alt+click on a view of the stage.
+   */
+  onPick?: (entity: Id) => void
 }
 
 const CONSTRUCT = 'play'
@@ -70,7 +78,7 @@ const useInputMaps = (code: CodePart | undefined) =>
 /**
  * The run controls and the stage of the product construct `play`. The stage takes the keys of the input maps.
  */
-export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
+export const RunTool = ({ port, input, productViews, stage, outline, onPick }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const product = usePart(port, 'product') as Model | undefined
   const entry = constructs?.constructs[CONSTRUCT]
@@ -181,6 +189,8 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
         notes={[...down, ...inputMaps.notes]}
         takesKeys={inputMaps.maps.length > 0}
         frameRef={setFrameElement}
+        outline={outline}
+        onPick={onPick}
       >
         <Renderer port={stagePort} input={stageInput} views={productViews.views} />
       </StageFrame>

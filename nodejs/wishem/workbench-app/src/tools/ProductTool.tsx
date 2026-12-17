@@ -1,4 +1,5 @@
 import type { Reveal } from '../components/reveal.js'
+import { scrollToMark } from '../components/reveal-mark.js'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import {
   ASSET_FILES_ID,
@@ -116,6 +117,10 @@ export interface ProductToolProps {
    * The last go-to of the page from a row of the Problems panel.
    */
   reveal?: Reveal
+  /**
+   * The last pick of the stage. A new `n` selects `entity` of the product.
+   */
+  pick?: { n: number; entity: Id }
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
@@ -245,6 +250,7 @@ export const ProductTool = ({
   makeId,
   problems,
   reveal,
+  pick,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -264,6 +270,9 @@ export const ProductTool = ({
   // The mark of the last go-to to an entity or an asset, and the last `n` that the tool read.
   const [mark, setMark] = useState<Reveal>()
   const [seen, setSeen] = useState<number>()
+  // The last `n` of `pick` that the tool read.
+  const [seenPick, setSeenPick] = useState<number>()
+  const picked = useRef<Id>(undefined)
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
@@ -393,6 +402,20 @@ export const ProductTool = ({
     }
   }
 
+  // A new pick of the stage sets the select Model to `Product` and selects its entity.
+  if (pick === undefined) {
+    if (seenPick !== undefined) {
+      setSeenPick(undefined)
+    }
+  } else if (pick.n !== seenPick) {
+    setSeenPick(pick.n)
+    setSource('product')
+    setCreated(undefined)
+    setMark(undefined)
+    setSelected({ kind: 'entity', id: pick.entity })
+    picked.current = pick.entity
+  }
+
   // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
   if (created !== undefined && model?.entities.some((entity) => entity.id === created.id)) {
     setSelected({ kind: 'entity', id: created.id })
@@ -438,6 +461,15 @@ export const ProductTool = ({
           target.focus === 'type' ? '[data-add-component] [role="combobox"]' : `[data-entity-row="${target.id}"]`,
         )
         ?.focus()
+    }
+  }, [selected])
+
+  // After a pick of the stage, the row of the entity scrolls into view. The focus stays.
+  useLayoutEffect(() => {
+    const id = picked.current
+    if (id !== undefined && selected?.kind === 'entity' && selected.id === id) {
+      picked.current = undefined
+      scrollToMark(wrapper.current?.querySelector(`[data-entity-row="${id}"]`))
     }
   }, [selected])
 

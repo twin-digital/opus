@@ -11,7 +11,6 @@ import {
   type ProductProblem,
 } from '@thrashplay/wishem-core'
 import { Dock, type DockTab } from './components/Dock.js'
-import { LargerStageButton } from './components/LargerStageButton.js'
 import { countProblems } from './components/problem-order.js'
 import { entityScope, START_VIEW, type ProblemScope, type ProblemView } from './components/problem-view.js'
 import { ProblemCounts } from './components/ProblemCounts.js'
@@ -19,6 +18,7 @@ import { problemPlace, type PlaceResult } from './components/problem-place.js'
 import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
 import type { Reveal } from './components/reveal.js'
+import { StageControls } from './components/StageControls.js'
 import { Badge, Splitter, Tabs, ZeroState } from '@thrashplay/wishem-ui'
 import { PagePartsContext } from './tools/page-parts.js'
 import type { PagePort } from './tools/page-port.js'
@@ -105,6 +105,10 @@ interface BelowProps {
   problems: readonly ProductProblem[]
   reveal: Reveal | undefined
   closeGuard: { current?: (next: () => void) => void }
+  /**
+   * The last pick of the stage. A new `n` selects `entity` in the product panel.
+   */
+  pick: { n: number; entity: Id } | undefined
 }
 
 /**
@@ -123,6 +127,7 @@ const Below = ({
   problems,
   reveal,
   closeGuard,
+  pick,
 }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
@@ -137,6 +142,7 @@ const Below = ({
           onEditImage={onEditImage}
           problems={problems}
           {...(reveal && { reveal })}
+          {...(pick && { pick })}
         />
       </div>
       {open && (
@@ -162,6 +168,8 @@ const Below = ({
  */
 const HANDLE_WIDTH = 8
 
+const PRODUCT_PREFIX = 'product:'
+
 interface ContentProps extends BelowProps {
   views: ViewTable
   tools: readonly ToolTab[]
@@ -174,6 +182,14 @@ interface ContentProps extends BelowProps {
   productViews: ProductViews | undefined
   layout: PageLayout
   onLayout: (change: Partial<Omit<PageLayout, 'version'>>) => void
+  /**
+   * Gets the entity ID of each Alt+click on the stage.
+   */
+  onPick: (entity: Id) => void
+  /**
+   * The entity ID that the stage outlines.
+   */
+  outline: Id | undefined
 }
 
 /**
@@ -226,6 +242,9 @@ const Content = ({
   closeGuard,
   layout,
   onLayout,
+  pick,
+  onPick,
+  outline,
 }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -251,6 +270,7 @@ const Content = ({
         problems={problems}
         reveal={reveal}
         closeGuard={closeGuard}
+        pick={pick}
       />
     ),
     ...Object.fromEntries(
@@ -329,15 +349,28 @@ const Content = ({
       {...(fixed && { style: { width: RUN_AREA_DEFAULT } })}
       className={`flex flex-col border-b border-line p-4 min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 ${wide && !fixed ? 'min-w-0 flex-1' : 'shrink-0'} ${larger ? '' : 'min-[1200px]:border-l'}`}
     >
-      {wide && (
-        <LargerStageButton
-          pressed={layout.largerStage}
-          onPress={(largerStage) => {
-            onLayout({ largerStage })
-          }}
-        />
-      )}
-      <RunTool port={port} input={input} productViews={productViews} stage={stage} />
+      <StageControls
+        {...(wide && {
+          larger: {
+            pressed: layout.largerStage,
+            onPress: (largerStage: boolean) => {
+              onLayout({ largerStage })
+            },
+          },
+        })}
+        outline={!layout.hideOutline}
+        onOutline={(shown) => {
+          onLayout({ hideOutline: !shown })
+        }}
+      />
+      <RunTool
+        port={port}
+        input={input}
+        productViews={productViews}
+        stage={stage}
+        {...(outline !== undefined && { outline })}
+        onPick={onPick}
+      />
     </aside>
   )
   return (
@@ -663,6 +696,8 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const productCode = usePart(port ?? NO_PORT, 'product-code') as CodePart | undefined
   const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
+  const pickCount = useRef(0)
+  const [pick, setPick] = useState<{ n: number; entity: Id }>()
   const root = useRef<HTMLDivElement>(null)
   const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
 
@@ -731,6 +766,27 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
     }
     return result
   }
+  // An Alt+click on the stage selects the entity in the product panel, after the check of an open type panel.
+  const onPick = (entity: Id) => {
+    if (product?.entities.some((candidate) => candidate.id === entity) !== true) {
+      return
+    }
+    pickCount.current += 1
+    const n = pickCount.current
+    const show = () => {
+      setReveal(undefined)
+      setOpen(undefined)
+      onTab(GAME_TAB)
+      setPick({ n, entity })
+    }
+    if (open === undefined || closeGuard.current === undefined) {
+      show()
+    } else {
+      closeGuard.current(show)
+    }
+  }
+  const first = layout.hideOutline ? undefined : selection[0]
+  const outline = first?.startsWith(PRODUCT_PREFIX) ? first.slice(PRODUCT_PREFIX.length) : undefined
   return (
     <PaidPortContext value={port}>
       <div ref={root} className='flex h-screen flex-col'>
@@ -765,6 +821,9 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             closeGuard={closeGuard}
             layout={layout}
             onLayout={setLayout}
+            pick={pick}
+            onPick={onPick}
+            outline={outline}
           />
         : <main className='min-h-48 flex-1 overflow-y-auto'>
             <ZeroState label='Workbench' message='Nothing to show yet.' />

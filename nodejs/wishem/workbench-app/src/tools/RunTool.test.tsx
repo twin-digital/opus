@@ -13,11 +13,25 @@ import { act, type ComponentType } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProductViews } from './product-views.js'
-import { RunTool } from './RunTool.js'
+import { RunTool, type RunToolProps } from './RunTool.js'
+import type { StageFrameProps } from '../components/StageFrame.js'
 import { comp } from '../test/components.js'
 import { colorFault, connected, fakeStagePort, updatePart } from '../test/stage.js'
 import { usePart } from './use-part.js'
 import { useStageLink, type StageState } from './use-stage-link.js'
+
+const frames = vi.hoisted(() => [] as unknown[])
+
+vi.mock('../components/StageFrame.js', async (original) => {
+  const actual = await original<typeof import('../components/StageFrame.js')>()
+  return {
+    ...actual,
+    StageFrame: (props: Parameters<typeof actual.StageFrame>[0]) => {
+      frames.push(props)
+      return actual.StageFrame(props)
+    },
+  }
+})
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -89,6 +103,7 @@ interface HarnessProps {
   port: Port
   input: InputPort | undefined
   productViews: ProductViews | undefined
+  extra?: Pick<RunToolProps, 'outline' | 'onPick'>
   /**
    * With a value, the harness gives this stage to the tool and not the stage link.
    */
@@ -98,10 +113,10 @@ interface HarnessProps {
 /**
  * Opens the stage link as the page does, and gives it to the tool.
  */
-const Harness = ({ port, input, productViews, stage }: HarnessProps) => {
+const Harness = ({ port, input, productViews, stage, extra }: HarnessProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const link = useStageLink('play', constructs?.constructs.play)
-  return <RunTool port={port} input={input} productViews={productViews} stage={stage ?? link} />
+  return <RunTool port={port} input={input} productViews={productViews} stage={stage ?? link} {...extra} />
 }
 
 describe('RunTool', () => {
@@ -143,10 +158,17 @@ describe('RunTool', () => {
     inputPort: InputPort | null = input,
     productViews: ProductViews | null = withViews,
     stage?: StageState,
+    extra?: HarnessProps['extra'],
   ) => {
     act(() => {
       root.render(
-        <Harness port={output} input={inputPort ?? undefined} productViews={productViews ?? undefined} stage={stage} />,
+        <Harness
+          port={output}
+          input={inputPort ?? undefined}
+          productViews={productViews ?? undefined}
+          stage={stage}
+          extra={extra}
+        />,
       )
     })
   }
@@ -430,6 +452,44 @@ describe('RunTool', () => {
     await settle()
     expect(stage()?.textContent).toContain('Color #1d4ed8')
     expect(stage()?.textContent).toContain('The product is not reachable. The page tries again.')
+  })
+
+  describe('the pick and the outline', () => {
+    const lastFrame = () => frames.at(-1) as StageFrameProps
+
+    beforeEach(() => {
+      // jsdom has no layout.
+      Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0)
+    })
+    afterEach(() => {
+      Reflect.deleteProperty(Range.prototype, 'getBoundingClientRect')
+    })
+
+    it('gives outline and onPick to the frame of the picture', async () => {
+      const onPick = vi.fn()
+      draw(input, withViews, undefined, { outline: 'e_1', onPick })
+      await running()
+      await welcome(time(0, false))
+      expect(stage()?.textContent).toContain('Color #1d4ed8')
+      expect(lastFrame().outline).toBe('e_1')
+      expect(lastFrame().onPick).toBe(onPick)
+    })
+
+    it('gives no outline and no onPick when the tool gets none', async () => {
+      draw()
+      await running()
+      await welcome(time(0, false))
+      expect(lastFrame().outline).toBeUndefined()
+      expect(lastFrame().onPick).toBeUndefined()
+    })
+
+    it('gives no listener to the frame with a message', () => {
+      const onPick = vi.fn()
+      draw(input, withViews, undefined, { outline: 'e_1', onPick })
+      expect(lastFrame().message).toBeDefined()
+      expect(lastFrame().onPick).toBeUndefined()
+      expect(lastFrame().outline).toBeUndefined()
+    })
   })
 
   it('gives the views of the stage no input port', async () => {

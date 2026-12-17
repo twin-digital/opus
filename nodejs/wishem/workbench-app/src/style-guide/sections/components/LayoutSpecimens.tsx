@@ -1,5 +1,6 @@
 import { Splitter } from '@thrashplay/wishem-ui'
 import { LargerStageButton } from '../../../components/LargerStageButton.js'
+import { StageControls } from '../../../components/StageControls.js'
 import { Dock, type DockTab } from '../../../components/Dock.js'
 import { ProblemCounts } from '../../../components/ProblemCounts.js'
 import { Forced } from '../../Forced.js'
@@ -135,6 +136,16 @@ export const LayoutSpecimens = () => (
     <Specimen label='Larger stage, pressed'>
       <div data-testid='larger-stage-pressed' className='flex flex-col p-4'>
         <LargerStageButton pressed onPress={noop} />
+      </div>
+    </Specimen>
+    <Specimen label='Stage controls'>
+      <div data-testid='stage-controls' className='flex flex-col p-4'>
+        <StageControls larger={{ pressed: false, onPress: noop }} outline onOutline={noop} />
+      </div>
+    </Specimen>
+    <Specimen label='Stage controls, outline off'>
+      <div data-testid='stage-controls-outline-off' className='flex w-72 flex-col p-4'>
+        <StageControls outline={false} onOutline={noop} />
       </div>
     </Specimen>
   </div>

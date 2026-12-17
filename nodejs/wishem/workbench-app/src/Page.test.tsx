@@ -47,7 +47,12 @@ import {
   workbenchModel,
 } from './test/image-page.js'
 
-const seen = vi.hoisted(() => ({ panel: [] as unknown[], product: [] as unknown[], type: [] as unknown[] }))
+const seen = vi.hoisted(() => ({
+  panel: [] as unknown[],
+  product: [] as unknown[],
+  type: [] as unknown[],
+  run: [] as unknown[],
+}))
 
 vi.mock('./components/ProblemsPanel.js', async (original) => {
   const actual = await original<typeof import('./components/ProblemsPanel.js')>()
@@ -66,6 +71,16 @@ vi.mock('./tools/ProductTool.js', async (original) => {
     ProductTool: (props: Parameters<typeof actual.ProductTool>[0]) => {
       seen.product.push(props)
       return actual.ProductTool(props)
+    },
+  }
+})
+vi.mock('./tools/RunTool.js', async (original) => {
+  const actual = await original<typeof import('./tools/RunTool.js')>()
+  return {
+    ...actual,
+    RunTool: (props: Parameters<typeof actual.RunTool>[0]) => {
+      seen.run.push(props)
+      return actual.RunTool(props)
     },
   }
 })
@@ -1017,15 +1032,19 @@ describe('Page', () => {
         thing: { kind: 'entity' as const, entity: 'e_gone0000', label: 'Entity e_gone0000' },
       },
     }
-    const goHub = (options: { second?: boolean; agent?: boolean } = {}) => {
+    const IMAGE_TYPE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+    const ASSET = 'a_00000001-0000-4000-8000-000000000000'
+    const goHub = (options: { second?: boolean; agent?: boolean; run?: boolean; asset?: boolean } = {}) => {
       const hub = createHub({
         subsystems: [
           createStore({ model: { definitions: [definition], entities: state.entities } }),
           createStore({
             id: 'product',
             model: {
+              ...(options.asset && { assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, IMAGE_TYPE)] }] }),
               definitions: [
                 { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+                ...(options.asset ? [{ id: IMAGE_TYPE, label: 'Image', fields: [] }] : []),
               ],
               entities: [
                 {
@@ -1054,14 +1073,16 @@ describe('Page', () => {
           }),
           createProblems(),
           ...(options.agent ? [createWishList()] : []),
+          ...(options.run ? [createConstructList()] : []),
         ],
       })
       hub.start()
       return hub
     }
-    const setup = async (options: { second?: boolean; agent?: boolean } = {}) => {
+    const setup = async (options: { second?: boolean; agent?: boolean; run?: boolean; asset?: boolean } = {}) => {
       const hub = goHub(options)
       const list = attachProblemList(hub)
+      seen.run.length = 0
       seen.panel.length = 0
       seen.product.length = 0
       seen.type.length = 0
@@ -1308,6 +1329,183 @@ describe('Page', () => {
         goTo('Count failed')
         expect(leaveCheck()).toBeNull()
         expect(typePanel()).not.toBeNull()
+      })
+    })
+
+    describe('a pick of the stage', () => {
+      const SECOND = 'e_5b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d'
+      const editor = () => EditorView.findFromDOM(container.querySelector('.cm-editor') as HTMLElement) as EditorView
+      const named = (name: string) =>
+        Array.from(container.querySelectorAll('button')).find((b) => b.textContent === name)
+      const lastRun = () => seen.run.at(-1) as { outline?: string; onPick?: (entity: string) => void }
+      const lastPick = () => (seen.product.at(-1) as { pick?: { n: number; entity: string } }).pick
+      const pick = (entity: string) => {
+        act(() => {
+          lastRun().onPick?.(entity)
+        })
+      }
+      const tabs = () =>
+        Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Workbench"] [role="tab"]'))
+      const selectedTab = () => tabs().find((tab) => tab.getAttribute('aria-selected') === 'true')?.textContent
+      const current = () => container.querySelector('nav [aria-current="true"]')?.getAttribute('data-entity-row')
+      const memory = new Map<string, string>()
+      const chooseWorkbench = () => {
+        const trigger = (
+          Array.from(container.querySelectorAll('label')).find(
+            (item) => item.textContent === 'Model',
+          ) as HTMLLabelElement
+        ).control as HTMLElement
+        act(() => {
+          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+            trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+          }
+        })
+        act(() => {
+          const option = Array.from(document.querySelectorAll('[role="option"]')).find(
+            (item) => item.textContent === 'Workbench (tools)',
+          ) as HTMLElement
+          for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+            option.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+          }
+        })
+      }
+
+      beforeEach(() => {
+        memory.clear()
+        vi.stubGlobal('localStorage', {
+          getItem: (key: string) => memory.get(key) ?? null,
+          setItem: (key: string, value: string) => {
+            memory.set(key, value)
+          },
+        })
+      })
+
+      it('selects the tab Game and the entity', async () => {
+        await setup({ second: true, run: true })
+        act(() => {
+          tabs()
+            .find((tab) => tab.textContent === 'Packages')
+            ?.click()
+        })
+        expect(selectedTab()).toBe('Packages')
+        pick(SECOND)
+        expect(selectedTab()).toBe('Game')
+        expect(lastPick()?.entity).toBe(SECOND)
+        expect(current()).toBe(SECOND)
+      })
+
+      it('gives a new n for each pick', async () => {
+        await setup({ second: true, run: true })
+        pick(SECOND)
+        const first = lastPick()?.n ?? 0
+        pick(SECOND)
+        expect(lastPick()?.n).toBe(first + 1)
+      })
+
+      it('asks Leave with text that is not saved? for a dirty draft, and Cancel keeps the panel', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        act(() => {
+          editor().dispatch({ changes: { from: 0, insert: 'x' } })
+        })
+        pick(SECOND)
+        expect(container.querySelector('[data-leave-check]')?.textContent).toContain(
+          'Leave with text that is not saved?',
+        )
+        expect(typePanel()).not.toBeNull()
+        press(named('Cancel'))
+        expect(typePanel()).not.toBeNull()
+        expect(editor().state.doc.toString().startsWith('x')).toBe(true)
+        expect(lastPick()).toBeUndefined()
+      })
+
+      it('selects the entity at Leave', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        act(() => {
+          editor().dispatch({ changes: { from: 0, insert: 'x' } })
+        })
+        pick(SECOND)
+        press(named('Leave'))
+        expect(typePanel()).toBeNull()
+        expect(lastPick()?.entity).toBe(SECOND)
+        expect(current()).toBe(SECOND)
+      })
+
+      it('closes an open panel with no draft at once', async () => {
+        await setup({ second: true, run: true })
+        goTo('Count failed')
+        pick(SECOND)
+        expect(container.querySelector('[data-leave-check]')).toBeNull()
+        expect(typePanel()).toBeNull()
+        expect(current()).toBe(SECOND)
+      })
+
+      it('changes nothing for an ID that the product does not hold', async () => {
+        await setup({ second: true, run: true })
+        pick(SAMPLE_ENTITY)
+        act(() => {
+          tabs()
+            .find((tab) => tab.textContent === 'Packages')
+            ?.click()
+        })
+        const before = lastPick()
+        pick('e_unknown0')
+        expect(lastPick()).toBe(before)
+        expect(selectedTab()).toBe('Packages')
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+      })
+
+      it('gives RunTool the outline of the product entity of the selection', async () => {
+        await setup({ second: true, run: true })
+        expect(lastRun().outline).toBeUndefined()
+        press(container.querySelectorAll('nav li button')[1])
+        expect(lastRun().outline).toBe(SECOND)
+        pick(SAMPLE_ENTITY)
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+      })
+
+      it('gives no outline with hideOutline', async () => {
+        memory.set(LAYOUT_KEY, JSON.stringify({ version: 1, dockFolded: false, hideOutline: true }))
+        await setup({ second: true, run: true })
+        pick(SAMPLE_ENTITY)
+        expect(current()).toBe(SAMPLE_ENTITY)
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('gives no outline with an asset', async () => {
+        await setup({ run: true, asset: true })
+        selectFirst()
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+        press(container.querySelector('[data-asset-option]') ?? undefined)
+        expect(container.querySelector('[data-asset-label]')).not.toBeNull()
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('gives no outline with a workbench entity', async () => {
+        await setup({ run: true })
+        selectFirst()
+        expect(lastRun().outline).toBe(SAMPLE_ENTITY)
+        chooseWorkbench()
+        selectFirst()
+        expect(lastRun().outline).toBeUndefined()
+      })
+
+      it('writes hideOutline with the toggle', async () => {
+        await setup({ run: true })
+        const toggle = () =>
+          Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Selection outline'))
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+        act(() => {
+          toggle()?.click()
+        })
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('false')
+        expect(JSON.parse(memory.get(LAYOUT_KEY) ?? '{}')).toMatchObject({ hideOutline: true })
+        act(() => {
+          toggle()?.click()
+        })
+        expect(toggle()?.getAttribute('aria-pressed')).toBe('true')
+        expect(JSON.parse(memory.get(LAYOUT_KEY) ?? '{}')).toMatchObject({ hideOutline: false })
       })
     })
 
