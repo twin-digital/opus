@@ -18,7 +18,7 @@ The left column of the product panel SHALL have a section with the name `Compone
 
 ### Requirement: The parts that the product panel reads
 
-The product panel SHALL read only the parts `product`, `store`, `product-code`, `code`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and the part `store` of the stage link. The requirements "The use of each part of the product panel" and "The code parts that the list of the component types reads" limit the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
+The product panel SHALL read only the parts `product`, `store`, `constructs`, `product-asset-files`, `asset-files`, `product-bytes`, and `bytes` of the page port and the part `store` of the stage link. The requirement "The use of each part of the product panel" limits the reads. It SHALL read the parts of the asset files only for the label of an asset. A part of the asset files that is missing or not valid SHALL give no path.
 
 #### Scenario: A part of the asset files that is not valid
 
@@ -30,16 +30,16 @@ The product panel SHALL read only the parts `product`, `store`, `product-code`, 
 - **WHEN** the selected asset of the product has an image hash with no entry in `product-bytes`, and a client of the link sends `product-bytes/add` for that hash with `image/png`, width 2, and height 2
 - **THEN** the header shows `image/png` and `2 × 2 px` with no reload
 
-#### Scenario: A code part that is missing
-
-- **WHEN** the page port reads no part `product-code`
-- **THEN** the list of the component types shows each type of the product with no mark, and no group `No component type`
-
 ## ADDED Requirements
 
 ### Requirement: The code parts that the list of the component types reads
 
-The product panel SHALL read `product-code` for the list of the component types of the model `Game`, and `code` only for the list of the component types of the model `Workbench (tools)`.
+In addition to the parts of the requirement "The parts that the product panel reads", the product panel SHALL read the parts `product-code` and `code` of the page port. It SHALL read `product-code` for the list of the component types of the model `Game`, and `code` only for the list of the component types of the model `Workbench (tools)`.
+
+#### Scenario: A code part that is missing
+
+- **WHEN** the page port reads no part `product-code`
+- **THEN** the list of the component types shows each type of the product with no mark, and no group `No component type`
 
 #### Scenario: The code of the workbench
 
