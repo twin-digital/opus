@@ -17,7 +17,7 @@ describe('constants', () => {
   it('holds the attributes and the scopes', () => {
     expect(PICTURE_ATTRIBUTE).toBe('data-stage-picture')
     expect(WORKBENCH_ATTRIBUTE).toBe('data-stage-workbench')
-    expect(VIEW_SCOPE).toBe('@scope ([data-stage-picture] > *)')
+    expect(VIEW_SCOPE).toBe('@scope ([data-stage-picture] > *) to ([data-stage-workbench])')
     expect(WORKBENCH_SCOPE).toContain('(:root, [data-stage-workbench])')
     expect(WORKBENCH_SCOPE).toContain('to ([data-stage-picture] > *)')
   })
@@ -66,9 +66,9 @@ body { overflow: hidden; }
   it('scopes the runs of the rules and keeps the global at-rules in place', () => {
     expect(squash(scopeCssText(input, VIEW_SCOPE))).toBe(
       squash(`@font-face { font-family: Pix; src: url(pix.woff2); }
-@scope ([data-stage-picture] > *) { button { background: red; font-size: 40px; } body { overflow: hidden; } }
+@scope ([data-stage-picture] > *) to ([data-stage-workbench]) { button { background: red; font-size: 40px; } body { overflow: hidden; } }
 @keyframes spin { to { rotate: 1turn; } }
-@scope ([data-stage-picture] > *) { @media (width > 600px) { .a { color: blue; } } }`),
+@scope ([data-stage-picture] > *) to ([data-stage-workbench]) { @media (width > 600px) { .a { color: blue; } } }`),
     )
   })
 

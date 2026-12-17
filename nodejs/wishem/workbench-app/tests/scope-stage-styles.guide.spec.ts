@@ -288,6 +288,36 @@ test('the error state of a view keeps its look', async ({ page }) => {
   })
 })
 
+test('a rule of a view does not reach the error state of another view', async ({ page }) => {
+  await withView(async () => {
+    const path = join(await folderOfViews(), 'ClearColor.tsx')
+    const original = await readFile(path, 'utf8')
+    try {
+      await writeFile(path, BROKEN)
+      await openWith(
+        page,
+        viewOf('div { background: red !important; color: red !important }', '<div data-probe>Probe</div>'),
+      )
+      const failed = stage(page).getByRole('group', { name: /The view ClearColor\.tsx cannot be drawn\./ })
+      await expect(failed).toBeVisible(WITHIN)
+      const look = () =>
+        failed.evaluate((node) =>
+          [...node.querySelectorAll('div')].map((item) => {
+            const style = getComputedStyle(item)
+            return [style.backgroundColor, style.color].join('|')
+          }),
+        )
+      const before = await look()
+      expect(before.length).toBeGreaterThan(0)
+      await addRules(page)
+      await expect(probe(page)).toHaveCSS('background-color', RED, WITHIN)
+      expect(await look()).toEqual(before)
+    } finally {
+      await writeFile(path, original)
+    }
+  })
+})
+
 test('a CSS file of a view applies to the buttons of the views only', async ({ page }) => {
   await withView(async () => {
     const file = join(await folderOfViews(), 'look.css')
