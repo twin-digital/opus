@@ -23,7 +23,7 @@ export const USAGE = `usage:
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
   wishem-image-trial measures <run>
-  wishem-image-trial evaluate <run>
+  wishem-image-trial evaluate <run> [--image-service <url>]
   wishem-image-trial baseline <run> [--image-service <url>]
   wishem-image-trial compare <run> <run> [<run> ...]
   wishem-image-trial compare <run> --baseline
@@ -138,7 +138,9 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
       return 0
     }
     if (command === 'evaluate' && count === 2) {
-      io.out(`${(await evaluateRun(run, options.submit)).summary}\n`)
+      const imageService = parsed.values['image-service']
+      const arm = { ...(imageService === undefined ? {} : { imageService }), ...options.baseline }
+      io.out(`${(await evaluateRun(run, options.submit, arm)).summary}\n`)
       return 0
     }
     if (command === 'baseline' && count === 2) {

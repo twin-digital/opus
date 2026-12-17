@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
+import { startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
+import { readBaseline } from './baseline.js'
 import { evaluateRun } from './evaluate.js'
 import { writePipelineCopy } from './made-fixture.js'
 import { measureRun } from './measures.js'
@@ -24,6 +26,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const fakeClaude = join(here, '..', '..', 'fake-image-service', 'bin', 'wishem-fake-claude.js')
 
 const folders: string[] = []
+const services: FakeImageService[] = []
+const KEY = 'fake-key-evaluate-4e7a'
 const saved = { claude: process.env.WISHEM_IMAGE_TRIAL_CLAUDE, queue: process.env.WISHEM_FAKE_CLAUDE_QUEUE }
 
 beforeAll(() => {
@@ -45,6 +49,7 @@ afterAll(() => {
 })
 
 afterEach(async () => {
+  await Promise.all(services.splice(0).map((service) => service.close()))
   process.env.WISHEM_IMAGE_TRIAL_CLAUDE = fakeClaude
   delete process.env.WISHEM_FAKE_CLAUDE_QUEUE
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
@@ -102,6 +107,8 @@ const rawPicture = (green = 180): Buffer => {
 const makeWorld = async (
   options: {
     slots?: readonly string[]
+    manifestSlots?: readonly string[]
+    baseline?: boolean
     raws?: Buffer[]
     limits?: Partial<RunFacts['limits']>
     startedAt?: number
@@ -117,7 +124,7 @@ const makeWorld = async (
   const slots = options.slots ?? ['enemy-c']
   await writePipelineCopy(
     copy,
-    slots.map((name) => ({
+    (options.manifestSlots ?? slots).map((name) => ({
       name,
       png: goodPicture(),
       ...(options.raws === undefined ? {} : { raws: options.raws }),
@@ -137,6 +144,7 @@ const makeWorld = async (
     thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT },
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
     project: copy,
@@ -158,7 +166,8 @@ const options = (world: World): SubmitOptions => ({ driver: world.driver, quietM
 
 const doSubmit = (world: World) => within(submit(world.run, options(world)), WAIT_MS, 'the submit')
 
-const evaluate = (world: World) => within(evaluateRun(world.run, options(world)), WAIT_MS, 'the evaluation')
+const evaluate = (world: World, baseline?: Parameters<typeof evaluateRun>[2]) =>
+  within(evaluateRun(world.run, options(world), baseline), WAIT_MS, 'the evaluation')
 
 const raise = (world: World) =>
   writeFile(
@@ -212,6 +221,16 @@ describe('evaluate of a run with a passing submit', () => {
     const two = readPng(await readFile(join(world.privateFolder, 'sheet-2x.png')))
     expect(one.width).toBeGreaterThanOrEqual(8)
     expect([two.width, two.height]).toEqual([one.width * 2, one.height * 2])
+  })
+
+  it('records each written step in run.json', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+
+    await evaluate(world)
+
+    const facts = await readJson(join(world.privateFolder, 'run.json'))
+    expect(facts.writtenSteps).toEqual([{ slot: 'enemy-c', step: 'Recolour' }])
   })
 
   it('picks the passing submit and not the last one', { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -329,6 +348,35 @@ describe('evaluate of a run that failed', () => {
 
     expect(done.outcome).toBe('fail')
     expect(await readJson(join(world.privateFolder, 'evaluation.json'))).toMatchObject({ n: 1, outcome: 'fail' })
+  })
+})
+
+describe('evaluate of a dry run whose slots omit the pair slots', () => {
+  const pairOf = async (world: World) => {
+    const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
+    return (evaluation.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair')?.verdict
+  }
+
+  it('runs the pair gate on the frozen pair slot of the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ slots: ['enemy-a'], manifestSlots: ['enemy-a', 'enemy-a-2'] })
+    await doSubmit(world)
+
+    await evaluate(world)
+
+    expect(await pairOf(world)).toMatchObject({ pass: false })
+  })
+
+  it('runs the pair gate on the pair slot that it freezes as submit 0', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      slots: ['enemy-a'],
+      manifestSlots: ['enemy-a', 'enemy-a-2'],
+      startedAt: Date.now() - 100 * 60_000,
+    })
+
+    await evaluate(world)
+
+    expect(await readdir(join(world.privateFolder, 'submits', '0', 'set'))).toEqual(['enemy-a-2.png', 'enemy-a.png'])
+    expect(await pairOf(world)).toMatchObject({ pass: false })
   })
 })
 
@@ -464,6 +512,87 @@ describe('a refused evaluation call', () => {
       expect(files).not.toContain(name)
     }
   })
+})
+
+describe('the baseline arm at the evaluation', () => {
+  const service = async (): Promise<FakeImageService> => {
+    const started = await startFakeImageService({ key: KEY, images: 'sequence' })
+    services.push(started)
+    return started
+  }
+
+  it(
+    'runs the arm when the run has it, and records it in run.json apart from the run cost',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ baseline: true })
+      await doSubmit(world)
+      const fake = await service()
+
+      const done = await evaluate(world, { imageService: fake.url, key: KEY })
+
+      expect(fake.requests()).toHaveLength(8)
+      expect((await readBaseline(world.run))?.cost.requests).toBe(8)
+      const facts = await readJson(join(world.privateFolder, 'run.json'))
+      expect(facts.baseline).toBe(true)
+      expect(facts.baselineArm).toMatchObject({ options: 8, requests: 8, failed: 0 })
+      expect((facts.baselineArm as { usd: number }).usd).toBeCloseTo(0.64, 6)
+      expect(done.report).toContain('## Baseline arm')
+      expect(done.report).toContain('apart from the budget of the run')
+      expect(await readFile(join(world.privateFolder, 'report.md'), 'utf8')).toBe(done.report)
+      expect(await readdir(world.privateFolder)).not.toContain('gateway.jsonl')
+    },
+  )
+
+  it('makes no request and no record when the run has no arm', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    const fake = await service()
+
+    const done = await evaluate(world, { imageService: fake.url, key: KEY })
+
+    expect(fake.requests()).toHaveLength(0)
+    expect(await readBaseline(world.run)).toBeUndefined()
+    expect(await readJson(join(world.privateFolder, 'run.json'))).not.toHaveProperty('baselineArm')
+    expect(done.report).not.toContain('Baseline arm')
+  })
+
+  it('does not request an option again at a second evaluate', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ baseline: true })
+    await doSubmit(world)
+    const fake = await service()
+    await evaluate(world, { imageService: fake.url, key: KEY })
+
+    await evaluate(world, { imageService: fake.url, key: KEY })
+
+    expect(fake.requests()).toHaveLength(8)
+  })
+
+  it(
+    'keeps the evaluation and ends with exit code 1 when the arm cannot run',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ baseline: true })
+      await doSubmit(world)
+      const fake = await service()
+      let err = ''
+
+      const code = await within(
+        runCli(['evaluate', world.run, '--image-service', fake.url], {
+          io: { out: () => undefined, err: (text) => (err += text) },
+          submit: options(world),
+          baseline: { key: 'wrong-key' },
+        }),
+        WAIT_MS,
+        'the command',
+      )
+
+      expect(code).toBe(1)
+      expect(err).toContain('evaluate: the baseline arm failed:')
+      expect(await readdir(world.privateFolder)).toContain('report.md')
+      expect(await readJson(join(world.privateFolder, 'run.json'))).not.toHaveProperty('baselineArm')
+    },
+  )
 })
 
 describe('the command evaluate', () => {

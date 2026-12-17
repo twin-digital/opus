@@ -81,7 +81,7 @@ const SLOTS = [
   { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
+const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ name }) => name)): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -99,7 +99,7 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
     pin: 'pin-folder',
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
-    slots: slots.map(({ name }) => name),
+    slots: runSlots,
     thresholds: { picture: 41.5, set: 43.5 },
     gates: GATES,
     judge: JUDGE,
@@ -177,6 +177,33 @@ describe('the baseline arm', () => {
       expect(await readBaselineRecord(world.run)).toHaveLength(16)
       await expect(readFile(join(world.privateFolder, 'gateway.jsonl'))).rejects.toThrow()
       expect((await readBaseline(world.run))?.cost.usd).toBeCloseTo(1.28, 6)
+    },
+  )
+
+  it(
+    'runs the pair gate on the frozen file of a slot that is not in the run, and marks the gate advisory',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(
+        BRIEF,
+        [
+          { name: 'enemy-a', width: 32, height: 32 },
+          { name: 'enemy-a-2', width: 16, height: 16 },
+        ],
+        ['enemy-a'],
+      )
+      const service = await startService()
+
+      const { result } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const pair = result.setGates.find(({ check }) => check === 'pair')
+      expect(pair?.verdict).not.toBe('skipped')
+      expect(pair?.advisory).toBe(true)
+      expect(service.requests()).toHaveLength(8)
     },
   )
 

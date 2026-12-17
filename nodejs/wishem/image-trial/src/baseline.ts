@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, loadJudge, type JudgeResult, type ModelCall } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots, type AssetSlot } from '@thrashplay/wishem-trial-game'
+import { readAssetSlots, slotFile, type AssetSlot } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
-import { finalCheck, gateSetProblem, type SubmitResult } from './final-check.js'
+import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './final-check.js'
 import { readJsonLines, readKey } from './gateway.js'
 import { ensureOperatorToken } from './model-command.js'
 import { createPricer, usdText } from './price.js'
@@ -369,6 +369,7 @@ export const runBaseline = async (
       createModelHost({
         command: [process.execPath, modelBin],
         criteria,
+        leakCheck: facts.leakCheck,
         fixedTexts: await judgeFixedTexts(),
         log: join(run, PRIVATE, 'model.jsonl'),
         env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },
@@ -424,7 +425,16 @@ export const runBaseline = async (
       await writeFile(join(run, PRIVATE, FOLDER, 'set', `${slot.name}.png`), best.bytes, { mode: 0o600 })
     }
 
-    const done = await finalCheck({ run: facts, folder: facts.project, files, call, criteriaMark })
+    const gateFiles = new Map<string, Uint8Array>()
+    const everySlot = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
+    const runSlots = facts.slots === 'all' ? everySlot : facts.slots
+    for (const name of gateOnlySlots(runSlots, everySlot)) {
+      const bytes = await readBytes(join(facts.project, slotFile(name)))
+      if (bytes !== undefined) {
+        gateFiles.set(name, bytes)
+      }
+    }
+    const done = await finalCheck({ run: facts, folder: facts.project, files, gateFiles, call, criteriaMark, criteria })
     const problem = [...done.slots.map((slot) => slot.judge), done.set].find((one) => one?.problem !== undefined)
     if (problem !== undefined) {
       throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
