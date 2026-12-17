@@ -35,6 +35,7 @@ export const E2E_SERVERS = [
   'project-build',
   'project-export',
   'problems',
+  'bad-model',
   'problem-selection',
   'problem-filters',
   'stage-restart',

@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --input-map | --run-keys | --stage-keys | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -42,6 +42,9 @@
 // With `--type-panel`, the server is `--wish-box` with its own folders `.e2e-type-panel-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/type-panel/scripts.json`. The model of the product gets the entity of
 // `tests/fixtures/type-panel/entity.json` (a Sprite component with no value). It has the same two routes.
+// With `--bad-model`, the workbench model is the base model in `.e2e-bad-model-model-<id>/`, and the product model is the
+// fixture `tests/fixtures/problems/model` with the comma of line 17 of `state.json` removed (the problem is at 18:5) in
+// `.e2e-bad-model-product-<id>/`. The route `/__bad-model-folders` gives the folder of the product.
 // With `--problem-selection`, the workbench mounts a copy of the sample product (model, scripts, and React views) in
 // the folders `.e2e-problem-selection-{model,product,scripts,views}-<id>/`. The product gets the definition and the
 // entity of `tests/fixtures/problem-selection/additions.json`. After the start, the server sets the rows of
@@ -138,7 +141,7 @@
 // `/__run-problems-folders` answers the four folders.
 // Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `input-map`, `run-keys`, `stage-keys`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -197,6 +200,7 @@ const { values } = parseArgs({
     service: { type: 'string' },
     names: { type: 'boolean' },
     problems: { type: 'boolean' },
+    'bad-model': { type: 'boolean' },
     'problem-selection': { type: 'boolean' },
     'problem-filters': { type: 'boolean' },
     'names-root': { type: 'string' },
@@ -239,6 +243,7 @@ const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
 const withNames = values.names === true
 const withProblems = values.problems === true
+const withBadModel = values['bad-model'] === true
 const withProblemSelection = values['problem-selection'] === true
 const withProblemFilters = values['problem-filters'] === true
 const withProjectBuild = values['project-build'] === true
@@ -300,6 +305,7 @@ const withProduct =
   withWishAdapter ||
   withAssetList ||
   withProblems ||
+  withBadModel ||
   withProblemSelection ||
   withProblemFilters ||
   withSecrets ||
@@ -403,6 +409,10 @@ const assetListFolders = {
 const problemsFolders = {
   model: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-model-'))) : '',
   product: withProblems ? owned(await mkdtemp(resolve(root, '.e2e-problems-product-'))) : '',
+}
+const badModelFolders = {
+  model: withBadModel ? owned(await mkdtemp(resolve(root, '.e2e-bad-model-model-'))) : '',
+  product: withBadModel ? owned(await mkdtemp(resolve(root, '.e2e-bad-model-product-'))) : '',
 }
 const problemSelectionFolders = {
   model: withProblemSelection ? owned(await mkdtemp(resolve(root, '.e2e-problem-selection-model-'))) : '',
@@ -529,6 +539,7 @@ const copy = resolve(
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
   : withProblems ? problemsFolders.model
+  : withBadModel ? badModelFolders.model
   : withProblemSelection ? problemSelectionFolders.model
   : withProblemFilters ? problemFiltersFolders.model
   : withImageList ? imageListFolders.model
@@ -551,6 +562,7 @@ const productCopy =
   : withWishAdapter ? adapterFolders.product
   : withAssetList ? assetListFolders.product
   : withProblems ? problemsFolders.product
+  : withBadModel ? badModelFolders.product
   : withProblemSelection ? problemSelectionFolders.product
   : withProblemFilters ? problemFiltersFolders.product
   : withViewProblems ? viewProblemsFolders.product
@@ -619,6 +631,7 @@ const modeName =
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
   : withProblems ? 'problems'
+  : withBadModel ? 'bad-model'
   : withProblemSelection ? 'problem-selection'
   : withProblemFilters ? 'problem-filters'
   : withImageList ? 'image-list'
@@ -742,6 +755,13 @@ if (withRefsWrite) {
   await cp(resolve(inputMapFixture, 'model'), productCopy, { recursive: true })
 } else if (withProblems) {
   await cp(resolve(root, 'tests', 'fixtures', 'problems', 'model'), productCopy, { recursive: true })
+} else if (withBadModel) {
+  await cp(resolve(root, 'tests', 'fixtures', 'problems', 'model'), productCopy, { recursive: true })
+  // Removes the comma of line 17: the text is not valid JSON at 18:5.
+  const file = resolve(productCopy, 'state.json')
+  const lines = readFileSync(file, 'utf8').split('\n')
+  lines[16] = lines[16].replace(/,$/, '')
+  await writeFile(file, lines.join('\n'))
 } else if (withRunProblems) {
   await cp(resolve(root, 'tests', 'fixtures', 'run-problems', 'model'), productCopy, { recursive: true })
 } else if (withList) {
@@ -986,6 +1006,20 @@ const problemsRoute: Plugin = {
     })
   },
 }
+// Answers the folder of the product of `--bad-model`.
+const badModelRoute: Plugin = {
+  name: 'e2e-bad-model-route',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if ((request.url ?? '').split('?')[0] !== '/__bad-model-folders') {
+        next()
+        return
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end(JSON.stringify({ product: productCopy }))
+    })
+  },
+}
 // Answers the four folders of `--run-problems`.
 const runProblemsRoute: Plugin = {
   name: 'e2e-run-problems-route',
@@ -1216,6 +1250,7 @@ const workbench = await startWorkbench({
   viewTypes: false,
   ...(withBytes ? { plugins: [countBytes] } : {}),
   ...(withProblems ? { plugins: [problemsRoute] } : {}),
+  ...(withBadModel ? { plugins: [badModelRoute] } : {}),
   ...(withRunProblems ? { plugins: [runProblemsRoute] } : {}),
   ...(withProblemSelection ? { plugins: [problemSelectionRoute] } : {}),
   ...(withAgentRing ? { plugins: [agentRingRoute] } : {}),

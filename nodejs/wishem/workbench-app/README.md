@@ -757,6 +757,8 @@ The browser test of the empty panel is in `tests/workbench.spec.ts`. The style g
 
 The test guide of the panel is in `tests/problems.guide.spec.ts` (steps 1 to 9 of step 3 of the change `1636-problems-panel`: the keyboard, a draft that stays, a `state.json` that is not JSON, a reload, a text in a number field, a field type that does not exist, a warning, a repair, and no folder in the text). It uses the mode `--problems` of `scripts/e2e-server.ts`, with the folders `.e2e-problems-{model,product}-<id>/`. The workbench model is the base model, and the product is a copy of the fixture `tests/fixtures/problems/model` (the types `Health` and `Coin`, and two entities). The route `/__problems-folders` gives the product folder. Each step saves its files with a rename and saves the fixture files again at its end. The server removes its folders when it stops.
 
+The test guide of a product model that is not correct is in `tests/bad-model.guide.spec.ts` (step 4 of the change `1663-start-with-bad-model`: the callout, the disabled `Run` with its reason, `Show problems`, the workbench model, and the repair with no reload). It uses the mode `--bad-model` of `scripts/e2e-server.ts`, with the folders `.e2e-bad-model-{model,product}-<id>/`. The product is a copy of the fixture `tests/fixtures/problems/model` with the comma of line 17 of `state.json` removed (the problem is at 18:5). The route `/__bad-model-folders` gives the product folder. The server removes its folders when it stops.
+
 ## The problems of the product scripts
 
 `startScriptProblems` (`scripts/script-problems.ts`) owns the key `scripts` of the problem list. It starts at the call, before the construct starts, and watches the scripts folder with `watchScripts`.
