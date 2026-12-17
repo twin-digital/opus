@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -89,18 +90,23 @@ interface World {
   facts: RunFacts
 }
 
-const rawPicture = (): Buffer => {
+const rawPicture = (green = 180): Buffer => {
   const data = new Uint8Array(8 * 8 * 4)
   for (let y = 1; y < 7; y += 1) {
     for (let x = 1; x < 7; x += 1) {
-      data.set([30, 180, 30, 255], (y * 8 + x) * 4)
+      data.set([30, green, 30, 255], (y * 8 + x) * 4)
     }
   }
   return Buffer.from(writePng({ width: 8, height: 8, data }))
 }
 
 const makeWorld = async (
-  options: { slots?: readonly string[]; raw?: boolean; limits?: Partial<RunFacts['limits']>; startedAt?: number } = {},
+  options: {
+    slots?: readonly string[]
+    raws?: Buffer[]
+    limits?: Partial<RunFacts['limits']>
+    startedAt?: number
+  } = {},
 ): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-evaluate-'))
   folders.push(base)
@@ -115,7 +121,7 @@ const makeWorld = async (
     slots.map((name) => ({
       name,
       png: goodPicture(),
-      ...(options.raw === true ? { raw: rawPicture() } : {}),
+      ...(options.raws === undefined ? {} : { raws: options.raws }),
       width: 8,
       height: 8,
     })),
@@ -239,7 +245,7 @@ describe('evaluate of a run with a passing submit', () => {
 
 describe('the lift of each slot', () => {
   it('shows the final score, the raw score, and final minus raw', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld({ raw: true })
+    const world = await makeWorld({ raws: [rawPicture()] })
     await doSubmit(world)
     const queue = join(world.base, 'queue.txt')
     const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
@@ -256,6 +262,36 @@ describe('the lift of each slot', () => {
     expect(evaluation).toMatchObject({ slots: [{ slot: 'enemy-c', lift: 30, raw: { judge: { score: 40 } } }] })
     assertClean(done.report)
   })
+
+  it.each([
+    { order: [30, 55], picked: 1 },
+    { order: [55, 30], picked: 0 },
+  ])(
+    'takes the raw picture with the highest score of $order',
+    { timeout: TEST_TIMEOUT_MS },
+    async ({ order, picked }) => {
+      const pictures = [rawPicture(100), rawPicture(200)]
+      const world = await makeWorld({ raws: pictures })
+      await doSubmit(world)
+      const queue = join(world.base, 'queue.txt')
+      const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
+      await writeFile(queue, [70, 70, ...order].map(line).join('\n') + '\n')
+      process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+      const done = await evaluate(world)
+
+      const row = done.report.split('\n').find((text) => text.startsWith('| enemy-c'))
+      expect(row).toMatch(/\| 70\.0 \| 55\.0 \| \+15\.0 \|$/)
+      const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
+      const sha256 = `sha256-${createHash('sha256')
+        .update(pictures[picked] as Buffer)
+        .digest('hex')}`
+      expect(evaluation).toMatchObject({
+        slots: [{ slot: 'enemy-c', lift: 15, raw: { sha256, judge: { score: 55 } } }],
+      })
+      assertClean(done.report)
+    },
+  )
 
   it('shows no raw score for a slot with no raw picture', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()

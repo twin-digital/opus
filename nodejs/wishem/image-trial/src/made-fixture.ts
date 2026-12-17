@@ -319,9 +319,9 @@ export interface CopySlot {
   placeholder?: boolean
   png: Buffer
   /**
-   * A raw picture of the Generate stage. It has a byte file in the workbench model folder.
+   * The raw pictures of the Generate stage, in the order of its runs. Each has a byte file in the workbench model folder.
    */
-  raw?: Buffer
+  raws?: Buffer[]
   width: number
   height: number
 }
@@ -334,16 +334,19 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
   const hashOf = (bytes: Uint8Array | string) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
   const entries = slots.map((slot) => ({ ...slot, asset: ident('a', slot.name), frozen: hashOf(slot.png) }))
   const real = await stateOfHubSlots(
-    entries.map(({ asset, name, frozen, placeholder, raw }) => ({
+    entries.map(({ asset, name, frozen, placeholder, raws }) => ({
       asset,
       bytes: frozen,
       specs:
         placeholder ?
           [{ type: FILE_TYPE, output: [frozen], values: { file: frozen } }]
         : [
-            raw === undefined ?
+            raws === undefined || raws.length === 0 ?
               GEN([hashOf(`generated-${name}`)])
-            : { ...GEN([hashOf(raw)]), values: { references: [], runs: [item(hashOf(raw))] } },
+            : {
+                ...GEN([hashOf(raws[0] as Buffer)]),
+                values: { references: [], runs: raws.map((raw) => item(hashOf(raw))) },
+              },
             { type: RECOLOUR_TYPE, output: [frozen] },
           ],
     })),
@@ -356,8 +359,8 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
   )
   await mkdir(join(copy, 'workbench', 'model', 'bytes'), { recursive: true })
   await Promise.all(
-    entries.flatMap(({ raw }) =>
-      raw === undefined ? [] : [writeFile(join(copy, 'workbench', 'model', 'bytes', `${hashOf(raw)}.png`), raw)],
+    entries.flatMap(({ raws }) =>
+      (raws ?? []).map((raw) => writeFile(join(copy, 'workbench', 'model', 'bytes', `${hashOf(raw)}.png`), raw)),
     ),
   )
   await writeFile(
