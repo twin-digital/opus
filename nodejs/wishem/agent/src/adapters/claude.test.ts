@@ -143,6 +143,7 @@ const startRun = async (
     stopMs?: number
     text?: string
     command?: readonly string[] | 'default'
+    model?: string
     aborted?: boolean
   } = {},
 ): Promise<Run> => {
@@ -163,6 +164,7 @@ const startRun = async (
   const adapter = createClaudeAdapter({
     ...(options.command === 'default' ? {} : { command: options.command ?? [process.execPath, FAKE] }),
     ...(options.stopMs === undefined ? {} : { stopMs: options.stopMs }),
+    ...(options.model === undefined ? {} : { model: options.model }),
   })
   return {
     wish,
@@ -267,6 +269,20 @@ describe('untilGone', () => {
 })
 
 describe('createClaudeAdapter: the command', () => {
+  it(
+    'passes the model option to the command with --model, and no --model without the option',
+    async () => {
+      const withModel = await startRun(await baseScript('call-and-reply'), { model: 'model-x' })
+      await within(withModel.done, WAIT)
+      const argv = withModel.record().argv
+      expect(argv.slice(argv.indexOf('--model'), argv.indexOf('--model') + 2)).toEqual(['--model', 'model-x'])
+      const without = await startRun(await baseScript('call-and-reply'))
+      await within(without.done, WAIT)
+      expect(without.record().argv).not.toContain('--model')
+    },
+    TEST_TIMEOUT,
+  )
+
   it(
     'starts the command with the arguments of D8 and no other argument',
     async () => {

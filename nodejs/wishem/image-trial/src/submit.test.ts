@@ -87,7 +87,6 @@ const goodPicture = (width = 8, height = 8): Buffer =>
 
 const GATES = {
   palette: { colours: 24 },
-  margin: { margin: 1, min: 15, max: 90 },
   body: { share: 80 },
   setPalette: { colours: 24 },
   pair: { differ: 8 },
@@ -334,7 +333,7 @@ describe('the refusals of submit', () => {
     expect(result).toEqual({
       code: 1,
       out: '',
-      err: 'submit: the gate set of the run has no check: palette, margin, body, setPalette, pair, series.\n',
+      err: 'submit: the gate set of the run has no check: palette, body, setPalette, pair, series.\n',
     })
     await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
     expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
@@ -566,7 +565,7 @@ describe('the lock of submit', () => {
 })
 
 describe('the text of a result', () => {
-  const verdict = (pass: boolean, reason = '') => ({ pass, reason, measures: {} })
+  const verdict = (pass: boolean, reason = '', measures: Record<string, number> = {}) => ({ pass, reason, measures })
   const judge = (score: number, notes: string[], held = false) => ({
     score,
     notes,
@@ -585,7 +584,10 @@ describe('the text of a result', () => {
         sha256: 'a',
         gates: [
           { check: 'size', verdict: verdict(true) },
-          { check: 'alpha', verdict: verdict(false, '1 pixel is not fully transparent or fully opaque.') },
+          {
+            check: 'alpha',
+            verdict: verdict(false, '1 pixel is not fully transparent or fully opaque.', { partial: 1 }),
+          },
         ],
         made: 'ok',
         judge: judge(70.04, ['The shape is clear.', 'The outline is neat.']),
@@ -612,10 +614,29 @@ describe('the text of a result', () => {
     const rows = formatResult(base())
 
     expect(rows[0]).toBe(
-      'enemy-shot    fail  alpha: 1 pixel is not fully transparent or fully opaque.  judge 70.0: The shape is clear. | The outline is neat.',
+      'enemy-shot    fail  alpha: 1 pixel is not fully transparent or fully opaque. (measured: partial 1)  judge 70.0: The shape is clear. | The outline is neat.',
     )
     expect(rows.at(-2)).toBe('set           judge 66.0: enemy-b does not match the others.')
     expect(rows.at(-1)).toBe('submit 3: fail')
+  })
+
+  it('gives the gate name, the slot, and each measured value of a failed gate', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [
+        {
+          ...result.slots[0],
+          gates: [
+            { check: 'palette', verdict: verdict(false, 'The picture has 30 colours, more than 24.', { colours: 30 }) },
+          ],
+        },
+      ],
+    })
+
+    expect(rows[0]).toContain(
+      'enemy-shot    fail  palette: The picture has 30 colours, more than 24. (measured: colours 30)',
+    )
   })
 
   it('shows a held note without the note', () => {
@@ -636,7 +657,10 @@ describe('the text of a result', () => {
       slots: [{ ...result.slots[1], slot: 'enemy-a' }],
       setGates: [
         { check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88% of the pixels, less than 8%.') },
-        { check: 'setPalette', verdict: verdict(false, 'The set has 30 colours.') },
+        {
+          check: 'setPalette',
+          verdict: verdict(false, 'The set has 30 colours.', { colours: 30, 'colours.enemy-a': 12 }),
+        },
       ],
     })
 
@@ -644,7 +668,7 @@ describe('the text of a result', () => {
       'enemy-a       fail  pair: The pictures differ in 4.88% of the pixels, less than 8%.  judge 61.0: The notes were held back.',
     )
     expect(rows[1]).toBe(
-      'set           setPalette: The set has 30 colours.  judge 66.0: enemy-b does not match the others.',
+      'set           setPalette: The set has 30 colours. (measured: colours 30, colours.enemy-a 12)  judge 66.0: enemy-b does not match the others.',
     )
   })
 })

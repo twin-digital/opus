@@ -40,6 +40,7 @@ The operator starts the workbench of the run with these variables:
 | `WISHEM_MODEL_LOG`       | `<run>/private/model.jsonl`            |
 | `WISHEM_MODEL_COMMAND`   | the path of `wishem-image-trial-model` |
 | `WISHEM_IMAGE_TRIAL_RUN` | `<run>`                                |
+| `WISHEM_AGENT_MODEL`     | `agentModel` of `run.json`             |
 
 ## init
 
@@ -51,7 +52,10 @@ Each path is absolute. The configuration file, the brief, and the criteria file 
 `<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
-`judge`, `designerModel`, and `agentModel`. A missing key or a wrong value ends `init` with
+`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. The workbench
+passes `WISHEM_AGENT_MODEL` to `claude` of the in-app agent with `--model`. The four models (`designerModel`, `agentModel`, `judge.model`, and
+`judge.checkModel`) are texts, and `run.json` and the report hold them. The text `none` records a role with no model
+call. A missing key or a wrong value ends `init` with
 `init: <file>: <key> <fault>` and exit code 1. When the pin check of `pin` fails, `init` prints the fault lines of the
 check, exits with code 1, and makes no folder.
 
@@ -146,7 +150,7 @@ The judge runs through the model host with the model command of the run (`wishem
 Each picture and the set get `judge.samples` samples, one after the other, and one check call. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
-reason, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
+name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
 (`The notes were held back.` for held notes). A failed set gate of `pair` or `series` is on the line of its first slot
 (`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
 `submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
@@ -247,7 +251,8 @@ of numbers (printed as `key value, key value`).
 | `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
 | `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
 | `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
-| `judge runs of a slot`, `set judge runs`, `judge runs`, `check runs`                      | the field `run` of the stages of the pipelines                                    |
+| `judge runs of a slot`, `set judge runs`, `judge runs`                                    | the field `run` of the stages of the pipelines                                    |
+| `stock steps and written steps`                                                           | the stages of the pipelines (a stock step has a type of Wishem)                   |
 | `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
 | `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
 | `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |

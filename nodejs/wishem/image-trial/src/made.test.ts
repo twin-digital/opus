@@ -25,7 +25,7 @@ import {
 } from './made-fixture.js'
 import type { Id } from '@thrashplay/wishem-core'
 import type { SessionLine } from '@thrashplay/wishem-host-nodejs/session-log'
-import { ASSET_TYPE, FILE_TYPE, PALETTE_CHECK_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { ASSET_TYPE, FILE_TYPE, JUDGE_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { madeInWishem, madeOfSlot } from './made.js'
 
 describe('madeOfSlot', () => {
@@ -43,11 +43,11 @@ describe('madeOfSlot', () => {
     expect(verdict([{ asset: A, specs: [{ type: DRAW_TYPE, output: [hash('1')] }] }])).toBe('drawn by code')
   })
 
-  it('passes Generate, a wished stage that changes the pixels, and a Palette check', () => {
+  it('passes Generate, a wished stage that changes the pixels, and a Judge', () => {
     const specs: Spec[] = [
       GEN([hash('1')]),
       { type: RECOLOUR_TYPE, output: [hash('2')] },
-      { type: PALETTE_CHECK_TYPE, output: [hash('2')] },
+      { type: JUDGE_TYPE, output: [hash('2')] },
     ]
     expect(verdict([{ asset: A, specs }])).toBe('ok')
   })

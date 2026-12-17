@@ -89,7 +89,6 @@ export interface Checks {
   size(p: Rgba, s: { width: number; height: number }): Verdict
   alpha(p: Rgba, s?: { opaque?: boolean }): Verdict
   palette(p: Rgba, s?: { colours?: number }): Verdict
-  margin(p: Rgba, s?: { margin?: number; min?: number; max?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
   pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
@@ -104,7 +103,7 @@ export interface Checks {
 }
 
 /**
- * `checks` of the stages folder: the file that the stage scripts of the image checks import.
+ * `checks` of the stages folder: the file with the checks of the final check.
  */
 export const loadChecks = async (): Promise<Checks> => {
   registerVersionHook()

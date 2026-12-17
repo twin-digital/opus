@@ -1,5 +1,5 @@
 /**
- * The checks of the image pipeline. The stage scripts and `loadChecks()` of `./node` use this one file.
+ * The checks of the image pipeline. `loadChecks()` of `./node` and the judge scripts use this one file.
  * The file imports nothing and uses no Node.js API and no random value.
  */
 
@@ -24,7 +24,6 @@ export interface Checks {
   size(p: Rgba, s: { width: number; height: number }): Verdict
   alpha(p: Rgba, s?: { opaque?: boolean }): Verdict
   palette(p: Rgba, s?: { colours?: number }): Verdict
-  margin(p: Rgba, s?: { margin?: number; min?: number; max?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
   pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
@@ -135,40 +134,6 @@ const palette: Checks['palette'] = (p, s) => {
   return colours <= limit ?
       pass({ colours })
     : fail(`The picture has ${String(colours)} colours, more than ${String(limit)}.`, { colours })
-}
-
-const margin: Checks['margin'] = (p, s) => {
-  const frame = s?.margin ?? 1
-  const min = s?.min ?? 25
-  const max = s?.max ?? 90
-  let marginPixels = 0
-  let opaque = 0
-  for (let y = 0; y < p.height; y += 1) {
-    for (let x = 0; x < p.width; x += 1) {
-      if (!isOpaque(p, y * p.width + x)) {
-        continue
-      }
-      opaque += 1
-      if (x < frame || x >= p.width - frame || y < frame || y >= p.height - frame) {
-        marginPixels += 1
-      }
-    }
-  }
-  const fill = total(p) === 0 ? 0 : (opaque / total(p)) * 100
-  const measures = { marginPixels, fill: percent(fill) }
-  if (marginPixels > 0) {
-    return fail(
-      `${count(marginPixels, 'pixel')} in the margin of ${count(frame, 'pixel')} ${marginPixels === 1 ? 'is' : 'are'} not transparent.`,
-      measures,
-    )
-  }
-  if (fill < min || fill > max) {
-    return fail(
-      `The opaque pixels are ${String(percent(fill))} percent of the picture, not ${String(min)} to ${String(max)} percent.`,
-      measures,
-    )
-  }
-  return pass(measures)
 }
 
 /**
@@ -338,4 +303,4 @@ const series: Checks['series'] = (set, s) => {
   return pass(measures)
 }
 
-export const checks: Checks = { size, alpha, palette, margin, body, setPalette, pair, series, coloursOf }
+export const checks: Checks = { size, alpha, palette, body, setPalette, pair, series, coloursOf }

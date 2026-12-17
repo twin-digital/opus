@@ -74,7 +74,6 @@ const goodPicture = (): Buffer => {
 
 const GATES = {
   palette: { colours: 24 },
-  margin: { margin: 1, min: 15, max: 90 },
   body: { share: 80 },
   setPalette: { colours: 24 },
   pair: { differ: 8 },
@@ -198,6 +197,10 @@ describe('evaluate of a run with a passing submit', () => {
     expect(report).toContain('- Tag: wishem/trial/asset-trial-1')
     expect(report).toContain('- Commit: commit-1')
     expect(report).toContain('- sha256 of trial-pin.json: sha-pin-1')
+    expect(report).toContain('- Model of the designer: designer-model')
+    expect(report).toContain('- Model of the in-app agent: agent-model')
+    expect(report).toContain('- Model of the judge: judge-model')
+    expect(report).toContain('- Model of the leak check: check-model')
     expect(report).toContain('Outcome: pass')
     expect(report).toContain('ended: pass at submit 1')
     expect(report).toContain('image cost of the run')

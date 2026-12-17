@@ -18,6 +18,11 @@ export interface RunConfig {
 }
 
 /**
+ * The model of the in-app agent when the configuration file has no `agentModel`.
+ */
+export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5'
+
+/**
  * A fault of a command. The text has no name of the command: the command puts it in front. A `raw` fault is a line of
  * another tool, which the command prints as it is.
  */
@@ -123,7 +128,10 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     checkModel: inner(judgeTable, 'judge', 'checkModel', isText, 'is not a text'),
   }
   const designerModel = need(file, 'designerModel', data.designerModel, isText, 'is not a text')
-  const agentModel = need(file, 'agentModel', data.agentModel, isText, 'is not a text')
+  const agentModel =
+    data.agentModel === undefined ?
+      DEFAULT_AGENT_MODEL
+    : need(file, 'agentModel', data.agentModel, isText, 'is not a text')
   const slots = need(
     file,
     'slots',

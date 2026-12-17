@@ -17,6 +17,10 @@ export interface ClaudeAdapterOptions {
    */
   command?: readonly string[]
   /**
+   * The model for the `--model` argument of the command. With no model, the command has no `--model` argument.
+   */
+  model?: string
+  /**
    * The time between `SIGTERM` and `SIGKILL` at a stop. Default 5000.
    */
   stopMs?: number
@@ -39,9 +43,10 @@ const STDERR_TAIL = 4096
  */
 export const MCP_TOOL_TIMEOUT_MS = 900_000
 
-const argsOf = (request: WishRequest, mcpConfig: string): string[] => [
+const argsOf = (request: WishRequest, mcpConfig: string, model: string | undefined): string[] => [
   '-p',
   'Do the wish that the input gives.',
+  ...(model === undefined ? [] : ['--model', model]),
   '--output-format',
   'stream-json',
   '--verbose',
@@ -231,7 +236,7 @@ export const createClaudeAdapter = (options: ClaudeAdapterOptions = {}): AgentAd
         }
         const stream = createClaudeStream()
         const state = { guarded: false }
-        const ended = await runCommand(command, argsOf(request, mcpConfig), cwd, wishPrompt(request), {
+        const ended = await runCommand(command, argsOf(request, mcpConfig, options.model), cwd, wishPrompt(request), {
           signal,
           stopMs,
           onLine: (line) => {

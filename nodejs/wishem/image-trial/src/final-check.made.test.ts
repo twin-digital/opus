@@ -11,7 +11,6 @@ const OTHER = Buffer.from('other-bytes')
 
 const GATES = {
   palette: {},
-  margin: {},
   body: {},
   setPalette: {},
   pair: {},

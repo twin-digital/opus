@@ -7,7 +7,6 @@
   "thresholds": { "picture": null, "set": null },
   "gates": {
     "palette": { "colours": 24 },
-    "margin": { "margin": 1, "min": 15, "max": 90 },
     "body": { "share": 80 },
     "setPalette": { "colours": 24 },
     "pair": { "differ": 8 },

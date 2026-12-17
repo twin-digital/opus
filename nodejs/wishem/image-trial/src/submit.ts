@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { waitQuiet } from '@thrashplay/wishem-change-check'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
-import { judgeFixedTexts, loadJudge, type JudgeResult } from '@thrashplay/wishem-image-pipeline/node'
+import { judgeFixedTexts, loadJudge, type JudgeResult, type Verdict } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
 import { finalCheck, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
@@ -240,6 +240,14 @@ const judgeText = (judge: JudgeResult | undefined): string | undefined => {
   return judge.notes.length === 0 ? head : `${head}: ${judge.notes.join(' | ')}`
 }
 
+/**
+ * The line of a failed gate: the gate name, the reason, and each measured value.
+ */
+const gateText = (check: string, { reason, measures }: Verdict): string => {
+  const measured = Object.entries(measures).map(([name, value]) => `${name} ${String(value)}`)
+  return `${check}: ${reason}${measured.length === 0 ? '' : ` (measured: ${measured.join(', ')})`}`
+}
+
 const rowOf = (name: string, verdict: string | undefined, parts: readonly (string | undefined)[]): string => {
   const texts = parts.filter((part) => part !== undefined)
   const head = `${name.padEnd(NAME_WIDTH)}${verdict ?? ''}`
@@ -247,20 +255,19 @@ const rowOf = (name: string, verdict: string | undefined, parts: readonly (strin
 }
 
 /**
- * The lines of a result for the designer: one line for each slot, the line of the set, and the summary line. They hold
- * no threshold, no criteria, no refused note, and no path.
+ * The lines of a result for the designer: one line for each slot, the line of the set, and the summary line. Each
+ * failed gate has its name, its reason, and its measured values. The lines hold no judge threshold, no criteria, no
+ * refused note, and no path.
  */
 export const formatResult = (result: SubmitResult): string[] => {
   const failedSet = result.setGates.flatMap(({ check, verdict }) =>
-    verdict === 'skipped' || verdict.pass ? [] : [{ check, text: `${check}: ${verdict.reason}` }],
+    verdict === 'skipped' || verdict.pass ? [] : [{ check, text: gateText(check, verdict) }],
   )
   const attached = (slot: string): string[] =>
     failedSet.filter(({ check }) => ATTACHED.get(check) === slot).map(({ text }) => text)
   const slotRow = (slot: SlotResult): string => {
     const own = attached(slot.slot)
-    const failedGates = slot.gates.flatMap(({ check, verdict }) =>
-      verdict.pass ? [] : [`${check}: ${verdict.reason}`],
-    )
+    const failedGates = slot.gates.flatMap(({ check, verdict }) => (verdict.pass ? [] : [gateText(check, verdict)]))
     return rowOf(slot.slot, slot.pass && own.length === 0 ? 'pass' : 'fail', [
       ...failedGates,
       ...(slot.made === 'ok' ? [] : [`made in Wishem: ${slot.made}`]),

@@ -26,7 +26,6 @@ const KEY = 'fake-key-baseline-91c2'
 const BRIEF = 'brief-text-5d1f: a small shooter with a ship and enemies.'
 const GATES = {
   palette: { colours: 24 },
-  margin: { margin: 1, min: 15, max: 90 },
   body: { share: 80 },
   setPalette: { colours: 24 },
   pair: { differ: 8 },
