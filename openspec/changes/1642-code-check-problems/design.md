@@ -368,7 +368,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 5: the measurement
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, the pid from `onStarted`, read after `idle()` and before `close()`), and `benchRssMb` (the RSS of the bench process before and after). Expected first pass: about 2 s for each file (80 s); with more than 120 s, the run uses `WISHEM_HEAVY_TIMEOUT_MS` with the reason. It removes the folder.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, the pid from `onStarted`, read after `idle()` and before `close()`), and `benchRssMb` (the RSS of the bench process before and after). The measured first pass is in "Measurements". With more than 120 s, the run uses `WISHEM_HEAVY_TIMEOUT_MS` with the reason. It removes the folder.
 
 ## Measurements
 

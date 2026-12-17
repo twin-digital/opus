@@ -10,3 +10,6 @@ T3-M2 | M | the whole-package test ended at exit 124; start.* tests not all run 
 T3-M3 | M | guide step 6 does not explain the missing script Color row | deferred | follow-up, logged by the reviewer
 T3-I2 | I | no failing run on file for the withRunFailure tests and the e2e-ports regexp | fixed | evidence on file: .superpowers/T3-fixer-report.txt
 T3-M4 | M | withRunFailure repeats the D10 syntax rule apart from withoutSyntaxTwins | deferred | follow-up, logged by the reviewer
+T4-I1 | I | design Step 5 still states a first pass of 2 s for each file | fixed | text-only fix in design.md:371 (names Measurements); no re-review needed
+T4-M1 | M | bench skips checker close and folder removal when source.close rejects | deferred | follow-up, logged by the reviewer
+T4-M2 | M | bench hub is not stopped on the failure path; README names no build need | deferred | follow-up, logged by the reviewer
