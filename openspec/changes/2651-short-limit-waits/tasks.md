@@ -7,9 +7,9 @@ Read: design.md "Context", D1, D2, "Interfaces", "Rules of the tests", "The test
 Files: `nodejs/wishem/construct-manager/src/limit-timer.ts`, `nodejs/wishem/construct-manager/src/limit-timer-support.ts`, `nodejs/wishem/construct-manager/src/limit-timer.test.ts`, `nodejs/wishem/construct-manager/src/index.ts`, `nodejs/wishem/construct-manager/src/launchers.ts`, `nodejs/wishem/construct-manager/src/script-host/host.ts`, `nodejs/wishem/construct-manager/src/launchers.restart.test.ts`, `nodejs/wishem/construct-manager/src/script-host/host.restart.test.ts`, `nodejs/wishem/construct-manager/src/check-product-scripts.test.ts`, `nodejs/wishem/construct-manager/README.md`
 Interfaces: produces `LimitTimer`, the option `limitTimer` of `ChildProcessLauncherOptions`, `CheckProductScriptsOptions`, and `ScriptHostOptions`, and `recordingLimitTimer()`
 
-- [ ] 1.1 Write `limit-timer.test.ts` for `recordingLimitTimer()` (records the milliseconds in order; `fire(ms)` calls each pending callback with these milliseconds at once; a cancelled timer does not fire; an unfired timer fires in real time), show the failing run, then add `limit-timer.ts` and `limit-timer-support.ts` and verify the test passes
-- [ ] 1.2 Change the four tests of D2 to the default limits with `recordingLimitTimer()` and `fire(<default>)` at the hold point; show the failing line of each (the code does not use `limitTimer` yet)
-- [ ] 1.3 Route each time-limit timer of `childProcessLauncher`, `checkProductScripts`, and `startScriptHost` through `limitTimer` (D2), and verify the four tests pass and each takes less than 1.5 s
+- [ ] 1.1 Write `limit-timer.test.ts` for `recordingLimitTimer()` (records the milliseconds in order; `fire(ms)` calls each pending callback with these milliseconds at once; a cancelled timer does not fire; an unfired timer fires in real time; `pending(ms)` resolves when a timer with these ms is set, and at once when one is pending), show the failing run, then add `limit-timer.ts` and `limit-timer-support.ts` and verify the test passes
+- [ ] 1.2 Change the four tests of D2 to the default limits with `recordingLimitTimer()` and, after the hold point, `await timer.pending(<default>)` and `fire(<default>)` (hold points in the order of D2: freeze hold, `thaw` hold with the 10000 timer that `thaw()` sets after the hold, `held` line, `pid` line with `pending(5000)`); show the failing line of each (the code does not use `limitTimer` yet)
+- [ ] 1.3 Route each time-limit timer of `childProcessLauncher`, `checkProductScripts`, and `startScriptHost` through `limitTimer` (D2), and verify the four tests pass and each takes less than 3 s (expected below 1 s)
 - [ ] 1.4 Verify that the real-time tests that D2 names still pass, and run each of the four changed tests 10 times (`-t <name>`) with all runs passed
 - [ ] 1.5 Document `limitTimer` in the README of `construct-manager` (the options of the launcher, of `checkProductScripts`, and of the script host), and verify `pnpm --filter @thrashplay/wishem-construct-manager test`, `lint`, and `typecheck` pass (one command each, through `heavy.mjs`)
 
@@ -30,8 +30,8 @@ Read: design.md D1, D4, D5, "Rules of the tests", "The test guide"
 
 Files: `nodejs/wishem/browser-server/src/idle-watcher.test.ts`, `nodejs/wishem/trial-game/src/trial-pin.runner.test.ts`
 
-- [ ] 3.1 Change the two `idle-watcher` tests to `limitSeconds` 1 and `stepSeconds` 1 with a run of 3000 ms (D4); show the failing line of each with a wrong expected value first, then verify the file passes in less than 4 s
-- [ ] 3.2 Change the child of `trial-pin.runner.test.ts` to print its pid at its start and the limit test to `timeoutMs` 2000 (D5); show a failing line first, then verify the file passes in less than 4 s
+- [ ] 3.1 Change the two `idle-watcher` tests to `limitSeconds` 1 and `stepSeconds` 1 with a run of 3000 ms (D4); show the failing line of each with a wrong expected value first, then verify the file passes in less than 6 s (expected about 4.2 s)
+- [ ] 3.2 Change the child of `trial-pin.runner.test.ts` to print its pid at its start and the limit test to `timeoutMs` 2000 (D5); show a failing line first, then verify the file passes in less than 5 s (expected about 2.5 s)
 - [ ] 3.3 Run each changed test 10 times (`-t <name>`) with all runs passed, and verify `lint` and `typecheck` of both packages pass (one command each, through `heavy.mjs`)
 
 ## Task 4: The measure and the issues

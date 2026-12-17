@@ -49,7 +49,7 @@ Before: the time of the test on 2026-12-17. Action: what the task does.
 | agent             | `tools/write-code`: ends at the limit of the check                                    |        2.0 s | Keep: K4                       |
 | workbench-archive | `launcher/pnpm` (3 tests), `launcher/workbench` (3 tests)                             | 1.5 to 2.9 s | Keep: K6                       |
 
-File times before: `launchers.restart` 25.6 s, `host.restart` 10.7 s, `check-product-scripts` 7.2 s, `main.godot` 6.8 s, `idle-watcher` 10.1 s, `trial-pin.runner` 7.6 s. Expected saving: about 35 s of test time.
+File times before: `launchers.restart` 25.6 s, `host.restart` 10.7 s, `check-product-scripts` 7.2 s, `main.godot` 6.8 s, `idle-watcher` 10.1 s, `trial-pin.runner` 7.6 s. Expected saving: about 30 s of test time.
 
 Reasons to keep:
 
@@ -62,18 +62,18 @@ Reasons to keep:
 
 ### D2: `limitTimer` in `construct-manager`
 
-A new option `limitTimer` of `ChildProcessLauncherOptions`, `CheckProductScriptsOptions`, and `ScriptHostOptions`. Each time-limit timer of these functions uses it: `processStartMs`, `startMs` (also the start of the new process in a restart), `thawMs`, `stopMs`, `answerMs` (also the bytes answers), and `startTimeoutMs` of the script host. The ping interval and the other timers stay real timers. The default is a timer with `setTimeout` and `clearTimeout`, so the behavior does not change.
+A new option `limitTimer` of `ChildProcessLauncherOptions`, `CheckProductScriptsOptions`, and `ScriptHostOptions`. Each time-limit timer of these functions uses it: `processStartMs`, `startMs` (also the start of the new process in a restart), `thawMs`, `stopMs`, `answerMs` of a child process, and `startTimeoutMs` of the script host. The ping interval and the other timers stay real timers. The `answerMs` timers of `launcher-tasks.ts` and of `process-bytes.ts` stay real timers. The default is a timer with `setTimeout` and `clearTimeout`, so the behavior does not change.
 
-The test support file gives `recordingLimitTimer()`. It starts a real timer for each call, and it keeps the milliseconds of each call in order. `fire(ms)` calls each pending callback with these milliseconds at once and cancels its real timer. A timer that the code cancelled is not pending.
+The test support file gives `recordingLimitTimer()`. It starts a real timer for each call, and it keeps the milliseconds of each call in order. `fire(ms)` calls each pending callback with these milliseconds at once and cancels its real timer. A timer that the code cancelled or that fired is not pending. `pending(ms)` returns a promise that resolves when a timer with these milliseconds is set and is not cancelled or fired, and at once when one is pending.
 
-Each of the four tests of D1 opens with the default limit and `recordingLimitTimer()`. At its hold point (the `held` line, the `thaw` hold, the freeze hold, the `pid` line) the test calls `fire(<default>)`. Then it expects the same message as before, with the seconds of the default:
+Each of the four tests of D1 opens with the default limit and `recordingLimitTimer()`. After its hold point the test does `await timer.pending(<default>)` and then `timer.fire(<default>)`. Then it expects the same message as before, with the seconds of the default:
 
-- thaws the old process: default `startMs` 10000, `The construct did not start in 10 seconds.`
-- kills an old process that does not thaw: default `thawMs` = `startMs`, `The construct did not start again in 10 seconds.`
-- script host restart: default `startTimeoutMs` 20000, `the script process did not start in 20 seconds`.
-- `checkProductScripts`: defaults 20000 and 5000, the calls `[20000, 5000]`, the reason `load`, and `The check did not end in 5 seconds.`
+- thaws the old process (hold point: the freeze hold): default `startMs` 10000, `The construct did not start in 10 seconds.`
+- kills an old process that does not thaw (hold point: the `thaw` hold): default `thawMs` = `startMs`, both 10000. `thaw()` sets its timer after the hold (`launchers.ts`, `await hold('thaw').then(thaw, ...)`), so the test waits for `pending(10000)` after the hold, not at the hold. The start timer of the new process is cancelled by `next.kill()` before the hold, so only the thaw timer is pending. `The construct did not start again in 10 seconds.`
+- script host restart (hold point: the `held` line): default `startTimeoutMs` 20000, `the script process did not start in 20 seconds`.
+- `checkProductScripts` (hold point: the `pid` line): defaults 20000 and 5000. The `checking` message on the IPC channel sets the 5000 timer, and it has no order with the `pid` line on stdout, so the test waits for `pending(5000)` after the `pid` line. The defaults 20000 and 5000, the calls `[20000, 5000]`, the reason `load`, and `The check did not end in 5 seconds.`
 
-So each of these tests is also the check of its default. The real-time tests that use a short option ("gives ended when the thaw limit kills the old process before its close", `thawMs: 1000`; "applies answerMs to a child process"; `host.test` "rejects when the start does not end in the limit") stay. They check that the real timer fires.
+So each of these tests is also the check of its default. `launchers.test.ts` (lines 319, 332, 341) and `launchers.fork.test.ts` (line 99) already check the 10 s and 20 s defaults. The real-time tests that use a short option ("gives ended when the thaw limit kills the old process before its close", `thawMs: 1000`; "applies answerMs to a child process"; `host.test` "rejects when the start does not end in the limit") stay. They check that the real timer fires.
 
 Alternatives: a new option for each phase (`restartMs`, `freezeMs`). Rejected: each new default needs one more test with a real wait, so the time stays. Fake timers of Vitest: rejected, because the tests use child processes and real input and output.
 
@@ -124,6 +124,7 @@ export interface ScriptHostOptions {
 export interface RecordingLimitTimer extends LimitTimer {
   readonly calls: readonly number[]
   fire(ms: number): void
+  pending(ms: number): Promise<void>
 }
 export const recordingLimitTimer: () => RecordingLimitTimer
 ```
@@ -157,21 +158,23 @@ Changesets: one for `construct-manager`, one for `product-build`, and one for `b
 
 The results are the results after the change. All steps are automated.
 
-1. `pnpm --filter @thrashplay/wishem-construct-manager test src/launchers.restart.test.ts src/script-host/host.restart.test.ts src/check-product-scripts.test.ts` passes. Each of the four tests of D2 takes less than 1.5 s.
+1. `pnpm --filter @thrashplay/wishem-construct-manager test src/launchers.restart.test.ts src/script-host/host.restart.test.ts src/check-product-scripts.test.ts` passes. Each of the four tests of D2 takes less than 3 s (expected below 1 s).
 2. `pnpm --filter @thrashplay/wishem-product-build test src/run/main.godot.test.ts src/run/main.usage.test.ts` passes. The SIGKILL test takes less than 2 s.
-3. `pnpm --filter @thrashplay/wishem-browser-server test src/idle-watcher.test.ts` and `pnpm --filter @thrashplay/wishem-trial-game test src/trial-pin.runner.test.ts` pass in less than 4 s each.
+3. `pnpm --filter @thrashplay/wishem-browser-server test src/idle-watcher.test.ts` and `pnpm --filter @thrashplay/wishem-trial-game test src/trial-pin.runner.test.ts` pass: the `idle-watcher` file in less than 6 s (expected about 4.2 s), and the `trial-pin.runner` file in less than 5 s (expected about 2.5 s).
 
 ## Risks / Trade-offs
 
 - [The check of a default by the milliseconds of the timer does not show that a real timer fires] → The real-time tests with a short option stay (D2).
 - [A short `idle-watcher` or runner limit fails on a busy machine] → Each limit is at least 3 times the expected time, and the 10 runs check it.
-- [`fire(ms)` fires two pending timers with the same milliseconds] → The tests use defaults that differ (10000, 5000, 20000), and the ping timer is not a limit timer.
+- [`fire(ms)` fires two pending timers with the same milliseconds] → `startMs` and `thawMs` both default to 10000, but the start timer of the new process is cancelled before the thaw hold, so one 10000 timer is pending after it. `pending(ms)` shows that the timer is set before `fire`. The ping timer is not a limit timer.
 
 ## Migration Plan
 
 None.
 
-## Owner decisions (recommendations)
+## Decisions of the lead
 
-- **R1** A test that controls the timer and reads the milliseconds of the default counts as "the check of the default" of #2651. Recommended: yes, for the four tests of D2. Otherwise, keep one real-time test for each default, and the saving of Task 1 is about 4 s, not about 18 s.
-- **R2** The tests below 3 s and the tests of K1 to K5 stay. Recommended: yes. A later issue can give a controlled clock to the agent checker or to the bridge worker.
+The lead decided these by autonomous-flow.md "When to ask the owner"; they go in the review issue.
+
+- **R1** A test that controls the timer and reads the milliseconds of the default counts as "the check of the default" of #2651. Decided: yes, for the four tests of D2. Otherwise, keep one real-time test for each default, and the saving of Task 1 is about 4 s, not about 16 s.
+- **R2** The tests below 3 s and the tests of K1 to K5 stay. Decided: yes. A later issue can give a controlled clock to the agent checker or to the bridge worker.
