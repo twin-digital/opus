@@ -27,9 +27,10 @@ const claudeArguments = (prompt: string, model: string) => [
   '--tools',
   'Read',
   '--allowedTools',
-  'Read',
+  'Read(./**)',
   '--permission-mode',
   'dontAsk',
+  '--restricted',
   '--strict-mcp-config',
   '--disable-slash-commands',
   '--safe-mode',
@@ -124,7 +125,7 @@ const resultOf = (stdout: string): string => {
 
 /**
  * Makes the runner of the Claude command (`claude -p`). Each request runs in a new temporary folder that holds
- * the images as `a.png`, `b.png`, and so on, and the folder is removed at the end. The process runs with `--safe-mode`, so it loads no CLAUDE.md, rules, memory, hooks, or plugins of the user. The environment variable
+ * the images as `a.png`, `b.png`, and so on, and the folder is removed at the end. The process runs with `--safe-mode`, so it loads no CLAUDE.md, rules, memory, hooks, or plugins of the user. The `Read` tool reads only the files of the temporary folder (`Read(./**)`, `--restricted`). The environment variable
  * `WISHEM_ART_JUDGE_CLAUDE` replaces the command with one program path.
  */
 export const createClaudeRunner =

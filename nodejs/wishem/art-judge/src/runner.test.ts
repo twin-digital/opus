@@ -70,13 +70,16 @@ describe('createClaudeRunner', () => {
         '--tools',
         'Read',
         '--allowedTools',
-        'Read',
+        'Read(./**)',
         '--permission-mode',
         'dontAsk',
+        '--restricted',
         '--strict-mcp-config',
         '--disable-slash-commands',
         '--safe-mode',
       ])
+      expect(call.args.filter((item) => item === 'Read')).toEqual(['Read'])
+      expect(call.args.indexOf('Read')).toBe(call.args.indexOf('--tools') + 1)
       expect(call.files).toEqual(['a.png', 'b.png'])
       expect(existsSync(call.cwd)).toBe(false)
     },
