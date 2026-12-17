@@ -189,8 +189,11 @@ const afterTicks = async (page: Page, count: number) => {
 // The game reads the key at a tick (50 ms): the key stays down for 3 ticks.
 const tapSpace = async (page: Page) => {
   await page.keyboard.down('Space')
-  await afterTicks(page, 3)
-  await page.keyboard.up('Space')
+  try {
+    await afterTicks(page, 3)
+  } finally {
+    await page.keyboard.up('Space')
+  }
 }
 
 /**
@@ -205,9 +208,8 @@ test('step 5: the stage is as large as the art, and the game plays', async ({ pa
   test.setTimeout(TEST_MS)
   const slots = await slotsOf()
   const background = slots.find((slot) => slot.name === 'background')
-  const ship = slots.find((slot) => slot.name === 'player-ship')
-  if (background === undefined || ship === undefined) {
-    throw new Error('The manifest has no slot background or player-ship')
+  if (background === undefined) {
+    throw new Error('The manifest has no slot background')
   }
   await startGame(page, tasks)
   await run(page).getByRole('button', { name: 'Larger stage', exact: true }).click()
@@ -220,6 +222,18 @@ test('step 5: the stage is as large as the art, and the game plays', async ({ pa
   expect(piecesOf(first, slots).enemies).toHaveLength(21)
   const blocks = piecesOf(first, slots).blocks.length
   expect(blocks).toBe(18)
+
+  // The formation steps and drops.
+  const topOf = async () => {
+    const { enemies } = piecesOf(await spritesOf(page), slots)
+    return {
+      left: Math.min(...enemies.map((enemy) => enemy.left)),
+      top: Math.min(...enemies.map((enemy) => enemy.top)),
+    }
+  }
+  const seen = await topOf()
+  await expect.poll(async () => (await topOf()).left !== seen.left, { timeout: WAIT_MS }).toBe(true)
+  await expect.poll(async () => (await topOf()).top > seen.top, { timeout: DROP_MS }).toBe(true)
 
   // The ship moves.
   const start = piecesOf(first, slots).player
@@ -290,19 +304,6 @@ test('step 5: the stage is as large as the art, and the game plays', async ({ pa
   await expect
     .poll(async () => piecesOf(await spritesOf(page), slots).enemies.length, { timeout: MOVE_MS })
     .toBeLessThan(enemiesBefore)
-
-  // The formation steps and drops.
-  const topOf = async () => {
-    const { enemies } = piecesOf(await spritesOf(page), slots)
-    return {
-      left: Math.min(...enemies.map((enemy) => enemy.left)),
-      top: Math.min(...enemies.map((enemy) => enemy.top)),
-    }
-  }
-  const seen = await topOf()
-  await expect.poll(async () => (await topOf()).left !== seen.left, { timeout: WAIT_MS }).toBe(true)
-  await expect.poll(async () => (await topOf()).top > seen.top, { timeout: DROP_MS }).toBe(true)
-  void ship
 })
 
 test('step 6: a new PNG file of enemy-b changes only the enemies of the middle row', async ({ page, tasks }) => {
