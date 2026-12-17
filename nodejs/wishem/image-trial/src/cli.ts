@@ -1,5 +1,7 @@
 import { parseArgs } from 'node:util'
 import { calibrate, formatCalibration } from './calibrate.js'
+import { runBaseline, formatBaseline, type BaselineOptions } from './baseline.js'
+import { compareBaseline } from './compare-baseline.js'
 import { compareRuns } from './compare.js'
 import { RunError } from './config.js'
 import { evaluateRun } from './evaluate.js'
@@ -22,7 +24,9 @@ export const USAGE = `usage:
   wishem-image-trial status <run>
   wishem-image-trial measures <run>
   wishem-image-trial evaluate <run>
+  wishem-image-trial baseline <run> [--image-service <url>]
   wishem-image-trial compare <run> <run> [<run> ...]
+  wishem-image-trial compare <run> --baseline
   wishem-image-trial calibrate <run> --pictures <folder>
   wishem-image-trial scan <run> --transcript <file> --path <path> [--path <path> ...]
 `
@@ -40,6 +44,7 @@ export interface CliOptions {
   repo?: string
   clock?: () => number
   submit?: SubmitOptions
+  baseline?: BaselineOptions
   /**
    * Ends the command `gateway`. The default is `SIGTERM` or `SIGINT`.
    */
@@ -72,6 +77,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         pictures: { type: 'string' },
         transcript: { type: 'string' },
         path: { type: 'string', multiple: true },
+        baseline: { type: 'boolean' },
       },
     })
   } catch {
@@ -133,6 +139,19 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
     }
     if (command === 'evaluate' && count === 2) {
       io.out(`${(await evaluateRun(run, options.submit)).summary}\n`)
+      return 0
+    }
+    if (command === 'baseline' && count === 2) {
+      const imageService = parsed.values['image-service']
+      const { result } = await runBaseline(run, {
+        ...(imageService === undefined ? {} : { imageService }),
+        ...options.baseline,
+      })
+      io.out(`${formatBaseline(result).join('\n')}\n`)
+      return 0
+    }
+    if (command === 'compare' && count === 2 && parsed.values.baseline === true) {
+      io.out(await compareBaseline(run))
       return 0
     }
     if (command === 'compare' && count >= 3) {
