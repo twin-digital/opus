@@ -1,0 +1,13 @@
+# Ledger
+
+Plan of #1655.
+
+## Decisions of the planner
+
+- Ruling: one change with 6 tasks. The mark and the walks have no use without the runner and the bar, so no part merges alone. Cost if wrong: one more final review.
+- Ruling: a step is one change input, one closed group of `changes/group` marks of one source, or one wish (D3). Cost if wrong: the walk of `lastStep`.
+- Ruling: the rewind of an undo carries `step: 'undo'` and `redo`, the input before the request; a redo is a rewind with `step: 'redo'` (D1). Cost if wrong: the form of `RewindPayload`.
+- Ruling: `update/send` and `tasks/` stop the undo with the limit `result` (FR-M3 of #2070). Cost if wrong: one row of the class table.
+- Ruling: the page sends `agent/undo` for a wish step; the agent runner marks its rewind (D8, D9). Cost if wrong: one send path of the tool.
+- Ruling: the bar of #1591 gets a second `Button`; the buttons name the step; no new token. The autonomous flow decides the look with no visual companion. Cost if wrong: the text of two buttons.
+- Open owner decisions with recommendations: design.md "Open owner decisions".
