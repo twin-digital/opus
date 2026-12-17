@@ -159,17 +159,26 @@ While the `set-asset-name` input waits, the text input SHALL be read-only and th
 
 ### Requirement: Replace image uploads a file and sets the image of the asset
 
-`Replace image` SHALL open the file picker of the web browser for one file. The page SHALL read the media type from the bytes of the file, upload the file with `POST /import`, and then send one `product/set-field` input on the image field of the asset with the new hash. The image field SHALL be the field of the picture of the header, else the first `bytes` field that accepts an image.
+`Replace image` SHALL open the file picker of the web browser for one file. The page SHALL read the media type from the bytes of the file and upload the file with `POST /import`. The image field SHALL be the field of the picture of the header, else the first `bytes` field that accepts an image.
 
 #### Scenario: Replace with a second PNG
 
-- **WHEN** the asset `hero` is selected, and the designer presses `Replace image` and selects `Gold Ring.png`
+- **WHEN** the asset `hero` has no image pipeline and is selected, and the designer presses `Replace image` and selects `Gold Ring.png`
 - **THEN** the hub records one `product/set-field` input with the hash of `Gold Ring.png` on the image field of `hero`, and the header and the thumbnail show the new picture
 
 #### Scenario: The stage
 
 - **WHEN** two entities use the asset `hero` in the running product, and the designer replaces its image
 - **THEN** the stage draws the new picture for each of the two entities
+
+### Requirement: Replace image sets the file of a File stage
+
+After the upload, when the first stage in the list of the pipeline of the asset is an enabled `File` stage, the page SHALL send one `store/set-field` input on the `file` field of that stage with the new hash. Else the page SHALL send one `product/set-field` input on the image field of the asset with the new hash.
+
+#### Scenario: Replace the image of an asset with a File stage
+
+- **WHEN** the image asset `hero` has a pipeline whose first stage is an enabled `File` stage, and the designer presses `Replace image` and selects `Gold Ring.png`
+- **THEN** the hub records one `store/set-field` input with the hash of `Gold Ring.png` on the `file` field of that stage, and no `product/set-field` input
 
 ### Requirement: The refusals of Replace image
 

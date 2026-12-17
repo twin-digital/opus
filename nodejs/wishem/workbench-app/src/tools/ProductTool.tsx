@@ -12,6 +12,7 @@ import {
 } from '@thrashplay/wishem-core'
 import {
   actions,
+  fileStageOf,
   garbagePlan,
   GENERATE_TYPE,
   projectCost,
@@ -623,13 +624,26 @@ export const ProductTool = ({
           input && source === 'product' ?
             async (id, file) => {
               const target = product.assets.find((candidate) => candidate.id === id)
-              const field = target && assetImageField(target, product.definitions)
+              const stage = workbench && fileStageOf(product, workbench, id)
+              const stageField =
+                stage &&
+                workbench.definitions
+                  .flatMap((definition) => definition.fields)
+                  .find((candidate) => candidate.id === stage.field)
+              if (stage && stageField?.type !== 'bytes') {
+                return { saved: false, reason: 'The File stage has no file field.' }
+              }
+              const field =
+                stage ?
+                  { component: stage.component, field: stage.field, accept: stageField?.accept ?? [] }
+                : target && assetImageField(target, product.definitions)
               if (!field) {
                 return { saved: false, reason: 'The asset has no image field.' }
               }
+              const type = stage ? 'store' : 'product'
               return replaceImage(file, field, async (change) =>
                 toChange(
-                  await sendInput(input, { type: `product/${change.operation}`, payload: change.payload }),
+                  await sendInput(input, { type: `${type}/${change.operation}`, payload: change.payload }),
                   'the image',
                 ),
               )

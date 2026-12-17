@@ -65,6 +65,29 @@ A measure whose source is missing SHALL have the value `not recorded` and SHALL 
 - **WHEN** the criteria marks differ
 - **THEN** the table has no score row, and the line about the scores is printed
 
+### Requirement: The baseline arm
+
+`wishem-image-trial baseline <run>` SHALL send the brief and the slot list of the run to the image service with a plain prompt (the text of the brief, then the name and the description of the slot), with no Wishem stage. It SHALL make 8 options for each slot. The picture judge SHALL pick the best option of each slot by its picture score. The picked pictures SHALL get the final check of a submit (the gates, the picture judge, and the set judge). The requests SHALL go direct to the image service, and their cost SHALL count apart from the budget of the run and SHALL show in the last line of the output and in `private/baseline/report.md`. The judge calls SHALL use the model command of the run with the operator token. The command SHALL make no request when the run has no thresholds, no valid gate set, no brief, or no criteria, or when a prompt has more than 2000 characters. A slot whose size the image service does not take SHALL get its requests at the nearest size with the same aspect ratio that the service takes, each option SHALL be scaled to the slot size with nearest-neighbour before the judge, and the request size SHALL show in the record and in the report. A slot with no such size SHALL get no request. The arm SHALL send 8 requests for each slot and no more. A run that has `private/baseline/result.json` SHALL give `baseline: the baseline of the run exists.` and exit code 1.
+
+#### Scenario: A baseline
+
+- **WHEN** a run has 2 slots and one of them has a size that the service does not take
+- **THEN** the service gets 16 requests, the options of the second slot are scaled to its size, each slot has 8 option files at slot size, and the best option of each slot is in `private/baseline/set/`
+
+#### Scenario: A repeated baseline
+
+- **WHEN** `baseline` runs again after a fault of the judge, and the option files exist
+- **THEN** it sends no request for an option that has a file
+
+### Requirement: The compare of a run with its baseline
+
+`wishem-image-trial compare <run> --baseline` SHALL print a table with the picture score and the gate result of each slot, the set score and the set gate result, and the image cost, for the run (from `private/evaluation.json` and the gateway record) and for the baseline arm. When the judge versions differ, it SHALL print no score and SHALL print `scores are not compared: the judge version or the criteria differ`. A run with no evaluation SHALL give `compare: <run> has no evaluation; run evaluate first`, and a run with no baseline SHALL give `compare: <run> has no baseline; run baseline first`, both with exit code 1.
+
+#### Scenario: The run against the baseline
+
+- **WHEN** a run has an evaluation and a baseline with the same judge version
+- **THEN** the table has one row for each slot and the set, with the score of each arm, and a cost row that shows the cost of the baseline apart from the budget of the run
+
 ### Requirement: The calibration of the thresholds
 
 `wishem-image-trial calibrate <run> --pictures <folder>` SHALL read the subfolders `good`, `middle`, and `bad` of the folder, each with PNG files named `<slot>.png`, and SHALL score each picture with the picture judge, and each subfolder that holds all slots of the run with the set judge, through the model command of the run with the operator token. It SHALL write `private/calibration.json` and print the mean, the lowest, and the highest score of each label, and the proposed thresholds: the picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture score, with one decimal; the set threshold is the mean of the `good` and the `middle` set scores. It SHALL print `the owner approves the thresholds` and SHALL NOT write a threshold into any configuration. A label with no picture SHALL give `calibrate: <folder>/<label> has no picture` and exit code 1.
