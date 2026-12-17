@@ -40,6 +40,7 @@ describe('the root entry', () => {
         'PIPELINE_NOTES',
         'RESERVED_NOTES',
         'STAGE_FIELDS',
+        'STAGE_MARK',
         'stage',
         'stageMark',
       ].sort(),

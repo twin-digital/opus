@@ -198,6 +198,7 @@ export default {
 
 - `timeLimit`: the seconds that a run can last. An integer from 1 to 3600. The default is 120. Another value throws a `TypeError` (`The time limit of a task is an integer from 1 to 3600 seconds.`) when the code file loads.
 - `TASK_MARK`: `Symbol.for('wishem.task')`. The mark of a task is a property with this key. It holds the frozen options `{ timeLimit }`. A copy of the package that a bundle holds makes the same mark as the copy of the loader.
+- `STAGE_MARK`: `Symbol.for('wishem.stage')`. `stage()` sets this mark on its `run` task. `task()` does not set it. The type of the task of `stage()` has the same brand.
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.

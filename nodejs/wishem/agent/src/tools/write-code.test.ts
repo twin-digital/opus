@@ -1532,12 +1532,12 @@ describe('writeScript accepts the key stage of the sidecar', () => {
   )
 
   it(
-    'accepts a task as the handler run',
+    'accepts a script made with stage()',
     async () => {
       const r = await rig()
       const { sidecar } = await flipType(r)
       const code =
-        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Flip.script.gen.js'\n\nexport default { run: task(async () => undefined) } satisfies Handlers<'run'>\n"
+        "import { stage } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Flip.script.gen.js'\n\nexport default stage(() => ({ pictures: [] })) satisfies Handlers<'run'>\n"
 
       const result = await write(r, code, sidecar)
 
