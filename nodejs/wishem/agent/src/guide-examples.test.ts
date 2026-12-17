@@ -6,6 +6,7 @@ import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER } from './guide.js'
+import { PROJECT_GUIDE_FILE } from './project-guide.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 import type { Block } from '../tests/markdown-blocks.js'
 
@@ -50,13 +51,56 @@ const GENERATED = new Map([
   [join(PACKAGE_FOLDER, 'guide', 'Upscale.script.gen.ts'), stageTypes('Upscale', ['upscaler'])],
 ])
 
+const PROJECT_GUIDE = 'PROJECT-GUIDE.md'
+
+/**
+ * The line `File: \`<path>\`` before a block (Prettier puts one empty line between), or `undefined`.
+ */
+const filePathOf = (text: string, block: Block): string | undefined => {
+  const lines = text.split(/\r?\n/)
+  const before = lines[block.line - 2] === '' ? lines[block.line - 3] : lines[block.line - 2]
+  return /^File: `([^`]+)`$/.exec(before)?.[1]
+}
+
+/**
+ * The generated file of each script of the guide of a project, made from its sidecar block and the definition blocks.
+ */
+const projectGuideGenerated = (file: MarkdownFile): Map<string, string> => {
+  const generated = new Map<string, string>()
+  const blocks = blocksOf(file.text).flatMap((block) => {
+    const path = filePathOf(file.text, block)
+    return path === undefined ? [] : [{ block, path }]
+  })
+  const definitions = blocks
+    .filter(({ path, block }) => /^product\/model\/definitions\/.+\.json$/.test(path) && block.language === 'json')
+    .map(
+      ({ block }) =>
+        JSON.parse(block.text) as { id: string; label: string; fields: { id: string; label: string; type: string }[] },
+    )
+  for (const { path, block } of blocks) {
+    const sidecar = /^product\/scripts\/(.+)\.script\.json$/.exec(path)
+    if (sidecar?.[1] !== undefined && block.language === 'json') {
+      const name = `${sidecar[1]}.script.json`
+      const text = scriptSidecarTypes(name, block.text, definitions as never, 'writeScript').text
+      generated.set(join(PACKAGE_FOLDER, 'guide', `${sidecar[1]}.script.gen.ts`), text ?? '')
+    }
+  }
+  return generated
+}
+
 /**
  * Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure.
  */
 const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
   const failures: string[] = []
   const sources = new Map<string, { file: string; block: Block }>()
+  const generatedHere = new Map(GENERATED)
   for (const file of files) {
+    if (file.name === PROJECT_GUIDE) {
+      for (const [name, text] of projectGuideGenerated(file)) {
+        generatedHere.set(name, text)
+      }
+    }
     for (const block of blocksOf(file.text)) {
       if (block.language === 'json') {
         try {
@@ -85,8 +129,8 @@ const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
   const getSourceFile = host.getSourceFile.bind(host)
   const fileExists = host.fileExists.bind(host)
   const readFileOf = host.readFile.bind(host)
-  const textOf = (name: string) => sources.get(name)?.block.text ?? GENERATED.get(name)
-  host.fileExists = (name) => sources.has(name) || GENERATED.has(name) || fileExists(name)
+  const textOf = (name: string) => sources.get(name)?.block.text ?? generatedHere.get(name)
+  host.fileExists = (name) => sources.has(name) || generatedHere.has(name) || fileExists(name)
   host.readFile = (name) => textOf(name) ?? readFileOf(name)
   host.getSourceFile = (name, languageVersion, ...rest) => {
     const text = textOf(name)
@@ -114,6 +158,11 @@ const readMarkdown = async (folder: string): Promise<MarkdownFile[]> => {
   const names = (await readdir(folder)).filter((name) => name.endsWith('.md')).sort()
   return Promise.all(names.map(async (name) => ({ name, text: await readFile(join(folder, name), 'utf8') })))
 }
+
+const readProjectGuide = async (): Promise<MarkdownFile> => ({
+  name: PROJECT_GUIDE,
+  text: await readFile(PROJECT_GUIDE_FILE, 'utf8'),
+})
 
 describe('the check of the code examples', () => {
   it('fails for a block with a type error and names the file, the line, and the error', async () => {
@@ -168,7 +217,7 @@ describe('the guide', () => {
   let failures: string[]
 
   beforeAll(async () => {
-    files = await readMarkdown(GUIDE_FOLDER)
+    files = [...(await readMarkdown(GUIDE_FOLDER)), await readProjectGuide()]
     failures = checkMarkdown(files)
   }, 120_000)
 
@@ -182,4 +231,22 @@ describe('the guide', () => {
   it('passes the check in each topic', () => {
     expect(failures).toEqual([])
   })
+})
+
+describe('the guide of a project', () => {
+  it('passes the type check, and a script that gives a string for a number prop fails with the name of the file', async () => {
+    const guide = await readProjectGuide()
+    expect(checkMarkdown([guide])).toEqual([])
+    const broken = {
+      ...guide,
+      text: guide.text.replace(
+        'score: (score ?? 0) + (caught ? 1 : 0),',
+        'score: String((score ?? 0) + (caught ? 1 : 0)),',
+      ),
+    }
+    expect(broken.text).not.toBe(guide.text)
+    const failures = checkMarkdown([broken])
+    expect(failures.length).toBeGreaterThan(0)
+    expect(failures[0]).toMatch(/^PROJECT-GUIDE\.md:\d+: error TS2322/)
+  }, 120_000)
 })

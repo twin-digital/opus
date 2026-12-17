@@ -6,8 +6,14 @@ A React view draws one component. It is a React component in a `.tsx` file. This
 
 A view is two files in the folder of the React views of the product:
 
+<!-- shared: view-files -->
+
 - `<name>.tsx`: the code file. Its default export is the React component.
-- `<name>.view.json`: the sidecar. It holds `kind` (`react`), the `componentType`, and the prop map `props`. See the topic `sidecars`.
+- `<name>.view.json`: the sidecar. It holds `kind` (`react`), the `componentType`, and the prop map `props`.
+
+<!-- /shared -->
+
+The topic `sidecars` gives the sidecar.
 
 The renderer draws one picture for each enabled component of the component type. It draws the pictures in the order of the entities, and for one entity in the order of its components. It draws nothing for a disabled component or a disabled entity. A file that ends with `.test.tsx` is not a view. Use `readView` to read both files of a view.
 

@@ -80,10 +80,12 @@ describe('copyPackage', () => {
     })
   })
 
-  it('copies guide/ and prompt/ of the agent package and drops test files in them', async () => {
+  it('copies guide/, project-guide/, and prompt/ of the agent package and drops test files in them', async () => {
     const { root, from } = await fixture()
     await mkdir(join(from, 'guide'))
     await mkdir(join(from, 'prompt'))
+    await mkdir(join(from, 'project-guide'))
+    await writeFile(join(from, 'project-guide', 'PROJECT-GUIDE.md'), 'PG')
     await writeFile(join(from, 'guide', 'script-api.md'), 'G')
     await writeFile(join(from, 'guide', 'a.test.ts'), '')
     await writeFile(join(from, 'prompt', 'system.md'), 'P')
@@ -91,6 +93,7 @@ describe('copyPackage', () => {
     await copyPackage(entry(from, '@thrashplay/wishem-agent'), to)
     expect(await readFile(join(to, 'guide', 'script-api.md'), 'utf8')).toBe('G')
     expect(await readFile(join(to, 'prompt', 'system.md'), 'utf8')).toBe('P')
+    expect(await readFile(join(to, 'project-guide', 'PROJECT-GUIDE.md'), 'utf8')).toBe('PG')
     expect(existsSync(join(to, 'guide', 'a.test.ts'))).toBe(false)
   })
 
