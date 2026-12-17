@@ -2,8 +2,8 @@
 
 The run folder of an image asset trial of Wishem. The package is private.
 
-The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
-model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `compareRuns`, `calibrate`, and `scanTranscript` do the
+The bin `wishem-image-trial` has the commands `init`, `start`, `gateway`, `submit`, `status`, `measures`, `evaluate`, `baseline`, `compare`, `calibrate`, and `scan`. The bin `wishem-image-trial-model` is the
+model command of a run. The functions `initRun`, `readRun`, `startRun`, `startGateway`, and `runModelCommand`, `submit`, `runStatus`, `measureRun`, `evaluateRun`, `runBaseline`, `compareRuns`, `compareBaseline`, `calibrate`, and `scanTranscript` do the
 same work for code.
 
 ## The run folder
@@ -386,6 +386,32 @@ The Pipeline crops or pads. Wishem has no built-in scale stage. The designer rea
 that scales its input. The made-in-Wishem check allows this stage. The designer brief does not tell the designer about
 the gap. The reviewer records the way of the designer as a finding of the trial.
 
+## baseline
+
+```
+wishem-image-trial baseline <run> [--image-service <url>]
+```
+
+`baseline` makes the baseline arm of a run. The brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The prompt of a slot is the text of `private/brief.md`, then the name and the description of the slot. For each slot, `baseline` sends 8 requests to `create-image-pixen`. The judge scores each option with the picture judge, and the best option of the slot is the pick. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
+
+The requests do not go through the gateway. Their cost counts apart from the budget of the run. The command prints the cost of the arm in its last line.
+
+Each request is a paid call. Run `baseline` only with the approval of the owner, as for the run. The key comes from the secret store of the user.
+
+`baseline` stops before the first request, with exit code 1, when the run has no thresholds, no valid gate set, no brief, or no criteria, or when the prompt of a slot has more than 2000 characters. A slot whose size the service does not take (a side below 16 or above 768, a side that is not a multiple of 4, a side below 32 with no square, or an area above 512 by 512 pixels, or above 256 by 256 pixels for a transparent picture) gets no request. The report names it as a slot with no option. A status 401 or 402 of the service stops the command. A run that has a baseline gives `baseline: the baseline of the run exists.`
+
+The files are in `private/`:
+
+```
+baseline.jsonl             one line for each request: slot, option, status, price, cost, and error
+baseline/options/<slot>/<n>.png  the pictures of the options
+baseline/set/<slot>.png    the picked pictures
+baseline/result.json       the picks, the scores, the final check, and the cost
+baseline/report.md         the lines that the command prints
+```
+
+An option file that exists is not requested again. After a fault of the judge, run `baseline` again: it reuses the options.
+
 ## compare
 
 ```
@@ -397,6 +423,12 @@ wishem-image-trial compare <run> <run> [<run> ...]
 Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge versions of their submits are equal. When the judge or the criteria differ, the table has no row `picture scores` and no row `set scores`. The last line is then `scores are not compared: the judge version or the criteria differ`.
 
 A run with no `measures.json` gives `compare: <run> has no measures; run measures first` and exit code 1.
+
+```
+wishem-image-trial compare <run> --baseline
+```
+
+This form shows the run against its baseline arm. It reads `private/evaluation.json` and `private/baseline/result.json`. The table has one row for each slot, one row for the set, and one row for the image cost. Each score cell has the picture score and `gates pass` or `gates fail`. The run column of the cost row is the image cost of the gateway. The baseline column is the cost of the baseline arm. When the judge versions differ, the cells have no score, and the last line is `scores are not compared: the judge version or the criteria differ`. A run with no evaluation gives `compare: <run> has no evaluation; run evaluate first`. A run with no baseline gives `compare: <run> has no baseline; run baseline first`. Both give exit code 1.
 
 ## calibrate
 

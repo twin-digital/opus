@@ -122,7 +122,10 @@ const takeLock = async (file: string): Promise<void> => {
   throw new RunError('the run has a gateway.')
 }
 
-const readKey = async (): Promise<string> => {
+/**
+ * Reads the image service key from the secret store of the user.
+ */
+export const readKey = async (): Promise<string> => {
   const file = secretStoreFile()
   try {
     const pixellab = (await userSecretReader()(['pixellab'])).pixellab as string | undefined

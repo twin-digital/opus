@@ -1,0 +1,287 @@
+// @vitest-environment node
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readPng } from '@thrashplay/wishem-art-judge'
+import type { ModelCall } from '@thrashplay/wishem-image-pipeline/node'
+import { FAKE_PNGS, startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { afterEach, describe, expect, it } from 'vitest'
+import { BASELINE_OPTIONS, readBaseline, readBaselineRecord, runBaseline, sizeProblem } from './baseline.js'
+import { runCli } from './cli.js'
+import { writePipelineCopy } from './made-fixture.js'
+import type { RunFacts } from './run.js'
+import { goodPicture } from './baseline.fixture.js'
+
+// Each test takes some hundreds of milliseconds (no real process). Each wait has 30 s, and a test 90 s.
+const WAIT_MS = 30_000
+const TEST_TIMEOUT_MS = 90_000
+const KEY = 'fake-key-baseline-91c2'
+const BRIEF = 'brief-text-5d1f: a small shooter with a ship and enemies.'
+const GATES = {
+  palette: { colours: 24 },
+  margin: { margin: 1, min: 15, max: 90 },
+  body: { share: 80 },
+  setPalette: { colours: 24 },
+  pair: { differ: 8 },
+  series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+}
+const JUDGE = { samples: 1, model: 'judge-model', checkModel: 'check-model' }
+// The fake judge scores a picture by the red channel of its first opaque pixel.
+const BEST_OPTION = 6
+
+const folders: string[] = []
+const services: FakeImageService[] = []
+
+afterEach(async () => {
+  await Promise.all(services.splice(0).map((service) => service.close()))
+  await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
+})
+
+const within = <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout: ${label}`))
+    }, ms)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+const fakeCall: ModelCall = (request) => {
+  if (request.model === JUDGE.checkModel) {
+    return Promise.resolve({ text: '{"leak": false, "reason": "fine"}', tokens: 1 })
+  }
+  const picture = readPng(request.images[0])
+  let red = 0
+  for (let at = 0; at < picture.data.length; at += 4) {
+    if (picture.data[at + 3] === 255) {
+      red = picture.data[at]
+      break
+    }
+  }
+  return Promise.resolve({ text: JSON.stringify({ score: 40 + (red / 255) * 50, notes: ['ok'] }), tokens: 1 })
+}
+
+interface World {
+  run: string
+  privateFolder: string
+}
+
+const SLOTS = [
+  { name: 'player-ship', width: 32, height: 32 },
+  { name: 'enemy-a', width: 32, height: 32 },
+  { name: 'player-shot', width: 6, height: 20 },
+]
+
+const makeWorld = async (brief = BRIEF): Promise<World> => {
+  const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
+  folders.push(base)
+  const run = join(base, 'run')
+  const copy = join(base, 'copy')
+  const privateFolder = join(run, 'private')
+  await mkdir(privateFolder, { recursive: true, mode: 0o700 })
+  await mkdir(copy)
+  await writePipelineCopy(
+    copy,
+    SLOTS.map((slot) => ({ ...slot, png: goodPicture() })),
+  )
+  const facts: RunFacts = {
+    trial: 'asset-trial-1',
+    run: 1,
+    pin: 'pin-folder',
+    gatewayPort: 40999,
+    limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
+    slots: SLOTS.map(({ name }) => name),
+    thresholds: { picture: 41.5, set: 43.5 },
+    gates: GATES,
+    judge: JUDGE,
+    designerModel: 'designer-model',
+    agentModel: 'agent-model',
+    project: copy,
+    briefSha256: 'b',
+    criteriaSha256: 'c',
+    criteriaMark: 'm',
+    pinCommit: 'p',
+    pinSha256: 's',
+    createdAt: new Date().toISOString(),
+  }
+  await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
+  await writeFile(join(privateFolder, 'brief.md'), brief)
+  await writeFile(join(privateFolder, 'criteria.txt'), 'fake-criteria')
+  return { run, privateFolder }
+}
+
+const startService = async (): Promise<FakeImageService> => {
+  const service = await startFakeImageService({ key: KEY, images: 'sequence' })
+  services.push(service)
+  return service
+}
+
+const lines = (text: string): string[] => text.split('\n').filter((line) => line !== '')
+
+describe('sizeProblem', () => {
+  it('follows the limits of the service', () => {
+    expect(sizeProblem(64, 64, true)).toBeUndefined()
+    expect(sizeProblem(512, 512, false)).toBeUndefined()
+    expect(sizeProblem(608, 688, false)).toBeDefined()
+    expect(sizeProblem(6, 20, true)).toBeDefined()
+    expect(sizeProblem(16, 32, true)).toBeDefined()
+    expect(sizeProblem(20, 20, true)).toBeUndefined()
+    expect(sizeProblem(400, 400, true)).toBeDefined()
+  })
+})
+
+describe('the baseline arm', () => {
+  it(
+    'makes 8 options of each slot from the plain prompt, picks the best, and counts its cost apart',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      const service = await startService()
+
+      const { result } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const requests = service.requests()
+      expect(BASELINE_OPTIONS).toBe(8)
+      expect(requests).toHaveLength(16)
+      expect(requests.every(({ path, auth }) => path === '/v2/create-image-pixen' && auth === 'ok')).toBe(true)
+      const first = requests[0]?.body as { description: string; image_size: unknown; no_background: boolean }
+      expect(first.description).toContain(BRIEF)
+      expect(first.description).toContain('player-ship')
+      expect(first.image_size).toEqual({ width: 32, height: 32 })
+      expect(first.no_background).toBe(true)
+      expect(result.picks.map(({ slot, option }) => [slot, option])).toEqual([
+        ['player-ship', BEST_OPTION],
+        ['enemy-a', BEST_OPTION],
+      ])
+      expect(result.skipped.map(({ slot }) => slot)).toEqual(['player-shot'])
+      const picked = await readFile(join(world.privateFolder, 'baseline', 'set', 'player-ship.png'))
+      expect(new Uint8Array(picked)).toEqual(FAKE_PNGS[BEST_OPTION - 1])
+      expect((await readdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'))).length).toBe(8)
+      expect(result.slots.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a', 'player-shot'])
+      expect(result.set?.score).toBeDefined()
+      expect(result.cost.requests).toBe(16)
+      expect(result.cost.usd).toBeCloseTo(16 * 0.08, 6)
+      expect(await readBaselineRecord(world.run)).toHaveLength(16)
+      await expect(readFile(join(world.privateFolder, 'gateway.jsonl'))).rejects.toThrow()
+      expect((await readBaseline(world.run))?.cost.usd).toBeCloseTo(1.28, 6)
+    },
+  )
+
+  it('refuses a second baseline and does not request an option twice', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    const options = { imageService: service.url, key: KEY, call: fakeCall }
+    await within(runBaseline(world.run, options), WAIT_MS, 'first')
+
+    await expect(runBaseline(world.run, options)).rejects.toThrow('the baseline of the run exists.')
+
+    await rm(join(world.privateFolder, 'baseline', 'result.json'))
+    await within(runBaseline(world.run, options), WAIT_MS, 'resume')
+    expect(service.requests()).toHaveLength(16)
+  })
+
+  it('stops before the first request for a prompt that is too long', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld('x'.repeat(2100))
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
+      /plain prompt of the slot player-ship has \d+ characters/,
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
+  it('stops at a refused key after one request', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: 'wrong', call: fakeCall })).rejects.toThrow(
+      'the image service refused the request: 401.',
+    )
+    expect(service.requests()).toHaveLength(1)
+  })
+})
+
+describe('compare --baseline', () => {
+  const run = async (world: World, args: string[]) => {
+    let out = ''
+    let err = ''
+    const code = await runCli([...args, world.run], {
+      io: { out: (text) => (out += text), err: (text) => (err += text) },
+    })
+    return { code, out, err }
+  }
+
+  it(
+    'shows the run against the baseline for each slot, the set, and the cost',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      const service = await startService()
+      await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+      const baseline = (await readBaseline(world.run))!
+      const evaluation = { ...baseline, slots: baseline.slots.slice(0, 2), cost: undefined }
+      await writeFile(join(world.privateFolder, 'evaluation.json'), JSON.stringify(evaluation))
+      await writeFile(join(world.privateFolder, 'gateway.jsonl'), `${JSON.stringify({ cost: 0.25 })}\n`)
+
+      const done = await within(run(world, ['compare', '--baseline']), WAIT_MS, 'compare')
+
+      expect(done.code).toBe(0)
+      const rows = lines(done.out)
+      expect(rows[0]).toMatch(/^slot\s+wishem\s+baseline$/)
+      expect(rows.some((row) => row.startsWith('player-ship') && /\d+\.\d/.test(row))).toBe(true)
+      expect(rows.some((row) => row.startsWith('enemy-a'))).toBe(true)
+      expect(rows.some((row) => row.startsWith('set'))).toBe(true)
+      const cost = rows.find((row) => row.startsWith('image cost'))
+      expect(cost).toContain('$0.25')
+      expect(cost).toContain('$1.28')
+      expect(cost).toContain('apart from the budget of the run')
+    },
+  )
+
+  it('does not compare the scores of two judge versions', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+    const baseline = (await readBaseline(world.run))!
+    await writeFile(join(world.privateFolder, 'evaluation.json'), JSON.stringify({ ...baseline, judge: 'other' }))
+
+    const done = await run(world, ['compare', '--baseline'])
+
+    expect(done.out).toContain('scores are not compared: the judge version or the criteria differ')
+    expect(done.out).not.toMatch(/\d+\.\d\s+gates/)
+  })
+
+  it('gives a fault when the run has no baseline', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await writeFile(join(world.privateFolder, 'evaluation.json'), '{"slots":[],"judge":"j","setGates":[]}')
+
+    const done = await run(world, ['compare', '--baseline'])
+
+    expect(done.code).toBe(1)
+    expect(done.err).toContain('has no baseline; run baseline first')
+  })
+
+  it('runs the command baseline', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    let out = ''
+    const code = await within(
+      runCli(['baseline', world.run, '--image-service', service.url], {
+        io: { out: (text) => (out += text), err: () => undefined },
+        baseline: { key: KEY, call: fakeCall },
+      }),
+      WAIT_MS,
+      'cli baseline',
+    )
+    expect(code).toBe(0)
+    expect(lines(out)[0]).toBe('baseline: 8 options for each slot')
+    expect(out).toContain('apart from the budget of the run')
+  })
+})
