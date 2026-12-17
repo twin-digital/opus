@@ -33,6 +33,107 @@ describe('joinProblems', () => {
   })
 })
 
+describe('joinProblems: one row for a syntax error', () => {
+  const loader = (file: string, extra: Partial<ProductProblem> = {}): ProductProblem => ({
+    severity: 'error',
+    source: 'script',
+    file,
+    message: `the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: ${file} has a syntax error`,
+    ...extra,
+  })
+  const check = (file: string, source: 'script' | 'view', extra: Partial<ProductProblem> = {}): ProductProblem => ({
+    severity: 'error',
+    source,
+    file,
+    line: 2,
+    column: 5,
+    message: 'TS1005 ; expected.',
+    ...extra,
+  })
+  const transform = (file: string, extra: Partial<ProductProblem> = {}): ProductProblem => ({
+    severity: 'error',
+    source: 'view',
+    file,
+    line: 3,
+    column: 18,
+    message: 'Unexpected token',
+    ...extra,
+  })
+  const messages = (rows: readonly ProductProblem[]) => rows.map((problem) => problem.message)
+
+  it('hides the row of the loader when the check reports the same script with a line', () => {
+    const joined = joinProblems({ scripts: [loader('Count.ts')], check: [check('Count.ts', 'script')] }, [])
+    expect(joined).toEqual([check('Count.ts', 'script')])
+  })
+
+  it('hides the row of the page server when the check reports a TS1 row of the same view with a line', () => {
+    const joined = joinProblems(
+      { views: [transform('Count.tsx')], check: [check('Count.tsx', 'view', { line: 3, message: 'TS1128 x' })] },
+      [],
+    )
+    expect(joined).toEqual([check('Count.tsx', 'view', { line: 3, message: 'TS1128 x' })])
+  })
+
+  it('keeps a load fault that is not a syntax error', () => {
+    const fault = loader('Cross.ts', { message: "the code file cannot be loaded: Cannot find package 'png'" })
+    const row = check('Cross.ts', 'script', { message: "TS2307 Cannot find module 'png'." })
+    expect(joinProblems({ scripts: [fault], check: [row] }, [])).toEqual([row, fault])
+  })
+
+  it('keeps a row of the loader when the check has no row of the same file', () => {
+    const rows = joinProblems({ scripts: [loader('Count.ts')], check: [] }, [])
+    expect(rows).toEqual([loader('Count.ts')])
+  })
+
+  it('hides nothing for a check row with no line', () => {
+    const noLine: ProductProblem = { severity: 'error', source: 'script', file: 'Count.ts', message: 'TS1005 x' }
+    expect(joinProblems({ scripts: [loader('Count.ts')], check: [noLine] }, [])).toHaveLength(2)
+  })
+
+  it('hides nothing for a check row of another file', () => {
+    expect(joinProblems({ scripts: [loader('Count.ts')], check: [check('Color.ts', 'script')] }, [])).toHaveLength(2)
+  })
+
+  it('hides nothing for a check row of another source', () => {
+    expect(joinProblems({ scripts: [loader('Count.ts')], check: [check('Count.ts', 'view')] }, [])).toHaveLength(2)
+  })
+
+  it('hides nothing for a check row that is not an error', () => {
+    const warning = check('Count.ts', 'script', { severity: 'warning' })
+    expect(joinProblems({ scripts: [loader('Count.ts')], check: [warning] }, [])).toHaveLength(2)
+  })
+
+  it('keeps a views row with no line', () => {
+    const noLine = transform('Count.tsx')
+    delete noLine.line
+    delete noLine.column
+    const row = check('Count.tsx', 'view', { message: 'TS1128 x' })
+    expect(joinProblems({ views: [noLine], check: [row] }, [])).toHaveLength(2)
+  })
+
+  it('keeps a views row when the check message does not start with TS1', () => {
+    const row = check('Count.tsx', 'view', { message: 'TS2322 x' })
+    expect(joinProblems({ views: [transform('Count.tsx')], check: [row] }, [])).toHaveLength(2)
+  })
+
+  it('keeps a views row that is a warning', () => {
+    const warning = transform('Count.tsx', { severity: 'warning' })
+    const row = check('Count.tsx', 'view', { message: 'TS1128 x' })
+    expect(joinProblems({ views: [warning], check: [row] }, [])).toHaveLength(2)
+  })
+
+  it('keeps the order of the other rows and changes no argument', () => {
+    const part: ProblemsPart = {
+      a: [row('a')],
+      check: [check('Count.ts', 'script')],
+      scripts: [loader('Count.ts')],
+    }
+    const copy = structuredClone(part)
+    expect(messages(joinProblems(part, [[row('p')]]))).toEqual(['a', 'TS1005 ; expected.', 'p'])
+    expect(part).toEqual(copy)
+  })
+})
+
 describe('useProblems', () => {
   const view = useRender()
 
@@ -59,6 +160,29 @@ describe('useProblems', () => {
       await list.set('model', [])
     })
     expect(seen.at(-1)).toEqual([])
+    list.close()
+  })
+
+  it('gives the joined list, with one row for a syntax error that two keys report', async () => {
+    const hub = createHub({ subsystems: [createProblems()] })
+    hub.start()
+    const list = attachProblemList(hub)
+    const output = hub.attach({ id: 'screen', kind: 'output' })
+    let value: readonly ProductProblem[] = []
+    const Probe = () => {
+      value = useProblems({ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => hash })
+      return null
+    }
+    view.draw(<Probe />)
+    await act(async () => {
+      await list.set('scripts', [
+        { severity: 'error', source: 'script', file: 'Count.ts', message: 'ERR_INVALID_TYPESCRIPT_SYNTAX: x' },
+      ])
+      await list.set('check', [
+        { severity: 'error', source: 'script', file: 'Count.ts', line: 1, column: 2, message: 'TS1005 x' },
+      ])
+    })
+    expect(value.map((problem) => problem.message)).toEqual(['TS1005 x'])
     list.close()
   })
 

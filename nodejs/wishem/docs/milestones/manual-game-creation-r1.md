@@ -1288,6 +1288,47 @@ The tab `Code` of a component type of the product makes the script and the view 
 
     Result: `2 passed`. A run on a computer with no `CI` variable compares no screenshot.
 
+## The code check of the scripts and the views
+
+The workbench checks each script and each view of the product with the code check, after the page server starts. A syntax error and a type error show in the tab `Problems` with the file, the line, and the column. The check does not delay the page.
+
+The fixture is `nodejs/wishem/workbench-app/tests/fixtures/code-check/`: the scripts `Color` and `Count`, the views `Count` and `ClearColor`, and a model. Make a copy and start the workbench on it:
+
+```bash
+D=$(mktemp -d)
+F=nodejs/wishem/workbench-app/tests/fixtures/code-check
+cp -r "$F/model" "$F/scripts" "$F/views" "$D"/
+pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
+```
+
+Open the address that the command prints, and select the tab `Problems`. The steps change a file in a second terminal. Save a file in one step (a temporary file outside `$D`, then `mv`), and restore it at the end of each step.
+
+1. Open the page at once after the start. Result: the page draws the product and the controls work. The panel shows the row `The code check of the scripts and the views runs.` with the severity `Message`. The row leaves when the first check ends, and the panel shows `No problems.`. Branch result: the first read of the key `check` held the running row, and the key was empty 1.0 s after the line `wishem: workbench at`. With the first check held (the browser test, step 1), the page drew the stage and Run gave `Running` before the release, and `No problems.` showed after it.
+2. Save `$D/scripts/Count.ts` as `export default {`. Result: the panel shows one row: `Error`, a message that starts with `TS1005`, the file `Count.ts`, the line `1:17`, and the thing `Script Count · Counter`. The tab shows `1 error`. The panel shows no second row for the load fault of the file. Branch result: the key `check` held `TS1005 '}' expected.` at `1:17`, the key `scripts` held the row of the loader with no line, and the joined list held only the row of the check (criterion 1). The browser test, step 2, showed one row and `1 error`.
+3. Restore `Count.ts`. Result: in 10 seconds the row leaves, with no reload of the page. Branch result: the row left 0.10 s after the save, and the row of the loader left 0.03 s after it.
+4. In `Color.ts`, change line 7 to `'time/advance': () => ({ color: 7 }),`. Result: the panel shows one row, `Error`, `TS2322`, `Color.ts`, the line `7:3`, and the thing `Script Color · Color`. Press Run. Result: the product runs. Branch result: the row had `TS2322 Type '() => { color: number; }' is not assignable to type 'Hand...'` at `7:3`, and the construct `play` was `running` (criterion 2). The row left 0.10 s after the restore (criterion 4).
+5. In `$D/views/Count.tsx`, add `label: string` to `Props`, and read it in the component (`({ count, label }: Props)`). Result: the panel shows an `Error` row with the file `Count.tsx`, a line, and the thing `View Count · Counter`. Branch result: the row was `TS2322 Type '({ count, label }: Props) => React.JSX.Element | null' is ...` at `11:1`, and it left 0.10 s after the restore (criteria 3 and 4).
+6. Remove the field `color` from `$D/model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json` (set `"fields": []`), and clear the value of `color` in the entity of `$D/model/state.json` (the model must stay correct). Result: the panel shows rows for `Color` and `ClearColor`, and no code file changed. Branch result: three rows: a `Warning` of `Color.script.json` and a `Warning` of `ClearColor.view.json` (`the prop "color" names the field ...`), and an `Error` of `ClearColor.tsx` at `24:1` (`TS2322`). The rows left 0.13 s after the restore (criterion 5).
+7. Save `Count.ts` with its code and 60 lines `export const aN: number = 'x'` (N from 0 to 59). Result: the panel shows 50 rows of `Count.ts` and one row `10 more problems of Count.ts are not shown.`. Branch result: 51 rows of `Count.ts`: 50 `Error` rows, and the last row was a `Message` with `10 more problems of Count.ts are not shown.` (criterion 6).
+8. Save `Count.ts` with types that do not end (`src/test/slow-types.ts` holds the text). Result: after 10 seconds the panel shows one row of the severity `Message` for `Count.ts`: `The check did not end in 10 seconds, so it was stopped. Nothing changed. ...`. The check of the other files goes on. Branch result: the row came 10.1 s after the save, and it left 0.9 s after the restore (criterion 8).
+9. Read the text of the panel in each step. Result: no text holds `$D`. Branch result: the key `problems` of the hub held neither the folder nor its real path after steps 2 to 8 (criterion 10).
+10. Stop the workbench with Ctrl+C. Result: the process ends, and no code check process stays. Branch result: after the stop of the process group, no process of the check stayed (program, and `start.code-check.guide.test.ts`, step 9).
+
+Criterion 9 (a script of the agent that passes the check gives no row) is the test `src/start.code-check-agent.test.ts`.
+
+### The code check as a program
+
+11. Run, from the root of the repository, one command at a time:
+
+    ```bash
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check.guide.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/code-check-problems.process.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check-agent.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=code-check
+    ```
+
+    Result: each command passes. The first runs steps 2 to 8 and 10 on a real start. The second runs the time limit with a real checker. The third runs a script of the agent. The fourth runs steps 1 to 3 in the browser, with the first check held until `GET /__code-check-release`. Branch result: `7 passed`, `2 passed`, `2 passed`, and `1 passed (6.0s)`.
+
 ## What the milestone did not build
 
 - A scene with a position for each entity (issue #484).

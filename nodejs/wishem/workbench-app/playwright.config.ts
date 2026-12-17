@@ -15,12 +15,12 @@ await runPorts(E2E_SERVERS)
 // Each e2e server stops when this process ends. A worker keeps the value of the test runner.
 process.env.WISHEM_E2E_RUNNER_PID ??= String(process.pid)
 
-const server = (name: E2eServer, timeout?: number) => {
+const server = (name: E2eServer, timeout?: number, extra = '') => {
   const url = e2eUrl(name)
   const mode = name === 'workbench' ? '' : ` --${name}`
   return {
     name,
-    command: `node scripts/e2e-server.ts${mode} --port ${new URL(url).port}`,
+    command: `node scripts/e2e-server.ts${mode} --port ${new URL(url).port}${extra}`,
     url,
     reuseExistingServer: false,
     // The output of each server goes to the log of the run, with the name of the server as prefix.
@@ -64,6 +64,7 @@ const servers = [
   server('project-views'),
   server('view-problems'),
   server('run-problems'),
+  server('code-check', undefined, ' --hold-code-check'),
   server('problems'),
   server('bad-model'),
   server('problem-selection'),
@@ -77,6 +78,7 @@ const MORE_SERVERS: Record<string, string[]> = {
   'project-views': ['workbench'],
   'view-problems': ['workbench'],
   'run-problems': ['workbench'],
+  'code-check': ['workbench'],
 }
 
 const config = defineConfig({
@@ -447,6 +449,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('view-problems'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'code-check',
+      testMatch: 'code-check.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('code-check'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
