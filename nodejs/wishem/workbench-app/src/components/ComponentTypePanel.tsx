@@ -136,10 +136,19 @@ export interface NewCodeProps {
    * The status line of the controls.
    */
   status?: string
+  /**
+   * The sidecar and the labels of the fields with no prop. The panel shows the callout `Add to the prop map`.
+   */
+  missing?: { sidecar: string; labels: readonly string[] }
+  /**
+   * The add runs. The button of the callout is busy and disabled.
+   */
+  adding: boolean
   onNew: (kind: 'script' | 'view') => void
   onName: (name: string) => void
   onCreate: () => void
   onCancel: () => void
+  onAdd: () => void
 }
 
 export interface ComponentTypePanelProps extends TypeEditProps {
@@ -242,7 +251,7 @@ const KIND_LABEL = { script: 'New script', view: 'New view' } as const
 
 const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
   const root = useRef<HTMLDivElement>(null)
-  const { question, making, status } = newCode
+  const { question, making, status, missing, adding } = newCode
   const asked = question !== undefined
   const error = question?.error
 
@@ -262,7 +271,7 @@ const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
   }
 
   const buttons = (['script', 'view'] as const).filter((kind) => newCode[kind])
-  if (buttons.length === 0 && !asked && status === undefined) {
+  if (buttons.length === 0 && !asked && status === undefined && missing === undefined) {
     return null
   }
   return (
@@ -324,6 +333,18 @@ const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
       <p role='status' data-new-status='' className='text-small break-words text-fg empty:hidden'>
         {status}
       </p>
+      {missing !== undefined && (
+        <div data-new-props=''>
+          <Callout variant='info'>
+            <p className='mb-2'>
+              The prop map of {missing.sidecar} has no prop for {missing.labels.join(', ')}.
+            </p>
+            <Button variant='maker' loading={adding} disabled={adding} onClick={newCode.onAdd}>
+              Add to the prop map
+            </Button>
+          </Callout>
+        </div>
+      )}
     </div>
   )
 }

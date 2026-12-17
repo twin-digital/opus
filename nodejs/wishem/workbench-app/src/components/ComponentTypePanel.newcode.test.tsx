@@ -34,10 +34,12 @@ const base: ComponentTypePanelProps = {
 const newCodeOf = (extra: Partial<NewCodeProps> = {}): NewCodeProps => ({
   script: true,
   view: true,
+  adding: false,
   onNew: noop,
   onName: noop,
   onCreate: noop,
   onCancel: noop,
+  onAdd: noop,
   ...extra,
 })
 
@@ -199,5 +201,73 @@ describe('ComponentTypePanel new code controls', () => {
       : [element.textContent],
     )
     expect(order).toEqual(['New script', 'New view', 'Name', 'Create', 'Cancel', 'File'])
+  })
+
+  describe('the prop map callout', () => {
+    const missing = { sidecar: 'views/Player.view.json', labels: ['lives'] }
+    const callout = () => view.container.querySelector('[data-new-props]')
+    const withFile = (extra: Partial<NewCodeProps>) => {
+      draw({
+        newCode: newCodeOf({ script: false, view: false, ...extra }),
+        files: [
+          { path: 'views/Player.tsx', text: 'x' },
+          { path: 'views/Player.view.json', text: '{}' },
+        ],
+        file: 'views/Player.tsx',
+      })
+    }
+
+    it('shows the text with one label', () => {
+      withFile({ missing })
+      expect(callout()?.textContent).toContain('The prop map of views/Player.view.json has no prop for lives.')
+      expect(buttons()).toContain('Add to the prop map')
+    })
+
+    it('shows the labels in the order given, joined with a comma and a space', () => {
+      withFile({ missing: { sidecar: 'views/Player.view.json', labels: ['score', 'lives'] } })
+      expect(callout()?.textContent).toContain('has no prop for score, lives.')
+    })
+
+    it('is an info callout and shows after the status line and before File', () => {
+      withFile({ missing, status: 'Made views/Player.tsx.' })
+      expect(callout()?.innerHTML).toContain('border-s-info')
+      const status = view.container.querySelector('[data-new-status]') as HTMLElement
+      const select = view.container.querySelector('[role="combobox"]') as HTMLElement
+      expect(status.compareDocumentPosition(callout() as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect((callout() as Element).compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('shows nothing without missing', () => {
+      withFile({})
+      expect(callout()).toBeNull()
+      expect(buttons()).not.toContain('Add to the prop map')
+    })
+
+    it('calls onAdd for a press', () => {
+      const onAdd = vi.fn()
+      withFile({ missing, onAdd })
+      pressElement(button('Add to the prop map'))
+      expect(onAdd).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the button busy and disabled while adding', () => {
+      const onAdd = vi.fn()
+      withFile({ missing, onAdd, adding: true })
+      const busy = button('Add to the prop map')
+      expect(busy.disabled).toBe(true)
+      expect(busy.getAttribute('aria-busy')).toBe('true')
+      pressElement(busy)
+      expect(onAdd).not.toHaveBeenCalled()
+    })
+
+    it('shows with the New buttons', () => {
+      draw({
+        newCode: newCodeOf({ missing }),
+        files: [{ path: 'views/Player.tsx', text: 'x' }],
+        file: 'views/Player.tsx',
+      })
+      expect(callout()).not.toBeNull()
+      expect(buttons()).toContain('New script')
+    })
   })
 })

@@ -27,9 +27,9 @@ import {
 import { outcomeText } from '../outcome-text.js'
 import { isDirty, isEditable, type CodeDraft } from './code-drafts.js'
 import { clearCodeTab, sessionStore, writeCodeTab, type CodeTab, type CodeTabPending } from './code-tab.js'
-import { codeName, nameInUse, validName } from './new-code.js'
+import { codeName, missingProps, nameInUse, propNames, validName } from './new-code.js'
 import type { PagePort } from './page-port.js'
-import { newCode, saveCode } from './save-code.js'
+import { addProps, newCode, saveCode } from './save-code.js'
 import { newId } from './new-id.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
@@ -88,6 +88,7 @@ const savedText = (outcome: Extract<SaveCodeOutcome, { status: 'saved' | 'unchan
 
 const NO_NAME = 'The label gives no file name.'
 const BAD_NAME = 'A name starts with a letter and has only letters and digits.'
+const PROPS_DRAFT = 'Not added. Save each file first: a change of a view sidecar reloads the page.'
 const VIEW_DRAFT = 'Not made. Save each file first: a new view reloads the page.'
 const FOLDER = { script: 'scripts', view: 'views' } as const
 
@@ -156,6 +157,7 @@ export const ComponentTypeTool = ({
   const [box, setBox] = useState<{ key: number; draft: string } | undefined>()
   const [seen, setSeen] = useState<{ working: boolean; stored: string | undefined }>()
   const [making, setMaking] = useState<'script' | 'view'>()
+  const [adding, setAdding] = useState(false)
   const [question, setQuestion] = useState<NewCodeProps['question']>()
   const [newStatus, setNewStatus] = useState(restore?.status)
   const [pending, setPending] = useState(restore?.pending)
@@ -252,6 +254,18 @@ export const ComponentTypeTool = ({
       setPending(undefined)
       setNewStatus(`Made ${pending.path}.`)
       setFocusKey((key) => (key ?? 0) + 1)
+    }
+  }, [code, pending])
+
+  // A pending add that the part holds is done, also after a reload.
+  useEffect(() => {
+    if (pending?.kind !== 'props') {
+      return
+    }
+    const names = propNames(code[pending.path], pending.fields)
+    if (names !== undefined) {
+      setPending(undefined)
+      setNewStatus(`Added to the prop map: ${names.join(', ')}.`)
     }
   }, [code, pending])
 
@@ -376,7 +390,7 @@ export const ComponentTypeTool = ({
     }
   }
   const startNew = (kind: 'script' | 'view') => {
-    if (making !== undefined || definition === undefined) {
+    if (making !== undefined || adding || definition === undefined) {
       return
     }
     const name = codeName(definition.label)
@@ -386,6 +400,40 @@ export const ComponentTypeTool = ({
       setQuestion({ kind, name, error: `The name ${name} is in use in the ${FOLDER[kind]} folder.` })
     } else {
       void call(kind, name)
+    }
+  }
+  const add = async () => {
+    const missing = target === 'product' ? missingProps(code, shownFile, definition) : undefined
+    if (calling.current || missing === undefined) {
+      return
+    }
+    const { sidecar } = missing
+    if (sidecar.startsWith('views/') && dirtyPaths.length > 0) {
+      setNewStatus(PROPS_DRAFT)
+      return
+    }
+    const fields = missing.fields.map((field) => field.id)
+    calling.current = true
+    setAdding(true)
+    setNewStatus(undefined)
+    if (sidecar.startsWith('views/')) {
+      const wait: CodeTabPending = { kind: 'props', path: sidecar, fields }
+      writeCodeTab(sessionStore(), {
+        target,
+        type,
+        ...(shownFile !== undefined && { file: shownFile }),
+        pending: wait,
+      })
+      setPending(wait)
+    }
+    const outcome = await addProps({ path: sidecar, fields })
+    calling.current = false
+    setAdding(false)
+    setPending(undefined)
+    if (outcome.status === 'added') {
+      setNewStatus(`Added to the prop map: ${outcome.names.join(', ')}.`)
+    } else if (outcome.status === 'refused') {
+      setNewStatus(`Not added. ${outcome.text}`)
     }
   }
   const create = () => {
@@ -401,9 +449,17 @@ export const ComponentTypeTool = ({
       void call(kind, name)
     }
   }
+  const missing = target === 'product' ? missingProps(code, shownFile, definition) : undefined
   const newCodeProps: NewCodeProps | undefined =
     target === 'product' && definition !== undefined ?
       {
+        adding,
+        ...(missing !== undefined && {
+          missing: { sidecar: missing.sidecar, labels: missing.fields.map((field) => field.label) },
+        }),
+        onAdd: () => {
+          void add()
+        },
         script: info.status === 'none',
         view: info.views.length === 0,
         ...(making !== undefined && { making }),

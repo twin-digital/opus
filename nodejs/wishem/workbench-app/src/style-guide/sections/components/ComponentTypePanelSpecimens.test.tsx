@@ -97,6 +97,24 @@ describe('the field specimens of the component type panel', () => {
     )
   })
 
+  it('shows each state of the prop map callout', () => {
+    view.draw(<ComponentTypePanelSpecimens />)
+    const callout = (name: string) => region(name).querySelector('[data-new-props]')
+    const add = (name: string) =>
+      Array.from(region(name).querySelectorAll('button')).find((b) => b.textContent === 'Add to the prop map')
+    expect(callout('Prop map, missing fields')?.textContent).toContain(
+      'The prop map of views/Player.view.json has no prop for score, lives.',
+    )
+    expect(add('Prop map, missing fields')?.disabled).toBe(false)
+    const adding = add('Prop map, adding')
+    expect(adding?.getAttribute('aria-busy')).toBe('true')
+    expect(adding?.disabled).toBe(true)
+    expect(region('Prop map, not added').querySelector('[data-new-status]')?.textContent).toBe(
+      'Not added. The workbench did not answer.',
+    )
+    expect(callout('Prop map, not added')).not.toBeNull()
+  })
+
   it('lets the name and the Cancel of the question work in the specimen', () => {
     view.draw(<ComponentTypePanelSpecimens />)
     const used = region('New code, name in use')

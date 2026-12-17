@@ -2908,6 +2908,9 @@ test.describe('component type panel specimens', only('components-type-panel'), (
     'New code, name in use',
     'New code, making',
     'New code, not made',
+    'Prop map, missing fields',
+    'Prop map, adding',
+    'Prop map, not added',
     'Component type panel, error',
     'Component type panel, working',
     'Component type panel, another wish runs',
@@ -3080,6 +3083,20 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       await expect(making.getByRole('button', { name: 'Making…' })).toBeDisabled()
       await expect(making.getByRole('button', { name: 'New view' })).toBeDisabled()
       await expect(panel(page, 'New code, not made').getByText('Not made. The workbench did not answer.')).toBeVisible()
+    })
+
+    test(`${theme}: the prop map callout shows in each state`, async ({ page }) => {
+      const missing = panel(page, 'Prop map, missing fields')
+      await expect(
+        missing.getByText('The prop map of views/Player.view.json has no prop for score, lives.'),
+      ).toBeVisible()
+      await expect(missing.getByRole('button', { name: 'Add to the prop map' })).toBeEnabled()
+      await expect(panel(page, 'Prop map, adding').getByRole('button', { name: 'Add to the prop map' })).toBeDisabled()
+      const notAdded = panel(page, 'Prop map, not added')
+      await expect(
+        notAdded.getByRole('status').filter({ hasText: 'Not added. The workbench did not answer.' }),
+      ).toBeVisible()
+      await expect(notAdded.getByRole('button', { name: 'Add to the prop map' })).toBeVisible()
     })
 
     test(`${theme}: the controls of new code use tokens and the focus order of the spec`, async ({ page }) => {

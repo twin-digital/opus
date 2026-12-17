@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { codeName, nameInUse } from './new-code.js'
+import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import { codeName, nameInUse, missingProps } from './new-code.js'
 
 describe('codeName', () => {
   it.each([
@@ -43,5 +44,73 @@ describe('nameInUse', () => {
   it('is false for a name of no file and for a name that is the start of one', () => {
     expect(nameInUse(code, 'scripts', 'Health')).toBe(false)
     expect(nameInUse({}, 'views', 'Player')).toBe(false)
+  })
+})
+
+describe('missingProps', () => {
+  const definition: ComponentTypeDefinition = {
+    id: 'type-player',
+    label: 'Player',
+    fields: [
+      { id: 'f-x', label: 'x', type: 'number' },
+      { id: 'f-score', label: 'score', type: 'number' },
+      { id: 'f-lives', label: 'lives', type: 'number' },
+    ],
+  }
+  const sidecar = (props: unknown, type = 'type-player') =>
+    JSON.stringify({ componentType: type, ...(props === undefined ? {} : { props }) })
+  const code = {
+    'scripts/Player.ts': '',
+    'scripts/Player.script.json': sidecar({ x: 'f-x' }),
+    'views/Player.tsx': '',
+    'views/Player.view.json': sidecar({ x: 'f-x', score: 'f-score' }),
+  }
+  const labels = (result: ReturnType<typeof missingProps>) => result?.fields.map((field) => field.label)
+
+  it('names the sidecar and the fields with no prop for the code file of a view', () => {
+    const result = missingProps(code, 'views/Player.tsx', definition)
+    expect(result?.sidecar).toBe('views/Player.view.json')
+    expect(labels(result)).toEqual(['lives'])
+  })
+
+  it('gives the same for the sidecar of a view', () => {
+    expect(missingProps(code, 'views/Player.view.json', definition)?.sidecar).toBe('views/Player.view.json')
+  })
+
+  it('works for a script, in the order of the fields', () => {
+    const result = missingProps(code, 'scripts/Player.ts', definition)
+    expect(result?.sidecar).toBe('scripts/Player.script.json')
+    expect(labels(result)).toEqual(['score', 'lives'])
+    expect(missingProps(code, 'scripts/Player.script.json', definition)?.sidecar).toBe('scripts/Player.script.json')
+  })
+
+  it('counts a props that is missing as an empty map', () => {
+    const none = { ...code, 'views/Player.view.json': sidecar(undefined) }
+    expect(labels(missingProps(none, 'views/Player.tsx', definition))).toEqual(['x', 'score', 'lives'])
+  })
+
+  it('gives nothing when each field has a prop', () => {
+    const full = { ...code, 'views/Player.view.json': sidecar({ a: 'f-x', b: 'f-score', c: 'f-lives' }) }
+    expect(missingProps(full, 'views/Player.tsx', definition)).toBeUndefined()
+  })
+
+  it.each([
+    ['text that is not JSON', 'nope'],
+    ['an array', '[]'],
+    ['props that are not texts', JSON.stringify({ componentType: 'type-player', props: { x: 1 } })],
+    ['props that are an array', JSON.stringify({ componentType: 'type-player', props: [] })],
+    ['no component type', JSON.stringify({ props: {} })],
+    ['another component type', sidecar({}, 'type-other')],
+  ])('gives nothing for a sidecar with %s', (_name, text) => {
+    expect(missingProps({ ...code, 'views/Player.view.json': text }, 'views/Player.tsx', definition)).toBeUndefined()
+  })
+
+  it('gives nothing with no sidecar, no shown file, no definition, or another file', () => {
+    expect(missingProps({ 'views/Player.tsx': '' }, 'views/Player.tsx', definition)).toBeUndefined()
+    expect(missingProps(code, undefined, definition)).toBeUndefined()
+    expect(missingProps(code, 'views/Player.tsx', undefined)).toBeUndefined()
+    expect(missingProps(code, 'views/Other.tsx', definition)).toBeUndefined()
+    expect(missingProps(code, 'views/Sub/Player.tsx', definition)).toBeUndefined()
+    expect(missingProps(code, 'README.md', definition)).toBeUndefined()
   })
 })

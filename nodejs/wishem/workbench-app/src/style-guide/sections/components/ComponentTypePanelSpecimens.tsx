@@ -181,13 +181,22 @@ const playerScript = [
   { path: 'scripts/Player.script.json', text: SIDECAR },
 ]
 
+const playerView = [
+  { path: 'views/Player.tsx', text: 'export const Player = () => null\n' },
+  { path: 'views/Player.view.json', text: SIDECAR },
+]
+const missingOf = { sidecar: 'views/Player.view.json', labels: ['score', 'lives'] }
+const viewInfo: ScriptInfo = { status: 'none', views: [{ name: 'Player', kind: 'view' }], secrets: [] }
+
 const newCodeOf = (extra: Partial<NewCodeProps> = {}): NewCodeProps => ({
   script: true,
   view: true,
+  adding: false,
   onNew: noop,
   onName: noop,
   onCreate: noop,
   onCancel: noop,
+  onAdd: noop,
   ...extra,
 })
 
@@ -321,6 +330,41 @@ export const ComponentTypePanelSpecimens = () => (
     <Specimen label='New code, not made'>
       <div data-testid='ctp-new-not-made'>
         <NewCodePanel newCode={newCodeOf({ status: 'Not made. The workbench did not answer.' })} />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, missing fields'>
+      <div data-testid='ctp-props-missing'>
+        <NewCodePanel
+          newCode={newCodeOf({ script: false, view: false, missing: missingOf })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, adding'>
+      <div data-testid='ctp-props-adding'>
+        <NewCodePanel
+          newCode={newCodeOf({ script: false, view: false, missing: missingOf, adding: true })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Prop map, not added'>
+      <div data-testid='ctp-props-not-added'>
+        <NewCodePanel
+          newCode={newCodeOf({
+            script: false,
+            view: false,
+            missing: missingOf,
+            status: 'Not added. The workbench did not answer.',
+          })}
+          files={playerView}
+          file='views/Player.tsx'
+          info={viewInfo}
+        />
       </div>
     </Specimen>
     <Specimen label='Component type panel, error'>
