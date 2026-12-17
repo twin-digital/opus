@@ -110,10 +110,10 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
- * The note `judge`: `j1/<model>/<checkModel>/<samples>/<criteria mark>`.
+ * The note `judge`: `j2/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
-  `j1/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
+  `j2/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
 
 interface Sample {
   score: number
@@ -203,7 +203,7 @@ const FEATURE_WORDS = [
   'assets',
 ]
 const FEATURE_PATTERN = new RegExp(`\\b(${FEATURE_WORDS.join('|')})\\b`, 'i')
-const MAX_NOTE_LENGTH = 200
+const MAX_NOTE_LENGTH = 500
 const MAX_REFUSED = 3
 const BAD_CHECK_ANSWER = 'The check answer is not of the form.'
 
@@ -336,18 +336,19 @@ const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Pr
 }
 
 /**
- * The result for each picture, in order. Each ask has one picture. A failure of `call` that is not a
+ * The result for each picture, in order. Each ask has one picture, and its text gives the slot name and the size of the
+ * picture in pixels. A failure of `call` that is not a
  * `ModelCommandError` is not caught.
  */
-export const judgePictures = async (pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]> => {
+export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]> => {
   const results: JudgeResult[] = []
-  for (const picture of pictures) {
+  for (const { name, picture } of pictures) {
     results.push(
       await judgeOne(
         {
           model: o.settings.model ?? DEFAULT_MODEL,
           system: judgeSystemText(CRITERIA_MARKER),
-          text: `Answer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
+          text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
           images: [o.encode(scaleUp(picture))],
         },
         NOTES_LIMIT_PICTURE,

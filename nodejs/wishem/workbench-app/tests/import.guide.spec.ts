@@ -285,7 +285,10 @@ test.describe('the import of a file, with two pages', () => {
       const { page } = await openPage(context)
       await page.getByRole('combobox', { name: 'Model' }).click(WAIT)
       await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click(WAIT)
-      await page.getByRole('button', { name: /^Generator/ }).click(WAIT)
+      await page
+        .getByRole('navigation', { name: 'Entities' })
+        .getByRole('button', { name: /^Generator/ })
+        .click(WAIT)
       const target = page.getByRole('combobox', { name: 'target' })
       await expect(target).toBeVisible(WAIT)
       const shown = await target.locator('option:checked').textContent()

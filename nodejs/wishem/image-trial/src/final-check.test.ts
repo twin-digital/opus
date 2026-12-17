@@ -100,6 +100,7 @@ const runFacts = (over: Partial<RunFacts> = {}): RunFacts => ({
 
 interface Calls {
   pictures: number
+  asks: string[]
   sets: { names: string[]; images: number }[]
   checks: number
 }
@@ -108,7 +109,7 @@ interface Calls {
  * A model call: the pictures get `scores` in order, the set gets `setScore`, a leak check says no leak.
  */
 const fakeCall = (scores: readonly number[], setScore: number): { call: ModelCall; calls: Calls } => {
-  const calls: Calls = { pictures: 0, sets: [], checks: 0 }
+  const calls: Calls = { pictures: 0, asks: [], sets: [], checks: 0 }
   const call: ModelCall = (request) => {
     if (request.images.length === 0) {
       calls.checks += 1
@@ -123,6 +124,7 @@ const fakeCall = (scores: readonly number[], setScore: number): { call: ModelCal
     }
     const score = scores[calls.pictures] ?? 0
     calls.pictures += 1
+    calls.asks.push(request.text)
     expect(request.images).toHaveLength(1)
     return Promise.resolve({ text: JSON.stringify({ score, notes: ['The shape is clear.'] }), tokens: 1 })
   }
@@ -184,6 +186,14 @@ describe('finalCheck', () => {
       ['pair', true],
       ['series', true],
     ])
+  })
+
+  it('gives the slot name and the size of each picture to the picture judge', async () => {
+    const { calls } = await run({})
+    expect(calls.asks).toHaveLength(NAMES.length)
+    expect(calls.asks[0]).toContain('Slot: player-ship. Size: 8 x 8 pixels.')
+    expect(calls.asks[3]).toContain('Slot: enemy-shot. Size: 4 x 8 pixels.')
+    expect(calls.sets[0].names).toEqual(NAMES)
   })
 
   it('gives the sha256 of each frozen file', async () => {

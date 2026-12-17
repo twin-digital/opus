@@ -40,7 +40,10 @@ test('does the commit of a and the step 3: the stage shows the image that a writ
 
   await page.goto('/')
   await selectModel(page, 'Workbench (tools)')
-  await page.getByRole('button', { name: /^Generator/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Entities' })
+    .getByRole('button', { name: /^Generator/ })
+    .click()
   await settled(async () => {
     await expect(promptBox(page)).toHaveValue('', NOW)
   })

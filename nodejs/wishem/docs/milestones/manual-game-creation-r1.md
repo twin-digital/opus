@@ -671,6 +671,41 @@ Stop the server with Ctrl+C.
 
     Result: `10 passed`.
 
+## The list of the component types
+
+The section `Component types` of the product panel shows one row for each component type of the model, and the group `No component type` for the script and view files that name no type. Each step has its result. The automated test is `nodejs/wishem/workbench-app/tests/type-list.guide.spec.ts`.
+
+1. Make copies of the fixture and of the workbench model and its scripts, and start the workbench on them:
+
+   ```bash
+   D=$(mktemp -d)
+   F=nodejs/wishem/workbench-app/tests/fixtures/type-list
+   cp -r "$F/model" "$D/model" && cp -r "$F/scripts" "$D/scripts"
+   cp -r nodejs/wishem/workbench/model "$D/wb-model"
+   cp -r nodejs/wishem/workbench/scripts "$D/wb-scripts"
+   pnpm --filter @thrashplay/wishem-workbench-app start --model "$D/wb-model" --scripts "$D/wb-scripts" \
+     --product "$D/model" --product-scripts "$D/scripts" --no-view-types --hub-port 0
+   ```
+
+   Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
+
+2. Click the row `Image`. Result: the component type panel of `Image` shows `No entity`. Press `Back to the product panel`. Result: the focus is on the row `Image`.
+3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
+4. Run `cp "$F/coin.json" "$D/model/definitions/"`. Result: in 5 seconds or less, with no reload, the row `Coin` shows first with the badge `Script`, the count shows `3`, and the group `No component type` is gone.
+5. Select `Workbench (tools)` in the select `Model`. Result: the list shows the types of the workbench, and the row `AppBar` has the badge `Script`.
+
+Stop the workbench with Ctrl+C.
+
+### The list as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=type-list
+   ```
+
+   Result: `1 passed`.
+
 ## Change the code of a component type
 
 The tab `Code` of the component type panel is an editor. It changes the script and the view files of a type. The automated test is `nodejs/wishem/workbench-app/tests/code-edit.guide.spec.ts`.

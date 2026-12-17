@@ -141,10 +141,7 @@ export const finalCheck = async (o: {
     return picture === undefined ? [] : [{ name, picture }]
   })
   const options = { call, criteriaMark, settings: run.judge, encode: writePng }
-  const pictureJudges = await judge.judgePictures(
-    judged.map(({ picture }) => picture),
-    options,
-  )
+  const pictureJudges = await judge.judgePictures(judged, options)
   const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
   const set = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
 

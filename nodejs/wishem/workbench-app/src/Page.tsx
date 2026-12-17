@@ -91,7 +91,7 @@ interface OpenType {
    * The component of the inspector that opened the type. Only the origin `component` has one.
    */
   component?: Id
-  origin: 'component' | 'new' | 'problem'
+  origin: 'component' | 'new' | 'problem' | 'list'
 }
 
 interface BelowProps {
@@ -676,16 +676,19 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
   const root = useRef<HTMLDivElement>(null)
-  const closed = useRef<Pick<OpenType, 'component' | 'origin'>>(undefined)
+  const closed = useRef<Pick<OpenType, 'component' | 'origin' | 'type'>>(undefined)
 
   // After a close, the focus goes to the button of the origin, else to the entity list.
   useLayoutEffect(() => {
     if (open === undefined && closed.current !== undefined) {
-      const { component, origin } = closed.current
+      const { component, origin, type } = closed.current
       closed.current = undefined
       const button =
-        origin === 'new' ?
-          root.current?.querySelector<HTMLElement>('[data-new-type]')
+        origin === 'new' ? root.current?.querySelector<HTMLElement>('[data-new-type]')
+        : origin === 'list' ?
+          (Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-row]') ?? []).find(
+            (element) => element.dataset.typeRow === type,
+          ) ?? root.current?.querySelector<HTMLElement>('[data-new-type]'))
         : Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
             (element) => element.dataset.typeButton === component,
           )
@@ -706,7 +709,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const onOpen = (next: OpenType | undefined) => {
     setRestore(undefined)
     if (next === undefined) {
-      closed.current = open && { component: open.component, origin: open.origin }
+      closed.current = open && { component: open.component, origin: open.origin, type: open.type }
       setReveal(undefined)
     }
     setOpen(next)

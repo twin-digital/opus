@@ -143,6 +143,7 @@ wishem-image-trial submit <run>
 
 The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
 `private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
+Each picture and the set get `judge.samples` samples, one after the other, and one check call. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
 reason, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
@@ -317,7 +318,7 @@ or no `--path`, gives exit code 2.
 ## The example files
 
 - `run-config.example.json`: a configuration for `init` with the gate set of the final check, `runUsd` 10, `slotUsd`
-  1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 3. It has no `pin` path. The operator adds `pin`, the
+  1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 5. It has no `pin` path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
 - `designer-settings.example.json`: the permission settings of the designer agent. The `Read` deny

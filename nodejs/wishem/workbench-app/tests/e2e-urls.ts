@@ -42,6 +42,7 @@ export const E2E_SERVERS = [
   'import-types',
   'asset-select',
   'list-filter',
+  'type-list',
   'pixel-view',
   'tool-tabs',
   'image-tab',

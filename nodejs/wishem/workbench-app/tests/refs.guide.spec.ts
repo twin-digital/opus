@@ -169,7 +169,10 @@ test('does the steps 7 to 14: a component field shows its options and its reason
     )
     await expect(page.getByText('Select an entity or an asset to change it.')).toBeVisible({ timeout: 100 })
   })
-  await page.getByRole('button', { name: /^Generator/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Entities' })
+    .getByRole('button', { name: /^Generator/ })
+    .click()
   await settled(async () => {
     await expect(target(page)).toHaveValue(SPRITE_COMPONENT, { timeout: 100 })
     expect(await shownOption(page)).toBe(SPRITE_OPTION)

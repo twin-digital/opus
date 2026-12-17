@@ -129,7 +129,7 @@ export interface Judge {
     limit: number,
     o: { call: ModelCall; checkModel: string },
   ): Promise<{ ok: boolean; reason: string; tokens: number }>
-  judgePictures(pictures: readonly Rgba[], o: JudgeOptions): Promise<JudgeResult[]>
+  judgePictures(pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]>
   judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
   contactSheet(set: readonly NamedPicture[]): Rgba
   notesOfResult(result: JudgeResult): PictureNotes
