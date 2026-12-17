@@ -19,6 +19,7 @@ const WAIT_MS = 90_000
 const TEST_TIMEOUT_MS = 240_000
 const CRITERIA_TEXT = 'fake-criteria-2b9e'
 const BRIEF_TEXT = 'fake-brief-7c41'
+const BRIEF_FILE = `## The world\n${BRIEF_TEXT}\n`
 const PICTURE_LIMIT = 41.5
 const SET_LIMIT = 43.5
 
@@ -157,7 +158,7 @@ const makeWorld = async (
   }
   await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
   await writeFile(join(privateFolder, 'criteria.txt'), CRITERIA_TEXT)
-  await writeFile(join(privateFolder, 'brief.md'), BRIEF_TEXT)
+  await writeFile(join(privateFolder, 'brief.md'), BRIEF_FILE)
   await startRun(run, { clock: () => options.startedAt ?? Date.now() })
   return { base, run, copy, driver, privateFolder, facts }
 }

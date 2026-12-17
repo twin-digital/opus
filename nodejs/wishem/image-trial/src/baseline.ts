@@ -179,11 +179,44 @@ export const scaleNearest = (
   return { width, height, data }
 }
 
+const ART_SECTIONS = new Set(['world', 'requirements'])
+
+const headingName = (line: string): string | undefined => {
+  const match = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)
+  return match === null ? undefined : (
+      match[1]
+        .replace(/:$/, '')
+        .replace(/^the\s+/i, '')
+        .toLowerCase()
+    )
+}
+
 /**
- * The plain prompt of a slot: the brief, then the name and the description of the slot.
+ * The art-direction part of a brief: the sections that have the heading `The world` or `Requirements`. The title line
+ * and each other section (the job, submit, limits, notes) are dropped. Gives an empty text when the brief has no such
+ * section.
  */
-export const plainPrompt = (brief: string, slot: AssetSlot): string =>
-  `${brief.trim()}\n\nPicture: ${slot.name}. ${slot.description}`.trim()
+export const artDirection = (brief: string): string => {
+  const kept: string[] = []
+  let keep = false
+  for (const line of brief.split('\n')) {
+    const name = headingName(line)
+    if (name !== undefined) {
+      keep = ART_SECTIONS.has(name)
+    }
+    if (keep) {
+      kept.push(line)
+    }
+  }
+  return kept.join('\n').trim()
+}
+
+/**
+ * The plain prompt of a slot: the art direction of the brief, then the name, the size, and the role (the description) of
+ * the slot.
+ */
+export const plainPrompt = (art: string, slot: AssetSlot): string =>
+  `${art}\n\nPicture: ${slot.name}, ${String(slot.width)}x${String(slot.height)}. ${slot.description}`.trim()
 
 const optionFile = (run: string, slot: string, option: number): string =>
   join(run, PRIVATE, FOLDER, 'options', slot, `${String(option)}.png`)
@@ -266,7 +299,7 @@ const readable = (bytes: Uint8Array) => {
 
 /**
  * The baseline arm of a run: the brief and the slot list of the run go to the image service as one plain prompt for each
- * slot, with no Wishem stage. Each slot gets `BASELINE_OPTIONS` options, and the judge picks the best one by its picture
+ * slot (the art direction of the brief and the name, size, and role of the slot), with no Wishem stage. Each slot gets `BASELINE_OPTIONS` options, and the judge picks the best one by its picture
  * score. The picked pictures get the final check of a submit (the gates, the picture judge, and the set judge).
  *
  * The requests go to the service direct, not through the gateway, so the cost counts apart from the budget of the run.
@@ -275,7 +308,7 @@ const readable = (bytes: Uint8Array) => {
  * requested again. A slot whose size the service does not take gets its requests at the nearest size with the same
  * aspect ratio, and each option is scaled to the slot size with nearest-neighbour. A slot with no such size gets no
  * request. Rejects with a `RunError` before the
- * first request when the run has no thresholds, no valid gate set, no brief, no criteria, a prompt above 2000
+ * first request when the run has no thresholds, no valid gate set, no brief, no criteria, a brief with no art section, a prompt above 2000
  * characters, or no key.
  */
 export const runBaseline = async (
@@ -299,6 +332,10 @@ export const runBaseline = async (
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
+  const art = artDirection(brief)
+  if (art === '') {
+    throw new RunError('the brief has no art section (The world or Requirements).')
+  }
   const manifest = (await readAssetSlots(facts.project)).slots.filter(
     ({ name }) => facts.slots === 'all' || facts.slots.includes(name),
   )
@@ -318,7 +355,7 @@ export const runBaseline = async (
     if (resized) {
       scaled.push({ slot: slot.name, ...size })
     }
-    const description = plainPrompt(brief, slot)
+    const description = plainPrompt(art, slot)
     if (description.length > PROMPT_LIMIT) {
       throw new RunError(
         `the plain prompt of the slot ${slot.name} has ${String(description.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
@@ -326,6 +363,15 @@ export const runBaseline = async (
     }
     return [{ slot, transparent, description, size, resized }]
   })
+  const factsFile = join(run, PRIVATE, 'run.json')
+  const baselinePromptLength = Object.fromEntries(
+    wanted.map(({ slot, description }) => [slot.name, description.length]),
+  )
+  await writeFile(
+    factsFile,
+    `${JSON.stringify({ ...JSON.parse(await readFile(factsFile, 'utf8')), baselinePromptLength }, null, 2)}\n`,
+    { mode: 0o600 },
+  )
   const key = options.key ?? (await readKey())
   const service = (options.imageService ?? DEFAULT_SERVICE).replace(/\/+$/, '')
   const price = await createPricer()
