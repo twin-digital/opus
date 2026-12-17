@@ -21,6 +21,7 @@ export const E2E_SERVERS = [
   'stage-fit',
   'type-edit',
   'code-edit',
+  'new-code',
   'input-map',
   'run-keys',
   'stage-keys',

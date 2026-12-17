@@ -357,6 +357,10 @@ The panel has two tabs. Use the arrow keys to move between them.
 - `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
 - `Code` shows an editor for the script file (`scripts/<name>.ts`) and for the view files (`views/<name>.tsx`) of the type. Other files show read-only. Press Ctrl+S or `Save` to write the file. A save with problems writes the file, and the editor marks the lines of the problems. The badge `Not saved` shows while the text differs from the file. A close of the panel with text that is not saved asks first. Press Esc and then Tab to leave the editor with the keyboard.
 
+A type of the product with no script, or with no view, shows the buttons `New script` and `New view` above `File`. A button makes the file `<Name>.ts` or `<Name>.tsx` and its sidecar in the folder `scripts/` or `views/`. The name comes from the label of the type: `Health bar` gives `HealthBar`. When the name is in use, or the label gives no name, a question asks for a name. Type a name, and press `Create`. Press `Cancel` or Esc to close the question. The status line shows `Made <path>.` or the reason that the file is not made. The editor then shows the new code and takes the focus. `New view` reloads the page, and the panel shows again with the tab `Code`. Press `Save` for each file that is not saved before you press `New view`. `Undo last change` removes the two files of the last `New script` or `New view`.
+
+When you add a field to a type, the prop map of its script or view has no prop for the field. The tab `Code` then shows a callout with the fields and the button `Add to the prop map`. Select the code file or the sidecar of the script or the view to see it. The button adds one prop for each field. A change of the sidecar of a view reloads the page.
+
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
 
 ### Make a component type
@@ -526,7 +530,7 @@ An undo is a rewind (see "Undo"). The undo of the wish that made a stage type al
 
 You can add these files while the workbench runs. The product panel and the list of views change with no restart. A running construct loads a changed script again (see "Change a script while the construct runs"). A change of a file in a sub-folder of `scripts/` needs a `Stop` and a `Run`.
 
-A view of a project has no generated types for its props (issue #733). Write the types of the props by hand.
+A view that New view makes imports Props from ./<Name>.view.gen.js. The code check of the workbench makes this file in memory, and a run removes the type import, so the file is not on the disk (issue #733). A text editor outside the workbench shows the import as unknown. In a view that you write by hand, you can import the same file or write the types of the props.
 
 The sidecar holds `kind`, `componentType`, and `props`. The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type. A name starts with a letter and has only letters and digits. The code of the view uses only the names of the map. A change of a label does not change the map. While the workbench runs, it writes the prop map of each sidecar that has no `props` entry. It makes one name for each field, from the label of the field. It does not change a map that exists.
 
