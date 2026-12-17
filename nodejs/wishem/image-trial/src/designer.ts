@@ -239,6 +239,7 @@ export const startDesigner = async (
   let pending = ''
   let stopped: string | undefined
   let handling = false
+  let endFailed = false
   const queue: Promise<void>[] = []
 
   const stop = async (file: string): Promise<void> => {
@@ -252,12 +253,17 @@ export const startDesigner = async (
           `designer: a Read of ${file} was refused; the run ended (read-denied)\n`
         : `designer: a Read of ${file} was refused\n`,
       )
+    } catch (error) {
+      endFailed = true
+      io.err(
+        `designer: a Read of ${file} was refused; the end was not written: ${error instanceof Error ? error.message : String(error)}\n`,
+      )
     } finally {
       handling = false
       if (ours) {
         stopped = file
       }
-      if (ours && pid !== undefined) {
+      if ((ours || endFailed) && pid !== undefined) {
         signalGroup(pid, 'SIGTERM')
         setTimeout(() => {
           if (groupAlive(pid)) {
@@ -308,7 +314,10 @@ export const startDesigner = async (
   onLine(pending)
   closeSync(fd)
   await Promise.all(queue)
-  return stopped === undefined ? { code } : { code: STOPPED_CODE, refused: stopped }
+  if (stopped === undefined) {
+    return { code: endFailed ? 1 : code }
+  }
+  return { code: STOPPED_CODE, refused: stopped }
 }
 
 interface PreflightRecordShape {

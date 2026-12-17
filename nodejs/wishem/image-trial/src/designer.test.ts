@@ -443,6 +443,43 @@ describe('the run monitor', () => {
     expect(next.err.join('')).toBe('submit: the run ended: read-denied.\n')
   })
 
+  it('stops the group when the end cannot be written', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    behave(world, { lines: REFUSED_LINES, hold: true })
+    const lock = join(world.run, 'private', 'submit.lock')
+    await writeFile(lock, String(process.pid))
+    const time = { value: Date.now() }
+    const clock = {
+      now: () => time.value,
+      sleep: (ms: number) => {
+        time.value += ms
+        return Promise.resolve()
+      },
+    }
+    const { io, err } = capture()
+
+    try {
+      const code = await within(runDesigner(world.run, { io, clock, stopGraceMs: GRACE_MS }), WAIT_MS, 'the stop')
+
+      expect(code).toBe(1)
+      expect(err.join('')).toBe(
+        'designer: a Read of /t/elsewhere/a.png was refused; the end was not written: a submit runs.\n',
+      )
+      const state = JSON.parse(await readFile(join(world.run, 'private', 'state.json'), 'utf8')) as { ended?: unknown }
+      expect(state.ended).toBeUndefined()
+      for (const pid of await recordedPids(world)) {
+        expect(await untilGone(pid)).toBe(true)
+      }
+    } finally {
+      await rm(lock, { force: true })
+      for (const pid of await recordedPids(world)) {
+        if (!gone(pid)) {
+          process.kill(-pid, 'SIGKILL')
+        }
+      }
+    }
+  })
+
   it('stops a command that ignores SIGTERM with SIGKILL', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     behave(world, { lines: REFUSED_LINES, hold: true, ignoreTerm: true })
