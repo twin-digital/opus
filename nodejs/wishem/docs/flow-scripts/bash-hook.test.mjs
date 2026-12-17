@@ -168,7 +168,25 @@ describe('the hook process', () => {
     assert.match(hookSpecificOutput.permissionDecisionReason, /^bash-hook: command refused: R-001: /)
     const [row, ...more] = rows(dir)
     assert.equal(more.length, 0)
-    assert.match(row, /,bash-hook,usage,"R-001: use the default node/)
+    assert.match(row, /,bash-hook,subagent,"R-001: use the default node/)
+  })
+
+  const tools = join(ENV.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem', 'tools')
+  const haveTools = existsSync(join(tools, 'metrics-lib.mjs')) && existsSync(join(tools, 'lead-fault-lib.mjs'))
+
+  it('leaves a subagent refusal out of the lead fault readers', { skip: !haveTools }, async () => {
+    const dir = fresh()
+    call(dir, input('nvm install 24'))
+    const { hookFaultSeries, parseCsv } = await import(join(tools, 'metrics-lib.mjs'))
+    const { hookFaultSection } = await import(join(tools, 'lead-fault-lib.mjs'))
+    const path = join(dir, 'hook-faults.csv')
+    assert.equal(rows(dir).length, 1)
+    const series = hookFaultSeries(parseCsv(readFileSync(path, 'utf8')), 0)
+    assert.deepEqual([series.hookFaults, series.hookUsage], [[], []])
+    assert.match(
+      hookFaultSection({ from: null, to: Date.now() + 1000, path }),
+      /0 faults\)\n- Per class: stop 0, usage 0/,
+    )
   })
 
   it('permits gh pr view, gh pr checks, and gh issue view of a subagent', () => {
