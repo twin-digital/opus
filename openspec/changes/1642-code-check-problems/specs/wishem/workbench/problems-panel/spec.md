@@ -11,6 +11,11 @@ The panel and the counts of the tab SHALL NOT show a row of the key `scripts` wh
 - **WHEN** `Count.ts` has a syntax error at line 2, so the key `scripts` holds the row of the loader and the key `check` holds the row `TS1005 ...` at line 2
 - **THEN** the panel shows one row for `Count.ts`: the row of the check, with `2:<column>`, and the tab counts one error
 
+#### Scenario: A syntax error in a script and Run
+
+- **WHEN** `Count.ts` has a syntax error and the person presses Run, and play fails to load `Count.ts`
+- **THEN** the panel shows one row for the syntax error (the row of the check), and the tab counts one error
+
 #### Scenario: A syntax error in a view
 
 - **WHEN** `Count.tsx` has a syntax error, so the key `views` holds the row of the page server with a line and the key `check` holds a row `TS1...` with a line

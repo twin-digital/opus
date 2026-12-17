@@ -78,7 +78,7 @@ The first pass starts when the source starts and the part `product` is there, or
 
 ### D10: One row for a syntax error, on the page
 
-`joinProblems` removes a row of another source when the check reports the same syntax error (spec `wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The rule is on the page, so the part keeps each fact, and the counts and the go-to use the joined list. A row of `scripts` must hold `ERR_INVALID_TYPESCRIPT_SYNTAX`; a row of `views` must be an `error` with a line, and the check row must start with `TS1`. Reason: a load fault that is not a syntax error (a missing package, a throw at the load) is a second fault, and the panel keeps it.
+`joinProblems` removes a row of another source when the check reports the same syntax error (spec `wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The rule is on the page, so the part keeps each fact, and the counts and the go-to use the joined list. A row of `scripts` must hold `ERR_INVALID_TYPESCRIPT_SYNTAX`; a row of `views` must be an `error` with a line, and the check row must start with `TS1`. The run failure row of a failed play (`withRunFailure`) is also not shown when a check row of the source `script` reports the same syntax error, so Run with a syntax error keeps one row. Reason: a load fault that is not a syntax error (a missing package, a throw at the load) is a second fault, and the panel keeps it.
 
 ## Decisions of the planner (R1 to R5)
 
