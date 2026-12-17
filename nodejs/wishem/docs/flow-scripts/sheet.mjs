@@ -1,4 +1,7 @@
 // Usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...
+//        | line <section> <match> "<new line>" | append <section> "<line>"
+// `line` and `append` edit the section whose `## ` heading starts with <section>. They fail (exit 1) when no section or more than one section has the name.
+// `line` replaces the one line of the section that contains <match> (not the heading). `append` adds a line after the last line of the section.
 // `no-start` writes one line for each milestone in the block of no-start lines and removes its earlier no-start lines in that block.
 // It writes no line for a milestone in `paused` of control/milestones.json beside the sheet. The block has one line `Paused (control/milestones.json): M<n>, ...` for them.
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
@@ -71,9 +74,9 @@ if (Object.hasOwn(EVENT_VERBS, process.argv[2] ?? '')) {
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('sheet')
 const file = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
 const WARN_BYTES = 6000
-const [command, first, second] = process.argv.slice(2)
+const [command, first, second, third] = process.argv.slice(2)
 const USAGE =
-  'usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"...'
+  'usage: node sheet.mjs row <match> "<new row text>" | add "<row text>" | drop <match> | no-start <number> "<reason>"... | line <section> <match> "<new line>" | append <section> "<line>"'
 
 // The entries `[milestone, reason]` of `no-start`, or `undefined` when the arguments are not valid.
 const noStartEntries = (args) => {
@@ -111,10 +114,17 @@ const isRow = (line) => line.startsWith('|')
 const isSeparator = (line) => /^\|[\s|:-]+\|?$/.test(line)
 const asRow = (text) => (text.startsWith('|') ? text : `| ${text} |`)
 
+const SECTION_COMMANDS = ['line', 'append']
+const sectionText = command === 'line' ? third : second
+const sectionUsageBad =
+  !first ||
+  !second ||
+  (command === 'line' && !third) ||
+  [sectionText].some((text) => text.includes('\n') || text.startsWith('#'))
 if (
-  command === 'no-start' ? !allEntries : (
-    !['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)
-  )
+  command === 'no-start' ? !allEntries
+  : SECTION_COMMANDS.includes(command) ? sectionUsageBad
+  : !['row', 'add', 'drop'].includes(command) || !first || (command === 'row' && !second)
 ) {
   console.error(USAGE)
   process.exit(2)
@@ -151,6 +161,26 @@ const change = (lines) => {
       .split('\n')
       .filter((line) => numbers.has(line.split(' ', 2).join(' ')) || (paused.length > 0 && line === pausedLine(paused)))
     return { text: stamped(text), changed: changed.join('\n') }
+  }
+  if (SECTION_COMMANDS.includes(command)) {
+    const starts = lines.flatMap((line, index) =>
+      line.startsWith('## ') && line.slice(3).startsWith(first) ? [index] : [],
+    )
+    if (starts.length !== 1) fail(`${starts.length} sections start with "${first}"; need exactly 1`)
+    const from = starts[0] + 1
+    let to = lines.findIndex((line, index) => index >= from && line.startsWith('## '))
+    if (to === -1) to = lines.length
+    if (command === 'append') {
+      let last = to - 1
+      while (last > starts[0] && lines[last].trim() === '') last -= 1
+      lines.splice(last + 1, 0, second)
+      return { text: stamped(lines.join('\n')), changed: second }
+    }
+    const hits = []
+    for (let index = from; index < to; index += 1) if (lines[index].includes(second)) hits.push(index)
+    if (hits.length !== 1) fail(`${hits.length} lines of section "${first}" contain "${second}"; need exactly 1`)
+    lines[hits[0]] = third
+    return { text: stamped(lines.join('\n')), changed: third }
   }
   const isHeader = (index) => isSeparator(lines[index + 1] ?? '')
   const findOne = () => {
