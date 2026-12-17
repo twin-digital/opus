@@ -37,10 +37,10 @@ const errorText = (error: unknown): string => {
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 /**
- * The pictures of `runs` that the labels of a refine name.
+ * The pictures of `runs` that the labels of a refine name. A line break separates the labels.
  */
 const selected = (runs: readonly StagePicture[], labels: string): StagePicture[] =>
-  labels.split(',').map((text) => {
+  labels.split('\n').map((text) => {
     const label = text.trim()
     const found = runs.find((picture) => picture.label === label)
     if (found === undefined) {

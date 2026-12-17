@@ -82,6 +82,20 @@ A run of a stage whose sidecar has `each` `true` SHALL add when the settings par
 - **WHEN** the input of a stage with no `each` grows by four pictures
 - **THEN** `make` gets the full input
 
+### Requirement: A stage with a model service records its criteria
+
+A run of a stage with a model service SHALL write the note `criteria` (`criteriaMark` of the service) on each made or dropped item. A stage with `each` and a model service SHALL take the full input when an item of `taken` in `runs` has another `criteria` note or none. A stage with no model service SHALL write no `criteria` note. `stageMark` and `made` SHALL NOT change.
+
+#### Scenario: Other criteria
+
+- **WHEN** a stage with `each` and a model service holds items with the `criteria` note `m0`, its criteria mark is `m1`, and the stage runs with the same settings
+- **THEN** `make` gets each picture of the input, and each item of the run has the `criteria` note `m1`
+
+#### Scenario: The same criteria
+
+- **WHEN** each taken item has the `criteria` note of the service, and the input holds new pictures
+- **THEN** `make` gets only the new pictures
+
 ### Requirement: The other writes of a run
 
 The result of a run SHALL write `problem`, or SHALL clear it when `make` gives none. It SHALL add `spent` of `make` to the field `spent`. It SHALL write each prop of `write` and each write of `through`, and a value `null` of them SHALL clear the field. `made` SHALL be the source hash of the props after the writes of `write`.

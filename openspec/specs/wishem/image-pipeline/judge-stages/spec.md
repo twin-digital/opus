@@ -84,6 +84,7 @@ The note `judge` SHALL be `j2/<model>/<checkModel>/<samples>/<criteria mark>`. T
 
 - **WHEN** the criteria file of the host changes, and the workbench starts again
 - **THEN** the next run gives a different `judge` note, and the note holds no part of the criteria
+- **AND** a press of Judge with the same settings judges each input picture again, and each held picture in `output` gets the new `judge` note and the new `criteria` note (`wishem/image-pipeline/stage-contract`)
 
 ### Requirement: The judge in a Node.js process
 

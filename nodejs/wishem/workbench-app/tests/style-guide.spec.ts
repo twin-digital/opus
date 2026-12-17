@@ -3036,6 +3036,8 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
       await page.keyboard.press('Tab')
+      await expect(box.getByRole('tabpanel')).toBeFocused()
+      await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })
 

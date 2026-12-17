@@ -82,7 +82,7 @@ An error that `make` throws fails the run, and no field of the stage changes.
 
 ## The reserved notes
 
-A note name in this list has one meaning for each stage type. The pipeline writes `run`, `number`, `picked`, `dropped`, `name`, `follows`, and `source`. A run whose `make` gives one of them fails. `make` can give these:
+A note name in this list has one meaning for each stage type. The pipeline writes `run`, `number`, `picked`, `dropped`, `name`, `follows`, `source`, and `criteria`. A run whose `make` gives one of them fails. `make` can give these:
 
 - `price`: the price of the picture in US dollars.
 - `prompt`: the text that made the picture.

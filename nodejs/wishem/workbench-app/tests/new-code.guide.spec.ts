@@ -374,6 +374,8 @@ test('step 10: with the keyboard only, the tab Code adds the prop and has no vio
   ).toBeVisible()
   await codeTab(page, 'Player').focus()
   await page.keyboard.press('Tab')
+  await focused(panel(page, 'Player').getByRole('tabpanel'))
+  await page.keyboard.press('Tab')
   await focused(addToMap(page, 'Player'))
   await page.keyboard.press('Tab')
   await focused(fileSelect(page, 'Player'))

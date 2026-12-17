@@ -118,11 +118,13 @@ interface Setup {
 /**
  * A model host with the fake model command and the fake criteria file. `queue` has the lines of the fake answer queue.
  */
-const startHost = async (options: { criteria?: boolean; queue?: readonly string[] } = {}): Promise<Setup> => {
+const startHost = async (
+  options: { criteria?: boolean; criteriaText?: string; queue?: readonly string[] } = {},
+): Promise<Setup> => {
   const folder = await mkdtemp(join(tmpdir(), 'judge-stages-'))
   folders.push(folder)
   const criteriaFile = join(folder, 'criteria.txt')
-  await writeFile(criteriaFile, CRITERIA)
+  await writeFile(criteriaFile, options.criteriaText ?? CRITERIA)
   const queue = join(folder, 'queue.txt')
   await writeFile(queue, (options.queue ?? []).map((line) => `${JSON.stringify(line)}\n`).join(''))
   const fake = join(folder, 'fake.log')
@@ -333,8 +335,8 @@ describe('loadJudge', () => {
         }),
       )
 
-      // The stage adds the numbers of the run and of the picture.
-      const { run: _run, number: _number, ...stagedNotes } = notesOf(staged, image) ?? {}
+      // The stage adds the numbers of the run and of the picture, and the criteria mark.
+      const { run: _run, number: _number, criteria: _criteria, ...stagedNotes } = notesOf(staged, image) ?? {}
       expect(judging.notesOfResult(result)).toEqual(stagedNotes)
       expect(result.judge).toBe(`j2/claude-opus-5-5/claude-haiku-5-5/2/${host.criteriaMark}`)
       expect(result.rawRefused).toEqual([])
@@ -447,6 +449,38 @@ describe('the output of a judge', () => {
     })
     expect(outputOf(two)).toEqual([image])
     expect((two.output as readonly ImageItem[])[0].notes).toMatchObject({ score: 90 })
+  })
+
+  it('a press with the same settings after a criteria change judges each picture again, and with the same mark only new ones', async () => {
+    const store = storage()
+    const [one, two, three] = [51, 52, 53].map((seed) => store.png(solid(seed)))
+    const first = await startHost()
+    const props = { samples: 1 }
+    const before = await within(execute(store, first.host).run({ ...props, input: [item(one), item(two)] }))
+    expect(notesOf(before, one)?.criteria).toBe(first.host.criteriaMark)
+
+    const other = await startHost({ criteriaText: 'other fake criteria: a blue square scores high' })
+    expect(other.host.criteriaMark).not.toBe(first.host.criteriaMark)
+    const again = execute(store, other.host)
+    const after = await within(again.run({ ...props, ...before, input: [item(one), item(two)] }))
+    expect(again.asked.length).toBeGreaterThan(0)
+    for (const image of [one, two]) {
+      expect(notesOf(after, image)).toMatchObject({
+        criteria: other.host.criteriaMark,
+        judge: `j2/claude-opus-5-5/claude-haiku-5-5/1/${other.host.criteriaMark}`,
+      })
+    }
+    expect(outputOf(after)).toEqual([one, two])
+    expect((after.output as readonly ImageItem[]).map((each) => each.notes.criteria)).toEqual([
+      other.host.criteriaMark,
+      other.host.criteriaMark,
+    ])
+
+    const same = execute(store, other.host)
+    const added = await within(same.run({ ...props, ...after, input: [item(one), item(two), item(three)] }))
+    const pictures = same.asked.filter((request) => request.images.length > 0)
+    expect(pictures).toHaveLength(1)
+    expect(outputOf(added)).toEqual([one, two, three])
   })
 
   it('a press after a bad answer judges the picture again', async () => {

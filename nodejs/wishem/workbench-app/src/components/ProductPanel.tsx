@@ -316,6 +316,7 @@ export const ProductPanel = ({
   const runOnlyAssets = source === 'product' && run ? liveAssets : []
   const root = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
+  const shownRef = useRef<readonly Id[]>([])
   const mounted = useRef(true)
   const busy = useRef(false)
   const [check, setCheck] = useState<{ owner: Id; target: Id; origin: Origin; from?: 'row' }>()
@@ -482,11 +483,12 @@ export const ProductPanel = ({
     }
     busy.current = true
     const index = inspected?.components.findIndex(({ id }) => id === target) ?? -1
-    const at = items.findIndex(({ id }) => id === owner)
-    const next = (
-      at + 1 < items.length ? items.at(at + 1)
-      : at > 0 ? items.at(at - 1)
-      : undefined)?.id
+    const shown = shownRef.current
+    const at = shown.indexOf(owner)
+    const next =
+      at + 1 < shown.length ? shown.at(at + 1)
+      : at > 0 ? shown.at(at - 1)
+      : undefined
     setRemoveError(undefined)
     setRemoving({ owner, target })
     let outcome: ChangeOutcome
@@ -703,6 +705,7 @@ export const ProductPanel = ({
             <EntityList
               key={source}
               filterRef={filterRef}
+              shownRef={shownRef}
               items={items}
               selected={entity?.id}
               onSelect={onSelect}

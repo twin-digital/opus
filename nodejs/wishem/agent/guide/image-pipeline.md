@@ -65,7 +65,7 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
 
 `runStage` gives the values of a run in `values`:
 
-- `refine`: the labels of pictures of the runs of the stage, with commas. A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
+- `refine`: the labels of pictures of the runs of the stage, one label on each line (separate the labels with `\n`). A run with `refine` is a refine: it sends the selected pictures and `instructions` to `edit-images-v2`. A refine sends no reference.
 - `instructions`: the text of a refine. It is the description of the edit.
 - `add`: `true` adds the new pictures to the output of the stage. With no `add`, the new pictures replace it.
 
@@ -77,6 +77,21 @@ A run with no reference uses `create-image-pixen`. A run with one reference or m
       "asset": "<asset ID>",
       "stage": "Generate",
       "values": { "refine": "Generate 1.2", "instructions": "make the wings longer" }
+    }
+  }
+]
+```
+
+A refine of two pictures:
+
+```json
+[
+  {
+    "tool": "runStage",
+    "arguments": {
+      "asset": "<asset ID>",
+      "stage": "Generate",
+      "values": { "refine": "Generate 1.1\nGenerate 1.2", "instructions": "make the wings longer" }
     }
   }
 ]
