@@ -6,3 +6,4 @@
 - Task 1: done (ad6e4f0f4). Review `.superpowers/T1-review.txt`: 0 findings. Text fix: spec code-write says source `code-new`; `viewTemplate(label, name, props)` in Interfaces.
 - Task 1 follow-up: start.test.ts of workbench-app lists the port `code-new` (check-change found it).
 - Task 2: done (87f3fe91f). Review `.superpowers/T2-review.txt`: 1 Minor (deferred).
+- Task 3: done (1f8dd7cd9). Review `.superpowers/T3-review.txt`: 2 Minor (deferred). Baselines of the style guide pending CI (ci-baselines.mjs).
