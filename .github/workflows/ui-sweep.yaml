@@ -66,7 +66,7 @@ jobs:
               --project=input-map-gamepad --project=list-filter --project=pixel-view
               --project=tool-tabs --project=project-export --project=generate --project=image-history
               --project=asset-actions --project=run-assets --project=new-code
-              --project=type-list --project=stage-select
+              --project=type-list --project=stage-select --project=code-check
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
