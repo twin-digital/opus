@@ -377,10 +377,39 @@ test('run: one run at a time, and the lock of a dead process is taken', { timeou
 
 test('run: a log that is not readable gives an error and starts no scanner', () => {
   const dir = fresh()
-  const result = run(dir, 'lead-fault-run.mjs', ['--log', join(dir, 'none.jsonl')])
+  const result = run(dir, 'lead-fault-run.mjs', ['--log', dir])
   assert.equal(result.code, 2)
   assert.match(result.err, /ERROR/)
   assert.equal(calls(dir).length, 0)
+})
+
+test('run: a log that does not exist yet (a new session) is no error, and a later run scans it from the start', () => {
+  const dir = fresh()
+  const log = join(dir, 'new-session.jsonl')
+  const first = run(dir, 'lead-fault-run.mjs', ['--log', log])
+  assert.equal(first.code, 0, first.err)
+  assert.equal(calls(dir).length, 0)
+  assert.match(readFileSync(join(dir, 'lead-faults/run.log'), 'utf8'), /not written yet/)
+  assert.equal(existsSync(join(dir, 'lead-faults/run.lock')), false)
+  writeFileSync(log, `${entry(0, 'line 0')}\n`)
+  assert.equal(run(dir, 'lead-fault-run.mjs', ['--log', log]).code, 0)
+  assert.equal(calls(dir).length, 1)
+  assert.match(calls(dir)[0].text, /line 0/)
+})
+
+test('run: a log that is empty or has one line is read', () => {
+  const dir = fresh()
+  const log = join(dir, 'short.jsonl')
+  writeFileSync(log, '')
+  assert.equal(run(dir, 'lead-fault-run.mjs', ['--log', log]).code, 0)
+  assert.equal(calls(dir).length, 0)
+  assert.equal(state(dir).logs[log], 0)
+  const line = `${entry(0, 'only line')}\n`
+  writeFileSync(log, line)
+  assert.equal(run(dir, 'lead-fault-run.mjs', ['--log', log]).code, 0)
+  assert.equal(calls(dir).length, 1)
+  assert.match(calls(dir)[0].text, /only line/)
+  assert.equal(state(dir).logs[log], Buffer.byteLength(line))
 })
 
 test('review: one sonnet reviewer in the dedicated folder reads a copy of the moved file, and its notes are saved', () => {
