@@ -7,6 +7,9 @@
  * The run reads the log from the saved byte offset (lead-faults/state.json), renders it to text, and starts one
  * lead-fault-scanner (haiku) for each slice. The scanner adds its candidates with `lead-fault.mjs add`. The offset is
  * saved after each slice. One run at a time (lead-faults/run.lock). Each run adds one line to lead-faults/run.log.
+ * A log that does not exist yet (a new session) has nothing to scan: exit code 0. A later run of the same log reads it
+ * from the start. The resume hook starts a run only at a SessionStart event, so the part of a log after the last event
+ * of its session is not scanned (#2637).
  * Exit code 1: a scanner failed. Exit code 2: the log is not readable.
  */
 import {
@@ -76,8 +79,15 @@ try {
   const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : { logs: {} }
   let size
   try {
-    size = statSync(log).size
+    const info = statSync(log)
+    if (!info.isFile()) throw new Error('not a file')
+    size = info.size
   } catch (error) {
+    if (error.code === 'ENOENT') {
+      record(`log=${log} not written yet: nothing to scan`)
+      rmSync(LOCK, { force: true })
+      process.exit(code)
+    }
     console.error(`ERROR the log is not readable: ${error.message}`)
     record(`ERROR the log is not readable: ${log}`)
     process.exit((code = 2))
