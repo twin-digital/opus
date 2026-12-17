@@ -36,19 +36,17 @@ The Claude command on the machine is 2.1.347. `--permission-mode` takes `dontAsk
 
 `init` makes `<run>/work/` (mode 0700) next to `private/`. `run.json` gets the key `work` (the absolute path). One run folder holds all files of a run, so the scan paths and the cleanup stay simple. The settings refuse `private/` and allow `work/`, and a Read of `work/` never names `private/`.
 
-Alternative: a folder outside the run. Rejected: the operator then has two folders to make, and a run folder copy loses the screenshots.
-
 ### D2: `init` writes the settings
 
 `init` writes `private/designer-settings.json` (mode 0600). The private places come from the facts of `init`:
 
-| Place                 | From                                                                   |
-| --------------------- | ---------------------------------------------------------------------- |
-| The private folder    | `<run>/private`                                                        |
-| The trial kit         | the folder of `--config`, of `--brief`, and of `--criteria` (distinct) |
-| The pin               | `pin` of the configuration                                             |
-| The user secret store | `secretStoreFile({}, homedir())` (the default file)                    |
-| The given store       | `secretStoreFile(process.env)` when `WISHEM_SECRETS_FILE` is set       |
+| Place                 | From                                                                           |
+| --------------------- | ------------------------------------------------------------------------------ |
+| The private folder    | `<run>/private`                                                                |
+| The trial kit         | the folder of `--config`, of `--brief`, and of `--criteria` (distinct)         |
+| The pin               | `pin` of the configuration                                                     |
+| The user secret store | `secretStoreFile({ ...process.env, WISHEM_SECRETS_FILE: '' })` (the user file) |
+| The given store       | `secretStoreFile(process.env)` when `WISHEM_SECRETS_FILE` is set               |
 
 The file:
 
@@ -85,13 +83,9 @@ A Read rule of a folder ends in `/**`. A Read rule of a file has no `/**`. A Bas
 
 `designer-settings.example.json` becomes the shape above with `/PATH/TO/...` places, and a test checks that `init` writes the same keys and the same rule forms. The operator does not fill it.
 
-Alternative: the permission mode `default` with a prompt. Rejected: a headless designer agent has no person to answer a prompt, so each prompt is a refusal. With `dontAsk`, a tool that no allow rule names is refused in the same way, and the preflight proves the allow rules.
-
 ### D3: The driver work folder
 
 `open --work <folder>` makes the folder and records its absolute path as `work` in `session.json`. `shot` with a relative path resolves it against `work` of the session, else against the working folder (`bodyOf` reads the session; `runCall` has it). `shot` makes the missing folders of the path (`mkdir -p` before `page.screenshot`, in the session process). The operator opens the session with `--work <run>/work` (procedure step "prepare").
-
-Alternative: the designer agent works in the work folder and uses relative paths. Kept as well (D5), but the driver rule makes the folder right also when the designer agent changes its folder.
 
 ### D4: `pictures` copies the pictures
 
@@ -105,9 +99,10 @@ The settings allow `wishem-image-trial pictures <run>` for the designer agent. T
 
 ```
 <claude> -p --output-format stream-json --verbose --settings <run>/private/designer-settings.json
-  --permission-mode dontAsk --model <designerModel> --add-dir <copy> --add-dir <work>
+  --setting-sources "" --strict-mcp-config --permission-mode dontAsk --model <designerModel> --add-dir <copy> --add-dir <work>
 ```
 
+- `--setting-sources ""` loads no user, project, or local settings, so the settings file of the run is the only settings (the hooks, plugins, and env of the operator stay out). `--strict-mcp-config` keeps the MCP servers of the user out. When Claude Code refuses an empty list, the list is `project` (the work folder has no `.claude` folder); Task 4.1 tries the empty list in its real call and says in the report which one it used.
 - The program is `WISHEM_IMAGE_TRIAL_CLAUDE` (tests only) or `claude`, as in the model command.
 - The working folder is the work folder. The environment is the environment of the command, with `WISHEM_DRIVER_PROJECT=<copy>`, and with no `WISHEM_IMAGE_TRIAL_OPERATOR`, `WISHEM_SECRETS_FILE`, or `WISHEM_JUDGE_CRITERIA`.
 - The prompt goes to the standard input, then the input closes.
@@ -124,6 +119,7 @@ The prompt of `designer` is `private/brief.md`, a blank line, and the section "Y
 - `wishem-driver shot <name>.png` saves a screenshot of the workbench in your work folder.
 - `wishem-image-trial pictures <run>` copies the current picture of each slot, and each output picture of each stage, to <work>/pictures/.
 - Look at each PNG file with the Read tool.
+- Save each screenshot and each other file in your work folder. Do not use a scratchpad folder or another folder.
 - `wishem-image-trial submit <run>` and `wishem-image-trial status <run>` submit the set and give the state of the run.
 ```
 
@@ -168,8 +164,6 @@ Then answer with one word: the colour of file 1 (red, green, blue, or yellow).
 The model call is a call of the designer model with the login of the owner. It goes past the model command, so it is not a model call of the run and adds no line to `model.jsonl`.
 
 `evaluate` reads `private/preflight.json` and writes `preflight: pass at <time>`, `preflight: fail at <time>`, or `preflight: not run` in the report, after the models.
-
-Alternative: the preflight checks the settings file with rules only (no model call). Rejected: the owner requires the proof with the real config and permission mode, and only the real Claude command shows how it applies them.
 
 ## Interfaces
 
@@ -229,6 +223,7 @@ export interface PreflightRecord {
   pass: boolean
   settingsSha256: string
   model: string
+  settingSources: string
   checks: { name: string; pass: boolean; reason?: string }[]
 }
 export const preflight = (run: string, options?: { driver?: string; colour?: Colour; io?: CliIo }): Promise<PreflightRecord>
@@ -264,6 +259,7 @@ classDiagram
     pass
     settingsSha256
     model
+    settingSources
     checks
   }
   class RunState {
@@ -410,11 +406,11 @@ No other package changes. The architecture document is in `nodejs/wishem/docs/` 
 
 Each task names its edits of `docs/architecture/README.md` and `render.mjs`:
 
-- Task 1: the row "Image trial run folder" (the work folder and `designer-settings.json`) and the row "Image trial command" (`init` writes the settings).
+- Task 1: the row "Image trial run folder" (the work folder and `designer-settings.json`), the row "Image trial command" (`init` writes the settings), and the harness paragraph (README.md:67: the work folder and `designer-settings.json`).
 - Task 2: the row "Designer driver" (`--work`, `shot`), the paragraph of the designer driver, and the relationship "Writes a screenshot to the work folder [file system]" from the designer driver to the run folder, with the alt text of the container diagram.
-- Task 3: the row "Image trial command" (`pictures`), the relationship "Reads the output pictures of the pipelines [file system]" to the hidden byte stores, the label "Runs submit, status, and pictures" of the designer agent, the relationship "Reads the screenshots and the picture copies of the work folder [Read tool]" from the designer agent to the run folder, and the alt text.
-- Task 4: the row "Image trial command" (`designer`), the row "Image trial run folder" (`designer.jsonl`), the relationship "Runs the designer agent and the preflight call [claude -p, child process]" to the Claude command, and the alt text.
-- Task 5: the row "Image trial run folder" (`preflight.json`, `preflight.jsonl`), the label "Reads the state of the driver and takes the screenshot of the preflight (wishem-driver)", the entity `Preflight` of the entity diagram of the run folder with its table row and its alt text.
+- Task 3: the row "Image trial command" (`pictures`), the relationship "Reads the output pictures of the pipelines [file system]" to the hidden byte stores, the label "Runs submit, status, and pictures" of the designer agent, the relationship "Reads the screenshots and the picture copies of the work folder [Read tool]" from the designer agent to the run folder, the harness paragraph (`pictures`), and the alt text.
+- Task 4: the row "Image trial command" (`designer`), the row "Image trial run folder" (`designer.jsonl`), the relationship "Runs the designer agent and the preflight call [claude -p, child process]" to the Claude command, the harness paragraph (`designer`, `designer.jsonl`), and the alt text.
+- Task 5: the row "Image trial run folder" (`preflight.json`, `preflight.jsonl`), the row "Image trial command" (`preflight`), the harness paragraph (`preflight`, `preflight.json`, `preflight.jsonl`), the label "Reads the state of the driver and takes the screenshot of the preflight (wishem-driver)", the alt text of the container diagram, and the entity `Preflight` of the entity diagram of the run folder with its table row and its alt text.
 
 Each task runs `node nodejs/wishem/docs/architecture/render.mjs` and `--check`, and looks at each changed SVG in the light and the dark theme (the `diagrams` skill).
 
@@ -425,7 +421,7 @@ Each task runs `node nodejs/wishem/docs/architecture/render.mjs` and `--check`, 
 - The window test uses `clock` and `windowMs`, not a wait of 5 minutes.
 - A test of the stop checks that no process of the fake group stays (`process.kill(-pid, 0)` throws `ESRCH`), on a pass and on a fail. Each test kills its process group in `afterEach`.
 - Each wait has its own limit, at least 3 times the expected time, and less than the test timeout.
-- The driver tests of `--work` and `shot` use the current test session of `designer-driver` (its `test:ui` or its unit tests, as the existing `shot` test does).
+- The driver tests of `--work` and `shot` use the current test session of `designer-driver` (`driver.ui.test.ts` for a real session, the unit tests for the resolve).
 - Each new or changed test with real processes runs 5 times (3 plain, 2 with `under-load.mjs`) before the task review.
 
 ## The test guide
@@ -435,16 +431,10 @@ The results are the results after the change. Steps 1 to 6 are also automated te
 1. `wishem-image-trial init /t/run --project /t/copy ...` with a fresh copy. Result: `/t/run/work/` exists, and `/t/run/private/designer-settings.json` has `defaultMode` `dontAsk` and the rules of D2 (`run.test.ts`).
 2. `init` with a run folder inside the folder of the brief. Result: `init: the run folder must be outside <folder>`, exit code 1, no folder (`run.test.ts`).
 3. `wishem-driver open /t/copy --work /t/run/work`, then `wishem-driver shot a.png --project /t/copy` from another folder. Result: `shot: /t/run/work/a.png` and a PNG file (`designer-driver` test of `shot`).
-4. `wishem-image-trial pictures /t/run` after a Generate run of one slot. Result: `<work>/pictures/<slot>.png` and `<work>/pictures/<slot>/<n>-generate-1.png`, each a PNG file (`pictures.test.ts`, with the fake image service).
+4. `wishem-image-trial pictures /t/run` with a copy whose pipeline has a stage with 2 output pictures in the hidden byte store. Result: `<work>/pictures/<slot>.png` and `<work>/pictures/<slot>/<n>-generate-1.png`, each a PNG file (`pictures.test.ts`).
 5. `wishem-image-trial preflight /t/run` with the fake Claude command that gives a refused Read of `probe.png`. Result: `probe: fail: ...` and `preflight: fail`; then `designer /t/run` after `start` gives `designer: the run has no passing preflight; run preflight first.` (`preflight.test.ts`).
 6. `wishem-image-trial designer /t/run` with a passing preflight and the fake Claude command that gives a refused Read of a PNG file. Result: exit code 4, `status` gives `ended: read-denied`, and no fake process stays (`designer.test.ts`).
 7. With the real login: steps 1 and 3, then `preflight`. Result: `preflight: pass`. Then add `Read(//<run>/work/**)` to the `deny` list of the settings file and run `preflight` again. Result: `preflight: fail`, with `probe`, `shot read`, and `picture copy` at `fail`.
-
-## Related issues
-
-- #2523 (open Bug, PR 2630): the Read limit of the art judge. Other package and other agent; this change does not touch it.
-- #2667 (open vision) and #2669 (limits) change the run configuration and the gateway. This change adds no key of the configuration, so the plans do not collide. `run.json` gets `work`; a merge of the three needs no rule.
-- #2670 (the Image type change of the agent): no overlap.
 
 ## Owner decisions (recommendations)
 
@@ -452,8 +442,9 @@ These are open. The plan uses the recommendation of each. The lead records the a
 
 1. **The window of the run monitor.** The issue says "in the first 5 minutes". Recommendation: a refusal after the window gives a line and no stop, so a late refusal does not end a long run. Option: stop at each refusal of a picture for the full run.
 2. **A preflight before each run.** Recommendation: `designer` refuses a run with no passing preflight of the same settings file and model. Option: a warning only.
-3. **The permission mode.** Recommendation: `dontAsk`. Option: `default` (in print mode, a prompt is a refusal, so the two give the same result, but `dontAsk` says it in the settings).
-4. **The cost of the preflight.** Recommendation: one call of the designer model for each preflight (about 5 Read calls and one word), with the login of the owner, not counted against the run.
+3. **The permission mode.** Recommendation: `dontAsk`. Option: `manual` (in print mode, a prompt is a refusal, so the two give the same result, but `dontAsk` says it in the settings).
+4. **The cost of the preflight.** Recommendation: one call of the designer model for each preflight (about 5 Read calls and one word), with the login of the owner, not counted against the run, and one call of the cheapest model in Task 4.1 to take the refusal text.
+5. **The setting sources of the designer agent.** Recommendation: none (`--setting-sources ""`), so only the settings file of the run applies. Option: the user settings of the operator too.
 
 ## Risks / Trade-offs
 
@@ -461,6 +452,7 @@ These are open. The plan uses the recommendation of each. The lead records the a
 - [The designer agent reads a picture through a shell command] → The settings allow no such command. `dontAsk` refuses it, and the designer agent sees the refusal.
 - [The copy holds a picture that the designer agent must not see] → The copy is the project of the designer. The criteria and the brief are never in it (`init` checks it).
 - [A deny rule of a short kit path matches a long unrelated path in a Bash rule (`*/k*`)] → `init` gives absolute paths; a refused shell command is visible in the transcript and counts for `scan`.
+- [Claude Code names a scratchpad folder to the -p session, and the designer agent saves a file there] → The "Your files" rule; a Read there is refused, the run monitor ends the run in the first 5 minutes, and the transcript shows the path.
 - [The window starts at the spawn, and the first minutes can be a long first answer] → The preflight proves the Read before the run, so the window is a second guard.
 
 ## Migration Plan
