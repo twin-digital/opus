@@ -8,5 +8,5 @@ T3-I1 | I | script-problems and view-problems guide specs fail after the change 
 T3-M1 | M | bothSourcesReport waits through a separate link client, not the page | deferred | follow-up, logged by the reviewer
 T3-M2 | M | the whole-package test ended at exit 124; start.* tests not all run | deferred | follow-up, logged by the reviewer
 T3-M3 | M | guide step 6 does not explain the missing script Color row | deferred | follow-up, logged by the reviewer
-T3-I2 | I | no failing run on file for the withRunFailure tests and the e2e-ports regexp | escalated | stop: new Important in the re-review; same class as T2-I2
+T3-I2 | I | no failing run on file for the withRunFailure tests and the e2e-ports regexp | fixed | evidence on file: .superpowers/T3-fixer-report.txt
 T3-M4 | M | withRunFailure repeats the D10 syntax rule apart from withoutSyntaxTwins | deferred | follow-up, logged by the reviewer

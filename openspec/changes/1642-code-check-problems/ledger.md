@@ -19,4 +19,4 @@ Plan of #1642. The branch starts from `main`. #1636, #1637, #1638, #1640, and #1
 - Task 1: done (implementer, review, 1 Minor deferred). Review: `.superpowers/T1-review.txt`.
 - Task 2: implemented and reviewed (`.superpowers/T2-review.txt`). Open: T2-I1 (Important, escalated: needs a ruling for the fixer). After the fix, a re-review. Then Tasks 3 and 4.
 - Task 2 re-review (`.superpowers/T2-re-review.txt`): T2-I1, M1, M2 fixed. New T2-I2 (Important, fixed): no evidence of a failing run and 5 runs of the fix. Fixed: evidence in `.superpowers/T2-fixer-report.txt`.
-- Task 3: implemented, reviewed, T3-I1 fixed (rulings r2-r6). Re-review (`.superpowers/T3-re-review.txt`): new T3-I2 (Important, escalated: no failing run on file for the withRunFailure tests). Task 4 not started.
+- Task 3: implemented, reviewed, T3-I1 fixed (rulings r2-r6). Re-review (`.superpowers/T3-re-review.txt`): T3-I2 (evidence gap) fixed, report `.superpowers/T3-fixer-report.txt`.
