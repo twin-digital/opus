@@ -44,7 +44,7 @@ const badge = (page: Page) => stage(page).locator('p', { hasText: /^Hero$/ })
 const picture = (page: Page) => stage(page).locator('> div > div:not([data-stage-outline])')
 const rings = (page: Page) => stage(page).locator('[data-stage-outline] [data-outline-ring]')
 const field = (page: Page, group: string, name: string) =>
-  page.getByRole('group', { name: group, exact: true }).getByRole('textbox', { name, exact: true })
+  page.getByRole('group', { name: new RegExp(`^${group} c_`) }).getByRole('textbox', { name, exact: true })
 
 interface Box {
   readonly x: number
