@@ -12,6 +12,8 @@ import { EVENT_VALUE_LIMITS, RESERVED_NOTES, SCRIPT_EVENTS } from '@thrashplay/w
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
+import { guide as guideTool } from './tools/guide.js'
+import type { ToolContext } from './tools/types.js'
 import { TOOL_NAMES } from './mcp.js'
 import { connect, startFixture } from './test-support.js'
 import { newWishId } from './wish-id.js'
@@ -1755,5 +1757,64 @@ describe('a workbench image of putImage and the held fault of a tool result', ()
     } finally {
       await fixture.stop()
     }
+  })
+})
+
+describe('the shared parts of the guide topics', () => {
+  const SHARED_TOPICS = ['model-contract', 'script-api', 'sidecars', 'view-api']
+  const MARKER = /^<!-- shared: ([a-z0-9]+(?:-[a-z0-9]+)*) -->$/
+
+  const partsOf = (text: string): Map<string, string> => {
+    const parts = new Map<string, string>()
+    let open: { name: string; lines: string[] } | undefined
+    for (const line of text.split(/\r?\n/)) {
+      const start = MARKER.exec(line)
+      if (start?.[1] !== undefined) {
+        open = { name: start[1], lines: [] }
+      } else if (line === '<!-- /shared -->' && open) {
+        parts.set(open.name, open.lines.join('\n'))
+        open = undefined
+      } else {
+        open?.lines.push(line)
+      }
+    }
+    return parts
+  }
+
+  const NAMES: Record<string, string[]> = {
+    'model-contract': ['ids', 'field-types', 'model-files'],
+    'script-api': ['script-files'],
+    sidecars: ['view-sidecar', 'prop-map', 'input-map'],
+    'view-api': ['view-files'],
+  }
+
+  it.each(SHARED_TOPICS)('has the shared parts of the topic %s between its markers', async (topic) => {
+    const parts = partsOf(await readFile(join(GUIDE_FOLDER, `${topic}.md`), 'utf8'))
+    expect([...parts.keys()]).toEqual(expect.arrayContaining(NAMES[topic] ?? []))
+  })
+
+  it('gives the text of the topic sidecars with the markers of the part prop-map', async () => {
+    const result = await guideTool({ guideFolder: GUIDE_FOLDER } as ToolContext, { topic: 'sidecars' })
+    const text = result.ok ? (result.text ?? '') : ''
+    expect(text).toContain('<!-- shared: prop-map -->')
+    expect(text.indexOf('<!-- /shared -->', text.indexOf('<!-- shared: prop-map -->'))).toBeGreaterThan(0)
+  })
+
+  it('has no tool name in backticks and no words "the topic" in a shared part', async () => {
+    const failures: string[] = []
+    for (const topic of SHARED_TOPICS) {
+      const parts = partsOf(await readFile(join(GUIDE_FOLDER, `${topic}.md`), 'utf8'))
+      for (const [name, text] of parts) {
+        for (const tool of TOOL_NAMES) {
+          if (text.includes(`\`${tool}\``)) {
+            failures.push(`${topic}.md: the shared part ${name} names the tool \`${tool}\``)
+          }
+        }
+        if (/the topic/i.test(text)) {
+          failures.push(`${topic}.md: the shared part ${name} holds the words "the topic"`)
+        }
+      }
+    }
+    expect(failures).toEqual([])
   })
 })
