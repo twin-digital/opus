@@ -203,7 +203,7 @@ const FEATURE_WORDS = [
   'assets',
 ]
 const FEATURE_PATTERN = new RegExp(`\\b(${FEATURE_WORDS.join('|')})\\b`, 'i')
-const MAX_NOTE_LENGTH = 200
+const MAX_NOTE_LENGTH = 500
 const MAX_REFUSED = 3
 const BAD_CHECK_ANSWER = 'The check answer is not of the form.'
 
