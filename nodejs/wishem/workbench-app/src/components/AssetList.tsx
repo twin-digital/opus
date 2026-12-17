@@ -85,7 +85,7 @@ const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 /**
  * A listbox with one option for each shown asset: the thumbnail, the labels, the short ID, and the number of uses.
  * One option is in the Tab order (the selected option, else the option that last had the focus, else the first).
- * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects. A long list shows the last
+ * The arrow keys, Home, and End move the focus. A click, Enter, or Space selects, except for a run-only asset (`runOnly`), which only takes the focus. A long list shows the last
  * `LIST_LIMIT` assets until the person asks for all of them. A filter box keeps each asset whose terms hold the text; while
  * the text is not empty, the list shows each match and no limit line.
  */
@@ -243,16 +243,18 @@ export const AssetList = ({
         break
       case 'Enter':
       case ' ':
-        onSelect?.(from as Id)
+        if (shown[at].runOnly !== true) {
+          onSelect?.(from as Id)
+        }
         break
       case 'F2':
-        if (!onRename) {
+        if (!onRename || shown[at].runOnly === true) {
           return
         }
         setEditing(from)
         break
       case 'Delete':
-        if (!onRemove) {
+        if (!onRemove || shown[at].runOnly === true) {
           return
         }
         onRemove(from as Id)
@@ -323,7 +325,7 @@ export const AssetList = ({
                   key={item.id}
                   label='Asset actions'
                   items={menuItemsOf(item.id)}
-                  disabled={!onRename && !onRemove}
+                  disabled={item.runOnly === true || (!onRename && !onRemove)}
                   open={menuOpen === item.id}
                   onSelect={(action) => {
                     onMenuSelect(item.id, action)
@@ -334,6 +336,7 @@ export const AssetList = ({
                       {...target}
                       role='option'
                       aria-selected={item.id === selected}
+                      aria-disabled={item.runOnly === true ? true : undefined}
                       data-asset-option={item.id}
                       data-asset={item.id}
                       {...(revealed?.asset === item.id && { 'data-problem-mark': '' })}
@@ -351,10 +354,15 @@ export const AssetList = ({
                         }
                       }}
                       onClick={() => {
-                        onSelect?.(item.id)
+                        if (item.runOnly !== true) {
+                          onSelect?.(item.id)
+                        }
                         optionOf(item.id)?.focus()
                       }}
                       onDoubleClick={() => {
+                        if (item.runOnly === true) {
+                          return
+                        }
                         if (onOpen && canOpen?.(item.id) !== false) {
                           onOpen(item.id)
                         } else if (onRename) {
@@ -375,6 +383,7 @@ export const AssetList = ({
                           >
                             {item.label}
                           </span>
+                          {item.runOnly === true && <Badge variant='info'>Added in run</Badge>}
                           {!item.enabled && <Badge>Disabled</Badge>}
                         </span>
                         <span data-asset-id className={label}>

@@ -60,12 +60,12 @@ jobs:
               --filter=@thrashplay/wishem-workbench-app --
               --project=tasks --project=task-wish --project=names --project=import-types
               --project=stage-restart --project=asset-select --project=run --project=live-values
-              --project=scripts --project=reload --project=reload-faults --project=script-waits
+              --project=scripts --project=reload --project=reload-faults --project=script-waits --project=script-problems
               --project=code --project=order --project=structure --project=duplicate --project=workbench
               --project=project-views --project=view-problems --project=project-views-files
               --project=input-map-gamepad --project=list-filter --project=pixel-view
               --project=tool-tabs --project=project-export --project=generate --project=image-history
-              --project=asset-actions
+              --project=asset-actions --project=run-assets
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
