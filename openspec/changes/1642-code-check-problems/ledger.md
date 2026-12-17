@@ -17,3 +17,4 @@ Plan of #1642. The branch starts from `main`. #1636, #1637, #1638, #1640, and #1
 ## Apply
 
 - Task 1: done (implementer, review, 1 Minor deferred). Review: `.superpowers/T1-review.txt`.
+- Task 2: implemented and reviewed (`.superpowers/T2-review.txt`). Open: T2-I1 (Important, escalated: needs a ruling for the fixer). After the fix, a re-review. Then Tasks 3 and 4.
