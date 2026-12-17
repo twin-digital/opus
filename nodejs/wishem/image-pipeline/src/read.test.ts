@@ -3,7 +3,9 @@ import { stage, type MadePicture } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import {
   builtInDefinitions,
+  FILE_FIELDS,
   FILE_TYPE,
+  fileStageOf,
   imageType,
   PIPELINE_TYPE,
   readPipeline,
@@ -805,5 +807,26 @@ describe('a pipeline is settled when no stage waits for a run', () => {
 
   it('is settled when only a disabled stage is out of date', () => {
     expect(settled([{ ...flip(), enabled: false }, made(listing(['c_flip']))])).toBe(true)
+  })
+})
+
+describe('fileStageOf', () => {
+  it('gives the file field of the File stage that is first in the list', () => {
+    const state = shipOf([flip(), listing(['c_file', 'c_flip']), file()])
+    expect(fileStageOf(state.product, state.workbench, 'ship')).toEqual({
+      component: 'c_file',
+      field: FILE_FIELDS.file,
+    })
+  })
+
+  it('gives no value when the first stage is not a File stage', () => {
+    const state = shipOf([flip(), listing(['c_flip', 'c_file']), file()])
+    expect(fileStageOf(state.product, state.workbench, 'ship')).toBeUndefined()
+  })
+
+  it('gives no value for an empty list and for an asset with no pipeline', () => {
+    const state = shipOf([listing([])])
+    expect(fileStageOf(state.product, state.workbench, 'ship')).toBeUndefined()
+    expect(fileStageOf(state.product, state.workbench, 'other')).toBeUndefined()
   })
 })
