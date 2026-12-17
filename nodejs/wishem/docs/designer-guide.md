@@ -83,6 +83,7 @@ The project has this layout:
 ```
 my-game/
   README.txt                  the next commands, with the paths of this project
+  PROJECT-GUIDE.md            the steps of a first game and the format of each file
   .gitignore                  .wishem/, build/, and node_modules/
   pnpm-workspace.yaml         the pnpm workspace of the project
   workbench/package.json      the packages of the workbench scripts (none)
@@ -97,6 +98,8 @@ my-game/
   product/scripts/            the scripts of your product (empty)
   product/tests/              the kept play-tests of your product (empty)
 ```
+
+Read `PROJECT-GUIDE.md` of the project for the steps of a first game and the format of each file.
 
 The type `Position` has the number fields `x` and `y`. A component of this type places its entity in a React view at the point (`x`, `y`), in pixels from the top left corner of the view.
 
