@@ -16,8 +16,8 @@ The steps of this part use only the page. Each step names a control by its label
 6. In the inspector, select the button `Player`. In the panel, select the tab `Code`. Select `New script`. Result: the page shows `Made scripts/Player.ts.`, and the editor has the focus.
 7. Press `Ctrl+A` in the editor. Type the code of the block `Player.ts` of part 2. Press `Ctrl+S`. Result: the page shows `Saved.`
 8. Select `New view`. Result: the page loads again, the panel stays open, and it shows `Made views/Player.tsx.` Press `Ctrl+A` in the editor. Type the code of the block `Player.tsx` of part 2. Press `Ctrl+S`. Result: the page shows `Saved.`
-9. Select `Back to the product panel`. Reload the page in the browser. In the toolbar `Product controls`, select `Run`. Result: the state is `Running`. The stage shows `Score 0`, the button `Player`, and the text `Coin`.
-10. Click the stage. Hold the key `ArrowRight`. Result: the button `Player` moves to the right. When it reaches the coin, the stage shows `Score 1`. Release the key.
+9. Select `Back to the product panel`. Reload the page in the browser, so that the stage shows the new view. In the toolbar `Product controls`, select `Run`. Result: the state is `Running`. The stage shows `Score 0`, the button `Player`, and the text `Coin`.
+10. Click the stage. Hold the key `ArrowRight`. Result: the button `Player` moves to the right. When it reaches the coin, the score grows by 1: the stage shows `Score 1`, and the coin moves to a new place. When you hold the key, the player can reach the new coin, and the score grows again. Release the key.
 
 ## Part 2: The files of the project
 
