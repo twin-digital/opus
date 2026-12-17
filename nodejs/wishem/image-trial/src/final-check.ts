@@ -15,6 +15,7 @@ import type { Made } from './made.js'
 import { madeInWishem } from './made.js'
 import type { RunFacts } from './run.js'
 import { scanScripts } from './scan-scripts.js'
+import { scrubNote } from './scrub-notes.js'
 
 export type { Made } from './made.js'
 
@@ -33,7 +34,7 @@ export interface SubmitResult {
   slots: readonly SlotResult[]
   set?: JudgeResult
   criteriaReachable: readonly string[]
-  setGates: readonly { check: string; verdict: Verdict | 'skipped' }[]
+  setGates: readonly { check: string; verdict: Verdict | 'skipped'; advisory?: true }[]
   thresholds: { picture: number; set: number }
   result: 'pass' | 'fail' | 'no-result'
   judge: string
@@ -128,8 +129,9 @@ export const finalCheck = async (o: {
   gateFiles?: ReadonlyMap<string, Uint8Array>
   call: ModelCall
   criteriaMark: string
+  criteria?: string
 }): Promise<Omit<SubmitResult, 'n' | 'at'>> => {
-  const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark } = o
+  const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark, criteria } = o
   const { picture: pictureLimit, set: setLimit } = run.thresholds
   if (pictureLimit === null || setLimit === null) {
     throw new Error('the run has no thresholds')
@@ -150,9 +152,12 @@ export const finalCheck = async (o: {
     return picture === undefined ? [] : [{ name, picture }]
   })
   const options = { call, criteriaMark, settings: run.judge, encode: writePng }
-  const pictureJudges = await judge.judgePictures(judged, options)
+  const scrub = (one: JudgeResult): JudgeResult =>
+    criteria === undefined ? one : { ...one, notes: one.notes.map((note) => scrubNote(note, criteria)) }
+  const pictureJudges = (await judge.judgePictures(judged, options)).map(scrub)
   const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
-  const set = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
+  const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
+  const set = judgedSet === undefined ? undefined : scrub(judgedSet)
 
   const results: SlotResult[] = slots.map((slot) => {
     const picture = pictures.get(slot.name)
@@ -180,7 +185,7 @@ export const finalCheck = async (o: {
   const problem = [...judgeOf.values(), set].some((one) => one?.problem !== undefined)
   const passed =
     results.every(({ pass }) => pass) &&
-    setGates.every(({ verdict }) => verdict === 'skipped' || verdict.pass) &&
+    setGates.every(({ verdict, advisory }) => advisory === true || verdict === 'skipped' || verdict.pass) &&
     reaches(set?.score, setLimit)
   return {
     slots: results,
@@ -205,7 +210,7 @@ const setChecks = (
   names: readonly string[],
   judged: readonly NamedPicture[],
   pool: readonly NamedPicture[],
-): { check: string; verdict: Verdict | 'skipped' }[] => {
+): { check: string; verdict: Verdict | 'skipped'; advisory?: true }[] => {
   const settings = (check: string): Settings => gates[check]
   const named = (from: readonly NamedPicture[], wanted: readonly string[]): NamedPicture[] | undefined => {
     const set = wanted.flatMap((name) => from.filter((one) => one.name === name))
@@ -224,5 +229,9 @@ const setChecks = (
     onSet('setPalette', names, judged, (set) => checks.setPalette(set, settings('setPalette'))),
     onSet('pair', PAIR, pool, (set) => checks.pair(set, settings('pair'))),
     onSet('series', SERIES, pool, (set) => checks.series(set, settings('series'))),
-  ]
+  ].map((gate, index) => {
+    const members = [[], PAIR, SERIES][index]
+    const advisory = gate.verdict !== 'skipped' && members.some((name) => !names.includes(name))
+    return advisory ? { ...gate, advisory: true as const } : gate
+  })
 }

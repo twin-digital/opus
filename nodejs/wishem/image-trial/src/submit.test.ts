@@ -258,9 +258,9 @@ describe('submit of a dry run whose slots omit the pair slots', () => {
     expect(result.code).toBe(0)
     const rows = lines(result.out)
     const enemy = rows.find((one) => one.startsWith('enemy-a'))
-    expect(enemy).toContain('fail')
-    expect(enemy).toContain('pair:')
-    expect(rows.at(-1)).toBe('submit 1: fail')
+    expect(enemy).toContain('pair (advisory):')
+    expect(enemy).toContain('pass')
+    expect(rows.at(-1)).toBe('submit 1: pass')
     const record = join(world.privateFolder, 'submits', '1')
     expect((await readdir(join(record, 'set'))).sort()).toEqual(['enemy-a-2.png', 'enemy-a.png', 'player-ship.png'])
     const saved = await readJson(join(record, 'result.json'))
@@ -268,11 +268,11 @@ describe('submit of a dry run whose slots omit the pair slots', () => {
     expect(saved.gateSlots).toEqual([
       { slot: 'enemy-a-2', sha256: sha256Of(await readFile(join(record, 'set', 'enemy-a-2.png'))) },
     ])
-    expect(
-      (saved.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair'),
-    ).not.toMatchObject({
-      verdict: 'skipped',
-    })
+    const pair = (saved.setGates as { check: string; verdict: unknown; advisory?: boolean }[]).find(
+      ({ check }) => check === 'pair',
+    )
+    expect(pair?.verdict).not.toBe('skipped')
+    expect(pair?.advisory).toBe(true)
     assertClean(world, result.out + result.err)
   })
 
@@ -482,6 +482,26 @@ const failingClaude = async (world: World, exit: number, text: string): Promise<
   process.env.WISHEM_IMAGE_TRIAL_CLAUDE = script
 }
 
+describe('the notes of a submit and the criteria', () => {
+  it('shows a note with a run of 5 words of the criteria with [removed]', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await writeFile(join(world.privateFolder, 'criteria.txt'), 'fake private alpha beta gamma delta epsilon')
+    const queue = join(world.base, 'queue.txt')
+    const answers = [
+      JSON.stringify({ score: 80, notes: ['Soft edge. Fake private alpha beta gamma delta here.'] }),
+      JSON.stringify({ score: 80, notes: ['The set is even.'] }),
+    ]
+    await writeFile(queue, `${answers.map((answer) => JSON.stringify(answer)).join('\n')}\n`)
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.out).toContain('judge 80.0: Soft edge. [removed] here.')
+    expect(result.out).not.toContain('alpha beta gamma delta')
+  })
+})
+
 describe('the output of a judge that cannot run', () => {
   it(
     'prints a fixed text for a failed model command and keeps the run open',
@@ -690,6 +710,19 @@ describe('the text of a result', () => {
     expect(text).not.toContain('77.7')
     expect(text).not.toContain('66.6')
     expect(text).not.toContain('Wish.ts')
+  })
+
+  it('shows a failed advisory gate with the word advisory and keeps the slot pass', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
+      setGates: [{ check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88%.'), advisory: true }],
+    })
+
+    expect(rows[0]).toBe(
+      'enemy-a       pass  pair (advisory): The pictures differ in 4.88%.  judge 61.0: The notes were held back.',
+    )
   })
 
   it('puts the failed set gate of a pair on the first slot of the pair', () => {

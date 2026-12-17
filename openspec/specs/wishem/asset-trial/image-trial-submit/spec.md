@@ -29,7 +29,9 @@ The final check SHALL pass when each of these passes:
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
 
-`submit` SHALL also freeze the PNG file of each slot of the pair and of the series that the manifest has and the run has not, and `pair` and `series` SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A pair or series slot with no readable PNG file SHALL give the verdict `skipped`.
+`submit` SHALL also freeze the PNG file of each slot of the pair and of the series that the manifest has and the run has not, and `pair` and `series` SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A pair or series slot with no readable PNG file SHALL give the verdict `skipped`. A set gate with a member slot that is not a slot of the run SHALL be advisory: `setGates` SHALL record it as `{ check, verdict, advisory: true }`, the gate SHALL NOT count in the result, and the line to the designer SHALL name it `<check> (advisory)`. A set gate with all member slots in the run SHALL count. The final check of the baseline arm SHALL use the same gate files and the same rule.
+
+The notes of each slot judge and of the set judge SHALL pass through a scrub before they go to the designer or to a file that the designer can read. The scrub SHALL replace each run of 5 or more consecutive words of a note that is also a run of consecutive words of the criteria with `[removed]`. Words are runs of letters and digits, without case. The scrub SHALL keep the rest of the note, and SHALL NOT drop, hold back, or count as refused a note.
 
 The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `judge` of the run, through `createModelHost` with the model command of the run, the criteria of `private/criteria.txt`, and the fixed texts of the judge. Each judge call SHALL count as a model call of the run. No output, error, or record of `submit` SHALL hold the criteria. The picture judge SHALL see one slot in each call.
 
@@ -103,15 +105,15 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 - **WHEN** each slot and the set pass
 - **THEN** the last line is `submit 3: pass`, and a later `status` shows `ended: pass at submit 3`
 
-#### Scenario: Held notes
+#### Scenario: A note with 5 words of the criteria
 
-- **WHEN** the check of the notes of `enemy-b` gives no usable answer three times
-- **THEN** the line of `enemy-b` has the score and `The notes were held back.`, and the record holds the refused bundles
+- **WHEN** a note of a judge has a run of 5 words of the criteria
+- **THEN** the line of the slot has the note with `[removed]` in place of that run
 
-#### Scenario: A note with a leak
+#### Scenario: A failed advisory gate
 
-- **WHEN** the leak check finds a part of a note of `enemy-b` that repeats the criteria
-- **THEN** the line of `enemy-b` has the score and the note with only that part changed, and the record holds the raw bundle
+- **WHEN** the run has `player-ship` and `enemy-a`, the frozen `enemy-a-2` fails `pair`, and each other check passes
+- **THEN** the verdict of `pair` is a fail with `advisory` true, the line of `enemy-a` has `pair (advisory)`, and the result is `pass`
 
 #### Scenario: A dry run of two slots
 
@@ -134,7 +136,7 @@ A run SHALL end at a pass of submit (`pass`), when the time `minutes` from `star
 
 ### Requirement: The record of a submit
 
-Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with the raw refused bundles and the tokens, the mark `criteria reachable` with its script paths, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
+Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha256 of each frozen file, each gate verdict with its measures, each made-in-Wishem outcome, each judge result with its scrubbed notes and the tokens, the mark `criteria reachable` with its script paths, the thresholds, the result, and the judge version, and SHALL append its summary to `private/submits.jsonl`.
 
 #### Scenario: Two submits
 

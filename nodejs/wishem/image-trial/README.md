@@ -146,15 +146,17 @@ wishem-image-trial submit <run>
    and of the series (`shield-block`, `shield-block-2`, `shield-block-3`) that is in the manifest and not in the run.
    The set gates `pair` and `series` use these copies, so they run for a run of a few slots. The judges and the
    gates of a slot do not use them. A pair or series slot that has no PNG file gives a `skipped` gate.
+   A set gate with a member slot that is not in the run is advisory: the designer sees its verdict with the word
+   `advisory`, and the result does not depend on it. The baseline arm uses the same gate files and the same rule.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
 
 The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
 `private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
-Each picture and the set get `judge.samples` samples (default 5), one after the other, and one check call. The leak check never refuses a note: when it finds a part of a note that repeats the criteria, it gives the notes with only that part changed, and the designer gets the changed notes. A clean note passes unchanged. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
+Each picture and the set get `judge.samples` samples (default 5), one after the other. The judge holds back no note. The notes of each judge pass through a scrub. The scrub replaces each run of 5 or more words that a note shares with the criteria by `[removed]`, and keeps the rest of the note. A scrubbed note counts as passed, not as refused. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
-name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the checked notes
-(`The notes were held back.` for held notes). A failed set gate of `pair` or `series` is on the line of its first slot
+name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes.
+A failed set gate of `pair` or `series` is on the line of its first slot
 (`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
 `submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
 `criteria reachable`, and no path of the private folder. A pass ends the run.
@@ -167,8 +169,8 @@ refuses at the safety stop (`The safety stop of the model calls is <n>.`), the r
 ### The record of a submit
 
 `result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the pair and series slots that are not in the run), each gate verdict with its
-measures, the made-in-Wishem outcome of each slot, each judge result with the refused bundles and the tokens, the set
-gates, `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens, the set
+gates (an advisory set gate has `advisory: true`), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status
@@ -264,7 +266,7 @@ of numbers (printed as `key value, key value`).
 | `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
 | `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
 | `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
-| `refused bundles` (the bundles that the leak check changed)                               | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `refused bundles` (always 0: the judge refuses no bundle)                                 | the note `refused` of the judge stages, and `result.json` of each submit          |
 | `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
 
 A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the

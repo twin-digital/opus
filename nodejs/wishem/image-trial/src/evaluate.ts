@@ -329,6 +329,7 @@ export const evaluateRun = async (
       gateFiles,
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
+      criteria,
     })
     raw = await judgeRaw({
       run: facts,

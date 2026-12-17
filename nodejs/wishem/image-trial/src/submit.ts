@@ -260,18 +260,26 @@ const rowOf = (name: string, verdict: string | undefined, parts: readonly (strin
  * refused note, and no path.
  */
 export const formatResult = (result: SubmitResult): string[] => {
-  const failedSet = result.setGates.flatMap(({ check, verdict }) =>
-    verdict === 'skipped' || verdict.pass ? [] : [{ check, text: gateText(check, verdict) }],
+  const failedSet = result.setGates.flatMap(({ check, verdict, advisory }) =>
+    verdict === 'skipped' || verdict.pass ?
+      []
+    : [
+        {
+          check,
+          advisory: advisory === true,
+          text: gateText(advisory === true ? `${check} (advisory)` : check, verdict),
+        },
+      ],
   )
-  const attached = (slot: string): string[] =>
-    failedSet.filter(({ check }) => ATTACHED.get(check) === slot).map(({ text }) => text)
+  const attached = (slot: string): { advisory: boolean; text: string }[] =>
+    failedSet.filter(({ check }) => ATTACHED.get(check) === slot)
   const slotRow = (slot: SlotResult): string => {
     const own = attached(slot.slot)
     const failedGates = slot.gates.flatMap(({ check, verdict }) => (verdict.pass ? [] : [gateText(check, verdict)]))
-    return rowOf(slot.slot, slot.pass && own.length === 0 ? 'pass' : 'fail', [
+    return rowOf(slot.slot, slot.pass && own.every(({ advisory }) => advisory) ? 'pass' : 'fail', [
       ...failedGates,
       ...(slot.made === 'ok' ? [] : [`made in Wishem: ${slot.made}`]),
-      ...own,
+      ...own.map(({ text }) => text),
       judgeText(slot.judge),
     ])
   }
@@ -374,6 +382,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       gateFiles,
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
+      criteria,
     })
     const problem = [...done.slots.map((slot) => slot.judge), done.set].find((judge) => judge?.problem !== undefined)
     const result: SubmitResult = { n, at, ...done }

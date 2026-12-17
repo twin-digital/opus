@@ -176,6 +176,38 @@ const slot = (result: Awaited<ReturnType<typeof run>>['result'], name: string) =
   return found
 }
 
+const LEAK_CRITERIA = 'fake private alpha beta gamma delta epsilon'
+
+const notesOf = async (note: string): Promise<readonly string[] | undefined> => {
+  const { call } = fakeCall([80], 70)
+  const files = new Map([['enemy-a', goodFiles().get('enemy-a') as Uint8Array]])
+  const result = await finalCheck({
+    run: runFacts({ slots: ['enemy-a'] }),
+    folder,
+    files,
+    call: (request) =>
+      request.images.length === 1 && !request.text.includes('a.png:') ?
+        Promise.resolve({ text: JSON.stringify({ score: 80, notes: [note] }), tokens: 1 })
+      : call(request),
+    criteriaMark: 'mark-1',
+    criteria: LEAK_CRITERIA,
+  })
+  return result.slots[0].judge?.notes
+}
+
+describe('finalCheck notes', () => {
+  it('replaces a run of 5 words of the criteria in a note that the check let pass', async () => {
+    expect(await notesOf('Edge is soft. Fake private alpha beta gamma delta here.')).toEqual([
+      'Edge is soft. [removed] here.',
+    ])
+  })
+
+  it('keeps a note with a 4-word overlap and a clean note', async () => {
+    expect(await notesOf('Fake private alpha beta only.')).toEqual(['Fake private alpha beta only.'])
+    expect(await notesOf('The shape is clear.')).toEqual(['The shape is clear.'])
+  })
+})
+
 describe('finalCheck', () => {
   it('passes when each gate, the made check, and the judges pass', async () => {
     const { result, calls } = await run({})
@@ -460,7 +492,17 @@ describe('finalCheck', () => {
       gateFiles: new Map([['enemy-a-2', all.get('enemy-a') as Uint8Array]]),
       scores: [80],
     })
-    expect(result.setGates.find((g) => g.check === 'pair')?.verdict).toMatchObject({ pass: false })
+    expect(result.setGates.find((g) => g.check === 'pair')).toMatchObject({ verdict: { pass: false }, advisory: true })
+    expect(result.result).toBe('pass')
+  })
+
+  it('counts a failed pair check when both slots are in the run', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-2', files.get('enemy-a') as Uint8Array)
+    const { result } = await run({ run: runFacts({ slots: ['enemy-a', 'enemy-a-2'] }), files, scores: [80, 80] })
+    const pair = result.setGates.find((g) => g.check === 'pair')
+    expect(pair?.verdict).toMatchObject({ pass: false })
+    expect(pair?.advisory).toBeUndefined()
     expect(result.result).toBe('fail')
   })
 

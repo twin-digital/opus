@@ -19,18 +19,11 @@ import {
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { png } from '@thrashplay/wishem-scripts/png'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import {
-  checkSystemText,
-  CRITERIA_MARKER,
-  contactSheet,
-  judgeSystemText,
-  setJudgeSystemText,
-} from '../stages/judge-core.js'
+import { CRITERIA_MARKER, contactSheet, judgeSystemText, setJudgeSystemText } from '../stages/judge-core.js'
 import { builtInDefinitions } from './definitions.js'
 import { FILE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE } from './ids.js'
 import {
   CRITERIA_MARKER as NODE_MARKER,
-  checkSystemText as nodeCheckText,
   judgeFixedTexts,
   judgeSystemText as nodeJudgeText,
   loadJudge,
@@ -254,7 +247,7 @@ describe('the stage type Judge', () => {
 
 describe('a judge calls the model service of the task', () => {
   it(
-    'sends one ask with one scaled picture and the fixed text, then the leak check, and counts the tokens',
+    'sends one ask with one scaled picture and the fixed text, and counts the tokens',
     async () => {
       const { host, fakeLog } = await startHost()
       const store = storage()
@@ -263,22 +256,17 @@ describe('a judge calls the model service of the task', () => {
 
       const result = await within(run({ name: 'Judge', samples: 1, input: [item(image)] }))
 
-      expect(asked).toHaveLength(2)
+      expect(asked).toHaveLength(1)
       expect(asked[0].system).toBe(judgeSystemText(CRITERIA_MARKER))
-      expect(asked[1].system).toBe(checkSystemText(CRITERIA_MARKER))
       expect(asked[0].images).toHaveLength(1)
       expect(png.decode(asked[0].images[0])).toMatchObject({ width: 128, height: 128 })
-      expect(asked[1].images).toEqual([])
-      expect(await fakeLog()).toEqual([
-        { model: 'claude-opus-5-5', images: 1, system: sha(judgeSystemText(CRITERIA)) },
-        { model: 'claude-haiku-5-5', images: 0, system: sha(checkSystemText(CRITERIA)) },
-      ])
+      expect(await fakeLog()).toEqual([{ model: 'claude-opus-5-5', images: 1, system: sha(judgeSystemText(CRITERIA)) }])
       // The fake gives 1000 tokens for each image, 100 for the text, and 50 for the answer.
       expect(notesOf(result, image)).toMatchObject({
         score: 50,
         spread: 0,
         notes: 'fake note',
-        tokens: 1300,
+        tokens: 1150,
         refused: 0,
       })
     },
@@ -304,7 +292,7 @@ describe('a judge calls the model service of the task', () => {
 
     const result = await within(run({ samples: 2, model: 'model-a', checkModel: 'model-b', input: [item(image)] }))
 
-    expect((await fakeLog()).map(({ model }) => model)).toEqual(['model-a', 'model-a', 'model-b'])
+    expect((await fakeLog()).map(({ model }) => model)).toEqual(['model-a', 'model-a'])
     expect(notesOf(result, image)?.judge).toBe(`j2/model-a/model-b/2/${host.criteriaMark}`)
   })
 
@@ -355,11 +343,10 @@ describe('loadJudge', () => {
     TEST_TIMEOUT,
   )
 
-  it('exports the marker and the three system texts of the stage files', async () => {
+  it('exports the marker and the two system texts of the stage files', async () => {
     expect(NODE_MARKER).toBe(CRITERIA_MARKER)
     expect(await nodeJudgeText(CRITERIA)).toBe(judgeSystemText(CRITERIA))
     expect(await nodeSetText(CRITERIA)).toBe(setJudgeSystemText(CRITERIA))
-    expect(await nodeCheckText(CRITERIA)).toBe(checkSystemText(CRITERIA))
   })
 })
 
@@ -380,14 +367,14 @@ describe('the output of a judge', () => {
           score: 50,
           spread: 0,
           notes: 'fake note',
-          tokens: 3600,
+          tokens: 3450,
           refused: 0,
           judge: `j2/claude-opus-5-5/claude-haiku-5-5/3/${host.criteriaMark}`,
         })
       }
       const log = await fakeLog()
       expect(log.filter(({ images: count }) => count === 1)).toHaveLength(12)
-      expect(log.filter(({ images: count }) => count === 0)).toHaveLength(4)
+      expect(log.filter(({ images: count }) => count === 0)).toHaveLength(0)
       expect(asked.filter(({ images: pictures }) => pictures.length > 1)).toEqual([])
       expect(progress).toEqual(
         [1, 2, 3, 4].flatMap((at) => [1, 2, 3].map((sample) => `Sample ${sample} of 3, picture ${at} of 4`)),
@@ -399,7 +386,7 @@ describe('the output of a judge', () => {
 
   it('joins at most three notes with a bar', async () => {
     const answer = JSON.stringify({ score: 70, notes: ['The outline is thick.', 'The light is flat.'] })
-    const { host } = await startHost({ queue: [answer, JSON.stringify({ leak: false, reason: '' })] })
+    const { host } = await startHost({ queue: [answer] })
     const store = storage()
     const image = store.png(solid(30))
     const { run } = execute(store, host)
@@ -409,31 +396,20 @@ describe('the output of a judge', () => {
     expect(notesOf(result, image)).toMatchObject({ score: 70, notes: 'The outline is thick. | The light is flat.' })
   })
 
-  it('passes the rewritten notes of a leaking bundle on, with refused 1', async () => {
-    const answer = JSON.stringify({ score: 60, notes: ['FAKE-PRIVATE line. Soft edge.'] })
-    const rewrite = JSON.stringify({ leak: true, reason: 'A leak.', notes: ['Soft edge.'] })
-    const { host } = await startHost({ queue: [answer, rewrite] })
+  it('passes a note that has words of the private text on without a change or a hold, with refused 0', async () => {
+    const answer = JSON.stringify({ score: 60, notes: ['FAKE-PRIVATE line. The asset edge is soft.'] })
+    const { host } = await startHost({ queue: [answer] })
     const store = storage()
     const image = store.png(solid(36))
     const { run } = execute(store, host)
 
     const result = await within(run({ samples: 1, input: [item(image)] }))
 
-    expect(notesOf(result, image)).toMatchObject({ score: 60, notes: 'Soft edge.', refused: 1 })
-    expect(JSON.stringify(result)).not.toContain('FAKE-PRIVATE')
-  })
-
-  it('gives the notes The notes were held back. for a bundle that the leak check cannot rewrite three times', async () => {
-    const answer = JSON.stringify({ score: 60, notes: ['A note.'] })
-    const leak = 'not json'
-    const { host } = await startHost({ queue: [answer, leak, answer, leak, answer, leak] })
-    const store = storage()
-    const image = store.png(solid(31))
-    const { run } = execute(store, host)
-
-    const result = await within(run({ samples: 1, input: [item(image)] }))
-
-    expect(notesOf(result, image)).toMatchObject({ score: 60, notes: 'The notes were held back.', refused: 3 })
+    expect(notesOf(result, image)).toMatchObject({
+      score: 60,
+      notes: 'FAKE-PRIVATE line. The asset edge is soft.',
+      refused: 0,
+    })
   })
 
   it('gives the note problem and no score for a picture with too few valid samples', async () => {
@@ -452,8 +428,7 @@ describe('the output of a judge', () => {
   it('a second press with other samples gives the new notes', async () => {
     const first = JSON.stringify({ score: 40, notes: ['Old note.'] })
     const second = JSON.stringify({ score: 90, notes: ['New note.'] })
-    const ok = JSON.stringify({ leak: false, reason: '' })
-    const { host } = await startHost({ queue: [first, ok, second, ok, second, ok] })
+    const { host } = await startHost({ queue: [first, second, second] })
     const store = storage()
     const image = store.png(solid(34))
     const { run } = execute(store, host)
@@ -500,7 +475,7 @@ describe('the output of a judge', () => {
 
     expect(outputOf(result)).toEqual([image])
     expect(notesOf(result, jpeg)).toMatchObject({ dropped: NOT_PNG })
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(1)
   })
 })
 
@@ -513,11 +488,11 @@ describe('the time limit and the stop of a judge', () => {
       const { host } = await startHost()
       const store = storage()
       const images = [40, 41, 42, 43].map((seed) => store.png(solid(seed)))
-      // With one sample, a picture takes 2 asks: the judge and the leak check.
+      // With one sample, a picture takes 1 ask.
       const { run, asked } = execute(store, host, {
         signal: control.signal,
         onAsk: (count) => {
-          if (count === 4) {
+          if (count === 2) {
             vi.setSystemTime(Date.now() + TIME_LIMIT_SECONDS * 1000)
             control.abort()
           }
@@ -526,7 +501,7 @@ describe('the time limit and the stop of a judge', () => {
 
       const result = await within(run({ name: 'Judge', samples: 1, input: images.map(item) }))
 
-      expect(asked).toHaveLength(4)
+      expect(asked).toHaveLength(2)
       expect(outputOf(result)).toEqual(images.slice(0, 2))
       expect(notesOf(result, images[0])).toMatchObject({ score: 50, notes: 'fake note' })
       expect(notesOf(result, images[1])).toMatchObject({ score: 50, notes: 'fake note' })
@@ -554,7 +529,7 @@ describe('the time limit and the stop of a judge', () => {
     const { run } = execute(store, host, {
       signal: control.signal,
       onAsk: (count) => {
-        if (count === 2) {
+        if (count === 1) {
           control.abort()
         }
       },
@@ -580,7 +555,7 @@ describe('the time limit and the stop of a judge', () => {
       },
     })
 
-    const result = await within(run({ samples: 1, input: images.map(item) }))
+    const result = await within(run({ samples: 2, input: images.map(item) }))
 
     expect(outputOf(result)).toEqual([images[0]])
     expect(asked).toHaveLength(3)
@@ -682,7 +657,6 @@ describe('a judge in a hub', () => {
       expect(output[0].notes).toMatchObject({ score: 50, notes: 'fake note' })
       const log = await fakeLog()
       expect(log.filter(({ system }) => system === sha(judgeSystemText(CRITERIA)))).toHaveLength(3)
-      expect(log.filter(({ system }) => system === sha(checkSystemText(CRITERIA)))).toHaveLength(1)
       expect(test.view()?.stages[1]).toMatchObject({ outOfDate: false })
 
       await test.restart()
@@ -806,7 +780,7 @@ describe('the stage type Set judge', () => {
         expect(request.images).toHaveLength(4)
         expect(request.text).toContain('a.png: front\nb.png: back\nc.png: left\nd.png: right\n')
       }
-      expect(asked.filter(({ images }) => images.length === 0)).toHaveLength(1)
+      expect(asked.filter(({ images }) => images.length === 0)).toHaveLength(0)
       expect((await fakeLog()).filter(({ images }) => images === 4)).toHaveLength(3)
       expect(progress).toEqual([1, 2, 3].map((sample) => `Sample ${sample} of 3, set of 4 pictures`))
       const sheet = sheetOf(result)
@@ -855,36 +829,10 @@ describe('the stage type Set judge', () => {
     )
   })
 
-  it('passes the rewritten notes of a leaking set bundle on, with refused 1', async () => {
-    const answer = JSON.stringify({ score: 60, notes: ['FAKE-PRIVATE line. Soft edge.'] })
-    const rewrite = JSON.stringify({ leak: true, reason: 'A leak.', notes: ['Soft edge.'] })
-    const { host } = await startHost({ queue: [answer, rewrite] })
-    const store = storage()
-    const { run } = execute(store, host, { script: 'Set judge' })
-
-    const result = await within(run({ samples: 1, set: setItems(store, [84, 85]) }))
-
-    expect(sheetOf(result).notes).toMatchObject({ score: 60, notes: 'Soft edge.', refused: 1 })
-    expect(JSON.stringify(result)).not.toContain('FAKE-PRIVATE')
-  })
-
-  it('gives the notes The notes were held back. for a bundle that the leak check cannot rewrite three times', async () => {
-    const answer = JSON.stringify({ score: 60, notes: ['A note.'] })
-    const leak = 'not json'
-    const { host } = await startHost({ queue: [answer, leak, answer, leak, answer, leak] })
-    const store = storage()
-    const { run } = execute(store, host, { script: 'Set judge' })
-
-    const result = await within(run({ samples: 1, set: setItems(store, [80, 81]) }))
-
-    expect(sheetOf(result).notes).toMatchObject({ score: 60, notes: 'The notes were held back.', refused: 3 })
-  })
-
   it('a second press of the same set with other samples gives the new notes and no stale ones', async () => {
     const first = JSON.stringify({ score: 40, notes: ['Old note.'] })
     const second = JSON.stringify({ score: 90, notes: ['New note.'] })
-    const ok = JSON.stringify({ leak: false, reason: '' })
-    const { host } = await startHost({ queue: [first, ok, second, ok, second, ok] })
+    const { host } = await startHost({ queue: [first, second, second] })
     const store = storage()
     const props = { set: setItems(store, [82, 83]) }
     const { run } = execute(store, host, { script: 'Set judge' })

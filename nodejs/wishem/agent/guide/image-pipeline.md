@@ -40,7 +40,7 @@ A judge runs only from an action of a person: the person presses `Judge`, or the
 
 The host of the workbench holds the criteria. The stage, the agent, and this topic never see them. The designer sets the criteria file of the host when the workbench starts.
 
-- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes` (at most 3 notes, or `The notes were held back.`), `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
+- `Judge` scores each input picture. A picture is an output picture with the notes `score` (0 to 100), `spread`, `notes`, `tokens`, `refused`, and `judge`. A picture with too few valid samples has the note `problem` and no `score`.
 - `Set judge` scores a set of pictures together. It has the reference setting `set`. See "References". Its output is one picture, the contact sheet of the set, with the same notes. `readPipeline` gives the notes with each picture.
 
 A run can take minutes. A stop keeps the pictures that are judged so far.
