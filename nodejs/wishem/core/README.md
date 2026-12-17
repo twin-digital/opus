@@ -206,6 +206,25 @@ A `Name` field is a field of the type `string` whose label is `Name`, with the c
 - `typeLabels(owner, definitions)` gives the labels of the component types of the owner, in the order of the components, joined with `, `. A disabled component counts. A component whose type has no definition gives no label. It gives `undefined` for no label.
 - `entityNames(model)` gives a `Map` from the ID of each entity to its text, in the order of the entities. An entity with a name gets the name, with no number. Each other entity gets its base text: `typeLabels`, else `No components`. Among the entities with no name and the same base text, the first gets the base text, and the n-th (n of 2 or more) gets the base text, a space, and n. A name can be the same as a text of another entity. The ID stays the identity.
 
+## The load part and the held store
+
+A load part tells whether a store holds the model of its files. `createModelLoad({ store, loader, loaded, id? })` makes a model subsystem. The default ID is `product-load` (`PRODUCT_LOAD_ID`). Its part is `{ loaded: boolean }`, and `loaded` sets the first part. It applies only `<store>/replace-model`: from the source `loader` (for example `product-loader`, `PRODUCT_LOADER_ID`) it gives `{ loaded: true }`. For each other source, and for a part that is already loaded, it keeps the same part object. The load part comes before the store in the order of the hub.
+
+`holdStore(store, { load, loader })` wraps a store. While the part `load` is `{ loaded: false }`, the wrapped store refuses each input, except `<store>/replace-model` from `loader`. The refusal has the reason `invalid` and one problem with the text `HELD_STORE_MESSAGE`. While the part is `{ loaded: true }`, the wrapped store applies each input as the store does. The wrapped store reads the part with `context.read()`, so it sees the new value of the same input. A wrapper of the store, for example the writes store of the update subsystem, goes around the held store, so a write of a script goes through the hold.
+
+`isModelLoaded(part)` gives `false` only for `{ loaded: false }`. It gives `true` for `{ loaded: true }` and for a value that is not a load part, for example no part.
+
+The part is in the record. A rewind restores the part and the store together.
+
+```ts
+const hub = createHub({
+  subsystems: [
+    createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded: false }),
+    holdStore(createStore({ id: 'product' }), { load: PRODUCT_LOAD_ID, loader: PRODUCT_LOADER_ID }),
+  ],
+})
+```
+
 ## The byte index
 
 The byte index is a model subsystem. Its part holds one entry for each content hash. It holds no address, no path, and no bytes. A script, a view, and the agent read it in the joined state.
@@ -374,6 +393,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.
 - `coversMediaType(accept, pattern)`, `meetsRequirement`, `findComponent`, `checkComponentReference`, `componentTargets`, `describeRequirementItem`, and `isFieldRequirementList`: the lookup of the target of a component reference. See "Component references".
 - `fieldName(label)`, `propNames(definition, reserved?)`, `newPropMap(definition, reserved?)`, `mappedProps(props, definition, reserved?)`, `isPropName(name)`, and the type `PropMap`: the label rule of the prop names of a sidecar. The names of a prop map come from the labels of the fields: `fieldName` joins the words of a label in camel case. `reserved` is a list of names that no field can use (default: none). A renderer and the scripts use this rule.
+- `createModelLoad(options)`, `holdStore(store, options)`, `isModelLoaded(part)`, `PRODUCT_LOAD_ID`, `PRODUCT_LOADER_ID`, `HELD_STORE_MESSAGE`, and the types `ModelLoadPart` and `ModelLoadOptions`: the load part and the held store. See "The load part and the held store".
 - `isEqual(a, b)`: compares two values by canonical JSON. The store uses it for models and for the values of `set-field`.
 
 ## Migration of a model folder of the earlier form

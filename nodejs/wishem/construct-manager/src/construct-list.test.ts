@@ -1,7 +1,7 @@
-import { createStore } from '@thrashplay/wishem-core'
+import { PRODUCT_LOADER_ID, PRODUCT_LOAD_ID, createModelLoad, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { createHub, hubInputs, type Hub, type Input, type Port, type SubmitResult } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import { constructInputs, createConstructList } from './construct-list.js'
+import { RUN_HELD_MESSAGE, constructInputs, createConstructList } from './construct-list.js'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCTS_ID } from './ids.js'
 import type { ConstructList } from './construct-list.js'
 
@@ -566,5 +566,83 @@ describe('the record', () => {
       record: { start: rig.hub.recordStart(), inputs: rig.hub.record() },
     })
     expect(replay.read()[CONSTRUCTS_ID]).toEqual(rig.part())
+  })
+})
+
+describe('a start that waits for the product model', () => {
+  const makeLoadRig = (options: { load?: string; loaded?: boolean } = {}) => {
+    const { load = PRODUCT_LOAD_ID, loaded = false } = options
+    const hub = createHub({
+      subsystems: [
+        createModelLoad({ store: 'product', loader: PRODUCT_LOADER_ID, loaded }),
+        createStore({ id: 'product' }),
+        createConstructList({ load }),
+      ],
+    })
+    const manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    const loader = hub.attach({ id: PRODUCT_LOADER_ID, kind: 'input' })
+    hub.start()
+    return { hub, manager, client, loader, part: () => hub.read()[CONSTRUCTS_ID] as ConstructList }
+  }
+
+  it('refuses a start while the part is not loaded and keeps the part', async () => {
+    const rig = makeLoadRig()
+    const before = rig.part()
+    const result = refusal(await rig.client.submit(constructInputs.start('play')))
+    expect(result.reason).toBe('invalid')
+    expect(result.problems.map((problem) => problem.message)).toEqual([RUN_HELD_MESSAGE])
+    expect(rig.part()).toBe(before)
+    expect(rig.hub.record()).toHaveLength(0)
+  })
+
+  it('has the text of the message', () => {
+    expect(RUN_HELD_MESSAGE).toBe(
+      'The model of the product on the disk is not correct. Repair the file, then press Run.',
+    )
+  })
+
+  it('starts the construct after the load', async () => {
+    const rig = makeLoadRig()
+    await rig.loader.submit(storeInputs('product').replaceModel({ assets: [], definitions: [], entities: [] }))
+    expect(await rig.client.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
+    expect(rig.part().constructs.play).toMatchObject({ want: 'running', startTime: 'running', status: 'pending' })
+  })
+
+  it('starts the construct when the part is loaded at the start', async () => {
+    const rig = makeLoadRig({ loaded: true })
+    expect(await rig.client.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
+    expect(rig.part().constructs.play.want).toBe('running')
+  })
+
+  it('starts the construct when the hub has no part of the name', async () => {
+    const rig = makeLoadRig({ load: 'other-load' })
+    expect(await rig.client.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
+    expect(rig.part().constructs.play.want).toBe('running')
+  })
+
+  it('starts the construct with no option load, as before', async () => {
+    const rig = makeRig()
+    expect(await rig.client.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
+    expect(rig.part().constructs.play.want).toBe('running')
+  })
+
+  it('does not hold a stop or a report while the part is not loaded', async () => {
+    const rig = makeLoadRig()
+    const stop = refusal(await rig.client.submit(constructInputs.stop('play')))
+    expect(stop.problems.map((problem) => problem.message)).toEqual(['The list has no construct "play"'])
+    const report = refusal(await rig.manager.submit(constructInputs.report({ construct: 'play', status: 'stopped' })))
+    expect(report.problems.map((problem) => problem.message)).toEqual(['The list has no construct "play"'])
+  })
+
+  it('stops and reports a construct that started after the load', async () => {
+    const rig = makeLoadRig()
+    await rig.loader.submit(storeInputs('product').replaceModel({ assets: [], definitions: [], entities: [] }))
+    await rig.client.submit(constructInputs.start('play'))
+    expect(await rig.manager.submit(constructInputs.report({ construct: 'play', status: 'running' }))).toMatchObject({
+      ok: true,
+    })
+    expect(await rig.client.submit(constructInputs.stop('play'))).toMatchObject({ ok: true })
+    expect(rig.part().constructs.play.want).toBe('stopped')
   })
 })

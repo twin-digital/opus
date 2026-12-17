@@ -46,6 +46,7 @@ it('exports these names from the root entry', () => {
     'CONSTRUCTS_ID',
     'CONSTRUCT_MANAGER_ID',
     'CONSTRUCT_MANAGER_READER_ID',
+    'RUN_HELD_MESSAGE',
     'constructInputs',
     'createConstructList',
     'productChanges',
