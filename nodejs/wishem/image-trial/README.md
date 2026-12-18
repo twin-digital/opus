@@ -28,6 +28,9 @@ this folder.
 `createdAt`, and the commit and the sha256 of `trial-pin.json` of the pin. It holds no text of the brief and no text of
 the criteria.
 
+`run.json` holds `limits.modelCalls` as a whole number above 0, or as `null`. The value `null` means no safety stop: no
+count of model calls stops a submit or ends a run.
+
 `secrets.json` is a secret store of Wishem. It holds the secret `pixellab` with a new token of 32 hexadecimal
 characters, and no other secret. The store holds no real key.
 
@@ -164,7 +167,9 @@ A failed set gate of `pair` or `series` is on the line of its first slot
 Exit code 0 means that the check ran (pass or fail). Exit code 1 is a refusal or a judge that could not run:
 `submit: the judge could not run: <reason>`. In that case the submit is counted, and `result.json` has the result
 `no-result`, the time, the sha256 of each frozen file, the thresholds, and the judge version. When the model command
-refuses at the safety stop (`The safety stop of the model calls is <n>.`), the run ends with `model-calls`.
+refuses at the safety stop (`The safety stop of the model calls is <n>.`), the run ends with `model-calls`. The end
+`model-calls` applies only when `modelCalls` is a number. With `modelCalls` `null`, no count of model calls stops a
+submit.
 
 ### The record of a submit
 
@@ -192,7 +197,7 @@ last: submit 2: fail
 The first line is `ended: <why>` when the run ended (`ended: pass at submit <n>` for a pass). The `last` line is absent
 before the first submit. A run ends when a submit passes (`pass`), when the time `minutes` from `startedAt` ends (`time`),
 when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), or when the
-model command refuses a judge call at the safety stop (`model-calls`). The first command that sees an end writes it to
+model command refuses a judge call at the safety stop (`model-calls`; it applies only when `modelCalls` is a number). The first command that sees an end writes it to
 `private/state.json`. A message of the designer does not end a run.
 
 ## The model command
@@ -207,7 +212,10 @@ For each call the command reads `run.json`, `state.json`, and `model.jsonl` of t
 
 1. `The run has not started.` (no `startedAt`).
 2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
-3. `The safety stop of the model calls is <modelCalls>.` (the count of model calls of the run is `modelCalls`).
+3. `The safety stop of the model calls is <modelCalls>.` (`modelCalls` is a number and the count of model calls of the run is `modelCalls`).
+
+`modelCalls` can be `null`. The value `null` means no safety stop: no count of model calls refuses a call, so only the
+first two reasons apply.
 
 Else it appends a line with the status `started`, runs `claude` with the same arguments, the same working folder, and the
 same standard input, writes the output of `claude` unchanged, and ends with its exit code. A non-zero exit code counts as

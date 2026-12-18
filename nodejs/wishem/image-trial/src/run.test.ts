@@ -395,6 +395,21 @@ describe('the run configuration', () => {
     ['thresholds', { picture: 101, set: null }, 'picture is not a number from 0 to 100 or null'],
     ['thresholds', { picture: null }, 'set is missing'],
     ['limits', { runUsd: 10, slotUsd: 2, minutes: 90 }, 'modelCalls is missing'],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 0 },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 1.5 },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 'none' },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
     ['limits', { runUsd: -1, slotUsd: 2, minutes: 90, modelCalls: 5 }, 'runUsd is not a number above 0'],
     ['gates', { palette: { maxColors: 'x' } }, 'palette.maxColors is not a number or a flag'],
     ['judge', { samples: 0, model: 'm', checkModel: 'c' }, 'samples is not a whole number above 0'],
@@ -409,6 +424,20 @@ describe('the run configuration', () => {
       const name = key
       expect(text.startsWith(`init: ${file}: ${name}`)).toBe(true)
       expect(text).toContain(fault)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes the run and records modelCalls null when the limit is null',
+    async () => {
+      const made = await setup({ limits: { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: null } })
+
+      const result = await cli(cliArgs(made))
+
+      expect(result.code).toBe(0)
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.limits.modelCalls).toBeNull()
     },
     TEST_TIMEOUT_MS,
   )
