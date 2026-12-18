@@ -378,7 +378,7 @@ The results are the results after the change. Steps 1 to 6 are automated tests (
 4. A final check of all 35 slots with a fake judge that gives 50 to the animation of `enemy-c` and 90 to each other call, with `thresholds.animation` 60. Result: the line of `enemy-c` is `fail` with `animation 50.0`, and the result is `fail` (`final-check.test.ts`, `submit.test.ts`).
 5. A submit of the run slots `player-ship` and `enemy-a`. Result: the submit folder has 35 PNG files, no animation is judged, and the line `screenshot` has `advisory` (`submit.test.ts`).
 6. `calibrate` with three labels of synthetic pictures and a fake model command. Result: the last line names the four thresholds, and `private/calibration/good/` has `screenshot.png` (`calibrate.test.ts`).
-Owner step (not numbered; done in #2671, not in this change): after #2671 makes the calibration pictures, run `wishem-image-trial calibrate <run> --pictures <folder>`. Open `private/calibration/<label>/screenshot.png` and the animation files. Result: the owner sees each label in the game and approves the four thresholds.
+   Owner step (not numbered; done in #2671, not in this change): after #2671 makes the calibration pictures, run `wishem-image-trial calibrate <run> --pictures <folder>`. Open `private/calibration/<label>/screenshot.png` and the animation files. Result: the owner sees each label in the game and approves the four thresholds.
 
 ## Owner decisions (recommendations)
 
