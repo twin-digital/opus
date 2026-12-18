@@ -1497,7 +1497,11 @@ describe('the undo of the last change with the reconciler', () => {
       await waitFor(page, () => (part().last?.seq === last ? true : undefined), WAIT)
       expect(part().last).toMatchObject({ seq: last, first: last })
       expect((await page.submit(changesInputs.undo(last))).ok).toBe(true)
-      await waitFor(page, () => (part().undo?.status === 'done' ? true : undefined), WAIT)
+      await waitFor(
+        page,
+        () => (part().action?.kind === 'undo' && part().action?.status === 'done' ? true : undefined),
+        WAIT,
+      )
 
       await h.settled(asset)
       const after = await view(h, asset)

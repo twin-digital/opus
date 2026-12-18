@@ -17,3 +17,4 @@ Plan of #1655.
 - Task 1: code done and reviewed (uncommitted work committed on 1655-apply, not pushed). Open: T1-I1 (report has no 5-run lines; reviewer ran 5 plain runs, all pass; 2 runs under load missing). Needs a ruling report for the fixer. Tasks 2 to 6 not started.
 - Task 2: done, reviewed (T2-M1 deferred). Typecheck of agent fails in attach.ts and change-list.ts until Task 4.
 - Task 3: done, reviewed (T3-M1, T3-M2 deferred).
+- Task 4: implemented and reviewed, committed. OPEN: T4-I1 (stale next in redoNext of start.change-undo.guide.test.ts; fix: wait for next.seq === action.rewind like undoLast; needs a ruling report, then fixer, then re-review). workbench-app typecheck/lint fail only in ChangeUndoTool (Task 6). check-change.mjs run --lint-test not run before this push for that reason. Tasks 5 and 6 not started.

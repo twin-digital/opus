@@ -3,3 +3,6 @@ T1-M1 | M | polling waits in the new attach case have no own limit | deferred | 
 T2-M1 | M | report names Task 3 as owner of attach.ts, it is Task 4 | deferred | follow-up in the Minor log
 T3-M1 | M | set-asset-name with empty name falls back to an entity | deferred | follow-up in the Minor log
 T3-M2 | M | the cut at 24 characters is ambiguous in D5 | deferred | follow-up in the Minor log
+T4-I1 | I | redoNext of the guide test can read a stale next | escalated | needs a ruling report before a fixer; the 5 runs passed, the window is small
+T4-M1 | M | report gives counts, not each result line of the 5 runs | deferred | follow-up in the Minor log
+T4-M2 | M | play case checks Color, not x 10 after the undo | deferred | follow-up in the Minor log
