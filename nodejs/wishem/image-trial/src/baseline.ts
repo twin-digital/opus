@@ -32,6 +32,14 @@ const REPORT = 'report.md'
 const PLAIN: BaselineEndpoint = 'create-image-pixen'
 const ANIMATE = 'animate-with-text-v3' as const
 const TILESET = 'create-tileset' as const
+
+/**
+ * The price in US dollars of one tileset of the mode `standard`: one generation. The service gives no dollar amount for
+ * a generation. A generation costs about 0.0082 US dollars (10 generations of `generate-image-v2` cost about 0.082).
+ */
+export const STANDARD_TILESET_USD = 0.0082
+
+const DETAIL_LENGTH = 300
 const TILE_SIDES = [16, 32, 64]
 const TILE_SIDE_REASON = 'the tileset endpoint takes only tiles of 16, 32, or 64 pixels'
 const FLOOR_UNIT = 'floor'
@@ -390,6 +398,17 @@ const sleep = (ms: number): Promise<void> =>
 
 type Reply = { status: number; ok: boolean; table: Record<string, unknown> } | 'timeout'
 
+const failureText = (reply: { status: number; table: Record<string, unknown> }): string => {
+  const { detail } = reply.table
+  const text =
+    typeof detail === 'string' ? detail
+    : detail === undefined ? ''
+    : JSON.stringify(detail)
+  return text === '' ?
+      `The image service answered ${String(reply.status)}.`
+    : `The image service answered ${String(reply.status)}: ${text.slice(0, DETAIL_LENGTH)}`
+}
+
 const exchange = async (
   service: ServiceContext,
   path: string,
@@ -427,7 +446,7 @@ export const requestService = async (
   body: object,
 ): Promise<ServiceAnswer> => {
   const deadline = Date.now() + service.timeoutMs
-  const price = service.price(endpoint, body)
+  const price = endpoint === TILESET ? STANDARD_TILESET_USD : service.price(endpoint, body)
   const done = (
     line: Omit<ServiceAnswer['line'], 'endpoint'>,
     images: Uint8Array[] = [],
@@ -444,7 +463,7 @@ export const requestService = async (
     return done(timedOut)
   }
   if (!first.ok) {
-    return done({ status: first.status, price, cost: 0, error: `The image service answered ${String(first.status)}.` })
+    return done({ status: first.status, price, cost: 0, error: failureText(first) })
   }
   const jobId = first.table.background_job_id
   if (typeof jobId !== 'string') {
@@ -460,7 +479,7 @@ export const requestService = async (
       return done(timedOut)
     }
     if (!read.ok) {
-      return done({ status: read.status, price, cost: 0, error: `The image service answered ${String(read.status)}.` })
+      return done({ status: read.status, price, cost: 0, error: failureText(read) })
     }
     if (read.table.status === 'completed') {
       const response = isTable(read.table.last_response) ? read.table.last_response : {}
@@ -478,7 +497,7 @@ export const requestService = async (
           status: tileset.status,
           price,
           cost: line.cost,
-          error: `The image service answered ${String(tileset.status)}.`,
+          error: failureText(tileset),
         })
       }
       return done(line, [], tilesOf(tileset.table))
@@ -712,7 +731,7 @@ export const runBaseline = async (
       ...(size === undefined ? {} : { size }),
     }
     await appendFile(join(run, PRIVATE, RECORD), `${JSON.stringify(line)}\n`, { mode: 0o600 })
-    if (answer.line.status === 401 || answer.line.status === 402) {
+    if (answer.line.status === 401 || answer.line.status === 402 || answer.line.status === 403) {
       throw new RunError(`the image service refused the request: ${String(answer.line.status)}.`)
     }
     return { ...answer, ok: error === undefined }
@@ -766,7 +785,7 @@ export const runBaseline = async (
             upper_description: unit.floor.upper,
             transition_description: unit.floor.transition,
             tile_size: unit.size,
-            mode: 'pro',
+            mode: 'standard',
             transition_size: 0,
           },
           (answer) => missingTile(unit, answer),

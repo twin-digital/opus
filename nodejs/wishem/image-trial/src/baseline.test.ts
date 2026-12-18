@@ -24,6 +24,7 @@ import {
   readBaselineRecord,
   requestService,
   runBaseline,
+  STANDARD_TILESET_USD,
   sizeProblem,
 } from './baseline.js'
 import { runCli } from './cli.js'
@@ -797,6 +798,7 @@ const FLOOR: SlotFloor = {
 }
 const FLOOR_NAMES = Object.values(FLOOR.tiles)
 const TILESET = '/v2/create-tileset'
+const PLAN_DETAIL = 'a plan of the service does not allow this request'
 
 describe('floorCorners', () => {
   it('gives the upper corners of each floor slot from the layout', () => {
@@ -873,7 +875,7 @@ describe('the baseline arm with a floor', () => {
         upper_description: UPPER,
         transition_description: TRANSITION,
         tile_size: { width: 32, height: 32 },
-        mode: 'pro',
+        mode: 'standard',
         transition_size: 0,
       })
       // Option 1 gets the tiles in the order of the pattern index (NW 8, NE 4, SW 2, SE 1; a set bit is upper).
@@ -925,6 +927,26 @@ describe('the baseline arm with a floor', () => {
       expect(result.picks).toEqual([])
       expect(result.skipped).toHaveLength(12)
       expect(lines(report).find((row) => row.startsWith('- floor-base '))).toContain('no option')
+    },
+  )
+
+  it(
+    'stops the arm at a refused plan (403) and keeps the detail in the record',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld()
+      const service = await startService()
+      service.failNext(403, { detail: PLAN_DETAIL })
+
+      await expect(within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')).rejects.toThrow(
+        'the image service refused the request: 403.',
+      )
+
+      expect(posts(service)).toHaveLength(1)
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(1)
+      expect(record[0]).toMatchObject({ status: 403, endpoint: 'create-tileset', cost: 0 })
+      expect(record[0].error).toBe(`The image service answered 403: ${PLAN_DETAIL}`)
     },
   )
 
@@ -1112,5 +1134,66 @@ describe('requestService with an animate answer of status 200', () => {
     const images = [1, 2, 3, 4, 5].map((byte) => new Uint8Array([byte]))
     expect(animateFrames(images).map(([byte]) => byte)).toEqual([2, 3, 4, 5])
     expect(animateFrames(images.slice(1)).map(([byte]) => byte)).toEqual([2, 3, 4, 5])
+  })
+})
+
+describe('requestService with a tileset of the mode standard', () => {
+  const fixture = async (name: string): Promise<unknown> =>
+    JSON.parse(await readFile(join(import.meta.dirname, 'fixtures', name), 'utf8')) as unknown
+
+  const serve = async (
+    answers: (method: string, url: string) => { status: number; body: unknown },
+    use: (url: string) => Promise<void>,
+  ): Promise<void> => {
+    const server = createServer((request, response) => {
+      const { status, body } = answers(request.method ?? '', request.url ?? '')
+      response.writeHead(status, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(body))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      await use(`http://127.0.0.1:${String((server.address() as AddressInfo).port)}`)
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
+  }
+
+  it('prices a usage of generations at the price of a standard tileset', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const start = (await fixture('tileset-standard-start.json')) as { tileset_id: string }
+    const job = await fixture('tileset-standard-job.json')
+    const tileset = await fixture('tileset-standard.json')
+    await serve(
+      (method, url) =>
+        method === 'POST' ? { status: 202, body: start }
+        : url.startsWith('/v2/tilesets/') ? { status: 200, body: tileset }
+        : { status: 200, body: job },
+      async (url) => {
+        const answer = await requestService(
+          { url, key: KEY, price: () => 0.08, timeoutMs: 30_000, waitMs: 10 },
+          'create-tileset',
+          { mode: 'standard' },
+        )
+        expect(answer.line.error).toBeUndefined()
+        expect(answer.line.price).toBe(STANDARD_TILESET_USD)
+        expect(answer.line.cost).toBe(STANDARD_TILESET_USD)
+        expect(answer.tiles).toHaveLength(16)
+      },
+    )
+  })
+
+  it('keeps the first 300 characters of the text of an error answer', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const detail = 'x'.repeat(400)
+    await serve(
+      () => ({ status: 403, body: { detail } }),
+      async (url) => {
+        const answer = await requestService(
+          { url, key: KEY, price: () => 0.08, timeoutMs: 30_000, waitMs: 10 },
+          'create-tileset',
+          { mode: 'pro' },
+        )
+        expect(answer.line).toMatchObject({ status: 403, cost: 0 })
+        expect(answer.line.error).toBe(`The image service answered 403: ${'x'.repeat(300)}`)
+      },
+    )
   })
 })
