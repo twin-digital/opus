@@ -110,6 +110,7 @@ const makeWorld = async (
     slots?: readonly string[]
     manifestSlots?: readonly string[]
     baseline?: boolean
+    vision?: boolean
     raws?: Buffer[]
     limits?: Partial<RunFacts['limits']>
     startedAt?: number
@@ -146,6 +147,7 @@ const makeWorld = async (
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
     ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
+    ...(options.vision === true ? { visionSha256: 'v' } : {}),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
     project: copy,
@@ -594,6 +596,26 @@ describe('the baseline arm at the evaluation', () => {
       expect(await readJson(join(world.privateFolder, 'run.json'))).not.toHaveProperty('baselineArm')
     },
   )
+})
+
+describe('the vision in the report', () => {
+  it('gives Vision: open after the leak check line for an open vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ vision: true })
+    await doSubmit(world)
+    await evaluate(world)
+
+    const report = await readFile(join(world.privateFolder, 'report.md'), 'utf8')
+    expect(report).toContain('- Leak check: on\n- Vision: open\n')
+  })
+
+  it('gives Vision: hidden for a run with no vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    await evaluate(world)
+
+    const report = await readFile(join(world.privateFolder, 'report.md'), 'utf8')
+    expect(report).toContain('- Leak check: on\n- Vision: hidden\n')
+  })
 })
 
 describe('the command evaluate', () => {

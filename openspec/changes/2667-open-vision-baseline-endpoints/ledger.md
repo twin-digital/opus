@@ -1,0 +1,5 @@
+# Ledger
+
+Sublead run 1 (Tasks 1 and 2). Worktree .claude/worktrees/2667-apply, branch 2667-apply.
+
+T1 done: implementer, task-review (1 Important fixed text-only, 3 Minor deferred). Not pushed yet.

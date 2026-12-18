@@ -20,6 +20,7 @@ screenshots of the driver session and the picture copies.
     brief.md       a copy of the designer brief
     secrets.json   the secret store of the workbench of the run
     criteria.txt   the criteria as one line (mode 0600)
+    vision.md      a copy of the vision file (mode 0600, only for an open vision)
     designer-settings.json  the permission settings of the designer agent (mode 0600)
     designer.jsonl the output lines of the designer agent (mode 0600, made by designer)
     preflight.json the record of the preflight (made by preflight)
@@ -60,11 +61,17 @@ The operator starts the workbench of the run with these variables:
 ## init
 
 ```
-wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
+wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file> [--vision <file>]
 ```
 
-Each path is absolute. The configuration file, the brief, and the criteria file are outside `<run>` and outside
+Each path is absolute. The configuration file, the brief, the criteria file, and the vision file are outside `<run>` and outside
 `<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
+
+### The open vision
+
+With `--vision`, the run has an open vision. `init` copies the vision file, byte for byte, to `private/vision.md` (mode 0600) and writes `visionSha256` to `run.json`. `run.json` holds no text of the vision. A run with no `--vision` has a hidden vision: no `private/vision.md` and no `visionSha256`. The folder of the vision file is a private place, so the settings of the designer refuse a read of it.
+
+An open vision needs `leakCheck` `off` in the configuration. The scrub of the judge notes hides the words of the criteria, and a designer that has the vision gains nothing from it. With `leakCheck` `on`, `init` prints `init: an open vision needs leakCheck off` and ends with exit code 1. `designer` adds the vision to its prompt, `baseline` uses it as its art text, `evaluate` gives the line `- Vision: open` (or `- Vision: hidden`) after the line `- Leak check`, and `compare` names the part `vision` when one run has a vision and the other has none.
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
 `judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). The key `leakCheck` (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host: with `off`, each note goes to the designer as the judge wrote it, cut to 500 characters. `init` also records `startSlots` in `run.json`: the sha256 of the slot file of each slot at the start. `submit` stops before any judge call, with no submit counted, when the slot file of a slot of the run has the same bytes as at the start. The text names each such slot and says to make the slot asset itself produce the picture. `run.json` holds the value of each key, and the report of `evaluate` has the line `- Leak check: <value>`. The workbench
@@ -82,14 +89,15 @@ Its `image` is `http://127.0.0.1:<gatewayPort>/v2`. A `Generate` stage with no `
 Claude Code (see "The example files"). The file sets the permission mode `dontAsk`, gives the copy and `work/` as
 additional working folders, allows `Read` on both, and allows `wishem-driver *`, `wishem-image-trial submit <run>`,
 `wishem-image-trial status <run>`, and `wishem-image-trial pictures <run>`. It refuses `Read` and each shell command
-that names a private place, in this order: `<run>/private`, the folders of `--config`, `--brief`, and `--criteria`, the
+that names a private place, in this order: `<run>/private`, the folders of `--config`, `--brief`, `--criteria`, and `--vision`, the
 folder of the pin, the secret store of the user, and the store of `WISHEM_SECRETS_FILE` when it is set.
 
 `init` prints `init: <run>` and nothing else. These faults end it with exit code 1 and change no file:
 
 - `init: <run> exists and is not empty`
 - `init: the project has a Services component`
-- `init: the brief must be outside the run folder and the project` (also for the config and the criteria)
+- `init: the brief must be outside the run folder and the project` (also for the config, the criteria, and the vision)
+- `init: an open vision needs leakCheck off`
 - `init: the run folder must be outside <folder>` and `init: the project must be outside <folder>`, for a folder of the
   trial kit or the folder of the pin
 
@@ -331,7 +339,7 @@ The environment is the environment of the command, with `WISHEM_DRIVER_PROJECT` 
 user, project, or local settings, so the settings file of the run is the only settings. `--strict-mcp-config` keeps the
 MCP servers of the user out. The process has its own process group.
 
-The prompt goes to the standard input. It is `private/brief.md`, a blank line, and the fixed section `## Your files`.
+The prompt goes to the standard input. It is `private/brief.md`, a blank line, for a run with an open vision the section `## The vision` with the text of `private/vision.md` and a blank line, and the fixed section `## Your files`.
 That section names the copy, the work folder, `wishem-driver shot`, `pictures`, `submit`, and `status`, and the rule
 to save each file in the work folder. Each output line of the Claude command goes to `private/designer.jsonl` (mode
 0600). The command prints no line of it.
@@ -553,6 +561,8 @@ harness runs from a checkout of the same commit. A change of the tools between r
 
     Run n + 1 starts only after the approval of the owner for that run.
 
+For trial 2, `run-config.example.json` has `leakCheck` `off` and `baseline` `true`, and `init` gets `--vision <file>` (the vision file of the trial kit). `evaluate` then also makes the baseline arm with the vision as its art text.
+
 The workbench of a run starts before the designer agent, with the secret store, the criteria file, and the model command
 of the run. The gateway starts before the designer agent too. The designer agent gets only the text of the designer
 brief and the section `## Your files` (the path of the copy, the path of the work folder, and the path of the run
@@ -577,7 +587,7 @@ the gap. The reviewer records the way of the designer as a finding of the trial.
 wishem-image-trial baseline <run> [--image-service <url>]
 ```
 
-`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The prompt of a slot is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped), then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. For each slot, `baseline` sends 8 requests to `create-image-pixen`. The judge scores each option with the picture judge, and the best option of the slot is the pick. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
+`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The art text of a run with an open vision is the full text of `private/vision.md`. The art text of a run with a hidden vision is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped). The prompt of a slot is the art text, then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. For each slot, `baseline` sends 8 requests to `create-image-pixen`. The judge scores each option with the picture judge, and the best option of the slot is the pick. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
 
 The requests do not go through the gateway. Their cost counts apart from the budget of the run. The command prints the cost of the arm in its last line.
 
@@ -585,7 +595,7 @@ The arm sends 8 requests for each slot of the run and no more; a rerun does not 
 
 Each request is a paid call. Run `baseline` only with the approval of the owner, as for the run. The key comes from the secret store of the user.
 
-`baseline` stops before the first request, with exit code 1, when the run has no thresholds, no valid gate set, no brief, no art section in the brief, or no criteria, or when the prompt of a slot has more than 2000 characters. A slot whose size the service does not take (a side below 16 or above 768, a side that is not a multiple of 4, a side below 32 with no square, or an area above 512 by 512 pixels, or above 256 by 256 pixels for a transparent picture) gets its requests at the nearest size with the same aspect ratio that the service takes, and each option is scaled to the slot size with nearest-neighbour before the judge. The report gives the request size. A slot with no such size gets no request, and the report names it as a slot with no option. A status 401 or 402 of the service stops the command. A run that has a baseline gives `baseline: the baseline of the run exists.`
+`baseline` stops before the first request, with exit code 1, when the run has no thresholds, no valid gate set, no brief, no art section in the brief of a run with a hidden vision, an empty vision file, or no criteria, or when the prompt of a slot has more than 2000 characters. A slot whose size the service does not take (a side below 16 or above 768, a side that is not a multiple of 4, a side below 32 with no square, or an area above 512 by 512 pixels, or above 256 by 256 pixels for a transparent picture) gets its requests at the nearest size with the same aspect ratio that the service takes, and each option is scaled to the slot size with nearest-neighbour before the judge. The report gives the request size. A slot with no such size gets no request, and the report names it as a slot with no option. A status 401 or 402 of the service stops the command. A run that has a baseline gives `baseline: the baseline of the run exists.`
 
 The files are in `private/`:
 
@@ -605,7 +615,7 @@ An option file that exists is not requested again. After a fault of the judge, r
 wishem-image-trial compare <run> <run> [<run> ...]
 ```
 
-`compare` reads `run.json` and `private/measures.json` of each run. Run `measures` first. It prints a table with one column for each run and one row for each measure. Then it prints `differs:` and the parts of `run.json` that differ: the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, and the agent model. The line is `differs: none` when no part differs.
+`compare` reads `run.json` and `private/measures.json` of each run. Run `measures` first. It prints a table with one column for each run and one row for each measure. Then it prints `differs:` and the parts of `run.json` that differ: the pin commit, the brief, the criteria, the gate set, the judge version, the thresholds, the limits, the designer model, the agent model, and the vision (the value of `visionSha256`, or none). The line is `differs: none` when no part differs.
 
 Two runs have the same judge when `criteriaMark`, `judge.model`, `judge.checkModel`, `judge.samples`, and the judge versions of their submits are equal. When the judge or the criteria differ, the table has no row `picture scores` and no row `set scores`. The last line is then `scores are not compared: the judge version or the criteria differ`.
 

@@ -43,6 +43,13 @@ describe('run-config.example.json', () => {
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
 
+  it('has leakCheck off and baseline true', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
+
+    expect(data.leakCheck).toBe('off')
+    expect(data.baseline).toBe(true)
+  })
+
   it('holds no path of a machine and no text of the trial', async () => {
     const text = await readExample('run-config.example.json')
     const strings = [...text.matchAll(/"([^"]*)"/g)].map(([, value]) => value)
@@ -56,6 +63,7 @@ describe('run-config.example.json', () => {
         'gatewayPort',
         'gates',
         'judge',
+        'leakCheck',
         'limits',
         'run',
         'slots',

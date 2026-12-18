@@ -9,7 +9,7 @@ import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './
 import { readJsonLines, readKey } from './gateway.js'
 import { ensureOperatorToken } from './model-command.js'
 import { createPricer, usdText } from './price.js'
-import { readRun } from './run.js'
+import { readRun, readVision } from './run.js'
 import { designerProblem, designerRefusal, modelBin } from './submit.js'
 
 /**
@@ -332,9 +332,14 @@ export const runBaseline = async (
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
-  const art = artDirection(brief)
+  const vision = await readVision(run, facts).catch(() => {
+    throw new RunError('the vision file of the run cannot be read.')
+  })
+  const art = vision ?? artDirection(brief)
   if (art === '') {
-    throw new RunError('the brief has no art section (The world or Requirements).')
+    throw new RunError(
+      vision === undefined ? 'the brief has no art section (The world or Requirements).' : 'the vision file is empty.',
+    )
   }
   const manifest = (await readAssetSlots(facts.project)).slots.filter(
     ({ name }) => facts.slots === 'all' || facts.slots.includes(name),

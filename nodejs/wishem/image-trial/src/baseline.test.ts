@@ -104,7 +104,12 @@ const SLOTS = [
   { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ name }) => name)): Promise<World> => {
+const makeWorld = async (
+  brief = BRIEF,
+  slots = SLOTS,
+  runSlots = slots.map(({ name }) => name),
+  vision?: string,
+): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -135,6 +140,10 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ n
     pinCommit: 'p',
     pinSha256: 's',
     createdAt: new Date().toISOString(),
+    ...(vision === undefined ? {} : { visionSha256: 'v' }),
+  }
+  if (vision !== undefined) {
+    await writeFile(join(privateFolder, 'vision.md'), vision)
   }
   await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
   await writeFile(join(privateFolder, 'brief.md'), brief)
@@ -371,6 +380,34 @@ describe('the baseline arm', () => {
 
     await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
       /plain prompt of the slot player-ship has \d+ characters/,
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
+  it('uses the full vision as the art text of a run with an open vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(
+      '## The job\njob-text: make pictures.\n',
+      SLOTS,
+      undefined,
+      'fake-vision-5e2a: a ship.',
+    )
+    const service = await startService()
+
+    await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+
+    const requests = service.requests()
+    expect(requests).toHaveLength(16)
+    for (const { body } of requests) {
+      expect((body as { description: string }).description.startsWith('fake-vision-5e2a: a ship.')).toBe(true)
+    }
+  })
+
+  it('stops before the first request for a vision that is too long', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(BRIEF, SLOTS, undefined, 'v'.repeat(1990))
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
+      /^the plain prompt of the slot player-ship has \d{4} characters. The limit is 2000.$/,
     )
     expect(service.requests()).toHaveLength(0)
   })
