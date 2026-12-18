@@ -45,11 +45,11 @@ Read: design.md "Context", D5, "Rules of the tests", "Interfaces"
 
 Files: `nodejs/wishem/workbench-app/scripts/e2e-server-tasks.ts` (new), `nodejs/wishem/workbench-app/src/e2e-server-tasks.test.ts` (new), `nodejs/wishem/workbench-app/scripts/e2e-server.ts`, `nodejs/wishem/workbench-app/src/e2e-server.modes.test.ts`, `.changeset/2650-e2e-server-tasks-module.md` (new)
 
-- [ ] 4.1 Write `src/e2e-server-tasks.test.ts` with each case of D5. Run it and record the failing run (the module does not exist yet).
-- [ ] 4.2 Write `scripts/e2e-server-tasks.ts` as D5 and "Interfaces" say. Make `scripts/e2e-server.ts` call `tasksRefusal` before the first `await mkdtemp(`, and `copyTasksFixture` in the copy branch of `--tasks`. Run the new file until it passes.
-- [ ] 4.3 Change `e2e-server.modes.test.ts` as D5 says: remove the moved cases, shorten "keeps a changed model and the store file of a root at each start" to one start, keep one refusal row, and change the checks of the source order. Break the code of each moved and shortened case, run it, record the failing line, and put the code back.
-- [ ] 4.4 Run `e2e-server.modes.test.ts` and `e2e-server-tasks.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`. Run `e2e-server.modes.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run.
-- [ ] 4.5 Add the patch changeset `2650-e2e-server-tasks-module.md` for `@thrashplay/wishem-workbench-app`.
+- [x] 4.1 Write `src/e2e-server-tasks.test.ts` with each case of D5. Run it and record the failing run (the module does not exist yet).
+- [x] 4.2 Write `scripts/e2e-server-tasks.ts` as D5 and "Interfaces" say. Make `scripts/e2e-server.ts` call `tasksRefusal` before the first `await mkdtemp(`, and `copyTasksFixture` in the copy branch of `--tasks`. Run the new file until it passes.
+- [x] 4.3 Change `e2e-server.modes.test.ts` as D5 says: remove the moved cases, shorten "keeps a changed model and the store file of a root at each start" to one start, keep one refusal row, and change the checks of the source order. Break the code of each moved and shortened case, run it, record the failing line, and put the code back.
+- [x] 4.4 Run `e2e-server.modes.test.ts` and `e2e-server-tasks.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`. Run `e2e-server.modes.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run.
+- [x] 4.5 Add the patch changeset `2650-e2e-server-tasks-module.md` for `@thrashplay/wishem-workbench-app`.
 
 ## Task 5: Measure and report
 
