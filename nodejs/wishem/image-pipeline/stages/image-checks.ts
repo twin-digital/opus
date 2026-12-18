@@ -35,9 +35,12 @@ export interface Checks {
   /**
    * The frames of one animation, in order.
    */
-  frames(set: readonly NamedPicture[], s: { loop: boolean; differMin?: number; differMax?: number }): Verdict
+  frames(
+    set: readonly NamedPicture[],
+    s: { loop: boolean; differMin?: number; differMax?: number; silhouette?: number },
+  ): Verdict
   /**
-   * The frames of one animation that does not loop, in order.
+   * The frames of one animation that does not loop, in order. The area grows from frame 1 to frame 3. Each later frame is smaller than the frame before it.
    */
   growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
   series(
@@ -340,30 +343,6 @@ const differPercent = (a: Rgba, b: Rgba): number => {
   return total(a) === 0 ? 0 : (differing / total(a)) * 100
 }
 
-const frames: Checks['frames'] = (set, s) => {
-  const min = s.differMin ?? 8
-  const max = s.differMax ?? 60
-  const fault = setFault(set, set.length)
-  if (fault !== undefined) {
-    return fail(fault, {})
-  }
-  const steps = set.flatMap((frame, index) => {
-    const before = index === 0 ? set[set.length - 1] : set[index - 1]
-    return index === 0 && !s.loop ? [] : [{ frame, before, value: differPercent(before.picture, frame.picture) }]
-  })
-  const measures: Record<string, number> = {}
-  for (const { frame, value } of steps) {
-    measures[`differ.${frame.name}`] = percent(value)
-  }
-  const bad = steps.find(({ value }) => percent(value) < min || percent(value) > max)
-  return bad === undefined ?
-      pass(measures)
-    : fail(
-        `${bad.frame.name} differs from ${bad.before.name} in ${String(percent(bad.value))} percent of the pixels, not ${String(min)} to ${String(max)} percent.`,
-        measures,
-      )
-}
-
 /**
  * The area of the smallest rectangle that holds each opaque pixel, or 0.
  */
@@ -385,6 +364,46 @@ const boxArea = (p: Rgba): number => {
   return right < 0 ? 0 : (right - left + 1) * (bottom - top + 1)
 }
 
+const frames: Checks['frames'] = (set, s) => {
+  const min = s.differMin ?? 8
+  const max = s.differMax ?? 25
+  const fault = setFault(set, set.length)
+  if (fault !== undefined) {
+    return fail(fault, {})
+  }
+  const steps = set.flatMap((frame, index) => {
+    const before = index === 0 ? set[set.length - 1] : set[index - 1]
+    return index === 0 && !s.loop ? [] : [{ frame, before, value: differPercent(before.picture, frame.picture) }]
+  })
+  const measures: Record<string, number> = {}
+  for (const { frame, value } of steps) {
+    measures[`differ.${frame.name}`] = percent(value)
+  }
+  const bad = steps.find(({ value }) => percent(value) < min || percent(value) > max)
+  if (bad !== undefined) {
+    return fail(
+      `${bad.frame.name} differs from ${bad.before.name} in ${String(percent(bad.value))} percent of the pixels, not ${String(min)} to ${String(max)} percent.`,
+      measures,
+    )
+  }
+  const first = boxArea(set[0].picture)
+  const off = set.slice(1).find(({ picture }) => {
+    const area = boxArea(picture)
+    return s.silhouette !== undefined && Math.abs(area - first) * 100 > first * s.silhouette
+  })
+  return off === undefined || s.silhouette === undefined ?
+      pass(measures)
+    : fail(
+        `${off.name} has a box of ${String(boxArea(off.picture))} pixels, not within ${String(s.silhouette)} percent of the ${String(first)} of ${set[0].name}.`,
+        measures,
+      )
+}
+
+/**
+ * The steps of growth from the first frame. Each frame after them is smaller than the frame before it.
+ */
+const GROWTH_STEPS = 2
+
 const growth: Checks['growth'] = (set, s) => {
   const grow = s?.grow ?? 10
   const areas = set.map(({ picture }) => boxArea(picture))
@@ -395,7 +414,14 @@ const growth: Checks['growth'] = (set, s) => {
   for (let i = 1; i < set.length; i += 1) {
     const area = areas[i] ?? 0
     const before = areas[i - 1] ?? 0
-    if (area * 100 < before * (100 + grow)) {
+    if (i > GROWTH_STEPS) {
+      if (area >= before) {
+        return fail(
+          `${set[i].name} has an area of ${String(area)} pixels, not smaller than the ${String(before)} of ${set[i - 1].name}.`,
+          measures,
+        )
+      }
+    } else if (area * 100 < before * (100 + grow)) {
       return fail(
         `${set[i].name} has an area of ${String(area)} pixels, less than ${String(percent((before * (100 + grow)) / 100))} (the ${String(before)} of ${set[i - 1].name} plus ${String(grow)} percent).`,
         measures,
@@ -496,7 +522,7 @@ const lightnessOf = (p: Rgba): number | undefined => {
 }
 
 const contrast: Checks['contrast'] = (p, grounds, s) => {
-  const limit = s?.lightness ?? 15
+  const limit = s?.lightness ?? 13.5
   const own = lightnessOf(p)
   if (own === undefined) {
     return fail('The picture has no opaque pixel.', {})

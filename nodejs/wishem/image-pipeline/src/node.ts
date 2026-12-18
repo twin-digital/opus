@@ -114,9 +114,12 @@ export interface Checks {
   /**
    * The frames of one animation, in order.
    */
-  frames(set: readonly NamedPicture[], s: { loop: boolean; differMin?: number; differMax?: number }): Verdict
+  frames(
+    set: readonly NamedPicture[],
+    s: { loop: boolean; differMin?: number; differMax?: number; silhouette?: number },
+  ): Verdict
   /**
-   * The frames of one animation that does not loop, in order.
+   * The frames of one animation that does not loop, in order. The area grows from frame 1 to frame 3. Each later frame is smaller than the frame before it.
    */
   growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
   series(

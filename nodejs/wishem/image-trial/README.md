@@ -701,3 +701,7 @@ picture threshold 75.0, animation threshold 66.0, screenshot threshold 72.0, set
 (The example shows four of the twelve `gate` lines.)
 
 `calibrate` writes no threshold and no gate setting into a configuration. The owner approves the numbers. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.
+
+## Frame gate settings
+
+`frames.differMin` and `frames.differMax` give the range of frame difference in percent. The defaults are 8 and 25. The explosion reads `frames.explosionDifferMin` and `frames.explosionDifferMax` (defaults 15 and 40). `frames.silhouette` (default 10) is the most that the box area of a frame can differ from frame 1, in percent. The explosion has no `silhouette` rule. The `growth` gate needs growth of `growth.grow` percent from frame 1 to frame 3. The last frame is smaller than frame 3. The default of `contrast.lightness` is 13.5.
