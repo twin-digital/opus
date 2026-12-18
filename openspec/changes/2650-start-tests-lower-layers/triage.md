@@ -1,0 +1,5 @@
+T1-M1 | M | break checks skip the port 65536 row and two claudeAdapterOptions cases | deferred | follow-up (logged by the reviewer)
+T1-M2 | M | design.md count of at least 109 tests is stale after 10 removals | deferred | follow-up (logged by the reviewer)
+T2-M1 | M | no break of the product link part fails the no-product case | deferred | follow-up (logged by the reviewer)
+T3-M1 | M | state.json case writes stale but never checks it | deferred | follow-up (logged by the reviewer)
+T3-M2 | M | start 20 s plus wait 20 s can exceed the 30 s test timeout | deferred | follow-up (logged by the reviewer)
