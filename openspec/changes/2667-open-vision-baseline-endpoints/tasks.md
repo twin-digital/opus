@@ -1,10 +1,10 @@
 # Tasks
 
-Task 1 and Task 2 can start at once. Task 3 and Task 4 start after the change of #2664 merges: they read `animations` and `floor` of the manifest.
+Task 1 and Task 2 can start at once. Task 3 and Task 4 start after the change of #2664 merges: they read `animations` and `floor` of the manifest. One change holds the four tasks, because Task 1 and Task 2 share the fake service and the init flag, and Task 3 and Task 4 share `baseline.ts`.
 
 ## Task 1: The open vision of a run
 
-Read: design.md "Context", D1, D2, D3, D4, D11, D12, "Interfaces", "Examples", "Rules of the tests", "The test guide" steps 1, 2, 3, 6; specs `wishem/asset-trial/image-trial-run` ("init makes the run folder", "An open vision"), `wishem/asset-trial/designer-session` ("designer starts the designer agent"), `wishem/asset-trial/image-trial-procedure` (both requirements), `wishem/asset-trial/image-trial-measures` ("The evaluation of a run", "The compare of runs", "The baseline arm": only the art text and its scenarios "A baseline of a run with an open vision" and "A vision that is too long")
+Read: design.md "Context", D1, D2, D3, D4, D11, D12, "Interfaces", "Examples", "Rules of the tests", "The test guide"; specs `wishem/asset-trial/image-trial-run` ("init makes the run folder", "An open vision", "An open vision needs the leak check off"), `wishem/asset-trial/designer-session` ("designer starts the designer agent"), `wishem/asset-trial/image-trial-procedure`, `wishem/asset-trial/image-trial-measures` ("The evaluation of a run", "The compare of runs", "The baseline arm")
 
 Files: `nodejs/wishem/image-trial/src/run.ts`, `nodejs/wishem/image-trial/src/run.test.ts`, `nodejs/wishem/image-trial/src/cli.ts`, `nodejs/wishem/image-trial/src/designer.ts`, `nodejs/wishem/image-trial/src/designer.test.ts`, `nodejs/wishem/image-trial/src/baseline.ts` (only the art text), `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/src/evaluate.ts`, `nodejs/wishem/image-trial/src/evaluate.test.ts`, `nodejs/wishem/image-trial/src/compare.ts`, `nodejs/wishem/image-trial/src/compare.test.ts`, `nodejs/wishem/image-trial/run-config.example.json`, `nodejs/wishem/image-trial/src/examples.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: produces `InitOptions.vision`, `RunFacts.visionSha256`, `readVision`, and `designerPrompt(brief, paths, vision?)`; Task 3 consumes `readVision`
@@ -15,7 +15,7 @@ Interfaces: produces `InitOptions.vision`, `RunFacts.visionSha256`, `readVision`
 
 ## Task 2: The fake image service answers the animate and the tileset endpoints
 
-Read: design.md "Context" (the facts of the image service), D6, D7, D8, "Interfaces" (the fake image service), "Rules of the tests"
+Read: design.md "Context", D6, D7, D8, "Interfaces", "Rules of the tests"
 
 Files: `nodejs/wishem/fake-image-service/src/service.ts`, `nodejs/wishem/fake-image-service/src/check-body.ts` (only when the body checks live there), `nodejs/wishem/fake-image-service/src/service.test.ts`, `nodejs/wishem/fake-image-service/src/index.ts`, `nodejs/wishem/fake-image-service/src/cli.ts` (only when an option needs a bin option), `nodejs/wishem/fake-image-service/README.md`
 Interfaces: produces `FAKE_ANIMATE_PATH`, `FAKE_TILESET_PATH`, `FAKE_TILESETS_PATH`, and the options `frames`, `dropTile`, and `jobEnd` for Task 3 and Task 4
@@ -26,7 +26,7 @@ Interfaces: produces `FAKE_ANIMATE_PATH`, `FAKE_TILESET_PATH`, `FAKE_TILESETS_PA
 
 ## Task 3: The baseline arm animates each animation
 
-Read: design.md "Context", D5, D6, D8, D9, D10, "Interfaces", "Examples", "The flow of an animation option", "Failure Modes", "Rules of the tests", "The test guide" steps 4 and 5; spec `wishem/asset-trial/image-trial-measures` ("The baseline arm", "The baseline arm animates each animation", "The action text of an animation", "The baseline arm waits for a background job", "The pick of a unit", "The report names the endpoint of a slot")
+Read: design.md "Context", D5, D6, D8, D9, D10, "Interfaces", "Examples", "The flow of an animation option", "Failure Modes", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-measures` ("The baseline arm", "The baseline arm animates each animation", "The action text of an animation", "The baseline arm waits for a background job", "The pick of a unit", "The report names the endpoint of a slot")
 
 Files: `nodejs/wishem/image-trial/src/baseline.ts`, `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/src/baseline.fixture.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `readVision` of Task 1, the fake paths and options of Task 2, and `AssetSlots.animations` of #2664; produces `BaselineEndpoint`, `BaselineLine.endpoint`, `BaselinePick.via`, `BaselineOptions.jobWaitMs`, `actionText`, the units of D5, and `requestService` for Task 4
@@ -37,7 +37,7 @@ Interfaces: consumes `readVision` of Task 1, the fake paths and options of Task 
 
 ## Task 4: The baseline arm makes the floor as one tileset
 
-Read: design.md "Context", D5, D7, D8, D9, D10, "Interfaces", "Failure Modes", "Rules of the tests", "The test guide" step 4; spec `wishem/asset-trial/image-trial-measures` ("The baseline arm", "The baseline arm makes the floor as one tileset", "The baseline arm waits for a background job", "The pick of a unit", "The report names the endpoint of a slot")
+Read: design.md "Context", D5, D7, D8, D9, D10, "Interfaces", "Failure Modes", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-measures` ("The baseline arm", "The baseline arm makes the floor as one tileset", "The baseline arm waits for a background job", "The pick of a unit", "The report names the endpoint of a slot")
 
 Files: `nodejs/wishem/image-trial/src/baseline.ts`, `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes the units and `requestService` of Task 3, the fake tileset paths and `dropTile` of Task 2, and `AssetSlots.floor` and `floorSlotAt` of #2664; produces `floorCorners`, `Corners`, and `Terrain`

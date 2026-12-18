@@ -36,8 +36,6 @@ Non-goals:
 
 `init` takes `--vision <file>`. The run then has an open vision: `private/vision.md` is a byte copy, and `run.json` has `visionSha256`. With no `--vision`, the run has a hidden vision, and each command works as for trial 1. A file, not a key of the configuration, keeps the text out of `run.json` and out of the configuration, as for the brief and the criteria. The folder of the vision file joins `kit`, so the settings of the designer refuse a read of it, and the run folder and the copy must be outside it.
 
-Rejected: a key `vision: "open"` that names the criteria file as the vision. It ties the text of the designer to the text of the judge. The owner can still give the criteria file as `--vision` (owner decision 1).
-
 ### D2: An open vision needs the leak check off
 
 `init` refuses `--vision` unless the configuration has `leakCheck` `off`: `init: an open vision needs leakCheck off`. The scrub hides the words of the criteria in the judge notes. With an open vision the designer has the vision, so a scrub only removes useful words from the notes. A refusal, not a silent default, keeps `run.json` and the report true to what ran. The whole-text scrub of the model host (`[criteria]` in place of the full criteria text in a log or an error) does not change.
@@ -80,8 +78,6 @@ The action text is the description of the first frame slot, a space, and `A loop
 
 Images 1 to 4 of `last_response.images` are the options of `frames[0]` to `frames[3]`. An answer with fewer than 4 images is a failed request (`The answer holds <n> frames.`). An image whose size is not the slot size is scaled to the slot size with nearest-neighbour. A failed plain request of the first frame gives no animate request for that option.
 
-Rejected: the endpoint `vfx` for the explosion. The issue names the animate endpoint, and `vfx` answers with download links and a sprite sheet, not frames (owner decision 5).
-
 ### D7: The tileset request and the tiles
 
 For option n of the floor, one request with the body:
@@ -119,7 +115,7 @@ The arm finds the corners of each floor slot from the manifest, not from slot na
 
 ### D8: Background jobs
 
-`requestOne` becomes `requestService(endpoint, body)`. A 200 answer with `image` is the answer, as before. A 202 answer with `background_job_id` starts the wait: the arm reads `GET /v2/background-jobs/<id>` every `jobWaitMs` (default 5000), until `status` is `completed` or `failed`. The time limit `SERVICE_TIMEOUT_MS` (300 s) covers the request and each read. A tileset then needs `GET /v2/tilesets/<tileset_id>` in the same time limit. The cost is `usage.usd` of the first answer, or of the completed job, else the price. A failed job has the cost `usage.usd` of the job, else 0. A status 401 or 402 of each read stops the arm, as for a request. A read of a job or a tileset is not a line of the record: one line is one request with a price.
+`requestOne` becomes `requestService(endpoint, body)`. A 200 answer with `image` is the answer, as before. A 202 answer with `background_job_id` starts the wait: the arm reads `GET /v2/background-jobs/<id>` every `jobWaitMs` (default 5000), until `status` is `completed` or `failed`. One deadline of `SERVICE_TIMEOUT_MS` (300 s) starts at the request; each read of the job and the read of the tileset use the remaining time; past the deadline the line has status 504. The cost is `usage.usd` of the first answer, or of the completed job, else the price. A failed job has the cost `usage.usd` of the job, else 0. A status 401 or 402 of each read stops the arm, as for a request. A read of a job or a tileset is not a line of the record: one line is one request with a price.
 
 ### D9: The pick of a unit
 
@@ -385,6 +381,7 @@ The baseline arm already calls the image service. The change adds endpoints of t
 - A test of a job sets `jobWaitMs` to 1 or less, so no test waits 5 s.
 - Tests of the vision use the marker texts `fake-vision-5e2a`, `fake-brief-7c1d`, and `fake-criteria-2b9e`, and check that `run.json`, the report, and the record hold no marker.
 - `floorCorners` and `actionText` get tests with a manifest object, not with the fixture files.
+- Each test with the fake image service keeps a margin: each time limit is at least 3 times the expected time; `timeoutMs` of "A job that does not end" and each wait loop has its own limit below the vitest test timeout; each test closes the fake service in `afterEach` or `finally`, also on a failure. The implementer runs each new or changed test file of `baseline.test.ts` and `service.test.ts` 5 times (3 plain runs, 2 runs with `under-load.mjs`) and gives the 5 result lines. No test sends a signal or an event during a start, so no hold point is needed; no step restores a state, so no restored-values rule applies.
 
 ## The test guide
 
@@ -400,25 +397,16 @@ The results are the results after the change. Steps 1 to 6 are automated tests (
 
 ## Owner decisions (recommendations)
 
-These are open. The plan uses the recommendation of each. The lead records the answer of the owner.
-
-1. **The vision file.** Recommendation: a file of the trial kit given as `--vision`; the owner can give the criteria file, so that the designer, the baseline arm, and the judge read one text. Option: a key of the configuration that makes the criteria file the vision.
-2. **A vision above the limit of the plain endpoint.** Recommendation: the arm stops before the first request when a plain prompt is above 2000 characters, so the arm never gets a cut vision. Option: cut the vision at the limit, which breaks "the same full vision".
-3. **The action text of an animation.** Recommendation: the description of the first frame slot and the loop text, with no vision text (the first picture carries the look). Option: the vision text in the action, which needs a vision of at most about 900 characters.
-4. **`enhance_prompt` of the animate endpoint.** Recommendation: `true`, as the best output of the service, for 0.05 generations more for each request. Option: `false`.
-5. **The explosion.** Recommendation: the animate endpoint, as for the enemies. Option: the endpoint `vfx`.
-6. **The second base tile and the second patch tile.** Recommendation: the same tile as the first, because the tileset has one tile for each corner pattern. Option: a second tileset request for each option, with the base tile of the second set as `floor-base-2`.
-7. **The tileset mode.** Recommendation: `pro` (the richest tiles; the account already uses Pro endpoints). Option: `standard`, which is cheaper and works on each plan.
-8. **The pick of an animation and of the floor.** Recommendation: the highest mean picture score of the slots of the unit. Option: the animation score of the judge of #2666, after that change merges.
+The 8 owner decisions, with the options, are in design-record.md. Each D names the decision that it follows. The lead records the answer of the owner there.
 
 ## Risks / Trade-offs
 
 - [The answer shape of `animate-with-text-v3` and of `GET /tilesets/<id>` is from the OpenAPI document, not from a recorded answer.] → Test guide step 7 (#2671) checks it on the first real baseline. A different shape gives failed lines, not wrong pictures.
-- [Images 1 to 4 of the animate answer can be 4 new frames after the first picture, not the first picture and 3 frames.] → Both give 4 frames of one motion from one request. Step 7 records which; a change of the frame order is one line.
 - [The arm is slower: an animate or tileset job takes 30 to 180 s, and the arm sends its requests one at a time.] → 40 jobs at about 2 minutes is about 80 minutes. The arm runs after the run, and a repeated `baseline` reuses each complete option.
-- [The prices of the new endpoints are not in the price table.] → The price of a line is the highest price of the table (`createPricer` for an unknown endpoint). The cost is `usage.usd` of the service when it gives one.
 - [The judge sees 12 floor pictures and 4 frames for each option: about 2.5 times the judge calls of trial 1.] → The judge calls use the login of the owner, not the image budget. The report gives the count of model calls.
 - [#2665 and #2666 also change `baseline.ts` (the `gateOnlySlots` call, the sheet).] → This change keeps the final check call as it is. The change that merges second resolves the text.
+- [A vision file that is not the criteria file: with the leak check off, the judge notes can give words of the criteria to the designer, and the judge scores against a text that the designer did not see.] → The owner gives the vision file at init (owner decision 1); `run.json` holds `visionSha256` and `criteriaSha256`.
+- [Open Bug #2668 also changes `designerSettings` and the prompt of `designer.ts`.] → This change adds only the refused read of the folder of the vision file and the section `## The vision` before `## Your files`; it does not change the Read rules of #2668. The change that merges second resolves the text.
 
 ## Migration Plan
 
