@@ -8,7 +8,7 @@ T4-M1 | M | REFUSAL regex matches the missing-file text with the work path | def
 T4-M2 | M | untilGone check of the grandchild pid is vacuous | deferred | follow-up: logged by reviewer with minor-log
 T5-M1 | M | no test for malformed preflight.json in the report line | deferred | follow-up (logged by the reviewer)
 T5-M2 | M | settingSources literal duplicated in preflight and designer | deferred | follow-up (logged by the reviewer)
-I-1 | I | Bash deny rule Bash(*<folder>*) matches a path that only starts with the text of a private folder | fixed | ruling r1: three Bash deny rules for each folder, two for each store file; test "denies a shell command that names a private place, and none that only shares its start"
+I-1 | I | Bash deny rule Bash(_<folder>_) matches a path that only starts with the text of a private folder | fixed | ruling r1: three Bash deny rules for each folder, two for each store file; test "denies a shell command that names a private place, and none that only shares its start"
 M-1 | M | shot resolves a relative path outside the work folder | deferred | ruling r2: logged by reviewer with minor-log
 M-2 | M | CLAUDE.md package lines of image-trial and designer-driver | deferred | ruling r2: logged by reviewer with minor-log
 M-3 | M | changesets of the change: init refusal, split of 2668-01 and 2668-02 | deferred | ruling r2: logged by reviewer with minor-log
