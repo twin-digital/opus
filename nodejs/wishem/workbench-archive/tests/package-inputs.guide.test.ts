@@ -13,7 +13,19 @@ import { packageImports } from '@thrashplay/wishem-scripts'
 import { INSTALL_ARGS } from '../src/launcher/pnpm.ts'
 import { startRegistry } from './local-registry.ts'
 import type { Registry } from './local-registry.ts'
-import { cleanup, holdPoint, launcherEnv, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
+import {
+  cleanup,
+  holdPoint,
+  launcherEnv,
+  PACKAGE,
+  REPO,
+  run,
+  start,
+  tempFolder,
+  waitFor,
+  waitForAsync,
+  within,
+} from './support.ts'
 import type { Proc } from './support.ts'
 
 // The expected time is in brackets. Each limit is at least 3 times its expected time.
@@ -404,7 +416,16 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       assert.equal(rest, 'noise.', restarted)
       assert.notEqual(Number(newPid), playPid)
       await waitFor('the end of the earlier process of play', processGone(playPid), STOP_MS)
-      assert.equal(await playProcess(), Number(newPid))
+      await waitForAsync(
+        'the restarted process as the only process of play',
+        async () => ((await playProcess()) === Number(newPid) ? true : undefined),
+        START_MS,
+      ).catch(async (error: unknown) => {
+        const found = await playProcess()
+        throw new Error(`${String(error)}: the process of play is ${String(found)}\n${workbench.lines.join('\n')}`, {
+          cause: error,
+        })
+      })
       playPid = Number(newPid)
       assert.equal(workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length, links)
       play = await connect(`${address}constructs/play/link`)
