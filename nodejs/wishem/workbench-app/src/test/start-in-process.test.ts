@@ -21,7 +21,7 @@ it('closes a workbench that starts after the start limit', async () => {
   const startFailed = expect(run.started).rejects.toThrow('no start in 20000 ms')
   await vi.advanceTimersByTimeAsync(20_000)
   await startFailed
-  const close = vi.fn(async () => undefined)
+  const close = vi.fn(() => Promise.resolve())
   const closed = run.close()
   pending.resolve?.({ close } as unknown as Workbench)
   await closed
