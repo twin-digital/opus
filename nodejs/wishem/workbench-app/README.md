@@ -747,15 +747,17 @@ The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product
 
 ## The undo bar
 
-`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the last change: a `section` with the label `Changes`, the border `border-b border-line`, the button `Undo last change`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
+`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the changes: a `section` with the label `Changes`, the border `border-b border-line`, the neutral buttons `Undo` and `Redo`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
 
-- `items`: the items of the last step. With items, the line is `Last change: <items joined with ", ">.` and the button is enabled. With no value or an empty list, the line is `No change to undo.` and the button is disabled.
-- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the line and the button is disabled.
-- `busy`: the button shows its loading state.
-- `line`: the refusal line, `Not undone. <problem>`. It shows below the first line in `text-danger-text`.
-- `onUndo`: the press of the button calls it one time. A disabled or busy button calls nothing.
+- `undo`: the label of the last step. With a label, the button reads `Undo: <label>` and is enabled. With no value, it reads `Undo` and is disabled, and the line is `note`, or `No change to undo.`.
+- `redo`: the label of the next step. With a label, the button reads `Redo: <label>` and is enabled. With no value, it reads `Redo` and is disabled.
+- `note`: the text of a limit, for example `Undo stops at the start of the run.` It shows only while `undo` has no value.
+- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the note, and both buttons are disabled.
+- `busy`: `undo` or `redo`. The pressed button shows its loading state, and the other button is disabled.
+- `line`: the line of an outcome, `{ text, tone }`. It shows below the first line. The tone `done` is `text-fg-muted`, and the tone `refused` is `text-danger-text`.
+- `onUndo` and `onRedo`: the press of a button calls its handler one time. A disabled or busy button calls nothing.
 
-The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the line goes below the button, and a long word breaks. The style guide shows the group `undo-bar` (a step, no step, `A wish runs.`, busy, a refusal line, and five items in a narrow column).
+`Undo` has `aria-keyshortcuts` `Control+Z`, and `Redo` has `Control+Shift+Z Control+Y`. The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the buttons and the line wrap, and a long word breaks. The style guide shows the group `undo-bar` (both steps, one step, no step, a limit, `A wish runs.`, `Not connected.`, busy, a done line, a refusal line, and two labels of 40 characters in a narrow column).
 
 ## The problems panel
 

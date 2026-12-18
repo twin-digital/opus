@@ -19,3 +19,4 @@ Plan of #1655.
 - Task 3: done, reviewed (T3-M1, T3-M2 deferred).
 - Task 4: implemented and reviewed, committed. OPEN: T4-I1 (stale next in redoNext of start.change-undo.guide.test.ts; fix: wait for next.seq === action.rewind like undoLast; needs a ruling report, then fixer, then re-review). workbench-app typecheck/lint fail only in ChangeUndoTool (Task 6). check-change.mjs run --lint-test not run before this push for that reason. Tasks 5 and 6 not started.
 - Task 4: T4-I1 and T4-I2 fixed (guide test waits), re-review clean. Tasks 5 and 6 not started (4-task cap of the run).
+- Task 5: implemented and reviewed, committed. OPEN: T5-I1 (UndoBar with a 40-character label scrolls sideways at 320 px; the narrow specimen is 30rem; fix: let the label wrap or truncate in UndoBar, test at about 320 px; needs a ruling report, then fixer, then re-review). Task 6 not started.
