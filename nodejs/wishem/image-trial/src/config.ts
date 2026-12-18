@@ -1,6 +1,27 @@
 import { isAbsolute } from 'node:path'
 
 /**
+ * The limits of a run.
+ */
+export interface RunLimits {
+  runUsd: number
+  slotUsd: number
+  minutes: number
+  /**
+   * `null`: no safety stop of the model calls.
+   */
+  modelCalls: number | null
+  /**
+   * The slot groups: the name of a group to its slot names. Absent: no group.
+   */
+  groups?: Readonly<Record<string, readonly string[]>>
+  /**
+   * The limit of one slot group. Present when `groups` has a group.
+   */
+  groupUsd?: number
+}
+
+/**
  * The configuration file of a run.
  */
 export interface RunConfig {
@@ -8,7 +29,7 @@ export interface RunConfig {
   run: number
   pin: string
   gatewayPort: number
-  limits: { runUsd: number; slotUsd: number; minutes: number; modelCalls: number }
+  limits: RunLimits
   slots: readonly string[] | 'all'
   thresholds: { picture: number | null; set: number | null }
   gates: Readonly<Record<string, Readonly<Record<string, number | boolean>>>>
@@ -80,10 +101,43 @@ const isPositive = (value: unknown): value is number => isNumber(value) && value
 
 const isCount = (value: unknown): value is number => isNumber(value) && Number.isInteger(value) && value > 0
 
+const isCountOrNull = (value: unknown): value is number | null => value === null || isCount(value)
+
 const isPercent = (value: unknown): value is number | null =>
   value === null || (isNumber(value) && value >= 0 && value <= 100)
 
 const isFlagOrNumber = (value: unknown): value is number | boolean => typeof value === 'boolean' || isNumber(value)
+
+/**
+ * Reads `limits.groups`: undefined when absent or empty. A group is a list of one or more slot names, and a slot is in
+ * one group at most.
+ */
+const readGroups = (file: string, limitsTable: Table): Record<string, readonly string[]> | undefined => {
+  const value = limitsTable.groups
+  if (value === undefined) {
+    return undefined
+  }
+  const table = need(file, 'limits.groups', value, isTable, 'is not an object')
+  const groups: Record<string, readonly string[]> = {}
+  const owner = new Map<string, string>()
+  for (const [name, list] of Object.entries(table)) {
+    const slots = need(
+      file,
+      `limits.groups.${name}`,
+      list,
+      (v): v is string[] => Array.isArray(v) && v.length > 0 && v.every(isText),
+      'is not a list of one or more slot names',
+    )
+    for (const slot of slots) {
+      if (owner.has(slot)) {
+        throw new RunError(`${file}: limits.groups puts the slot ${slot} in two groups`)
+      }
+      owner.set(slot, name)
+    }
+    groups[name] = slots
+  }
+  return Object.keys(groups).length === 0 ? undefined : groups
+}
 
 /**
  * Checks the text of a configuration file. `slotNames` are the slots of the manifest of the copy. Gives the
@@ -114,11 +168,18 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     'is not a whole number from 1024 to 65535',
   )
   const limitsTable = section('limits')
-  const limits = {
+  const groups = readGroups(file, limitsTable)
+  const limits: RunLimits = {
     runUsd: inner(limitsTable, 'limits', 'runUsd', isPositive, 'is not a number above 0'),
     slotUsd: inner(limitsTable, 'limits', 'slotUsd', isPositive, 'is not a number above 0'),
     minutes: inner(limitsTable, 'limits', 'minutes', isPositive, 'is not a number above 0'),
-    modelCalls: inner(limitsTable, 'limits', 'modelCalls', isCount, 'is not a whole number above 0'),
+    modelCalls: inner(limitsTable, 'limits', 'modelCalls', isCountOrNull, 'is not a whole number above 0 or null'),
+    ...(groups === undefined ?
+      {}
+    : {
+        groups,
+        groupUsd: inner(limitsTable, 'limits', 'groupUsd', isPositive, 'is not a number above 0'),
+      }),
   }
   const thresholdsTable = section('thresholds')
   const thresholds = {
@@ -181,13 +242,18 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
   return {
     config,
     checkSlots: async (): Promise<void> => {
-      if (slots === 'all') {
+      const grouped = Object.values(limits.groups ?? {}).flat()
+      if (slots === 'all' && grouped.length === 0) {
         return
       }
       const known = await slotNames()
-      const unknown = slots.filter((name) => !known.includes(name))
+      const unknown = slots === 'all' ? [] : slots.filter((name) => !known.includes(name))
       if (unknown.length > 0) {
         throw new RunError(`${file}: slots names no slot of the manifest: ${unknown.join(', ')}`)
+      }
+      const unknownGrouped = grouped.filter((name) => !known.includes(name))
+      if (unknownGrouped.length > 0) {
+        throw new RunError(`${file}: limits.groups names no slot of the manifest: ${unknownGrouped.join(', ')}`)
       }
     },
   }

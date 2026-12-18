@@ -155,9 +155,9 @@ const runClaude = (
 
 /**
  * One model call of a run. Refuses with 3 (and a line with the reason) when the run has not started, the time ended, or
- * the safety stop is reached. Else it runs `claude` and ends with its exit code. A call with the operator token passes
- * the three limits and has the phase `operator`; a wrong token gives 3. `claude`, `clock`, `io`, and `stdin` are for
- * tests.
+ * the safety stop is reached (a `modelCalls` of `null` has no safety stop). Else it runs `claude` and ends with its
+ * exit code. A call with the operator token passes the three limits and has the phase `operator`; a wrong token gives 3.
+ * `claude`, `clock`, `io`, and `stdin` are for tests.
  */
 export const runModelCommand = async (options: {
   run: string
@@ -193,7 +193,7 @@ export const runModelCommand = async (options: {
     reason = 'The run has not started.'
   } else if (clock() - Date.parse(state.startedAt) > facts.limits.minutes * 60_000) {
     reason = 'The time of the run ended.'
-  } else if (calls >= facts.limits.modelCalls) {
+  } else if (facts.limits.modelCalls !== null && calls >= facts.limits.modelCalls) {
     reason = `The safety stop of the model calls is ${String(facts.limits.modelCalls)}.`
   }
   if (reason !== undefined) {

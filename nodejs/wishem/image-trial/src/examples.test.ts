@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readAssetSlots } from '@thrashplay/wishem-trial-game'
 import { describe, expect, it } from 'vitest'
 import { parseConfig, RunError } from './config.js'
 import { gateSetProblem } from './final-check.js'
@@ -24,9 +25,18 @@ describe('run-config.example.json', () => {
   it('is a valid configuration with a pin path', async () => {
     const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
 
-    const { config } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', SLOTS)
+    const names = (await readAssetSlots()).slots.map((slot) => slot.name)
+    const { config, checkSlots } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', () =>
+      Promise.resolve(names),
+    )
 
-    expect(config.limits).toMatchObject({ runUsd: 10, slotUsd: 1.5, minutes: 180 })
+    await expect(checkSlots()).resolves.toBeUndefined()
+    expect(config.limits).toMatchObject({ runUsd: 25, slotUsd: 3, groupUsd: 3, minutes: 300, modelCalls: null })
+    const grouped = Object.values(config.limits.groups ?? {}).flat()
+    expect(grouped.length).toBeGreaterThan(0)
+    for (const slot of grouped) {
+      expect(names).toContain(slot)
+    }
     expect(config.thresholds).toEqual({ picture: null, set: null })
     expect(config.judge.samples).toBe(5)
     expect(config.slots).toBe('all')
