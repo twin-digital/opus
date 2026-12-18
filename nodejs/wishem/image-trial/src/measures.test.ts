@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { GENERATE_TYPE, JUDGE_TYPE, SET_JUDGE_TYPE, FILE_TYPE } from '@thrashplay/wishem-image-pipeline'
+import { projectFolder } from '@thrashplay/wishem-trial-game'
 import { afterEach, describe, expect, it } from 'vitest'
 import { hash, ident, RECOLOUR_TYPE, stateOfHubSlots, WISHED_FILES, writeModel, type Spec } from './made-fixture.js'
 import { formatMeasures, measureRun, writeMeasures, type Measure } from './measures.js'
@@ -462,6 +463,84 @@ describe('measureRun', () => {
     expect(text).not.toContain(SECRET_CRITERIA)
     expect(text).not.toContain('glow')
     expect(text).not.toContain('two words')
+  })
+})
+
+const NAME = 'product type changes'
+const FIXTURE_DEFINITIONS = join(projectFolder, 'product', 'model', 'definitions')
+const IMAGE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
+const NEW_TYPE_LABEL = 'Sparkle-label-xyzzy'
+
+/**
+ * Gives the copy the product definitions of the fixture.
+ */
+const withFixtureDefinitions = async (copy: string): Promise<string> => {
+  const folder = join(copy, 'product', 'model', 'definitions')
+  await rm(folder, { recursive: true, force: true })
+  await cp(FIXTURE_DEFINITIONS, folder, { recursive: true })
+  return folder
+}
+
+describe('the measure product type changes', () => {
+  it('gives added 0, changed 0, removed 0 for a copy with the definitions of the fixture', async () => {
+    const { run, copy } = await makeWorld()
+    await withFixtureDefinitions(copy)
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, NAME)).toEqual({ added: 0, changed: 0, removed: 0 })
+    expect(measures.find((measure) => measure.name === NAME)?.source).toBe(
+      'product/model/definitions of the copy and of the fixture',
+    )
+  })
+
+  it('counts one new type and one changed type, and holds no label', async () => {
+    const { run, copy } = await makeWorld()
+    const folder = await withFixtureDefinitions(copy)
+    const image = JSON.parse(await readFile(join(folder, IMAGE_FILE), 'utf8')) as { fields: unknown[] }
+    image.fields.push({ id: 'fld_5c1e0a7d-3b94-4f26-8a10-d2e7b6c9f401', label: 'scale', type: 'number' })
+    await writeFile(join(folder, IMAGE_FILE), JSON.stringify(image))
+    await writeFile(
+      join(folder, 'ct_0f6a2b4c-7d18-4e93-a5b0-1c9d8e7f6a52.json'),
+      JSON.stringify({ id: 'ct_0f6a2b4c-7d18-4e93-a5b0-1c9d8e7f6a52', label: NEW_TYPE_LABEL, fields: [] }),
+    )
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, NAME)).toEqual({ added: 1, changed: 1, removed: 0 })
+    const text = JSON.stringify(measures.find((measure) => measure.name === NAME))
+    expect(text).not.toContain(NEW_TYPE_LABEL)
+    expect(text).not.toContain('Image')
+    expect(text).not.toContain('scale')
+  })
+
+  it('counts a removed type', async () => {
+    const { run, copy } = await makeWorld()
+    const folder = await withFixtureDefinitions(copy)
+    await rm(join(folder, IMAGE_FILE))
+
+    expect(valueOf(await measureRun(run), NAME)).toEqual({ added: 0, changed: 0, removed: 1 })
+  })
+
+  it('does not count a reformatted definition file as a change', async () => {
+    const { run, copy } = await makeWorld()
+    const folder = await withFixtureDefinitions(copy)
+    const parsed: unknown = JSON.parse(await readFile(join(folder, IMAGE_FILE), 'utf8'))
+    await writeFile(join(folder, IMAGE_FILE), JSON.stringify(parsed, null, 8))
+
+    expect(valueOf(await measureRun(run), NAME)).toEqual({ added: 0, changed: 0, removed: 0 })
+  })
+
+  it('gives not recorded for a copy with no product model, and the other measures keep their values', async () => {
+    const { run, copy } = await makeWorld()
+    await withFixtureDefinitions(copy)
+    await rm(join(copy, 'product', 'model', 'state.json'))
+
+    const measures = await measureRun(run)
+
+    expect(valueOf(measures, NAME)).toBe('not recorded (product/model/definitions)')
+    expect(valueOf(measures, 'image cost of the run')).toBe(0.22718)
+    expect(valueOf(measures, 'submits')).toBe(2)
   })
 })
 
