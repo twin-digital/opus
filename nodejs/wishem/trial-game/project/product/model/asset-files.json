@@ -19,15 +19,63 @@
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {
+      "path": "assets/enemy-a-3.png",
+      "asset": "a_798cb686-8e18-423e-9985-a2b343e4d6ec",
+      "component": "c_8bfd76b8-8797-44f2-ba43-867b21ed3421",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-a-4.png",
+      "asset": "a_b2c0834a-c8db-4aa4-aa2a-9c2828ae13ff",
+      "component": "c_b34bf8bb-d42d-4d5c-8f28-f76c46913a97",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
       "path": "assets/enemy-b.png",
       "asset": "a_648462d2-9d3a-4b30-85c4-e98f5f9bac51",
       "component": "c_dbb0f4d9-48b1-4332-8390-82da294318be",
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {
+      "path": "assets/enemy-b-2.png",
+      "asset": "a_d5f88e37-fc15-4694-a6d0-74bc1a03dbb6",
+      "component": "c_11efeb70-39da-4c04-b3b3-b88e9b156cdb",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-b-3.png",
+      "asset": "a_e356a8de-7d8a-401c-a74b-39b33f3dbefc",
+      "component": "c_fe70d37c-c390-46f2-9d3f-d74585b3f494",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-b-4.png",
+      "asset": "a_b8513ecf-a12e-42e7-b241-0bf9ea9d39d6",
+      "component": "c_880f659f-b399-4b1c-86e8-36b7531fe8f2",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
       "path": "assets/enemy-c.png",
       "asset": "a_8d38730a-6e88-4ca6-86b5-4286cc53f406",
       "component": "c_393f907c-3ab0-46e2-894b-c877d786e873",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-c-2.png",
+      "asset": "a_cfdee78b-168f-4446-b918-201fedcf67aa",
+      "component": "c_cec60d90-f77f-4259-bd3e-f5d8355afa28",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-c-3.png",
+      "asset": "a_29a3ca68-da85-4d6b-b3cc-cb6912fb923b",
+      "component": "c_4b5d2cc1-dbfd-41ca-8580-4f7769cec862",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/enemy-c-4.png",
+      "asset": "a_c8c1f410-97f6-4319-b1c3-b50d41ab3f86",
+      "component": "c_c76c4822-344e-4870-a32a-d2d7f04996d3",
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {
@@ -46,6 +94,24 @@
       "path": "assets/explosion.png",
       "asset": "a_9d980fae-e3fc-422c-8895-9ec83a88bb5d",
       "component": "c_aa58ac13-b813-49f5-883a-6d5876d513a7",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/explosion-2.png",
+      "asset": "a_77db0254-0561-49d6-a308-7f942e7eb37c",
+      "component": "c_75758bac-f696-46eb-b8e7-d0977138172b",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/explosion-3.png",
+      "asset": "a_19ca415b-01ad-44a5-8d10-482b8ccae643",
+      "component": "c_2e7c833b-7c48-4712-be0a-8c2f75933619",
+      "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
+    },
+    {
+      "path": "assets/explosion-4.png",
+      "asset": "a_8e52b998-3d90-4f46-9600-1c103bc0b5af",
+      "component": "c_fc020c81-14ae-4e91-b79a-3845602ebee1",
       "field": "fld_88820135-b958-4773-8066-73a2691fafa5"
     },
     {

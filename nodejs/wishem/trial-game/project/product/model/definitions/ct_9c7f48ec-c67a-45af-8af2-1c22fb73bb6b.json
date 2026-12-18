@@ -22,6 +22,29 @@
       "label": "image",
       "type": "asset",
       "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_3826f2f4-156e-4611-87b7-a9c5e2ee3015",
+      "label": "frame",
+      "type": "number"
+    },
+    {
+      "id": "fld_b5bce07b-ca43-4ffd-ac80-a0d5d1bc2843",
+      "label": "image2",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_3a0dc07f-871b-4433-a222-9ec51fdcf861",
+      "label": "image3",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_fd20fbd3-029c-4039-933e-c7d6847605ae",
+      "label": "image4",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
     }
   ]
 }

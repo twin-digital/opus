@@ -23,8 +23,8 @@ export default {
       x: num(formation.x) + num(column) * ENEMY.spacing,
       y: num(formation.y) + num(row) * ENEMY.spacing,
     }
-    // The picture changes at each step of the formation: frame 0 and frame 1 in turn.
-    const shown = { frame: num(formation.step) % 2 }
+    // The frame changes at each step of the formation: frames 0 to 3 in turn.
+    const shown = { frame: num(formation.step) % 4 }
     const current = num(formation.wave, 1)
     if (current !== num(wave, 1)) {
       // A new wave brings the enemy back.

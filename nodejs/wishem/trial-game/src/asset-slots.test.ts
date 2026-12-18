@@ -15,11 +15,22 @@ const SLOTS: Record<string, [number, number]> = {
   'player-ship': [64, 64],
   'enemy-a': [64, 64],
   'enemy-a-2': [64, 64],
+  'enemy-a-3': [64, 64],
+  'enemy-a-4': [64, 64],
   'enemy-b': [64, 64],
+  'enemy-b-2': [64, 64],
+  'enemy-b-3': [64, 64],
+  'enemy-b-4': [64, 64],
   'enemy-c': [64, 64],
+  'enemy-c-2': [64, 64],
+  'enemy-c-3': [64, 64],
+  'enemy-c-4': [64, 64],
   'player-shot': [6, 20],
   'enemy-shot': [10, 20],
   explosion: [64, 64],
+  'explosion-2': [64, 64],
+  'explosion-3': [64, 64],
+  'explosion-4': [64, 64],
   'shield-block': [20, 20],
   'shield-block-2': [20, 20],
   'shield-block-3': [20, 20],
@@ -36,6 +47,17 @@ const BLOCK_Y = 'fld_e8698964-eda4-4f12-869b-a2d1e0579b45'
  */
 const COPIES: Record<string, string | undefined> = {
   'enemy-a-2': 'enemy-a',
+  'enemy-a-3': 'enemy-a',
+  'enemy-a-4': 'enemy-a',
+  'enemy-b-2': 'enemy-b',
+  'enemy-b-3': 'enemy-b',
+  'enemy-b-4': 'enemy-b',
+  'enemy-c-2': 'enemy-c',
+  'enemy-c-3': 'enemy-c',
+  'enemy-c-4': 'enemy-c',
+  'explosion-2': 'explosion',
+  'explosion-3': 'explosion',
+  'explosion-4': 'explosion',
   'shield-block-2': 'shield-block',
   'shield-block-3': 'shield-block',
 }
@@ -69,10 +91,14 @@ describe('The manifest of the art slots', () => {
 
   it('has the shape that the art judge reads: slots with name, width, height, and description', async () => {
     const file: unknown = JSON.parse(await readFile(join(projectFolder, 'asset-slots.json'), 'utf8'))
-    expect(Object.keys(file as object)).toEqual(['slots'])
+    expect(Object.keys(file as object)).toEqual(['slots', 'animations'])
     for (const slot of (await readAssetSlots()).slots) {
       expect(Object.keys(slot)).toEqual(['name', 'width', 'height', 'description'])
     }
+  })
+
+  it('lists the slots in the order of the design', () => {
+    expect(manifest.slots.map((slot) => slot.name)).toEqual(Object.keys(SLOTS))
   })
 
   it('gives a description of one line for each slot', () => {
@@ -90,6 +116,39 @@ describe('The manifest of the art slots', () => {
   it('holds no file in assets/ that is not the file of a slot', async () => {
     const files = await readdir(join(modelFolderOf(), 'assets'))
     expect(files.sort()).toEqual(manifest.slots.map((slot) => `${slot.name}.png`).sort())
+  })
+})
+
+describe('The animations of the manifest', () => {
+  const frames = (name: string) => [name, `${name}-2`, `${name}-3`, `${name}-4`]
+
+  it('lists the enemies and the explosion, each with four frames in order', async () => {
+    const { animations } = await readAssetSlots()
+    expect(animations.map((animation) => animation.name)).toEqual(['enemy-a', 'enemy-b', 'enemy-c', 'explosion'])
+    for (const animation of animations) {
+      expect(animation.frames, animation.name).toEqual(frames(animation.name))
+    }
+  })
+
+  it('loops the enemies at each step of the formation and plays the explosion one time, 2 ticks a frame', async () => {
+    const { animations } = await readAssetSlots()
+    const shape = (name: string) =>
+      animations.filter((animation) => animation.name === name).map((a) => [a.loop, a.frameTicks])
+    for (const name of ['enemy-a', 'enemy-b', 'enemy-c']) {
+      expect(shape(name), name).toEqual([[true, null]])
+    }
+    expect(shape('explosion')).toEqual([[false, 2]])
+  })
+
+  it('has the keys of the form, and each frame is a slot in one animation only', async () => {
+    const { animations, slots } = await readAssetSlots()
+    const names = slots.map((slot) => slot.name)
+    const all = animations.flatMap((animation) => animation.frames)
+    for (const animation of animations) {
+      expect(Object.keys(animation)).toEqual(['name', 'frames', 'loop', 'frameTicks'])
+    }
+    expect(all.every((frame) => names.includes(frame))).toBe(true)
+    expect(new Set(all).size).toBe(all.length)
   })
 })
 

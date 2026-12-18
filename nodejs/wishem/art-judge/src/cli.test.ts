@@ -218,11 +218,11 @@ describe('wishem-art-judge measure', () => {
         SHORT.wait,
       )
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 13 slots\) · H /)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 24 slots\) · H /)
       const measured = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as {
         slots: { name: string; size: { width: number; height: number; expected: { width: number; height: number } } }[]
       }
-      expect(measured.slots).toHaveLength(13)
+      expect(measured.slots).toHaveLength(24)
       for (const slot of measured.slots) {
         expect(slot.size, slot.name).toEqual({
           width: slot.size.expected.width,
@@ -241,7 +241,7 @@ describe('wishem-art-judge measure', () => {
       const off = await writeSet('off', { inside: '#ff00ff' })
       const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 12 slots\) · H \d+\.\d{2} · judge h2-/)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 23 slots\) · H \d+\.\d{2} · judge h2-/)
     },
     SHORT.timeout,
   )

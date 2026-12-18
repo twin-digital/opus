@@ -175,30 +175,32 @@ describe('Each piece draws the image of its slot', () => {
     expect(drawFirst(name, values)).toBe(imageOf(slotOf(slot), values.x, values.y))
   })
 
-  it('the enemies of the top row draw enemy-a-2 at the odd step of the formation, and enemy-a at the even step', () => {
-    const top = componentsOfType(model, sidecars.Enemy?.componentType ?? '').at(0)
-    if (top === undefined) {
+  it.each([
+    ['top', 0, 'enemy-a', 44, 64],
+    ['middle', 7, 'enemy-b', 44, 140],
+    ['bottom', 14, 'enemy-c', 44, 216],
+  ])('the enemies of the %s row draw their frames 0 to 3 in turn', (_row, index, first, x, y) => {
+    const enemy = componentsOfType(model, sidecars.Enemy?.componentType ?? '').at(index)
+    if (enemy === undefined) {
       throw new Error('No enemy.')
     }
-    expect(draw('Enemy', top.component, model, { frame: 0 })).toBe(imageOf(slotOf('enemy-a'), 44, 64))
-    expect(draw('Enemy', top.component, model, { frame: 1 })).toBe(imageOf(slotOf('enemy-a-2'), 44, 64))
+    const frames = [first, `${first}-2`, `${first}-3`, `${first}-4`]
+    frames.forEach((slot, frame) => {
+      expect(draw('Enemy', enemy.component, model, { frame }), slot).toBe(imageOf(slotOf(slot), x, y))
+    })
   })
 
-  it('the enemies of the other rows draw the same picture at each step', () => {
-    const type = sidecars.Enemy?.componentType ?? ''
-    const [middle, bottom] = [componentsOfType(model, type).at(7), componentsOfType(model, type).at(14)]
-    for (const [enemy, slot] of [
-      [middle, 'enemy-b'],
-      [bottom, 'enemy-c'],
-    ] as const) {
-      if (enemy === undefined) {
-        throw new Error('No enemy.')
-      }
-      expect(draw('Enemy', enemy.component, model, { frame: 1 }), slot).toBe(
-        draw('Enemy', enemy.component, model, { frame: 0 }),
-      )
-      expect(draw('Enemy', enemy.component, model, { frame: 1 }), slot).toContain(hashOf(model, slotOf(slot).asset))
-    }
+  it('an enemy with no frame draws its first image', () => {
+    expect(drawFirst('Enemy', { frame: undefined })).toBe(imageOf(slotOf('enemy-a'), 44, 64))
+  })
+
+  it.each([
+    [0, 'explosion'],
+    [1, 'explosion-2'],
+    [2, 'explosion-3'],
+    [3, 'explosion-4'],
+  ])('the explosion with frame %i draws %s while the timer is more than 0', (frame, slot) => {
+    expect(drawFirst('Explosion', { timer: 3, frame, x: 80, y: 64 })).toBe(imageOf(slotOf(slot), 80, 64))
   })
 
   it.each([
@@ -216,6 +218,12 @@ describe('Each piece draws the image of its slot', () => {
       drawn.filter((markup) => markup.includes(`/bytes/${hashOf(model, slotOf(slot).asset)}"`)).length
     expect(drawn).toHaveLength(21)
     expect([count('enemy-a'), count('enemy-b'), count('enemy-c')]).toEqual([7, 7, 7])
+  })
+
+  it('the explosion draws nothing at timer 0 in each frame', () => {
+    for (const frame of [0, 1, 2, 3]) {
+      expect(drawFirst('Explosion', { timer: 0, frame })).toBe('')
+    }
   })
 
   it.each([
@@ -292,8 +300,14 @@ describe('A new image of one slot', () => {
     },
   )
 
-  it.each([
-    ['enemy-a-2', { frame: 1 }],
+  it.each<[string, Record<string, unknown>]>([
+    ...['a', 'b', 'c'].flatMap((row) =>
+      [1, 2, 3].map((frame): [string, Record<string, unknown>] => [`enemy-${row}-${String(frame + 1)}`, { frame }]),
+    ),
+    ...[1, 2, 3].map((frame): [string, Record<string, unknown>] => [
+      `explosion-${String(frame + 1)}`,
+      { frame, timer: 3 },
+    ]),
     ['shield-block-2', { hits: 1 }],
     ['shield-block-3', { hits: 2 }],
   ])('%s changes each piece that shows it, and no other piece', (name, shown) => {
@@ -310,11 +324,14 @@ describe('A new image of one slot', () => {
     expect(changed.sort()).toEqual(users.sort())
   })
 
-  it('enemy-a-2 changes no piece while the formation shows the first picture', () => {
-    const slot = slotOf('enemy-a-2')
+  it.each(['enemy-a-2', 'enemy-b-3', 'enemy-c-4', 'explosion-2', 'explosion-4'])(
+    '%s changes no piece while the pieces show the first frame',
+    (name) => {
+      const slot = slotOf(name)
 
-    expect(drawAll(withNewArt(slot.asset, NEW_HASH), { frame: 0 })).toEqual(drawAll(model, { frame: 0 }))
-  })
+      expect(drawAll(withNewArt(slot.asset, NEW_HASH), { frame: 0 })).toEqual(drawAll(model, { frame: 0 }))
+    },
+  )
 
   it.each(['background', 'lives-icon'])('%s changes only that image of the view of the game', (name) => {
     const slot = slotOf(name)

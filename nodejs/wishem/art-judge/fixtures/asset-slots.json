@@ -10,25 +10,73 @@
       "name": "enemy-a",
       "width": 64,
       "height": 64,
-      "description": "The enemy of the top row of the formation."
+      "description": "The first frame of the enemy of the top row."
     },
     {
       "name": "enemy-a-2",
       "width": 64,
       "height": 64,
-      "description": "The second picture of the enemy of the top row. It shows at each other step of the formation."
+      "description": "The second frame of the enemy of the top row."
+    },
+    {
+      "name": "enemy-a-3",
+      "width": 64,
+      "height": 64,
+      "description": "The third frame of the enemy of the top row."
+    },
+    {
+      "name": "enemy-a-4",
+      "width": 64,
+      "height": 64,
+      "description": "The fourth frame of the enemy of the top row."
     },
     {
       "name": "enemy-b",
       "width": 64,
       "height": 64,
-      "description": "The enemy of the middle row of the formation."
+      "description": "The first frame of the enemy of the middle row."
+    },
+    {
+      "name": "enemy-b-2",
+      "width": 64,
+      "height": 64,
+      "description": "The second frame of the enemy of the middle row."
+    },
+    {
+      "name": "enemy-b-3",
+      "width": 64,
+      "height": 64,
+      "description": "The third frame of the enemy of the middle row."
+    },
+    {
+      "name": "enemy-b-4",
+      "width": 64,
+      "height": 64,
+      "description": "The fourth frame of the enemy of the middle row."
     },
     {
       "name": "enemy-c",
       "width": 64,
       "height": 64,
-      "description": "The enemy of the bottom row of the formation."
+      "description": "The first frame of the enemy of the bottom row."
+    },
+    {
+      "name": "enemy-c-2",
+      "width": 64,
+      "height": 64,
+      "description": "The second frame of the enemy of the bottom row."
+    },
+    {
+      "name": "enemy-c-3",
+      "width": 64,
+      "height": 64,
+      "description": "The third frame of the enemy of the bottom row."
+    },
+    {
+      "name": "enemy-c-4",
+      "width": 64,
+      "height": 64,
+      "description": "The fourth frame of the enemy of the bottom row."
     },
     {
       "name": "player-shot",
@@ -46,7 +94,25 @@
       "name": "explosion",
       "width": 64,
       "height": 64,
-      "description": "One frame that shows where a shot removed an enemy or hit the player."
+      "description": "The first frame of the explosion where a shot removed an enemy or hit the player."
+    },
+    {
+      "name": "explosion-2",
+      "width": 64,
+      "height": 64,
+      "description": "The second frame of the explosion."
+    },
+    {
+      "name": "explosion-3",
+      "width": 64,
+      "height": 64,
+      "description": "The third frame of the explosion."
+    },
+    {
+      "name": "explosion-4",
+      "width": 64,
+      "height": 64,
+      "description": "The fourth frame of the explosion."
     },
     {
       "name": "shield-block",
@@ -77,6 +143,32 @@
       "width": 608,
       "height": 688,
       "description": "The background of the whole stage: a dark field for stars."
+    }
+  ],
+  "animations": [
+    {
+      "name": "enemy-a",
+      "frames": ["enemy-a", "enemy-a-2", "enemy-a-3", "enemy-a-4"],
+      "loop": true,
+      "frameTicks": null
+    },
+    {
+      "name": "enemy-b",
+      "frames": ["enemy-b", "enemy-b-2", "enemy-b-3", "enemy-b-4"],
+      "loop": true,
+      "frameTicks": null
+    },
+    {
+      "name": "enemy-c",
+      "frames": ["enemy-c", "enemy-c-2", "enemy-c-3", "enemy-c-4"],
+      "loop": true,
+      "frameTicks": null
+    },
+    {
+      "name": "explosion",
+      "frames": ["explosion", "explosion-2", "explosion-3", "explosion-4"],
+      "loop": false,
+      "frameTicks": 2
     }
   ]
 }

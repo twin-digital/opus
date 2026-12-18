@@ -26,10 +26,36 @@ export interface AssetSlot {
 }
 
 /**
+ * One animation of the game.
+ */
+export interface SlotAnimation {
+  /**
+   * The name of the animation: the slot of its first frame.
+   */
+  name: string
+  /**
+   * The frame slots, in the order of play.
+   */
+  frames: string[]
+  /**
+   * True when the animation starts again after its last frame.
+   */
+  loop: boolean
+  /**
+   * The ticks of one frame, or `null` for one frame at each step of the formation.
+   */
+  frameTicks: number | null
+}
+
+/**
  * The manifest of the art slots. The slot `background` has the size of the stage.
  */
 export interface AssetSlots {
   slots: AssetSlot[]
+  /**
+   * The animations, each with its frame slots in order.
+   */
+  animations: SlotAnimation[]
 }
 
 /**

@@ -24,26 +24,27 @@ The folder `project/` is a Wishem project, with the layout that `wishem new` wri
 The game is a fixed shooter on one screen. The stage has 608 by 688 pixels. A view draws each pixel of the art as one screen pixel. One tick is 50 milliseconds. Each piece moves only left, right, up, or down, and no piece turns.
 
 - The arrow keys move the player 10 pixels at each tick. Space fires. The player has one shot on the stage at a time.
-- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 20 pixels and turns. A move down is also a step. The enemies of the top row show `enemy-a` and `enemy-a-2` in turn: the picture changes at each step, and not between steps. The enemies of the other rows show one picture.
+- The formation has 3 rows of 7 enemies. It steps 4 pixels sideways. At an edge of the stage it moves down 20 pixels and turns. A move down is also a step. Each enemy shows frame `step mod 4` of its row (`enemy-a` to `enemy-a-4` for the top row, `enemy-b` to `enemy-b-4` for the middle row, and `enemy-c` to `enemy-c-4` for the bottom row), where `step` counts the steps of the formation in the wave. The frame changes at each step, and not between steps.
+- An explosion shows for 8 ticks where a shot of the player removed an enemy or an enemy shot hit the player. It shows `explosion`, `explosion-2`, `explosion-3`, and `explosion-4` for 2 ticks each, in order, and then nothing. A new hit during the explosion starts it again at the first frame at the new place.
 - An enemy fires down at random. At most 3 enemy shots are on the stage at a time.
 - A shot of the player removes one enemy. A shot of the player and an enemy shot each give a shield block one hit. A shield block takes 3 hits, and the third hit removes it. The block shows `shield-block` with no hit, `shield-block-2` after one hit, and `shield-block-3` after two hits. An enemy shot removes one life when it hits the player. An enemy that touches a shield block removes the block at once, with any number of hits.
 - An enemy of the top row gives 30 points, of the middle row 20 points, and of the bottom row 10 points.
 - The player has 3 lives. The stage shows the score, the wave, and one icon for each life.
 - The game ends when the lives end, or when the formation reaches the row of the player. The stage then shows `GAME OVER`, and no piece moves. Press `Stop` and `Run` to start again.
-- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, a block with no hits, and the formation steps faster. The enemies show the first picture.
+- When each enemy is removed, the next wave starts. Each enemy and each shield block comes back, a block with no hits, and the formation steps faster. The enemies show the first frame.
 
 Each piece is one entity with one component. The component type of the piece has one script and one view.
 
-| Component type | Script and view | Entities | Art slot                                           |
-| -------------- | --------------- | -------- | -------------------------------------------------- |
-| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                                      |
-| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                                       |
-| `Player`       | `Player`        | 1        | `player-ship`                                      |
-| `Formation`    | `Formation`     | 1        | none (it has no view)                              |
-| `Enemy`        | `Enemy`         | 21       | `enemy-a`, `enemy-a-2`, `enemy-b`, `enemy-c`       |
-| `Shield block` | `ShieldBlock`   | 18       | `shield-block`, `shield-block-2`, `shield-block-3` |
-| `Explosion`    | `Explosion`     | 1        | `explosion`                                        |
-| `Game`         | `Game`          | 1        | `background`, `lives-icon`                         |
+| Component type | Script and view | Entities | Art slot                                                                     |
+| -------------- | --------------- | -------- | ---------------------------------------------------------------------------- |
+| `Player shot`  | `PlayerShot`    | 1        | `player-shot`                                                                |
+| `Enemy shot`   | `EnemyShot`     | 3        | `enemy-shot`                                                                 |
+| `Player`       | `Player`        | 1        | `player-ship`                                                                |
+| `Formation`    | `Formation`     | 1        | none (it has no view)                                                        |
+| `Enemy`        | `Enemy`         | 21       | `enemy-a` to `enemy-a-4`, `enemy-b` to `enemy-b-4`, `enemy-c` to `enemy-c-4` |
+| `Shield block` | `ShieldBlock`   | 18       | `shield-block`, `shield-block-2`, `shield-block-3`                           |
+| `Explosion`    | `Explosion`     | 1        | `explosion` to `explosion-4`                                                 |
+| `Game`         | `Game`          | 1        | `background`, `lives-icon`                                                   |
 
 The order of the entities in `state.json` is the order of this table, and the rules need it. A handler reads what the handlers before it wrote in the same tick. The script `Game` is last: it adds the score, removes a life, and ends the game. A script writes only the fields of its own component. A shot writes the ID of the component that it hit to its field `hit`, and the script of that component removes the component.
 
@@ -53,25 +54,36 @@ The view `Game` draws the stage. Its field `sprites` lists each other entity tha
 
 Each piece of art is one image asset of the product model, with one PNG file. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
 
-The placeholder image of a slot is a filled rectangle of one color, at the size of the slot. The slots `enemy-a-2`, `shield-block-2`, and `shield-block-3` start as a copy of the placeholder of `enemy-a` and of `shield-block`, so that the game runs before a designer makes new art for them.
+The placeholder image of a slot is a filled rectangle of one color, at the size of the slot. The frames 2 to 4 of each animation and the slots `shield-block-2` and `shield-block-3` start as a copy of the placeholder of the first frame and of `shield-block`, so that the game runs before a designer makes new art for them.
 
-| Slot             | Size (pixels) | Use                                                                      |
-| ---------------- | ------------- | ------------------------------------------------------------------------ |
-| `player-ship`    | 64 x 64       | The player.                                                              |
-| `enemy-a`        | 64 x 64       | The enemies of the top row.                                              |
-| `enemy-a-2`      | 64 x 64       | The enemies of the top row, at each other step of the formation.         |
-| `enemy-b`        | 64 x 64       | The enemies of the middle row.                                           |
-| `enemy-c`        | 64 x 64       | The enemies of the bottom row.                                           |
-| `player-shot`    | 6 x 20        | The shot of the player.                                                  |
-| `enemy-shot`     | 10 x 20       | The shot of an enemy.                                                    |
-| `explosion`      | 64 x 64       | One frame, for 6 ticks, where a shot removed an enemy or hit the player. |
-| `shield-block`   | 20 x 20       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.  |
-| `shield-block-2` | 20 x 20       | One block of a shield after one hit.                                     |
-| `shield-block-3` | 20 x 20       | One block of a shield after two hits.                                    |
-| `lives-icon`     | 32 x 32       | One icon for each life.                                                  |
-| `background`     | 608 x 688     | The whole stage.                                                         |
+| Slot             | Size (pixels) | Use                                                                                             |
+| ---------------- | ------------- | ----------------------------------------------------------------------------------------------- |
+| `player-ship`    | 64 x 64       | The player.                                                                                     |
+| `enemy-a`        | 64 x 64       | The first frame of the enemies of the top row.                                                  |
+| `enemy-a-2`      | 64 x 64       | The second frame of the enemies of the top row.                                                 |
+| `enemy-a-3`      | 64 x 64       | The third frame of the enemies of the top row.                                                  |
+| `enemy-a-4`      | 64 x 64       | The fourth frame of the enemies of the top row.                                                 |
+| `enemy-b`        | 64 x 64       | The first frame of the enemies of the middle row.                                               |
+| `enemy-b-2`      | 64 x 64       | The second frame of the enemies of the middle row.                                              |
+| `enemy-b-3`      | 64 x 64       | The third frame of the enemies of the middle row.                                               |
+| `enemy-b-4`      | 64 x 64       | The fourth frame of the enemies of the middle row.                                              |
+| `enemy-c`        | 64 x 64       | The first frame of the enemies of the bottom row.                                               |
+| `enemy-c-2`      | 64 x 64       | The second frame of the enemies of the bottom row.                                              |
+| `enemy-c-3`      | 64 x 64       | The third frame of the enemies of the bottom row.                                               |
+| `enemy-c-4`      | 64 x 64       | The fourth frame of the enemies of the bottom row.                                              |
+| `player-shot`    | 6 x 20        | The shot of the player.                                                                         |
+| `enemy-shot`     | 10 x 20       | The shot of an enemy.                                                                           |
+| `explosion`      | 64 x 64       | The first frame of the explosion, for 2 ticks, where a shot removed an enemy or hit the player. |
+| `explosion-2`    | 64 x 64       | The second frame of the explosion, for 2 ticks.                                                 |
+| `explosion-3`    | 64 x 64       | The third frame of the explosion, for 2 ticks.                                                  |
+| `explosion-4`    | 64 x 64       | The fourth frame of the explosion, for 2 ticks.                                                 |
+| `shield-block`   | 20 x 20       | One block of a shield, with no hit. Each of the 3 shields has 6 blocks.                         |
+| `shield-block-2` | 20 x 20       | One block of a shield after one hit.                                                            |
+| `shield-block-3` | 20 x 20       | One block of a shield after two hits.                                                           |
+| `lives-icon`     | 32 x 32       | One icon for each life.                                                                         |
+| `background`     | 608 x 688     | The whole stage.                                                                                |
 
-The manifest `asset-slots.json` lists the slots. The art judge reads it. It has this form:
+The manifest `asset-slots.json` lists the slots, and the animations with their frame slots. The art judge reads the key `slots` and ignores the other keys. It has this form:
 
 ```json
 {
@@ -82,11 +94,21 @@ The manifest `asset-slots.json` lists the slots. The art judge reads it. It has 
       "height": 64,
       "description": "The ship of the player, at the bottom of the stage."
     }
+  ],
+  "animations": [
+    {
+      "name": "explosion",
+      "frames": ["explosion", "explosion-2", "explosion-3", "explosion-4"],
+      "loop": false,
+      "frameTicks": 2
+    }
   ]
 }
 ```
 
 The PNG file of a slot is `product/model/assets/<name>.png`. `slotFile(name)` gives this path. `readAssetSlots(project?)` reads the manifest.
+
+The key `animations` has one entry for each of `enemy-a`, `enemy-b`, `enemy-c`, and `explosion`: the name, the four frame slots in order (`frames`), `loop`, and `frameTicks`. The enemies have `loop` `true` and `frameTicks` `null` (one frame for each step of the formation). The explosion has `loop` `false` and `frameTicks` 2. Each frame is a slot in one animation only. The type `SlotAnimation` has this form.
 
 To change the art of a slot, save a new PNG file of the same size over the file of the slot. The workbench reads the new file, also while it runs, and sets the hash of the image of that asset. Only the pieces of that slot change on the stage. Change no script, no view, and no model file.
 
@@ -189,20 +211,21 @@ When the art judge ran with `--pin <pin>`, the key `pin` of its `result.json` ha
 
 The folder `project/product/tests/` holds one kept play-test for each rule of the game. Run them in a copy with `wishem test <folder>`.
 
-| Play-test                            | Rule                                                                              |
-| ------------------------------------ | --------------------------------------------------------------------------------- |
-| `move`                               | The arrow keys move the player, and the player stops at the edge.                 |
-| `fire`                               | Space fires one shot, and the shot moves up.                                      |
-| `enemy-removed`                      | A shot of the player removes one enemy, adds its points, and shows the explosion. |
-| `shield-block-hit`                   | A shot of the player and an enemy shot each give a shield block one hit.          |
-| `shield-block-removed`               | The third hit of a shot removes a shield block.                                   |
-| `shield-block-enemy-touch`           | An enemy that touches a shield block removes it at once.                          |
-| `life-lost`                          | An enemy shot that hits the player removes one life.                              |
-| `game-ends-with-no-lives`            | The game ends with the last life, and then no key moves the player.               |
-| `game-ends-when-the-formation-lands` | The game ends when the formation reaches the row of the player.                   |
-| `next-wave`                          | The next wave starts when each enemy is removed.                                  |
-| `formation-steps`                    | The formation steps sideways, and moves down and turns at an edge.                |
-| `enemy-picture-alternates`           | The enemies change their picture at each step of the formation, and not between.  |
+| Play-test                            | Rule                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------- |
+| `move`                               | The arrow keys move the player, and the player stops at the edge.                     |
+| `fire`                               | Space fires one shot, and the shot moves up.                                          |
+| `enemy-removed`                      | A shot of the player removes one enemy, adds its points, and shows the explosion.     |
+| `shield-block-hit`                   | A shot of the player and an enemy shot each give a shield block one hit.              |
+| `shield-block-removed`               | The third hit of a shot removes a shield block.                                       |
+| `shield-block-enemy-touch`           | An enemy that touches a shield block removes it at once.                              |
+| `life-lost`                          | An enemy shot that hits the player removes one life.                                  |
+| `game-ends-with-no-lives`            | The game ends with the last life, and then no key moves the player.                   |
+| `game-ends-when-the-formation-lands` | The game ends when the formation reaches the row of the player.                       |
+| `next-wave`                          | The next wave starts when each enemy is removed.                                      |
+| `formation-steps`                    | The formation steps sideways, and moves down and turns at an edge.                    |
+| `enemy-frames-loop`                  | Each enemy shows frame `step mod 4` of its row, and the frame changes only at a step. |
+| `explosion-frames`                   | The explosion shows each of its four frames for 2 ticks, and then nothing.            |
 
 ## The tests of the package
 
