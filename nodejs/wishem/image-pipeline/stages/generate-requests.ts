@@ -121,7 +121,10 @@ interface Body {
   readonly usage?: { readonly type?: unknown; readonly usd?: unknown }
   readonly image?: { readonly base64?: unknown }
   readonly images?: readonly { readonly base64?: unknown }[]
-  readonly last_response?: { readonly images?: readonly { readonly base64?: unknown }[] }
+  readonly last_response?: {
+    readonly images?: readonly { readonly base64?: unknown }[]
+    readonly usage_cost_usd?: unknown
+  }
 }
 
 const bodyOf = async (response: Awaited<ReturnType<TaskFetch>>): Promise<Body> => {
@@ -146,7 +149,11 @@ const answerOf = ({ image, images, last_response: job, usage }: Body): Answer =>
   if (pictures.length === 0) {
     throw new Error('The answer of the service holds no picture.')
   }
-  return { pictures, ...(usage?.type === 'usd' && typeof usage.usd === 'number' ? { usd: usage.usd } : {}) }
+  const usd =
+    usage?.type === 'usd' && typeof usage.usd === 'number' ? usage.usd
+    : typeof job?.usage_cost_usd === 'number' ? job.usage_cost_usd
+    : undefined
+  return { pictures, ...(usd === undefined ? {} : { usd }) }
 }
 
 /**

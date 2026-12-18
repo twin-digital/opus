@@ -481,6 +481,39 @@ describe('a background job', () => {
     expect(result.spent).toBeUndefined()
   })
 
+  const completedJob = (last: Record<string, unknown>) => ({
+    status: 'completed',
+    usage: { type: 'generations', generations: 1 },
+    last_response: {
+      images: [{ type: 'base64', width: 32, height: 32, base64: base64Of(FAKE_PNGS[1]) }],
+      ...last,
+    },
+  })
+
+  it('takes the price of a job of generations from last_response.usage_cost_usd', async () => {
+    const service = await startService({ job: 0 })
+    fastWaits(() => {
+      service.failNext(200, completedJob({ usage_cost_usd: 0.05 }))
+    })
+
+    const { output, result } = await run(service, { spent: 1 })
+
+    expect(notesOf(output)[0].price).toBe(0.05)
+    expect(result.spent).toBeCloseTo(1.05, 10)
+  })
+
+  it('adds no price and no spent for a job with neither usage.usd nor usage_cost_usd', async () => {
+    const service = await startService({ job: 0 })
+    fastWaits(() => {
+      service.failNext(200, completedJob({}))
+    })
+
+    const { output, result } = await run(service)
+
+    expect(notesOf(output)[0]).not.toHaveProperty('price')
+    expect(result).not.toHaveProperty('spent')
+  })
+
   it('takes a failed job as a failed request', async () => {
     const service = await startService({ job: 0 })
     fastWaits(() => {
