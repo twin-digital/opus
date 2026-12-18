@@ -385,7 +385,7 @@ The baseline arm already calls the image service. The change adds endpoints of t
 
 ## The test guide
 
-The results are the results after the change. Steps 1 to 6 are automated tests (named in each step).
+The results are the results after the change. The numbered steps are automated tests (named in each step).
 
 1. `init` with `--vision` and `leakCheck` `off`. Result: `private/vision.md` has the bytes of the file, and `run.json` has `visionSha256` and no vision text (`run.test.ts`).
 2. `init` with `--vision` and no `leakCheck`. Result: `init: an open vision needs leakCheck off`, exit code 1, no folder (`run.test.ts`).
@@ -393,7 +393,7 @@ The results are the results after the change. Steps 1 to 6 are automated tests (
 4. `baseline` of a run with an open vision, one plain slot, the animation `enemy-a`, and the floor, on the fake service. Result: 8 plain requests for the slot, 8 plain and 8 animate requests for `enemy-a`, 8 tileset requests, each frame slot and floor slot with 8 option files at slot size, and the picks of one option for the animation and for the floor (`baseline.test.ts`).
 5. `baseline` with `jobEnd` `failed`, then again with `jobEnd` `completed`. Result: the first run has failed lines; the second run sends no plain request of a first frame that has its `.first.png` file (`baseline.test.ts`).
 6. `evaluate` and `compare` of a run with an open vision and a run with a hidden vision. Result: `- Vision: open` in the report, and `differs: vision` (`evaluate.test.ts`, `compare.test.ts`).
-7. The first real baseline of trial 2 (#2671, with the approval of the owner). Result: the animate answers hold 4 frames, and each floor slot has a tile. (Done in #2671, not in this change.)
+Owner step (not a numbered step): the first real baseline of trial 2 (#2671, with the approval of the owner). Result: the animate answers hold 4 frames, and each floor slot has a tile. This step is the work of #2671, not of this change.
 
 ## Owner decisions (recommendations)
 
