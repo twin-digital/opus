@@ -27,7 +27,9 @@
 // fresh row there is no wait. The request waits before it joins the queue, so a run of named files can start first.
 // The CPU wait and the queue wait share one deadline of QUEUE_WAIT_MS from the start. At the deadline the call exits 75 with no run
 // and logs the slot `cpu-busy`. A run with a named test file (also `file:12`), `--grep`, or `--project` is not a full test suite.
-// A retry gets a new ticket at the end of the queue (a known limit). A ticket file in WISHEM_LOCK_DIR marks each waiting request;
+// A retry gets a new ticket at the end of the queue. A unit-test part with WISHEM_HEAVY_PLACE=<hex key> keeps its place instead:
+// the file wishem-place-<key> in the folder of the locks holds the time of its first ticket. A call with the same key within
+// 5 minutes of the last call reuses that time. While the unit lock is free, a later unit-test part waits for such a place. A ticket file in WISHEM_LOCK_DIR marks each waiting request;
 // a ticket of a process that ended is ignored.
 // A unit-test part of check-change.mjs sets WISHEM_HEAVY_UNIT=1. Its time limit is 540 seconds, not 140 seconds, and it
 // holds the lock wishem-unit.lock together with its slot, so one such part runs on the machine at a time. A second one
@@ -68,6 +70,8 @@ const BUSY = 201
 const UNIT = process.env.WISHEM_HEAVY_UNIT === '1'
 const UNIT_LOCK = join(LOCK_DIR, 'wishem-unit.lock')
 export const QUEUE_WAIT_MS = 100_000
+/** A place of a unit-test part that waits across calls ends after this time with no call. */
+export const PLACE_TTL_MS = 300_000
 const WAIT_OVERRIDE = Number(process.env.WISHEM_HEAVY_WAIT_MS)
 const QUEUE_LIMIT_MS = Number.isInteger(WAIT_OVERRIDE) && WAIT_OVERRIDE >= 1000 ? WAIT_OVERRIDE : QUEUE_WAIT_MS
 const POLL_MS = 500
@@ -439,6 +443,7 @@ if (/^\d+$/.test(env.VITEST_MAX_WORKERS ?? '') && (light || !ownLimit)) {
   env.NODE_OPTIONS = [env.NODE_OPTIONS, restore].filter(Boolean).join(' ')
 }
 delete env.WISHEM_HEAVY_UNIT
+delete env.WISHEM_HEAVY_PLACE
 const startedAt = Date.now()
 const anonStop = light ? undefined : loadLimits(limitsFile(STATE)).limits.stops.anonPct
 if (!light) command.splice(0, command.length, ...withConcurrency(command))
@@ -463,10 +468,26 @@ if (!light && isFullSuite(command)) {
 
 // The queue: one ticket file per waiting request. The ticket with the smallest name, of a live process, is first.
 const queuePrefix = `wishem-queue-${light ? 'light' : 'heavy'}-`
+// A unit-test part with a place key keeps its place across calls: the place file holds the time of its first ticket.
+const placeKey =
+  UNIT && /^[0-9a-f]{6,64}$/.test(process.env.WISHEM_HEAVY_PLACE ?? '') ? process.env.WISHEM_HEAVY_PLACE : ''
+const PLACE_PREFIX = 'wishem-place-'
+const placeFile = join(LOCK_DIR, `${PLACE_PREFIX}${placeKey}`)
+const readPlace = (file) => {
+  try {
+    if (Date.now() - statSync(file).mtimeMs > PLACE_TTL_MS) return ''
+    const text = readFileSync(file, 'utf8')
+    return /^\d{15}$/.test(text) ? text : ''
+  } catch {
+    return ''
+  }
+}
+const ticketTime = (placeKey && readPlace(placeFile)) || String(Date.now()).padStart(15, '0')
+if (placeKey) writeFileSync(placeFile, ticketTime)
 const ticket = join(
   LOCK_DIR,
   // The process ID is last: an older heavy.mjs reads it there.
-  `${queuePrefix}${String(Date.now()).padStart(15, '0')}${UNIT ? '-unit' : ''}-${String(process.pid).padStart(8, '0')}`,
+  `${queuePrefix}${ticketTime}${UNIT ? '-unit' : ''}-${String(process.pid).padStart(8, '0')}`,
 )
 const leaves = Object.entries(SIGNALS).map(([signal, number]) => {
   const leave = () => process.exit(128 + number)
@@ -477,6 +498,7 @@ const leaves = Object.entries(SIGNALS).map(([signal, number]) => {
 const leaveQueue = () => {
   for (const [signal, leave] of leaves) process.off(signal, leave)
   rmSync(ticket, { force: true })
+  if (placeKey) rmSync(placeFile, { force: true })
 }
 const isAlive = (pid) => {
   try {
@@ -491,6 +513,14 @@ const isUnitLocked = () => spawnSync('flock', ['-n', '-E', String(BUSY), UNIT_LO
 const isFirst = () => {
   let unitBusy
   const unitHeld = () => (unitBusy ??= isUnitLocked())
+  // The place of a unit-test part that is between two calls is ahead of a later unit-test part.
+  if (UNIT && !unitHeld()) {
+    for (const name of safeList(LOCK_DIR).filter((item) => item.startsWith(PLACE_PREFIX))) {
+      const file = join(LOCK_DIR, name)
+      const time = readPlace(file)
+      if (file !== placeFile && time !== '' && time < ticketTime) return false
+    }
+  }
   for (const name of safeList(LOCK_DIR)
     .filter((item) => item.startsWith(queuePrefix))
     .sort()) {
@@ -502,7 +532,11 @@ const isFirst = () => {
   return true
 }
 writeFileSync(ticket, '')
-process.on('exit', () => rmSync(ticket, { force: true }))
+process.on('exit', () => {
+  rmSync(ticket, { force: true })
+  // The place stays for the next call of the part.
+  if (placeKey && existsSync(placeFile)) writeFileSync(placeFile, ticketTime)
+})
 let memoryHigh = false
 for (;;) {
   const first = isFirst()

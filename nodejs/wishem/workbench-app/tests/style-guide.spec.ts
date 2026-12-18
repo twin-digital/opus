@@ -3484,3 +3484,41 @@ test.describe('undo bar group', only('components-undo-bar'), () => {
     })
   }
 })
+
+test(
+  'the count of a stage row stays clear of its controls, also with two digits',
+  only('components-stages-light'),
+  async ({ page }) => {
+    const limit = { timeout: SPECIMEN_MS }
+    const list = page.getByTestId('components-stages-light').locator('section[aria-label="Stage row, states"]')
+    const counts = list.locator('[data-row-count]')
+    const controls = list.locator('[data-stage-controls]')
+    await expect(controls).toHaveCount(6, limit)
+    for (const text of ['No picture', '12 pictures', '99 pictures']) {
+      await counts.evaluateAll((all, value) => {
+        for (const count of all) {
+          count.textContent = value
+        }
+      }, text)
+      for (let index = 0; index < 6; index++) {
+        const first = await controls.nth(index).locator('input, button').first().boundingBox(limit)
+        const textRight = await counts.nth(index).evaluate(
+          (element) => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return range.getBoundingClientRect().right
+          },
+          undefined,
+          limit,
+        )
+        expect(first).not.toBeNull()
+        const middles = await controls
+          .nth(index)
+          .locator('input, button')
+          .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))
+        expect(Math.max(...middles) - Math.min(...middles), `${text}, row ${index} stays on one line`).toBeLessThan(2)
+        expect(textRight, `${text}, row ${index}`).toBeLessThanOrEqual(first?.x ?? 0)
+      }
+    }
+  },
+)

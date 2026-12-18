@@ -92,7 +92,9 @@ export const StageRow = ({ name, typeLabel, count, badge, selected, index, onSel
         </span>
       )}
     </span>
-    <span className='self-center text-label text-fg-muted'>{countText(count)}</span>
+    <span data-row-count className='self-center text-label text-fg-muted'>
+      {countText(count)}
+    </span>
   </div>
 )
 
@@ -155,9 +157,9 @@ export const StageRowControls = ({
     <div
       data-stage-controls={stage}
       style={{ gridRow: `${3 * index + 2} / span 2` }}
-      className='pointer-events-none relative col-start-1 row-span-2 grid min-w-0 grid-rows-subgrid px-3 pb-2'
+      className='pointer-events-none relative col-start-1 row-span-2 grid min-w-0 grid-rows-subgrid ps-3 pb-2'
     >
-      <div className='flex min-w-0 flex-wrap items-center justify-end gap-1 *:pointer-events-auto'>
+      <div className='flex min-w-0 flex-wrap items-center justify-end ps-20 *:pointer-events-auto'>
         <Checkbox
           ref={box}
           checked={enabled}
@@ -200,7 +202,7 @@ export const StageRowControls = ({
         </Button>
       </div>
       {/* Its own grid line: the count stays at the height of the buttons. */}
-      <div className='min-w-0 *:pointer-events-auto'>
+      <div className='min-w-0 pe-3 *:pointer-events-auto'>
         <PlanProblem text={flag.error ?? up.error ?? down.error ?? removal.error} />
       </div>
     </div>

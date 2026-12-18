@@ -153,7 +153,9 @@ describe('StageFrame', () => {
         </StageFrame>,
       )
     })
-    expect(rules.map((rule) => rule.cssText)).toEqual(['@scope ([data-stage-picture] > *) { a { x: y; } }'])
+    expect(rules.map((rule) => rule.cssText)).toEqual([
+      '@scope ([data-stage-picture] > *) to ([data-stage-workbench]) { a { x: y; } }',
+    ])
     act(() => {
       root.unmount()
     })
