@@ -7,5 +7,7 @@ T4-I1 | I | redoNext of the guide test can read a stale next | fixed | redoNext 
 T4-I2 | I | press helper of the play case can read a stale last | fixed | press waits for the report after done; 5 runs pass, re-review clean
 T4-M1 | M | report gives counts, not each result line of the 5 runs | deferred | follow-up in the Minor log
 T4-M2 | M | play case checks Color, not x 10 after the undo | deferred | follow-up in the Minor log
-T5-I1 | I | narrow specimen is 30rem, bar scrolls sideways at 320 px | escalated | needs a ruling report for the fixer
+T5-I1 | I | narrow specimen is 30rem, bar scrolls sideways at 320 px | fixed | labels wrap, layout test at 320 px fails first; re-review clean
 T5-M1 | M | wrap test checks class names, not a layout | deferred | follow-up in the Minor log
+T6-I1 | I | asset-tools guide test counts 8 inputs, expects 5 | escalated | needs a ruling report for the fixer
+T6-I2 | I | no changeset names workbench-archive | escalated | needs a ruling report for the fixer
