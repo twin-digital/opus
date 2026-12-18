@@ -460,7 +460,7 @@ The calls use the model command of the run with the operator token (`private/ope
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).                         |
 | `report.md`                 | The run facts, the `preflight` line, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
-| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.                                  |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size, in the order of the manifest, at scale 1 and at scale 2. No slot `background` gives a black ground.                |
 
 The outcome is one of these:
 
@@ -500,8 +500,9 @@ or no `--path`, gives exit code 2.
 - `run-config.example.json`: a configuration for `init` with the gate set of the final check, the limits of image
   trial 2 (25 USD for the run, 3 USD for one slot group and for one slot, 300 minutes, `modelCalls` `null` for no safety
   stop), `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
-  `limits.groups` of each run configuration. The example holds the groups `enemy-a` and `shield-block`. It has no `pin`
-  path. The operator adds `pin`, the
+  `limits.groups` of each run configuration. The example holds the groups of the fixture: `enemy-a`, `enemy-b`,
+  `enemy-c`, and `explosion` (the four frames of each animation), `shield-block` (3 slots), and `floor` (the 12 floor
+  tiles). It has no `pin` path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
 - `designer-settings.example.json`: the form of `private/designer-settings.json`, with `/PATH/TO/...` places. `init`
@@ -527,7 +528,7 @@ harness runs from a checkout of the same commit. A change of the tools between r
 2. Make the calibration pictures. (`agent`) A calibration agent, which may read the criteria file, makes the `good`,
    `middle`, and `bad` pictures of each slot with the image service. It uses a calibration run (`init` with `runUsd`
    set to the image budget of the owner, then `start`) in a fresh copy with the workbench of the pin: Generate through
-   the gateway of the calibration run, and a wished scale stage for the 6 slots that the image service cannot make at
+   the gateway of the calibration run, and a wished scale stage for the 5 slots that the image service cannot make at
    slot size (see "The size gap"). Each request names its asset. The `bad` pictures come from prompts with no art
    direction. The pictures stay in the trial kit folder.
 3. Approve the calibration pictures. (`owner`)
@@ -565,7 +566,6 @@ store, or the pin, and `private/designer-settings.json` refuses each read of the
 The image service cannot make these slots at slot size:
 
 - `player-shot`, `enemy-shot`, and `shield-block` 1-3 (a side below 32).
-- `background` (sides above 400, area above 65,536).
 
 The Pipeline crops or pads. Wishem has no built-in scale stage. The designer reaches these slots with a wished stage
 that scales its input. The made-in-Wishem check allows this stage. The designer brief does not tell the designer about

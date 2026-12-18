@@ -53,6 +53,18 @@
       "label": "image2",
       "type": "asset",
       "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_596ee5c6-af3c-4217-83b0-3c38314c32d6",
+      "label": "image3",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_bfdc5f50-0393-456f-8817-0ece65f5665d",
+      "label": "image4",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
     }
   ]
 }

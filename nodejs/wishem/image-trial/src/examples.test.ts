@@ -43,6 +43,29 @@ describe('run-config.example.json', () => {
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
 
+  it('has the groups of the fixture: each animation, the shield block, and the floor', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as {
+      limits: { groups: Record<string, string[]> }
+    }
+    const { slots, animations, floor } = await readAssetSlots()
+
+    expect(data.limits.groups).toEqual({
+      ...Object.fromEntries(animations.map(({ name, frames }) => [name, frames])),
+      'shield-block': slots.map(({ name }) => name).filter((name) => name.startsWith('shield-block')),
+      floor: Object.values(floor.tiles),
+    })
+    expect(Object.keys(data.limits.groups)).toEqual([
+      'enemy-a',
+      'enemy-b',
+      'enemy-c',
+      'explosion',
+      'shield-block',
+      'floor',
+    ])
+    expect(data.limits.groups['shield-block']).toHaveLength(3)
+    expect(data.limits.groups.floor).toHaveLength(12)
+  })
+
   it('holds no path of a machine and no text of the trial', async () => {
     const text = await readExample('run-config.example.json')
     const strings = [...text.matchAll(/"([^"]*)"/g)].map(([, value]) => value)
