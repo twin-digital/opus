@@ -15,3 +15,4 @@ Plan of #1655.
 ## Apply
 
 - Task 1: code done and reviewed (uncommitted work committed on 1655-apply, not pushed). Open: T1-I1 (report has no 5-run lines; reviewer ran 5 plain runs, all pass; 2 runs under load missing). Needs a ruling report for the fixer. Tasks 2 to 6 not started.
+- Task 2: done, reviewed (T2-M1 deferred). Typecheck of agent fails in attach.ts and change-list.ts until Task 4.

@@ -1,83 +1,120 @@
 import type { RecordedInput } from '@thrashplay/wishem-hub'
-import { RECONCILER_SOURCE } from '@thrashplay/wishem-image-pipeline'
+import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
+import { laterChanges } from '../runner/undo.js'
 import { isWishId } from '../wishes/ids.js'
-import { isLaterType, itemsOf } from '../runner/undo.js'
-import { CODE_NEW_SOURCE } from '../tools/new-code.js'
-import { isPageSource } from './ids.js'
+import type { StepLimit } from './classes.js'
+import { stepClass } from './classes.js'
 
 /**
- * The last change step: the inputs of one source that a rewind removes together. A page source and the source
- * `code-new` have one input in a step.
+ * The last step that one rewind removes: the inputs of one change, of one closed group, or of one wish.
  */
-export interface ChangeStep {
-  /**
-   * The seq of the last change input of the step.
-   */
-  seq: number
-  /**
-   * The seq of the first input of the step.
-   */
-  first: number
-  source: string
-  items: readonly string[]
+export type FoundStep =
+  | { kind: 'change'; seq: number; first: number; source: string; inputs: readonly RecordedInput[]; group?: string }
+  | { kind: 'wish'; seq: number; first: number; source: string; wish: string }
+
+const GROUP_TYPE = 'changes/group'
+
+const isOpenMark = (input: RecordedInput): boolean => (input.payload as { open?: unknown } | null)?.open === true
+
+const limitOf = (input: RecordedInput): StepLimit | undefined => {
+  const kind = stepClass(input)
+  if (kind?.kind === 'stop') {
+    return kind.limit
+  }
+  if (kind?.kind === 'agent') {
+    return 'wish'
+  }
+  return kind?.kind === 'change' ? 'group' : undefined
 }
 
-const CHANGE_PREFIXES = ['store/', 'product/', 'code/', 'product-code/']
-
-const isChangeInput = (input: RecordedInput): boolean =>
-  input.source !== RECONCILER_SOURCE && CHANGE_PREFIXES.some((prefix) => input.type.startsWith(prefix))
-
-const isBlockingInput = (input: RecordedInput): boolean =>
-  input.source !== RECONCILER_SOURCE &&
-  !isChangeInput(input) &&
-  !input.type.startsWith('bytes/') &&
-  isLaterType(input.type)
+interface Group {
+  open: RecordedInput
+  close: RecordedInput
+}
 
 /**
- * The last change step of the live inputs, or `undefined` when a rewind cannot remove it alone. `startSeq` is the
- * `seq` of the start of the record. An input of the source `reconciler` is not part of a step, and the walk skips it.
+ * The closed group of `source` around `end`. A live rewind between the open mark and `end` ends the group.
  */
-export const lastStep = (live: readonly RecordedInput[], startSeq: number): ChangeStep | undefined => {
-  let end = live.length - 1
-  while (end >= 0 && !isChangeInput(live[end]) && !isBlockingInput(live[end])) {
-    end -= 1
-  }
-  if (end < 0) {
+const groupAround = (live: readonly RecordedInput[], source: string, end: RecordedInput): Group | undefined => {
+  const marks = live.filter((input) => input.source === source && input.type === GROUP_TYPE)
+  const open = marks.filter((input) => input.seq < end.seq).at(-1)
+  const close = marks.find((input) => input.seq > end.seq)
+  if (open === undefined || close === undefined || !isOpenMark(open) || isOpenMark(close)) {
     return undefined
   }
-  const last = live[end]
-  if (isBlockingInput(last) || isWishId(last.source)) {
-    return undefined
+  const rewound = live.some((input) => input.type === REWIND_INPUT_TYPE && input.seq > open.seq && input.seq < end.seq)
+  return rewound ? undefined : { open, close }
+}
+
+/**
+ * The step walk of the live inputs. `startSeq` is the `seq` of the start of the record. It gives the last step, or
+ * the limit that stops the undo, or nothing when no input changes anything.
+ */
+export const lastStep = (live: readonly RecordedInput[], startSeq: number): { step?: FoundStep; limit?: StepLimit } => {
+  const end = live.findLast((input) => {
+    const kind = stepClass(input)?.kind
+    return kind === 'change' || kind === 'stop'
+  })
+  if (end === undefined) {
+    return {}
   }
-  const { source } = last
-  let begin = end
-  if (!isPageSource(source) && source !== CODE_NEW_SOURCE) {
-    for (let index = end - 1; index >= 0; index -= 1) {
-      const input = live[index]
-      if (input.source === source) {
-        begin = index
-      } else if (isChangeInput(input) || isBlockingInput(input)) {
-        break
-      }
+  const { source } = end
+  const group = groupAround(live, source, end)
+  const endClass = stepClass(end)
+  if (endClass?.kind === 'stop' && group === undefined) {
+    return { limit: endClass.limit }
+  }
+  if (isWishId(source)) {
+    const first = live.find((input) => input.source === source)
+    if (first === undefined) {
+      return { limit: 'record' }
     }
+    if (laterChanges(live, source, first.seq).seqs.length > 0) {
+      return { limit: 'wish' }
+    }
+    if (first.seq - 1 < startSeq) {
+      return { limit: 'record' }
+    }
+    return { step: { kind: 'wish', seq: end.seq, first: first.seq, source, wish: source } }
   }
-  const first = live[begin]
+  const lastMark = live.findLast((input) => input.source === source && input.type === GROUP_TYPE)
+  if (lastMark !== undefined && isOpenMark(lastMark)) {
+    return { limit: 'group' }
+  }
+  const inputs =
+    group === undefined ?
+      [end]
+    : live.filter((input) => {
+        const kind = stepClass(input)?.kind
+        return (
+          input.source === source &&
+          input.seq > group.open.seq &&
+          input.seq < group.close.seq &&
+          (kind === 'change' || kind === 'stop')
+        )
+      })
+  const first = inputs[0]
+  const blocker = live.find(
+    (input) => input.seq > first.seq && input.seq < end.seq && input.source !== source && limitOf(input),
+  )
+  if (blocker !== undefined) {
+    return { limit: limitOf(blocker) }
+  }
+  if (live.some((input) => stepClass(input)?.kind === 'agent' && input.seq > first.seq - 1)) {
+    return { limit: 'wish' }
+  }
   if (first.seq - 1 < startSeq) {
-    return undefined
+    return { limit: 'record' }
   }
-  if (live.some((input) => input.type.startsWith('agent/') && input.seq > first.seq - 1)) {
-    return undefined
+  const label = (group?.open.payload as { label?: unknown } | null)?.label
+  return {
+    step: {
+      kind: 'change',
+      seq: end.seq,
+      first: first.seq,
+      source,
+      inputs,
+      ...(typeof label === 'string' ? { group: label } : {}),
+    },
   }
-  const items: string[] = []
-  for (const input of live.slice(begin, end + 1)) {
-    if (input.source !== source || !isLaterType(input.type)) {
-      continue
-    }
-    for (const item of itemsOf(input)) {
-      if (!items.includes(item)) {
-        items.push(item)
-      }
-    }
-  }
-  return { seq: last.seq, first: first.seq, source, items }
 }
