@@ -92,12 +92,14 @@ const block =
   }
 
 /**
- * The red square of the explosion: the frame number 1 to 4 gives 2, 4, 6, and 8 pixels.
+ * The red square of the explosion: the frame number 1 to 4 gives 2, 4, 6, and 5 pixels.
  */
 const burst =
   (frame: number): Painter =>
-  (x, y) =>
-    x < frame * 2 && y < frame * 2 ? RED : undefined
+  (x, y) => {
+    const side = frame === 4 ? 5 : frame * 2
+    return x < side && y < side ? RED : undefined
+  }
 
 const goodPicture = (name: string, width: number, height: number): Uint8Array => {
   const frame = /-(\d)$/.exec(name)
@@ -449,6 +451,25 @@ describe('finalCheck', () => {
     expect(verdict('frames', 'enemy-a')?.pass).toBe(false)
     expect(verdict('series', 'shield-block')?.reason).toContain('shield-block-2 keeps')
     expect(result.result).toBe('fail')
+  })
+
+  it('gives the explosion its own range of frame difference', async () => {
+    const gates = {
+      ...GATES,
+      frames: { differMin: 99, differMax: 100, explosionDifferMin: 0, explosionDifferMax: 100 },
+    }
+    const { result } = await run({ run: runFacts({ gates }) })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('explosion')).toMatchObject({ pass: true })
+    expect(verdict('enemy-a')).toMatchObject({ pass: false })
+  })
+
+  it('keeps the silhouette of an enemy animation within the setting and leaves the explosion free', async () => {
+    const gates = { ...GATES, frames: { ...GATES.frames, silhouette: 0 } }
+    const { result } = await run({ run: runFacts({ gates }) })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('enemy-a')).toMatchObject({ pass: true })
+    expect(verdict('explosion')).toMatchObject({ pass: true })
   })
 
   it('refuses a gate set of trial 1 with pair before any model call', async () => {

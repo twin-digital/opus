@@ -109,6 +109,27 @@ export const seamPairs = (floor: SlotFloor): SeamPair[] => {
   return pairs
 }
 
+const SILHOUETTE = 10
+const EXPLOSION_DIFFER = { min: 15, max: 40 }
+
+/**
+ * The settings of the frames gate for one animation. The explosion reads `explosionDifferMin` and `explosionDifferMax` and has no `silhouette` rule.
+ */
+const framesSettings = (
+  animation: string,
+  { explosionDifferMin, explosionDifferMax, ...own }: Partial<Settings> = {},
+): Settings => {
+  if (animation !== 'explosion') {
+    return { ...own, silhouette: own.silhouette ?? SILHOUETTE }
+  }
+  const { silhouette: _silhouette, ...rest } = own
+  return {
+    ...rest,
+    differMin: explosionDifferMin ?? EXPLOSION_DIFFER.min,
+    differMax: explosionDifferMax ?? EXPLOSION_DIFFER.max,
+  }
+}
+
 interface SetEntry {
   check: string
   on?: string
@@ -127,7 +148,7 @@ const setEntries = (manifest: AssetSlots, names: readonly string[]): SetEntry[] 
       check: 'frames',
       on: frames[0] ?? name,
       members: frames,
-      run: (checks, set, s) => checks.frames(set, { ...s, loop }),
+      run: (checks, set, s) => checks.frames(set, { ...framesSettings(name, s), loop }),
     })),
     ...manifest.animations
       .filter(({ loop }) => !loop)
