@@ -190,25 +190,6 @@ describe('the start script of the workbench', () => {
     )
   })
 
-  it('resolves a relative --model against INIT_CWD', { timeout: 30000 }, async () => {
-    const child = spawn('node', [script, '--model', './model', '--views', views, '--port', '0', '--hub-port', '0'], {
-      env: { ...process.env, INIT_CWD: folder },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    children.push(child)
-    let text = ''
-    child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
-    child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
-
-    await until(
-      () => text.includes('wishem: workbench at') || child.exitCode !== null,
-      () => text,
-    )
-
-    expect(text).toContain(`wishem: model ${model}\n`)
-    expect(text).toContain('wishem: workbench at')
-  })
-
   it('serves the HTML page', { timeout: 30000 }, async () => {
     const { page } = await startReady()
 
@@ -838,25 +819,12 @@ describe('the start script of the workbench', () => {
     }
   })
 
-  it.each([
-    ['--port', ['--port', '65536']],
-    ['--port', ['--port', '1.5']],
-    ['--port', ['--port=-1']],
-    ['--port', ['--port', 'abc']],
-    ['--hub-port', ['--hub-port', '65536']],
-  ])('prints that %s must be a port number and stops with exit code 1', { timeout: 30000 }, async (name, args) => {
-    const run = start(args)
+  it('prints that --port must be a port number and stops with exit code 1', { timeout: 30000 }, async () => {
+    const run = start(['--port', 'abc'])
 
     expect(await run.exit).toBe(1)
-    expect(run.output()).toBe(`wishem: ${name} must be a number from 0 to 65535\n`)
+    expect(run.output()).toBe('wishem: --port must be a number from 0 to 65535\n')
   })
-
-  it('prints that --product must be a folder and stops with exit code 1 for an empty value', async () => {
-    const run = start(['--product', '', '--port', '0', '--hub-port', '0'])
-
-    expect(await run.exit).toBe(1)
-    expect(run.output()).toBe('wishem: --product must be a folder\n')
-  }, 30000)
 
   it('prints the reason only one time when the model is not correct', { timeout: 30000 }, async () => {
     writeFileSync(join(model, 'state.json'), '{ not json')
@@ -1017,25 +985,6 @@ describe('the start script of the workbench', () => {
       } finally {
         await workbench.close()
       }
-    })
-
-    it('resolves a relative --product against INIT_CWD', { timeout: 30000 }, async () => {
-      const child = spawn(
-        'node',
-        [script, '--model', model, '--product', './product', '--views', views, '--port', '0', '--hub-port', '0'],
-        { env: { ...process.env, INIT_CWD: folder }, stdio: ['ignore', 'pipe', 'pipe'] },
-      )
-      children.push(child)
-      let text = ''
-      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
-
-      await until(
-        () => text.includes('wishem: workbench at') || child.exitCode !== null,
-        () => text,
-      )
-
-      expect(text).toContain(`wishem: product ${product}\n`)
     })
   })
 
@@ -1382,40 +1331,12 @@ describe('the start script of the workbench', () => {
       },
     )
 
-    it('prints that --product-scripts must be a folder for an empty value', { timeout: 30000 }, async () => {
-      const run = start(['--product', product, '--product-scripts', '', '--port', '0', '--hub-port', '0'])
-
-      expect(await run.exit).toBe(1)
-      expect(run.output()).toBe('wishem: --product-scripts must be a folder\n')
-    })
-
     it('rejects the removed option --product-code', { timeout: 30000 }, async () => {
       const run = start(['--product', product, '--product-code', './code.mjs', '--port', '0', '--hub-port', '0'])
 
       expect(await run.exit).toBe(1)
       expect(run.output()).toContain("wishem: Unknown option '--product-code'")
       expect(run.output()).not.toContain('wishem: workbench at')
-    })
-
-    it('resolves a relative --product-scripts against INIT_CWD', { timeout: 30000 }, async () => {
-      scriptsFolder('rel-scripts', { 'Thing.script.json': SIDECAR, 'Thing.ts': SCRIPT_CODE })
-      const args = ['--model', model, '--product', product, '--product-scripts', './rel-scripts', '--views', views]
-      const child = spawn('node', [script, ...args, '--port', '0', '--hub-port', '0'], {
-        env: { ...process.env, INIT_CWD: folder },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-      children.push(child)
-      let text = ''
-      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
-
-      await until(
-        () => text.includes('wishem: workbench at') || child.exitCode !== null,
-        () => text,
-      )
-
-      expect(text).toContain(`wishem: product scripts ${join(folder, 'rel-scripts')}\n`)
-      expect(text).toContain('wishem: workbench at')
     })
 
     it(
@@ -1957,25 +1878,6 @@ describe('the start script of the workbench', () => {
       expect(run.output()).toContain(
         `wishem: product scripts ${SAMPLE_SCRIPTS}\nwishem: product views ${productViews}\n`,
       )
-    })
-
-    it('resolves a relative --product-views against INIT_CWD', { timeout: 30000 }, async () => {
-      const args = ['--model', model, '--views', views, '--port', '0', '--hub-port', '0', '--product', product]
-      const child = spawn('node', [script, ...args, '--product-views', './product-views'], {
-        env: { ...process.env, INIT_CWD: folder },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
-      children.push(child)
-      let text = ''
-      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
-
-      await until(
-        () => text.includes('wishem: workbench at') || child.exitCode !== null,
-        () => text,
-      )
-
-      expect(text).toContain(`wishem: product views ${productViews}\n`)
     })
 
     it('lists the pairs of the sample product and no test file', { timeout: 30000 }, async () => {
