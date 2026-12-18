@@ -43,7 +43,8 @@
     "contrast": { "lightness": 15 }
   },
   "judge": { "samples": 5, "model": "judge-model", "checkModel": "check-model" },
-  "baseline": false,
+  "leakCheck": "off",
+  "baseline": true,
   "designerModel": "designer-model",
   "agentModel": "agent-model"
 }

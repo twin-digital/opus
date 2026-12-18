@@ -21,7 +21,7 @@ export interface CliIo {
 }
 
 export const USAGE = `usage:
-  wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
+  wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file> [--vision <file>]
   wishem-image-trial start <run>
   wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
   wishem-image-trial submit <run>
@@ -80,6 +80,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         config: { type: 'string' },
         brief: { type: 'string' },
         criteria: { type: 'string' },
+        vision: { type: 'string' },
         port: { type: 'string' },
         'image-service': { type: 'string' },
         pictures: { type: 'string' },
@@ -107,6 +108,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         config,
         brief,
         criteria,
+        ...(parsed.values.vision === undefined ? {} : { vision: parsed.values.vision }),
         repo: options.repo,
       })
       io.out(`init: ${run}\n`)

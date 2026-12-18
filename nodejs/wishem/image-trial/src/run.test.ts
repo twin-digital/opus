@@ -10,7 +10,7 @@ import { freshCopy, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-ga
 import { createPinFixture, type PinFixture } from '@thrashplay/wishem-trial-game/trial-pin.fixture'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
-import { initRun, readRun, startRun, type RunConfig } from './run.js'
+import { initRun, readRun, readVision, startRun, type RunConfig } from './run.js'
 
 // The expected time of a test is 1 s (a few real git calls); the limit is 60 times that.
 const TEST_TIMEOUT_MS = 60_000
@@ -1086,6 +1086,110 @@ describe('init makes the work folder and the designer settings', () => {
       expect(await filesOf(made.base)).toEqual(before)
       expect(await exists(made.run)).toBe(false)
       expect(await exists(join(pin.folder, 'run'))).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+})
+
+describe('an open vision', () => {
+  const VISION_TEXT = 'fake-vision-5e2a'
+
+  const withVision = async (overrides: Record<string, unknown> = { leakCheck: 'off' }) => {
+    const made = await setup(overrides)
+    const vision = join(made.base, 'kit', 'vision.md')
+    await writeFile(vision, `${VISION_TEXT}\nline two\n\n`)
+    return { made, vision }
+  }
+
+  it(
+    'copies the vision file and records its sha256 and no text',
+    async () => {
+      const { made, vision } = await withVision()
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({ code: 0, out: `init: ${made.run}\n`, err: '' })
+      const bytes = await readFile(vision)
+      const copy = join(made.run, 'private', 'vision.md')
+      expect(await readFile(copy)).toEqual(bytes)
+      expect(await modeOf(copy)).toBe(0o600)
+      const facts = await readRun(made.run)
+      expect(facts.visionSha256).toBe(createHash('sha256').update(bytes).digest('hex'))
+      expect(await readFile(join(made.run, 'private', 'run.json'), 'utf8')).not.toContain(VISION_TEXT)
+      expect((await readVision(made.run, facts))?.startsWith(VISION_TEXT)).toBe(true)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes a hidden vision with no vision file',
+    async () => {
+      const made = await setup()
+      await init(made)
+      const facts = await readRun(made.run)
+      expect(facts.visionSha256).toBeUndefined()
+      expect(await exists(join(made.run, 'private', 'vision.md'))).toBe(false)
+      expect(await readVision(made.run, facts)).toBeUndefined()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses an open vision when the leak check is on, and makes no folder',
+    async () => {
+      const { made, vision } = await withVision({})
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({ code: 1, out: '', err: 'init: an open vision needs leakCheck off\n' })
+      expect(await exists(made.run)).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a vision file inside the copy',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const vision = join(made.project, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: 'init: the vision must be outside the run folder and the project\n',
+      })
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a read of the folder of the vision file in the designer settings',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const other = join(made.base, 'visions')
+      await mkdir(other)
+      const vision = join(other, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      await init(made, { vision })
+      const settings = JSON.parse(await readFile(join(made.run, 'private', 'designer-settings.json'), 'utf8')) as {
+        permissions: { deny: string[] }
+      }
+      expect(settings.permissions.deny).toContain(`Read(/${other}/**)`)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a run folder inside the folder of the vision file',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const other = join(made.base, 'visions')
+      await mkdir(other)
+      const vision = join(other, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      await expect(init(made, { vision, run: join(other, 'run') })).rejects.toThrow(
+        `the run folder must be outside ${other}`,
+      )
     },
     TEST_TIMEOUT_MS,
   )
