@@ -11,3 +11,7 @@ Plan of #1655.
 - Ruling: the page sends `agent/undo` for a wish step; the agent runner marks its rewind (D8, D9). Cost if wrong: one send path of the tool.
 - Ruling: the bar of #1591 gets a second `Button`; the buttons name the step; no new token. The autonomous flow decides the look with no visual companion. Cost if wrong: the text of two buttons.
 - Open owner decisions with recommendations: design.md "Open owner decisions".
+
+## Apply
+
+- Task 1: code done and reviewed (uncommitted work committed on 1655-apply, not pushed). Open: T1-I1 (report has no 5-run lines; reviewer ran 5 plain runs, all pass; 2 runs under load missing). Needs a ruling report for the fixer. Tasks 2 to 6 not started.
