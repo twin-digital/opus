@@ -8,7 +8,7 @@ Defines the fixture game of the image trials of Wishem: its art slots and their 
 
 ### Requirement: The slots of the fixture game
 
-The manifest `asset-slots.json` SHALL list 35 slots, with these sizes in pixels: `player-ship`, the four frames of each enemy row (`enemy-a` to `enemy-a-4`, `enemy-b` to `enemy-b-4`, `enemy-c` to `enemy-c-4`), and the four frames of `explosion` (`explosion` to `explosion-4`) 64 x 64; `player-shot` 6 x 20; `enemy-shot` 10 x 20; `shield-block` to `shield-block-3` 20 x 20; `lives-icon` and the 12 floor tiles 32 x 32. The manifest SHALL have no slot `background`.
+The manifest `asset-slots.json` SHALL list 35 slots, with these sizes in pixels: `player-ship`, the 12 enemy frames (`enemy-a` to `enemy-c-4`), and the 4 `explosion` frames 64 x 64; `player-shot` 6 x 20; `enemy-shot` 10 x 20; `shield-block` to `shield-block-3` 20 x 20; `lives-icon` and the 12 floor tiles 32 x 32. The manifest SHALL have no slot `background`. The PNG file, the asset, and the drawn size of each slot SHALL have the size of the manifest.
 
 #### Scenario: The manifest and the files
 
@@ -99,7 +99,7 @@ A new PNG file of one slot SHALL change only the pieces that show that slot. A n
 
 ### Requirement: The formation fits the stage
 
-The formation of 3 rows of 7 enemies SHALL fit in the stage with a gap between enemies, SHALL step sideways and down, and SHALL turn at each edge with no enemy outside the stage. The player SHALL stay inside the stage at each edge.
+The stage SHALL be 608 x 688 pixels. The formation of 3 rows of 7 enemies SHALL fit in the stage with a gap between enemies, SHALL step sideways and down, and SHALL turn at each edge with no enemy outside the stage. The player SHALL stay inside the stage at each edge.
 
 #### Scenario: An edge
 
