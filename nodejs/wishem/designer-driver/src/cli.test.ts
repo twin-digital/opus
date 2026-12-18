@@ -184,3 +184,57 @@ describe('the command log', () => {
     expect(result.err).toContain('wishem-driver: cannot write the command log')
   })
 })
+
+describe('shot and the work folder', () => {
+  const TOKEN = 'c'.repeat(64)
+
+  const open = async (work: string | undefined) => {
+    const folder = tempFolder()
+    const files: string[] = []
+    endpoint = await createEndpoint({
+      token: TOKEN,
+      page: {} as never,
+      actions: {
+        shot: (_page, body) => {
+          const { file } = body as { file: string }
+          files.push(file)
+          return Promise.resolve({ exitCode: 0, out: `shot: ${file}\n` })
+        },
+      },
+      failure: () => undefined,
+      close: () => Promise.resolve(),
+    })
+    writeSession({
+      version: 1,
+      state: 'open',
+      project: folder,
+      endpoint: endpoint.url,
+      token: TOKEN,
+      sessionPid: process.pid,
+      container: 'c',
+      startedAt: '2026-12-11T00:00:00.000Z',
+      ...(work === undefined ? {} : { work }),
+    })
+    return { folder, files }
+  }
+
+  it('resolves a relative path against the work folder of the session', async () => {
+    const { folder, files } = await open('/t/run/work')
+    const result = await run(['shot', 'shots/a.png', '--project', folder])
+    expect(result.code).toBe(0)
+    expect(files).toEqual(['/t/run/work/shots/a.png'])
+    expect(result.out).toBe('shot: /t/run/work/shots/a.png\n')
+  })
+
+  it('keeps an absolute path', async () => {
+    const { folder, files } = await open('/t/run/work')
+    await run(['shot', '/t/other/b.png', '--project', folder])
+    expect(files).toEqual(['/t/other/b.png'])
+  })
+
+  it('resolves a relative path against the working folder when the session has no work folder', async () => {
+    const { folder, files } = await open(undefined)
+    await run(['shot', 'run.png', '--project', folder])
+    expect(files).toEqual([join(process.cwd(), 'run.png')])
+  })
+})

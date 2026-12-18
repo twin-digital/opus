@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -226,6 +226,28 @@ describe('state', () => {
     }
     const result = await state(statePage(working), {})
     expect(result.out).toBe(`panel: none\ntasks: ${tasks}\nagent: idle\n`)
+  })
+})
+
+describe('shot', () => {
+  it('makes the missing folders of the path and saves the screenshot', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'driver-shot-'))
+    try {
+      const file = join(root, 'a', 'b', 'c.png')
+      const screenshot = vi.fn((options: { path: string }) => {
+        expect(statSync(join(root, 'a', 'b')).isDirectory()).toBe(true)
+        return Promise.resolve(options.path)
+      })
+      const shot = createActions('unused').shot
+      if (shot === undefined) {
+        throw new Error('no shot action')
+      }
+      const result = await shot({ screenshot } as unknown as Page, { file })
+      expect(result).toEqual({ exitCode: 0, out: `shot: ${file}\n` })
+      expect(screenshot).toHaveBeenCalledWith({ path: file, fullPage: true })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
 

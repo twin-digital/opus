@@ -50,6 +50,16 @@ describe('parseCommand', () => {
     })
   })
 
+  it('parses --work of open', () => {
+    expect(parseCommand(['open', 'copy', '--work', 'run/work'])).toEqual({
+      command: 'open',
+      project: 'copy',
+      work: 'run/work',
+      width: 1500,
+      startLimit: 180,
+    })
+  })
+
   it('parses wish with the text as one argument and --project', () => {
     expect(parseCommand(['wish', 'add a slime', '--project', 'p'])).toEqual({
       command: 'wish',

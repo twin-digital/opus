@@ -5,7 +5,7 @@ The command `wishem-driver`. An agent opens the workbench of a Wishem project in
 ## Commands
 
 ```
-wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--width <px>] [--start-limit <s>]
+wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--work <folder>] [--width <px>] [--start-limit <s>]
 wishem-driver wish <text> [--project <folder>]
 wishem-driver wait-reply [--timeout <s>] [--project <folder>]
 wishem-driver click <label> [--in <name>] [--project <folder>]
@@ -21,6 +21,7 @@ wishem-driver close [--project <folder>]
 - `--width` has the default 1500. `--start-limit` has the default 180 seconds. `--timeout` has the default 900 seconds.
 - `open` takes the page port and the hub port from the system, unless `--port` or `--hub-port` gives one. It uses no port from 4771 to 4773, no port of `docs/flow/ports.md`, and no port from 20000 to 29999.
 - One project has at most one session. The session file is `<project>/.wishem/driver/session.json` (mode 0600, in a folder with mode 0700).
+- `--work <folder>` gives the work folder of the session (see "Open a project"). `shot` saves a relative path in it.
 - `wish` takes the text as one argument. Quote it.
 
 ## Exit codes
@@ -37,11 +38,12 @@ An error line is `<command>: <message>` on the error output. A usage error print
 ## Open a project
 
 ```
-wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--width <px>] [--start-limit <s>]
+wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--work <folder>] [--width <px>] [--start-limit <s>]
 ```
 
 - `open` starts the workbench of the project folder, opens its page in the pinned browser, prints `open: <url>`, and ends with exit code 0. The session stays open after the command ends.
 - `open` starts the workbench of the checkout that holds the driver. With `--wishem <command>`, it starts `<command> workbench <project> --port <n> --hub-port <n>` instead (for example an installed `wishem`).
+- With `--work <folder>`, `open` makes the folder when it does not exist, and records its absolute path as `work` in `session.json`. A relative path is relative to the working folder of `open`. Without `--work`, the session has no work folder.
 - One project has at most one live session. A second `open` prints `open: <project> has an open session; run close first` and ends with exit code 1. The session file of a session process that has ended does not block `open`.
 - The browser container is `wishem-playwright-driver-<12 hex>`. The hex comes from the real path of the project, so two projects have two containers.
 - The browser container stops itself and is removed after 600 seconds with no browser connection. The container has the label `wishem.owner=<host>:<pid of the session process>`. Each `open` removes the driver containers of this host whose session process has ended (a cut run leaves such a container).
@@ -171,7 +173,7 @@ wishem-driver key <key> [--hold <ms>] [--project <folder>]
 wishem-driver shot <file> [--project <folder>]
 ```
 
-`shot` saves a PNG screenshot of the whole page. A relative path is relative to the working folder of the command. It prints `shot: <absolute path>`.
+`shot` saves a PNG screenshot of the whole page. A relative path is relative to the work folder of the session when it has one (`open --work`), and else to the working folder of the command. An absolute path stays as it is. `shot` makes each missing folder of the path. It prints `shot: <absolute path>`.
 
 ### State
 
@@ -193,12 +195,12 @@ wishem-driver state [--project <folder>]
 
 All files are in `<project>/.wishem/driver/`.
 
-| File             | Content                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `session.json`   | The process ids, the control endpoint, and the token of the session. Mode 0600. `close` removes it. |
-| `session.log`    | The output of the workbench and of the driver. `open` prints its last lines when the start fails.   |
-| `wishes.jsonl`   | One line for each reply that `wait-reply` printed (see "The wish log").                             |
-| `commands.jsonl` | One line for each command (see "The command log").                                                  |
+| File             | Content                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`   | The process ids, the control endpoint, the token, and the work folder (`work`) of the session. Mode 0600. `close` removes it. |
+| `session.log`    | The output of the workbench and of the driver. `open` prints its last lines when the start fails.                             |
+| `wishes.jsonl`   | One line for each reply that `wait-reply` printed (see "The wish log").                                                       |
+| `commands.jsonl` | One line for each command (see "The command log").                                                                            |
 
 ## Start the workbench
 
@@ -226,7 +228,7 @@ The session below ran on a fresh copy of the trial game with the real in-app age
 ```
 $ pnpm --silent --filter @thrashplay/wishem-trial-game fresh-copy /tmp/trial-1
 $ export WISHEM_DRIVER_PROJECT=/tmp/trial-1
-$ wishem-driver open /tmp/trial-1
+$ wishem-driver open /tmp/trial-1 --work /tmp/run-1/work
 open: http://127.0.0.1:39909/
 $ wishem-driver open /tmp/trial-1
 open: /tmp/trial-1 has an open session; run close first
@@ -246,8 +248,8 @@ entities: Player shot e_7a9f6265; Enemy shot e_cf4a2511; ...; Game e_b2678db4
 inspector: Select an entity or an asset to change it.
 run: Running tick 10 0.50 s [stop pause]
 stage: ;
-$ wishem-driver shot run.png
-shot: /home/agent/run.png
+$ wishem-driver shot shots/run.png
+shot: /tmp/run-1/work/shots/run.png
 $ wishem-driver click Save
 click: no control has the name "Save"
 $ echo $?

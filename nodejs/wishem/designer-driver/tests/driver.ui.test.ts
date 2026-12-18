@@ -273,6 +273,34 @@ await test(
 )
 
 await test(
+  'open --work makes the work folder, and shot saves a relative path in it',
+  { timeout: TEST_MS, skip: skipPart(3) },
+  async () => {
+    const trial = await makeTrial()
+    const env = { ...envOf(trial), WISHEM_DRIVER_PROJECT: trial.copy }
+    const work = join(trial.root, 'run', 'work')
+    const elsewhere = join(trial.root, 'elsewhere')
+    mkdirSync(elsewhere, { recursive: true })
+
+    const opened = await runDriver(['open', trial.copy, '--work', join('run', 'work')], { env, cwd: trial.root })
+    assert.equal(opened.code, 0, opened.err)
+    const session = readSessionData(trial.copy)
+    assert.ok(session)
+    assert.equal(session.work, work)
+    assert.equal(existsSync(work), true, 'the work folder exists')
+
+    const shot = await runDriver(['shot', 'shots/a.png'], { env, cwd: elsewhere })
+    assert.equal(shot.code, 0, shot.err)
+    assert.equal(shot.out, `shot: ${join(work, 'shots', 'a.png')}\n`)
+    assert.deepEqual([...readFileSync(join(work, 'shots', 'a.png')).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+    assert.equal(existsSync(join(elsewhere, 'shots')), false, 'nothing in the working folder')
+
+    const closed = await runDriver(['close'], { env })
+    assert.equal(closed.code, 0, closed.err)
+  },
+)
+
+await test(
   'a second wish, a click with no match, and the limit of wait-reply',
   { timeout: TEST_MS, skip: skipPart(3) },
   async () => {

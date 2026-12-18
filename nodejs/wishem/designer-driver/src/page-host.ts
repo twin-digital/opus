@@ -166,6 +166,10 @@ export interface PageHostOptions {
   wishem?: string
   port?: number
   hubPort?: number
+  /**
+   * The absolute path of the work folder.
+   */
+  work?: string
   width: number
   /**
    * Seconds that the page can take to show the dock.
@@ -205,6 +209,7 @@ export const runPageHost = async (project: string, options: PageHostOptions): Pr
     sessionPid: process.ppid,
     pageHostPid: process.pid,
     container: options.container,
+    ...(options.work === undefined ? {} : { work: options.work }),
     startedAt: readSession(project)?.startedAt ?? new Date().toISOString(),
   }
   const save = (change: Partial<SessionFile>) => {
