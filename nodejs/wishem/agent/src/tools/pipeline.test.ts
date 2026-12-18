@@ -1646,6 +1646,67 @@ describe('runStage', () => {
     TEST_TIMEOUT,
   )
 
+  describe('with a script that is not loaded yet', () => {
+    const NO_SCRIPT = `The component type ${FLIP} has no script.`
+
+    /**
+     * A port that refuses each send with the refusal of a missing script until `load` runs. `load` changes the digest.
+     */
+    const unloaded = (h: Harness) => {
+      let digest = 'before'
+      let sends = 0
+      const refused = Promise.withResolvers<undefined>()
+      const { port } = h.context
+      const wrapped = {
+        ...port,
+        read: () => ({ ...port.read(), update: { digest } }),
+        submit: async (input: Parameters<Port['submit']>[0]) => {
+          if (input.type === SEND_INPUT && digest === 'before') {
+            sends += 1
+            refused.resolve(undefined)
+            return { ok: false, reason: 'invalid', problems: [{ message: NO_SCRIPT }] } as const
+          }
+          return port.submit(input)
+        },
+      } as Port
+      const load = async () => {
+        digest = 'after'
+        // An input of the hub wakes the wait.
+        await h.person.submit(storeInputs('product').addAsset({ id: newId('a'), components: [] }))
+      }
+      return { context: { ...h.context, port: wrapped }, refused: refused.promise, load, sends: () => sends }
+    }
+
+    it(
+      'A run of a stage of a script that loads later: waits for the load, and runs the stage',
+      async () => {
+        const h = await start()
+        const { asset } = await current(h)
+        const late = unloaded(h)
+        const call = runStage(late.context, { asset, stage: 'Flip' })
+        await within(late.refused, WAIT)
+        await late.load()
+        const result = values(await within(call, WAIT))
+        expect((result.pipeline as View).settled).toBe(true)
+        expect(late.sends()).toBe(1)
+        expect(h.sent().at(-1)?.type).toBe(SEND_INPUT)
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'A run of a stage of a script that does not load: gives the refusal after the limit of the call',
+      async () => {
+        const h = await start()
+        const { asset } = await current(h)
+        const late = unloaded(h)
+        const result = await within(runStage({ ...late.context, callLimitMs: 200 }, { asset, stage: 'Flip' }), WAIT)
+        expect(errorOf(result)).toBe(`stage: ${NO_SCRIPT}`)
+      },
+      TEST_TIMEOUT,
+    )
+  })
+
   it(
     'ends the wait when the wish session closes',
     async () => {
