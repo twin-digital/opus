@@ -969,6 +969,9 @@ describe('init makes the work folder and the designer settings', () => {
           `Bash(wishem-image-trial submit ${made.run})`,
           `Bash(wishem-image-trial status ${made.run})`,
           `Bash(wishem-image-trial pictures ${made.run})`,
+          'Bash(ls)',
+          `Bash(ls ${work})`,
+          `Bash(ls ${work}/*)`,
         ],
         deny: [
           `Read(/${join(made.run, 'private')}/**)`,
@@ -981,6 +984,11 @@ describe('init makes the work folder and the designer settings', () => {
             `Bash(*${folder} *)`,
           ]),
           ...stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+          'Bash(ls * *)',
+          'Bash(ls *..*)',
+          'Bash(ls *~*)',
+          'Bash(ls *$*)',
+          'Bash(ls *`*)',
         ],
       },
     }
@@ -998,6 +1006,56 @@ describe('init makes the work folder and the designer settings', () => {
             .join('.*')}$`,
         ).test(command),
       )
+
+  const ruleMatches = (rule: string, command: string): boolean =>
+    new RegExp(
+      `^${rule
+        .slice(5, -1)
+        .split('*')
+        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*')}$`,
+    ).test(command)
+
+  // A deny rule wins over an allow rule.
+  const bashAllowed = (settings: { permissions: Record<string, unknown> }, command: string): boolean =>
+    (settings.permissions.allow as string[]).some((rule) => rule.startsWith('Bash(') && ruleMatches(rule, command)) &&
+    !bashDenied(settings, command)
+
+  it(
+    'allows ls of the work folder and refuses ls of a private place',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      const made = await setup()
+      const run = join(made.base, 'kit-run')
+      await init(made, { run })
+      const settings = await settingsOf(run)
+
+      const work = join(run, 'work')
+      for (const command of ['ls', `ls ${work}`, `ls ${work}/pictures`, `ls ${work}/`]) {
+        expect(bashAllowed(settings, command), command).toBe(true)
+      }
+      for (const command of [
+        'ls ..',
+        'ls ../private',
+        'ls ../../kit',
+        `ls ${work}/../private`,
+        `ls ${join(run, 'private')}/`,
+        `ls ${run}/priv*`,
+        'ls ~',
+        'ls $HOME',
+        `ls -la ${join(run, 'private')}`,
+        `ls ${work} ${join(run, 'private')}`,
+        `ls ${work}/a ${join(run, 'private')}`,
+        `ls ${work}/$X`,
+        `ls ${work}/\`x\``,
+        `ls ${join(made.base, 'kit')}/`,
+        `ls ${pin.folder}`,
+      ]) {
+        expect(bashAllowed(settings, command), command).toBe(false)
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
 
   it(
     'denies a shell command that names a private place, and none that only shares its start',
