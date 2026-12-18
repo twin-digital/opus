@@ -267,6 +267,12 @@ const burst = (n: number): Uint8Array =>
     square(0, 0, n).map(([x, y]) => [x, y, WHITE]),
   )
 
+const painted = (n: number, cells: readonly Cell[]): Uint8Array =>
+  draw(8, [
+    ...square(0, 0, n).map(([x, y]): [number, number, Colour] => [x, y, WHITE]),
+    ...cells.map(([x, y]): [number, number, Colour] => [x, y, RED]),
+  ])
+
 /**
  * A body of 4 x 4 pixels at (2, 2) without the cells of `drop`, the cells of `paint` in their colour, and the lone
  * pixels `lone`.
@@ -313,7 +319,12 @@ describe('the gate settings of calibrate', () => {
           }),
           explosion: burst(3),
           'explosion-2': burst(4),
-          'explosion-3': burst(5),
+          'explosion-3': painted(5, [
+            [0, 0],
+            [1, 0],
+            [2, 0],
+            [3, 0],
+          ]),
           ...floor(BLACK),
         },
         middle: {
@@ -368,10 +379,10 @@ describe('the gate settings of calibrate', () => {
       'contrast.lightness',
     ])
     expect(saved.gates['palette.colours']).toEqual({
-      good: range(1, 1),
+      good: range(1, 2),
       middle: range(1, 1),
       bad: range(1, 3),
-      proposed: 1,
+      proposed: 2,
     })
     expect(saved.gates['body.share']).toEqual({
       good: range(92.86, 94.12),
@@ -379,21 +390,21 @@ describe('the gate settings of calibrate', () => {
       bad: range(88.89, 94.12),
       proposed: 92.8,
     })
-    expect(saved.gates['setPalette.colours']).toEqual({ good: range(2, 2), middle: null, bad: null, proposed: 2 })
+    expect(saved.gates['setPalette.colours']).toEqual({ good: range(3, 3), middle: null, bad: null, proposed: 3 })
     expect(saved.gates['frames.differMax']).toEqual({
-      good: range(4.69, 14.06),
+      good: range(4.69, 20.31),
       middle: range(1.56, 1.56),
       bad: range(4.69, 4.69),
-      proposed: 14.1,
+      proposed: 20.4,
     })
     expect(saved.gates['growth.grow']).toEqual({ good: range(56.25, 77.78), middle: null, bad: null, proposed: 56.2 })
     expect(saved.gates['series.keep2Min']).toEqual({ good: null, middle: null, bad: null, proposed: null })
     expect(saved.gates['seams.ratio']).toEqual({ good: range(0, 0), middle: range(255, 255), bad: null, proposed: 0 })
     expect(saved.gates['contrast.lightness']).toEqual({
-      good: range(100, 100),
+      good: range(94.05, 100),
       middle: range(0, 0),
       bad: null,
-      proposed: 100,
+      proposed: 94,
     })
     expect(done.gates).toEqual(saved.gates)
   })
@@ -402,7 +413,7 @@ describe('the gate settings of calibrate', () => {
     const lines = formatCalibration(done)
 
     expect(lines).toContain(
-      'gate frames.differMin: good 4.69 to 14.06, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 4.6',
+      'gate frames.differMin: good 4.69 to 20.31, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 4.6',
     )
     expect(lines).toContain('gate growth.grow: good 56.25 to 77.78, middle no value, bad no value, proposed 56.2')
     expect(lines).toContain(
@@ -414,7 +425,7 @@ describe('the gate settings of calibrate', () => {
     const lines = formatCalibration(done)
 
     expect(lines).toContain(
-      'gate frames.differMax: good 4.69 to 14.06, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 14.1',
+      'gate frames.differMax: good 4.69 to 20.31, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 20.4',
     )
     expect(lines).toContain('gate seams.ratio: good 0 to 0, middle 255 to 255, bad no value, proposed 0')
   })
