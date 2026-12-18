@@ -6,7 +6,7 @@ The package is private. It runs in Node.js. No installed workbench holds it.
 
 ## The project
 
-The folder `project/` is a Wishem project, with the layout that `wishem new` writes. A designer opens a copy of it in the installed workbench.
+The folder `project/` is a Wishem project, with the layout that `wishem new` writes. The product model is an image project as `wishem new` writes it: the type `Image` has the fields `bytes`, `width`, and `height`. A designer opens a copy of it in the installed workbench.
 
 | Path                            | Content                                                             |
 | ------------------------------- | ------------------------------------------------------------------- |
@@ -56,7 +56,7 @@ The view `Game` draws the stage. Its field `sprites` lists each other entity tha
 
 ## The art slots
 
-Each piece of art is one image asset of the product model, with one PNG file. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
+Each piece of art is one named image asset of the product model, with one PNG file. The asset has an `Image` component (type `Image` with `width` and `height`) that holds the placeholder, and a `Name` component that holds the slot name. The `Image` component has no `width` and no `height` value. The fixture holds no pipeline: the workbench gives each asset a pipeline with one `File` stage at its start. Each view draws the image of its asset with the component `Picture` of `picture.tsx`. A view holds no image and no color of a piece. The score, the wave, and `GAME OVER` are text, and they are not art slots.
 
 The placeholder image of a slot is a filled rectangle of one color, at the size of the slot. The frames 2 to 4 of each animation and the slots `shield-block-2` and `shield-block-3` start as a copy of the placeholder of the first frame and of `shield-block`. `floor-base-2` starts as a copy of `floor-base`, and each other floor tile starts as a copy of `floor-patch`. So a fresh copy shows the patch as one 4 x 4 square on the base floor, and the game runs before a designer makes new art.
 
@@ -257,7 +257,7 @@ The folder `project/product/tests/` holds one kept play-test for each rule of th
 `pnpm test --filter @thrashplay/wishem-trial-game` runs these tests. They need no build and no browser.
 
 - `src/play-tests.test.ts` runs each kept play-test in a product construct in the test process.
-- `src/asset-slots.test.ts` checks the manifest against the slots, the PNG files, the assets of the model, the animations, and the floor.
+- `src/asset-slots.test.ts` checks the manifest against the slots, the PNG files, the assets of the model (the type `Image`, the type `Name`, and the slot names), the animations, and the floor.
 - `src/art-swap.test.ts` checks that each PNG file agrees with the hash of its asset, and that a new PNG file of one slot is a new version of that asset only.
 - `src/views.test.ts` draws each view with the model of the project, and checks that a new image of one slot changes only the pieces of that slot (for the floor, only the cells of that slot).
 - `src/input-map.test.ts` checks the input map against the script `Player`.

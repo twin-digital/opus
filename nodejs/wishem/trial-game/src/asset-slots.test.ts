@@ -3,7 +3,17 @@ import { join } from 'node:path'
 import { decode } from 'fast-png'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { floorSlotAt, projectFolder, readAssetSlots, slotFile } from './index.js'
-import { IMAGE_BYTES_FIELD, IMAGE_TYPE, modelFolderOf, readProductModel, readSlotAssets } from './test-support.js'
+import {
+  IMAGE_BYTES_FIELD,
+  IMAGE_HEIGHT_FIELD,
+  IMAGE_TYPE,
+  IMAGE_WIDTH_FIELD,
+  NAME_FIELD,
+  NAME_TYPE,
+  modelFolderOf,
+  readProductModel,
+  readSlotAssets,
+} from './test-support.js'
 import type { SlotAsset } from './test-support.js'
 import type { Model } from '@thrashplay/wishem-core'
 import { BLOCK, ENEMY, FORMATION, PLAYER, STAGE } from '../project/product/scripts/rules.ts'
@@ -286,10 +296,49 @@ describe('The placeholder art', () => {
 })
 
 describe('The assets of the product model', () => {
-  it('each slot is one asset of the model with one image', () => {
+  it('each slot is one asset of the model with one image and one name', () => {
     expect(model.assets.map((asset) => asset.id).sort()).toEqual(manifest.slots.map((slot) => slot.asset).sort())
     for (const asset of model.assets) {
-      expect(asset.components.map((component) => component.type)).toEqual([IMAGE_TYPE])
+      expect(asset.components.map((component) => component.type)).toEqual([IMAGE_TYPE, NAME_TYPE])
+    }
+  })
+
+  it('the type Image has bytes, width, and height with the IDs that wishem new writes', () => {
+    const image = model.definitions.find(({ id }) => id === IMAGE_TYPE)
+    expect(image?.label).toBe('Image')
+    expect(image?.fields.map(({ id, label, type }) => [id, label, type])).toEqual([
+      [IMAGE_BYTES_FIELD, 'bytes', 'bytes'],
+      [IMAGE_WIDTH_FIELD, 'width', 'number'],
+      [IMAGE_HEIGHT_FIELD, 'height', 'number'],
+    ])
+    expect(image?.fields[0]).toMatchObject({ accept: ['image/*'] })
+  })
+
+  it('the product has one type Name, with one string field Name', () => {
+    const names = model.definitions.filter(({ label }) => label === 'Name')
+    expect(names).toHaveLength(1)
+    expect(names[0]?.id).toBe(NAME_TYPE)
+    expect(names[0]?.fields.map(({ id, label, type }) => [id, label, type])).toEqual([[NAME_FIELD, 'Name', 'string']])
+  })
+
+  it('each slot asset has the name of its slot, and no other asset has a slot name', () => {
+    for (const slot of manifest.slots) {
+      const named = model.assets.filter((asset) =>
+        asset.components.some(
+          (component) => component.type === NAME_TYPE && component.fields[NAME_FIELD] === slot.name,
+        ),
+      )
+      expect(
+        named.map((asset) => asset.id),
+        slot.name,
+      ).toEqual([slot.asset])
+    }
+  })
+
+  it('no slot asset has a width or a height value', () => {
+    for (const asset of model.assets) {
+      const image = asset.components.find((component) => component.type === IMAGE_TYPE)
+      expect(Object.keys(image?.fields ?? {}), asset.id).toEqual([IMAGE_BYTES_FIELD])
     }
   })
 

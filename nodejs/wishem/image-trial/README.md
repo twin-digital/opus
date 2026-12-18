@@ -424,26 +424,27 @@ wishem-image-trial measures <run>
 ```
 
 `measures` writes `private/measures.json` (a list of `name`, `value`, and `source`) and prints one line for each measure:
-the name, the value, and the source. It only reads the run folder and the copy. A value is a number, a text, or a table
+the name, the value, and the source. It reads the run folder, the copy, and the fixture project of `trial-game` in the checkout that runs it. Run it from the checkout of the pin. A value is a number, a text, or a table
 of numbers (printed as `key value, key value`).
 
-| Measure                                                                                   | Source                                                                            |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
-| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
-| `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
-| `judge runs of a slot`, `set judge runs`, `judge runs`                                    | the field `run` of the stages of the pipelines                                    |
-| `stock steps and written steps`                                                           | the stages of the pipelines (a stock step has a type of Wishem)                   |
-| `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
-| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
-| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |
-| `words of the wishes`                                                                     | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
-| `clicks`, `keys`                                                                          | `.wishem/driver/commands.jsonl`                                                   |
-| `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
-| `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
-| `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
-| `refused bundles` (always 0: the judge refuses no bundle)                                 | the note `refused` of the judge stages, and `result.json` of each submit          |
-| `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
+| Measure                                                                                     | Source                                                                            |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`             | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
+| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage)   | the pipelines of the copy                                                         |
+| `image cost of a slot`, `image cost of the run`, `image requests of a slot`                 | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
+| `judge runs of a slot`, `set judge runs`, `judge runs`                                      | the field `run` of the stages of the pipelines                                    |
+| `stock steps and written steps`                                                             | the stages of the pipelines (a stock step has a type of Wishem)                   |
+| `product type changes` (counts `added`, `changed`, `removed`; the target is 0 for each key) | `product/model/definitions` of the copy and of the fixture                        |
+| `runs of stages that cost money` (also the judge stages), `... cost no money`               | the field `run` of the stages of the pipelines                                    |
+| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                      | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
+| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`               | the session logs `.wishem/sessions/*.jsonl`                                       |
+| `words of the wishes`                                                                       | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
+| `clicks`, `keys`                                                                            | `.wishem/driver/commands.jsonl`                                                   |
+| `designer actions per passing slot`                                                         | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
+| `judge tokens`                                                                              | `private/model.jsonl`, `tokens` of each line                                      |
+| `criteria refusals`                                                                         | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
+| `refused bundles` (always 0: the judge refuses no bundle)                                   | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `criteria reachable`                                                                        | `criteriaReachable` of each submit and of `evaluation.json`                       |
 
 A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
 count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
