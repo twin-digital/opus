@@ -1,1 +1,3 @@
 T1-I1 | I | art-judge count changes have no real failing run (build missing) | fixed | ruling R1: fail3.txt (5 count failures on old tests) and pass5.txt (43 pass); report corrected
+F-I1 | I | Floor.tsx Props index signature gives "Problems 1 ERROR" in a fresh copy | fixed | commit 2d14de93a: explicit Props interface; Problems tab shows 0 errors (.superpowers/guide-run.txt)
+F-I2 | I | the play-tests do not catch a missing `frame: 0` at a hit during an explosion | fixed | commit 2d14de93a: explosion-frames.playtest.json (17 steps, 22 expects) and spec scenario; mutant fails at step 9, real code passes
