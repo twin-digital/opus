@@ -147,7 +147,7 @@ const makeWorld = async (
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200, ...options.limits },
     slots,
-    thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT },
+    thresholds: { picture: PICTURE_LIMIT, animation: PICTURE_LIMIT, screenshot: PICTURE_LIMIT, set: SET_LIMIT },
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
     ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
@@ -178,7 +178,7 @@ const evaluate = (world: World, baseline?: Parameters<typeof evaluateRun>[2]) =>
 const raise = (world: World) =>
   writeFile(
     join(world.privateFolder, 'run.json'),
-    JSON.stringify({ ...world.facts, thresholds: { picture: 99, set: 99 } }),
+    JSON.stringify({ ...world.facts, thresholds: { picture: 99, animation: 99, screenshot: 99, set: 99 } }),
   )
 
 const readJson = async (file: string): Promise<Record<string, unknown>> =>
@@ -277,8 +277,8 @@ describe('the lift of each slot', () => {
     await doSubmit(world)
     const queue = join(world.base, 'queue.txt')
     const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
-    // Order of the calls: the final picture, the set, the raw picture.
-    await writeFile(queue, `${line(70)}\n${line(70)}\n${line(40)}\n`)
+    // Order of the calls: the final picture, the screenshot, the set, the raw picture.
+    await writeFile(queue, `${line(70)}\n${line(70)}\n${line(70)}\n${line(40)}\n`)
     process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
 
     const done = await evaluate(world)
@@ -303,7 +303,7 @@ describe('the lift of each slot', () => {
       await doSubmit(world)
       const queue = join(world.base, 'queue.txt')
       const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
-      await writeFile(queue, [70, 70, ...order].map(line).join('\n') + '\n')
+      await writeFile(queue, [70, 70, 70, ...order].map(line).join('\n') + '\n')
       process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
 
       const done = await evaluate(world)

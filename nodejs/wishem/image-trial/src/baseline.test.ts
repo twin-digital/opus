@@ -132,7 +132,7 @@ const makeWorld = async (
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
     slots: runSlots,
-    thresholds: { picture: 41.5, set: 43.5 },
+    thresholds: { picture: 41.5, animation: 41.5, screenshot: 41.5, set: 43.5 },
     gates: GATES,
     judge: JUDGE,
     designerModel: 'designer-model',

@@ -108,7 +108,7 @@ const FACTS: Omit<RunFacts, 'project'> = {
   gatewayPort: 40999,
   limits: { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 },
   slots: ['enemy-a', 'enemy-b'],
-  thresholds: { picture: null, set: null },
+  thresholds: { picture: null, animation: null, screenshot: null, set: null },
   gates: {},
   judge: { samples: 1, model: 'judge-m', checkModel: 'check-m' },
   designerModel: 'd',
@@ -186,7 +186,7 @@ describe('calibrate', () => {
     >
     expect(saved).toMatchObject({ picture: 75, set: 72.5 })
     const facts = JSON.parse(await readFile(join(world.run, 'private', 'run.json'), 'utf8')) as RunFacts
-    expect(facts.thresholds).toEqual({ picture: null, set: null })
+    expect(facts.thresholds).toEqual({ picture: null, animation: null, screenshot: null, set: null })
     expect(JSON.stringify(saved)).not.toContain(CRITERIA_TEXT)
     const record = await readFile(join(world.run, 'private', 'model.jsonl'), 'utf8')
     expect(record).toContain('"phase":"operator"')

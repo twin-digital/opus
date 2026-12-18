@@ -67,7 +67,7 @@ Each path is absolute. The configuration file, the brief, and the criteria file 
 `<copy>`. `<copy>` is a copy of the trial game (`freshCopy` of `@thrashplay/wishem-trial-game`).
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
-`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). The key `leakCheck` (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host: with `off`, each note goes to the designer as the judge wrote it, cut to 500 characters. `init` also records `startSlots` in `run.json`: the sha256 of the slot file of each slot at the start. `submit` stops before any judge call, with no submit counted, when the slot file of a slot of the run has the same bytes as at the start. The text names each such slot and says to make the slot asset itself produce the picture. `run.json` holds the value of each key, and the report of `evaluate` has the line `- Leak check: <value>`. The workbench
+`judge`, `designerModel`, and `agentModel`. The key `thresholds` has `picture`, `animation`, `screenshot`, and `set`: each is a number from 0 to 100, or `null` before the calibration, and each is required. A configuration of trial 1 with no `thresholds.animation` ends `init` with `init: <file>: thresholds.animation is missing`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). The key `leakCheck` (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host: with `off`, each note goes to the designer as the judge wrote it, cut to 500 characters. `init` also records `startSlots` in `run.json`: the sha256 of the slot file of each slot at the start. `submit` stops before any judge call, with no submit counted, when the slot file of a slot of the run has the same bytes as at the start. The text names each such slot and says to make the slot asset itself produce the picture. `run.json` holds the value of each key, and the report of `evaluate` has the line `- Leak check: <value>`. The workbench
 passes `WISHEM_AGENT_MODEL` to `claude` of the in-app agent with `--model`. The four models (`designerModel`, `agentModel`, `judge.model`, and
 `judge.checkModel`) are texts, and `run.json` and the report hold them. The text `none` records a role with no model
 call. A missing key or a wrong value ends `init` with
@@ -168,21 +168,20 @@ wishem-image-trial submit <run>
 3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
    does not come, it prints the reason, exits with code 2, and counts no submit.
 4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
-   the final check on these copies only. It also copies the PNG file of each slot that a set gate (not `setPalette`)
-   reads, that is in the manifest, and that is not in the run: the frames of each animation, the series
-   (`shield-block`, `shield-block-2`, `shield-block-3`), the 12 floor tiles, and the four grounds of `contrast`.
-   The set gates use these copies, so they run for a run of a few slots. The judges and the gates of a slot do not use
-   them. A member slot that has no PNG file gives a `skipped` gate.
+   the final check on these copies only. It also copies the PNG file of each slot of the manifest that is not in the
+   run, so the folder has a file of each of the 35 slots. The set gates and the screenshot use these copies, so the
+   set gates run for a run of a few slots. The judges and the gates of a slot do not use them. A member slot that has no PNG file gives a `skipped` gate.
    A set gate with a member slot that is not in the run is advisory: the designer sees its verdict with the word
    `advisory`, and the result does not depend on it. The baseline arm uses the same gate files and the same rule.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
 
 The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
 `private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
-Each picture and the set get `judge.samples` samples (default 5), one after the other. The judge holds back no note. The notes of each judge pass through a scrub. The scrub replaces each run of 5 or more words that a note shares with the criteria by `[removed]`, and keeps the rest of the note. A scrubbed note counts as passed, not as refused. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
+Each picture, each animation, the screenshot, and the set get `judge.samples` samples (default 5), one after the other. The animation judge sees the frames of one animation in each call, and it runs for each animation whose frames are all slots of the run. The screenshot judge sees the screenshot of the game (608 x 688 pixels, drawn from the frozen files of the run and the gate files) one time in each submit. The screenshot is advisory when the scene holds a slot that is not in the run. The judge holds back no note. The notes of each judge pass through a scrub. The scrub replaces each run of 5 or more words that a note shares with the criteria by `[removed]`, and keeps the rest of the note. A scrubbed note counts as passed, not as refused. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
-name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes.
+name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes. The line of the first frame of a judged animation ends with `animation <score>: <notes>`, and the line is `fail` when that score is below `thresholds.animation`.
+The line `screenshot` comes after the slot lines and before the line `set`. It has `pass`, `fail`, or `advisory`, then `judge <score>: <notes>`. An advisory score does not change the result.
 A failed set gate is on the line of the slot that its `on` names, when that slot is in the run (for example `frames` of
 `enemy-a`, `contrast` of a slot). A failed set gate with no `on` (`setPalette`, `seams`), or with an `on` that is not a
 slot of the run, is on the line `set`. The line `set` also has the set score and its notes. The last line is
@@ -198,9 +197,9 @@ submit.
 
 ### The record of a submit
 
-`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that the set gates read and that are not in the run), each gate verdict with its
-measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens, the set
-gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that are not in the run), each gate verdict with its
+measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens (each slot, each animation with its `name`, the screenshot with `advisory: true` when it is advisory, and the set), the set
+gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds` (`picture`, `animation`, `screenshot`, `set`), `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status
@@ -502,7 +501,7 @@ or no `--path`, gives exit code 2.
 
 - `run-config.example.json`: a configuration for `init` with the gate set of the final check, the limits of image
   trial 2 (25 USD for the run, 3 USD for one slot group and for one slot, 300 minutes, `modelCalls` `null` for no safety
-  stop), `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
+  stop), the four `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
   `limits.groups` of each run configuration. The example holds the groups of the fixture: `enemy-a`, `enemy-b`,
   `enemy-c`, and `explosion` (the four frames of each animation), `shield-block` (3 slots), and `floor` (the 12 floor
   tiles). It has no `pin` path. The operator adds `pin`, the

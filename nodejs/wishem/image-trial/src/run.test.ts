@@ -39,7 +39,7 @@ const config = (): RunConfig => ({
   gatewayPort: 40213,
   limits: { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 200 },
   slots: 'all',
-  thresholds: { picture: null, set: null },
+  thresholds: { picture: null, animation: null, screenshot: null, set: null },
   gates: { palette: { maxColors: 16 } },
   judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
   designerModel: 'designer-model',
@@ -381,6 +381,16 @@ describe('the run configuration', () => {
   }
 
   it(
+    'refuses a configuration of trial 1 with no thresholds.animation',
+    async () => {
+      const { text, file } = await faultOf({ thresholds: { picture: 60, set: 70 } })
+
+      expect(text).toBe(`init: ${file}: thresholds.animation is missing\n`)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'names a missing key',
     async () => {
       const { text, file } = await faultOf({ limits: undefined })
@@ -399,7 +409,14 @@ describe('the run configuration', () => {
     ['slots', ['no-such-slot'], 'names no slot of the manifest: no-such-slot'],
     ['slots', 'some', 'is not a list of slot names or all'],
     ['thresholds', { picture: 101, set: null }, 'picture is not a number from 0 to 100 or null'],
-    ['thresholds', { picture: null }, 'set is missing'],
+    ['thresholds', { picture: null }, 'animation is missing'],
+    ['thresholds', { picture: null, animation: null }, 'screenshot is missing'],
+    [
+      'thresholds',
+      { picture: null, animation: null, screenshot: 101, set: null },
+      'screenshot is not a number from 0 to 100 or null',
+    ],
+    ['thresholds', { picture: null, animation: null, screenshot: null }, 'set is missing'],
     ['limits', { runUsd: 10, slotUsd: 2, minutes: 90 }, 'modelCalls is missing'],
     [
       'limits',
@@ -603,12 +620,15 @@ describe('the run configuration', () => {
   it(
     'accepts a list of slots of the manifest and numbers for the thresholds',
     async () => {
-      const made = await setup({ slots: ['floor-base'], thresholds: { picture: 60, set: 70 } })
+      const made = await setup({
+        slots: ['floor-base'],
+        thresholds: { picture: 60, animation: 60, screenshot: 60, set: 70 },
+      })
 
       const facts = await init(made)
 
       expect(facts.slots).toEqual(['floor-base'])
-      expect(facts.thresholds).toEqual({ picture: 60, set: 70 })
+      expect(facts.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 70 })
     },
     TEST_TIMEOUT_MS,
   )

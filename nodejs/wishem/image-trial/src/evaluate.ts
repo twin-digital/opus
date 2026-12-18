@@ -304,7 +304,12 @@ export const evaluateRun = async (
   const clock = options.clock ?? realClock
   const facts = await readRun(run)
   const { thresholds } = facts
-  if (thresholds.picture === null || thresholds.set === null) {
+  if (
+    thresholds.picture === null ||
+    thresholds.animation === null ||
+    thresholds.screenshot === null ||
+    thresholds.set === null
+  ) {
     throw new RunError('the run has no thresholds.')
   }
   const names = await slotNames(facts)

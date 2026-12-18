@@ -37,7 +37,7 @@ describe('run-config.example.json', () => {
     for (const slot of grouped) {
       expect(names).toContain(slot)
     }
-    expect(config.thresholds).toEqual({ picture: null, set: null })
+    expect(config.thresholds).toEqual({ picture: null, animation: null, screenshot: null, set: null })
     expect(config.judge.samples).toBe(5)
     expect(config.slots).toBe('all')
     expect(gateSetProblem(config.gates)).toBeUndefined()

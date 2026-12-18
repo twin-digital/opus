@@ -316,7 +316,12 @@ export const runBaseline = async (
   options: BaselineOptions = {},
 ): Promise<{ result: BaselineResult; report: string }> => {
   const facts = await readRun(run)
-  if (facts.thresholds.picture === null || facts.thresholds.set === null) {
+  if (
+    facts.thresholds.picture === null ||
+    facts.thresholds.animation === null ||
+    facts.thresholds.screenshot === null ||
+    facts.thresholds.set === null
+  ) {
     throw new RunError('the run has no thresholds.')
   }
   const gateProblem = gateSetProblem(facts.gates)

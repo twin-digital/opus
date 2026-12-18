@@ -20,7 +20,12 @@ const GATES = {
   contrast: {},
 }
 
-const facts = { slots: ['ship'], thresholds: { picture: 60, set: 50 }, gates: GATES, judge: {} } as unknown as RunFacts
+const facts = {
+  slots: ['ship'],
+  thresholds: { picture: 60, animation: 60, screenshot: 60, set: 50 },
+  gates: GATES,
+  judge: {},
+} as unknown as RunFacts
 
 describe('finalCheck with the real made check', () => {
   let copy: string
@@ -47,7 +52,10 @@ describe('finalCheck with the real made check', () => {
       run: facts,
       folder: copy,
       files: new Map([['ship', new Uint8Array(frozen)]]),
-      call: () => Promise.reject(new Error('no model call in this test')),
+      call: (request) =>
+        request.text.startsWith('Screenshot: ') ?
+          Promise.resolve({ text: '{"score": 50, "notes": []}', tokens: 1 })
+        : Promise.reject(new Error('no model call in this test')),
       criteriaMark: 'm',
     }).catch(() => ({ slots: [] }))
     return slots[0] ?? { made: 'threw', pass: false }

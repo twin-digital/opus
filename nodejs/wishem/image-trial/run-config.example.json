@@ -31,7 +31,7 @@
     }
   },
   "slots": "all",
-  "thresholds": { "picture": null, "set": null },
+  "thresholds": { "picture": null, "animation": null, "screenshot": null, "set": null },
   "gates": {
     "palette": { "colours": 24 },
     "body": { "share": 80 },
