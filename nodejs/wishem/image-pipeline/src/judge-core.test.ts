@@ -10,9 +10,12 @@ import {
   judgeSet,
   judgeSystemText,
   judgeVersion,
+  createLimiter,
   scaleUp,
   screenshotJudgeSystemText,
   setJudgeSystemText,
+  type JudgeCache,
+  type JudgeResult,
   type ModelCall,
   type NamedPicture,
   type Rgba,
@@ -492,5 +495,187 @@ describe('the notes of a judge result', () => {
     expect(requests).toHaveLength(3)
     expect(result.held).toBe(false)
     expect(result.notes).toEqual(['a'])
+  })
+})
+
+const byPixel = (request: ModelRequest): number =>
+  Number(decodeBytes(request.images[0] ?? new Uint8Array()).split(':')[1])
+
+/**
+ * A model call that holds each ask open for a few turns and tracks the highest count of open asks.
+ */
+const counting = (failWhen?: (open: number) => boolean) => {
+  const state = { open: 0, max: 0, calls: 0, failed: 0 }
+  const call: ModelCall = async (request) => {
+    state.calls += 1
+    state.open += 1
+    state.max = Math.max(state.max, state.open)
+    const open = state.open
+    for (let i = 0; i < 5; i += 1) {
+      await Promise.resolve()
+    }
+    state.open -= 1
+    if (failWhen?.(open) === true) {
+      state.failed += 1
+      throw new ModelCommandError('The model command failed: 429 rate limit exceeded')
+    }
+    return answer(byPixel(request) * 10)
+  }
+  return { call, state }
+}
+
+const pictures = [1, 2, 3, 4].map((fill) => named(picture(8, 8, fill), `slot-${fill}`))
+
+describe('the concurrency of the judge', () => {
+  const opts = (call: ModelCall, settings: object, extra: object = {}) => ({
+    call,
+    criteriaMark: MARK,
+    settings,
+    encode,
+    sleep: () => Promise.resolve(),
+    ...extra,
+  })
+
+  it('runs at most `concurrency` asks at once, and the pictures and samples together fill the limit', async () => {
+    const { call, state } = counting()
+    await judgePictures(pictures, opts(call, { samples: 5, concurrency: 4 }))
+    expect(state.max).toBe(4)
+    expect(state.calls).toBe(20)
+  })
+
+  it('runs one ask at a time when the concurrency is not set', async () => {
+    const { call, state } = counting()
+    await judgePictures(pictures, opts(call, { samples: 5 }))
+    expect(state.max).toBe(1)
+  })
+
+  it('gives the same results in the same order for the concurrency 1 and 8', async () => {
+    const one = counting()
+    const eight = counting()
+    const first = await judgePictures(pictures, opts(one.call, { samples: 5, concurrency: 1 }))
+    const second = await judgePictures(pictures, opts(eight.call, { samples: 5, concurrency: 8 }))
+    expect(eight.state.max).toBe(8)
+    expect(second).toEqual(first)
+    expect(second.map((one) => one.score)).toEqual([10, 20, 30, 40])
+  })
+
+  it('uses the concurrency 1 for a value that is not a whole number from 1 to 8', async () => {
+    for (const concurrency of [0, 9, 2.5, -1]) {
+      const { call, state } = counting()
+      await judgePictures(pictures.slice(0, 2), opts(call, { samples: 3, concurrency }))
+      expect(state.max).toBe(1)
+    }
+  })
+
+  it('lowers the concurrency on a rate limit error, waits in fixed steps, and gives the same results', async () => {
+    const waits: number[] = []
+    const limiter = createLimiter(4)
+    const { call, state } = counting((open) => open >= 3 && state.failed < 2)
+    const results = await judgePictures(
+      pictures,
+      opts(
+        call,
+        { samples: 5, concurrency: 4 },
+        { limiter, sleep: (ms: number) => (waits.push(ms), Promise.resolve()) },
+      ),
+    )
+    expect(state.failed).toBe(2)
+    expect(limiter.limit).toBeLessThan(4)
+    expect(waits.length).toBeGreaterThanOrEqual(1)
+    expect(waits.every((ms) => ms > 0 && ms <= 30_000)).toBe(true)
+    expect(results.map((one) => one.score)).toEqual([10, 20, 30, 40])
+    expect(results.every((one) => one.problem === undefined)).toBe(true)
+  })
+
+  it('stops the retries of a rate limit error at a limit and then gives the problem of the sample', async () => {
+    const waits: number[] = []
+    const { call } = counting(() => true)
+    const [result] = await judgePictures(
+      [pictures[0]],
+      opts(call, { samples: 1, concurrency: 2 }, { sleep: (ms: number) => (waits.push(ms), Promise.resolve()) }),
+    )
+    expect(waits.length).toBeGreaterThan(0)
+    expect(waits.length).toBeLessThanOrEqual(8)
+    expect(waits.slice(0, 4)).toEqual([2000, 5000, 10_000, 20_000])
+    expect(result.score).toBeUndefined()
+    expect(result.problem).toContain('0 of 1 samples are valid.')
+    expect(result.problem).toContain('429')
+  })
+})
+
+const memoryCache = (): JudgeCache & { store: Map<string, JudgeResult>; gets: string[] } => {
+  const store = new Map<string, JudgeResult>()
+  const gets: string[] = []
+  return {
+    store,
+    gets,
+    keyOf: (request, judge) => `${judge}|${request.model}|${request.text}|${request.images.map(decodeBytes).join(',')}`,
+    get: (key) => {
+      gets.push(key)
+      return Promise.resolve(store.get(key))
+    },
+    put: (key, result) => {
+      store.set(key, result)
+      return Promise.resolve()
+    },
+  }
+}
+
+describe('the cache of the judge', () => {
+  const opts = (call: ModelCall, cache: JudgeCache, settings: object = { samples: 2, concurrency: 4 }) => ({
+    call,
+    criteriaMark: MARK,
+    settings,
+    encode,
+    cache,
+  })
+
+  it('judges a picture one time, and marks a cached result with no tokens', async () => {
+    const cache = memoryCache()
+    const first = counting()
+    const one = await judgePictures(pictures, opts(first.call, cache))
+    expect(first.state.calls).toBe(8)
+    expect(one.every((result) => result.cached === undefined)).toBe(true)
+    const second = counting()
+    const two = await judgePictures(pictures, opts(second.call, cache))
+    expect(second.state.calls).toBe(0)
+    expect(two.map((result) => result.cached)).toEqual([true, true, true, true])
+    expect(two.map((result) => result.tokens)).toEqual([0, 0, 0, 0])
+    expect(two.map((result) => result.score)).toEqual(one.map((result) => result.score))
+    expect(two.map((result) => result.notes)).toEqual(one.map((result) => result.notes))
+  })
+
+  it('judges again only the pictures whose key is new, in order', async () => {
+    const cache = memoryCache()
+    await judgePictures(pictures, opts(counting().call, cache))
+    const changed = [pictures[0], named(picture(8, 8, 9), 'slot-2'), pictures[2], named(picture(8, 8, 8), 'slot-4')]
+    const run = counting()
+    const results = await judgePictures(changed, opts(run.call, cache))
+    expect(run.state.calls).toBe(4)
+    expect(results.map((result) => result.cached)).toEqual([true, undefined, true, undefined])
+    expect(results.map((result) => result.score)).toEqual([10, 90, 30, 80])
+  })
+
+  it('judges again for a new criteria mark, model, or sample count', async () => {
+    const cache = memoryCache()
+    await judgePictures([pictures[0]], opts(counting().call, cache))
+    for (const [mark, settings] of [
+      ['aaaaaaaaaaaa', { samples: 2 }],
+      [MARK, { samples: 2, model: 'other-model' }],
+      [MARK, { samples: 3 }],
+    ] as const) {
+      const run = counting()
+      const [result] = await judgePictures([pictures[0]], { ...opts(run.call, cache, settings), criteriaMark: mark })
+      expect(run.state.calls).toBe(settings.samples)
+      expect(result.cached).toBeUndefined()
+    }
+  })
+
+  it('does not keep a result with a problem', async () => {
+    const cache = memoryCache()
+    const bad: ModelCall = () => Promise.resolve({ text: 'not json', tokens: 1 })
+    const [result] = await judgePictures([pictures[0]], opts(bad, cache))
+    expect(result.problem).toBeDefined()
+    expect(cache.store.size).toBe(0)
   })
 })

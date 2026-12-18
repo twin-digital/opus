@@ -9,6 +9,7 @@ import { runCli } from './cli.js'
 import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
 import { lowestPrice } from './price.js'
 import { startRun, type RunFacts } from './run.js'
+import { slotFile } from '@thrashplay/wishem-trial-game'
 import { designerProblem, formatResult, runStatus, submit, type SubmitOptions } from './submit.js'
 import type { SubmitResult } from './final-check.js'
 
@@ -1084,5 +1085,58 @@ describe('submit of a copy with a broken model file', () => {
         (line) => JSON.parse(line) as unknown,
       ),
     ).toEqual([expect.objectContaining({ n: 1, result: 'no-result', line: 'submit 1: no-result' })])
+  })
+})
+
+describe('submit with the cache of the judge', () => {
+  const startedCalls = async (world: World): Promise<number> =>
+    lines(await readFile(join(world.privateFolder, 'model.jsonl'), 'utf8')).filter(
+      (line) => (JSON.parse(line) as { status: string }).status === 'started',
+    ).length
+
+  const slotJudges = async (world: World, n: number) =>
+    (
+      (await readJson(join(world.privateFolder, 'submits', String(n), 'result.json'))).slots as {
+        slot: string
+        judge?: { cached?: true; tokens: number }
+      }[]
+    ).map((one) => ({ slot: one.slot, cached: one.judge?.cached }))
+
+  it('judges again only the slot with a new picture in the next submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const high = { picture: 99, animation: 99, screenshot: 99, set: 99 }
+    const facts = (await readJson(join(world.privateFolder, 'run.json'))) as unknown as RunFacts
+    await writeFacts(world, { ...facts, thresholds: high })
+
+    await cli(world, ['submit'])
+    // 2 pictures, the screenshot, and the set
+    expect(await startedCalls(world)).toBe(4)
+    expect(await slotJudges(world, 1)).toEqual([
+      { slot: 'player-ship', cached: undefined },
+      { slot: 'enemy-a', cached: undefined },
+    ])
+
+    await cli(world, ['submit'])
+    expect(await startedCalls(world)).toBe(4 + 2)
+    expect(await slotJudges(world, 2)).toEqual([
+      { slot: 'player-ship', cached: true },
+      { slot: 'enemy-a', cached: true },
+    ])
+
+    await writeFile(
+      join(world.copy, slotFile('player-ship')),
+      picture(8, 8, (x) => (x < 4 ? BLUE : RED)),
+    )
+    await cli(world, ['submit'])
+    expect(await startedCalls(world)).toBe(4 + 2 + 3)
+    expect(await slotJudges(world, 3)).toEqual([
+      { slot: 'player-ship', cached: undefined },
+      { slot: 'enemy-a', cached: true },
+    ])
+
+    await writeFile(join(world.privateFolder, 'criteria.txt'), `${CRITERIA_TEXT} changed`)
+    await cli(world, ['submit'])
+    expect(await startedCalls(world)).toBe(4 + 2 + 3 + 4)
+    expect((await slotJudges(world, 4)).map((one) => one.cached)).toEqual([undefined, undefined])
   })
 })
