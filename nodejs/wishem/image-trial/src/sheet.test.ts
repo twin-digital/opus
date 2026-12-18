@@ -151,18 +151,18 @@ describe('writeContactSheets', () => {
     }
   })
 
-  it('draws the frames left to right at scale 2 with a gap of 2 black pixels on the floor-base ground', async () => {
+  it('draws the frames left to right at scale 2 with a gap of 4 black pixels (2 at scale 1) on the floor-base ground', async () => {
     const folder = await made()
     await writeContactSheets(folder, manifest, files)
     const strip = readPng(await readFile(join(folder, 'animation-walk.png')))
 
-    expect([strip.width, strip.height]).toEqual([8 + 2 + 8, 8])
+    expect([strip.width, strip.height]).toEqual([8 + 4 + 8, 8])
     expect(pixel(strip, 0, 0)).toEqual([255, 0, 0, 255])
     expect(pixel(strip, 7, 7)).toEqual([255, 0, 0, 255])
     expect(pixel(strip, 8, 0)).toEqual([0, 0, 0, 255])
-    expect(pixel(strip, 9, 7)).toEqual([0, 0, 0, 255])
-    expect(pixel(strip, 10, 0)).toEqual([0, 255, 0, 255])
-    expect(pixel(strip, 17, 7)).toEqual([0, 255, 0, 255])
+    expect(pixel(strip, 11, 7)).toEqual([0, 0, 0, 255])
+    expect(pixel(strip, 12, 0)).toEqual([0, 255, 0, 255])
+    expect(pixel(strip, 19, 7)).toEqual([0, 255, 0, 255])
   })
 
   it('writes the screenshot that drawScreenshot draws from the same files', async () => {

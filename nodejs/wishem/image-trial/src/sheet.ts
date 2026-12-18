@@ -116,11 +116,11 @@ const STRIP_SCALE = 2
 const animationStrip = (frames: readonly Image[], tile: Image | undefined): Uint8Array => {
   const width = Math.max(...frames.map((frame) => frame.width)) * STRIP_SCALE
   const height = Math.max(...frames.map((frame) => frame.height)) * STRIP_SCALE
-  const strip = blank(frames.length * (width + GAP) - GAP, height)
+  const strip = blank(frames.length * (width + GAP * STRIP_SCALE) - GAP * STRIP_SCALE, height)
   frames.forEach((frame, index) => {
     const cell = scaled(ground(width / STRIP_SCALE, height / STRIP_SCALE, tile), STRIP_SCALE)
     paste(cell, scaled(frame, STRIP_SCALE), 0, 0, true)
-    paste(strip, cell, index * (width + GAP), 0, false)
+    paste(strip, cell, index * (width + GAP * STRIP_SCALE), 0, false)
   })
   return writePng(strip)
 }

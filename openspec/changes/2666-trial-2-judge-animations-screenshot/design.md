@@ -118,7 +118,7 @@ The line of the first frame of a judged animation ends with `animation <score>: 
 `writeContactSheets(folder, manifest, files)` of `sheet.ts` writes these files with mode 0600:
 
 - `sheet.png` and `sheet-2x.png`: `drawSheets` with each cell filled with the `floor-base` picture, repeated from the left top corner of the cell, in place of the slot `background`. With no readable `floor-base`, the cell is black. A floor tile is drawn as each other slot. See owner decision 7.
-- `animation-<name>.png`: for each animation whose frames are all in `files`, the frames left to right, a gap of 2 black pixels, each frame on the `floor-base` ground, at scale 2.
+- `animation-<name>.png`: for each animation whose frames are all in `files`, the frames left to right with a gap of 2 black pixels between frames, each frame on the `floor-base` ground; the whole strip is at scale 2, so the gap is 4 pixels in the file, as in `sheet-2x.png`.
 - `screenshot.png`: `drawScreenshot(sceneOf(manifest), pictures)`. It has the pixels of the screenshot of the judge because both come from the same function and the same files.
 
 `evaluate` writes them into `private/`, `baseline` into `private/baseline/`, and `calibrate` into `private/calibration/<label>/` for each label. See owner decision 8.
