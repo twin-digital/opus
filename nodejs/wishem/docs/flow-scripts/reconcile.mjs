@@ -22,11 +22,12 @@ const reopenWhy = (released, state, facts) => {
 
 /**
  * Reopens, then releases. `state` is the folded state. `facts(id)` gives the log facts of an agent, `append(fields)`
- * writes one event line. Returns `{ released, reopened, unread, error }`: the claims that this pass released or
- * reopened, the claims that stay with an unreadable log, and the message of the first fault of `append`, or `null`.
- * A fault of one `append` does not stop the pass.
+ * writes one event line. `drain` is the drain session during a lead handover. The claims of the drain session stay, as
+ * the claims of the lead session stay. Returns `{ released, reopened, unread, error }`: the claims that this pass
+ * released or reopened, the claims that stay with an unreadable log, and the message of the first fault of `append`,
+ * or `null`. A fault of one `append` does not stop the pass.
  */
-export const reconcile = (state, { now = Date.now(), facts, append }) => {
+export const reconcile = (state, { now = Date.now(), facts, append, drain }) => {
   const reopened = []
   const released = []
   const unread = []
@@ -49,7 +50,7 @@ export const reconcile = (state, { now = Date.now(), facts, append }) => {
     )
     if (write({ ev: 'dispatched', ...fields, agent: entry.id, why, by: 'reconcile' })) reopened.push(entry)
   }
-  const current = state.leadSession ?? undefined
+  const current = drain === undefined ? (state.leadSession ?? undefined) : [state.leadSession, drain].filter(Boolean)
   for (const claim of state.agents) {
     if (!claim.id && !claim.tool_use_id) continue
     const { verdict, why } = claimVerdict(claim, {

@@ -8,6 +8,8 @@ import { test } from 'node:test'
 import { DEFAULT_LIMITS } from './limits.mjs'
 import { testFolder } from './test-folders.mjs'
 
+process.env.WISHEM_PROC_DIR = resolve(testFolder('work-lib-proc-'))
+
 test('work: tasks.md gives the state of each task and the current task', async () => {
   const { parseTasks, taskSummary } = await import('./work-lib.mjs')
   const tasks = parseTasks(
