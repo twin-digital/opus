@@ -635,12 +635,12 @@ const lines: Checks['lines'] = (p, s) => {
 }
 
 const linesFrames: Checks['linesFrames'] = (set, s) => {
-  const [first, ...rest] = set
+  const first = set.at(0)
   if (first === undefined) {
     return pass({ frames: 0 })
   }
   const firstLines = findLines(first.picture, s)
-  for (const { name, picture } of rest) {
+  for (const { name, picture } of set.slice(1)) {
     if (picture.width !== first.picture.width || picture.height !== first.picture.height) {
       continue
     }
