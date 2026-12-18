@@ -317,6 +317,222 @@ describe('series', () => {
   })
 })
 
+const framesOf = (names: readonly string[], pictures: readonly Rgba[]): NamedPicture[] =>
+  pictures.map((picture, index) => ({ name: names[index] ?? `frame ${index + 1}`, picture }))
+
+describe('frames', () => {
+  const GREEN: Pixel = [0, 255, 0, 255]
+  /**
+   * 100 pixels where the first `n` are green and the others red.
+   */
+  const greens = (n: number): Rgba => make(10, 10, (x, y) => (y * 10 + x < n ? GREEN : RED))
+  const NAMES = ['a', 'a-2', 'a-3']
+
+  it('passes steps of 20 percent and records each step', () => {
+    const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(20), greens(40)]), { loop: false })
+    expect(verdict).toEqual({ pass: true, reason: '', measures: { 'differ.a-2': 20, 'differ.a-3': 20 } })
+  })
+
+  it('fails a step under differMin and names both frames', () => {
+    const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(20), greens(20)]), { loop: false })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('a-3 differs from a-2 in 0 percent of the pixels, not 8 to 60 percent.')
+    expect(verdict.measures).toEqual({ 'differ.a-2': 20, 'differ.a-3': 0 })
+  })
+
+  it('fails a step over differMax', () => {
+    const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(70), greens(90)]), { loop: false })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('a-2 differs from a in 70 percent of the pixels, not 8 to 60 percent.')
+  })
+
+  it('passes a value equal to a limit', () => {
+    const set = framesOf(NAMES, [greens(0), greens(20), greens(40)])
+    expect(checks.frames(set, { loop: false, differMin: 20, differMax: 20 }).pass).toBe(true)
+    expect(checks.frames(set, { loop: false, differMin: 21 }).pass).toBe(false)
+    expect(checks.frames(set, { loop: false, differMax: 19 }).pass).toBe(false)
+  })
+
+  it('with loop true measures the step from the last frame to the first', () => {
+    const set = framesOf(NAMES, [greens(0), greens(20), greens(40)])
+    const verdict = checks.frames(set, { loop: true })
+    expect(verdict.pass).toBe(true)
+    expect(verdict.measures).toEqual({ 'differ.a': 40, 'differ.a-2': 20, 'differ.a-3': 20 })
+    const jump = checks.frames(set, { loop: true, differMax: 30 })
+    expect(jump.pass).toBe(false)
+    expect(jump.reason).toBe('a differs from a-3 in 40 percent of the pixels, not 8 to 30 percent.')
+    expect(checks.frames(set, { loop: false, differMax: 30 }).pass).toBe(true)
+  })
+
+  it('fails frames of two sizes', () => {
+    const verdict = checks.frames(framesOf(NAMES, [greens(0), make(5, 5), greens(40)]), { loop: false })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('a-2 is 5 x 5 pixels, not 10 x 10 like a.')
+  })
+})
+
+describe('growth', () => {
+  /**
+   * A picture of 50 by 50 pixels with an opaque pixel at each of two corners of a rectangle of `w` by `h`.
+   */
+  const rectangle = (w: number, h: number): Rgba =>
+    make(50, 50, (x, y) => ((x === 5 && y === 5) || (x === 4 + w && y === 4 + h) ? RED : CLEAR))
+  const NAMES = ['e', 'e-2', 'e-3', 'e-4']
+
+  it('passes frames that grow and records the areas of the rectangles', () => {
+    const verdict = checks.growth(
+      framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(5, 5)]),
+      {
+        grow: 10,
+      },
+    )
+    expect(verdict).toEqual({
+      pass: true,
+      reason: '',
+      measures: { 'area.e': 4, 'area.e-2': 9, 'area.e-3': 16, 'area.e-4': 25 },
+    })
+  })
+
+  it('fails a frame with an equal area and names both frames', () => {
+    const verdict = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(3, 3), rectangle(5, 5)]))
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('e-3 has an area of 9 pixels, less than 9.9 (the 9 of e-2 plus 10 percent).')
+  })
+
+  it('gives area 0 to a frame with no opaque pixel', () => {
+    const verdict = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), make(50, 50)]))
+    expect(verdict.pass).toBe(false)
+    expect(verdict.measures['area.e-4']).toBe(0)
+    expect(verdict.reason).toBe('e-4 has an area of 0 pixels, less than 17.6 (the 16 of e-3 plus 10 percent).')
+  })
+
+  it('passes an area equal to the limit and uses the grow setting', () => {
+    const set = framesOf(NAMES.slice(0, 2), [rectangle(2, 5), rectangle(11, 1)])
+    expect(checks.growth(set, { grow: 10 }).pass).toBe(true)
+    expect(checks.growth(set, { grow: 11 }).pass).toBe(false)
+  })
+})
+
+describe('seams', () => {
+  const GREY: Pixel = [192, 192, 192, 255]
+  const BLACK: Pixel = [0, 0, 0, 255]
+  const tiles = (at: (name: string, x: number, y: number) => Pixel, names = ['floor-base', 'floor-base-2']) =>
+    names.map((name) => ({ name, picture: make(4, 4, (x, y) => at(name, x, y)) }))
+  const RIGHT = { first: 'floor-base', second: 'floor-base-2', side: 'right' } as const
+
+  it('gives ratio 0 and the count of pairs for tiles of one colour', () => {
+    const set = tiles(() => GREY)
+    const pairs = [
+      RIGHT,
+      { ...RIGHT, side: 'below' as const },
+      { first: 'floor-base', second: 'floor-base', side: 'right' as const },
+    ]
+    expect(checks.seams(set, { tile: 4, pairs })).toEqual({ pass: true, reason: '', measures: { ratio: 0, pairs: 3 } })
+  })
+
+  it('fails a black right column and names the pair and the side', () => {
+    const set = tiles((name, x) => (name === 'floor-base' && x === 3 ? BLACK : GREY))
+    const verdict = checks.seams(set, {
+      tile: 4,
+      pairs: [RIGHT, { first: 'floor-base-2', second: 'floor-base-2', side: 'right' }],
+    })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.measures).toEqual({ ratio: 6, pairs: 2 })
+    expect(verdict.reason).toBe(
+      'The seam of floor-base and floor-base-2 (right) is 6 times the steps inside the tiles, more than 3.',
+    )
+  })
+
+  it('measures a below pair with rows', () => {
+    const set = tiles((name, _x, y) => (name === 'floor-base' && y === 3 ? BLACK : GREY))
+    const below = { ...RIGHT, side: 'below' } as const
+    const verdict = checks.seams(set, { tile: 4, pairs: [below] })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe(
+      'The seam of floor-base and floor-base-2 (below) is 6 times the steps inside the tiles, more than 3.',
+    )
+  })
+
+  it('names the first pair of equal ratios', () => {
+    const set = tiles(
+      (name, x) => (name !== 'floor-base-2' && x === 3 ? BLACK : GREY),
+      ['floor-base', 'floor-base-2', 'floor-patch'],
+    )
+    const other = { first: 'floor-patch', second: 'floor-base-2', side: 'right' } as const
+    expect(checks.seams(set, { tile: 4, pairs: [RIGHT, other] }).reason).toContain('floor-base and floor-base-2')
+    expect(checks.seams(set, { tile: 4, pairs: [other, RIGHT] }).reason).toContain('floor-patch and floor-base-2')
+  })
+
+  it('passes a ratio equal to ratio', () => {
+    const set = tiles((name, x) => (name === 'floor-base' && x === 3 ? BLACK : GREY))
+    expect(checks.seams(set, { tile: 4, pairs: [RIGHT], ratio: 6 }).pass).toBe(true)
+    expect(checks.seams(set, { tile: 4, pairs: [RIGHT], ratio: 5.99 }).pass).toBe(false)
+  })
+
+  it('fails a tile of the wrong size', () => {
+    const set = [
+      { name: 'floor-base', picture: make(4, 4, () => GREY) },
+      { name: 'floor-base-2', picture: make(5, 4, () => GREY) },
+    ]
+    const verdict = checks.seams(set, { tile: 4, pairs: [RIGHT] })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('floor-base-2 is 5 x 4 pixels, not 4 x 4.')
+  })
+})
+
+describe('contrast', () => {
+  const solid = (pixel: Pixel): Rgba => make(2, 2, () => pixel)
+  const ground = (name: string, pixel: Pixel): NamedPicture => ({ name, picture: solid(pixel) })
+  const BLACK = ground('black', [0, 0, 0, 255])
+
+  /**
+   * The lightness of a picture, from its difference to black.
+   */
+  const lightnessOf = (pixel: Pixel): number =>
+    checks.contrast(solid(pixel), [BLACK], { lightness: 0 }).measures['lightness.black'] ?? NaN
+
+  it('measures black 0, white 100, and other colours to two decimals', () => {
+    expect(lightnessOf([0, 0, 0, 255])).toBe(0)
+    expect(lightnessOf([255, 255, 255, 255])).toBe(100)
+    expect(lightnessOf([255, 0, 0, 255])).toBe(62.8)
+    expect(lightnessOf([0, 255, 0, 255])).toBe(86.64)
+    expect(lightnessOf([0, 0, 255, 255])).toBe(45.2)
+    expect(lightnessOf([128, 128, 128, 255])).toBe(59.99)
+  })
+
+  it('passes a picture that is far from each ground and records the differences', () => {
+    const verdict = checks.contrast(solid([128, 128, 128, 255]), [BLACK, ground('white', [255, 255, 255, 255])])
+    expect(verdict).toEqual({
+      pass: true,
+      reason: '',
+      measures: { 'lightness.black': 59.99, 'lightness.white': 40.01, lightness: 40.01 },
+    })
+  })
+
+  it('fails a picture too near a ground and names it', () => {
+    const verdict = checks.contrast(solid([128, 128, 128, 255]), [BLACK, ground('floor-patch', [136, 136, 136, 255])])
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('The picture differs from floor-patch in lightness by 2.69, less than 15.')
+    expect(verdict.measures.lightness).toBe(2.69)
+  })
+
+  it('passes a difference equal to lightness', () => {
+    expect(checks.contrast(solid([255, 255, 255, 255]), [BLACK], { lightness: 100 }).pass).toBe(true)
+    expect(checks.contrast(solid([255, 255, 255, 255]), [BLACK], { lightness: 100.01 }).pass).toBe(false)
+  })
+
+  it('ignores transparent pixels', () => {
+    const half = make(2, 1, (x) => (x === 0 ? [255, 255, 255, 255] : [0, 0, 0, 0]))
+    expect(checks.contrast(half, [BLACK]).measures['lightness.black']).toBe(100)
+  })
+
+  it('fails a picture with no opaque pixel', () => {
+    const verdict = checks.contrast(make(2, 2), [BLACK])
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('The picture has no opaque pixel.')
+  })
+})
+
 describe('coloursOf', () => {
   it('gives the sorted opaque colours as #rrggbb', () => {
     const picture = make(3, 1, (x) =>
