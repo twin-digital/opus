@@ -101,7 +101,7 @@ After a change of the code part of the product, the source SHALL check: the chan
 #### Scenario: A field removed from a definition
 
 - **WHEN** a person removes the field `color` from the definition file of the component type `Color`, and `Color.ts` and `ClearColor.tsx` use the field
-- **THEN** in 10 seconds the key `check` holds a row of `Color.ts` and a row of `ClearColor.tsx` or of `ClearColor.view.json`, with no change of a code file
+- **THEN** in 10 seconds the key `check` holds a row of `Color.ts` or of `Color.script.json` and a row of `ClearColor.tsx` or of `ClearColor.view.json`, with no change of a code file
 
 #### Scenario: A removed script
 

@@ -149,7 +149,7 @@ const start = async (page: Page) => {
 test('steps 1 to 4: a wait, a fault, the repair with Resume, a fault again, and Stop', async ({ page }) => {
   // Step 1.
   await start(page)
-  const wait = rowOf(page, 'Wait.script.json')
+  const wait = rowOf(page, 'waits for the field')
   await expect(wait).toHaveCount(1)
   await expect(cells(wait).nth(0)).toHaveText('Warning')
   await expect(cells(wait).nth(1)).toContainText(
@@ -158,7 +158,8 @@ test('steps 1 to 4: a wait, a fault, the repair with Resume, a fault again, and 
   await expect(cells(wait).nth(2)).toHaveText('Wait.script.json')
   await expect(cells(wait).nth(4)).toHaveText('Wait')
   await expect(tab(page)).toContainText('0 errors')
-  await expect(tab(page)).toContainText('1 warning')
+  await expect(rowOf(page, 'so the type Props has no member for it')).toHaveCount(1)
+  await expect(tab(page)).toContainText('2 warnings')
   await expectNoLeak(page)
 
   // Step 2.
@@ -194,7 +195,7 @@ test('steps 1 to 4: a wait, a fault, the repair with Resume, a fault again, and 
 
 test('step 5: the field comes back and the row of Wait leaves', async ({ page }) => {
   await start(page)
-  const wait = rowOf(page, 'Wait.script.json')
+  const wait = rowOf(page, 'waits for the field')
   await expect(wait).toHaveCount(1)
   const definition = JSON.parse(original.definition) as { fields: unknown[] }
   const withField = {

@@ -14,7 +14,7 @@ The facts of #1636, #1637, #1638, and the page are in `design-record.md`, "Conte
 
 Goals: acceptance criteria 1 to 12 of #1642.
 
-Non-goals: a check while the person types; a quick fix; the scripts and the views of the workbench; a change of the agent tools or of `createCodeChecker`; a change of the key `scripts` or `views`; a row for each helper file that no script or view imports.
+Non-goals: a check while the person types; a quick fix; the scripts and the views of the workbench; a change of the agent tools; a change of the key `scripts` or `views`; a row for each helper file that no script or view imports.
 
 ## Decisions
 
@@ -78,13 +78,13 @@ The first pass starts when the source starts and the part `product` is there, or
 
 ### D10: One row for a syntax error, on the page
 
-`joinProblems` removes a row of another source when the check reports the same syntax error (spec `wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The rule is on the page, so the part keeps each fact, and the counts and the go-to use the joined list. A row of `scripts` must hold `ERR_INVALID_TYPESCRIPT_SYNTAX`; a row of `views` must be an `error` with a line, and the check row must start with `TS1`. Reason: a load fault that is not a syntax error (a missing package, a throw at the load) is a second fault, and the panel keeps it.
+`joinProblems` removes a row of another source when the check reports the same syntax error (spec `wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The rule is on the page, so the part keeps each fact, and the counts and the go-to use the joined list. A row of `scripts` must hold `ERR_INVALID_TYPESCRIPT_SYNTAX`; a row of `views` must be an `error` with a line, and the check row must start with `TS1`. The run failure row of a failed play (`withRunFailure`) is also not shown when a check row of the source `script` reports the same syntax error, so Run with a syntax error keeps one row. Reason: a load fault that is not a syntax error (a missing package, a throw at the load) is a second fault, and the panel keeps it.
 
 ## Decisions of the planner (R1 to R5)
 
 The plan follows each item. The owner can change each one at the plan review.
 
-- **R1: An own checker, not the checker of the tool server.** The start script makes a second `createCodeChecker`, so `agent` does not change and a wish never waits behind a check of the panel. Cost: a second code check process while both check; each ends after 60 s with no check.
+- **R1: An own checker, not the checker of the tool server.** The start script makes a second `createCodeChecker`, so a wish never waits behind a check of the panel. Cost: a second code check process while both check; each ends after 60 s with no check.
 - **R2: The source reads the hub, not the disk** (D1).
 - **R3: A change of `installed.product` checks each file** (D4), so a row `TS2307 Cannot find module 'png'` leaves after the install of `png`. The issue does not name it.
 - **R4: The progress is one constant `message` row** (D7): no new component.
@@ -344,7 +344,7 @@ Each step is an automated test. The results are the results after the change. Th
 (3) Restore `Color.ts`: in 10 s the key `check` has no row of `Color.ts`.
 (4) Save `Count.ts` as `export default {`: in 10 s the key `check` holds one row of `Count.ts` with the line 1, a column, and a message that starts with `TS1005 `; the key `scripts` holds the row of the loader (the page hides it, step 4). Restore.
 (5) Add `label: string` to the props of `Count.tsx` and read it in the view: in 10 s the key `check` holds an `error` row of the source `view`, the file `Count.tsx`, and a line. Restore.
-(6) Remove the field `color` from `model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json`: in 10 s the key `check` holds a row of `Color.ts` and a row of `ClearColor.tsx` or `ClearColor.view.json`, and no code file changed. Restore.
+(6) Remove the field `color` from `model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json`: in 10 s the key `check` holds a row of `Color.ts` or `Color.script.json` and a row of `ClearColor.tsx` or `ClearColor.view.json`, and no code file changed. Restore.
 (7) Save `Count.ts` with 60 lines `export const aN: number = 'x'` (N from 0 to 59) after its code: in 10 s the key `check` holds 50 `error` rows of `Count.ts` and the row `10 more problems of Count.ts are not shown.`. Restore.
 (8) In each step, no text of the part holds the temporary folder.
 (9) The start runs with `WISHEM_TEST_CODE_CHECK_LOG=1` (a test hook of `start.ts`, as `WISHEM_TEST_HOLD_START`; only the tests set it). The source then prints `wishem: test: the code check of <name> starts` before each `checkCode`. Save `Count.ts` with the slow types of `UNION` (a copy in `src/test/slow-types.ts`). The test waits for this line for `Count` (the check of `Color` came first, so the code check process already runs), and sends the signal after that line. The slow types keep the check running for up to 10 s. Send SIGINT to the process group of the workbench (`process.kill(-pid, 'SIGINT')`, as Ctrl+C; the test spawns with `detached: true`). Then check that the record of the hub has no `problems/set` of the key `check` after the signal, that the code check process (a child of the workbench process whose command line holds `check/process`, read from `/proc`) is gone (`untilGone` of `src/test/process-gone.ts`, 20 s, expected 2 s), and that the exit code is 0.
@@ -359,7 +359,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 4: the panel in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=code-check` (new file `tests/code-check.guide.spec.ts`, the server `code-check` of `scripts/e2e-server.ts` with `--hold-code-check`, which holds the first `checkCode` until `GET /__code-check-release`). Each wait 10 s (expected 3 s); timeout 90 s.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=code-check -- tests/code-check.guide.spec.ts` (new file `tests/code-check.guide.spec.ts`, the server `code-check` of `scripts/e2e-server.ts` with `--hold-code-check`, which holds the first `checkCode` until `GET /__code-check-release`). Each wait 10 s (expected 3 s); timeout 90 s.
 
 (1) Open the page: the stage draws the product, Run gives `Running`, and the tab `Problems` shows the row `The code check of the scripts and the views runs.`. Call `/__code-check-release`: in 30 s the panel shows `No problems.`.
 (2) Save `Count.ts` as `export default {`: the panel shows one row of `Count.ts`, `Error`, `1:<column>`, a message that starts with `TS1005`, and the tab shows `1 error`.
@@ -368,19 +368,19 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 5: the measurement
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, the pid from `onStarted`, read after `idle()` and before `close()`), and `benchRssMb` (the RSS of the bench process before and after). Expected first pass: about 2 s for each file (80 s); with more than 120 s, the run uses `WISHEM_HEAVY_TIMEOUT_MS` with the reason. It removes the folder.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/code-check-bench.ts` (new). It makes a product with 20 scripts and 20 views in a temporary folder (copies of the fixture under new names and new component types), runs the first pass with a real checker, and prints one JSON line: `files`, `firstPassMs`, `perFileMs` (median and maximum), `checkProcessPeakMb` (`VmHWM` of `/proc/<pid>/status` of the code check process, the pid from `onStarted`, read after `idle()` and before `close()`), and `benchRssMb` (the RSS of the bench process before and after). The measured first pass is in "Measurements". With more than 120 s, the run uses `WISHEM_HEAVY_TIMEOUT_MS` with the reason. It removes the folder.
 
 ## Measurements
 
-Task 4 fills this table from step 5 on the branch, 3 runs, and gives the median.
+Step 5 on the branch, 3 runs, the median of each value. The first file takes about 0.55 s; each next file takes about 25 ms, because the checker keeps its process.
 
-| Measure                      | Value    |
-| ---------------------------- | -------- |
-| Files                        | 40       |
-| First pass                   | (Task 4) |
-| One file, median and maximum | (Task 4) |
-| Code check process, peak     | (Task 4) |
-| Bench process, RSS change    | (Task 4) |
+| Measure                      | Value                    |
+| ---------------------------- | ------------------------ |
+| Files                        | 40                       |
+| First pass                   | 1.76 s                   |
+| One file, median and maximum | 24 ms, 557 ms            |
+| Code check process, peak     | 308 MB                   |
+| Bench process, RSS change    | 120 MB to 126 MB (+6 MB) |
 
 ## Risks / Trade-offs
 
