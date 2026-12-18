@@ -79,7 +79,9 @@ const growthSteps = (gates: Gates): number[] =>
       .filter(([key]) => key.startsWith('area.'))
       .map(([, area]) => area)
     return areas.flatMap((area, index) =>
-      index === 0 || areas[index - 1] === 0 ? [] : [Math.round((area / areas[index - 1] - 1) * 10_000) / 100],
+      index === 0 || areas[index - 1] === 0 ?
+        []
+      : [Math.floor(((area - areas[index - 1]) * 10_000) / areas[index - 1]) / 100],
     )
   })
 

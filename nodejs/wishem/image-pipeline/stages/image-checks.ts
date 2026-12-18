@@ -204,7 +204,7 @@ const body: Checks['body'] = (p, s) => {
   }
   const share = (largestBody(p) / opaque) * 100
   const measures = { share: percent(share), opaque }
-  return share >= limit ?
+  return percent(share) >= limit ?
       pass(measures)
     : fail(
         `The largest body is ${String(percent(share))} percent of the opaque pixels, less than ${String(limit)}.`,
@@ -285,7 +285,7 @@ const series: Checks['series'] = (set, s) => {
     { name: three.name, value: keep3, min: s?.keep3Min ?? 30, max: s?.keep3Max ?? 50 },
   ]
   for (const { name, value, min, max } of ranges) {
-    if (value < min || value > max) {
+    if (percent(value) < min || percent(value) > max) {
       return fail(
         `${name} keeps ${String(percent(value))} percent of the opaque pixels, not ${String(min)} to ${String(max)} percent.`,
         measures,
@@ -323,7 +323,7 @@ const frames: Checks['frames'] = (set, s) => {
   for (const { frame, value } of steps) {
     measures[`differ.${frame.name}`] = percent(value)
   }
-  const bad = steps.find(({ value }) => value < min || value > max)
+  const bad = steps.find(({ value }) => percent(value) < min || percent(value) > max)
   return bad === undefined ?
       pass(measures)
     : fail(
@@ -429,7 +429,7 @@ const seams: Checks['seams'] = (set, s) => {
     }
   }
   const measures = { ratio: percent(worst?.ratio ?? 0), pairs: s.pairs.length }
-  return worst === undefined || worst.ratio <= limit ?
+  return worst === undefined || measures.ratio <= limit ?
       pass(measures)
     : fail(
         `The seam of ${worst.pair.first} and ${worst.pair.second} (${worst.pair.side}) is ${String(measures.ratio)} times the steps inside the tiles, more than ${String(limit)}.`,

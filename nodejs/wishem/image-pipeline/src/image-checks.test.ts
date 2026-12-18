@@ -132,6 +132,18 @@ describe('body', () => {
     expect(verdict.reason).toBe('The largest body is 60 percent of the opaque pixels, less than 80.')
   })
 
+  it('passes a largest body of 79.996 percent with a limit of 80', () => {
+    const verdict = checks.body(
+      make(200, 200, (x, y) =>
+        y * 200 + x < 19_999 ? RED
+        : y >= 101 && (y - 101) * 200 + x < 5001 ? RED
+        : CLEAR,
+      ),
+    )
+    expect(verdict.measures.share).toBe(80)
+    expect(verdict.pass).toBe(true)
+  })
+
   it('counts a diagonal touch as one group', () => {
     const verdict = checks.body(
       make(4, 4, (x, y) =>
@@ -197,6 +209,13 @@ describe('series', () => {
   const first = make(100, 2, (_x, y) => (y === 0 ? RED : CLEAR))
   const keep = (source: Rgba, count: number): Rgba =>
     make(100, 2, (x, y) => (y === 0 && x < count && source.data[(y * 100 + x) * 4 + 3] === 255 ? RED : CLEAR))
+
+  it('passes a series that keeps 64.996 percent with keep2Min 65', () => {
+    const big = (count: number): Rgba => make(250, 100, (x, y) => (y * 250 + x < count ? RED : CLEAR))
+    const verdict = checks.series(named(big(25_000), big(16_249), big(10_000)), { keep2Min: 65 })
+    expect(verdict.measures.keep2).toBe(65)
+    expect(verdict.pass).toBe(true)
+  })
 
   it('passes a series with 75 and 40 percent kept', () => {
     const second = keep(first, 75)
@@ -277,6 +296,13 @@ describe('frames', () => {
   it('passes steps of 20 percent and records each step', () => {
     const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(20), greens(40)]), { loop: false })
     expect(verdict).toEqual({ pass: true, reason: '', measures: { 'differ.a-2': 20, 'differ.a-3': 20 } })
+  })
+
+  it('passes a step of 19.996 percent with differMin 20', () => {
+    const wide = (n: number): Rgba => make(3, 1667, (x, y) => (y * 3 + x < n ? GREEN : RED))
+    const verdict = checks.frames(framesOf(NAMES, [wide(0), wide(1000), wide(2000)]), { loop: false, differMin: 20 })
+    expect(verdict.pass).toBe(true)
+    expect(verdict.measures).toEqual({ 'differ.a-2': 20, 'differ.a-3': 20 })
   })
 
   it('fails a step under differMin and names both frames', () => {
@@ -413,6 +439,14 @@ describe('seams', () => {
     const set = tiles((name, x) => (name === 'floor-base' && x === 3 ? BLACK : GREY))
     expect(checks.seams(set, { tile: 4, pairs: [RIGHT], ratio: 6 }).pass).toBe(true)
     expect(checks.seams(set, { tile: 4, pairs: [RIGHT], ratio: 5.99 }).pass).toBe(false)
+  })
+
+  it('passes a largest ratio that rounds to the limit', () => {
+    const edge: Pixel = [196, 204, 192, 255]
+    const set = tiles((name, x) => (name === 'floor-base' && x === 3 ? edge : GREY))
+    const verdict = checks.seams(set, { tile: 4, pairs: [RIGHT], ratio: 5.33 })
+    expect(verdict.measures.ratio).toBe(5.33)
+    expect(verdict.pass).toBe(true)
   })
 
   it('fails a tile of the wrong size', () => {

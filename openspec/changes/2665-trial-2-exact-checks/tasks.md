@@ -49,5 +49,5 @@ Interfaces: consumes `finalCheckGates` of Task 2 and `readAssetSlots`; produces 
 ## Workflow follow-up
 
 - Add one changeset for each distinct change: `@thrashplay/wishem-image-pipeline` minor (the checks `frames`, `growth`, `seams`, and `contrast`), `@thrashplay/wishem-image-pipeline` major (the check `pair` is removed), `@thrashplay/wishem-image-trial` major (the final check runs the gates of trial 2 and refuses a gate set with `pair`), and `@thrashplay/wishem-image-trial` minor (`calibrate` proposes the gate settings).
-- Step 6 of "The test guide" is the work of #2671.
+- The owner step of "The test guide" is the work of #2671.
 - Archive the change after the final review.

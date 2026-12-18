@@ -397,7 +397,7 @@ describe('the gate settings of calibrate', () => {
       bad: range(4.69, 4.69),
       proposed: 20.4,
     })
-    expect(saved.gates['growth.grow']).toEqual({ good: range(56.25, 77.78), middle: null, bad: null, proposed: 56.2 })
+    expect(saved.gates['growth.grow']).toEqual({ good: range(56.25, 77.77), middle: null, bad: null, proposed: 56.2 })
     expect(saved.gates['series.keep2Min']).toEqual({ good: null, middle: null, bad: null, proposed: null })
     expect(saved.gates['seams.ratio']).toEqual({ good: range(0, 0), middle: range(255, 255), bad: null, proposed: 0 })
     expect(saved.gates['contrast.lightness']).toEqual({
@@ -415,7 +415,7 @@ describe('the gate settings of calibrate', () => {
     expect(lines).toContain(
       'gate frames.differMin: good 4.69 to 20.31, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 4.6',
     )
-    expect(lines).toContain('gate growth.grow: good 56.25 to 77.78, middle no value, bad no value, proposed 56.2')
+    expect(lines).toContain('gate growth.grow: good 56.25 to 77.77, middle no value, bad no value, proposed 56.2')
     expect(lines).toContain(
       'gate body.share: good 92.86 to 94.12, middle 93.75 to 94.12, bad 88.89 to 94.12, proposed 92.8',
     )
@@ -441,6 +441,48 @@ describe('the gate settings of calibrate', () => {
 
   it('writes no setting into the configuration of the run', async () => {
     expect(await readFile(join(world.run, 'private', 'run.json'), 'utf8')).toBe(before)
+  })
+})
+
+describe('the growth steps of calibrate', () => {
+  const bar = (width: number, height: number): Uint8Array =>
+    draw(
+      8,
+      Array.from({ length: width * height }, (_, i): [number, number, Colour] => [
+        i % width,
+        Math.floor(i / width),
+        WHITE,
+      ]),
+    )
+  const frames = (...sizes: (readonly [number, number])[]): Pictures =>
+    Object.fromEntries(
+      sizes.map(([width, height], i) => [i === 0 ? 'explosion' : `explosion-${String(i + 1)}`, bar(width, height)]),
+    )
+
+  it('rounds a growth step down to two decimals and keeps an exact step', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(
+      {
+        good: frames([7, 1], [8, 1], [8, 2]),
+        middle: frames([5, 1], [6, 1], [6, 2]),
+        bad: frames([1, 1], [2, 1], [2, 2]),
+      },
+      { slots: 'all' },
+    )
+
+    const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+    const saved = JSON.parse(await readFile(join(world.run, 'private', 'calibration.json'), 'utf8')) as {
+      gates: Record<string, unknown>
+    }
+    expect(saved.gates['growth.grow']).toEqual({
+      good: range(14.28, 100),
+      middle: range(20, 100),
+      bad: range(100, 100),
+      proposed: 14.2,
+    })
+    expect(formatCalibration(done)).toContain(
+      'gate growth.grow: good 14.28 to 100, middle 20 to 100, bad 100 to 100, proposed 14.2',
+    )
   })
 })
 
