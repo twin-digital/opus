@@ -16,7 +16,7 @@ import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './
 import { readJsonLines, readKey } from './gateway.js'
 import { ensureOperatorToken } from './model-command.js'
 import { createPricer, usdText, type Pricer } from './price.js'
-import { readRun, readVision } from './run.js'
+import { readRun } from './run.js'
 import { designerProblem, designerRefusal, modelBin } from './submit.js'
 
 /**
@@ -214,44 +214,57 @@ export const scaleNearest = (
   return { width, height, data }
 }
 
-const ART_SECTIONS = new Set(['world', 'requirements'])
-
-const headingName = (line: string): string | undefined => {
-  const match = /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)
-  return match === null ? undefined : (
-      match[1]
-        .replace(/:$/, '')
-        .replace(/^the\s+/i, '')
-        .toLowerCase()
-    )
+/**
+ * The prompts file that `baselinePrompts` of the run config names: `groups` gives one full prompt for each slot group of
+ * `limits.groups`, and `tileset` gives the prompts `lower`, `upper`, and `transition` of the floor.
+ */
+export interface BaselinePrompts {
+  groups: Readonly<Record<string, unknown>>
+  tileset: Readonly<Record<string, unknown>>
 }
 
 /**
- * The art-direction part of a brief: the sections that have the heading `The world` or `Requirements`. The title line
- * and each other section (the job, submit, limits, notes) are dropped. Gives an empty text when the brief has no such
- * section.
+ * Reads the prompts file. Throws a `RunError` for a file that cannot be read or is not a JSON object.
  */
-export const artDirection = (brief: string): string => {
-  const kept: string[] = []
-  let keep = false
-  for (const line of brief.split('\n')) {
-    const name = headingName(line)
-    if (name !== undefined) {
-      keep = ART_SECTIONS.has(name)
-    }
-    if (keep) {
-      kept.push(line)
-    }
+export const readBaselinePrompts = async (file: string | undefined): Promise<BaselinePrompts> => {
+  if (file === undefined) {
+    throw new RunError('the run config has no baselinePrompts file.')
   }
-  return kept.join('\n').trim()
+  const text = await readFile(file, 'utf8').catch(() => {
+    throw new RunError('the baseline prompts file cannot be read.')
+  })
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new RunError('the baseline prompts file is not valid JSON.')
+  }
+  if (!isTable(data)) {
+    throw new RunError('the baseline prompts file is not a JSON object.')
+  }
+  return { groups: isTable(data.groups) ? data.groups : {}, tileset: isTable(data.tileset) ? data.tileset : {} }
 }
 
 /**
- * The plain prompt of a slot: the art direction of the brief, then the name, the size, and the role (the description) of
- * the slot.
+ * The prompt `value` of `name`: a text of 1 to 2000 characters. Throws a `RunError` for another value.
  */
-export const plainPrompt = (art: string, slot: AssetSlot): string =>
-  `${art}\n\nPicture: ${slot.name}, ${String(slot.width)}x${String(slot.height)}. ${slot.description}`.trim()
+export const checkedPrompt = (name: string, value: unknown): string => {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new RunError(`the baseline prompt ${name} is missing.`)
+  }
+  if (value.length > PROMPT_LIMIT) {
+    throw new RunError(
+      `the baseline prompt ${name} has ${String(value.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
+    )
+  }
+  return value
+}
+
+/**
+ * The frames of an animate answer. The real service gives the first frame that it got, then the 4 new frames: the arm
+ * takes the last `FRAMES` images.
+ */
+export const animateFrames = (images: readonly Uint8Array[]): Uint8Array[] => images.slice(-FRAMES)
 
 /**
  * The action text of an animation: the description of its first frame slot and the loop text.
@@ -404,7 +417,7 @@ const exchange = async (
 }
 
 /**
- * One request of the arm. A 200 answer with `image` gives the picture. A 202 answer with `background_job_id` starts the
+ * One request of the arm. An answer with `image` gives the picture. An answer with `background_job_id` (status 200 or 202) starts the
  * wait: the job is read every `waitMs` until it is `completed` or `failed`, within one deadline of `timeoutMs` that
  * starts at the request. The pictures of a completed job are `last_response.images`.
  */
@@ -434,7 +447,7 @@ export const requestService = async (
     return done({ status: first.status, price, cost: 0, error: `The image service answered ${String(first.status)}.` })
   }
   const jobId = first.table.background_job_id
-  if (first.status !== 202 || typeof jobId !== 'string') {
+  if (typeof jobId !== 'string') {
     const image = isTable(first.table.image) ? first.table.image.base64 : undefined
     return done(
       { status: first.status, price, cost: usdOf(first.table) ?? price },
@@ -499,6 +512,7 @@ interface Unit {
     corners: ReadonlyMap<string, Corners>
     lower: string
     upper: string
+    transition: string
     upperSlot: string
     tile: number
   }
@@ -513,8 +527,8 @@ const readable = (bytes: Uint8Array) => {
 }
 
 /**
- * The baseline arm of a run: the brief and the slot list of the run go to the image service as one plain prompt for
- * each slot (the art direction of the brief and the name, size, and role of the slot), with no Wishem stage. Each slot
+ * The baseline arm of a run: the prompt of each slot group (the file of `baselinePrompts` in the run config) goes to the
+ * image service as the plain prompt of the first slot of the group, with no Wishem stage. Each slot
  * gets `BASELINE_OPTIONS` options, and the judge picks the best one by its picture score. The picked pictures get the
  * final check of a submit (the gates, the picture judge, and the set judge).
  *
@@ -524,7 +538,7 @@ const readable = (bytes: Uint8Array) => {
  * requested again. A slot whose size the service does not take gets its requests at the nearest size with the same
  * aspect ratio, and each option is scaled to the slot size with nearest-neighbour. A slot with no such size gets no
  * request. Rejects with a `RunError` before the first request when the run has no thresholds, no valid gate set, no
- * brief, no criteria, a brief with no art section, a prompt above 2000 characters, or no key.
+ * criteria, no prompts file, a slot group with no prompt, a prompt above 2000 characters, or no key.
  */
 export const runBaseline = async (
   run: string,
@@ -546,20 +560,22 @@ export const runBaseline = async (
   if ((await readBaseline(run)) !== undefined) {
     throw new RunError('the baseline of the run exists.')
   }
-  const brief = await readFile(join(run, PRIVATE, 'brief.md'), 'utf8').catch(() => {
-    throw new RunError('the brief file cannot be read.')
-  })
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
-  const vision = await readVision(run, facts).catch(() => {
-    throw new RunError('the vision file of the run cannot be read.')
-  })
-  const art = vision ?? artDirection(brief)
-  if (art === '') {
-    throw new RunError(
-      vision === undefined ? 'the brief has no art section (The world or Requirements).' : 'the vision file is empty.',
-    )
+  const prompts = await readBaselinePrompts(facts.baselinePrompts)
+  const groupOf = new Map<string, string>()
+  for (const [group, names] of Object.entries(facts.limits.groups ?? {})) {
+    for (const name of names) {
+      groupOf.set(name, group)
+    }
+  }
+  const promptOfUnit = (members: readonly AssetSlot[]): string => {
+    const group = members.map(({ name }) => groupOf.get(name)).find((one) => one !== undefined)
+    if (group === undefined) {
+      throw new RunError(`the slot ${members[0].name} is in no slot group of limits.groups.`)
+    }
+    return checkedPrompt(`of the group ${group}`, prompts.groups[group])
   }
   const manifest = await readAssetSlots(facts.project)
   const inRun = new Set(
@@ -618,17 +634,9 @@ export const runBaseline = async (
       if (lowerSlot === undefined || upperSlot === undefined) {
         throw new RunError('the floor has no slot with four lower corners and no slot with four upper corners.')
       }
-      const [lower, upper] = [plainPrompt(art, lowerSlot), plainPrompt(art, upperSlot)]
-      for (const [slotName, text] of [
-        [lowerSlot.name, lower],
-        [upperSlot.name, upper],
-      ] as const) {
-        if (text.length > PROMPT_LIMIT) {
-          throw new RunError(
-            `the plain prompt of the slot ${slotName} has ${String(text.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
-          )
-        }
-      }
+      const lower = checkedPrompt('tileset.lower', prompts.tileset.lower)
+      const upper = checkedPrompt('tileset.upper', prompts.tileset.upper)
+      const transition = checkedPrompt('tileset.transition', prompts.tileset.transition)
       units.push({
         name,
         animation: undefined,
@@ -638,7 +646,7 @@ export const runBaseline = async (
         description: lower,
         size: { width: floor.tile, height: floor.tile },
         resized: false,
-        floor: { corners, lower, upper, upperSlot: upperSlot.name, tile: floor.tile },
+        floor: { corners, lower, upper, transition, upperSlot: upperSlot.name, tile: floor.tile },
       })
       continue
     }
@@ -659,12 +667,7 @@ export const runBaseline = async (
     if (resized) {
       scaled.push({ slot: first.name, ...size })
     }
-    const description = plainPrompt(art, first)
-    if (description.length > PROMPT_LIMIT) {
-      throw new RunError(
-        `the plain prompt of the slot ${first.name} has ${String(description.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
-      )
-    }
+    const description = promptOfUnit(members)
     units.push({ name, animation, members, first, transparent, description, size, resized })
   }
   const key = options.key ?? (await readKey())
@@ -761,6 +764,7 @@ export const runBaseline = async (
           {
             lower_description: unit.floor.lower,
             upper_description: unit.floor.upper,
+            transition_description: unit.floor.transition,
             tile_size: unit.size,
             mode: 'pro',
             transition_size: 0,
@@ -812,7 +816,7 @@ export const runBaseline = async (
         continue
       }
       for (const [index, member] of unit.members.entries()) {
-        await keep(member, option, sent.images[index])
+        await keep(member, option, animateFrames(sent.images)[index])
       }
     }
   }

@@ -26,8 +26,10 @@ describe('run-config.example.json', () => {
     const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
 
     const names = (await readAssetSlots()).slots.map((slot) => slot.name)
-    const { config, checkSlots } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', () =>
-      Promise.resolve(names),
+    const { config, checkSlots } = parseConfig(
+      JSON.stringify({ ...data, pin: '/made/up/pin', baselinePrompts: '/made/up/prompts.json' }),
+      'example',
+      () => Promise.resolve(names),
     )
 
     await expect(checkSlots()).resolves.toBeUndefined()
@@ -43,11 +45,20 @@ describe('run-config.example.json', () => {
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
 
+  it('refuses a baselinePrompts path that is not absolute', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
+
+    expect(() =>
+      parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin', baselinePrompts: 'prompts.json' }), 'example', SLOTS),
+    ).toThrow(new RunError('example: baselinePrompts is not an absolute path'))
+  })
+
   it('has leakCheck off and baseline true', async () => {
     const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
 
     expect(data.leakCheck).toBe('off')
     expect(data.baseline).toBe(true)
+    expect(typeof data.baselinePrompts).toBe('string')
   })
 
   it('has the gate set of trial 2 with the defaults, and no pair', async () => {
@@ -98,6 +109,7 @@ describe('run-config.example.json', () => {
       [
         'agentModel',
         'baseline',
+        'baselinePrompts',
         'designerModel',
         'gatewayPort',
         'gates',

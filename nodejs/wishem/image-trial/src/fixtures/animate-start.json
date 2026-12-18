@@ -1,0 +1,10 @@
+{
+  "usage": null,
+  "background_job_id": "f852a23e-7d41-472b-b78a-1a68fdf20985",
+  "status": "processing",
+  "enhanced_prompt": "The block gently tilts toward the left, pivoting on its base with a rhythmic, measured cadence before shifting its center of gravity to lean fluidly toward the right. This swaying motion mimics a steady, pendulous swing, maintaining solid physical weight as the edges shift slightly against the background. The movement remains contained within the original boundaries, ensuring the structure appears to rock back and forth with consistent momentum and mechanical precision. Static camera, completely locked-off shot. Maintain the crisp 2D pixel art aesthetic, thick outlines, flat colors, and the strict original perspective throughout the entire fluid animation.",
+  "enhance_usage": {
+    "type": "usd",
+    "usd": 0.0006765
+  }
+}
