@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
@@ -139,7 +139,13 @@ describe('init makes the run folder', () => {
 
       expect(result).toEqual({ code: 0, out: `init: ${made.run}\n`, err: '' })
       const privateFolder = join(made.run, 'private')
-      expect((await readdir(privateFolder)).sort()).toEqual(['brief.md', 'criteria.txt', 'run.json', 'secrets.json'])
+      expect((await readdir(privateFolder)).sort()).toEqual([
+        'brief.md',
+        'criteria.txt',
+        'designer-settings.json',
+        'run.json',
+        'secrets.json',
+      ])
       expect(await modeOf(privateFolder)).toBe(0o700)
       expect(await readFile(join(privateFolder, 'brief.md'), 'utf8')).toBe(await readFile(made.brief, 'utf8'))
     },
@@ -903,6 +909,183 @@ describe('the usage', () => {
 
       expect(result.code).toBe(2)
       expect(result.err).toContain('usage:')
+    },
+    TEST_TIMEOUT_MS,
+  )
+})
+
+describe('init makes the work folder and the designer settings', () => {
+  const saved = { xdg: process.env.XDG_CONFIG_HOME, secrets: process.env.WISHEM_SECRETS_FILE }
+  afterEach(() => {
+    for (const [key, value] of [
+      ['XDG_CONFIG_HOME', saved.xdg],
+      ['WISHEM_SECRETS_FILE', saved.secrets],
+    ] as const) {
+      if (value === undefined) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
+    }
+  })
+
+  const settingsOf = async (run: string): Promise<{ permissions: Record<string, unknown> }> =>
+    JSON.parse(await readFile(join(run, 'private', 'designer-settings.json'), 'utf8')) as {
+      permissions: Record<string, unknown>
+    }
+
+  const expected = (made: Setup, stores: string[]) => {
+    const work = join(made.run, 'work')
+    const kit = join(made.base, 'kit')
+    return {
+      permissions: {
+        defaultMode: 'dontAsk',
+        additionalDirectories: [made.project, work],
+        allow: [
+          `Read(/${made.project}/**)`,
+          `Read(/${work}/**)`,
+          'Bash(wishem-driver *)',
+          `Bash(wishem-image-trial submit ${made.run})`,
+          `Bash(wishem-image-trial status ${made.run})`,
+          `Bash(wishem-image-trial pictures ${made.run})`,
+        ],
+        deny: [
+          `Read(/${join(made.run, 'private')}/**)`,
+          `Read(/${kit}/**)`,
+          `Read(/${pin.folder}/**)`,
+          ...stores.map((file) => `Read(/${file})`),
+          ...[join(made.run, 'private'), kit, pin.folder].flatMap((folder) => [
+            `Bash(*${folder}/*)`,
+            `Bash(*${folder})`,
+            `Bash(*${folder} *)`,
+          ]),
+          ...stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+        ],
+      },
+    }
+  }
+
+  const bashDenied = (settings: { permissions: Record<string, unknown> }, command: string): boolean =>
+    (settings.permissions.deny as string[])
+      .filter((rule) => rule.startsWith('Bash(') && rule.endsWith(')'))
+      .some((rule) =>
+        new RegExp(
+          `^${rule
+            .slice(5, -1)
+            .split('*')
+            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .join('.*')}$`,
+        ).test(command),
+      )
+
+  it(
+    'denies a shell command that names a private place, and none that only shares its start',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      const made = await setup()
+      const kit = join(made.base, 'kit')
+      const run = join(made.base, 'kit-run')
+      await init(made, { run })
+      const settings = await settingsOf(run)
+      const store = join(homedir(), '.config', 'wishem', 'secrets.json')
+
+      for (const command of [
+        `wishem-image-trial submit ${run}`,
+        `wishem-image-trial status ${run}`,
+        `wishem-image-trial pictures ${run}`,
+        'wishem-driver shot a.png',
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(false)
+      }
+      for (const command of [
+        `cat ${kit}/x`,
+        `cat ${kit}`,
+        `ls ${kit}`,
+        `cat ${kit}/brief.md`,
+        `cat ${join(run, 'private')}/state.json`,
+        `cat ${pin.folder}/a`,
+        `cat ${store}`,
+        `cat ${store} | x`,
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(true)
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes work/ (mode 0700), writes work to run.json, and writes the settings (mode 0600) with the user store',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      delete process.env.XDG_CONFIG_HOME
+      const made = await setup()
+      const facts = await init(made)
+
+      const work = join(made.run, 'work')
+      expect(facts.work).toBe(work)
+      expect((await readRun(made.run)).work).toBe(work)
+      expect(await readdir(work)).toEqual([])
+      expect(await modeOf(work)).toBe(0o700)
+      expect(await modeOf(join(made.run, 'private', 'designer-settings.json'))).toBe(0o600)
+      expect(await settingsOf(made.run)).toEqual(expected(made, [join(homedir(), '.config', 'wishem', 'secrets.json')]))
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'names the store of WISHEM_SECRETS_FILE after the user store, and the XDG store as the user store',
+    async () => {
+      process.env.XDG_CONFIG_HOME = '/xdg/home'
+      process.env.WISHEM_SECRETS_FILE = '/given/store/secrets.json'
+      const made = await setup()
+      await init(made)
+
+      expect(await settingsOf(made.run)).toEqual(
+        expected(made, ['/xdg/home/wishem/secrets.json', '/given/store/secrets.json']),
+      )
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a run folder inside the trial kit, and makes no folder',
+    async () => {
+      const made = await setup()
+      const run = join(made.base, 'kit', 'runs', '1')
+      const before = await filesOf(made.base)
+
+      await expect(init(made, { run })).rejects.toThrow(`the run folder must be outside ${join(made.base, 'kit')}`)
+      const result = await cli(cliArgs({ ...made, run }))
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: `init: the run folder must be outside ${join(made.base, 'kit')}\n`,
+      })
+      expect(await filesOf(made.base)).toEqual(before)
+      expect(await exists(join(made.base, 'kit', 'runs'))).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a copy inside the trial kit, and a run folder or a copy inside the pin',
+    async () => {
+      const made = await setup()
+      const kit = join(made.base, 'kit')
+      const before = await filesOf(made.base)
+
+      await expect(init(made, { project: join(kit, 'copy') })).rejects.toThrow(`the project must be outside ${kit}`)
+      await expect(init(made, { run: join(pin.folder, 'run') })).rejects.toThrow(
+        `the run folder must be outside ${pin.folder}`,
+      )
+      await expect(init(made, { project: join(pin.folder, 'copy') })).rejects.toThrow(
+        `the project must be outside ${pin.folder}`,
+      )
+      expect(await filesOf(made.base)).toEqual(before)
+      expect(await exists(made.run)).toBe(false)
+      expect(await exists(join(pin.folder, 'run'))).toBe(false)
     },
     TEST_TIMEOUT_MS,
   )

@@ -10,6 +10,7 @@ export type ParsedCommand =
       wishem?: string
       port?: number
       hubPort?: number
+      work?: string
       width: number
       startLimit: number
     }
@@ -24,7 +25,7 @@ export type ParsedCommand =
   | { command: 'close'; project?: string }
 
 export const USAGE = `usage:
-  wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--width <px>] [--start-limit <s>]
+  wishem-driver open <project> [--wishem <command>] [--port <n>] [--hub-port <n>] [--work <folder>] [--width <px>] [--start-limit <s>]
   wishem-driver wish <text> [--project <folder>]
   wishem-driver wait-reply [--timeout <s>] [--project <folder>]
   wishem-driver click <label> [--in <name>] [--project <folder>]
@@ -50,7 +51,7 @@ const COMMANDS: readonly Command[] = [
 ]
 
 const OPTIONS = {
-  open: ['wishem', 'port', 'hub-port', 'width', 'start-limit'],
+  open: ['wishem', 'port', 'hub-port', 'work', 'width', 'start-limit'],
   wish: ['project'],
   'wait-reply': ['timeout', 'project'],
   click: ['in', 'project'],
@@ -139,6 +140,7 @@ export const parseCommand = (argv: string[]): ParsedCommand => {
         ...(values.wishem === undefined ? {} : { wishem: values.wishem }),
         ...optional('port', port('port', values.port)),
         ...optional('hubPort', port('hub-port', values['hub-port'])),
+        ...(values.work === undefined ? {} : { work: values.work }),
         width: positive('width', values.width) ?? 1500,
         startLimit: positive('start-limit', values['start-limit']) ?? 180,
       }

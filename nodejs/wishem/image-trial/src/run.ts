@@ -4,6 +4,7 @@ import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/prom
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { builtInDefinitions, SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { checkPin, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { parseConfig, RunError, type RunConfig } from './config.js'
@@ -21,6 +22,10 @@ export interface RunFacts extends RunConfig {
   pinCommit: string
   pinSha256: string
   createdAt: string
+  /**
+   * The absolute path of `<run>/work`. Absent for a run that `init` made before the work folder.
+   */
+  work?: string
   /**
    * The sha256 of the slot file of each slot of the manifest at `init`. A slot with no file is not in the table. Absent for a run that `init` made before the table.
    */
@@ -40,6 +45,7 @@ export interface RunFacts extends RunConfig {
 }
 
 const PRIVATE = 'private'
+const WORK = 'work'
 const MODEL_FOLDER = ['workbench', 'model']
 
 const sha256Of = (data: Uint8Array | string): string => createHash('sha256').update(data).digest('hex')
@@ -111,6 +117,54 @@ export interface InitOptions {
   repo?: string
 }
 
+/**
+ * The permission settings of Claude Code for the designer agent: it may read the copy and the work folder, and it may
+ * run the driver and three commands of the run. It may not read or name a private place.
+ */
+export interface DesignerSettings {
+  permissions: {
+    defaultMode: 'dontAsk'
+    additionalDirectories: string[]
+    allow: string[]
+    deny: string[]
+  }
+}
+
+/**
+ * Makes the settings of the designer agent. `kit` holds the folders of the trial kit, and `stores` the secret store files.
+ * Each path is absolute.
+ */
+export const designerSettings = (facts: {
+  run: string
+  project: string
+  work: string
+  kit: readonly string[]
+  pin: string
+  stores: readonly string[]
+}): DesignerSettings => {
+  const folders = [join(facts.run, PRIVATE), ...facts.kit, facts.pin]
+  return {
+    permissions: {
+      defaultMode: 'dontAsk',
+      additionalDirectories: [facts.project, facts.work],
+      allow: [
+        `Read(/${facts.project}/**)`,
+        `Read(/${facts.work}/**)`,
+        'Bash(wishem-driver *)',
+        `Bash(wishem-image-trial submit ${facts.run})`,
+        `Bash(wishem-image-trial status ${facts.run})`,
+        `Bash(wishem-image-trial pictures ${facts.run})`,
+      ],
+      deny: [
+        ...folders.map((folder) => `Read(/${folder}/**)`),
+        ...facts.stores.map((file) => `Read(/${file})`),
+        ...folders.flatMap((folder) => [`Bash(*${folder}/*)`, `Bash(*${folder})`, `Bash(*${folder} *)`]),
+        ...facts.stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+      ],
+    },
+  }
+}
+
 const PATH_NAMES = ['run', 'project', 'config', 'brief', 'criteria'] as const
 
 const read = async (name: string, file: string): Promise<string> => {
@@ -143,6 +197,17 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   const { config, checkSlots } = parseConfig(configText, options.config, async () =>
     (await readAssetSlots(project)).slots.map(({ name }) => name),
   )
+  const kit = [...new Set([options.config, options.brief, options.criteria].map((file) => dirname(file)))]
+  for (const folder of [...kit, config.pin]) {
+    for (const [name, path] of [
+      ['run folder', run],
+      ['project', project],
+    ] as const) {
+      if (isInside(folder, path)) {
+        throw new RunError(`the ${name} must be outside ${folder}`)
+      }
+    }
+  }
   await checkSlots()
 
   const entries = await readdir(run).catch((error: unknown) => {
@@ -186,6 +251,7 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     pinCommit: checked.pin.commit,
     pinSha256: checked.pinSha256,
     createdAt: new Date().toISOString(),
+    work: join(run, WORK),
     startSlots,
   }
   const token = randomBytes(16).toString('hex')
@@ -202,6 +268,15 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   await put('brief.md', briefText)
   await put('secrets.json', `${JSON.stringify({ version: 1, secrets: { pixellab: token } }, null, 2)}\n`)
   await put('criteria.txt', criteria)
+  const work = join(run, WORK)
+  await mkdir(work, { mode: 0o700 })
+  await chmod(work, 0o700)
+  const stores = [secretStoreFile({ ...process.env, WISHEM_SECRETS_FILE: '' })]
+  if ((process.env.WISHEM_SECRETS_FILE ?? '') !== '') {
+    stores.push(secretStoreFile(process.env))
+  }
+  const settings = designerSettings({ run, project, work, kit, pin: config.pin, stores })
+  await put('designer-settings.json', `${JSON.stringify(settings, null, 2)}\n`)
 
   await addServices(project, `http://127.0.0.1:${String(config.gatewayPort)}/v2`)
   return facts

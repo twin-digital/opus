@@ -70,10 +70,11 @@ export interface SubmitOptions {
   hold?: (point: 'locked' | 'frozen') => Promise<void>
 }
 
-interface Ended {
-  why: 'pass' | 'time' | 'money' | 'model-calls'
+export interface Ended {
+  why: 'pass' | 'time' | 'money' | 'model-calls' | 'read-denied'
   at: string
   submit?: number
+  file?: string
 }
 
 interface RunState {
@@ -149,6 +150,24 @@ const takeLock = async (run: string, clock: Clock): Promise<() => Promise<void>>
       throw new RunError('a submit runs.')
     }
     await clock.sleep(LOCK_POLL_MS)
+  }
+}
+
+/**
+ * Writes the end of a run under the lock of the run. A run that has an end keeps it. Gives the end that the run has.
+ */
+export const endRun = async (run: string, ended: Ended, options: { clock?: Clock } = {}): Promise<Ended> => {
+  const clock = options.clock ?? realClock
+  const free = await takeLock(run, clock)
+  try {
+    const state = await readState(run)
+    if (state.ended !== undefined) {
+      return state.ended
+    }
+    await writeState(run, { ...state, ended })
+    return ended
+  } finally {
+    await free()
   }
 }
 
