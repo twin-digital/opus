@@ -45,7 +45,12 @@ export const UndoBar = ({ undo, lastSeq, redo, note, disabledReason, busy, line,
     : undefined
   const shown = line !== undefined && line.text !== '' ? line : undefined
   return (
-    <section aria-label='Changes' data-last-seq={lastSeq} tabIndex={-1} className='border-b border-line px-4 py-2 outline-none'>
+    <section
+      aria-label='Changes'
+      data-last-seq={lastSeq}
+      tabIndex={-1}
+      className='border-b border-line px-4 py-2 outline-none'
+    >
       <div className='flex flex-wrap items-start gap-x-3 gap-y-2'>
         <Button
           aria-keyshortcuts='Control+Z'
