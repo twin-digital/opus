@@ -34,10 +34,10 @@ Read: design.md "Context", D2, D4, "Rules of the tests", "Interfaces"
 
 Files: `nodejs/wishem/workbench-app/src/start.views.in-process.test.ts` (new), `nodejs/wishem/workbench-app/src/start.test.ts`, `nodejs/wishem/workbench-app/src/test/start-in-process.ts`
 
-- [ ] 3.1 Write `src/start.views.in-process.test.ts` with each case of D4 that moves, and the helpers that they use, mapped by the table of D2. Keep each check. Run the file until it passes.
-- [ ] 3.2 For each moved case, break the code that it checks, run the case, record the failing line, and put the code back.
-- [ ] 3.3 Remove the moved cases and the case "writes and changes no generated file with --no-view-types" from `start.test.ts`. Check that "writes the generated file of a sidecar that arrives before the scan of the watcher ends" and the describe "in this process" stay. Run `start.test.ts` and `start.views.in-process.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`.
-- [ ] 3.4 Run `start.views.in-process.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run.
+- [x] 3.1 Write `src/start.views.in-process.test.ts` with each case of D4 that moves, and the helpers that they use, mapped by the table of D2. Keep each check. Run the file until it passes.
+- [x] 3.2 For each moved case, break the code that it checks, run the case, record the failing line, and put the code back.
+- [x] 3.3 Remove the moved cases and the case "writes and changes no generated file with --no-view-types" from `start.test.ts`. Check that "writes the generated file of a sidecar that arrives before the scan of the watcher ends" and the describe "in this process" stay. Run `start.test.ts` and `start.views.in-process.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`.
+- [x] 3.4 Run `start.views.in-process.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run.
 
 ## Task 4: The tasks module of e2e-server
 

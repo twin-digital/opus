@@ -1,17 +1,6 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { request as httpRequest } from 'node:http'
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -23,6 +12,7 @@ import { createWishList } from '@thrashplay/wishem-agent'
 import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
+import { openTestLink } from './test/start-in-process.js'
 import { importHeaders, pngHeader } from './test/import-http.js'
 import { watchServers } from './test/watch-servers.js'
 
@@ -65,19 +55,6 @@ const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
-
-/**
- * Opens a link at the address with one input subsystem and one output subsystem.
- */
-const openTestLink = async (address: string) => {
-  const socket = new WebSocket(address)
-  const channel = await webSocketChannel(socket)
-  const link = await openLink(channel, [
-    { id: 'tester', kind: 'input' },
-    { id: 'reader', kind: 'output' },
-  ])
-  return { link, socket, tester: link.ports.tester, reader: link.ports.reader }
-}
 
 /**
  * The JSON text of the part `store` that the hub gives at the address.
@@ -1238,11 +1215,6 @@ describe('the start script of the workbench', () => {
       )
     }
     const sidecarText = () => readFileSync(join(views, 'AppBar.view.json'), 'utf8')
-    const generatedLines = (run: Run) =>
-      run
-        .output()
-        .split('\n')
-        .filter((line) => line.includes('.view.gen.ts'))
     const waitFor = (check: () => boolean, run: Run) => until(check, () => run.output(), 20000)
 
     /**
@@ -1265,87 +1237,6 @@ describe('the start script of the workbench', () => {
       expect(existsSync(join(views, 'Header.view.gen.ts'))).toBe(false)
       expect(readFileSync(join(views, 'Header.view.json'), 'utf8')).toBe(bare)
     }
-
-    it('writes the generated file when the script starts', { timeout: 30000 }, async () => {
-      const { run } = await startReady()
-
-      await waitFor(() => readGenerated().includes('readonly title: string | undefined'), run)
-
-      await waitFor(() => run.output().includes('wishem: wrote AppBar.view.gen.ts: added title'), run)
-    })
-
-    it(
-      'writes the new comment, and prints one line with no prop name, after a label changes',
-      { timeout: 30000 },
-      async () => {
-        const { run } = await startReady()
-        await waitFor(() => readGenerated().includes('readonly title'), run)
-        const sidecarBefore = sidecarText()
-
-        setLabel('heading')
-        await waitFor(() => readGenerated().includes('The field "heading"'), run)
-
-        expect(readGenerated()).toContain('readonly title: string | undefined')
-        expect(readGenerated()).not.toContain('readonly heading')
-        await waitFor(() => run.output().includes('wishem: changed AppBar.view.gen.ts\n'), run)
-        expect(generatedLines(run).filter((line) => line.includes('changed'))).toEqual([
-          'wishem: changed AppBar.view.gen.ts',
-        ])
-        expect(run.output()).not.toContain('added heading')
-        expect(sidecarText()).toBe(sidecarBefore)
-      },
-    )
-
-    it('changes no generated file and prints no line after a change to state.json', { timeout: 30000 }, async () => {
-      const { run, link } = await startReady()
-      await waitFor(() => readGenerated().includes('readonly title'), run)
-      const stale = `${readGenerated()}// stale\n`
-      writeFileSync(generated(), stale)
-
-      const file = join(model, 'state.json')
-      writeFileSync(file, readFileSync(file, 'utf8').replace('"Wishem"', '"Changed"'))
-      await waitFor(() => run.output().includes('wishem: link at'), run)
-      await vi.waitFor(async () => {
-        expect(await readStore(link)).toContain('"Changed"')
-      })
-      // A later change to a label proves that the earlier change ran no generator.
-      setLabel('heading')
-      await waitFor(() => readGenerated().includes('The field "heading"'), run)
-      await waitFor(() => run.output().includes('wishem: changed AppBar.view.gen.ts\n'), run)
-
-      expect(generatedLines(run).filter((line) => line.includes('changed'))).toEqual([
-        'wishem: changed AppBar.view.gen.ts',
-      ])
-    })
-
-    it(
-      'writes the prop map and the generated file of a new sidecar, with one line for the sidecar',
-      { timeout: 30000 },
-      async () => {
-        const { run } = await startReady()
-        await waitFor(() => existsSync(generated()), run)
-
-        writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
-
-        await waitFor(() => existsSync(join(views, 'Header.view.gen.ts')), run)
-        await waitFor(() => run.output().includes('wishem: wrote Header.view.gen.ts: added title, renames'), run)
-        await waitFor(() => run.output().includes('wishem: changed Header.view.json: added title, renames'), run)
-        expect(JSON.parse(readFileSync(join(views, 'Header.view.json'), 'utf8'))).toEqual({
-          kind: 'react',
-          componentType: APP_BAR,
-          props: { title: TITLE, renames: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45' },
-        })
-        // The write of the sidecar starts one more run. A second line would come in a short time.
-        // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
-        await new Promise((resolve) => setTimeout(resolve, 1000))
-        expect(
-          run
-            .output()
-            .split('\n')
-            .filter((line) => line.includes('Header.view.json')),
-        ).toEqual(['wishem: changed Header.view.json: added title, renames'])
-      },
-    )
 
     it(
       'writes the generated file of a sidecar that arrives before the scan of the watcher ends',
@@ -1382,33 +1273,6 @@ describe('the start script of the workbench', () => {
         } finally {
           await workbench.close()
         }
-      },
-    )
-
-    it(
-      'prints the error and continues to serve the page when two labels give one name',
-      { timeout: 30000 },
-      async () => {
-        const { run, page, link } = await startReady()
-        await waitFor(() => readGenerated().includes('readonly title'), run)
-
-        const text = JSON.parse(readFileSync(definition(), 'utf8')) as { fields: object[] }
-        text.fields.push({ id: 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03', label: 'Title', type: 'string' })
-        writeFileSync(definition(), JSON.stringify(text))
-        // The generator reads the labels that the hub holds, so wait for the hub before the new sidecar.
-        await vi.waitFor(
-          async () => {
-            expect(await readStore(link)).toContain('"Title"')
-          },
-          { timeout: 20000 },
-        )
-        writeFileSync(join(views, 'Header.view.json'), JSON.stringify({ kind: 'react', componentType: APP_BAR }))
-
-        await waitFor(() => run.output().includes('wishem: error: Header.view.json:'), run)
-        expect(run.output()).toContain('give the same name "title"')
-        expect(readGenerated()).toContain('readonly title')
-        expect((await fetch(page)).status).toBe(200)
-        expect(run.child.exitCode).toBeNull()
       },
     )
 
@@ -1496,16 +1360,6 @@ describe('the start script of the workbench', () => {
       },
     )
 
-    it('writes and changes no generated file with --no-view-types', { timeout: 30000 }, async () => {
-      const run = start(['--port', '0', '--hub-port', '0', '--no-view-types'])
-      await waitFor(() => run.output().includes('wishem: workbench at'), run)
-      const link = /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(run.output())?.[1] ?? ''
-
-      await expectNoWrites(link)
-
-      expect(generatedLines(run)).toEqual([])
-    })
-
     it('writes and changes no generated file with viewTypes false', { timeout: 30000 }, async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
       vite.createServer.mockImplementation(actual.createServer)
@@ -1521,288 +1375,6 @@ describe('the start script of the workbench', () => {
         await expectNoWrites(workbench.linkUrl)
       } finally {
         await workbench.close()
-      }
-    })
-  })
-
-  describe('the product links and the product views', () => {
-    const SAMPLE_SCRIPTS = join(sampleProduct, '..', 'scripts')
-    let product = ''
-    let productViews = ''
-
-    beforeEach(() => {
-      product = join(folder, 'product')
-      cpSync(sampleProduct, product, { recursive: true })
-      productViews = join(folder, 'product-views')
-      cpSync(sampleViews, productViews, { recursive: true })
-    })
-
-    const startProduct = async (extra: string[] = ['--product-views', productViews]) => {
-      const run = start([
-        '--port',
-        '0',
-        '--hub-port',
-        '0',
-        '--product',
-        product,
-        '--product-scripts',
-        SAMPLE_SCRIPTS,
-        ...extra,
-      ])
-      await until(
-        () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
-        () => run.output(),
-      )
-      const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1]
-      if (page === undefined) {
-        expect.fail(`the script stopped with no address:\n${run.output()}`)
-      }
-      return { run, page, socketBase: page.replace('http:', 'ws:') }
-    }
-
-    /**
-     * Starts the construct `play` through the link of the workbench.
-     */
-    const startPlay = async (run: Run, socketBase: string) => {
-      const workbench = await openTestLink(`${socketBase}link`)
-      await workbench.tester.submit(constructInputs.start('play'))
-      await until(
-        () => run.output().includes('construct play runs, link at'),
-        () => run.output(),
-      )
-      return workbench
-    }
-
-    const upgradeStatus = (page: string, path: string, extra: Record<string, string> = {}) =>
-      new Promise<number>((resolve, reject) => {
-        const url = new URL(path, page)
-        const request = httpRequest(url, {
-          headers: {
-            Connection: 'Upgrade',
-            Upgrade: 'websocket',
-            'Sec-WebSocket-Version': '13',
-            'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
-            ...extra,
-          },
-        })
-        request.on('response', (response) => {
-          response.resume()
-          resolve(response.statusCode ?? 0)
-        })
-        request.on('upgrade', (response, socket) => {
-          socket.destroy()
-          resolve(response.statusCode ?? 0)
-        })
-        request.on('error', reject)
-        request.end()
-      })
-
-    it(
-      'gives a link at /constructs/play/link the welcome of play with the parts time and store',
-      { timeout: 30000 },
-      async () => {
-        const { run, socketBase } = await startProduct()
-        const workbench = await startPlay(run, socketBase)
-        const play = await openTestLink(`${socketBase}constructs/play/link`)
-        try {
-          expect(Object.keys(play.reader.read()).sort()).toEqual(['bytes', 'store', 'tasks', 'time', 'update'])
-          expect(JSON.stringify(play.reader.read().time)).toContain('"stepMs":50')
-        } finally {
-          play.link.close()
-          workbench.link.close()
-        }
-      },
-    )
-
-    it('answers 404 for a construct that does not run', { timeout: 30000 }, async () => {
-      const { page, run, socketBase } = await startProduct()
-      const workbench = await startPlay(run, socketBase)
-      try {
-        expect(await upgradeStatus(page, '/constructs/other/link')).toBe(404)
-      } finally {
-        workbench.link.close()
-      }
-    })
-
-    it('refuses a foreign Origin at /constructs/play/link with 403', { timeout: 30000 }, async () => {
-      const { page, run, socketBase } = await startProduct()
-      const workbench = await startPlay(run, socketBase)
-      try {
-        const path = '/constructs/play/link'
-        expect(await upgradeStatus(page, path, { Origin: 'http://evil.example' })).toBe(403)
-        expect(await upgradeStatus(page, path, { Origin: new URL(page).origin })).toBe(101)
-      } finally {
-        workbench.link.close()
-      }
-    })
-
-    it('sends stopping and closes the connection when play stops', { timeout: 30000 }, async () => {
-      const { run, socketBase } = await startProduct()
-      const workbench = await startPlay(run, socketBase)
-      const play = await openTestLink(`${socketBase}constructs/play/link`)
-      const events: string[] = []
-      play.reader.subscribe((event: HubEvent) => events.push(event.type))
-      const closed = new Promise<void>((resolve) => {
-        play.socket.addEventListener('close', () => {
-          resolve()
-        })
-      })
-      try {
-        await workbench.tester.submit(constructInputs.stop('play'))
-        await closed
-
-        expect(events).toContain('stopping')
-      } finally {
-        workbench.link.close()
-      }
-    })
-
-    it('still passes /link to the workbench while play runs', { timeout: 30000 }, async () => {
-      const { run, socketBase } = await startProduct()
-      const workbench = await startPlay(run, socketBase)
-      try {
-        expect(Object.keys(workbench.reader.read()).sort()).toEqual([
-          'agent',
-          'asset-files',
-          'bytes',
-          'changes',
-          'code',
-          'constructs',
-          'problems',
-          'product',
-          'product-asset-files',
-          'product-bytes',
-          'product-code',
-          'product-load',
-          'store',
-        ])
-      } finally {
-        workbench.link.close()
-      }
-    })
-
-    it('prints the line of the product views after the line of the product scripts', { timeout: 30000 }, async () => {
-      const { run } = await startProduct()
-
-      expect(run.output()).toContain(
-        `wishem: product scripts ${SAMPLE_SCRIPTS}\nwishem: product views ${productViews}\n`,
-      )
-    })
-
-    it('lists the pairs of the sample product and no test file', { timeout: 30000 }, async () => {
-      const { page } = await startProduct()
-      const body = (await (await fetch(new URL('/@wishem/product-views.json', page))).json()) as unknown
-
-      expect(body).toEqual({
-        views: ['ClearColor', 'Count', 'Sprite'].map((name) => ({
-          sidecar: `/@fs${productViews}/${name}.view.json`,
-          view: `/@fs${productViews}/${name}.tsx`,
-        })),
-      })
-      expect(JSON.stringify(body)).not.toContain('.test.tsx')
-    })
-
-    const checkQuickRestore = async (views: string, file: string) => {
-      const { page } = await startProduct(['--product-views', views])
-      const get = (path: string, step: string) =>
-        fetch(new URL(path, page), { signal: AbortSignal.timeout(5000) }).catch((error: unknown) => {
-          throw new Error(`fetch stuck at ${step}`, { cause: error })
-        })
-      // A page load reads the list, then the file.
-      const module = async (step: string) => {
-        await get('/@wishem/product-views.json', `${step}: list`)
-        return (await get(`/@fs${file}`, `${step}: file`)).text()
-      }
-      const waitFor = async (text: string) => {
-        await vi.waitFor(
-          async () => {
-            if (!(await module(`wait for ${text}`)).includes(text)) {
-              throw new Error(`timeout: the module has no ${text}`)
-            }
-          },
-          { timeout: 10000, interval: 10 },
-        )
-      }
-      await waitFor('start')
-
-      for (let cycle = 0; cycle < 8; cycle++) {
-        writeFileSync(file, `export default 'edited-${String(cycle)}'\n`)
-        await waitFor(`edited-${String(cycle)}`)
-        writeFileSync(file, `export default 'restored-${String(cycle)}'\n`)
-
-        expect(await module(`read restored-${String(cycle)}`)).toContain(`restored-${String(cycle)}`)
-      }
-    }
-
-    it('serves the restored view file after an edit and a quick restore', { timeout: 60000 }, async () => {
-      const quick = join(folder, 'quick-views')
-      mkdirSync(quick)
-      writeFileSync(join(quick, 'Probe.view.json'), '{}')
-      const file = join(quick, 'Probe.tsx')
-      writeFileSync(file, "export default 'start'\n")
-
-      await checkQuickRestore(quick, file)
-    })
-
-    it('serves the restored view file when the views folder is a symbolic link', { timeout: 60000 }, async () => {
-      // The real folder is inside the workspace, so Vite serves its files by the real path.
-      const real = mkdtempSync(join(import.meta.dirname, '..', 'node_modules', '.linked-views-'))
-      try {
-        writeFileSync(join(real, 'Probe.view.json'), '{}')
-        writeFileSync(join(real, 'Probe.tsx'), "export default 'start'\n")
-        const link = join(folder, 'linked-views')
-        symlinkSync(real, link)
-
-        await checkQuickRestore(link, join(real, 'Probe.tsx'))
-      } finally {
-        rmSync(real, { recursive: true, force: true })
-      }
-    })
-
-    it('lists no view with no option', { timeout: 30000 }, async () => {
-      const { page } = await startProduct([])
-      const response = await fetch(new URL('/@wishem/product-views.json', page))
-
-      expect(response.status).toBe(200)
-      expect(await response.json()).toEqual({ views: [] })
-    })
-
-    it('stops with a message when the folder does not exist', { timeout: 30000 }, async () => {
-      const missing = join(folder, 'missing')
-      const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-views', missing])
-      const code = await run.exit
-
-      expect(code).toBe(1)
-      expect(run.output()).toContain(`wishem: the product views folder ${missing} does not exist`)
-      expect(run.output()).not.toContain('wishem: workbench at')
-    })
-
-    it('stops with a message when --product-views has no --product', { timeout: 30000 }, async () => {
-      const run = start(['--port', '0', '--hub-port', '0', '--product-views', productViews])
-      const code = await run.exit
-
-      expect(code).toBe(1)
-      expect(run.output()).toContain('wishem: --product-views needs --product')
-      expect(run.output()).not.toContain('wishem: workbench at')
-    })
-
-    it('sends a full reload to the HMR socket when a sidecar is added', { timeout: 30000 }, async () => {
-      const { socketBase } = await startProduct()
-      const socket = new WebSocket(socketBase, 'vite-hmr')
-      const messages: string[] = []
-      socket.addEventListener('message', (event) => messages.push(String(event.data)))
-      await until(
-        () => messages.some((text) => text.includes('"connected"')),
-        () => messages.join('\n'),
-      )
-      writeFileSync(join(productViews, 'Extra.view.json'), JSON.stringify({ kind: 'react', componentType: 'ct_x' }))
-      try {
-        await until(
-          () => messages.some((text) => text.includes('full-reload')),
-          () => messages.join('\n'),
-        )
-      } finally {
-        socket.close()
       }
     })
   })
@@ -1854,9 +1426,6 @@ describe('the start script of the workbench', () => {
 
   describe('the prop maps of the product views', () => {
     const SAMPLE_SCRIPTS = join(sampleProduct, '..', 'scripts')
-    const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
-    const COUNT = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
-    const GHOST = 'ct_00000000-0000-4000-8000-000000000000'
     let product = ''
     let productViews = ''
 
@@ -1865,153 +1434,6 @@ describe('the start script of the workbench', () => {
       cpSync(sampleProduct, product, { recursive: true })
       productViews = join(folder, 'product-views')
       cpSync(sampleViews, productViews, { recursive: true })
-    })
-
-    const productArgs = (extra: string[] = []) => [
-      '--port',
-      '0',
-      '--hub-port',
-      '0',
-      '--product',
-      product,
-      '--product-scripts',
-      SAMPLE_SCRIPTS,
-      '--product-views',
-      productViews,
-      ...extra,
-    ]
-    const startProduct = async (extra: string[] = []) => {
-      const run = start(productArgs(extra))
-      await until(
-        () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
-        () => run.output(),
-      )
-      const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1]
-      if (page === undefined) {
-        expect.fail(`the script stopped with no address:\n${run.output()}`)
-      }
-      return { run, page }
-    }
-    const waitFor = (check: () => boolean, run: Run) => until(check, () => run.output(), 20000)
-    const sidecar = (name: string) => join(productViews, name)
-    const readJson = (name: string) => JSON.parse(readFileSync(sidecar(name), 'utf8')) as unknown
-    const productLines = (run: Run, name: string) =>
-      run
-        .output()
-        .split('\n')
-        .filter((line) => line.includes(name))
-    const snapshot = (dir: string) =>
-      readdirSync(dir)
-        .sort()
-        .map((name) => [name, readFileSync(join(dir, name), 'utf8')])
-    const stop = async (run: Run) => {
-      run.child.kill('SIGINT')
-      await until(
-        () => run.child.exitCode !== null || run.child.signalCode !== null,
-        () => run.output(),
-        20000,
-      )
-    }
-
-    it('writes the prop map of a new product sidecar, and writes no generated file', { timeout: 60000 }, async () => {
-      const { run } = await startProduct()
-
-      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
-
-      await waitFor(() => run.output().includes('wishem: product: changed Hero.view.json: added count\n'), run)
-      expect(readJson('Hero.view.json')).toEqual({ kind: 'react', componentType: COUNTER, props: { count: COUNT } })
-      expect(readFileSync(sidecar('Hero.view.json'), 'utf8')).toContain('\n  "props"')
-      expect(readdirSync(productViews).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
-      expect(readdirSync(views).filter((name) => name.endsWith('.view.gen.ts'))).toEqual(['AppBar.view.gen.ts'])
-    })
-
-    it('writes the prop map of a sidecar when its definition arrives later', { timeout: 60000 }, async () => {
-      const { run } = await startProduct()
-      const bare = JSON.stringify({ kind: 'react', componentType: GHOST })
-
-      writeFileSync(sidecar('Ghost.view.json'), bare)
-
-      await waitFor(
-        () =>
-          run
-            .output()
-            .includes(
-              `wishem: product: warning: Ghost.view.json: the component type ${GHOST} has no definition, so the prop map is not written\n`,
-            ),
-        run,
-      )
-      expect(readFileSync(sidecar('Ghost.view.json'), 'utf8')).toBe(bare)
-
-      const counter = JSON.parse(readFileSync(join(product, 'definitions', `${COUNTER}.json`), 'utf8')) as {
-        fields: { id: string }[]
-      }
-      writeFileSync(
-        join(product, 'definitions', `${GHOST}.json`),
-        JSON.stringify({
-          ...counter,
-          id: GHOST,
-          fields: [{ ...counter.fields[0], id: 'fld_00000000-0000-4000-8000-000000000001' }],
-        }),
-      )
-
-      await waitFor(() => run.output().includes('wishem: product: changed Ghost.view.json: added count\n'), run)
-      expect(readJson('Ghost.view.json')).toEqual({
-        kind: 'react',
-        componentType: GHOST,
-        props: { count: 'fld_00000000-0000-4000-8000-000000000001' },
-      })
-    })
-
-    it('changes no file and names no sidecar at the start with the sample sidecars', { timeout: 60000 }, async () => {
-      const before = snapshot(productViews)
-      const { run, page } = await startProduct()
-      // The first run ends with no line to wait for. A quiet window gives a wrong write time to happen.
-      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-
-      expect((await fetch(page)).status).toBe(200)
-      expect(snapshot(productViews)).toEqual(before)
-      expect(productLines(run, '.view.json')).toEqual([])
-    })
-
-    it('prints no line for a sidecar at a second start over the written maps', { timeout: 90000 }, async () => {
-      const first = await startProduct()
-      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
-      await waitFor(() => first.run.output().includes('wishem: product: changed Hero.view.json'), first.run)
-      await stop(first.run)
-      const before = snapshot(productViews)
-
-      const second = await startProduct()
-      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-
-      expect(productLines(second.run, '.view.json')).toEqual([])
-      expect(snapshot(productViews)).toEqual(before)
-    })
-
-    it(
-      'prints an error line with the prefix and serves the page for an invalid sidecar',
-      { timeout: 60000 },
-      async () => {
-        const { run, page } = await startProduct()
-
-        writeFileSync(sidecar('Broken.view.json'), '{ not json')
-
-        await waitFor(() => run.output().includes('wishem: product: error: '), run)
-        expect(readFileSync(sidecar('Broken.view.json'), 'utf8')).toBe('{ not json')
-        expect((await fetch(page)).status).toBe(200)
-        expect(run.child.exitCode).toBeNull()
-      },
-    )
-
-    it('keeps the product prop maps with --no-view-types', { timeout: 60000 }, async () => {
-      const { run } = await startProduct(['--no-view-types'])
-
-      writeFileSync(sidecar('Hero.view.json'), JSON.stringify({ kind: 'react', componentType: COUNTER }))
-
-      await waitFor(() => run.output().includes('wishem: product: changed Hero.view.json: added count\n'), run)
-      expect(readdirSync(views).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
-      expect(readdirSync(productViews).filter((name) => name.endsWith('.view.gen.ts'))).toEqual([])
     })
 
     describe('in this process', () => {

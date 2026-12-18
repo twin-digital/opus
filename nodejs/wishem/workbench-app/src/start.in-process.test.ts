@@ -8,7 +8,7 @@ import { storeInputs } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import { COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { StartError } from '../scripts/start.js'
-import { runInProcess, type InProcessRun } from './test/start-in-process.js'
+import { openTestLink, processesUnder, runInProcess, type InProcessRun } from './test/start-in-process.js'
 
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 const baseScripts = join(import.meta.dirname, '..', '..', 'workbench', 'scripts')
@@ -22,35 +22,6 @@ const WAIT_MS = 20_000
 const TEST_MS = 40_000
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * Opens a link at the address with one input subsystem and one output subsystem.
- */
-const openTestLink = async (address: string) => {
-  const socket = new WebSocket(address)
-  const channel = await webSocketChannel(socket)
-  const link = await openLink(channel, [
-    { id: 'tester', kind: 'input' },
-    { id: 'reader', kind: 'output' },
-  ])
-  return { link, socket, tester: link.ports.tester, reader: link.ports.reader }
-}
-
-/**
- * The process IDs whose command line or working folder is under the folder.
- */
-const processesUnder = (folder: string): number[] =>
-  readdirSync('/proc')
-    .filter((name) => /^\d+$/.test(name))
-    .filter((name) => {
-      try {
-        const cwd = readlinkSync(`/proc/${name}/cwd`)
-        return cwd.startsWith(folder) || readFileSync(`/proc/${name}/cmdline`, 'utf8').includes(folder)
-      } catch {
-        return false
-      }
-    })
-    .map(Number)
 
 describe('the start of the workbench in the test process', () => {
   let folder = ''
