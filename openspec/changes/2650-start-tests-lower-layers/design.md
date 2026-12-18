@@ -227,6 +227,7 @@ export const copyTasksFixture: (options: {
 | ------------------------------------------ | -------------------- | ----- | --------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-workbench-app`         | private              | patch | `start.ts` exports two option functions; `e2e-server.ts` uses a new module; tests move. |
 | `@thrashplay/wishem-docs-check`            | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
+| `@thrashplay/wishem-designer-driver`         | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 | `@thrashplay/wishem-three-renderers`       | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 | `@thrashplay/wishem` (`workbench-archive`) | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 
