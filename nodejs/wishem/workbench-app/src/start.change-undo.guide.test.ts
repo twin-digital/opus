@@ -200,7 +200,7 @@ describe('the test guide: the undo of the last change in a real workbench', () =
       return last
     }
     /**
-     * Waits for `next`, then sends the redo of it and waits for `done`.
+     * Waits for `next`, then sends the redo of it and waits for `done` and for the next step to change.
      */
     const redoNext = async () => {
       await until(() => changes().next !== undefined, 'the report of the next step')
@@ -211,6 +211,7 @@ describe('the test guide: the undo of the last change in a real workbench', () =
         'the done of the redo',
       )
       expect(changes().action).toMatchObject({ kind: 'redo', step: next?.seq, status: 'done' })
+      await until(() => changes().next?.seq !== next?.seq, 'the next step after the redo')
       return next
     }
     return { workbench, call, port, submit, undoLast, redoNext, changes, hub: workbench.hub }
@@ -407,6 +408,7 @@ describe('the test guide: undo and redo with a product and a code save', () => {
         `the step of the ${kind}`,
       )
       const step = kind === 'undo' ? changes().last : changes().next
+      const lastBefore = changes().last
       const input = kind === 'undo' ? changesInputs.undo(step?.seq as number) : changesInputs.redo(step?.seq as number)
       const sent = await within(driven.workbench.input.submit(input), STEP_LIMIT_MS, `the input ${kind}`)
       expect(sent).toMatchObject({ ok: true })
@@ -414,6 +416,14 @@ describe('the test guide: undo and redo with a product and a code save', () => {
         started,
         () => changes().action?.seq === (sent as { seq: number }).seq && changes().action?.status === 'done',
         `the done of the ${kind}`,
+      )
+      await waitFor(
+        started,
+        () =>
+          kind === 'undo' ?
+            changes().next?.seq === changes().action?.rewind
+          : changes().last?.seq !== lastBefore?.seq && changes().next?.seq !== step?.seq,
+        `the report after the ${kind}`,
       )
     }
     expect(inPlay()).toBe(FIRST_COLOR)
