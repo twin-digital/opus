@@ -103,7 +103,7 @@ interface HarnessProps {
   port: Port
   input: InputPort | undefined
   productViews: ProductViews | undefined
-  extra?: Pick<RunToolProps, 'outline' | 'onPick' | 'selected' | 'onGoToView'>
+  extra?: Pick<RunToolProps, 'outline' | 'onPick' | 'selected' | 'onGoToView' | 'onGoToNewType'>
   /**
    * With a value, the harness gives this stage to the tool and not the stage link.
    */
@@ -519,6 +519,38 @@ describe('RunTool', () => {
       await running()
       await welcome(time(0, false))
       expect(next()).toBeNull()
+    })
+  })
+
+  describe('the next step with no component type', () => {
+    const button = () => container.querySelector<HTMLButtonElement>('[data-stage-next]')
+
+    it('shows the maker button, and a press calls onGoToNewType', async () => {
+      const onGoToNewType = vi.fn()
+      useProduct()
+      draw(input, noViews, undefined, { onGoToNewType })
+      await running()
+      await welcome(time(0, false))
+      expect(button()?.textContent).toBe('Go to New component type')
+      expect(button()?.disabled).toBe(false)
+      await press('Go to New component type')
+      expect(onGoToNewType).toHaveBeenCalledOnce()
+    })
+
+    it('disables the button with no input', async () => {
+      useProduct()
+      draw(null, noViews, undefined, { onGoToNewType: vi.fn() })
+      await running()
+      await welcome(time(0, false))
+      expect(button()?.disabled).toBe(true)
+    })
+
+    it('shows no button with no onGoToNewType', async () => {
+      useProduct()
+      draw(input, noViews)
+      await running()
+      await welcome(time(0, false))
+      expect(button()).toBeNull()
     })
   })
 

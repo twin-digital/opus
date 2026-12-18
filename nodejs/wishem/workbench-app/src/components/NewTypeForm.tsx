@@ -19,12 +19,16 @@ export interface NewTypeFormProps {
    * With no value, the button is disabled.
    */
   newType: NewType | undefined
+  /**
+   * A count. Each new value opens the form and moves the focus to `Label`.
+   */
+  openRequest?: number
 }
 
 /**
  * The button `New component type` and its form with the field `Label`, `Create`, and `Cancel`.
  */
-export const NewTypeForm = ({ newType }: NewTypeFormProps) => {
+export const NewTypeForm = ({ newType, openRequest }: NewTypeFormProps) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const pending = useRef<'form' | 'button'>(undefined)
   const [open, setOpen] = useState(false)
@@ -32,6 +36,31 @@ export const NewTypeForm = ({ newType }: NewTypeFormProps) => {
   const [problem, setProblem] = useState<string>()
   const [refusal, setRefusal] = useState<string>()
   const [sending, setSending] = useState(false)
+  const [seenOpen, setSeenOpen] = useState<number>()
+
+  const openForm = () => {
+    setText('')
+    setProblem(undefined)
+    setRefusal(undefined)
+    setOpen(true)
+    pending.current = 'form'
+  }
+
+  // A new request does what the button does. An open form only gets the focus.
+  if (openRequest === undefined) {
+    if (seenOpen !== undefined) {
+      setSeenOpen(undefined)
+    }
+  } else if (openRequest !== seenOpen) {
+    setSeenOpen(openRequest)
+    if (newType !== undefined) {
+      if (open) {
+        pending.current = 'form'
+      } else {
+        openForm()
+      }
+    }
+  }
 
   // The focus moves after the render that shows its target.
   useLayoutEffect(() => {
@@ -83,18 +112,7 @@ export const NewTypeForm = ({ newType }: NewTypeFormProps) => {
   return (
     <div ref={rootRef} className='grid gap-2 px-4 pb-3'>
       <div>
-        <Button
-          variant='maker'
-          data-new-type=''
-          disabled={newType === undefined || open}
-          onClick={() => {
-            setText('')
-            setProblem(undefined)
-            setRefusal(undefined)
-            setOpen(true)
-            pending.current = 'form'
-          }}
-        >
+        <Button variant='maker' data-new-type='' disabled={newType === undefined || open} onClick={openForm}>
           New component type
         </Button>
       </div>

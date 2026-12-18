@@ -3,6 +3,7 @@ import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import {
+  GO_TO_NEW_TYPE,
   goToViewName,
   KEYLESS_NOTE,
   NO_TYPE_MESSAGE,
@@ -169,7 +170,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Stage, no component type'>
       <div className='w-[672px] p-4'>
-        <StageFrame message={NO_TYPE_MESSAGE} />
+        <StageFrame message={NO_TYPE_MESSAGE} action={<Button variant='maker'>{GO_TO_NEW_TYPE}</Button>} />
       </div>
     </Specimen>
     <Specimen label='Stage, not reachable'>

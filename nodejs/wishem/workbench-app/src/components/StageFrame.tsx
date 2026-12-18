@@ -54,6 +54,11 @@ export const NO_TYPE_MESSAGE =
  */
 export const goToViewName = (label: string) => `Go to New view of ${label}`
 
+/**
+ * The name of the stage button that goes to the form of `New component type`.
+ */
+export const GO_TO_NEW_TYPE = 'Go to New component type'
+
 export const KEYLESS_NOTE = 'No part of the game takes the keys. An input map gives the keys to the game.'
 
 const KEYS_CLASS =

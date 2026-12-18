@@ -14,7 +14,13 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
-import { goToViewName, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../components/StageFrame.js'
+import {
+  GO_TO_NEW_TYPE,
+  goToViewName,
+  NO_TYPE_MESSAGE,
+  NO_VIEWS_MESSAGE,
+  StageFrame,
+} from '../components/StageFrame.js'
 import { StageRefusal } from '../components/StageRefusal.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
@@ -57,6 +63,10 @@ export interface RunToolProps {
    * Gets the type ID of a press of `Go to New view of <type>`. With no value, the stage has no such button.
    */
   onGoToView?: (type: Id) => void
+  /**
+   * Called by a press of `Go to New component type`. With no value, the stage has no such button.
+   */
+  onGoToNewType?: () => void
 }
 
 const CONSTRUCT = 'play'
@@ -98,6 +108,7 @@ export const RunTool = ({
   onPick,
   selected,
   onGoToView,
+  onGoToNewType,
 }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const product = usePart(port, 'product') as Model | undefined
@@ -200,7 +211,18 @@ export const RunTool = ({
     }
     if (productViews.views.size === 0) {
       if (product?.definitions.length === 0) {
-        return <StageFrame message={NO_TYPE_MESSAGE} />
+        return (
+          <StageFrame
+            message={NO_TYPE_MESSAGE}
+            action={
+              onGoToNewType ?
+                <Button variant='maker' data-stage-next='' disabled={input === undefined} onClick={onGoToNewType}>
+                  {GO_TO_NEW_TYPE}
+                </Button>
+              : undefined
+            }
+          />
+        )
       }
       const type = product && onGoToView ? viewTypeOf(product, selected) : undefined
       return (

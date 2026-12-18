@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view'
-import { createCode, createPackages, createStore } from '@thrashplay/wishem-core'
+import { createCode, createPackages, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, CONSTRUCT_MANAGER_ID, createConstructList } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
@@ -41,19 +41,22 @@ class FakeSocket {
   }
 }
 
-const hubOf = (options: { counterView?: boolean } = {}): Hub => {
+const hubOf = (options: { counterView?: boolean; empty?: boolean } = {}): Hub => {
   const hub = createHub({
     subsystems: [
       createStore({ model: { definitions: [], entities: [] } }),
       createStore({
         id: 'product',
-        model: {
-          definitions: [
-            { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
-            { id: PLAYER_TYPE, label: 'Player', fields: [] },
-          ],
-          entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, PLAYER_TYPE)] }],
-        },
+        model:
+          options.empty ?
+            { definitions: [], entities: [] }
+          : {
+              definitions: [
+                { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+                { id: PLAYER_TYPE, label: 'Player', fields: [] },
+              ],
+              entities: [{ id: SAMPLE_ENTITY, enabled: true, components: [comp(SAMPLE_ENTITY, PLAYER_TYPE)] }],
+            },
       }),
       createCode({
         id: 'product-code',
@@ -80,7 +83,7 @@ const hubOf = (options: { counterView?: boolean } = {}): Hub => {
   return hub
 }
 
-describe('Page, the stage button Go to New view', () => {
+describe('Page, the stage buttons', () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -113,7 +116,7 @@ describe('Page, the stage button Go to New view', () => {
   /**
    * Draws the page with a stage that has a link and no React views.
    */
-  const setup = async (options: { counterView?: boolean } = {}) => {
+  const setup = async (options: { counterView?: boolean; empty?: boolean } = {}) => {
     const hub = hubOf(options)
     const output = hub.attach({ id: 'screen', kind: 'output' })
     const input = hub.attach({ id: 'screen-input', kind: 'input' })
@@ -154,6 +157,7 @@ describe('Page, the stage button Go to New view', () => {
       )
     })
     await settle()
+    return { hub, input }
   }
 
   const stageButton = () => container.querySelector<HTMLButtonElement>('[data-stage-next]')
@@ -264,5 +268,78 @@ describe('Page, the stage button Go to New view', () => {
     await setup()
     press(container.querySelector('nav li button'))
     expect(stageButton()?.textContent).toBe('Go to New view of Player')
+  })
+
+  describe('Go to New component type', () => {
+    const labelBox = () => container.querySelector<HTMLInputElement>('section[aria-label="Component types"] form input')
+    const modelTrigger = () =>
+      (Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model') as HTMLLabelElement)
+        .control as HTMLElement
+    const click = (target: Element) => {
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+    }
+    const choose = (name: string) => {
+      click(modelTrigger())
+      click(
+        Array.from(document.querySelectorAll('[role="option"]')).find((item) => item.textContent === name) as Element,
+      )
+    }
+
+    it('opens the form of New component type with the focus in Label', async () => {
+      await setup({ empty: true })
+      expect(stageButton()?.textContent).toBe('Go to New component type')
+      press(stageButton())
+      expect(labelBox()).not.toBeNull()
+      expect(document.activeElement).toBe(labelBox())
+    })
+
+    it('sets the select Model at Workbench (tools) to Game', async () => {
+      await setup({ empty: true })
+      choose('Workbench (tools)')
+      expect(modelTrigger().textContent).toBe('Workbench (tools)')
+      press(stageButton())
+      expect(modelTrigger().textContent).toBe('Game')
+      expect(document.activeElement).toBe(labelBox())
+    })
+
+    it('shows the check first for an open panel with text that is not saved', async () => {
+      const { hub } = await setup()
+      dirtyPlayer()
+      const other = hub.attach({ id: 'other', kind: 'input' })
+      await act(async () => {
+        await other.submit(storeInputs('product').removeEntity(SAMPLE_ENTITY))
+        await other.submit(storeInputs('product').removeComponentType({ componentType: COUNTER_TYPE }))
+        await other.submit(storeInputs('product').removeComponentType({ componentType: PLAYER_TYPE }))
+      })
+      await settle()
+      const open = () => container.querySelector('section[aria-label^="Component type "]')
+      expect(open()).not.toBeNull()
+      expect(stageButton()?.textContent).toBe('Go to New component type')
+      press(stageButton())
+      expect(container.querySelector('[data-leave-check]')?.textContent).toContain('Leave with text that is not saved?')
+      expect(labelBox()).toBeNull()
+      press(named('Leave'))
+      expect(open()).toBeNull()
+      expect(document.activeElement).toBe(labelBox())
+    })
+
+    it('shows Go to New view of Player after Create with Player', async () => {
+      await setup({ empty: true })
+      press(stageButton())
+      const box = labelBox() as HTMLInputElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(box, 'Player')
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      press(named('Create'))
+      await settle()
+      await settle()
+      press(Array.from(container.querySelectorAll('button')).find((each) => each.textContent.includes('Back')))
+      expect(stageButton()?.textContent).toBe('Go to New view of Player')
+    })
   })
 })
