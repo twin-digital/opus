@@ -122,7 +122,10 @@ test('steps 1 to 5: the list of the component types', async ({ page }) => {
 
     // Step 3: the keys.
     await page.keyboard.press('Shift+Tab')
+    await expect(page.getByRole('searchbox', { name: 'Filter component types' })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
     await expect(newType(page)).toBeFocused()
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await page.keyboard.press('ArrowDown')
     await expect(row(page, 'Position')).toBeFocused()

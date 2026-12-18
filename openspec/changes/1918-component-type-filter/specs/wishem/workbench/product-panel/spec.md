@@ -99,3 +99,24 @@ The text of `Filter component types` SHALL stay while the component type panel s
 
 - **WHEN** the filter `co` shows the row `Coin`, the person opens the panel of `Coin`, and presses `Back to the product panel`
 - **THEN** the box has the text `co`, and the list shows only the row `Coin`
+
+## MODIFIED Requirements
+
+### Requirement: The list of the component types with a keyboard
+
+The rows SHALL have one tab stop: the row that last had the focus, else the first row. Tab SHALL move from `New component type` to the box `Filter component types`, from the box to `Clear filter` when the box has text, then to that row, and from that row to the next control after the list. ArrowDown and ArrowUp SHALL move the focus to the next and the previous row, with no wrap. Home and End SHALL move the focus to the first and the last row. A row with the focus SHALL show the focus ring.
+
+#### Scenario: The arrow keys
+
+- **WHEN** the rows are `Coin`, `Image`, and `Position`, the box `Filter component types` is empty and has the focus, and the person presses Tab, ArrowDown, and ArrowDown
+- **THEN** the focus is on the row `Position`
+
+#### Scenario: One tab stop
+
+- **WHEN** the focus is on the row `Coin`, and the person presses Tab
+- **THEN** the focus leaves the list of the component types
+
+#### Scenario: Enter opens the row with the focus
+
+- **WHEN** the focus is on the row `Image`, and the person presses Enter
+- **THEN** the component type panel of `Image` shows
