@@ -8,6 +8,10 @@ import type { AssetSlot } from './index.js'
 
 export const IMAGE_TYPE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2'
 export const IMAGE_BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
+export const IMAGE_WIDTH_FIELD = 'fld_3d0f6c1e-9a7b-4e52-8c41-6b2f9d0a7e13'
+export const IMAGE_HEIGHT_FIELD = 'fld_a4c82f57-1b3d-4c9e-95f0-7e6a1d2b8c44'
+export const NAME_TYPE = 'ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347'
+export const NAME_FIELD = 'fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c'
 
 /**
  * The folder of the product model of a copy of the project. Default: the project of this package.
