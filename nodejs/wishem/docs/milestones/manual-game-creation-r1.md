@@ -514,15 +514,15 @@ Stop the workbench with Ctrl+C.
 
 ### The views as a program
 
-9. Run:
+10. Run:
 
-   ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
-   ```
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
+    ```
 
-   Result: `9 passed`.
+    Result: `9 passed`.
 
-   Run on the branch: not run: UI run.
+    Run on the branch: not run: UI run.
 
 ## The problems of the run
 
@@ -739,13 +739,13 @@ Stop the server with Ctrl+C.
 
 ### The same steps as a program
 
-9. Run:
+10. Run:
 
-   ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
-   ```
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
+    ```
 
-   Result: `9 passed`. The test does the steps 1 to 9. It has no wish of the Claude command: the server `--code-edit` runs a scripted adapter. It also checks that the tab `Code` has no violation of axe.
+    Result: `9 passed`. The test does the steps 1 to 9. It has no wish of the Claude command: the server `--code-edit` runs a scripted adapter. It also checks that the tab `Code` has no violation of axe.
 
 ## Import a JPEG file and a WebP file
 
@@ -1101,13 +1101,13 @@ Stop the server with Ctrl+C.
 
 ### The filters as a program
 
-9. Run:
+10. Run:
 
-   ```bash
-   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
-   ```
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
+    ```
 
-   Result: `1 passed`. The test does steps 1 to 9.
+    Result: `1 passed`. The test does steps 1 to 9.
 
 ## Duplicate an entity, the menu, and the keys
 
@@ -1405,13 +1405,13 @@ The bar `Changes` below the app bar has the buttons `Undo` and `Redo`. Start the
 pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-select --port 4799
 ```
 
-Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The server prints the folder of the product model (`.e2e-stage-select-model-<id>/`): its file `state.json` is the file of the steps below.
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The server prints its folders. The folder of the product is `.e2e-stage-select-product-<id>/`: its file `state.json` is the file of the steps below.
 
 1. Press `Run`, and select the entity `Coin`. In the box `x` of `Position`, type `10` and press Enter. Type `20` and press Enter. Click a free place outside the box. Result: the bar `Changes` shows `Undo: set x`, and `Redo` is disabled.
 2. Press Ctrl+Z. Result: the box `x`, `state.json`, and the coin on the stage show `10`. The bar shows `Undone: set x.` and `Redo: set x`. Press Ctrl+Shift+Z. Result: `x` is `20` in the box, in `state.json`, and on the stage, and the line is `Redone: set x.`. Press Ctrl+Z and then Ctrl+Y. Result: `x` is `20` again. The product runs all the time, and the stage shows each value at once.
 3. Press `Create entity`, and click a free place. Press Ctrl+Z. Result: the entity is gone from the list and from `state.json`.
 4. Open the panel of the type `Player`, and select the tab `Code`. Type a comment line `// by hand` in `scripts/Player.ts`, and press Ctrl+S. Result: `Saved.`. Click a free place outside the editor, and press `Undo: save scripts/Player.ts`. Result: the file has the text before the save. Press Ctrl+Z with the focus in the editor. Result: only the text of the editor changes.
-5. Select the entity `Coin`. Set `x` to `10`, then to `20`, then to `30`. Press Ctrl+Z three times. Result: `x` has the value from before the first change (`200`). Press Ctrl+Shift+Z three times. Result: `x` is `30`.
+5. Select the entity `Coin`. Set `x` to `10`, then to `20`, then to `30`. Press Ctrl+Z three times. Result: `x` is `20`, the value from before the first change of this step. Press Ctrl+Shift+Z three times. Result: `x` is `30`.
 6. Press Ctrl+Z one time (`x` is `20`). Set `y` to `130`. Result: `Redo` is disabled, and the line does not name a step.
 7. Click in the box `x`, type `5` after the value, and press Ctrl+Z. Result: only the text of the box changes. The bar does not change, and `state.json` does not change.
 8. Press `Stop`, and then `Run`. Result: `Undo` is disabled, and the line is `Undo stops at the start of the run.`. Both buttons show no step name.
