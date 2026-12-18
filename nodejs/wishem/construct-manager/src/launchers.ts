@@ -23,6 +23,8 @@ import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
 import { childEnded } from './child-ended.js'
 import { ipcChannel } from './ipc-channel.js'
+import { realLimitTimer } from './limit-timer.js'
+import type { LimitTimer } from './limit-timer.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
 import type { ReadBytes } from './product-construct.js'
@@ -172,6 +174,10 @@ export interface ChildProcessLauncherOptions {
    */
   readSecrets?: SecretReader
   /**
+   * For tests: starts the timers of the time limits. Default: `setTimeout` and `clearTimeout`.
+   */
+  limitTimer?: LimitTimer
+  /**
    * For tests: the `readPathsLimit` of `scriptProcessOptions` for the product construct process.
    */
   readPathsLimit?: number
@@ -196,6 +202,10 @@ export type ProductScriptsCheck =
   { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string; packageFolder?: string }
 
 export interface CheckProductScriptsOptions {
+  /**
+   * For tests: starts the timers of the time limits. Default: `setTimeout` and `clearTimeout`.
+   */
+  limitTimer?: LimitTimer
   /**
    * Gets each line of the standard output and the standard error of the child process.
    */
@@ -278,9 +288,14 @@ interface BytesAnswer {
  * Answers the requests `bytes` of a child with `readBytes`: at most 4 reads at a time, at most 256 in a queue.
  * Gives a function that drops the queue and the timers.
  */
-const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number): (() => void) => {
+const serveBytes = (
+  child: ChildProcess,
+  readBytes: ReadBytes,
+  answerMs: number,
+  limitTimer: LimitTimer,
+): (() => void) => {
   const queue: { request: number; hash: string }[] = []
-  const timers = new Set<NodeJS.Timeout>()
+  const timers = new Set<() => void>()
   let active = 0
   let dropped = false
 
@@ -317,17 +332,17 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
         return
       }
       settled = true
-      clearTimeout(timer)
-      timers.delete(timer)
+      cancel()
+      timers.delete(cancel)
       answer(request, body, () => {
         active -= 1
         pump()
       })
     }
-    const timer = setTimeout(() => {
+    const cancel = limitTimer.set(() => {
       finish({ error: true })
     }, answerMs)
-    timers.add(timer)
+    timers.add(cancel)
     let read: Promise<Uint8Array | undefined>
     try {
       read = readBytes(hash)
@@ -359,8 +374,8 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
   return () => {
     dropped = true
     queue.length = 0
-    for (const timer of timers) {
-      clearTimeout(timer)
+    for (const cancel of timers) {
+      cancel()
     }
     timers.clear()
   }
@@ -488,19 +503,20 @@ const forkConstruct = (
   void closed.then(() => relay?.close())
   const processStartMs = options.processStartMs ?? DEFAULT_PROCESS_START_MS
   const startMs = options.startMs ?? DEFAULT_START_MS
+  const limitTimer = options.limitTimer ?? realLimitTimer
   if (options.readBytes !== undefined) {
-    const drop = serveBytes(child, options.readBytes, answerMs)
+    const drop = serveBytes(child, options.readBytes, answerMs, limitTimer)
     void closed.then(drop)
   }
-  let startTimer = setTimeout(() => {
+  let cancelStart = limitTimer.set(() => {
     killFor(`The process of the construct did not start in ${secondsText(processStartMs)}.`)
   }, processStartMs)
   const onStarting = (message: unknown) => {
     if (objectOf(message).t === 'starting') {
       // A script can send messages, so the limit starts one time.
       child.off('message', onStarting)
-      clearTimeout(startTimer)
-      startTimer = setTimeout(() => {
+      cancelStart()
+      cancelStart = limitTimer.set(() => {
         killFor(`The construct did not start in ${secondsText(startMs)}.`)
       }, startMs)
     }
@@ -508,7 +524,7 @@ const forkConstruct = (
   child.on('message', onStarting)
   const endStartLimit = () => {
     child.off('message', onStarting)
-    clearTimeout(startTimer)
+    cancelStart()
   }
 
   const { holdFreeze } = options
@@ -539,6 +555,7 @@ const forkConstruct = (
     endStartLimit,
     answerMs,
     startMs,
+    limitTimer,
     inputId,
     get finished() {
       return finished
@@ -682,7 +699,7 @@ const servingConstruct = (
   linkUrl: string,
   scans: RestartWatch,
 ): ServingConstruct => {
-  const { child, stopped, relay, send, killFor, closed, answerMs, startMs } = proc
+  const { child, stopped, relay, send, killFor, closed, answerMs, startMs, limitTimer } = proc
   const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
   const linkInput = link.ports[proc.inputId]
   const reader = link.ports[CONSTRUCT_MANAGER_READER_ID]
@@ -691,17 +708,17 @@ const servingConstruct = (
     ...linkInput,
     submit: (item) =>
       new Promise<SubmitResult>((resolve, reject) => {
-        const timer = setTimeout(() => {
+        const cancel = limitTimer.set(() => {
           killFor(answerText)
           reject(new Error(answerText))
         }, answerMs)
         linkInput.submit(item).then(
           (result) => {
-            clearTimeout(timer)
+            cancel()
             resolve(result)
           },
           (error: unknown) => {
-            clearTimeout(timer)
+            cancel()
             reject(error instanceof Error ? error : new Error(String(error)))
           },
         )
@@ -709,17 +726,17 @@ const servingConstruct = (
   }
 
   // The ping finds a child whose event loop does not run.
-  let answerTimer: NodeJS.Timeout | undefined
+  let answerTimer: (() => void) | undefined
   const onPong = (message: unknown) => {
     if (objectOf(message).t === 'pong') {
-      clearTimeout(answerTimer)
+      answerTimer?.()
       answerTimer = undefined
     }
   }
   child.on('message', onPong)
   const pinger = setInterval(() => {
     if (answerTimer === undefined && !proc.finished) {
-      answerTimer = setTimeout(() => {
+      answerTimer = limitTimer.set(() => {
         killFor(answerText)
       }, answerMs)
       send({ t: 'ping' })
@@ -727,7 +744,7 @@ const servingConstruct = (
   }, options.pingMs ?? DEFAULT_PING_MS)
   const stopPinging = () => {
     clearInterval(pinger)
-    clearTimeout(answerTimer)
+    answerTimer?.()
     child.off('message', onPong)
   }
   void stopped.then(stopPinging)
@@ -751,14 +768,14 @@ const servingConstruct = (
       } catch {
         // The IPC channel is closed. The process ends on the disconnect.
       }
-      const timer = setTimeout(() => {
+      const cancel = limitTimer.set(() => {
         child.kill('SIGKILL')
       }, stopMs)
       try {
         await closed
         await relay?.close()
       } finally {
-        clearTimeout(timer)
+        cancel()
       }
     })()
     return stopping
@@ -809,7 +826,7 @@ const servingConstruct = (
    * Sends `thaw`, and kills a process that does not serve again in the thaw limit.
    */
   const thaw = async (): Promise<void> => {
-    const timer = setTimeout(() => {
+    const cancel = limitTimer.set(() => {
       killFor(`The construct did not start again in ${secondsText(thawMs)}.`)
     }, thawMs)
     try {
@@ -819,7 +836,7 @@ const servingConstruct = (
     } catch (error) {
       killFor(messageOf(error))
     } finally {
-      clearTimeout(timer)
+      cancel()
     }
   }
 
@@ -1099,6 +1116,7 @@ export const checkProductScripts = async (
   }
   const startMs = options.startMs ?? DEFAULT_PROCESS_START_MS
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+  const limitTimer = options.limitTimer ?? realLimitTimer
   const { execArgv, env } = scriptProcessOptions(folder, {
     link: false,
     slots: true,
@@ -1140,20 +1158,20 @@ export const checkProductScripts = async (
       resolve({ ok: false, reason: 'load', message: text })
     })
   })
-  let timer: NodeJS.Timeout | undefined
+  let cancelTimer: (() => void) | undefined
   let onChecking: ((message: unknown) => void) | undefined
   const timeout = new Promise<ProductScriptsCheck>((resolve) => {
     const limit = (ms: number, verb: 'start' | 'end') =>
-      setTimeout(() => {
+      limitTimer.set(() => {
         resolve({ ok: false, reason: 'load', message: `The check did not ${verb} in ${secondsText(ms)}.` })
       }, ms)
-    timer = limit(startMs, 'start')
+    cancelTimer = limit(startMs, 'start')
     const listener = (message: unknown) => {
       if (objectOf(message).t === 'checking') {
         // A script can send messages, so the limit starts one time.
         child.off('message', listener)
-        clearTimeout(timer)
-        timer = limit(answerMs, 'end')
+        cancelTimer?.()
+        cancelTimer = limit(answerMs, 'end')
       }
     }
     onChecking = listener
@@ -1176,7 +1194,7 @@ export const checkProductScripts = async (
     if (onChecking) {
       child.off('message', onChecking)
     }
-    clearTimeout(timer)
+    cancelTimer?.()
     child.kill('SIGKILL')
     await closed
   }

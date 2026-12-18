@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import type { TaskEntry, UpdatePart } from '@thrashplay/wishem-update'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PNG, addPackage, makeLayout } from '../script-packages-support.js'
 import { collector, writeWhole } from './attach-test-support.js'
 import {
@@ -18,6 +18,7 @@ import {
   send,
   untilNone,
 } from './host-test-support.js'
+import { recordingLimitTimer } from '../limit-timer-support.js'
 import { startScriptHost } from './host.js'
 import type { HostScanMessage, ScriptHost, ScriptHostOptions } from './host.js'
 import { alive, untilDead } from './test-support.js'
@@ -26,10 +27,6 @@ import { alive, untilDead } from './test-support.js'
  * The limit of one start of a script process: at least 3 times its expected time of less than 3 seconds.
  */
 const START_MS = 9000
-/**
- * The start limit of the test that reaches it: at least 3 times the expected time of one start of less than 1 second.
- */
-const SHORT_START_MS = 4000
 /**
  * The limit of one wait for a scan, a task, or the end of a process: shorter than the limit of a test.
  */
@@ -137,11 +134,11 @@ describe('the restart of the script host', () => {
     return { root, folder, write }
   }
 
-  const open = async (folder: string, options: Partial<ScriptHostOptions> = {}) => {
+  const open = async (folder: string, options: Partial<ScriptHostOptions> = {}, defaultLimit = false) => {
     const lines: string[] = []
     const host = await startScriptHost({
       folder,
-      startTimeoutMs: START_MS,
+      ...(defaultLimit ? {} : { startTimeoutMs: START_MS }),
       onLine: (line) => lines.push(line),
       ...options,
     })
@@ -420,14 +417,22 @@ describe('the restart of the script host', () => {
     'rejects when the new process passes the start limit, and keeps the old process',
     async () => {
       const { root, folder, write } = await layout(code(1))
-      const run = await open(folder, { startTimeoutMs: SHORT_START_MS })
+      const timer = recordingLimitTimer()
+      const run = await open(folder, { limitTimer: timer }, true)
       const { host } = run
       await writeForNewProcess(run, write, HELD)
       const old = host.pid
-      await expect(within(run.restart(), RESTART_MS)).rejects.toThrow(
-        `the script process did not start in ${String(SHORT_START_MS / 1000)} seconds`,
+      const restarting = within(run.restart(), RESTART_MS)
+      const rejected = expect(restarting).rejects.toThrow('the script process did not start in 20 seconds')
+      await vi.waitFor(
+        () => {
+          expect(run.lines).toContain('held')
+        },
+        { timeout: WAIT_MS },
       )
-      expect(run.lines).toContain('held')
+      await within(timer.pending(20_000), WAIT_MS)
+      timer.fire(20_000)
+      await rejected
       expect(host.pid).toBe(old)
       expect(run.go()).toBe(1)
       await untilCount(root, 1)
