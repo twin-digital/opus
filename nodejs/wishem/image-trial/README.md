@@ -31,6 +31,12 @@ the criteria.
 `run.json` holds `limits.modelCalls` as a whole number above 0, or as `null`. The value `null` means no safety stop: no
 count of model calls stops a submit or ends a run.
 
+`run.json` can hold `limits.groups` and `limits.groupUsd`. `groups` is an object: each key is the name of a slot group,
+and each value is a list of one or more slot names of the manifest of the copy. A slot is in one group at most. A group
+can name a slot that is not in `slots` of the run. `groupUsd` is a number above 0, and `init` requires it when `groups`
+has a group. A configuration with no `groups` has no slot group, and its `run.json` has neither key. `init` refuses a
+group slot that the manifest does not have, also when `slots` is `all`.
+
 `secrets.json` is a secret store of Wishem. It holds the secret `pixellab` with a new token of 32 hexadecimal
 characters, and no other secret. The store holds no real key.
 
@@ -108,14 +114,16 @@ A `POST` request is refused with 402 and `{"detail": "<reason>"}` in this order:
 1. `The run has not started.` (no `startedAt` in `private/state.json`).
 2. `The time of the run ended.` (the time from `startedAt` is more than `minutes`).
 3. `The limit of the slot <slot> is $<slotUsd>: $<spent> is spent, and this request can cost $<price>.`
-4. `The limit of the run is $<runUsd>: ...` in the same form.
-5. `The request names no target.` (no header `x-wishem-target`).
+4. `The limit of the group <group> is $<groupUsd>: ...` in the same form (the slot is in a group of `limits.groups`).
+5. `The limit of the run is $<runUsd>: ...` in the same form.
+6. `The request names no target.` (no header `x-wishem-target`).
 
 The price is `generatePrice` of the stage `Generate` for the size, the references, and the endpoint of the body, for one
 request. A size with no price gets the highest price of the table of the endpoint. The cost is `usage.usd` of the answer,
 or the price when the answer gives none. A job keeps the price as its cost until a read of the job gives `usage.usd`. A
 request that gets no answer in 300 s gives 504 and keeps the price as its cost. A `GET` request (the read of a job) passes
-with no limit. The limits `runUsd` and `slotUsd` apply to the image calls only.
+with no limit. The limits `runUsd`, `slotUsd`, and `groupUsd` apply to the image calls only. The cost of a group is the sum of the
+costs of its slots, also after a restart of the gateway.
 
 The slot of a request comes from `x-wishem-target`, the ID of a component. The asset of the product model of the copy that
 holds the component is the asset of the request. The slot is the manifest slot (of the slots of the run) whose asset file

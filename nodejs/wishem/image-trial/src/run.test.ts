@@ -442,6 +442,145 @@ describe('the run configuration', () => {
     TEST_TIMEOUT_MS,
   )
 
+  describe('the slot groups', () => {
+    const base = { runUsd: 10, slotUsd: 3, minutes: 90, modelCalls: 200 }
+    const saved = async (made: Setup) =>
+      JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+
+    it(
+      'makes the run with two groups and records both keys',
+      async () => {
+        const groups = {
+          'enemy-a': ['enemy-a', 'enemy-a-2'],
+          'shield-block': ['shield-block', 'shield-block-2', 'shield-block-3'],
+        }
+        const made = await setup({ limits: { ...base, groups, groupUsd: 3 } })
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+        const { limits } = await saved(made)
+        expect(limits.groups).toEqual(groups)
+        expect(limits.groupUsd).toBe(3)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a group with no groupUsd',
+      async () => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: { 'enemy-a': ['enemy-a'] } } })
+
+        expect(text).toBe(`init: ${file}: limits.groupUsd is missing\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it.each([0, -1, 'three', null])(
+      'names a groupUsd of %j that is not a number above 0',
+      async (groupUsd) => {
+        const { text, file } = await faultOf({
+          limits: { ...base, groups: { 'enemy-a': ['enemy-a'] }, groupUsd },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groupUsd is not a number above 0\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a group slot that the manifest does not have',
+      async () => {
+        const { text, file } = await faultOf({
+          limits: { ...base, groups: { floor: ['floor-13'] }, groupUsd: 3 },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups names no slot of the manifest: floor-13\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'checks the group slots against the manifest when slots is all',
+      async () => {
+        const { text, file } = await faultOf({
+          slots: 'all',
+          limits: { ...base, groups: { floor: ['enemy-a', 'floor-13'] }, groupUsd: 3 },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups names no slot of the manifest: floor-13\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'accepts a group slot that is not in slots of the run',
+      async () => {
+        const made = await setup({
+          slots: ['enemy-a'],
+          limits: { ...base, groups: { 'enemy-a': ['enemy-a', 'enemy-a-2'] }, groupUsd: 3 },
+        })
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a slot in two groups',
+      async () => {
+        const { text, file } = await faultOf({
+          limits: {
+            ...base,
+            groups: { 'enemy-a': ['enemy-a', 'enemy-a-2'], frames: ['enemy-a-2'] },
+            groupUsd: 3,
+          },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups puts the slot enemy-a-2 in two groups\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it.each([[[]], [['enemy-a', '']], ['enemy-a']])(
+      'names a group that is not a list of one or more slot names (%j)',
+      async (list) => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: { floor: list }, groupUsd: 3 } })
+
+        expect(text).toBe(`init: ${file}: limits.groups.floor is not a list of one or more slot names\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names groups that is not an object',
+      async () => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: ['enemy-a'], groupUsd: 3 } })
+
+        expect(text).toBe(`init: ${file}: limits.groups is not an object\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'makes a run of trial 1 with no groups and no groupUsd in run.json',
+      async () => {
+        const made = await setup()
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+        const { limits } = await saved(made)
+        expect(limits).toEqual({ runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 200 })
+        expect(Object.keys(limits)).not.toContain('groups')
+        expect(Object.keys(limits)).not.toContain('groupUsd')
+      },
+      TEST_TIMEOUT_MS,
+    )
+  })
+
   it(
     'names a file that is not JSON',
     async () => {

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 import { secretStoreFile, SecretStoreError, userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
-import { RunError } from './config.js'
+import { RunError, type RunLimits } from './config.js'
 import { createPricer, usdText } from './price.js'
 import { readRun, type RunFacts } from './run.js'
 
@@ -192,6 +192,12 @@ const locate = async (facts: RunFacts, target: string): Promise<Located> => {
   return slot === undefined ? { asset } : { asset, slot }
 }
 
+/**
+ * The group of `slot` in `limits.groups`, or undefined.
+ */
+const groupOf = (limits: RunLimits, slot: string): string | undefined =>
+  Object.entries(limits.groups ?? {}).find(([, slots]) => slots.includes(slot))?.[0]
+
 interface Reserved {
   asset?: string
   slot?: string
@@ -312,6 +318,20 @@ export const startGateway = async (options: GatewayOptions): Promise<{ url: stri
           : limitReason(`the slot ${located.slot}`, facts.limits.slotUsd, spent.slots.get(located.slot) ?? 0, cost)
         if (slotReason !== undefined) {
           await refuse(response, named, slotReason)
+          return
+        }
+        const group = located.slot === undefined ? undefined : groupOf(facts.limits, located.slot)
+        const groupReason =
+          group === undefined || facts.limits.groupUsd === undefined ?
+            undefined
+          : limitReason(
+              `the group ${group}`,
+              facts.limits.groupUsd,
+              (facts.limits.groups?.[group] ?? []).reduce((sum, slot) => sum + (spent.slots.get(slot) ?? 0), 0),
+              cost,
+            )
+        if (groupReason !== undefined) {
+          await refuse(response, named, groupReason)
           return
         }
         const runReason = limitReason('the run', facts.limits.runUsd, spent.run, cost)
