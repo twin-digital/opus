@@ -87,7 +87,7 @@ const madeLine = (page: Page, label: string) => panel(page, label).locator('[dat
 const codeStatus = (page: Page, label: string) => panel(page, label).locator('[data-code-status]')
 const addToMap = (page: Page, label: string) =>
   panel(page, label).getByRole('button', { name: 'Add to the prop map', exact: true })
-const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo last change' })
+const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo: new views/Player.tsx', exact: true })
 const leaveCheck = (page: Page) => page.getByText('Leave with text that is not saved?')
 
 let folders: Folders
@@ -268,7 +268,7 @@ test('step 4: New view makes the view, and the page keeps the panel through the 
   })
 })
 
-test('step 5: Undo last change removes the view, and New view makes it again', async () => {
+test('step 5: Undo: new views/Player.tsx removes the view, and New view makes it again', async () => {
   await reloaded(() => undoButton(page).click(), 'Player')
   await expect.poll(() => names(folders.views)).toEqual([])
   expect(names(folders.scripts)).toEqual(['Player.script.json', 'Player.ts'])

@@ -779,7 +779,7 @@ Each step uses the repository root and Node.js 26. The fixtures are in `nodejs/w
 3. Focus the row `hero` and press F2. Type `Hero` and press Enter. Result: the row shows `Hero`, and the closed select `image` of each entity shows `Hero` and the short ID.
 4. Press `Run`. Select the asset `Hero`, press `Replace image`, and select `Gold Ring.png` (a second PNG). Result: the header shows the new picture, and the stage draws the new picture for each of the two entities.
 5. Press `Pause`. Focus the row `Hero` and press Delete. Result: the check shows `Remove the asset Hero · <short ID>?`, `It clears 2 uses.`, and two lines. Press `Remove`. Result: the row is gone, and the field `image` of each entity has no value.
-6. Press `Undo last change`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
+6. Press `Undo: remove Hero`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
 7. Open the row menu of `Hero` with a right click. Result: the items `Rename`, `Replace image`, and `Remove`. Choose `Rename`. Result: the name form opens. Press Escape.
 8. Wish path: run `node nodejs/wishem/workbench-app/scripts/call-tools.ts` with a `setAssetName` call on a copy of the sample product (the form of the test guide of #2049). Result: the line of `setAssetName` is `ok`, and `query` gives the name.
 
@@ -1288,7 +1288,7 @@ The tab `Code` of a component type of the product makes the script and the view 
 3. Press Ctrl+S. Result: the status line of the editor is `Saved.` (the check finds no problem).
    - Type one character in `scripts/Player.ts`, and press `New view` with no save. Result: the status line is `Not made. Save each file first: a new view reloads the page.`, and `ls "$D/views"` lists no file. Press Ctrl+S.
 4. Press `New view`. Result: the page reloads. Then the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line is `Made views/Player.tsx.`. `ls "$D/views"` lists `Player.tsx` and `Player.view.json`, and the sidecar has the props `x` and `score`.
-5. Press `Undo last change`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
+5. Press `Undo: new views/Player.tsx`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
 6. Press `Back to the product panel`, and press `Run`. Result: the run state is `Running`. Open the panel of `Player`: the script status is `Hand-written`, and no fault shows. The stage shows `Player`, `x: 10`, `score: 3`, `Player`, `x: 20`, and `score: 4`.
 7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, the callout is gone, and the select `File` has the focus. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
 8. Press `Back to the product panel`. Select the first entity, press `Health bar`, select the tab `Code`, and press `New script`. Result: `Made scripts/HealthBar.ts.`. Press `Back to the product panel`. Select the second entity, press `Health-bar`, select the tab `Code`, and press `New script`. Result: the question shows `The name HealthBar is in use in the scripts folder.` with the focus in `Name`, and no file is written. Type `HealthBar2`, and press `Create`. Result: `Made scripts/HealthBar2.ts.`.
@@ -1396,6 +1396,49 @@ A new project has the file `PROJECT-GUIDE.md`. Part 1 gives the steps of a first
    ```
 
    Result: `1 passed`. The test `tests/guide-walk.guide.spec.ts` does step 7 in a copy of the layout of a new project (the fixture `tests/fixtures/guide-walk/`, on the server `--guide-walk`). It reads the steps from part 1 and the code of `Player.ts` and `Player.tsx` from part 2. Steps 1 and 2 are `src/launcher/new-id.test.ts`. Steps 3 and 4 are `src/launcher/project-guide.test.ts` of `workbench-archive`. Step 5 is `src/project-guide.test.ts` of `docs-check`. Step 6 is `scripts/guide-routes.test.ts` and `src/start.project.test.ts` of `workbench-app`.
+
+## Undo and redo
+
+The bar `Changes` below the app bar has the buttons `Undo` and `Redo`. Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-select --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The server prints the folder of the product model (`.e2e-stage-select-model-<id>/`): its file `state.json` is the file of the steps below.
+
+1. Press `Run`, and select the entity `Coin`. In the box `x` of `Position`, type `10` and press Enter. Type `20` and press Enter. Click a free place outside the box. Result: the bar `Changes` shows `Undo: set x`, and `Redo` is disabled.
+2. Press Ctrl+Z. Result: the box `x`, `state.json`, and the coin on the stage show `10`. The bar shows `Undone: set x.` and `Redo: set x`. Press Ctrl+Shift+Z. Result: `x` is `20` in the box, in `state.json`, and on the stage, and the line is `Redone: set x.`. Press Ctrl+Z and then Ctrl+Y. Result: `x` is `20` again. The product runs all the time, and the stage shows each value at once.
+3. Press `Create entity`, and click a free place. Press Ctrl+Z. Result: the entity is gone from the list and from `state.json`.
+4. Open the panel of the type `Player`, and select the tab `Code`. Type a comment line `// by hand` in `scripts/Player.ts`, and press Ctrl+S. Result: `Saved.`. Click a free place outside the editor, and press `Undo: save scripts/Player.ts`. Result: the file has the text before the save. Press Ctrl+Z with the focus in the editor. Result: only the text of the editor changes.
+5. Select the entity `Coin`. Set `x` to `10`, then to `20`, then to `30`. Press Ctrl+Z three times. Result: `x` has the value from before the first change (`200`). Press Ctrl+Shift+Z three times. Result: `x` is `30`.
+6. Press Ctrl+Z one time (`x` is `20`). Set `y` to `130`. Result: `Redo` is disabled, and the line does not name a step.
+7. Click in the box `x`, type `5` after the value, and press Ctrl+Z. Result: only the text of the box changes. The bar does not change, and `state.json` does not change.
+8. Press `Stop`, and then `Run`. Result: `Undo` is disabled, and the line is `Undo stops at the start of the run.`. Both buttons show no step name.
+9. Wish path (this needs the Claude command): send a wish that changes a field, and wait for `Done`. Result: the button reads `Undo: wish "<text>"`. Press it. Result: the dock shows the wish as `Undone`, and `Redo` names the wish. Press `Redo`. Result: the changes of the wish are back. Press `Undo last wish` in the dock. Result: the wish is undone as before.
+
+Stop the server with Ctrl+C.
+
+### Undo and redo as a program
+
+10. Run:
+
+    ```bash
+    pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=undo-keys
+    ```
+
+    Result: `2 passed`. The test `tests/undo-keys.guide.spec.ts` does the steps 1, 2, 3, 6, and 7 on the server `--stage-select`. It also reads `x` in the part of the product and the drawn place of the coin.
+
+11. Run each test of the layers below. Each one is an automated test of the same change:
+
+    ```bash
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/hub exec vitest run src/hub.rewind.test.ts
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/agent exec vitest run src/changes
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app exec vitest run src/start.change-undo.guide.test.ts src/tools/undo-keys.test.ts src/tools/ChangeUndoTool.test.tsx src/tools/pipeline-host.test.ts
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "undo-bar"
+    ```
+
+    Result: no test fails. `hub.rewind.test.ts` is the mark of an undo control. The tests in `agent/src/changes/` are the walks, the labels, and the runner (undo, redo, three undos and three redos, a new change that drops `next`, the redo of a wish undo, and each refusal). The steps 4, 5, and 9 are in these tests. `start.change-undo.guide.test.ts` runs a real workbench: `x` from 10 to 20 with undo and redo in `state.json` and in the construct `play`, an added entity, a code save through `/@wishem/code/save`, and three changes with three undos and three redos. The run of the style guide compares no screenshot on a computer with no `CI` variable.
 
 ## What the milestone did not build
 

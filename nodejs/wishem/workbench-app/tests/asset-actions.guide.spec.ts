@@ -202,8 +202,8 @@ test('steps 1 to 7: rename, replace, and remove an asset with two uses', async (
       await expect(page.getByRole('combobox', { name: 'image' })).toHaveValue('')
     }
 
-    // Step 6: `Undo last change` gives the asset and its two uses back.
-    await page.getByRole('button', { name: 'Undo last change' }).click({ timeout: WAIT })
+    // Step 6: `Undo: remove Hero` gives the asset and its two uses back.
+    await page.getByRole('button', { name: 'Undo: remove Hero', exact: true }).click({ timeout: WAIT })
     await expect(optionOf(page, 'Hero').locator('[data-asset-uses]')).toHaveText('2 uses')
     for (const at of sprites) {
       await entityButtons(page).nth(at).click({ timeout: WAIT })

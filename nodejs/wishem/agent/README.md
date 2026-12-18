@@ -493,7 +493,7 @@ A save writes only the code file, never the sidecar, and applies no rule of the 
 
 ## New code of a person
 
-`ToolServer.newCode({ kind, componentType, name })` writes a new script (`kind: "script"`) or view (`kind: "view"`) of a product type for a person, and `ToolServer.addProps({ path, fields })` adds the props of fields to a sidecar. Both are for the product only. The tool server attaches the hub port `code-new` (kind `input`) at its start, and closes it in `close()`. Each call sends one input `code/setFiles` with the source `code-new` (`CODE_NEW_SOURCE`). A change step holds one such input, so `Undo last change` removes only the last call.
+`ToolServer.newCode({ kind, componentType, name })` writes a new script (`kind: "script"`) or view (`kind: "view"`) of a product type for a person, and `ToolServer.addProps({ path, fields })` adds the props of fields to a sidecar. Both are for the product only. The tool server attaches the hub port `code-new` (kind `input`) at its start, and closes it in `close()`. Each call sends one input `code/setFiles` with the source `code-new` (`CODE_NEW_SOURCE`). A change step holds one such input, so `Undo` removes only the last call.
 
 `newCode` writes `scripts/<name>.ts` or `views/<name>.tsx` from the template (`scriptTemplate`, `viewTemplate`) and the sidecar with the prop map of each field of the type, after a check. The names of the props come from `addPropNames`: the label in camel case, and the smallest number from 2 for a reserved name or a name of the map (`lives2`). The outcome is one of these:
 

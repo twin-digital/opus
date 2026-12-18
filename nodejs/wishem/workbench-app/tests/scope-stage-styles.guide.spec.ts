@@ -379,13 +379,13 @@ for (const [index, [name, source]] of SHOT_VIEWS.entries()) {
         // The pointer would show a hover state.
         await page.mouse.move(0, 0)
         await expect(page).toHaveScreenshot(`stage-styles-workbench-${String(index + 1)}.png`, {
-          // Masks: the free room of the stage, the clocks, the log, and the files of the last step (the timing decides).
+          // Masks: the free room of the stage, the clocks, the log, and the bar Changes (the labels of the steps).
           mask: [
             stage(page).locator('xpath=..'),
             tick,
             seconds,
             page.getByRole('log', { name: 'Conversation' }),
-            page.getByRole('region', { name: 'Changes' }).getByText(/^Last change:/),
+            page.getByRole('region', { name: 'Changes' }),
           ],
           ...WITHIN,
         })

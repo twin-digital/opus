@@ -1,4 +1,5 @@
 // The waits: a menu opens, or the page takes new parts, each at most 2000 ms in a test of 5000 ms (expected under 100 ms).
+import { changesInputs } from '@thrashplay/wishem-agent/changes/change-list'
 import type { Model } from '@thrashplay/wishem-core'
 import {
   actions,
@@ -55,6 +56,22 @@ const REFUSAL = 'A run that costs money starts only from a click.'
 const WAIT = { timeout: 2000 }
 
 const dispatched = () => (window as unknown as { event?: Event }).event
+
+const isMark = (message: unknown) => (message as { type?: string }).type === 'changes/group'
+
+/**
+ * Refuses the first input that is no mark of a group. The marks pass.
+ */
+const refuseFirst = (problem: string) => {
+  let refused = false
+  return (message: unknown) => {
+    if (refused || isMark(message)) {
+      return Promise.resolve({ ok: true as const, seq: 1 })
+    }
+    refused = true
+    return Promise.resolve({ ok: false as const, reason: 'invalid', problems: [{ message: problem }] }) as never
+  }
+}
 
 describe('ProductTool and the image pipeline', () => {
   const screen = useRender()
@@ -151,7 +168,7 @@ describe('Generate image...', () => {
   const page = imagePage(() => screen.container)
   const onEditImage = vi.fn((_asset: string, _stage?: string) => undefined)
   const submit = vi.fn((_input: unknown) => Promise.resolve({ ok: true as const, seq: 1 }))
-  const inputs = () => submit.mock.calls.map(([input]) => input)
+  const inputs = () => submit.mock.calls.map(([input]) => input).filter((input) => !isMark(input))
 
   beforeEach(() => {
     onEditImage.mockClear()
@@ -173,6 +190,9 @@ describe('Generate image...', () => {
       expect(inputs()).toHaveLength(2)
     }, WAIT)
     expect(onEditImage).not.toHaveBeenCalled()
+    const calls = submit.mock.calls.map(([input]) => input)
+    expect(calls.at(0)).toEqual(changesInputs.group({ open: true, label: 'generate a picture' }))
+    expect(calls.at(-1)).toEqual(changesInputs.group({ open: false }))
     const parts = appliedParts(inputs())
     act(() => {
       port.set(parts)
@@ -185,9 +205,7 @@ describe('Generate image...', () => {
   })
 
   it('shows the problem of a refused input, and opens nothing', async () => {
-    submit.mockImplementationOnce(
-      () => Promise.resolve({ ok: false as const, reason: 'invalid', problems: [{ message: 'No.' }] }) as never,
-    )
+    submit.mockImplementation(refuseFirst('No.'))
     draw()
     await chooseGenerate(page, () => screen.container)
     await vi.waitFor(() => {
@@ -252,7 +270,7 @@ describe('the view and the settings of a stage in an image tab', () => {
   const screen = useRender()
   const page = imagePage(() => screen.container)
   const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
-  const sent = () => submit.mock.calls.map((call) => (call as unknown[])[0])
+  const sent = () => submit.mock.calls.map((call) => (call as unknown[])[0]).filter((input) => !isMark(input))
 
   beforeEach(() => {
     clicks.trusted = true
@@ -366,7 +384,7 @@ describe('the view and the settings of a stage in an image tab', () => {
   })
 
   it('shows the problem of a refused plan at the control', async () => {
-    submit.mockResolvedValueOnce({ ok: false, reason: 'invalid', problems: [{ message: 'The hub says no.' }] } as never)
+    submit.mockImplementation(refuseFirst('The hub says no.'))
     await open()
     await page.click(page.panel().querySelector('[data-stage-controls] input[type="checkbox"]'))
     expect(page.panel().querySelector('[data-stage-column]')?.textContent).toContain('Not saved. The hub says no.')
@@ -481,7 +499,7 @@ describe('the earlier states, the menu of a picture, and the garbage collect', (
   const screen = useRender()
   const page = imagePage(() => screen.container)
   const submit = vi.fn((_input: unknown) => Promise.resolve({ ok: true as const, seq: 1 }))
-  const sent = () => submit.mock.calls.map(([input]) => input)
+  const sent = () => submit.mock.calls.map(([input]) => input).filter((input) => !isMark(input))
   const requests: { url: string; method: string }[] = []
   let states: Record<string, ListedState[]> = {}
   const WAIT = { timeout: 2000 }
