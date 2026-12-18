@@ -20,7 +20,7 @@ A syntax error or a type error in a product script or a product view has no line
 - While the first check of all the files runs, the panel shows the row `The code check of the scripts and the views runs.`.
 - After a change of a code file, the workbench process checks that file again. After a change of a sidecar or of a helper file, it checks each file of that folder. After a change of the definitions or of the installed packages of the product, it checks each file. The rows of a file leave in 10 seconds after its repair, with no restart.
 - The panel shows one row for one syntax error: when the loader or the page server and the check report the syntax error of the same file, the panel hides the row with less detail and keeps the row of the check, with the line.
-- The agent tools `checkScript` and `checkView` do not change. The package `agent` does not change.
+- The agent tools `checkScript` and `checkView` do not change. In `agent`, the code check of a view answers an asset of `texts` (for example a CSS file) as a file, as it does for a file on the disk.
 
 ## Capabilities
 
@@ -35,7 +35,7 @@ A syntax error or a type error in a product script or a product view has no line
 
 ## Impact
 
-- Packages: `workbench-app` (the source, the start script, the panel), `@thrashplay/wishem` (`wishem workbench` gets the check through `startWorkbench`, with no code change).
+- Packages: `agent` (the code check reads an asset of `texts` as a file), `workbench-app` (the source, the start script, the panel), `@thrashplay/wishem` (`wishem workbench` gets the check through `startWorkbench`, with no code change).
 - One more code check process: the workbench process starts its own code checker for this source. The checker ends its process after 60 seconds with no check.
 - Docs: the architecture document (the start script starts the code check process), the README of `workbench-app`, `nodejs/wishem/CLAUDE.md`, and the test guide of the milestone.
 - Bug #2614 (`start.bad-model.guide.test.ts`) uses the start script. This change does not correct it. The check does not run while the product model is not loaded, so that test gets no extra load before its repair.

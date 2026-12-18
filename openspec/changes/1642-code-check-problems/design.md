@@ -14,7 +14,7 @@ The facts of #1636, #1637, #1638, and the page are in `design-record.md`, "Conte
 
 Goals: acceptance criteria 1 to 12 of #1642.
 
-Non-goals: a check while the person types; a quick fix; the scripts and the views of the workbench; a change of the agent tools or of `createCodeChecker`; a change of the key `scripts` or `views`; a row for each helper file that no script or view imports.
+Non-goals: a check while the person types; a quick fix; the scripts and the views of the workbench; a change of the agent tools; a change of the key `scripts` or `views`; a row for each helper file that no script or view imports.
 
 ## Decisions
 
@@ -84,7 +84,7 @@ The first pass starts when the source starts and the part `product` is there, or
 
 The plan follows each item. The owner can change each one at the plan review.
 
-- **R1: An own checker, not the checker of the tool server.** The start script makes a second `createCodeChecker`, so `agent` does not change and a wish never waits behind a check of the panel. Cost: a second code check process while both check; each ends after 60 s with no check.
+- **R1: An own checker, not the checker of the tool server.** The start script makes a second `createCodeChecker`, so a wish never waits behind a check of the panel. Cost: a second code check process while both check; each ends after 60 s with no check.
 - **R2: The source reads the hub, not the disk** (D1).
 - **R3: A change of `installed.product` checks each file** (D4), so a row `TS2307 Cannot find module 'png'` leaves after the install of `png`. The issue does not name it.
 - **R4: The progress is one constant `message` row** (D7): no new component.

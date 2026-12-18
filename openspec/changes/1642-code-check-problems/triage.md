@@ -13,3 +13,10 @@ T3-M4 | M | withRunFailure repeats the D10 syntax rule apart from withoutSyntaxT
 T4-I1 | I | design Step 5 still states a first pass of 2 s for each file | fixed | text-only fix in design.md:371 (names Measurements); no re-review needed
 T4-M1 | M | bench skips checker close and folder removal when source.close rejects | deferred | follow-up, logged by the reviewer
 T4-M2 | M | bench hub is not stopped on the failure path; README names no build need | deferred | follow-up, logged by the reviewer
+F-I1 | I | no test:ui of workbench-archive in the receipt | fixed | two UI files run by the fixer: agent-packages.guide.test.ts and project.guide.test.ts
+F-I2 | I | main requirement "One row for one fault while the product runs" is false after the change | fixed | MODIFIED delta in specs/wishem/workbench/script-problems/spec.md
+F-M1 | M | changesets 1642-04 and 1642-02 hold more than one change | deferred | logged with minor-log
+F-M2 | M | proposal and design say the package agent does not change | fixed | proposal.md and design.md corrected
+F-M3 | M | no test for the start scenario "No product" | deferred | logged with minor-log
+F-M4 | M | SIGINT of the process group does not prove the stop ends the check process | deferred | logged with minor-log
+F-M5 | M | PR does not name bug #2677 | deferred | logged with minor-log
