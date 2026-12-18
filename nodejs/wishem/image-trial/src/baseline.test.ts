@@ -373,6 +373,9 @@ describe('the baseline arm', () => {
 
   it('does not send the text of the vision file', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
+    const factsFile = join(world.privateFolder, 'run.json')
+    const facts = JSON.parse(await readFile(factsFile, 'utf8')) as RunFacts
+    await writeFile(factsFile, JSON.stringify({ ...facts, visionSha256: 'v' }))
     await writeFile(join(world.privateFolder, 'vision.md'), 'fake-vision-5e2a: a ship.')
     const service = await startService()
 
