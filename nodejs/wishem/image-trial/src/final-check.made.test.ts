@@ -13,8 +13,11 @@ const GATES = {
   palette: {},
   body: {},
   setPalette: {},
-  pair: {},
+  frames: {},
+  growth: {},
   series: {},
+  seams: {},
+  contrast: {},
 }
 
 const facts = { slots: ['ship'], thresholds: { picture: 60, set: 50 }, gates: GATES, judge: {} } as unknown as RunFacts
@@ -27,7 +30,11 @@ describe('finalCheck with the real made check', () => {
     await writeCopy(copy, RESULT)
     await writeFile(
       join(copy, 'asset-slots.json'),
-      JSON.stringify({ slots: [{ name: 'ship', width: 8, height: 8, description: '' }] }),
+      JSON.stringify({
+        slots: [{ name: 'ship', width: 8, height: 8, description: '' }],
+        animations: [],
+        floor: { tile: 8, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] },
+      }),
     )
   })
 

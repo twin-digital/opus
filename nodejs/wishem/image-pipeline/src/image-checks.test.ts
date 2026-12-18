@@ -185,62 +185,8 @@ describe('setPalette', () => {
 })
 
 describe('pair', () => {
-  const GREEN: Pixel = [0, 255, 0, 255]
-  const base = make(64, 64, (x) => (x < 32 ? RED : GREEN))
-  /**
-   * The first `n` pixels have the other colour.
-   */
-  const changed = (n: number): Rgba =>
-    make(64, 64, (x, y) =>
-      y * 64 + x < n ?
-        x < 32 ?
-          GREEN
-        : RED
-      : x < 32 ? RED
-      : GREEN,
-    )
-
-  it('fails two pictures that differ in 200 pixels', () => {
-    const verdict = checks.pair(named(base, changed(200)))
-    expect(verdict.pass).toBe(false)
-    expect(verdict.measures.differ).toBe(4.88)
-    expect(verdict.reason).toBe('The two pictures differ in 4.88 percent of the pixels, less than 8.')
-  })
-
-  it('needs two pictures of the same size', () => {
-    expect(checks.pair(named(base)).pass).toBe(false)
-    expect(
-      checks.pair(
-        named(
-          base,
-          make(32, 32, () => RED),
-        ),
-      ).reason,
-    ).toBe('picture 2 is 32 x 32 pixels, not 64 x 64 like picture 1.')
-  })
-
-  it('needs the same set of colours', () => {
-    const verdict = checks.pair(
-      named(
-        base,
-        make(64, 64, (x) => (x < 32 ? [0, 0, 255, 255] : GREEN)),
-      ),
-    )
-    expect(verdict.pass).toBe(false)
-    expect(verdict.reason).toBe('The two pictures have different colours.')
-  })
-
-  it('counts a change of the alpha alone, and passes the limit itself', () => {
-    const one = make(10, 10, () => RED)
-    const two = make(10, 10, (x, y) => (x === 0 && y < 8 ? [255, 0, 0, 100] : RED))
-    const verdict = checks.pair(named(one, two))
-    expect(verdict.measures.differ).toBe(8)
-    expect(verdict.pass).toBe(true)
-    expect(checks.pair(named(one, one)).measures.differ).toBe(0)
-  })
-
-  it('takes the differ setting', () => {
-    expect(checks.pair(named(base, changed(200)), { differ: 4 }).pass).toBe(true)
+  it('is not a check', () => {
+    expect(Object.keys(checks)).not.toContain('pair')
   })
 })
 

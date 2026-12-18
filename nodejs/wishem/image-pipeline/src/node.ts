@@ -100,7 +100,6 @@ export interface Checks {
   palette(p: Rgba, s?: { colours?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
-  pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
   /**
    * The frames of one animation, in order.
    */

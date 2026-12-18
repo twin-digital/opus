@@ -36,8 +36,11 @@
     "palette": { "colours": 24 },
     "body": { "share": 80 },
     "setPalette": { "colours": 24 },
-    "pair": { "differ": 8 },
-    "series": { "keep2Min": 65, "keep2Max": 85, "keep3Min": 30, "keep3Max": 50 }
+    "frames": { "differMin": 8, "differMax": 60 },
+    "growth": { "grow": 10 },
+    "series": { "keep2Min": 65, "keep2Max": 85, "keep3Min": 30, "keep3Max": 50 },
+    "seams": { "ratio": 3 },
+    "contrast": { "lightness": 15 }
   },
   "judge": { "samples": 5, "model": "judge-model", "checkModel": "check-model" },
   "baseline": false,

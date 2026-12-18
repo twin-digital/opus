@@ -32,7 +32,6 @@ export interface Checks {
   palette(p: Rgba, s?: { colours?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
-  pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
   /**
    * The frames of one animation, in order.
    */
@@ -239,35 +238,6 @@ const setFault = (set: readonly NamedPicture[], length: number): string | undefi
   return other === undefined ? undefined : (
       `${other.name} is ${sizeText(other.picture)}, not ${String(first.picture.width)} x ${String(first.picture.height)} like ${first.name}.`
     )
-}
-
-const pair: Checks['pair'] = (set, s) => {
-  const limit = s?.differ ?? 8
-  const fault = setFault(set, 2)
-  if (fault !== undefined) {
-    return fail(fault, {})
-  }
-  const [one, two] = set
-  let differing = 0
-  for (let i = 0; i < one.picture.data.length; i += 1) {
-    // Count in whole pixels below.
-    if (i % 4 === 0 && pixelDiffers(one.picture, two.picture, i / 4)) {
-      differing += 1
-    }
-  }
-  const differ = total(one.picture) === 0 ? 0 : (differing / total(one.picture)) * 100
-  const measures = { differ: percent(differ) }
-  const a = [...colourSet([one.picture])].sort((x, y) => x - y)
-  const b = [...colourSet([two.picture])].sort((x, y) => x - y)
-  if (a.length !== b.length || a.some((value, index) => value !== b[index])) {
-    return fail('The two pictures have different colours.', measures)
-  }
-  return differ >= limit ?
-      pass(measures)
-    : fail(
-        `The two pictures differ in ${String(percent(differ))} percent of the pixels, less than ${String(limit)}.`,
-        measures,
-      )
 }
 
 const pixelDiffers = (a: Rgba, b: Rgba, index: number): boolean => {
@@ -527,7 +497,6 @@ export const checks: Checks = {
   palette,
   body,
   setPalette,
-  pair,
   frames,
   growth,
   series,

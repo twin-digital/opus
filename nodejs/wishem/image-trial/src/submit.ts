@@ -407,7 +407,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     return frozen
   }
   const files = await freeze(names)
-  const manifest = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
+  const manifest = await readAssetSlots(facts.project)
   const gateFiles = await freeze(gateOnlySlots(names, manifest))
   await options.hold?.('frozen')
 
