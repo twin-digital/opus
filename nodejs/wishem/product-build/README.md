@@ -93,7 +93,7 @@ The environment of the construct process is empty. On Windows it holds only `Sys
 - The IPC channel to `run.mjs` stays open. A script can send a message on it.
 - The permission model is not a boundary against code that is written to attack. Run only builds that you trust.
 
-The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOAD` gives the path of a preload for the construct process (`constructProcessOptions` adds `--import=<path>` and `--allow-fs-read=<path>`). `WISHEM_TEST_START_LIMIT_MS` gives the limit of the start in milliseconds (a positive integer). The tests give these preloads:
+The tests set three variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOAD` gives the path of a preload for the construct process (`constructProcessOptions` adds `--import=<path>` and `--allow-fs-read=<path>`). `WISHEM_TEST_START_LIMIT_MS` gives the limit of the start in milliseconds (a positive integer). `WISHEM_TEST_GODOT_KILL_MS` gives the time in milliseconds between SIGTERM and SIGKILL for the Godot application (a positive integer, default 5000). The tests give these preloads:
 
 - `src/run/hold-listen.ts` holds the listen call of the construct process until a signal.
 - `src/run/hold-early.ts` holds `construct.mjs` before its listeners, so a signal ends it.
