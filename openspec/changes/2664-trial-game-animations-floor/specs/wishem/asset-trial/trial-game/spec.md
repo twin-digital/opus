@@ -47,6 +47,11 @@ The explosion SHALL show for 8 ticks where a player shot removed an enemy or an 
 - **WHEN** a player shot removes an enemy
 - **THEN** the explosion shows `explosion` for ticks 1 and 2, `explosion-2` for ticks 3 and 4, `explosion-3` for ticks 5 and 6, `explosion-4` for ticks 7 and 8, and nothing at tick 9
 
+#### Scenario: A new hit during the explosion
+
+- **WHEN** a player shot removes an enemy while the explosion shows `explosion-4` at a different place
+- **THEN** in that tick the explosion shows `explosion` at the place of the removed enemy, and it then shows each of its four frames for 2 ticks again
+
 ### Requirement: A tiled floor covers the stage
 
 The stage SHALL stay 608 x 688 pixels. The floor SHALL be a grid of 32 x 32 pixel tiles, 19 columns by 22 rows, from the left top corner of the stage. The last row SHALL show its top 16 pixels. The floor SHALL be under each other piece of the stage. Each cell SHALL show the tile slot of the fixed layout.
