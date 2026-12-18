@@ -83,6 +83,15 @@ export interface NamedPicture {
 }
 
 /**
+ * A pair of neighbouring floor cells: `second` is to the right of or below `first`.
+ */
+export interface SeamPair {
+  readonly first: string
+  readonly second: string
+  readonly side: 'right' | 'below'
+}
+
+/**
  * The checks of `stages/image-checks.ts`.
  */
 export interface Checks {
@@ -91,11 +100,26 @@ export interface Checks {
   palette(p: Rgba, s?: { colours?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
-  pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
+  /**
+   * The frames of one animation, in order.
+   */
+  frames(set: readonly NamedPicture[], s: { loop: boolean; differMin?: number; differMax?: number }): Verdict
+  /**
+   * The frames of one animation that does not loop, in order.
+   */
+  growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
   series(
     set: readonly NamedPicture[],
     s?: { keep2Min?: number; keep2Max?: number; keep3Min?: number; keep3Max?: number },
   ): Verdict
+  /**
+   * The floor tiles, named by slot, and the pairs of the layout.
+   */
+  seams(set: readonly NamedPicture[], s: { tile: number; pairs: readonly SeamPair[]; ratio?: number }): Verdict
+  /**
+   * One picture against each ground picture.
+   */
+  contrast(p: Rgba, grounds: readonly NamedPicture[], s?: { lightness?: number }): Verdict
   /**
    * The opaque RGB colours of a picture as `#rrggbb`, sorted.
    */

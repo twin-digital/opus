@@ -101,7 +101,7 @@ The defaults of the new checks (used when a gate set gives no value): `differMin
 | `seams.ratio`                  | `ratio`                                                                                   | upper         |
 | `contrast.lightness`           | `lightness`                                                                               | lower         |
 
-The proposal comes from `good` only: a lower limit is the lowest `good` value rounded down to one decimal, and an upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates. The `middle` and `bad` values show the owner how many weak pictures each number stops. `calibration.json` gets `gates: { "<check>.<setting>": { good, middle, bad, proposed } }`, with `{ low, high }` or `null` for each label and `proposed` a number or `null`.
+The proposal comes from `good` only: a lower limit is the lowest `good` value rounded down to one decimal, and an upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates. Each check compares its measure, with two decimals, with its limit; a growth step goes into the proposal rounded down to two decimals. The `middle` and `bad` values show the owner how many weak pictures each number stops. `calibration.json` gets `gates: { "<check>.<setting>": { good, middle, bad, proposed } }`, with `{ low, high }` or `null` for each label and `proposed` a number or `null`.
 
 ## Interfaces
 
@@ -296,7 +296,7 @@ The results are the results after the change. Steps 1 to 5 are automated tests (
 3. A final check of a floor with a black right column in `floor-base`. Result: the line `set` has `seams` and names `floor-base` and `floor-base-2` (`right`) (`final-check.test.ts`).
 4. A submit of the run slots `player-ship` and `enemy-a`. Result: the folder of the submit has at least `enemy-a-2.png` to `enemy-a-4.png` and the four floor tiles of `contrast`; `frames` of `enemy-a` and `contrast` of both slots are advisory (`submit.test.ts`).
 5. `calibrate` with three labels of synthetic pictures and a fake model command. Result: one `gate` line for each setting of D10, and `calibration.json` has `gates` (`calibrate.test.ts`).
-6. After #2671 makes the calibration pictures: `wishem-image-trial calibrate <run> --pictures <folder>`. Result: a proposed number for each gate setting. The owner approves the numbers. (Done in #2671, not in this change.)
+   Owner step. After #2671 makes the calibration pictures: `wishem-image-trial calibrate <run> --pictures <folder>`. Result: a proposed number for each gate setting. The owner approves the numbers. (Done in #2671, not in this change.)
 
 ## Owner decisions (recommendations)
 
