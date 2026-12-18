@@ -649,13 +649,22 @@ wishem-image-trial calibrate <run> --pictures <folder>
 criteria of the trial. Its gateway, its model command, and its tokens are apart from each trial run.
 
 The folder has the subfolders `good`, `middle`, and `bad`. Each one has PNG files named `<slot>.png`. `calibrate` scores
-each picture with the picture judge. It scores each subfolder that has all slots of the run with the set judge. The calls
-use the model command of the run with the operator token.
+each picture with the picture judge. It scores each animation whose frames are all in the subfolder with the animation
+judge. It scores each subfolder that has all slots of the run with the screenshot judge and the set judge. The calls use
+the model command of the run with the operator token. Per label, the calls go in this order: the pictures, the
+animations in the order of the manifest, the screenshot, and the set.
 
 It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
-picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
-picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
-`middle` set scores. Both have one decimal.
+picture score, then the set score, the lowest and the highest animation score, and the screenshot score when the label
+has them. The proposed picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture
+score. The proposed animation threshold is the mean of the lowest `good` animation score and the highest `middle`
+animation score. The proposed screenshot threshold is the mean of the `good` and the `middle` screenshot scores. The
+proposed set threshold is the mean of the `good` and the `middle` set scores. Each has one decimal. A threshold has no
+proposal when `good` or `middle` has no score for it. The last line then has `no <name> threshold`.
+
+`calibrate` also writes the contact sheets of each label (`sheet.png`, `sheet-2x.png`, `animation-<name>.png` for each
+animation whose frames are all in the label, and `screenshot.png`) into `private/calibration/<label>/`, with mode 0600.
+The owner opens them to see each label in the game.
 
 `calibrate` also proposes the gate settings. It runs the gates of the final check (`finalCheckGates`) on the pictures of
 each label, with no model call. It reads `animations` and `floor` from the manifest of the copy of the run. For each
@@ -669,19 +678,20 @@ The proposal comes from the `good` pictures only. A lower limit is the lowest `g
 An upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates.
 The `middle` and `bad` values show how many weak pictures each number stops. `none` means that `good` has no value.
 
-`calibration.json` has `gates`: for each setting `<check>.<setting>`, the keys `good`, `middle`, and `bad` (each
+`calibration.json` has `picture`, `animation`, `screenshot`, `set` (each a number or `null`), `labels`, and `gates`. In `gates`, each setting `<check>.<setting>` has the keys `good`, `middle`, and `bad` (each
 `{ low, high }` or `null`) and `proposed` (a number or `null`). The output has one `gate` line for each setting, after
-the label lines. The last line ends with `the owner approves the thresholds`.
+the label lines. The last line names the four thresholds in the order picture, animation, screenshot, set, each as
+`<name> threshold <n>` or `no <name> threshold`, and ends with `the owner approves the thresholds`.
 
 ```
-good    mean 85.1  low 80.0  high 90.3  set 85.0
-middle  mean 62.4  low 55.0  high 70.0  set 60.0
-bad     mean 21.7  low 10.2  high 35.5
+good    mean 85.1  low 80.0  high 90.3  set 85.0  animation 70.0 to 82.0  screenshot 80.0
+middle  mean 62.4  low 55.0  high 70.0  set 60.0  animation 50.0 to 62.0  screenshot 64.0
+bad     mean 21.7  low 10.2  high 35.5  animation 12.0 to 30.5
 gate palette.colours: good 3 to 9, middle 5 to 14, bad 7 to 31, proposed 9
 gate growth.grow: good no value, middle no value, bad no value, proposed none
 gate seams.ratio: good 0.84 to 1.62, middle 1.1 to 3.9, bad 2.2 to 9.4, proposed 1.7
 gate contrast.lightness: good 18.46 to 41.3, middle 9.2 to 30.1, bad 1.05 to 12, proposed 18.4
-picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
+picture threshold 75.0, animation threshold 66.0, screenshot threshold 72.0, set threshold 72.5: the owner approves the thresholds
 ```
 
 (The example shows four of the twelve `gate` lines.)

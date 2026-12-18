@@ -73,7 +73,7 @@ export interface SubmitResult {
   gateSlots?: readonly { slot: string; sha256: string }[]
 }
 
-const TICK_MS = 50
+export const TICK_MS = 50
 const NOT_PNG = 'The picture is not a PNG file.'
 const NO_PIPELINE: Made = 'not the result of a pipeline'
 const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']

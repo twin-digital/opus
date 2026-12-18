@@ -64,9 +64,9 @@ Read: design.md D9, D11, "Interfaces", "Examples", "Rules of the tests", "The te
 Files: `nodejs/wishem/image-trial/src/calibrate.ts`, `nodejs/wishem/image-trial/src/calibrate.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `judgeAnimation` and `judgeScreenshot` of Task 1 and `drawScreenshot`, `sceneSlots`, and `writeContactSheets` of Task 3; produces `Calibration.animation`, `Calibration.screenshot`, and the lines of `formatCalibration`
 
-- [ ] 6.1 Add tests with synthetic pictures and the fake model call (`ModelCall`) of the existing tests, and show the failing run: the scenarios "The thresholds of the animations and the screenshot", "No full set for the set threshold", "A label with no full animation", and "The sheets of a calibration"; the label lines and the last line of "Examples"; no write to a configuration
-- [ ] 6.2 Change `calibrate.ts` and `formatCalibration` (D11); verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 6.3 Change the section of `calibrate` in `image-trial/README.md` (the new scores, the two thresholds, the sheets of each label); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`); do step 6 of "The test guide"
+- [x] 6.1 Add tests with synthetic pictures and the fake model call (`ModelCall`) of the existing tests, and show the failing run: the scenarios "The thresholds of the animations and the screenshot", "No full set for the set threshold", "A label with no full animation", and "The sheets of a calibration"; the label lines and the last line of "Examples"; no write to a configuration
+- [x] 6.2 Change `calibrate.ts` and `formatCalibration` (D11); verify each test of `image-trial` passes (`heavy.mjs`)
+- [x] 6.3 Change the section of `calibrate` in `image-trial/README.md` (the new scores, the two thresholds, the sheets of each label); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`); do step 6 of "The test guide"
 
 ## Workflow follow-up
 
