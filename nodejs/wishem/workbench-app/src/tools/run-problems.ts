@@ -135,8 +135,8 @@ const names = (text: string): string =>
   withoutUrls(text).replace(ANY_PATH, (_match, before: string, path: string) => `${before}${lastName(path)}`)
 
 /**
- * The rows with one more row of the source `run` for the failure, except when a row holds the same fault. Gives the
- * same array object when it adds no row.
+ * The rows with one more row of the source `run` for the failure, except when a row holds the same fault or a check
+ * row of a script reports the same syntax error. Gives the same array object when it adds no row.
  */
 export const withRunFailure = (
   problems: readonly ProductProblem[],
@@ -146,9 +146,21 @@ export const withRunFailure = (
     return problems
   }
   const text = names(failure)
+  const syntax = text.includes('ERR_INVALID_TYPESCRIPT_SYNTAX')
   const held = problems.some((row) => {
     const message = names(row.message)
-    return message !== '' && text.includes(message) && (row.file === undefined || text.includes(names(row.file)))
+    if (message !== '' && text.includes(message) && (row.file === undefined || text.includes(names(row.file)))) {
+      return true
+    }
+    return (
+      syntax &&
+      row.severity === 'error' &&
+      row.source === 'script' &&
+      row.line !== undefined &&
+      row.file !== undefined &&
+      row.message.startsWith('TS1') &&
+      text.startsWith(`${names(row.file)}: `)
+    )
   })
   return held ? problems : [...problems, { severity: 'error', source: 'run', message: failure }]
 }

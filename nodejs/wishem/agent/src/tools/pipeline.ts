@@ -589,37 +589,82 @@ const runIn = (state: PipelineState, args: RunStageArgs): AskedRun | ToolResult 
   return { component, ...paid, mark, ...(args.values === undefined ? {} : { values: args.values }) }
 }
 
+const NO_SCRIPT = ' has no script.'
+
+const digestOf = (context: ToolContext): unknown =>
+  (context.port.read()[UPDATE_ID] as { digest?: unknown } | undefined)?.digest
+
 const runOf = (context: ToolContext, args: RunStageArgs): AskedRun | ToolResult => {
   const state = stateOf(context)
   return state === undefined ? { ok: false, text: NO_PRODUCT } : runIn(state, args)
 }
 
 /**
- * Sends the event `run` to the component. A call with no stage runs the pipeline component.
+ * Waits until the set of scripts that is loaded changes, the wish session closes, or `limitMs` passes.
+ */
+const waitForScripts = (context: ToolContext, since: unknown, limitMs: number): Promise<'closed' | 'done'> =>
+  new Promise((resolve) => {
+    const end = (value: 'closed' | 'done') => {
+      clearTimeout(timer)
+      unsubscribe()
+      resolve(value)
+    }
+    const timer = setTimeout(() => {
+      end('done')
+    }, limitMs)
+    const unsubscribe = context.port.subscribe((event) => {
+      if (event.type === 'stopping' || digestOf(context) !== since) {
+        end('done')
+      }
+    })
+    void context.whenClosed.then(() => {
+      end('closed')
+    })
+    if (digestOf(context) !== since) {
+      end('done')
+    }
+  })
+
+/**
+ * Sends the event `run` to the component. A call with no stage runs the pipeline component. A new script that is not
+ * loaded yet refuses the event, so the send waits for the load until `deadline`.
  */
 const sendRun = async (
   context: ToolContext,
   args: RunStageArgs,
   component: Id,
   asked?: { run: AskedRun; asset: Id },
+  deadline = Date.now() + (context.callLimitMs ?? CALL_LIMIT_MS),
 ): Promise<RunSend> => {
   const target = args.stage === undefined ? args : { ...args, stage: component }
-  let changed = false as boolean
-  const applied = await apply(context, 'runStage', fallbackOf(args), (state) => {
-    // The state is read after the hold, so a change during the hold shows here.
-    if (asked !== undefined) {
-      const run = runIn(state, args)
-      if ('ok' in run || !isAskedRun(run, asked.run, asked.asset)) {
-        changed = true
-        return { ok: false, problem: RUN_CHANGED.text }
+  for (;;) {
+    const since = digestOf(context)
+    let changed = false as boolean
+    const applied = await apply(context, 'runStage', fallbackOf(args), (state) => {
+      // The state is read after the hold, so a change during the hold shows here.
+      if (asked !== undefined) {
+        const run = runIn(state, args)
+        if ('ok' in run || !isAskedRun(run, asked.run, asked.asset)) {
+          changed = true
+          return { ok: false, problem: RUN_CHANGED.text }
+        }
       }
+      return planRun(state, target)
+    })
+    if (changed) {
+      return { ok: false, result: RUN_CHANGED }
     }
-    return planRun(state, target)
-  })
-  if (changed) {
-    return { ok: false, result: RUN_CHANGED }
+    if (applied.ok) {
+      return { ok: true, seq: applied.seq }
+    }
+    const left = deadline - Date.now()
+    if (applied.result.ok || !applied.result.text.endsWith(NO_SCRIPT) || left <= 0) {
+      return applied
+    }
+    if ((await waitForScripts(context, since, left)) === 'closed') {
+      return { ok: false, result: CLOSED }
+    }
   }
-  return applied.ok ? { ok: true, seq: applied.seq } : applied
 }
 
 /**

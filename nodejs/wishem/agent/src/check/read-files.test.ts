@@ -32,6 +32,14 @@ const reader = (files: Partial<CodeFiles> = {}, kind: 'script' | 'view' = 'scrip
   })
 
 describe('createFileReader', () => {
+  it('answers an asset of a view that texts hold with true, not with its text', async () => {
+    const texts = { 'look.css': 'button { background: red }\n', 'logo.svg': '<svg />' }
+    expect(await reader({ texts }, 'view').answer(['look.css', 'logo.svg'])).toEqual({
+      'look.css': true,
+      'logo.svg': true,
+    })
+  })
+
   it('answers the code and the sidecar from the arguments, before texts and disk', async () => {
     await writeFile(join(folder, 'Color.ts'), 'disk')
     const answers = await reader({
