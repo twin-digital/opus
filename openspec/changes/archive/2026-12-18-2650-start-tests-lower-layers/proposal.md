@@ -32,5 +32,5 @@ None. The change has `skip_specs: true`: no product behavior changes. The change
 ## Impact
 
 - `nodejs/wishem/workbench-app`: `scripts/start.ts`, `scripts/e2e-server.ts`, the new `scripts/e2e-server-tasks.ts`, `src/start.test.ts`, `src/e2e-server.modes.test.ts`, and new test files and one test helper.
-- No other package changes. The dependents of `workbench-app` (`docs-check`, `three-renderers`, `workbench-archive`) get a patch bump for the gate.
+- No other package changes. The dependents of `workbench-app` (`designer-driver`, `docs-check`, `three-renderers`, `workbench-archive`) get a patch bump for the gate.
 - The guide start tests and the files `start.project-views.test.ts` and `start.view-packages.test.ts` are sorted, but their tests stay at their layer (design.md D6, D7).

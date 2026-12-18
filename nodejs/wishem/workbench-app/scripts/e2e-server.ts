@@ -176,6 +176,7 @@ import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
 import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
+import { copyTasksFixture, tasksRefusal } from './e2e-server-tasks.ts'
 import { watchRunner } from './runner-watch.ts'
 
 const { values } = parseArgs({
@@ -277,14 +278,9 @@ const refuse = (line: string): never => {
   process.exit(2)
 }
 const tasksFixture = values['tasks-fixture'] ?? 'tasks-status'
-if (!['tasks-status', 'tasks-milestone', 'motion', 'run-asset'].includes(tasksFixture)) {
-  refuse('e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset')
-}
-if (values['tasks-fixture'] !== undefined && !withTasks) {
-  refuse('e2e-server: --tasks-fixture needs --tasks')
-}
-if (withTaskWish && values.service === undefined) {
-  refuse('e2e-server: --task-wish needs --service')
+const tasksLine = tasksRefusal(values)
+if (tasksLine !== undefined) {
+  refuse(tasksLine)
 }
 /**
  * The modes with the fake install of the packages.
@@ -782,15 +778,7 @@ if (withTaskWish) {
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
-  const fixture = resolve(root, 'tests', 'fixtures', tasksFixture)
-  const ownProduct = resolve(fixture, 'product')
-  const product = existsSync(ownProduct) ? ownProduct : resolve(root, 'tests', 'fixtures', 'tasks-status', 'product')
-  const options = { recursive: true, force: false }
-  const ownWorkbench = resolve(fixture, 'workbench')
-  const workbench =
-    existsSync(ownWorkbench) ? ownWorkbench : resolve(root, 'tests', 'fixtures', 'tasks-status', 'workbench')
-  await cp(workbench, resolve(tasksRoot, 'workbench'), options)
-  await cp(product, resolve(tasksRoot, 'product'), options)
+  await copyTasksFixture({ root, fixture: tasksFixture, tasksRoot })
 }
 await rm(workbenchViewsCopy, { recursive: true, force: true })
 await mkdir(workbenchViewsCopy, { recursive: true })

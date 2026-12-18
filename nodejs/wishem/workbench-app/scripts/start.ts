@@ -22,6 +22,7 @@ import {
   type AgentAdapter,
   type AgentRunner,
   type ChangeUndoRunner,
+  type ClaudeAdapterOptions,
   type CodeChecker,
   type CodeCheckerOptions,
   type PackageView,
@@ -1622,19 +1623,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('the tool server cannot start')
   }
 
-  const agentModel =
-    options.agentModel ?? (process.env.WISHEM_AGENT_MODEL === '' ? undefined : process.env.WISHEM_AGENT_MODEL)
   let agent: AgentRunner
   try {
     agent = attachAgent({
       hub: construct.hub,
       tools,
-      adapter:
-        options.agent ??
-        createClaudeAdapter({
-          ...(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
-          ...(agentModel === undefined ? {} : { model: agentModel }),
-        }),
+      adapter: options.agent ?? createClaudeAdapter(claudeAdapterOptions(options, process.env)),
       ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
       onTimes: wishTimesWriter({ folder: model, log }),
       log,
@@ -2106,10 +2100,30 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   }
 }
 
+/**
+ * Parses the command-line arguments into options. Throws an `Error` for an argument that is not correct.
+ */
+export const optionsFromArgs = (args: readonly string[]): WorkbenchOptions =>
+  optionsFromValues(parseArgs({ args: [...args], options: OPTION_SPEC }).values)
+
+/**
+ * The options of the Claude adapter: the command, and the model from `agentModel`, else from `WISHEM_AGENT_MODEL`.
+ */
+export const claudeAdapterOptions = (
+  options: Pick<WorkbenchOptions, 'claudeCommand' | 'agentModel'>,
+  env: NodeJS.ProcessEnv,
+): ClaudeAdapterOptions => {
+  const model = options.agentModel ?? (env.WISHEM_AGENT_MODEL === '' ? undefined : env.WISHEM_AGENT_MODEL)
+  return {
+    ...(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+    ...(model === undefined ? {} : { model }),
+  }
+}
+
 const main = async () => {
   let options: WorkbenchOptions
   try {
-    options = optionsFromValues(parseArgs({ options: OPTION_SPEC }).values)
+    options = optionsFromArgs(process.argv.slice(2))
   } catch (error) {
     return exitAfter(error)
   }
