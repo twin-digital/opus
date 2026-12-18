@@ -50,12 +50,12 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 #### Scenario: A gate set of trial 1
 
 - **WHEN** the gate set of the run names `pair`
-- **THEN** `submit` prints `submit: the gate set of the run has an unknown check: pair`, ends with exit code 1, and counts no submit
+- **THEN** `submit` prints `submit: the gate set of the run has an unknown check: pair.`, ends with exit code 1, and counts no submit
 
 #### Scenario: The gate files of a dry run
 
 - **WHEN** the run has the slots `player-ship` and `enemy-a`
-- **THEN** the folder of the submit has `enemy-a-2.png` to `enemy-a-4.png` and the four floor tiles of `contrast`, and the `frames` gate of `enemy-a` and the `contrast` gate of each slot are advisory
+- **THEN** the folder of the submit has at least `enemy-a-2.png` to `enemy-a-4.png` and the four floor tiles of `contrast`, and the `frames` gate of `enemy-a` and the `contrast` gate of each slot are advisory
 
 ### Requirement: The made-in-Wishem check
 
@@ -129,7 +129,7 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 ### Requirement: The line of a failed set gate
 
-A failed set gate SHALL be on the line of the slot that it names in `on`. A failed set gate with no `on` SHALL be on the line `set`.
+A failed set gate SHALL be on the line of the slot that it names in `on`. A failed set gate with no `on`, or with an `on` that is not a slot of the run, SHALL be on the line `set`.
 
 #### Scenario: A failed seam
 
@@ -140,6 +140,11 @@ A failed set gate SHALL be on the line of the slot that it names in `on`. A fail
 
 - **WHEN** the `frames` gate of `enemy-b` fails, and its members are slots of the run
 - **THEN** the line of `enemy-b` is `fail` and has `frames`, its reason, and its measured values
+
+#### Scenario: A failed set gate of a slot that is not in the run
+
+- **WHEN** the run has `player-ship` and `enemy-a`, and the frozen `enemy-b-2` is the same picture as the frozen `enemy-b`
+- **THEN** the line `set` has `frames (advisory)` with its reason, and no line of `enemy-b` is printed
 
 ### Requirement: The frames gate
 
@@ -181,7 +186,7 @@ The `growth` gate of an animation that does not loop SHALL measure the area of t
 
 ### Requirement: The seams gate
 
-The `seams` gate SHALL take each different pair of neighbouring cells of the floor layout, to the right and below. For each pair, it SHALL measure the mean colour step across the shared edge, and divide it by the mean colour step between neighbouring pixels in the same direction inside the two tiles (at least 1). A colour step is the mean absolute difference of red, green, and blue. It SHALL pass when each ratio is at most `ratio`.
+The `seams` gate SHALL take each different pair of neighbouring cells of the floor layout, to the right and below. For each pair, it SHALL divide the mean colour step across the shared edge by the mean step of neighbouring pixels inside the two tiles in that direction (at least 1). A colour step is the mean absolute difference of red, green, and blue. It SHALL pass when each ratio is at most `ratio`. With equal ratios, the reason SHALL name the first pair in the order of the layout.
 
 #### Scenario: Tiles that join
 
@@ -190,8 +195,8 @@ The `seams` gate SHALL take each different pair of neighbouring cells of the flo
 
 #### Scenario: A seam that shows
 
-- **WHEN** the right column of `floor-base` is black and the rest of each base tile is light grey
-- **THEN** `seams` fails, and the reason names the pair `floor-base` and `floor-base` with the side `right`
+- **WHEN** the right column of `floor-base` is black and each other pixel of the 12 floor tiles is the same light grey
+- **THEN** `seams` fails, and the reason names the pair `floor-base` and `floor-base-2` with the side `right`
 
 ### Requirement: The contrast gate
 
