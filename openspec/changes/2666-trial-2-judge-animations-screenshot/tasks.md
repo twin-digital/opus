@@ -31,9 +31,9 @@ Read: design.md "Context", D3, D9, "Interfaces", "Rules of the tests", "The test
 Files: `nodejs/wishem/image-trial/src/scene.ts` (new), `nodejs/wishem/image-trial/src/scene.test.ts` (new), `nodejs/wishem/image-trial/src/sheet.ts`, `nodejs/wishem/image-trial/src/sheet.test.ts`
 Interfaces: consumes `sceneOf` and `Scene` of Task 2; produces `drawScreenshot`, `sceneSlots`, and `writeContactSheets` for Task 4, Task 5, and Task 6
 
-- [ ] 3.1 Add tests with synthetic one-colour pictures and show the failing run: in `scene.test.ts`, step 3 of "The test guide", a piece with half alpha is blended on the floor, a piece over the edge of the stage is cut, a slot with no picture draws nothing, and `sceneSlots` gives each slot one time; in `sheet.test.ts`, a cell on the `floor-base` ground, a black cell with no `floor-base`, the strip of an animation at scale 2 with the gap, no strip for an animation with a missing frame, the files of `writeContactSheets` with mode 0600, and `screenshot.png` equal to `drawScreenshot` of the same files
-- [ ] 3.2 Add `src/scene.ts` and change `src/sheet.ts` (D3, D9; no `background`); verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 3.3 Run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
+- [x] 3.1 Add tests with synthetic one-colour pictures and show the failing run: in `scene.test.ts`, step 3 of "The test guide", a piece with half alpha is blended on the floor, a piece over the edge of the stage is cut, a slot with no picture draws nothing, and `sceneSlots` gives each slot one time; in `sheet.test.ts`, a cell on the `floor-base` ground, a black cell with no `floor-base`, the strip of an animation at scale 2 with the gap, no strip for an animation with a missing frame, the files of `writeContactSheets` with mode 0600, and `screenshot.png` equal to `drawScreenshot` of the same files
+- [x] 3.2 Add `src/scene.ts` and change `src/sheet.ts` (D3, D9; no `background`); verify each test of `image-trial` passes (`heavy.mjs`)
+- [x] 3.3 Run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
 
 ## Task 4: The judges of trial 2 in the final check and the submit
 
