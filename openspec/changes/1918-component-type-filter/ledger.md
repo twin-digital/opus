@@ -8,4 +8,5 @@ Apply of #1918. Worktree `.claude/worktrees/1918-apply`, branch `1918-apply`, st
 
 ## Tasks
 
-- Task 1: implemented (commit HEAD); review T1-review.txt has T1-I1; stopped at gate G2 (needs a ruling). Not pushed. Remaining: T1 fix + re-review, T2.
+- Task 1: done (fix 60be9072a, re-review 0 open Important).
+- Task 2: done (review: 3 Minor, deferred). All tasks done.
