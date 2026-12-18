@@ -133,7 +133,7 @@ Then the subsection "The filter as a program" runs `pnpm --dir nodejs/wishem/wor
 ## Other work
 
 - #1661 merged into `main` (#2567). Task 1 starts from `main` with `ComponentTypeList`. Merge `main` into the branch first.
-- #1661 added the requirements of the list to `wishem/workbench/product-panel` on `main`. This change adds requirements only, with names that no requirement of `main` uses.
+- #1661 added the requirements of the list to `wishem/workbench/product-panel` on `main`. This change adds requirements with names that no requirement of `main` uses. It also modifies the three requirements of #1661 that the filter changes: "The section Component types", "The list shows each component type of the model", and "The list of the component types with a keyboard".
 - The selection rule of #2604 (the next shown entity gets the selection after a removal from a filtered list, in `EntityList.tsx` and `ProductPanel.tsx`) does not apply to the type filter. A person removes a type in the component type panel, not from the list. The list has no selection and no removal. After `Back to the product panel`, the text stays and the list shows the types that match.
 - The change `1917-filter-entity-asset-lists` is not archived. Its delta of `wishem/workbench/product-panel` adds the requirements of the two other filters. This change does not change them.
 
