@@ -69,7 +69,7 @@ The workbench process SHALL check the product scripts again after each burst of 
 
 ### Requirement: One row for one fault while the product runs
 
-While the product runs, the key `scripts` SHALL be the only row of a fault of the load. The page SHALL NOT add a row for `reloadError` of the part `update`. The callout of the failed load SHALL show as before.
+While the product runs, the panel SHALL show one row for a fault of the load: the row of the key `scripts`, or, for a syntax error that the code check reports with a line, the row of the key `check` (`wishem/workbench/problems-panel` "One row for a syntax error that two sources report"). The page SHALL NOT add a row for `reloadError` of the part `update`. The callout of the failed load SHALL show as before.
 
 #### Scenario: A save while the product runs
 
