@@ -791,7 +791,7 @@ const makeFloorWorld = async (
   }))
   await writeFile(
     join(copy, 'asset-slots.json'),
-    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor: floor ?? NO_FLOOR }),
+    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor }),
   )
   return world
 }
