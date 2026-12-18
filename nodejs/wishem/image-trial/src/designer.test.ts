@@ -104,6 +104,25 @@ describe('designerPrompt', () => {
   })
 })
 
+describe('designerPrompt with a vision', () => {
+  const paths = { run: '/t/run', project: '/t/copy', work: '/t/run/work' }
+
+  it('gives the brief, the section The vision, the vision, and Your files in this order', () => {
+    const prompt = designerPrompt('fake-brief-7c1d\n', paths, 'fake-vision-5e2a\nline two\n\n')
+
+    expect(
+      prompt.startsWith('fake-brief-7c1d\n\n## The vision\n\nfake-vision-5e2a\nline two\n\n## Your files\n\n'),
+    ).toBe(true)
+  })
+
+  it('has no section The vision for a hidden vision', () => {
+    const prompt = designerPrompt('fake-brief-7c1d\n', paths)
+
+    expect(prompt).not.toContain('## The vision')
+    expect(prompt.startsWith('fake-brief-7c1d\n\n## Your files\n\n')).toBe(true)
+  })
+})
+
 // The fake starts in about 100 ms; each wait has 10 s or more. The test timeout is longer than each wait.
 const TEST_TIMEOUT_MS = 40_000
 const WAIT_MS = 15_000

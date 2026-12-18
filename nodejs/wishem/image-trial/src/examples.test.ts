@@ -43,6 +43,13 @@ describe('run-config.example.json', () => {
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
 
+  it('has leakCheck off and baseline true', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
+
+    expect(data.leakCheck).toBe('off')
+    expect(data.baseline).toBe(true)
+  })
+
   it('has the gate set of trial 2 with the defaults, and no pair', async () => {
     const data = JSON.parse(await readExample('run-config.example.json')) as { gates: Record<string, unknown> }
 
@@ -94,6 +101,7 @@ describe('run-config.example.json', () => {
         'gatewayPort',
         'gates',
         'judge',
+        'leakCheck',
         'limits',
         'run',
         'slots',

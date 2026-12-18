@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CliIo } from './cli.js'
 import { RunError } from './config.js'
-import { readRun } from './run.js'
+import { readRun, readVision } from './run.js'
 import { endRun, readState, realClock, runStatus, type Clock } from './submit.js'
 
 const PRIVATE = 'private'
@@ -113,12 +113,17 @@ export const classifyReadRefusal = (line: string, calls: Map<string, ReadCall>):
 }
 
 /**
- * The prompt of the designer agent: the brief, a blank line, and the section "Your files".
+ * The prompt of the designer agent: the brief, for an open vision the section "The vision", and the section "Your files".
  */
-export const designerPrompt = (brief: string, paths: { run: string; project: string; work: string }): string =>
+export const designerPrompt = (
+  brief: string,
+  paths: { run: string; project: string; work: string },
+  vision?: string,
+): string =>
   [
     brief.replace(/\n+$/, ''),
     '',
+    ...(vision === undefined ? [] : ['## The vision', '', vision.replace(/\n+$/, ''), '']),
     '## Your files',
     '',
     `- The game project: ${paths.project}`,
@@ -375,7 +380,10 @@ export const runDesigner = async (
     throw new RunError(NO_PREFLIGHT)
   }
   const brief = await readFile(join(run, PRIVATE, 'brief.md'), 'utf8')
-  const prompt = designerPrompt(brief, { run, project: facts.project, work: facts.work })
+  const vision = await readVision(run, facts).catch(() => {
+    throw new RunError('the vision file of the run cannot be read.')
+  })
+  const prompt = designerPrompt(brief, { run, project: facts.project, work: facts.work }, vision)
   const result = await startDesigner(run, { ...options, io, prompt, transcript, watch: true })
   if (result.refused === undefined) {
     io.out(`designer: ended with exit code ${String(result.code)}\n`)
