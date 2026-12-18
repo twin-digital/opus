@@ -153,7 +153,9 @@ describe('StageFrame', () => {
         </StageFrame>,
       )
     })
-    expect(rules.map((rule) => rule.cssText)).toEqual(['@scope ([data-stage-picture] > *) { a { x: y; } }'])
+    expect(rules.map((rule) => rule.cssText)).toEqual([
+      '@scope ([data-stage-picture] > *) to ([data-stage-workbench]) { a { x: y; } }',
+    ])
     act(() => {
       root.unmount()
     })
@@ -165,6 +167,18 @@ describe('StageFrame', () => {
       (p) => p.textContent,
     )
     expect(texts).toEqual(['Stage', 'Stopped. Press Run to start the product.'])
+  })
+
+  it('with a message and an action, shows the action in the zero state', () => {
+    const container = render({ message: 'm', action: <button type='button'>Go to New component type</button> })
+    const texts = Array.from(container.querySelectorAll('p')).map((p) => p.textContent)
+    expect(texts).toEqual(['Stage', 'm'])
+    expect(container.querySelector('p:last-of-type + div button')?.textContent).toBe('Go to New component type')
+  })
+
+  it('with a picture, shows no action', () => {
+    const container = render({ children: <span id='picture' />, action: <button type='button'>Go</button> })
+    expect(container.querySelector('button')).toBeNull()
   })
 
   it('with a message, shows no picture and no note', () => {

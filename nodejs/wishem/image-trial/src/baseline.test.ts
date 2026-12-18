@@ -1,13 +1,23 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPng } from '@thrashplay/wishem-art-judge'
 import type { ModelCall } from '@thrashplay/wishem-image-pipeline/node'
-import { FAKE_PNGS, startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import {
+  FAKE_PNGS,
+  startFakeImageService,
+  type FakeImageService,
+  type FakeImageServiceOptions,
+} from '@thrashplay/wishem-fake-image-service'
+import type { AssetSlot, SlotAnimation, SlotFloor } from '@thrashplay/wishem-trial-game'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  actionText,
+  artDirection,
   BASELINE_OPTIONS,
+  floorCorners,
+  plainPrompt,
   requestSize,
   readBaseline,
   readBaselineRecord,
@@ -15,7 +25,7 @@ import {
   sizeProblem,
 } from './baseline.js'
 import { runCli } from './cli.js'
-import { writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, NO_FLOOR, writePipelineCopy } from './made-fixture.js'
 import type { RunFacts } from './run.js'
 import { goodPicture } from './baseline.fixture.js'
 
@@ -23,13 +33,40 @@ import { goodPicture } from './baseline.fixture.js'
 const WAIT_MS = 30_000
 const TEST_TIMEOUT_MS = 90_000
 const KEY = 'fake-key-baseline-91c2'
-const BRIEF = 'brief-text-5d1f: a small shooter with a ship and enemies.'
+const WORLD = 'world-text-5d1f: a small shooter with a ship and enemies.'
+const REQUIREMENTS = 'requirements-text-77a0: pixel art, clear outlines.'
+const BRIEF = [
+  'You are the designer of run `r1`.',
+  '',
+  '## The job',
+  'job-text-0c3e: make each picture.',
+  '',
+  '## The world',
+  WORLD,
+  '',
+  '## Requirements',
+  REQUIREMENTS,
+  '',
+  '## Submit',
+  'submit-text-9b12: run submit often.',
+  '',
+  '## Limits',
+  'limits-text-4e66: 45 minutes.',
+  '',
+  '## Notes',
+  'notes-text-2d8a: be brief.',
+  '',
+].join('\n')
 const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
 const JUDGE = { samples: 1, model: 'judge-model', checkModel: 'check-model' }
 // The fake judge scores a picture by the red channel of its first opaque pixel.
@@ -81,7 +118,13 @@ const SLOTS = [
   { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
+const makeWorld = async (
+  brief = BRIEF,
+  slots = SLOTS,
+  runSlots = slots.map(({ name }) => name),
+  vision?: string,
+  animations: readonly unknown[] = [],
+): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -92,6 +135,7 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
   await writePipelineCopy(
     copy,
     slots.map((slot) => ({ ...slot, png: goodPicture(slot.width, slot.height) })),
+    { animations },
   )
   const facts: RunFacts = {
     trial: 'asset-trial-1',
@@ -99,8 +143,8 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
     pin: 'pin-folder',
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
-    slots: slots.map(({ name }) => name),
-    thresholds: { picture: 41.5, set: 43.5 },
+    slots: runSlots,
+    thresholds: { picture: 41.5, animation: 41.5, screenshot: 41.5, set: 43.5 },
     gates: GATES,
     judge: JUDGE,
     designerModel: 'designer-model',
@@ -112,6 +156,10 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
     pinCommit: 'p',
     pinSha256: 's',
     createdAt: new Date().toISOString(),
+    ...(vision === undefined ? {} : { visionSha256: 'v' }),
+  }
+  if (vision !== undefined) {
+    await writeFile(join(privateFolder, 'vision.md'), vision)
   }
   await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
   await writeFile(join(privateFolder, 'brief.md'), brief)
@@ -119,8 +167,8 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
   return { run, privateFolder }
 }
 
-const startService = async (): Promise<FakeImageService> => {
-  const service = await startFakeImageService({ key: KEY, images: 'sequence' })
+const startService = async (extra: Partial<FakeImageServiceOptions> = {}): Promise<FakeImageService> => {
+  const service = await startFakeImageService({ key: KEY, images: 'sequence', ...extra })
   services.push(service)
   return service
 }
@@ -158,7 +206,8 @@ describe('the baseline arm', () => {
       expect(requests).toHaveLength(16)
       expect(requests.every(({ path, auth }) => path === '/v2/create-image-pixen' && auth === 'ok')).toBe(true)
       const first = requests[0]?.body as { description: string; image_size: unknown; no_background: boolean }
-      expect(first.description).toContain(BRIEF)
+      expect(first.description).toContain(WORLD)
+      expect(first.description).toContain(REQUIREMENTS)
       expect(first.description).toContain('player-ship')
       expect(first.image_size).toEqual({ width: 32, height: 32 })
       expect(first.no_background).toBe(true)
@@ -177,6 +226,35 @@ describe('the baseline arm', () => {
       expect(await readBaselineRecord(world.run)).toHaveLength(16)
       await expect(readFile(join(world.privateFolder, 'gateway.jsonl'))).rejects.toThrow()
       expect((await readBaseline(world.run))?.cost.usd).toBeCloseTo(1.28, 6)
+    },
+  )
+
+  it(
+    'runs the frames gate on the frozen file of a frame that is not in the run, and marks the gate advisory',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(
+        BRIEF,
+        [
+          { name: 'enemy-a', width: 32, height: 32 },
+          { name: 'enemy-a-2', width: 16, height: 16 },
+        ],
+        ['enemy-a'],
+        undefined,
+        ENEMY_A_ANIMATIONS,
+      )
+      const service = await startService()
+
+      const { result } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const frames = result.setGates.find(({ check, on }) => check === 'frames' && on === 'enemy-a')
+      expect(frames?.verdict).not.toBe('skipped')
+      expect(frames?.advisory).toBe(true)
+      expect(posts(service)).toHaveLength(16)
     },
   )
 
@@ -258,12 +336,100 @@ describe('the baseline arm', () => {
     expect(service.requests()).toHaveLength(16)
   })
 
+  it(
+    'sends only the art sections of the brief and the name, size, and role of the slot, and records the lengths',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(BRIEF, [{ name: 'player-ship', width: 32, height: 32 }])
+      const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+      await writeFile(
+        join(copy, 'asset-slots.json'),
+        JSON.stringify({
+          slots: [{ name: 'player-ship', width: 32, height: 32, description: 'the ship' }],
+          animations: [],
+          floor: { tile: 32, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] },
+        }),
+      )
+      const service = await startService()
+
+      await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+
+      const { description } = service.requests()[0]?.body as { description: string }
+      for (const dropped of ['designer of run', 'job-text', 'submit-text', 'limits-text', 'notes-text']) {
+        expect(description).not.toContain(dropped)
+      }
+      expect(description).toContain('Picture: player-ship, 32x32. the ship')
+      const facts = JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as {
+        baselinePromptLength?: Record<string, number>
+      }
+      expect(facts.baselinePromptLength).toEqual({ 'player-ship': description.length })
+    },
+  )
+
+  it('leaves run.json without the prompt lengths for a run with no key', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    const before = process.env.WISHEM_SECRETS_FILE
+    process.env.WISHEM_SECRETS_FILE = join(world.privateFolder, 'no-secret-store.json')
+    try {
+      await expect(runBaseline(world.run, { imageService: service.url, call: fakeCall })).rejects.toThrow(/secret/)
+    } finally {
+      if (before === undefined) {
+        delete process.env.WISHEM_SECRETS_FILE
+      } else {
+        process.env.WISHEM_SECRETS_FILE = before
+      }
+    }
+
+    expect(service.requests()).toHaveLength(0)
+    const facts = JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as object
+    expect(facts).not.toHaveProperty('baselinePromptLength')
+  })
+
+  it('stops before the first request for a brief with no art section', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld('## The job\njob-text: make pictures.\n')
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
+      /no art section/,
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
   it('stops before the first request for a prompt that is too long', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld('x'.repeat(2100))
+    const world = await makeWorld(`## The world\n${'x'.repeat(2100)}`)
     const service = await startService()
 
     await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
       /plain prompt of the slot player-ship has \d+ characters/,
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
+  it('uses the full vision as the art text of a run with an open vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(
+      '## The job\njob-text: make pictures.\n',
+      SLOTS,
+      undefined,
+      'fake-vision-5e2a: a ship.',
+    )
+    const service = await startService()
+
+    await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+
+    const requests = service.requests()
+    expect(requests).toHaveLength(16)
+    for (const { body } of requests) {
+      expect((body as { description: string }).description.startsWith('fake-vision-5e2a: a ship.')).toBe(true)
+    }
+  })
+
+  it('stops before the first request for a vision that is too long', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(BRIEF, SLOTS, undefined, 'v'.repeat(1990))
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
+      /^the plain prompt of the slot player-ship has \d{4} characters. The limit is 2000.$/,
     )
     expect(service.requests()).toHaveLength(0)
   })
@@ -276,6 +442,536 @@ describe('the baseline arm', () => {
       'the image service refused the request: 401.',
     )
     expect(service.requests()).toHaveLength(1)
+  })
+})
+
+const FRAME_NAMES = ['enemy-a', 'enemy-a-2', 'enemy-a-3', 'enemy-a-4']
+const ENEMY: SlotAnimation = { name: 'enemy-a', frames: FRAME_NAMES, loop: true, frameTicks: null }
+const ENEMY_TEXT = 'an enemy ship'
+const POSTS = '/v2/create-image-pixen'
+const ANIMATE = '/v2/animate-with-text-v3'
+
+// A manifest of one plain slot and the animation `enemy-a` of four frames.
+const makeAnimWorld = async (
+  runSlots?: string[],
+  options: { plain?: boolean; animation?: SlotAnimation } = {},
+): Promise<World> => {
+  const { plain = true, animation = ENEMY } = options
+  const slots = [...(plain ? ['player-ship'] : []), ...animation.frames].map((name) => ({
+    name,
+    width: 32,
+    height: 32,
+  }))
+  const world = await makeWorld(BRIEF, slots, runSlots)
+  const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+  const described: AssetSlot[] = slots.map((slot) => ({
+    ...slot,
+    description: slot.name === animation.frames[0] ? ENEMY_TEXT : `the picture ${slot.name}`,
+  }))
+  await writeFile(
+    join(copy, 'asset-slots.json'),
+    JSON.stringify({ slots: described, animations: [animation], floor: NO_FLOOR }),
+  )
+  return world
+}
+
+const posts = (service: FakeImageService) => service.requests().filter(({ method }) => method === 'POST')
+
+const optionNames = async (world: World, slot: string): Promise<string[]> =>
+  (await readdir(join(world.privateFolder, 'baseline', 'options', slot))).filter((name) => !name.includes('.first.'))
+
+const options = (service: FakeImageService) => ({ imageService: service.url, key: KEY, call: fakeCall, jobWaitMs: 1 })
+
+describe('actionText', () => {
+  const first: AssetSlot = { name: 'explosion', width: 32, height: 32, description: 'a blast of fire' }
+
+  it('ends with the loop text of the animation', () => {
+    const explosion: SlotAnimation = { name: 'explosion', frames: [], loop: false, frameTicks: null }
+    expect(actionText(explosion, first)).toBe('a blast of fire 4 frames, played one time.')
+    expect(actionText({ ...explosion, loop: true }, first)).toBe('a blast of fire A loop of 4 frames.')
+  })
+})
+
+describe('the baseline arm with an animation', () => {
+  it(
+    'sends 8 plain and 8 animate requests for the animation and gives each frame slot 8 options',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const sent = posts(service)
+      expect(sent.filter(({ path }) => path === POSTS)).toHaveLength(16)
+      expect(sent.filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+      for (const name of FRAME_NAMES) {
+        const files = await optionNames(world, name)
+        expect(files).toHaveLength(8)
+        const picture = readPng(
+          new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'options', name, files[0]))),
+        )
+        expect([picture.width, picture.height]).toEqual([32, 32])
+      }
+      const animate = sent.find(({ path }) => path === ANIMATE)?.body as Record<string, unknown>
+      const firstFile = await readFile(join(world.privateFolder, 'baseline', 'options', 'enemy-a', '1.first.png'))
+      expect(animate).toEqual({
+        first_frame: { type: 'base64', base64: firstFile.toString('base64'), format: 'png' },
+        action: `${ENEMY_TEXT} A loop of 4 frames.`,
+        frame_count: 4,
+        no_background: true,
+        enhance_prompt: true,
+      })
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(24)
+      expect(record.filter(({ endpoint }) => endpoint === 'animate-with-text-v3')).toHaveLength(8)
+      expect(record.filter(({ endpoint }) => endpoint === 'create-image-pixen')).toHaveLength(16)
+      expect(record.filter(({ slot }) => slot === 'enemy-a')).toHaveLength(16)
+      expect(record.every(({ cost }) => cost === 0.08)).toBe(true)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...FRAME_NAMES])
+      expect(result.picks.map(({ via }) => via)).toEqual([
+        undefined,
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+      ])
+      const rows = lines(report)
+      expect(rows.find((row) => row.includes('player-ship'))).not.toContain('via')
+      expect(rows.find((row) => row.includes('enemy-a-3'))?.endsWith('via animate-with-text-v3')).toBe(true)
+    },
+  )
+
+  it(
+    'writes the contact sheets of the picked set into private/baseline with mode 0600',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const folder = join(world.privateFolder, 'baseline')
+      const files = await readdir(folder)
+      for (const name of ['sheet.png', 'sheet-2x.png', 'animation-enemy-a.png', 'screenshot.png']) {
+        expect(files).toContain(name)
+        expect((await stat(join(folder, name))).mode & 0o777).toBe(0o600)
+      }
+      const one = readPng(new Uint8Array(await readFile(join(folder, 'sheet.png'))))
+      const two = readPng(new Uint8Array(await readFile(join(folder, 'sheet-2x.png'))))
+      expect([two.width, two.height]).toEqual([one.width * 2, one.height * 2])
+    },
+  )
+
+  it('sends the action text of a one-time animation', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld(undefined, { plain: false, animation: { ...ENEMY, loop: false } })
+    const service = await startService()
+
+    await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const animate = posts(service).find(({ path }) => path === ANIMATE)?.body as { action: string }
+    expect(animate.action).toBe(`${ENEMY_TEXT} 4 frames, played one time.`)
+  })
+
+  it(
+    'records an answer with three frames as a failed request and writes no option',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld(undefined, { plain: false })
+      const service = await startService({ frames: 3 })
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const failed = (await readBaselineRecord(world.run)).filter(({ endpoint }) => endpoint === 'animate-with-text-v3')
+      expect(failed).toHaveLength(8)
+      expect(failed.every(({ error }) => error === 'The answer holds 3 frames.')).toBe(true)
+      for (const name of FRAME_NAMES) {
+        expect(await optionNames(world, name)).toEqual([])
+      }
+      expect(result.picks).toEqual([])
+    },
+  )
+
+  it(
+    'records a failed job, goes on, and a repeated run sends only the animate requests',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const failing = await startService({ jobEnd: 'failed' })
+
+      await within(runBaseline(world.run, options(failing)), WAIT_MS, 'baseline')
+
+      const lost = (await readBaselineRecord(world.run)).filter(({ endpoint }) => endpoint === 'animate-with-text-v3')
+      expect(lost).toHaveLength(8)
+      expect(
+        lost.every(({ error, cost, status }) => error === 'The background job failed.' && cost === 0 && status === 202),
+      ).toBe(true)
+      expect(await readdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'))).toHaveLength(8)
+      await rm(join(world.privateFolder, 'baseline', 'result.json'))
+      const working = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(working)), WAIT_MS, 'again')
+
+      expect(posts(working).map(({ path }) => path)).toEqual(Array.from({ length: 8 }, () => ANIMATE))
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...FRAME_NAMES])
+    },
+  )
+
+  it('gives a job that does not end the status 504 and goes on', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld(undefined, { plain: false })
+    await mkdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'), { recursive: true })
+    for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
+      await writeFile(
+        join(world.privateFolder, 'baseline', 'options', 'enemy-a', `${String(option)}.first.png`),
+        goodPicture(32, 32),
+      )
+    }
+    const service = await startService({ job: 1_000_000 })
+
+    const { result } = await within(
+      runBaseline(world.run, { ...options(service), timeoutMs: 900, jobWaitMs: 20 }),
+      WAIT_MS,
+      'baseline',
+    )
+
+    const record = await readBaselineRecord(world.run)
+    expect(record).toHaveLength(8)
+    expect(
+      record.every(
+        ({ status, error, endpoint, cost, price }) =>
+          status === 504 &&
+          error === 'The image service did not answer.' &&
+          endpoint === 'animate-with-text-v3' &&
+          cost === price,
+      ),
+    ).toBe(true)
+    expect(result.picks).toEqual([])
+  })
+
+  it(
+    'gives each frame slot the picture of one option, the best by the mean score',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      // The means of the options are highest at option 6; frame 2 alone is highest at option 8.
+      const second = result.picks.find(({ slot }) => slot === 'enemy-a-2')
+      const scores = (second?.scores ?? []).map((score) => score ?? -1)
+      expect(scores.indexOf(Math.max(...scores)) + 1).toBe(8)
+      for (const name of FRAME_NAMES) {
+        expect(result.picks.find((pick) => pick.slot === name)?.option).toBe(6)
+        const picked = await readFile(join(world.privateFolder, 'baseline', 'set', `${name}.png`))
+        const option = await readFile(join(world.privateFolder, 'baseline', 'options', name, '6.png'))
+        expect(picked.equals(option)).toBe(true)
+      }
+    },
+  )
+
+  it('picks the lower option on equal means', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld()
+    const service = await startService()
+    const flat: ModelCall = (request) =>
+      request.model === JUDGE.checkModel ?
+        fakeCall(request)
+      : Promise.resolve({ text: JSON.stringify({ score: 60, notes: ['ok'] }), tokens: 1 })
+
+    const { result } = await within(runBaseline(world.run, { ...options(service), call: flat }), WAIT_MS, 'baseline')
+
+    expect(result.picks.map(({ option }) => option)).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it(
+    'makes the whole animation for a run with one frame and picks only that frame',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld(['player-ship', 'enemy-a'])
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      expect(posts(service).filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+      for (const name of FRAME_NAMES) {
+        expect(await optionNames(world, name)).toHaveLength(8)
+      }
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+      expect(result.picks[1]?.via).toBe('animate-with-text-v3')
+      expect(await readdir(join(world.privateFolder, 'baseline', 'set'))).toEqual(['enemy-a.png', 'player-ship.png'])
+      expect(result.slots.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+    },
+  )
+
+  it('waits for the job of a plain request', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(BRIEF, [{ name: 'player-ship', width: 32, height: 32 }])
+    const service = await startService({ job: 2 })
+
+    const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    expect(result.picks).toHaveLength(1)
+    expect(service.requests().filter(({ method }) => method === 'GET').length).toBeGreaterThanOrEqual(24)
+    expect((await readBaselineRecord(world.run)).every(({ status }) => status === 202)).toBe(true)
+  })
+})
+
+const FLOOR: SlotFloor = {
+  tile: 32,
+  columns: 19,
+  rows: 22,
+  patch: { column: 12, row: 9, size: 4 },
+  tiles: {
+    '.': 'floor-base',
+    ':': 'floor-base-2',
+    p: 'floor-patch',
+    q: 'floor-patch-2',
+    n: 'floor-edge-n',
+    e: 'floor-edge-e',
+    s: 'floor-edge-s',
+    w: 'floor-edge-w',
+    A: 'floor-corner-nw',
+    B: 'floor-corner-ne',
+    C: 'floor-corner-se',
+    D: 'floor-corner-sw',
+  },
+  layout: [
+    '....:..:.......:..:',
+    '.........:.........',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '............AnnB...',
+    '..:.........wpqe...',
+    '....:..:....wqpe..:',
+    '.........:..DssC...',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '...................',
+    '..:..........:.....',
+  ],
+}
+const FLOOR_NAMES = Object.values(FLOOR.tiles)
+const TILESET = '/v2/create-tileset'
+
+describe('floorCorners', () => {
+  it('gives the upper corners of each floor slot from the layout', () => {
+    const corners = floorCorners(FLOOR)
+    const upper = (slot: string): string =>
+      Object.entries(corners.get(slot) ?? {})
+        .filter(([, terrain]) => terrain === 'upper')
+        .map(([name]) => name)
+        .join(',')
+
+    expect(corners.size).toBe(12)
+    expect(upper('floor-base')).toBe('')
+    expect(upper('floor-base-2')).toBe('')
+    expect(upper('floor-patch')).toBe('NW,NE,SW,SE')
+    expect(upper('floor-patch-2')).toBe('NW,NE,SW,SE')
+    expect(upper('floor-edge-n')).toBe('SW,SE')
+    expect(upper('floor-edge-e')).toBe('NW,SW')
+    expect(upper('floor-edge-s')).toBe('NW,NE')
+    expect(upper('floor-edge-w')).toBe('NE,SE')
+    expect(upper('floor-corner-nw')).toBe('SE')
+    expect(upper('floor-corner-ne')).toBe('SW')
+    expect(upper('floor-corner-se')).toBe('NW')
+    expect(upper('floor-corner-sw')).toBe('NE')
+  })
+
+  it('throws for a slot with two corner patterns', () => {
+    const layout = [...FLOOR.layout]
+    layout[0] = `n${layout[0].slice(1)}`
+
+    expect(() => floorCorners({ ...FLOOR, layout })).toThrow('the floor slot floor-edge-n has two corner patterns.')
+  })
+})
+
+// A manifest of the floor, with a plain slot and the animation `enemy-a` when asked.
+const makeFloorWorld = async (
+  options: { plain?: boolean; animation?: boolean; floor?: SlotFloor; side?: number; runSlots?: string[] } = {},
+): Promise<World> => {
+  const { plain = false, animation = false, floor = FLOOR, side = 32, runSlots } = options
+  const names = [...(plain ? ['player-ship'] : []), ...(animation ? FRAME_NAMES : []), ...FLOOR_NAMES]
+  const slots = names.map((name) => ({
+    name,
+    width: name.startsWith('floor') ? side : 32,
+    height: name.startsWith('floor') ? side : 32,
+  }))
+  const world = await makeWorld(BRIEF, slots, runSlots)
+  const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+  const described: AssetSlot[] = slots.map((slot) => ({
+    ...slot,
+    description: slot.name === 'enemy-a' ? ENEMY_TEXT : `the picture ${slot.name}`,
+  }))
+  await writeFile(
+    join(copy, 'asset-slots.json'),
+    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor }),
+  )
+  return world
+}
+
+const FAKE_TILE = (index: number): Buffer => Buffer.from(FAKE_PNGS[index % FAKE_PNGS.length])
+
+describe('the baseline arm with a floor', () => {
+  it(
+    'sends one tileset request for each option and gives each floor slot its tile',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld()
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const sent = posts(service)
+      expect(sent.map(({ path }) => path)).toEqual(Array.from({ length: 8 }, () => TILESET))
+      const art = artDirection(BRIEF)
+      const base = plainPrompt(art, {
+        name: 'floor-base',
+        width: 32,
+        height: 32,
+        description: 'the picture floor-base',
+      })
+      const patch = plainPrompt(art, {
+        name: 'floor-patch',
+        width: 32,
+        height: 32,
+        description: 'the picture floor-patch',
+      })
+      expect(sent[0].body).toEqual({
+        lower_description: base,
+        upper_description: patch,
+        tile_size: { width: 32, height: 32 },
+        mode: 'pro',
+        transition_size: 0,
+      })
+      // Option 1 gets the tiles in the order of the pattern index (NW 8, NE 4, SW 2, SE 1; a set bit is upper).
+      const expected: Record<string, number> = {
+        'floor-base': 0,
+        'floor-base-2': 0,
+        'floor-patch': 15,
+        'floor-patch-2': 15,
+        'floor-edge-n': 3,
+        'floor-edge-e': 10,
+        'floor-edge-s': 12,
+        'floor-edge-w': 5,
+        'floor-corner-nw': 1,
+        'floor-corner-ne': 2,
+        'floor-corner-se': 8,
+        'floor-corner-sw': 4,
+      }
+      for (const [slot, index] of Object.entries(expected)) {
+        const bytes = await readFile(join(world.privateFolder, 'baseline', 'options', slot, '1.png'))
+        expect(bytes.equals(FAKE_TILE(index)), slot).toBe(true)
+        expect(await optionNames(world, slot), slot).toHaveLength(8)
+      }
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(8)
+      expect(record.every(({ slot, endpoint }) => slot === 'floor' && endpoint === 'create-tileset')).toBe(true)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(FLOOR_NAMES)
+      expect(new Set(result.picks.map(({ option }) => option)).size).toBe(1)
+    },
+  )
+
+  it(
+    'records a tileset with a missing tile as a failed request and gives no floor option',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld()
+      const service = await startService({ dropTile: 1 })
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(8)
+      expect(
+        record.every(
+          ({ endpoint, error }) =>
+            endpoint === 'create-tileset' && error === 'The tileset has no tile for floor-corner-nw.',
+        ),
+      ).toBe(true)
+      expect(await optionNames(world, 'floor-base')).toEqual([])
+      expect(result.picks).toEqual([])
+      expect(result.skipped).toHaveLength(12)
+      expect(lines(report).find((row) => row.startsWith('- floor-base '))).toContain('no option')
+    },
+  )
+
+  it(
+    'sends no tileset request for a tile size that the service does not take',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld({ floor: { ...FLOOR, tile: 40 }, side: 40 })
+      const service = await startService()
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      expect(service.requests()).toHaveLength(0)
+      expect(result.picks).toEqual([])
+      expect(result.skipped.map(({ slot }) => slot)).toEqual(FLOOR_NAMES)
+      const reason = 'the tileset endpoint takes only tiles of 16, 32, or 64 pixels'
+      expect(result.skipped.every((one) => one.reason === reason)).toBe(true)
+      expect(lines(report).filter((row) => row.includes(`no option (${reason})`))).toHaveLength(12)
+    },
+  )
+
+  it('stops before the first request for a slot with two corner patterns', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const layout = [...FLOOR.layout]
+    layout[0] = `n${layout[0].slice(1)}`
+    const world = await makeFloorWorld({ floor: { ...FLOOR, layout } })
+    const service = await startService()
+
+    await expect(runBaseline(world.run, options(service))).rejects.toThrow(
+      'the floor slot floor-edge-n has two corner patterns.',
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
+  it('ends the line of a floor slot with the endpoint', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeFloorWorld({ runSlots: ['floor-edge-n', 'floor-base'] })
+    const service = await startService()
+
+    const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const pick = result.picks.find(({ slot }) => slot === 'floor-edge-n')
+    expect(result.picks.map(({ slot }) => slot)).toEqual(['floor-base', 'floor-edge-n'])
+    const row = lines(report).find((one) => one.includes('floor-edge-n'))
+    expect(row).toContain(`option ${String(pick?.option)}`)
+    expect(row?.endsWith('via create-tileset')).toBe(true)
+  })
+
+  it('makes one plain slot, the animation, and the floor', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeFloorWorld({ plain: true, animation: true })
+    const service = await startService()
+
+    const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const sent = posts(service)
+    expect(sent.filter(({ path }) => path === POSTS)).toHaveLength(16)
+    expect(sent.filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+    expect(sent.filter(({ path }) => path === TILESET)).toHaveLength(8)
+    for (const name of [...FRAME_NAMES, ...FLOOR_NAMES]) {
+      const files = await optionNames(world, name)
+      expect(files, name).toHaveLength(8)
+      const picture = readPng(
+        new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'options', name, files[0]))),
+      )
+      expect([picture.width, picture.height]).toEqual([32, 32])
+    }
+    const animation = result.picks.filter(({ via }) => via === 'animate-with-text-v3')
+    const floor = result.picks.filter(({ via }) => via === 'create-tileset')
+    expect(animation).toHaveLength(4)
+    expect(new Set(animation.map(({ option }) => option)).size).toBe(1)
+    expect(floor).toHaveLength(12)
+    expect(new Set(floor.map(({ option }) => option)).size).toBe(1)
+    expect(result.picks).toHaveLength(17)
   })
 })
 

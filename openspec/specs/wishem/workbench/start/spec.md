@@ -595,3 +595,41 @@ While the part `product-load` is `{ "loaded": false }`, a tool call of the agent
 
 - **WHEN** the part `product-load` is `{ "loaded": false }` and the agent calls `playTest`, `keepPlayTest`, or `runPlayTests`
 - **THEN** the result is an error with the text `The model of the product on the disk is not correct. Repair the file, then press Run.`, no construct starts, and no file of the product model folder changes
+
+### Requirement: The start script starts the code check of the product after the page
+
+With a product, the start script SHALL start the code check of the product scripts and views (`wishem/workbench/code-check-problems`) after the page server listens, and SHALL print `wishem: workbench at <address>` before the first check ends. The stop SHALL end the code check before the construct closes. `wishem workbench` SHALL get the same check through `startWorkbench`.
+
+#### Scenario: A product with a type error
+
+- **WHEN** a person runs the script with `--product` and `--product-scripts`, and `Color.ts` has a type error
+- **THEN** the command prints `wishem: workbench at <address>`, and in 30 seconds the part `problems` holds the row of `Color.ts` under the key `check`
+
+#### Scenario: No product
+
+- **WHEN** a person runs the script with no `--product`
+- **THEN** no code check of the product runs, and the part `problems` has no key `check`
+
+### Requirement: The page server gives the guide of the project
+
+The page server SHALL answer `GET` and `HEAD` of `/@wishem/guide` with the file `PROJECT-GUIDE.md` of the project root of `--project`, as `text/plain; charset=utf-8` with `Cache-Control: no-store`, and read it at each request. With no `--project`, or no such file, it SHALL answer 404 with the text `This project has no PROJECT-GUIDE.md. A project that wishem new makes has one.` A different method SHALL get 405. No answer SHALL hold an absolute path.
+
+#### Scenario: The guide of a project
+
+- **WHEN** the workbench runs with `--project my-game`, and `my-game/PROJECT-GUIDE.md` exists, and the page requests `/@wishem/guide`
+- **THEN** the answer is 200 with the bytes of `my-game/PROJECT-GUIDE.md` and the type `text/plain; charset=utf-8`
+
+#### Scenario: A changed guide
+
+- **WHEN** a person changes `PROJECT-GUIDE.md` while the workbench runs, and requests `/@wishem/guide` again
+- **THEN** the answer holds the new text, with no restart
+
+#### Scenario: A project with no guide
+
+- **WHEN** the workbench runs with no `--project`, or the project root has no `PROJECT-GUIDE.md`
+- **THEN** the answer is 404 with the text `This project has no PROJECT-GUIDE.md. A project that wishem new makes has one.`
+
+#### Scenario: A different method
+
+- **WHEN** a client sends `POST /@wishem/guide`
+- **THEN** the answer is 405, and no file changes

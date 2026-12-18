@@ -194,6 +194,10 @@ export interface ProductPanelProps {
    */
   newType?: NewType
   /**
+   * A count. Each new value opens the form of `New component type`.
+   */
+  openNewType?: number
+  /**
    * The code part of the model of the panel: `product-code` for `product`, `code` for `workbench`. Default: `{}`.
    */
   code?: CodePart
@@ -258,15 +262,26 @@ const NO_CODE: CodePart = {}
  */
 export const ComponentTypesSection = ({
   list,
+  source,
   newType,
+  openNewType,
   onOpen,
 }: {
   list: TypeList
+  source?: PanelModel
   newType?: NewType
+  openNewType?: number
   onOpen?: (type: Id) => void
 }) => (
   <section aria-label='Component types' data-component-types className='border-t border-line'>
-    <ComponentTypeList rows={list.rows} loose={list.loose} newType={newType} onOpen={onOpen} />
+    <ComponentTypeList
+      key={source}
+      rows={list.rows}
+      loose={list.loose}
+      newType={newType}
+      {...(openNewType !== undefined && { openNewType })}
+      onOpen={onOpen}
+    />
   </section>
 )
 
@@ -295,6 +310,7 @@ export const ProductPanel = ({
   waiting = [],
   onOpenType,
   newType,
+  openNewType,
   code = NO_CODE,
   onOpenListType,
   live,
@@ -316,6 +332,7 @@ export const ProductPanel = ({
   const runOnlyAssets = source === 'product' && run ? liveAssets : []
   const root = useRef<HTMLDivElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
+  const shownRef = useRef<readonly Id[]>([])
   const mounted = useRef(true)
   const busy = useRef(false)
   const [check, setCheck] = useState<{ owner: Id; target: Id; origin: Origin; from?: 'row' }>()
@@ -482,11 +499,12 @@ export const ProductPanel = ({
     }
     busy.current = true
     const index = inspected?.components.findIndex(({ id }) => id === target) ?? -1
-    const at = items.findIndex(({ id }) => id === owner)
-    const next = (
-      at + 1 < items.length ? items.at(at + 1)
-      : at > 0 ? items.at(at - 1)
-      : undefined)?.id
+    const shown = shownRef.current
+    const at = shown.indexOf(owner)
+    const next =
+      at + 1 < shown.length ? shown.at(at + 1)
+      : at > 0 ? shown.at(at - 1)
+      : undefined
     setRemoveError(undefined)
     setRemoving({ owner, target })
     let outcome: ChangeOutcome
@@ -703,6 +721,7 @@ export const ProductPanel = ({
             <EntityList
               key={source}
               filterRef={filterRef}
+              shownRef={shownRef}
               items={items}
               selected={entity?.id}
               onSelect={onSelect}
@@ -736,7 +755,13 @@ export const ProductPanel = ({
                 })
               }
             />
-            <ComponentTypesSection list={types} newType={newType} onOpen={onOpenListType} />
+            <ComponentTypesSection
+              list={types}
+              source={source}
+              newType={newType}
+              {...(openNewType !== undefined && { openNewType })}
+              onOpen={onOpenListType}
+            />
             <section aria-label='Assets' data-assets className='border-t border-line'>
               <AssetList
                 key={source}

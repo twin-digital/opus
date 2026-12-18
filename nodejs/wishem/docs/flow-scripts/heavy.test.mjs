@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import {
+  utimesSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -1151,6 +1152,38 @@ test('the unit-test lock stays with a command whose heavy.mjs was killed, and en
   assert.ok(await waitFor(() => !alive(holder.pid)))
   const after = await runHeavy(quick, unitEnv(holder.locks))
   assert.equal(after.code, 0, after.output)
+})
+
+test('a unit-test part that waits across calls keeps its place: the earlier of two waiting changes runs first', async () => {
+  const holder = await startHolder()
+  const first = unitEnv(holder.locks, { WISHEM_HEAVY_PLACE: 'aaaaaaaaaaaaaaaa' })
+  const second = unitEnv(holder.locks, { WISHEM_HEAVY_PLACE: 'bbbbbbbbbbbbbbbb' })
+  assert.equal((await runHeavy(quick, first)).code, 75)
+  assert.equal((await runHeavy(quick, second)).code, 75)
+  writeFileSync(holder.release, '')
+  assert.equal((await holder.done).code, 0)
+  // Between the calls of the first change, the second change finds the lock free and does not take it.
+  const late = await runHeavy(quick, second)
+  assert.equal(late.code, 75, late.output)
+  assert.doesNotMatch(late.output, /ran /)
+  const firstRun = await runHeavy(quick, first)
+  assert.equal(firstRun.code, 0, firstRun.output)
+  const secondRun = await runHeavy(quick, second)
+  assert.equal(secondRun.code, 0, secondRun.output)
+  assert.deepEqual(
+    readdirSync(holder.locks).filter((name) => name.startsWith('wishem-place-')),
+    [],
+  )
+})
+
+test('a place that no call renewed for 5 minutes does not hold a later unit-test part', async () => {
+  const locks = mkdtempSync(join(base, 'locks-'))
+  const place = join(locks, 'wishem-place-aaaaaaaaaaaaaaaa')
+  writeFileSync(place, String(Date.now() - 1000).padStart(15, '0'))
+  const old = new Date(Date.now() - 301_000)
+  utimesSync(place, old, old)
+  const run = await runHeavy(quick, unitEnv(locks, { WISHEM_HEAVY_PLACE: 'bbbbbbbbbbbbbbbb' }))
+  assert.equal(run.code, 0, run.output)
 })
 
 test('a unit-test part has 9 minutes, each other command 140 seconds', () => {

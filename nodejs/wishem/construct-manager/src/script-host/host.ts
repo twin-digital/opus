@@ -11,6 +11,8 @@ import {
 } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink, SideReadPaths } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, ScriptDigests, UpdatePart } from '@thrashplay/wishem-update'
+import { realLimitTimer } from '../limit-timer.js'
+import type { LimitTimer } from '../limit-timer.js'
 import { projectLinks, scriptProcessOptions } from '../script-process.js'
 import { startTaskProcess } from '../task-process.js'
 import type { SecretReader, TaskModelHost, TaskProcess } from '../task-process.js'
@@ -44,6 +46,10 @@ export interface ScriptHostOptions {
    * Default 20000.
    */
   startTimeoutMs?: number
+  /**
+   * For tests: starts the timer of the start limit. Default: `setTimeout` and `clearTimeout`.
+   */
+  limitTimer?: LimitTimer
   /**
    * Gets the text of each `line` message of the script process. Default: `console.log`.
    */
@@ -236,6 +242,7 @@ interface ScriptChild {
 export const startScriptHost = async (options: ScriptHostOptions): Promise<ScriptHost> => {
   const callTimeoutMs = options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS
   const startTimeoutMs = options.startTimeoutMs ?? DEFAULT_START_TIMEOUT_MS
+  const limitTimer = options.limitTimer ?? realLimitTimer
   const onLine =
     options.onLine ??
     ((line: string) => {
@@ -379,17 +386,17 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
    * The answer of the process to `start`, in the limit of the start.
    */
   const answerOf = async (child: ScriptChild): Promise<StartReply> => {
-    let timer: NodeJS.Timeout | undefined
+    let cancel: (() => void) | undefined
     try {
       await options.holdStart
       const limit = new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => {
+        cancel = limitTimer.set(() => {
           reject(new Error(`the script process did not start in ${startTimeoutMs / 1000} seconds`))
         }, startTimeoutMs)
       })
       return await Promise.race([child.ready, limit])
     } finally {
-      clearTimeout(timer)
+      cancel?.()
     }
   }
 

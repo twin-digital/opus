@@ -21,7 +21,7 @@ const MAX_AREA = 512 * 512
 const MAX_AREA_NO_BACKGROUND = 256 * 256
 const KNOWN_KEYS: readonly string[] = ['description', 'image_size', 'no_background', 'seed']
 
-const missing = (key: string): FakeProblem => ({ loc: ['body', key], msg: 'Field required', type: 'missing' })
+const missing = (...path: string[]): FakeProblem => ({ loc: ['body', ...path], msg: 'Field required', type: 'missing' })
 const notValid = (...path: string[]): FakeProblem => ({
   loc: ['body', ...path],
   msg: 'Not a valid value.',
@@ -92,11 +92,54 @@ const checkObject = (body: Record<string, unknown>): FakeProblem | null => {
   return null
 }
 
+const isText = (value: unknown): boolean => typeof value === 'string' && value.length > 0
+
+/**
+ * The first problem of an animate body: `first_frame.base64` and `action` are required.
+ */
+const checkAnimate = (body: Record<string, unknown>): FakeProblem | null => {
+  const frame = body.first_frame
+  if (!isRecord(frame) || !('base64' in frame)) {
+    return missing('first_frame', ...(isRecord(frame) ? ['base64'] : []))
+  }
+  if (!isText(frame.base64)) {
+    return notValid('first_frame', 'base64')
+  }
+  if (!('action' in body)) {
+    return missing('action')
+  }
+  return isText(body.action) ? null : notValid('action')
+}
+
+/**
+ * The first problem of a tileset body: `lower_description` and `upper_description` are required.
+ */
+const checkTileset = (body: Record<string, unknown>): FakeProblem | null => {
+  for (const key of ['lower_description', 'upper_description']) {
+    if (!(key in body)) {
+      return missing(key)
+    }
+    if (!isText(body[key])) {
+      return notValid(key)
+    }
+  }
+  return null
+}
+
+export type BodyKind = 'image' | 'animate' | 'tileset'
+
+const CHECKS: Record<BodyKind, (body: Record<string, unknown>) => FakeProblem | null> = {
+  image: checkObject,
+  animate: checkAnimate,
+  tileset: checkTileset,
+}
+
 /**
  * Parses the text of a request body and finds the first problem, in the order of the
- * PixelLab check: JSON, object, missing keys, values, unknown keys.
+ * PixelLab check: JSON, object, missing keys, values, unknown keys. The animate and tileset
+ * bodies check only their required keys.
  */
-export const checkBody = (text: string): CheckedBody => {
+export const checkBody = (text: string, kind: BodyKind = 'image'): CheckedBody => {
   let body: unknown
   try {
     body = JSON.parse(text)
@@ -106,5 +149,5 @@ export const checkBody = (text: string): CheckedBody => {
   if (!isRecord(body)) {
     return { body, problem: { loc: ['body'], msg: 'Body is not an object.', type: 'model_attributes_type' } }
   }
-  return { body, problem: checkObject(body) }
+  return { body, problem: CHECKS[kind](body) }
 }

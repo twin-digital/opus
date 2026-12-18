@@ -168,7 +168,7 @@ const startStub = async (
   return { url: `http://127.0.0.1:${String(port)}`, paths }
 }
 
-const LIMITS = { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 }
+const LIMITS: RunFacts['limits'] = { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 }
 
 interface World {
   base: string
@@ -181,7 +181,10 @@ interface World {
 /**
  * A run folder of made-up facts, with a copy of the trial game and the token of the run.
  */
-const makeWorld = async (limits: Partial<typeof LIMITS> = {}, slots: RunFacts['slots'] = 'all'): Promise<World> => {
+const makeWorld = async (
+  limits: Partial<RunFacts['limits']> = {},
+  slots: RunFacts['slots'] = 'all',
+): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-gateway-'))
   folders.push(base)
   const project = await freshCopy(join(base, 'copy'))
@@ -195,7 +198,7 @@ const makeWorld = async (limits: Partial<typeof LIMITS> = {}, slots: RunFacts['s
     gatewayPort: 40999,
     limits: { ...LIMITS, ...limits },
     slots,
-    thresholds: { picture: null, set: null },
+    thresholds: { picture: null, animation: null, screenshot: null, set: null },
     gates: {},
     judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
     designerModel: 'designer-model',
@@ -692,6 +695,179 @@ describe('the records of the gateway', () => {
 
     expect(await readGatewayRecord(world.run)).toEqual([])
   })
+})
+
+describe('the gateway holds the limit of a slot group', () => {
+  const GROUP_LIMITS = { slotUsd: 3, groupUsd: 3, groups: { 'enemy-a': ['enemy-a', 'enemy-a-2'] } }
+  const GROUP_REFUSAL = 'The limit of the group enemy-a is $3.00: $2.95 is spent, and this request can cost $0.08.'
+  const spentLines = [
+    { at: 'a', method: 'POST', path: '/v2/generate-image-v2', status: 200, slot: 'enemy-a', price: 1.4, cost: 1.4 },
+    { at: 'b', method: 'POST', path: '/v2/generate-image-v2', status: 200, slot: 'enemy-a-2', price: 1.55, cost: 1.55 },
+  ]
+
+  it('refuses a request whose price passes the limit of the group', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(GROUP_LIMITS)
+    await writeRecord(world, spentLines)
+    const fake = await startFake()
+    const { gateway } = await begin(world, fake.url)
+    const second = await targetOf(world.project, 'enemy-a-2')
+
+    const refused = await post(gateway, 'generate-image-v2', { target: second.component, body: generateBody })
+
+    expect(refused.status).toBe(402)
+    expect(await detailOf(refused)).toBe(GROUP_REFUSAL)
+    expect(await fake.requests()).toEqual([])
+    expect((await readGatewayRecord(world.run)).at(-1)).toMatchObject({
+      status: 402,
+      slot: 'enemy-a-2',
+      price: 0.08,
+      refused: GROUP_REFUSAL,
+    })
+  })
+
+  it(
+    'applies only the limits of the slot and of the run to a slot with no group',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(GROUP_LIMITS)
+      await writeRecord(world, [
+        {
+          at: 'a',
+          method: 'POST',
+          path: '/v2/create-image-pixen',
+          status: 200,
+          slot: 'player-ship',
+          price: 2.95,
+          cost: 2.95,
+        },
+      ])
+      const fake = await startFake()
+      const { gateway } = await begin(world, fake.url)
+      const ship = await targetOf(world.project, 'player-ship')
+
+      const passed = await post(gateway, 'create-image-pixen', { target: ship.component })
+      const refused = await post(gateway, 'create-image-pixen', { target: ship.component })
+
+      expect(passed.status).toBe(200)
+      expect(refused.status).toBe(402)
+      expect(await detailOf(refused)).toMatch(/^The limit of the slot player-ship is \$3\.00: /)
+      expect(await fake.requests()).toHaveLength(1)
+    },
+  )
+
+  it('checks no group for a run with no groups', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ slotUsd: 5 })
+    await writeRecord(world, spentLines)
+    const fake = await startFake()
+    const { gateway } = await begin(world, fake.url)
+    const second = await targetOf(world.project, 'enemy-a-2')
+
+    const response = await post(gateway, 'generate-image-v2', { target: second.component, body: generateBody })
+
+    expect(response.status).toBe(200)
+  })
+
+  it('gives the slot limit before the group limit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ ...GROUP_LIMITS, slotUsd: 1.5 })
+    await writeRecord(world, spentLines)
+    const fake = await startFake()
+    const { gateway } = await begin(world, fake.url)
+    const second = await targetOf(world.project, 'enemy-a-2')
+
+    const refused = await post(gateway, 'generate-image-v2', { target: second.component, body: generateBody })
+
+    expect(await detailOf(refused)).toMatch(/^The limit of the slot enemy-a-2 is \$1\.50: /)
+  })
+
+  it('gives the group limit before the run limit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ ...GROUP_LIMITS, runUsd: 3 })
+    await writeRecord(world, spentLines)
+    const fake = await startFake()
+    const { gateway } = await begin(world, fake.url)
+    const second = await targetOf(world.project, 'enemy-a-2')
+
+    const refused = await post(gateway, 'generate-image-v2', { target: second.component, body: generateBody })
+
+    expect(await detailOf(refused)).toBe(GROUP_REFUSAL)
+  })
+
+  it(
+    'counts the reserved price of one slot for the next request of another slot of the group',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ ...GROUP_LIMITS, groupUsd: 0.15, slotUsd: 3 })
+      const fake = await startFake()
+      const { gateway } = await begin(world, fake.url)
+      const first = await targetOf(world.project, 'enemy-a')
+      const second = await targetOf(world.project, 'enemy-a-2')
+
+      expect((await post(gateway, 'generate-image-v2', { target: first.component, body: generateBody })).status).toBe(
+        200,
+      )
+      const refused = await post(gateway, 'generate-image-v2', { target: second.component, body: generateBody })
+
+      expect(refused.status).toBe(402)
+      expect(await detailOf(refused)).toBe(
+        'The limit of the group enemy-a is $0.15: $0.08 is spent, and this request can cost $0.08.',
+      )
+      expect(await fake.requests()).toHaveLength(1)
+    },
+  )
+
+  it('reads the cost of each slot of a group again after a restart', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(GROUP_LIMITS)
+    await writeRecord(world, spentLines)
+    const fake = await startFake()
+    const first = await begin(world, fake.url)
+    await first.gateway.close()
+    const { gateway } = await begin(world, fake.url, { started: false })
+    const target = await targetOf(world.project, 'enemy-a')
+
+    const refused = await post(gateway, 'generate-image-v2', { target: target.component, body: generateBody })
+
+    expect(refused.status).toBe(402)
+    expect(await detailOf(refused)).toBe(GROUP_REFUSAL)
+    expect(await fake.requests()).toEqual([])
+  })
+
+  it(
+    'refuses with the same group limit in each of two gateway processes in turn',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(GROUP_LIMITS)
+      await writeRecord(world, spentLines)
+      await startRun(world.run)
+      const fake = await startFake()
+      const store = join(world.base, 'store', 'secrets.json')
+      await createSecretStore({ file: store }).set('pixellab', REAL_KEY)
+      const target = await targetOf(world.project, 'enemy-a')
+      const args = ['gateway', world.run, '--port', '0', '--image-service', fake.url]
+      const env = { WISHEM_SECRETS_FILE: store }
+
+      for (const round of [1, 2]) {
+        const process_ = spawnBin(trialBin, args, env)
+        const url = await listeningUrl(process_, 'gateway')
+        const refused = await within(
+          fetch(`${url}/v2/generate-image-v2`, {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${TOKEN}`,
+              'content-type': 'application/json',
+              'x-wishem-target': target.component,
+            },
+            body: JSON.stringify(generateBody),
+          }),
+          REQUEST_MS,
+          `the request of round ${String(round)}`,
+        )
+        expect(refused.status).toBe(402)
+        expect(await detailOf(refused)).toBe(GROUP_REFUSAL)
+        process_.child.kill('SIGTERM')
+        await within(process_.exit, EXIT_MS, `the end of the gateway of round ${String(round)}`)
+      }
+      expect(await fake.requests()).toEqual([])
+    },
+  )
 })
 
 describe('the restart and the lock of the gateway', () => {

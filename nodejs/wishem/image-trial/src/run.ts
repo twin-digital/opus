@@ -4,8 +4,9 @@ import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/prom
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { builtInDefinitions, SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
-import { checkPin, readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { checkPin, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { parseConfig, RunError, type RunConfig } from './config.js'
 
 export { RunError, type RunConfig } from './config.js'
@@ -21,9 +22,34 @@ export interface RunFacts extends RunConfig {
   pinCommit: string
   pinSha256: string
   createdAt: string
+  /**
+   * The absolute path of `<run>/work`. Absent for a run that `init` made before the work folder.
+   */
+  work?: string
+  /**
+   * The sha256 of the slot file of each slot of the manifest at `init`. A slot with no file is not in the table. Absent for a run that `init` made before the table.
+   */
+  startSlots?: Readonly<Record<string, string>>
+  /**
+   * The steps that the designer wrote, one entry for each non-built-in stage of a slot. `evaluate` records them.
+   */
+  writtenSteps?: readonly { slot: string; step: string }[]
+  /**
+   * The length of the baseline prompt of each slot, in characters.
+   */
+  baselinePromptLength?: Readonly<Record<string, number>>
+  /**
+   * The baseline arm that `evaluate` made: the time, the options for each slot, and its cost apart from the run cost.
+   */
+  baselineArm?: { at: string; options: number; requests: number; failed: number; usd: number }
+  /**
+   * The sha256 of the vision file. Present only for a run with an open vision.
+   */
+  visionSha256?: string
 }
 
 const PRIVATE = 'private'
+const WORK = 'work'
 const MODEL_FOLDER = ['workbench', 'model']
 
 const sha256Of = (data: Uint8Array | string): string => createHash('sha256').update(data).digest('hex')
@@ -92,7 +118,59 @@ export interface InitOptions {
   config: string
   brief: string
   criteria: string
+  /**
+   * The vision file of an open vision. Absent: a hidden vision.
+   */
+  vision?: string
   repo?: string
+}
+
+/**
+ * The permission settings of Claude Code for the designer agent: it may read the copy and the work folder, and it may
+ * run the driver and three commands of the run. It may not read or name a private place.
+ */
+export interface DesignerSettings {
+  permissions: {
+    defaultMode: 'dontAsk'
+    additionalDirectories: string[]
+    allow: string[]
+    deny: string[]
+  }
+}
+
+/**
+ * Makes the settings of the designer agent. `kit` holds the folders of the trial kit, and `stores` the secret store files.
+ * Each path is absolute.
+ */
+export const designerSettings = (facts: {
+  run: string
+  project: string
+  work: string
+  kit: readonly string[]
+  pin: string
+  stores: readonly string[]
+}): DesignerSettings => {
+  const folders = [join(facts.run, PRIVATE), ...facts.kit, facts.pin]
+  return {
+    permissions: {
+      defaultMode: 'dontAsk',
+      additionalDirectories: [facts.project, facts.work],
+      allow: [
+        `Read(/${facts.project}/**)`,
+        `Read(/${facts.work}/**)`,
+        'Bash(wishem-driver *)',
+        `Bash(wishem-image-trial submit ${facts.run})`,
+        `Bash(wishem-image-trial status ${facts.run})`,
+        `Bash(wishem-image-trial pictures ${facts.run})`,
+      ],
+      deny: [
+        ...folders.map((folder) => `Read(/${folder}/**)`),
+        ...facts.stores.map((file) => `Read(/${file})`),
+        ...folders.flatMap((folder) => [`Bash(*${folder}/*)`, `Bash(*${folder})`, `Bash(*${folder} *)`]),
+        ...facts.stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+      ],
+    },
+  }
 }
 
 const PATH_NAMES = ['run', 'project', 'config', 'brief', 'criteria'] as const
@@ -116,17 +194,50 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     }
   }
   const { run, project } = options
-  for (const name of ['config', 'brief', 'criteria'] as const) {
-    if (isInside(run, options[name]) || isInside(project, options[name])) {
+  if (options.vision !== undefined && !isAbsolute(options.vision)) {
+    throw new RunError('the vision must be an absolute path')
+  }
+  for (const name of ['config', 'brief', 'criteria', 'vision'] as const) {
+    const file = options[name]
+    if (file === undefined) {
+      continue
+    }
+    if (isInside(run, file) || isInside(project, file)) {
       throw new RunError(`the ${name} must be outside the run folder and the project`)
     }
   }
   const configText = await read('config', options.config)
   const briefText = await read('brief', options.brief)
   const criteriaText = await read('criteria', options.criteria)
+  const visionText =
+    options.vision === undefined ?
+      undefined
+    : await readFile(options.vision).catch(() => {
+        throw new RunError('the vision does not exist')
+      })
   const { config, checkSlots } = parseConfig(configText, options.config, async () =>
     (await readAssetSlots(project)).slots.map(({ name }) => name),
   )
+  if (visionText !== undefined && config.leakCheck !== 'off') {
+    throw new RunError('an open vision needs leakCheck off')
+  }
+  const kit = [
+    ...new Set(
+      [options.config, options.brief, options.criteria, ...(options.vision === undefined ? [] : [options.vision])].map(
+        (file) => dirname(file),
+      ),
+    ),
+  ]
+  for (const folder of [...kit, config.pin]) {
+    for (const [name, path] of [
+      ['run folder', run],
+      ['project', project],
+    ] as const) {
+      if (isInside(folder, path)) {
+        throw new RunError(`the ${name} must be outside ${folder}`)
+      }
+    }
+  }
   await checkSlots()
 
   const entries = await readdir(run).catch((error: unknown) => {
@@ -148,6 +259,18 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     throw new RunError(checked.faults.join('\n'), true)
   }
 
+  const startSlots: Record<string, string> = {}
+  for (const { name } of (await readAssetSlots(project)).slots) {
+    const bytes = await readFile(join(project, slotFile(name))).catch((error: unknown) => {
+      if (missing(error)) {
+        return undefined
+      }
+      throw error
+    })
+    if (bytes !== undefined) {
+      startSlots[name] = sha256Of(bytes)
+    }
+  }
   const criteria = criteriaText.replace(/\s+/g, ' ').trim()
   const facts: RunFacts = {
     ...config,
@@ -158,6 +281,9 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     pinCommit: checked.pin.commit,
     pinSha256: checked.pinSha256,
     createdAt: new Date().toISOString(),
+    work: join(run, WORK),
+    startSlots,
+    ...(visionText === undefined ? {} : { visionSha256: sha256Of(visionText) }),
   }
   const token = randomBytes(16).toString('hex')
 
@@ -165,7 +291,7 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   const folder = join(run, PRIVATE)
   await mkdir(folder, { mode: 0o700 })
   await chmod(folder, 0o700)
-  const put = async (name: string, text: string): Promise<void> => {
+  const put = async (name: string, text: string | Uint8Array): Promise<void> => {
     await writeFile(join(folder, name), text, { mode: 0o600 })
     await chmod(join(folder, name), 0o600)
   }
@@ -173,6 +299,18 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   await put('brief.md', briefText)
   await put('secrets.json', `${JSON.stringify({ version: 1, secrets: { pixellab: token } }, null, 2)}\n`)
   await put('criteria.txt', criteria)
+  if (visionText !== undefined) {
+    await put('vision.md', visionText)
+  }
+  const work = join(run, WORK)
+  await mkdir(work, { mode: 0o700 })
+  await chmod(work, 0o700)
+  const stores = [secretStoreFile({ ...process.env, WISHEM_SECRETS_FILE: '' })]
+  if ((process.env.WISHEM_SECRETS_FILE ?? '') !== '') {
+    stores.push(secretStoreFile(process.env))
+  }
+  const settings = designerSettings({ run, project, work, kit, pin: config.pin, stores })
+  await put('designer-settings.json', `${JSON.stringify(settings, null, 2)}\n`)
 
   await addServices(project, `http://127.0.0.1:${String(config.gatewayPort)}/v2`)
   return facts
@@ -206,6 +344,12 @@ const addServices = async (project: string, image: string): Promise<void> => {
   })
   await writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`)
 }
+
+/**
+ * The text of `private/vision.md`, or `undefined` for a run with a hidden vision.
+ */
+export const readVision = async (run: string, facts: RunFacts): Promise<string | undefined> =>
+  facts.visionSha256 === undefined ? undefined : await readFile(join(run, PRIVATE, 'vision.md'), 'utf8')
 
 /**
  * Reads the facts of a run.

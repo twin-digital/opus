@@ -1,5 +1,6 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import {
   GENERATE_TYPE,
   readPipelines,
@@ -7,8 +8,9 @@ import {
   type PipelineView,
   type StageView,
 } from '@thrashplay/wishem-image-pipeline'
+import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { parseSessionLine, type SessionLine } from '@thrashplay/wishem-host-nodejs/session-log'
-import { readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { projectFolder, readAssetSlots } from '@thrashplay/wishem-trial-game'
 import { assetOfSlot, readCopy } from './made.js'
 import { readRun, type RunFacts } from './run.js'
 
@@ -32,6 +34,8 @@ const COMMANDS = '.wishem/driver/commands.jsonl'
 const WISHES = '.wishem/driver/wishes.jsonl'
 const WISH_TIMES = 'workbench/model/.wishem/wish-times'
 const PIPELINES = 'product/model, workbench/model'
+const DEFINITIONS = 'product/model/definitions'
+const DEFINITIONS_SOURCE = `${DEFINITIONS} of the copy and of the fixture`
 const DECIMALS = 1_000_000
 
 type Table = Record<string, unknown>
@@ -206,6 +210,24 @@ const gatewayMeasures = (slots: readonly string[], rows: Rows | undefined): Meas
   ]
 }
 
+/**
+ * The steps that the designer wrote, one entry for each non-built-in stage of a slot. Gives nothing when the copy
+ * cannot be read.
+ */
+export const writtenStepsOf = async (facts: RunFacts): Promise<readonly { slot: string; step: string }[]> => {
+  const read = await readCopy(facts.project)
+  if (read === undefined) {
+    return []
+  }
+  const views = readPipelines(read.state)
+  const slots = await slotNames(facts).catch(() => [] as readonly string[])
+  return slots.flatMap((slot) => {
+    const asset = assetOfSlot(read.files, slot)
+    const stages = views.find((view) => view.asset === asset)?.stages ?? []
+    return stages.filter(({ builtIn }) => !builtIn).map(({ typeLabel }) => ({ slot, step: typeLabel }))
+  })
+}
+
 const pipelineMeasures = async (
   facts: RunFacts,
   slots: readonly string[],
@@ -273,6 +295,47 @@ const pipelineMeasures = async (
       { name: 'judge runs', value: total((stage) => isJudge(stage) || isSetJudge(stage)), source: PIPELINES },
     ],
     refused: sum(refused),
+  }
+}
+
+/**
+ * The product definitions of a model folder by type ID. Gives no value when the folder cannot be read.
+ */
+const readDefinitions = async (folder: string): Promise<ReadonlyMap<string, unknown> | undefined> => {
+  const { data } = await readModelFolder(folder).catch(() => ({ data: undefined }))
+  const definitions = tableOf(data).definitions
+  if (!Array.isArray(definitions)) {
+    return undefined
+  }
+  return new Map(
+    (definitions as unknown[]).flatMap((definition) => {
+      const id = tableOf(definition).id
+      return typeof id === 'string' ? [[id, definition] as const] : []
+    }),
+  )
+}
+
+/**
+ * The count of the component types that the copy adds, changes, and removes against the fixture project. Compares by
+ * ID and by parsed value. Holds no label.
+ */
+const typeChangeMeasure = async (copy: string): Promise<Measure> => {
+  const [mine, fixture] = await Promise.all([
+    readDefinitions(join(copy, 'product', 'model')),
+    readDefinitions(join(projectFolder, 'product', 'model')),
+  ])
+  if (mine === undefined || fixture === undefined) {
+    return notRecorded('product type changes', DEFINITIONS)
+  }
+  const ids = [...mine.keys()]
+  return {
+    name: 'product type changes',
+    value: {
+      added: ids.filter((id) => !fixture.has(id)).length,
+      changed: ids.filter((id) => fixture.has(id) && !isDeepStrictEqual(mine.get(id), fixture.get(id))).length,
+      removed: [...fixture.keys()].filter((id) => !mine.has(id)).length,
+    },
+    source: DEFINITIONS_SOURCE,
   }
 }
 
@@ -421,7 +484,7 @@ export const measureRun = async (run: string): Promise<readonly Measure[]> => {
     )
   }
 
-  measures.push(...gatewayMeasures(slots, gateway), ...pipelines.measures)
+  measures.push(...gatewayMeasures(slots, gateway), ...pipelines.measures, await typeChangeMeasure(copy))
   measures.push(...submitMeasures(submits, evaluation))
 
   const lines = sessions?.lines ?? []

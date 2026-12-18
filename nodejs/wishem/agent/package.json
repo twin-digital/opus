@@ -32,6 +32,7 @@
   "files": [
     "dist",
     "guide",
+    "project-guide",
     "prompt",
     "!dist/**/*.d.ts.map"
   ],

@@ -249,8 +249,8 @@ test('steps 1 to 8: create an entity, add and remove a component and an entity, 
     await holder.click()
     await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0, WAIT)
     await expect(heading(page, 'Link')).toBeVisible(WAIT)
-    await page.getByRole('button', { name: 'Clear to' }).click()
-    await expect(page.getByRole('button', { name: 'Clear to' })).toBeDisabled(WAIT)
+    await page.getByRole('button', { name: 'Clear to', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Clear to', exact: true })).toBeDisabled(WAIT)
     await expect(groups(page).first()).toContainText('No value', WAIT)
 
     // Step 7: Remove the entity with a check, then the entity with no check.

@@ -14,6 +14,7 @@ const BUILD_MS = 15_000
 const TEST_MS = 20_000
 const KILL_TEST_MS = 30_000
 const FAST_MS = 10_000
+const KILL_AFTER_MS = 500
 
 let build: RunBuild
 let tools: string
@@ -110,7 +111,10 @@ describe('run.mjs of a real build: the Godot application', () => {
 
   it('sends SIGKILL to a Godot application that ignores SIGTERM', { timeout: KILL_TEST_MS }, async () => {
     const program = await writeFakeGodot(tools, 'ignore-term')
-    const started = runProduct(build.folder, ['--port', '0', '--godot', program], { exitMs: KILL_TEST_MS - 5000 })
+    const started = runProduct(build.folder, ['--port', '0', '--godot', program], {
+      env: { WISHEM_TEST_GODOT_KILL_MS: String(KILL_AFTER_MS) },
+      exitMs: KILL_TEST_MS - 5000,
+    })
     await until(
       () => started.output().includes('ready'),
       () => started.output(),
@@ -121,6 +125,8 @@ describe('run.mjs of a real build: the Godot application', () => {
 
     expect(await started.exit).toBe(0)
     expect(started.output()).toContain('got SIGTERM')
-    expect(Date.now() - signalled).toBeGreaterThanOrEqual(4500)
+    const waited = Date.now() - signalled
+    expect(waited).toBeGreaterThanOrEqual(KILL_AFTER_MS - 50)
+    expect(waited).toBeLessThan(4000)
   })
 })

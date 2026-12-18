@@ -83,6 +83,26 @@ export interface NamedPicture {
 }
 
 /**
+ * A pair of neighbouring floor cells: `second` is to the right of or below `first`.
+ */
+export interface SeamPair {
+  readonly first: string
+  readonly second: string
+  readonly side: 'right' | 'below'
+}
+
+/**
+ * The settings of the gate `artifacts.lines`. See `LinesSettings` of `stages/image-checks.ts`.
+ */
+export interface LinesSettings {
+  minRun?: number
+  thick?: number
+  step?: number
+  sides?: number
+  share?: number
+}
+
+/**
  * The checks of `stages/image-checks.ts`.
  */
 export interface Checks {
@@ -91,11 +111,37 @@ export interface Checks {
   palette(p: Rgba, s?: { colours?: number }): Verdict
   body(p: Rgba, s?: { share?: number }): Verdict
   setPalette(set: readonly NamedPicture[], s?: { colours?: number }): Verdict
-  pair(set: readonly NamedPicture[], s?: { differ?: number }): Verdict
+  /**
+   * The frames of one animation, in order.
+   */
+  frames(
+    set: readonly NamedPicture[],
+    s: { loop: boolean; differMin?: number; differMax?: number; silhouette?: number },
+  ): Verdict
+  /**
+   * The frames of one animation that does not loop, in order. The area grows from frame 1 to frame 3. Each later frame is smaller than the frame before it.
+   */
+  growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
   series(
     set: readonly NamedPicture[],
     s?: { keep2Min?: number; keep2Max?: number; keep3Min?: number; keep3Max?: number },
   ): Verdict
+  /**
+   * The floor tiles, named by slot, and the pairs of the layout.
+   */
+  seams(set: readonly NamedPicture[], s: { tile: number; pairs: readonly SeamPair[]; ratio?: number }): Verdict
+  /**
+   * One picture against each ground picture.
+   */
+  contrast(p: Rgba, grounds: readonly NamedPicture[], s?: { lightness?: number }): Verdict
+  /**
+   * The thin lines of one picture.
+   */
+  lines(p: Rgba, s?: LinesSettings): Verdict
+  /**
+   * The frames of one animation, in order: a frame that differs from frame 1 only on thin lines fails.
+   */
+  linesFrames(set: readonly NamedPicture[], s?: LinesSettings): Verdict
   /**
    * The opaque RGB colours of a picture as `#rrggbb`, sorted.
    */
@@ -119,19 +165,38 @@ export interface Judge {
   CRITERIA_MARKER: typeof CRITERIA_MARKER
   judgeSystemText(criteria: string): string
   setJudgeSystemText(criteria: string): string
-  checkSystemText(criteria: string): string
+  animationJudgeSystemText(criteria: string): string
+  screenshotJudgeSystemText(criteria: string): string
   scaleUp(p: Rgba): Rgba
   samplesOf(settings: JudgeSettings): number
   judgeVersion(settings: JudgeSettings, criteriaMark: string): string
-  checkBundle(
-    notes: readonly string[],
-    limit: number,
-    o: { call: ModelCall; checkModel: string },
-  ): Promise<{ ok: boolean; reason: string; tokens: number }>
   judgePictures(pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]>
   judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
+  judgeAnimation(animation: JudgedAnimation, o: JudgeOptions): Promise<JudgeResult>
+  judgeScreenshot(screenshot: JudgedScreenshot, o: JudgeOptions): Promise<JudgeResult>
   contactSheet(set: readonly NamedPicture[]): Rgba
   notesOfResult(result: JudgeResult): PictureNotes
+}
+
+export interface JudgedAnimation {
+  name: string
+  /**
+   * The frames, in the order of play.
+   */
+  frames: readonly NamedPicture[]
+  loop: boolean
+  /**
+   * The time of one frame, or `null` for one step of the game.
+   */
+  frameMs: number | null
+}
+
+export interface JudgedScreenshot {
+  picture: Rgba
+  /**
+   * The slots in the screenshot, each one time.
+   */
+  slots: readonly string[]
 }
 
 export type ModelCall = (request: ModelRequest) => Promise<ModelAnswer>
@@ -173,7 +238,7 @@ const loadJudgeFile = async (): Promise<Judge> => {
 let judge: Promise<Judge> | undefined
 
 /**
- * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, `checkBundle`, and
+ * The judge of the stages folder, for a caller in a Node.js process: `judgePictures`, `judgeSet`, and
  * `notesOfResult`. The caller gives a model call, the criteria mark, the settings, and a PNG encoder.
  */
 export const loadJudge = (): Promise<Judge> => (judge ??= loadJudgeFile())
@@ -196,19 +261,29 @@ export const setJudgeSystemText = async (criteria: string): Promise<string> =>
   (await loadJudge()).setJudgeSystemText(criteria)
 
 /**
- * The fixed system text of the leak check.
+ * The fixed system text of the judge of an animation.
  */
-export const checkSystemText = async (criteria: string): Promise<string> =>
-  (await loadJudge()).checkSystemText(criteria)
+export const animationJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).animationJudgeSystemText(criteria)
 
 /**
- * The three fixed system texts of the judge in the marker form: the judge of a picture, the judge of a set, and the
- * leak check. The model host puts the criteria in place of the marker of each one.
+ * The fixed system text of the judge of a screenshot.
+ */
+export const screenshotJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).screenshotJudgeSystemText(criteria)
+
+/**
+ * The fixed system texts of the judge in the marker form: the judge of a picture, of a set, of an animation, and of a screenshot. The model host puts the criteria in place of the marker of each one.
  */
 export const judgeFixedTexts = async (): Promise<readonly string[]> => {
   const loaded = await loadJudge()
   const marker = loaded.CRITERIA_MARKER
-  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker), loaded.checkSystemText(marker)]
+  return [
+    loaded.judgeSystemText(marker),
+    loaded.setJudgeSystemText(marker),
+    loaded.animationJudgeSystemText(marker),
+    loaded.screenshotJudgeSystemText(marker),
+  ]
 }
 
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'

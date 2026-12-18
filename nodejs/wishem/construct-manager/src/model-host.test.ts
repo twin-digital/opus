@@ -258,9 +258,24 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     expect(line.files).toEqual([])
   })
 
-  it('fails an ask of more than 26 images and runs no command', async () => {
-    const images = Array.from({ length: 27 }, () => new Uint8Array([1]))
-    await expect(argvHost().ask(request({ images }))).rejects.toThrow('A model ask holds at most 26 pictures.')
+  it('writes 35 images with unique names in order and refuses nothing', async () => {
+    const images = Array.from({ length: 35 }, (_, index) => new TextEncoder().encode(`pic${index}`))
+    await within(argvHost().ask(request({ images })), ASK_WAIT_MS, 'ask')
+    const [line] = await argvLines()
+    const names = 'abcdefghijklmnopqrstuvwxyz'.split('').map((letter) => `${letter}.png`)
+    for (let number = 27; number <= 35; number += 1) {
+      names.push(`p${number}.png`)
+    }
+    expect(line.files).toEqual([...names].sort())
+    expect(new Set(line.files).size).toBe(35)
+    const content = (name: string) => line.contents[line.files.indexOf(name)]
+    expect(names.map(content)).toEqual(images.map((_, index) => `pic${index}`))
+    expect(valueAfter(line.argv, '-p')).toContain(`the files ${names.join(', ')} in this order.`)
+  })
+
+  it('fails an ask of more than 40 images and runs no command', async () => {
+    const images = Array.from({ length: 41 }, () => new Uint8Array([1]))
+    await expect(argvHost().ask(request({ images }))).rejects.toThrow('A model ask holds at most 40 pictures.')
     expect(await argvLines()).toEqual([])
   })
 
@@ -364,6 +379,51 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     expect(answer.text).not.toContain(criteria)
     expect(answer.text).not.toContain(body)
     expect(JSON.parse(answer.text)).toEqual({ notes: ['[criteria]', '[criteria]'] })
+  })
+
+  describe('the scrub of the notes', () => {
+    const NOTE_CRITERIA = 'fake private alpha beta gamma delta epsilon'
+    const answerOf = async (result: string, leakCheck?: 'on' | 'off') => {
+      const host = createModelHost({
+        command: [sayWrapper],
+        criteria: NOTE_CRITERIA,
+        ...(leakCheck === undefined ? {} : { leakCheck }),
+        fixedTexts: [FIXED],
+        env: { SAY_STDOUT: JSON.stringify({ result }) },
+      })
+      return (await host.ask(request({ system: FIXED }))).text
+    }
+
+    it('replaces a 5-word run of the criteria in a note and keeps the JSON valid', async () => {
+      const text = await answerOf('{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here.","Fine."]}')
+      expect(text).toContain('[removed]')
+      expect(JSON.parse(text)).toEqual({ score: 70, notes: ['Good edge. [removed] here.', 'Fine.'] })
+    })
+
+    it('keeps a note word for word when the leak check is off', async () => {
+      const result = '{"score":70,"notes":["Good edge. Fake, PRIVATE alpha beta gamma here."]}'
+      expect(await answerOf(result, 'off')).toBe(result)
+      expect(await answerOf(result, 'on')).toContain('[removed]')
+    })
+
+    it('keeps a whole copy of the criteria word for word when the leak check is off', async () => {
+      const escaped = JSON.stringify(NOTE_CRITERIA).slice(1, -1)
+      const result = JSON.stringify({ notes: [`Copy: ${NOTE_CRITERIA}.`, `Escaped: ${escaped}`] })
+      expect(await answerOf(result, 'off')).toBe(result)
+      const on = await answerOf(result, 'on')
+      expect(on).toContain('[criteria]')
+      expect(on).not.toContain(NOTE_CRITERIA)
+    })
+
+    it('keeps a run that spans the end of one note and the start of the next', async () => {
+      const result = '{"notes":["x fake private alpha","beta gamma y"]}'
+      expect(await answerOf(result)).toBe(result)
+    })
+
+    it('keeps a clean answer as it is', async () => {
+      const result = '{"score":70,"notes":["The ship is clear.","Edges are \\"soft\\"."]}'
+      expect(await answerOf(result)).toBe(result)
+    })
   })
 
   it('fails at once when the command is not on the path', async () => {

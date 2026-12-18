@@ -290,10 +290,15 @@ export const stateOfHub = (slot: Slot): Promise<PipelineState> => stateOfHubSlot
 
 /**
  * Writes a copy whose slot `ship` is the result of a Generate stage that made `png`.
+ * With `edited`, a stage `Recolour` that comes after Generate makes `png`.
  */
-export const writeCopy = async (copy: string, png: Buffer): Promise<string> => {
+export const writeCopy = async (copy: string, png: Buffer, edited = false): Promise<string> => {
   const frozen = `sha256-${createHash('sha256').update(png).digest('hex')}`
-  const real = await stateOfHub({ asset: A, specs: [GEN([frozen])], bytes: frozen })
+  const real = await stateOfHub({
+    asset: A,
+    specs: edited ? [GEN([hash('3')]), { type: RECOLOUR_TYPE, output: [frozen] }] : [GEN([frozen])],
+    bytes: frozen,
+  })
   await writeModel(join(copy, 'product', 'model'), real.product, real.product.definitions)
   await writeModel(join(copy, 'workbench', 'model'), real.workbench, real.workbench.definitions)
   await mkdir(join(copy, 'product', 'model', 'assets'), { recursive: true })
@@ -310,6 +315,8 @@ export const writeCopy = async (copy: string, png: Buffer): Promise<string> => {
   }
   return frozen
 }
+
+export const NO_FLOOR = { tile: 8, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] }
 
 export interface CopySlot {
   name: string
@@ -330,7 +337,16 @@ export interface CopySlot {
  * Writes a copy whose slots are each the result of a Generate stage and a stage `Recolour` that changes its pixels. The
  * manifest names the slots.
  */
-export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]): Promise<void> => {
+/**
+ * The animation of two frames `enemy-a` and `enemy-a-2` that loops, for the tests of the gate files.
+ */
+export const ENEMY_A_ANIMATIONS = [{ name: 'enemy-a', frames: ['enemy-a', 'enemy-a-2'], loop: true, frameTicks: null }]
+
+export const writePipelineCopy = async (
+  copy: string,
+  slots: readonly CopySlot[],
+  layout: { animations?: readonly unknown[]; floor?: unknown } = {},
+): Promise<void> => {
   const hashOf = (bytes: Uint8Array | string) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
   const entries = slots.map((slot) => ({ ...slot, asset: ident('a', slot.name), frozen: hashOf(slot.png) }))
   const real = await stateOfHubSlots(
@@ -376,7 +392,11 @@ export const writePipelineCopy = async (copy: string, slots: readonly CopySlot[]
   )
   await writeFile(
     join(copy, 'asset-slots.json'),
-    JSON.stringify({ slots: slots.map(({ name, width, height }) => ({ name, width, height, description: '' })) }),
+    JSON.stringify({
+      slots: slots.map(({ name, width, height }) => ({ name, width, height, description: '' })),
+      animations: layout.animations ?? [],
+      floor: layout.floor ?? NO_FLOOR,
+    }),
   )
   await mkdir(join(copy, 'workbench', 'scripts'), { recursive: true })
   for (const [name, text] of Object.entries(WISHED_FILES)) {

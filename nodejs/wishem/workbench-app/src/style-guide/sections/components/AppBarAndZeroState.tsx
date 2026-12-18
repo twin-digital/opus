@@ -1,5 +1,5 @@
 import { AppBar, type RenameOutcome, type ResetOutcome } from '../../../components/AppBar.js'
-import { ZeroState } from '@thrashplay/wishem-ui'
+import { Button, ZeroState } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
@@ -63,6 +63,15 @@ export const AppBarAndZeroState = () => (
     <Specimen label='Zero state'>
       <div className='h-[150px]'>
         <ZeroState label='Workbench' message='Nothing to show yet.' />
+      </div>
+    </Specimen>
+    <Specimen label='Zero state, an action'>
+      <div className='h-[150px]'>
+        <ZeroState
+          label='Stage'
+          message='Nothing to show yet.'
+          action={<Button variant='maker'>Go to New component type</Button>}
+        />
       </div>
     </Specimen>
   </>

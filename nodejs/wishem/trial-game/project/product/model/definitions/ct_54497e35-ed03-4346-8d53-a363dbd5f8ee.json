@@ -23,12 +23,6 @@
       "type": "string"
     },
     {
-      "id": "fld_7cf6d986-67cd-4641-8048-fe05109d6201",
-      "label": "background",
-      "type": "asset",
-      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
-    },
-    {
       "id": "fld_1c4df389-74f2-40e5-8c28-a06d809e0f96",
       "label": "lives icon",
       "type": "asset",

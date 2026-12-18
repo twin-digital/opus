@@ -888,7 +888,12 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", "Stage, no part of the game takes the keys", "Stage, the outline of a selected entity", and "Stage, the outline in a scaled picture"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, no component type", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", "Stage, a picture larger than the stage", "Stage, taking keys", "Stage, an input map that is not correct", "Stage, the game has the keys", "Stage, no part of the game takes the keys", "Stage, the outline of a selected entity", and "Stage, the outline in a scaled picture"
+
+#### Scenario: The stage states with a next step
+
+- **WHEN** a person opens the specimens "Stage, no views" and "Stage, no component type"
+- **THEN** "Stage, no views" shows the text of no React views and the button `Go to New view of Player`, "Stage, no component type" shows the text of no component type and the button `Go to New component type`, and axe finds no violation in either
 
 ### Requirement: A button can have an accessible name
 
@@ -2166,21 +2171,21 @@ The group `problems` of the style guide SHALL have the specimen "Problems, views
 
 ### Requirement: The undo bar
 
-The undo bar SHALL be a section with the label `Changes`, a bottom border, the neutral button `Undo last change`, and a line in `fg-muted`. With items, the line SHALL be `Last change: <items joined with ", ">.` and the button SHALL be enabled. With no items, the line SHALL be `No change to undo.` and the button SHALL be disabled. It SHALL take all its content as props.
+The undo bar SHALL be a section with the label `Changes`, a bottom border, the neutral buttons `Undo` and `Redo`, and a line in `fg-muted`. A button with a label SHALL read `Undo: <label>` or `Redo: <label>` and be enabled; with no label it SHALL read `Undo` or `Redo` and be disabled. With no undo label, the line SHALL be the note, or `No change to undo.`. It SHALL take all its content as props.
 
 #### Scenario: The states of the specimen
 
 - **WHEN** a person opens the components section of the style guide in light and in dark
-- **THEN** the specimens "Undo bar" show a step, no step, `A wish runs.`, busy, and a refusal line, and axe finds no violation
+- **THEN** the specimens "Undo bar" show both steps, an undo step only, a redo step only, no step, a limit, `A wish runs.`, `Not connected.`, busy, a done line, and a refusal line, and axe finds no violation
 
 ### Requirement: The other states of the undo bar
 
-With a reason to disable, the line SHALL be the reason and the button SHALL be disabled. While busy, the button SHALL show its loading state. A refusal line SHALL show below in `danger-text`. The lines SHALL be in a polite live region. Below 640 px the line SHALL go below the button.
+With a reason to disable, the line SHALL be the reason and both buttons SHALL be disabled. While busy, the pressed button SHALL show its loading state and the other button SHALL be disabled. A done line SHALL show below in `fg-muted`, and a refusal line in `danger-text`. The lines SHALL be in a polite live region. `Undo` SHALL have `aria-keyshortcuts` `Control+Z`, and `Redo` SHALL have `Control+Shift+Z Control+Y`. Below 640 px the buttons and the line SHALL wrap.
 
 #### Scenario: A long list of items
 
-- **WHEN** the undo bar gets five items in a narrow page
-- **THEN** the line wraps below the button and nothing scrolls sideways
+- **WHEN** the undo bar gets two labels of 40 characters in a narrow page
+- **THEN** the buttons and the line wrap, and nothing scrolls sideways
 
 ### Requirement: The style guide shows the edit controls of a component type
 
@@ -2635,3 +2640,30 @@ The components section of the style guide SHALL show the specimens "Product pane
 
 - **WHEN** a person opens the components section
 - **THEN** it shows the two specimens in light mode and in dark mode
+
+### Requirement: The style guide shows the list of the component types with a filter
+
+The style guide SHALL show the list of the component types with a filter that has a match, and with a filter that has no match and the group `No component type`, each in light and dark, with the screenshot tests and the axe tests of the style guide.
+
+#### Scenario: The specimens of the list of the component types
+
+- **WHEN** the screenshot test opens the group `product` of the style guide
+- **THEN** it shows the specimens "Component type list, filter" and "Component type list, filter, no match", and axe finds no violation
+
+### Requirement: The zero state can have an action
+
+The zero state SHALL show an action that it gets, such as a button, below its text and in the center. With no action, it SHALL look as before.
+
+#### Scenario: A zero state with a button
+
+- **WHEN** the zero state gets the label `Stage`, a text, and a maker button
+- **THEN** the button is below the text, in the center, and in the focus order, and the style guide specimen "Zero state, an action" shows it in light mode and in dark mode
+
+### Requirement: The stage frame shows the action of its zero state
+
+With no picture, the stage frame SHALL pass the action that it gets to its zero state, below the text. With a picture, it SHALL show no action.
+
+#### Scenario: A text and an action
+
+- **WHEN** the stage frame gets a text, a maker button `Go to New component type` as its action, and no picture
+- **THEN** it shows the zero state with the label `Stage`, the text, and the button below the text, and the button is in the focus order

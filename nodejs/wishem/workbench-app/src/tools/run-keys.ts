@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { RunControl, RunState } from '../components/run-bar-types.js'
+import { takesText } from './undo-keys.js'
 
 export type RunKeyEvent = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey' | 'isComposing'>
 
@@ -32,9 +33,6 @@ export const runKeyOf = (event: RunKeyEvent, status: RunState['status']): RunCon
   }
   return undefined
 }
-
-const takesText = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)
 
 /**
  * Presses the control of a run key while the component is mounted. The listener is on `window` in the capture phase, so

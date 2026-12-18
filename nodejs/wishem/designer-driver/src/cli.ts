@@ -82,6 +82,16 @@ const runOpen = async (parsed: Extract<ParsedCommand, { command: 'open' }>, io: 
     io.err(`open: ${project} has an open session; run close first\n`)
     return 1
   }
+  let work: string | undefined
+  if (parsed.work !== undefined) {
+    work = resolve(process.cwd(), parsed.work)
+    try {
+      mkdirSync(work, { recursive: true })
+    } catch (error) {
+      io.err(`open: cannot make the work folder ${work}: ${error instanceof Error ? error.message : String(error)}\n`)
+      return 1
+    }
+  }
   await cleanupSession(project)
   await removeOrphanContainers()
 
@@ -93,6 +103,7 @@ const runOpen = async (parsed: Extract<ParsedCommand, { command: 'open' }>, io: 
     ...(parsed.wishem === undefined ? {} : { wishem: parsed.wishem }),
     ...(parsed.port === undefined ? {} : { port: parsed.port }),
     ...(parsed.hubPort === undefined ? {} : { hubPort: parsed.hubPort }),
+    ...(work === undefined ? {} : { work }),
   }
   mkdirSync(sessionFolder(project), { recursive: true, mode: 0o700 })
   const log = openSync(join(sessionFolder(project), 'session.log'), 'w')
@@ -115,6 +126,7 @@ const runOpen = async (parsed: Extract<ParsedCommand, { command: 'open' }>, io: 
     token: options.token,
     sessionPid,
     container: options.container,
+    ...(work === undefined ? {} : { work }),
     startedAt: new Date().toISOString(),
   })
 
@@ -154,12 +166,12 @@ const runClose = async (project: string, io: CliIo): Promise<number> => {
   return 0
 }
 
-const bodyOf = (parsed: ParsedCommand): object => {
+const bodyOf = (parsed: ParsedCommand, work: string | undefined): object => {
   const { command: _command, ...rest } = parsed
   const body: Record<string, unknown> = { ...rest }
   delete body.project
   if (parsed.command === 'shot') {
-    body.file = resolve(process.cwd(), parsed.file)
+    body.file = resolve(work ?? process.cwd(), parsed.file)
   }
   return body
 }
@@ -184,7 +196,7 @@ const runCall = async (
     return 1
   }
   try {
-    return print(io, await callSession(session, command, bodyOf(parsed)))
+    return print(io, await callSession(session, command, bodyOf(parsed, session.work)))
   } catch (error) {
     io.err(`${command}: ${error instanceof Error ? error.message : String(error)}\n`)
     return 1

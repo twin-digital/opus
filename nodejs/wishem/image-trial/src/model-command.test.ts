@@ -95,7 +95,12 @@ const spawnBin = (args: string[], env: Record<string, string | undefined>, cwd: 
   return result
 }
 
-const LIMITS = { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 }
+const LIMITS: { runUsd: number; slotUsd: number; minutes: number; modelCalls: number | null } = {
+  runUsd: 10,
+  slotUsd: 5,
+  minutes: 180,
+  modelCalls: 50,
+}
 
 interface World {
   base: string
@@ -145,7 +150,7 @@ const makeWorld = async (limits: Partial<typeof LIMITS> = {}, started = true): P
     gatewayPort: 40999,
     limits: { ...LIMITS, ...limits },
     slots: 'all',
-    thresholds: { picture: null, set: null },
+    thresholds: { picture: null, animation: null, screenshot: null, set: null },
     gates: {},
     judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
     designerModel: 'designer-model',
@@ -209,6 +214,42 @@ describe('the model command holds the limits of the model calls', () => {
     const record = await readModelRecord(world.run)
     expect(record).toHaveLength(4)
     expect(record[3]).toEqual(expect.objectContaining({ phase: 'run', status: 'refused', refused: SAFETY }))
+  })
+
+  it('runs the Claude command with modelCalls null and 500 model calls', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ modelCalls: null })
+    await writeModelRecord(
+      world,
+      Array.from({ length: 500 }, () => startedLine),
+    )
+
+    const result = await callOnce(world, ['-p', 'x'], { stdout: 'ran', code: 5 })
+
+    expect(result.code).toBe(5)
+    expect(result.stdout).toBe('ran')
+    expect(result.stderr).toBe('')
+  })
+
+  it('refuses with modelCalls null when the time of the run ended', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ modelCalls: null, minutes: 180 })
+    await writeModelRecord(
+      world,
+      Array.from({ length: 500 }, () => startedLine),
+    )
+    const err: string[] = []
+
+    const code = await runModelCommand({
+      run: world.run,
+      args: ['-p', 'x'],
+      cwd: world.work,
+      claude: [process.execPath, world.fake],
+      clock: () => T0 + 181 * MINUTE,
+      io: { out: () => undefined, err: (chunk) => err.push(chunk.toString()) },
+      stdin: 'ignore',
+    })
+
+    expect(code).toBe(3)
+    expect(err.join('').trim()).toBe('The time of the run ended.')
   })
 
   it('refuses again after a restart of the workbench', { timeout: TEST_TIMEOUT_MS }, async () => {

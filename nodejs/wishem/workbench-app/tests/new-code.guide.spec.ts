@@ -14,12 +14,13 @@ import { e2eLink, e2eUrl } from './e2e-urls.js'
 import { openTestLink } from './test-link.js'
 
 /**
- * Steps 1 to 10 of "The test guide" of the change 1667-new-script-and-view.
+ * Steps 0 to 10 of "The test guide" of the changes 1667-new-script-and-view and 1673-stage-next-step.
  * The server `--new-code` runs the product of `tests/fixtures/new-code/model` with no script and no view. The tests use
  * the page for each action and for each result, and read the code folders of the product on the disk.
  * One page serves the tests, because each step starts from the result of the step before.
  * The expected time of a wait is under 2 seconds. Each wait has the limit WAIT_MS (10 seconds), and each load, reload,
  * and run has the limit READY_MS (30 seconds). Each test has at most 6 waits that take the limit, and its limit is 90 seconds.
+ * Step 0 has its own limit (240 seconds): its waits add up to 200 seconds.
  */
 test.describe.configure({ mode: 'serial' })
 test.setTimeout(90_000)
@@ -28,6 +29,8 @@ const READY_MS = 30_000
 const expect = baseExpect.configure({ timeout: WAIT_MS })
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: READY_MS })
 
+const NO_VIEWS_MESSAGE =
+  'The product has no React views. A view draws a component on the stage. Select New view in the tab Code of a component type to make one, or make a wish in Wishes.'
 const BASE = e2eUrl('new-code')
 const LINK = e2eLink('new-code')
 const STAGE = 'section[aria-label="Stage"]'
@@ -87,7 +90,7 @@ const madeLine = (page: Page, label: string) => panel(page, label).locator('[dat
 const codeStatus = (page: Page, label: string) => panel(page, label).locator('[data-code-status]')
 const addToMap = (page: Page, label: string) =>
   panel(page, label).getByRole('button', { name: 'Add to the prop map', exact: true })
-const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo last change' })
+const undoButton = (page: Page) => page.getByRole('button', { name: 'Undo: new views/Player.tsx', exact: true })
 const leaveCheck = (page: Page) => page.getByText('Leave with text that is not saved?')
 
 let folders: Folders
@@ -206,6 +209,31 @@ test.afterEach(() => {
   expect(errors).toEqual([])
 })
 
+test('step 0: the stage goes to New view of Player', async () => {
+  // Waits: 3 x READY_MS (load, Running, stage text) + 11 x WAIT_MS = 200 s.
+  test.setTimeout(240_000)
+  await page.goto('/')
+  await page
+    .getByRole('navigation', { name: 'Entities' })
+    .getByRole('button', { name: /^Player/ })
+    .first()
+    .click()
+  await control(page, 'Run').click()
+  await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Running', { timeout: READY_MS })
+  await expect(page.locator(STAGE)).toContainText(NO_VIEWS_MESSAGE, { timeout: READY_MS })
+  const goTo = page.locator(STAGE).getByRole('button', { name: 'Go to New view of Player', exact: true })
+  await expect(goTo).toBeVisible()
+  await goTo.click()
+  await expect(panel(page, 'Player')).toBeVisible()
+  await expect(codeTab(page, 'Player')).toHaveAttribute('aria-selected', 'true')
+  await focused(newButton(page, 'Player', 'view'))
+
+  await control(page, 'Stop').click()
+  await expect(page.locator(STAGE)).toContainText('Stopped. Press Run to start the product.')
+  await backButton(page).click()
+  await expect(backButton(page)).toHaveCount(0)
+})
+
 test('step 1: the tab Code of Player has no script and no view, and the two controls', async () => {
   await page.goto('/')
   await openType('Player')
@@ -268,7 +296,7 @@ test('step 4: New view makes the view, and the page keeps the panel through the 
   })
 })
 
-test('step 5: Undo last change removes the view, and New view makes it again', async () => {
+test('step 5: Undo: new views/Player.tsx removes the view, and New view makes it again', async () => {
   await reloaded(() => undoButton(page).click(), 'Player')
   await expect.poll(() => names(folders.views)).toEqual([])
   expect(names(folders.scripts)).toEqual(['Player.script.json', 'Player.ts'])
@@ -373,6 +401,8 @@ test('step 10: with the keyboard only, the tab Code adds the prop and has no vio
     panel(page, 'Player').getByText('The prop map of scripts/Player.script.json has no prop for lives.'),
   ).toBeVisible()
   await codeTab(page, 'Player').focus()
+  await page.keyboard.press('Tab')
+  await focused(panel(page, 'Player').getByRole('tabpanel'))
   await page.keyboard.press('Tab')
   await focused(addToMap(page, 'Player'))
   await page.keyboard.press('Tab')

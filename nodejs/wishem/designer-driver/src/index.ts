@@ -11,6 +11,10 @@ export interface SessionFile {
   sessionPid: number
   pageHostPid?: number
   workbenchPid?: number
+  /**
+   * The absolute path of the work folder that `open --work` recorded.
+   */
+  work?: string
   container: string
   reason?: string
   startedAt: string

@@ -690,7 +690,7 @@ The section `Component types` of the product panel shows one row for each compon
    Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
 
 2. Click the row `Image`. Result: the component type panel of `Image` shows `No entity`. Press `Back to the product panel`. Result: the focus is on the row `Image`.
-3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
+3. Press Shift+Tab. Result: the focus is on the box `Filter component types`. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab two times, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
 4. Run `cp "$F/coin.json" "$D/model/definitions/"`. Result: in 5 seconds or less, with no reload, the row `Coin` shows first with the badge `Script`, the count shows `3`, and the group `No component type` is gone.
 5. Select `Workbench (tools)` in the select `Model`. Result: the list shows the types of the workbench, and the row `AppBar` has the badge `Script`.
 
@@ -779,7 +779,7 @@ Each step uses the repository root and Node.js 26. The fixtures are in `nodejs/w
 3. Focus the row `hero` and press F2. Type `Hero` and press Enter. Result: the row shows `Hero`, and the closed select `image` of each entity shows `Hero` and the short ID.
 4. Press `Run`. Select the asset `Hero`, press `Replace image`, and select `Gold Ring.png` (a second PNG). Result: the header shows the new picture, and the stage draws the new picture for each of the two entities.
 5. Press `Pause`. Focus the row `Hero` and press Delete. Result: the check shows `Remove the asset Hero · <short ID>?`, `It clears 2 uses.`, and two lines. Press `Remove`. Result: the row is gone, and the field `image` of each entity has no value.
-6. Press `Undo last change`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
+6. Press `Undo: remove Hero`. Result: the row `Hero` is back with `2 uses`, and each field `image` names it again.
 7. Open the row menu of `Hero` with a right click. Result: the items `Rename`, `Replace image`, and `Remove`. Choose `Rename`. Result: the name form opens. Press Escape.
 8. Wish path: run `node nodejs/wishem/workbench-app/scripts/call-tools.ts` with a `setAssetName` call on a copy of the sample product (the form of the test guide of #2049). Result: the line of `setAssetName` is `ok`, and `query` gives the name.
 
@@ -900,6 +900,32 @@ Stop the workbench with Ctrl+C.
    ```
 
    Result: `1 passed`.
+
+## The filter of the list of the component types
+
+The section `Component types` of the product panel has a box `Filter component types` below `New component type`. A row of a type shows when the label of the type holds the text. Upper case and lower case are equal.
+
+1. Start the workbench on copies of the fixture and of the workbench model, as step 1 of "The filters of the entity list and the asset list". Type `co` in `Filter component types`. Result: the list shows only the row `Coin`, and the count shows `1 of 3`.
+
+2. Press `Clear filter`. Result: the list shows the rows `Coin`, `Image`, and `Item`, the count shows `3`, and the focus is in the box.
+
+3. Type `zzz`. Result: the section shows `No component type matches the filter.`, and no row of a type.
+
+4. Press Escape. Result: the box is empty, and the list shows the 3 rows.
+
+5. Type `co`. Open the row `Coin`. Press `Back to the product panel`. Result: the box has the text `co`, and the list shows only `Coin`.
+
+Stop the workbench with Ctrl+C.
+
+### The filter as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `2 passed` (on main: `1 passed`).
 
 ## The live values of the inspector
 
@@ -1262,9 +1288,9 @@ The tab `Code` of a component type of the product makes the script and the view 
 3. Press Ctrl+S. Result: the status line of the editor is `Saved.` (the check finds no problem).
    - Type one character in `scripts/Player.ts`, and press `New view` with no save. Result: the status line is `Not made. Save each file first: a new view reloads the page.`, and `ls "$D/views"` lists no file. Press Ctrl+S.
 4. Press `New view`. Result: the page reloads. Then the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line is `Made views/Player.tsx.`. `ls "$D/views"` lists `Player.tsx` and `Player.view.json`, and the sidecar has the props `x` and `score`.
-5. Press `Undo last change`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
+5. Press `Undo: new views/Player.tsx`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
 6. Press `Back to the product panel`, and press `Run`. Result: the run state is `Running`. Open the panel of `Player`: the script status is `Hand-written`, and no fault shows. The stage shows `Player`, `x: 10`, `score: 3`, `Player`, `x: 20`, and `score: 4`.
-7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, and the callout is gone. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
+7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, the callout is gone, and the select `File` has the focus. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
 8. Press `Back to the product panel`. Select the first entity, press `Health bar`, select the tab `Code`, and press `New script`. Result: `Made scripts/HealthBar.ts.`. Press `Back to the product panel`. Select the second entity, press `Health-bar`, select the tab `Code`, and press `New script`. Result: the question shows `The name HealthBar is in use in the scripts folder.` with the focus in `Name`, and no file is written. Type `HealthBar2`, and press `Create`. Result: `Made scripts/HealthBar2.ts.`.
 9. Program only: type one character in `scripts/HealthBar2.ts`, and rewind the hub to the input before step 8. Result: the two `HealthBar` scripts are gone, and `Back to the product panel` closes the panel with no check.
 10. With the keyboard only, open the tab `Code` of `Player` and select `scripts/Player.ts` (the map of the script has no `lives`). Result: Tab reaches `Add to the prop map`, then `File`, then the editor. Press Enter on `Add to the prop map`. Result: `scripts/Player.script.json` has `lives`. Axe finds no violation in the tab `Code`.
@@ -1278,7 +1304,7 @@ The tab `Code` of a component type of the product makes the script and the view 
     pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code
     ```
 
-    Result: `10 passed`. The test does the steps 1 to 10 (step 9 only in the test). The server `--new-code` runs the server `--type-edit` with a copy of the fixture and empty folders for the scripts and the views.
+    Result: `11 passed`. The test does the step 0 (the stage goes to `New view of Player`, then `Stop` and `Back to the product panel`) and the steps 1 to 10 (step 9 only in the test). The server `--new-code` runs the server `--type-edit` with a copy of the fixture and empty folders for the scripts and the views.
 
 13. Run the style guide test of the panel:
 
@@ -1287,6 +1313,148 @@ The tab `Code` of a component type of the product makes the script and the view 
     ```
 
     Result: `2 passed`. A run on a computer with no `CI` variable compares no screenshot.
+
+## The stage names the next step
+
+When the product has no React view or no component type, the stage shows the next step as a button. The steps use the fixture of "Make a script and a view in the workbench". Each result is the result after the change.
+
+1. Make the copy of the fixture of "Make a script and a view in the workbench", step 1, and start the workbench with it. Select the entity `Player`, and press `Run`. Result: the stage shows `The product has no React views. A view draws a component on the stage. Select New view in the tab Code of a component type to make one, or make a wish in Wishes.` and the button `Go to New view of Player`.
+2. Press `Go to New view of Player`. Result: the panel of `Player` shows with the tab `Code`, and the focus is on `New view`.
+3. Press `New view`. Result: the page reloads. The stage shows the view of each `Player` entity, and the stage button is gone. Stop the server.
+4. Run `wishem new no-type` in an empty folder, and remove the files of `no-type/product/model/definitions/`. Start `wishem workbench` in `no-type`, open the page, and press `Run`. Result: the stage shows `The product has no component type. A view draws a component on the stage. Select New component type in the product panel to make a type and then its view, or make a wish in Wishes.` and the button `Go to New component type`.
+5. Press `Go to New component type`. Result: the form of `New component type` is open, and the focus is in `Label`. Type `Player`, and press `Create`. Result: the stage shows the text of step 1 and the button `Go to New view of Player`. Stop the server.
+
+### The same steps as a program
+
+6. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code`. Result: `11 passed` (the step 0 and the steps 1 to 10 of "Make a script and a view in the workbench").
+7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `4 passed` (an accessibility test of the groups `run` and `forms`, in each theme). The 4 screenshot tests do not run with no `CI` variable. A run with the variable `CI` runs them too and gives `8 passed`.
+
+## The code check of the scripts and the views
+
+The workbench checks each script and each view of the product with the code check, after the page server starts. A syntax error and a type error show in the tab `Problems` with the file, the line, and the column. The check does not delay the page.
+
+The fixture is `nodejs/wishem/workbench-app/tests/fixtures/code-check/`: the scripts `Color` and `Count`, the views `Count` and `ClearColor`, and a model. Make a copy and start the workbench on it:
+
+```bash
+D=$(mktemp -d)
+F=nodejs/wishem/workbench-app/tests/fixtures/code-check
+cp -r "$F/model" "$F/scripts" "$F/views" "$D"/
+pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/model" --product-scripts "$D/scripts" --product-views "$D/views"
+```
+
+Open the address that the command prints, and select the tab `Problems`. The steps change a file in a second terminal. Save a file in one step (a temporary file outside `$D`, then `mv`), and restore it at the end of each step.
+
+1. Open the page at once after the start. Result: the page draws the product and the controls work. The panel shows the row `The code check of the scripts and the views runs.` with the severity `Message`. The row leaves when the first check ends, and the panel shows `No problems.`. Branch result: the first read of the key `check` held the running row, and the key was empty 1.0 s after the line `wishem: workbench at`. With the first check held (the browser test, step 1), the page drew the stage and Run gave `Running` before the release, and `No problems.` showed after it.
+2. Save `$D/scripts/Count.ts` as `export default {`. Result: the panel shows one row: `Error`, a message that starts with `TS1005`, the file `Count.ts`, the line `1:17`, and the thing `Script Count · Counter`. The tab shows `1 error`. The panel shows no second row for the load fault of the file. Branch result: the key `check` held `TS1005 '}' expected.` at `1:17`, the key `scripts` held the row of the loader with no line, and the joined list held only the row of the check (criterion 1). The browser test, step 2, showed one row and `1 error`.
+3. Restore `Count.ts`. Result: in 10 seconds the row leaves, with no reload of the page. Branch result: the row left 0.10 s after the save, and the row of the loader left 0.03 s after it.
+4. In `Color.ts`, change line 7 to `'time/advance': () => ({ color: 7 }),`. Result: the panel shows one row, `Error`, `TS2322`, `Color.ts`, the line `7:3`, and the thing `Script Color · Color`. Press Run. Result: the product runs. Branch result: the row had `TS2322 Type '() => { color: number; }' is not assignable to type 'Hand...'` at `7:3`, and the construct `play` was `running` (criterion 2). The row left 0.10 s after the restore (criterion 4).
+5. In `$D/views/Count.tsx`, add `label: string` to `Props`, and read it in the component (`({ count, label }: Props)`). Result: the panel shows an `Error` row with the file `Count.tsx`, a line, and the thing `View Count · Counter`. Branch result: the row was `TS2322 Type '({ count, label }: Props) => React.JSX.Element | null' is ...` at `11:1`, and it left 0.10 s after the restore (criteria 3 and 4).
+6. Remove the field `color` from `$D/model/definitions/ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512.json` (set `"fields": []`), and clear the value of `color` in the entity of `$D/model/state.json` (the model must stay correct). Result: the panel shows rows for `Color` and `ClearColor`, and no code file changed. Branch result: three rows: a `Warning` of `Color.script.json` and a `Warning` of `ClearColor.view.json` (`the prop "color" names the field ...`), and an `Error` of `ClearColor.tsx` at `24:1` (`TS2322`). The rows left 0.13 s after the restore (criterion 5).
+7. Save `Count.ts` with its code and 60 lines `export const aN: number = 'x'` (N from 0 to 59). Result: the panel shows 50 rows of `Count.ts` and one row `10 more problems of Count.ts are not shown.`. Branch result: 51 rows of `Count.ts`: 50 `Error` rows, and the last row was a `Message` with `10 more problems of Count.ts are not shown.` (criterion 6).
+8. Save `Count.ts` with types that do not end (`src/test/slow-types.ts` holds the text). Result: after 10 seconds the panel shows one row of the severity `Message` for `Count.ts`: `The check did not end in 10 seconds, so it was stopped. Nothing changed. ...`. The check of the other files goes on. Branch result: the row came 10.1 s after the save, and it left 0.9 s after the restore (criterion 8).
+9. Read the text of the panel in each step. Result: no text holds `$D`. Branch result: the key `problems` of the hub held neither the folder nor its real path after steps 2 to 8 (criterion 10).
+10. Stop the workbench with Ctrl+C. Result: the process ends, and no code check process stays. Branch result: after the stop of the process group, no process of the check stayed (program, and `start.code-check.guide.test.ts`, step 9).
+
+Criterion 9 (a script of the agent that passes the check gives no row) is the test `src/start.code-check-agent.test.ts`.
+
+### The code check as a program
+
+11. Run, from the root of the repository, one command at a time:
+
+    ```bash
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check.guide.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/code-check-problems.process.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.code-check-agent.test.ts
+    pnpm --filter @thrashplay/wishem-workbench-app test:ui -- --project=code-check
+    ```
+
+    Result: each command passes. The first runs steps 2 to 8 and 10 on a real start. The second runs the time limit with a real checker. The third runs a script of the agent. The fourth runs steps 1 to 3 in the browser, with the first check held until `GET /__code-check-release`. Branch result: `7 passed`, `2 passed`, `2 passed`, and `1 passed (6.0s)`.
+
+## A guide for work by hand
+
+A new project has the file `PROJECT-GUIDE.md`. Part 1 gives the steps of a first game in the page. Part 2 gives the format of each file. Each Result line below is the result after this change (no run on `main` is possible). Run each command from the root of the worktree after a build of `@thrashplay/wishem`.
+
+1. Run `node nodejs/wishem/workbench-archive/bin/wishem.js id entity` two times.
+
+   Result: two different lines that match `^e_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
+
+2. Run `node nodejs/wishem/workbench-archive/bin/wishem.js id player; echo $?`.
+
+   Result: the line of the kinds, the usage lines with the line of `wishem id`, and `2`.
+
+3. Run `D=$(mktemp -d) && node nodejs/wishem/workbench-archive/bin/wishem.js new "$D/my-game"`.
+
+   Result: `$D/my-game/PROJECT-GUIDE.md` exists, `cmp nodejs/wishem/agent/project-guide/PROJECT-GUIDE.md "$D/my-game/PROJECT-GUIDE.md"` prints nothing, and `README.txt` names `PROJECT-GUIDE.md` and `wishem id`.
+
+4. Write each block of part 2 that has a `File:` line to its path in `$D/my-game`. Run `node nodejs/wishem/workbench-archive/bin/wishem.js test "$D/my-game"`. Run the `wishem build` command of `README.txt` with the launcher.
+
+   Result: the play-test `coin` passes. The build ends with exit code 0, and `build/my-game` exists.
+
+5. Change one word of the shared part `prop-map` in `nodejs/wishem/agent/guide/sidecars.md`. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-docs-check test`. Undo the change.
+
+   Result: the test fails and names `prop-map`, `sidecars.md`, and `PROJECT-GUIDE.md`.
+
+6. Start the workbench of the project: `pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/my-game/product/model" --project "$D/my-game" --port <free port> --hub-port <free port>`. Use no port from 4771 to 4773 and no port of `nodejs/wishem/docs/flow/ports.md`. Open `http://127.0.0.1:<port>/@wishem/guide`. Then remove `PROJECT-GUIDE.md` and reload. Stop with Ctrl+C.
+
+   Result: the browser shows the text of `PROJECT-GUIDE.md`. After the removal, it shows `This project has no PROJECT-GUIDE.md. A project that wishem new makes has one.`
+
+7. In a second new project, do the steps of part 1 of `PROJECT-GUIDE.md` in the page, as a person who did not write the guide. Record each step and its result.
+
+   Result: the stage shows `Score 0`, the player, and the coin. The arrow keys move the player, and `Score` grows by 1 when the player reaches the coin.
+
+### The same steps as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=guide-walk
+   ```
+
+   Result: `1 passed`. The test `tests/guide-walk.guide.spec.ts` does step 7 in a copy of the layout of a new project (the fixture `tests/fixtures/guide-walk/`, on the server `--guide-walk`). It reads the steps from part 1 and the code of `Player.ts` and `Player.tsx` from part 2. Steps 1 and 2 are `src/launcher/new-id.test.ts`. Steps 3 and 4 are `src/launcher/project-guide.test.ts` of `workbench-archive`. Step 5 is `src/project-guide.test.ts` of `docs-check`. Step 6 is `scripts/guide-routes.test.ts` and `src/start.project.test.ts` of `workbench-app`.
+
+## Undo and redo
+
+The bar `Changes` below the app bar has the buttons `Undo` and `Redo`. Start the e2e server on a free port. The server makes its own folders and removes them when it stops.
+
+```bash
+pnpm --dir nodejs/wishem/workbench-app exec node scripts/e2e-server.ts --stage-select --port 4799
+```
+
+Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The server prints its folders. The folder of the product is `.e2e-stage-select-product-<id>/`: its file `state.json` is the file of the steps below.
+
+1. Press `Run`, and select the entity `Coin`. In the box `x` of `Position`, type `10` and press Enter. Type `20` and press Enter. Click a free place outside the box. Result: the bar `Changes` shows `Undo: set x`, and `Redo` is disabled.
+2. Press Ctrl+Z. Result: the box `x`, `state.json`, and the coin on the stage show `10`. The bar shows `Undone: set x.` and `Redo: set x`. Press Ctrl+Shift+Z. Result: `x` is `20` in the box, in `state.json`, and on the stage, and the line is `Redone: set x.`. Press Ctrl+Z and then Ctrl+Y. Result: `x` is `20` again. The product runs all the time, and the stage shows each value at once.
+3. Press `Create entity`, and click a free place. Press Ctrl+Z. Result: the entity is gone from the list and from `state.json`.
+4. Open the panel of the type `Player`, and select the tab `Code`. Type a comment line `// by hand` in `scripts/Player.ts`, and press Ctrl+S. Result: `Saved.`. Click a free place outside the editor, and press `Undo: save scripts/Player.ts`. Result: the file has the text before the save. Press Ctrl+Z with the focus in the editor. Result: only the text of the editor changes.
+5. Select the entity `Coin`. Set `x` to `10`, then to `20`, then to `30`. Press Ctrl+Z three times. Result: `x` is `20`, the value from before the first change of this step. Press Ctrl+Shift+Z three times. Result: `x` is `30`.
+6. Press Ctrl+Z one time (`x` is `20`). Set `y` to `130`. Result: `Redo` is disabled, and the line does not name a step.
+7. Click in the box `x`, type `5` after the value, and press Ctrl+Z. Result: only the text of the box changes. The bar does not change, and `state.json` does not change.
+8. Press `Stop`, and then `Run`. Result: `Undo` is disabled, and the line is `Undo stops at the start of the run.`. Both buttons show no step name.
+
+Owner step (this needs the Claude command and the login of the owner): the wish path. Send a wish that changes a field, and wait for `Done`. Result: the button reads `Undo: wish "<text>"`. Press it. Result: the dock shows the wish as `Undone`, and `Redo` names the wish. Press `Redo`. Result: the changes of the wish are back. Press `Undo last wish` in the dock. Result: the wish is undone as before.
+
+Stop the server with Ctrl+C.
+
+### Undo and redo as a program
+
+9. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=undo-keys
+   ```
+
+   Result: `2 passed`. The test `tests/undo-keys.guide.spec.ts` does the steps 1, 2, 3, 6, and 7 on the server `--stage-select`. It also reads `x` in the part of the product and the drawn place of the coin.
+
+10. Run each test of the layers below. Each one is an automated test of the same change:
+
+    ```bash
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/hub exec vitest run src/hub.rewind.test.ts
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/agent exec vitest run src/changes
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app exec vitest run src/start.change-undo.guide.test.ts src/tools/undo-keys.test.ts src/tools/ChangeUndoTool.test.tsx src/tools/pipeline-host.test.ts
+    node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "undo-bar"
+    ```
+
+    Result: no test fails. `hub.rewind.test.ts` is the mark of an undo control. The tests in `agent/src/changes/` are the walks, the labels, and the runner (undo, redo, three undos and three redos, a new change that drops `next`, the redo of a wish undo, and each refusal). The steps 4 and 5 and the wish path are in these tests. `start.change-undo.guide.test.ts` runs a real workbench: `x` from 10 to 20 with undo and redo in `state.json` and in the construct `play`, an added entity, a code save through `/@wishem/code/save`, and three changes with three undos and three redos. The run of the style guide compares no screenshot on a computer with no `CI` variable.
 
 ## What the milestone did not build
 

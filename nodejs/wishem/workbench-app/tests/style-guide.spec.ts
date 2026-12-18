@@ -866,7 +866,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(new Set(colors).size).toBe(3)
       const overlay = specimen(page, id, 'Import, overlay').locator('[data-drop-overlay]')
       await expect(overlay).toHaveAttribute('aria-hidden', 'true')
-      await expect(overlay).toContainText('Drop PNG files to add assets to the product')
+      await expect(overlay).toContainText('Drop files to add assets to the product')
       const look = await overlay.evaluate((e) => ({
         events: getComputedStyle(e).pointerEvents,
         border: getComputedStyle(e.firstElementChild as Element).borderStyle,
@@ -3036,6 +3036,8 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
       await page.keyboard.press('Tab')
+      await expect(box.getByRole('tabpanel')).toBeFocused()
+      await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })
 
@@ -3458,27 +3460,96 @@ test.describe('undo bar group', only('components-undo-bar'), () => {
       page.getByTestId(`components-undo-bar-${theme}`).getByRole('region', { name: label, exact: true })
 
     test(`${theme}: the states of the undo bar`, async ({ page }) => {
-      const step = specimen(page, 'Undo bar').getByRole('region', { name: 'Changes' })
-      await expect(step).toContainText('Last change: the model of the product.')
-      await expect(step.getByRole('button', { name: 'Undo last change' })).toBeEnabled()
-      const none = specimen(page, 'Undo bar, no step')
+      const bar = (label: string) => specimen(page, label).getByRole('region', { name: 'Changes' })
+      const both = bar('Undo bar')
+      await expect(both.getByRole('button', { name: 'Undo: set x' })).toBeEnabled()
+      await expect(both.getByRole('button', { name: 'Redo: add Hero' })).toBeEnabled()
+      const undoOnly = bar('Undo bar, undo only')
+      await expect(undoOnly.getByRole('button', { name: 'Undo: set x' })).toBeEnabled()
+      await expect(undoOnly.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled()
+      const redoOnly = bar('Undo bar, redo only')
+      await expect(redoOnly.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
+      await expect(redoOnly.getByRole('button', { name: 'Redo: add Hero' })).toBeEnabled()
+      await expect(redoOnly).toContainText('Undone: set x.')
+      const none = bar('Undo bar, no step')
       await expect(none).toContainText('No change to undo.')
-      await expect(none.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
-      const runs = specimen(page, 'Undo bar, a wish runs')
-      await expect(runs).toContainText('A wish runs.')
-      await expect(runs.getByRole('button', { name: 'Undo last change' })).toBeDisabled()
-      await expect(specimen(page, 'Undo bar, busy').getByRole('button')).toHaveAttribute('aria-busy', 'true')
-      await expect(specimen(page, 'Undo bar, refused')).toContainText(
-        'Not undone. The last change is not the same now.',
-      )
+      await expect(none.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
+      await expect(none.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled()
+      await expect(bar('Undo bar, a limit')).toContainText('Undo stops at the start of the run.')
+      for (const [label, reason] of [
+        ['Undo bar, a wish runs', 'A wish runs.'],
+        ['Undo bar, not connected', 'Not connected.'],
+      ] as const) {
+        const blocked = bar(label)
+        await expect(blocked).toContainText(reason)
+        await expect(blocked.getByRole('button', { name: 'Undo: set x' })).toBeDisabled()
+        await expect(blocked.getByRole('button', { name: 'Redo: add Hero' })).toBeDisabled()
+      }
+      const busy = bar('Undo bar, busy')
+      await expect(busy.getByRole('button', { name: 'Undo: set x' })).toHaveAttribute('aria-busy', 'true')
+      await expect(busy.getByRole('button', { name: 'Redo: add Hero' })).toBeDisabled()
+      await expect(bar('Undo bar, refused')).toContainText('Not undone. The last change is not the same now.')
     })
 
-    test(`${theme}: five items wrap below the button and need no horizontal scroll`, async ({ page }) => {
-      const box = specimen(page, 'Undo bar, five items, narrow').getByTestId('undo-bar-narrow')
+    test(`${theme}: two long labels wrap and need no horizontal scroll`, async ({ page }) => {
+      const box = specimen(page, 'Undo bar, long labels, narrow').getByTestId('undo-bar-narrow')
+      const frame = await box.boundingBox()
+      expect(frame?.width).toBe(320)
       expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-      const button = await box.getByRole('button').boundingBox()
+      const region = box.getByRole('region', { name: 'Changes' })
+      expect(await region.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+      const [first, second] = await Promise.all([
+        box.getByRole('button').nth(0).boundingBox(),
+        box.getByRole('button').nth(1).boundingBox(),
+      ])
+      for (const button of [first, second]) {
+        expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + 320)
+      }
+      const plain = await specimen(page, 'Undo bar, no step')
+        .getByRole('button', { name: 'Undo', exact: true })
+        .boundingBox()
+      expect(first?.height ?? 0).toBeGreaterThan(plain?.height ?? 0)
       const line = await box.locator('[aria-live="polite"]').boundingBox()
-      expect(line?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0))
+      expect(second?.y ?? 0).toBeGreaterThanOrEqual((first?.y ?? 0) + (first?.height ?? 0))
+      expect(line?.y ?? 0).toBeGreaterThanOrEqual((second?.y ?? 0) + (second?.height ?? 0))
     })
   }
 })
+
+test(
+  'the count of a stage row stays clear of its controls, also with two digits',
+  only('components-stages-light'),
+  async ({ page }) => {
+    const limit = { timeout: SPECIMEN_MS }
+    const list = page.getByTestId('components-stages-light').locator('section[aria-label="Stage row, states"]')
+    const counts = list.locator('[data-row-count]')
+    const controls = list.locator('[data-stage-controls]')
+    await expect(controls).toHaveCount(6, limit)
+    for (const text of ['No picture', '12 pictures', '99 pictures']) {
+      await counts.evaluateAll((all, value) => {
+        for (const count of all) {
+          count.textContent = value
+        }
+      }, text)
+      for (let index = 0; index < 6; index++) {
+        const first = await controls.nth(index).locator('input, button').first().boundingBox(limit)
+        const textRight = await counts.nth(index).evaluate(
+          (element) => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return range.getBoundingClientRect().right
+          },
+          undefined,
+          limit,
+        )
+        expect(first).not.toBeNull()
+        const middles = await controls
+          .nth(index)
+          .locator('input, button')
+          .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))
+        expect(Math.max(...middles) - Math.min(...middles), `${text}, row ${index} stays on one line`).toBeLessThan(2)
+        expect(textRight, `${text}, row ${index}`).toBeLessThanOrEqual(first?.x ?? 0)
+      }
+    }
+  },
+)

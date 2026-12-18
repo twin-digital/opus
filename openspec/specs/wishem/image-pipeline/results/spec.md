@@ -83,7 +83,7 @@ The action `collectGarbage` SHALL give one `store/write-fields` input for each p
 
 #### Scenario: The undo
 
-- **WHEN** the designer presses `Undo last change` after a collect of one pipeline
+- **WHEN** the designer presses `Undo: collect garbage` after a collect of one pipeline
 - **THEN** `runs` holds the pictures again, and their byte files exist again
 
 ### Requirement: promotePicture makes a picture its own asset

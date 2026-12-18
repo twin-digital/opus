@@ -1,4 +1,5 @@
-import type { PipelineHost } from '@thrashplay/wishem-image-pipeline'
+import { changesInputs } from '@thrashplay/wishem-agent/changes/change-list'
+import { runPlan, type PipelineHost, type Plan } from '@thrashplay/wishem-image-pipeline'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 
 const ROUTE = '/@wishem/pipeline-bytes'
@@ -36,5 +37,31 @@ export const pagePipelineHost = (
     copyBytes: (hash) => post(hash, ''),
     ensure: (hash) => post(hash, '&ensure=1'),
     copyToProduct: (hash) => post(hash, '&to=product'),
+  }
+}
+
+/**
+ * Runs a plan with `runPlan` and the host of the page. A plan of two inputs or more is one step of undo: the open mark
+ * `changes/group` goes before the first input, and the close mark goes after the last input and after a failure. A
+ * refused mark does not stop the plan. `label` names the step.
+ *
+ * ```ts
+ * await runGroupedPlan(plan, input, 'remove the picture')
+ * ```
+ */
+export const runGroupedPlan = async (
+  plan: Plan,
+  input: InputPort | undefined,
+  label?: string,
+): ReturnType<typeof runPlan> => {
+  const host = pagePipelineHost(input)
+  if (!plan.ok || plan.inputs.length < 2) {
+    return runPlan(plan, host)
+  }
+  await host.submit(changesInputs.group({ open: true, ...(label === undefined ? {} : { label }) }))
+  try {
+    return await runPlan(plan, host)
+  } finally {
+    await host.submit(changesInputs.group({ open: false }))
   }
 }

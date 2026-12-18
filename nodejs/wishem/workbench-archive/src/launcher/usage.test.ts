@@ -26,9 +26,9 @@ describe('USAGE', () => {
     expect(line('build')).toContain('[--product-scripts <folder>]')
   })
 
-  it('gives seven lines, one for each subcommand', () => {
+  it('gives eight lines, one for each subcommand', () => {
     const lines = USAGE.split('\n')
-    expect(lines).toHaveLength(7)
+    expect(lines).toHaveLength(8)
     const starts = [
       'usage: wishem new',
       '       wishem workbench',
@@ -37,6 +37,7 @@ describe('USAGE', () => {
       '       wishem export',
       '       wishem test',
       '       wishem actions',
+      '       wishem id',
     ]
     starts.forEach((start, index) => {
       expect(lines[index]?.startsWith(start)).toBe(true)
@@ -53,6 +54,10 @@ describe('USAGE', () => {
 
   it('gives the options of wishem actions', () => {
     expect(line('actions')).toBe('       wishem actions [<folder>] [--session <id>] [--json]')
+  })
+
+  it('gives the kinds of wishem id', () => {
+    expect(line('id')).toBe('       wishem id <entity|component|component-type|field|asset>')
   })
 
   it('names no removed option', () => {

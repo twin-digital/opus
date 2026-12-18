@@ -34,7 +34,7 @@ import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
 import { fakeTasks, SET_TASKS } from './test/fake-tasks.js'
 import { stubSecrets } from './test/fake-secrets.js'
-import { flush } from './test/secrets-dom.js'
+import { flush, typeInto } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
 import { imagePage, stubStorage } from './test/image-drive.js'
 import {
@@ -1373,6 +1373,21 @@ describe('Page', () => {
       expect(list).toHaveLength(4)
     })
 
+    it('selects the tab Game when another left tab is selected', async () => {
+      const layout = JSON.stringify({ version: 1, dockFolded: false, tab: 'settings' })
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => (key === LAYOUT_KEY ? layout : null),
+        setItem: () => undefined,
+      })
+      await setup()
+      const selectedLeft = () =>
+        container.querySelector('[role="tablist"][aria-label="Workbench"] [role="tab"][aria-selected="true"]')
+          ?.textContent
+      expect(selectedLeft()).toBe('Settings')
+      goTo('bad count')
+      expect(selectedLeft()).toBe('Game')
+    })
+
     it('shows the line of a place that is found', async () => {
       await setup()
       goTo('bad count')
@@ -1704,6 +1719,20 @@ describe('Page', () => {
         press(back())
         expect(document.activeElement).toBe(row(ZETA_TYPE))
         expect(document.activeElement).not.toBe(row(COUNTER_TYPE))
+      })
+
+      it('keeps the text of the filter after Back to the product panel', async () => {
+        await setup({ zeta: true })
+        const box = () =>
+          container.querySelector<HTMLInputElement>('input[aria-label="Filter component types"]') as HTMLInputElement
+        typeInto(box(), 'zet')
+        expect(container.querySelectorAll('[data-type-row]')).toHaveLength(1)
+        press(row(ZETA_TYPE) ?? undefined)
+        press(back())
+        expect(box().value).toBe('zet')
+        expect(
+          Array.from(container.querySelectorAll('[data-type-row]'), (r) => (r as HTMLElement).dataset.typeRow),
+        ).toEqual([ZETA_TYPE])
       })
 
       it('puts the focus on New component type after the close when the type is gone', async () => {

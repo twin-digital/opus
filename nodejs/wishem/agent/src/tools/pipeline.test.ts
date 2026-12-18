@@ -1497,7 +1497,11 @@ describe('the undo of the last change with the reconciler', () => {
       await waitFor(page, () => (part().last?.seq === last ? true : undefined), WAIT)
       expect(part().last).toMatchObject({ seq: last, first: last })
       expect((await page.submit(changesInputs.undo(last))).ok).toBe(true)
-      await waitFor(page, () => (part().undo?.status === 'done' ? true : undefined), WAIT)
+      await waitFor(
+        page,
+        () => (part().action?.kind === 'undo' && part().action?.status === 'done' ? true : undefined),
+        WAIT,
+      )
 
       await h.settled(asset)
       const after = await view(h, asset)
@@ -1645,6 +1649,67 @@ describe('runStage', () => {
     },
     TEST_TIMEOUT,
   )
+
+  describe('with a script that is not loaded yet', () => {
+    const NO_SCRIPT = `The component type ${FLIP} has no script.`
+
+    /**
+     * A port that refuses each send with the refusal of a missing script until `load` runs. `load` changes the digest.
+     */
+    const unloaded = (h: Harness) => {
+      let digest = 'before'
+      let sends = 0
+      const refused = Promise.withResolvers<undefined>()
+      const { port } = h.context
+      const wrapped = {
+        ...port,
+        read: () => ({ ...port.read(), update: { digest } }),
+        submit: async (input: Parameters<Port['submit']>[0]) => {
+          if (input.type === SEND_INPUT && digest === 'before') {
+            sends += 1
+            refused.resolve(undefined)
+            return { ok: false, reason: 'invalid', problems: [{ message: NO_SCRIPT }] } as const
+          }
+          return port.submit(input)
+        },
+      } as Port
+      const load = async () => {
+        digest = 'after'
+        // An input of the hub wakes the wait.
+        await h.person.submit(storeInputs('product').addAsset({ id: newId('a'), components: [] }))
+      }
+      return { context: { ...h.context, port: wrapped }, refused: refused.promise, load, sends: () => sends }
+    }
+
+    it(
+      'A run of a stage of a script that loads later: waits for the load, and runs the stage',
+      async () => {
+        const h = await start()
+        const { asset } = await current(h)
+        const late = unloaded(h)
+        const call = runStage(late.context, { asset, stage: 'Flip' })
+        await within(late.refused, WAIT)
+        await late.load()
+        const result = values(await within(call, WAIT))
+        expect((result.pipeline as View).settled).toBe(true)
+        expect(late.sends()).toBe(1)
+        expect(h.sent().at(-1)?.type).toBe(SEND_INPUT)
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'A run of a stage of a script that does not load: gives the refusal after the limit of the call',
+      async () => {
+        const h = await start()
+        const { asset } = await current(h)
+        const late = unloaded(h)
+        const result = await within(runStage({ ...late.context, callLimitMs: 200 }, { asset, stage: 'Flip' }), WAIT)
+        expect(errorOf(result)).toBe(`stage: ${NO_SCRIPT}`)
+      },
+      TEST_TIMEOUT,
+    )
+  })
 
   it(
     'ends the wait when the wish session closes',
@@ -2067,6 +2132,33 @@ describe('runStage asks the designer before a run that costs money', () => {
       release.resolve(undefined)
       values(await within(first, WAIT))
       expect(inputsOf(h, SEND_INPUT).map(({ payload }) => payload)).toEqual([{ component, name: 'run' }])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the error result and sends no input when a setting changes while the hold keeps the send of an approved run',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const holding = Promise.withResolvers<undefined>()
+      const release = Promise.withResolvers<undefined>()
+      // The first hold of the call is before the question, and the second is before the send.
+      let holds = 0
+      const holdBeforeSubmit = async () => {
+        holds += 1
+        if (holds === 2) {
+          holding.resolve(undefined)
+          await release.promise
+        }
+      }
+      const call = runStage({ ...h.context, holdBeforeSubmit }, args)
+      await answer(h, await waiting(h), 'allow')
+      await within(holding.promise, WAIT)
+      await promptChange(h, args)
+      release.resolve(undefined)
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
     },
     TEST_TIMEOUT,
   )

@@ -106,23 +106,25 @@ The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gi
 
 ## The change list and the change runner
 
-`createChangeList()` makes the model subsystem `changes`. The part holds `last` (the last change step that no wish made: `seq`, `first`, `source`, and `items`) and `undo` (the pending or last undo: `seq`, `step`, `status`, and optional `problem` and `rewind`). `lastStep` (see `src/changes/last-step.ts`) finds the step in the live inputs. The part `changes` is separate from the part `agent`.
+`createChangeList()` makes the model subsystem `changes`. The part holds `last` (the last step of the undo: `kind` `change` or `wish`, `seq`, `first`, `source`, `label`, and `wish` for a wish step), `limit` (the reason that the undo has no `last`: `start`, `packages`, `result`, `wish`, `record`, or `group`), `next` (the step of the redo: `seq` of the undo rewind, `target`, and `label`), and `action` (the pending or last undo or redo: `kind`, `seq`, `step`, `status`, and optional `problem` and `rewind`). `lastStep` (`src/changes/last-step.ts`) and `nextStep` (`src/changes/next-step.ts`) find the steps in the live inputs, and `createNames` (`src/changes/step-label.ts`) gives the labels. The part `changes` is separate from the part `agent`.
 
-| Input            | Payload                                                                               | Effect                                                                                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `changes/undo`   | `seq` (the `seq` of `last`)                                                           | Sets `undo` to `{ seq, step, status: 'pending' }`. The input is refused when `seq` is not an integer, when the part has no `last`, when `seq` is not the `seq` of `last`, or when an undo is pending. |
-| `changes/report` | `{ kind: 'last', last? }` or `{ kind: 'undo', seq, step, status, problem?, rewind? }` | Sets `last`, or sets `undo` with no check against the current `undo`. Only the source `change-runner` can send it.                                                                                    |
+| Input            | Payload                                                                                                         | Effect                                                                                                                                                                                                                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `changes/undo`   | `seq` (the `seq` of `last`)                                                                                     | Sets `action` to `{ kind: 'undo', seq, step, status: 'pending' }`. The input is refused when `seq` is not an integer, when the part has no `last`, when `last` is a wish step (`The last step is a wish. Undo it with agent/undo.`), when `seq` is not the `seq` of `last`, or when an action is pending. |
+| `changes/redo`   | `seq` (the `seq` of `next`)                                                                                     | Sets `action` to `{ kind: 'redo', seq, step, status: 'pending' }`. The input is refused when `seq` is not an integer, when the part has no `next`, when `seq` is not the `seq` of `next`, or when an action is pending.                                                                                   |
+| `changes/group`  | `{ open: true, label? }` or `{ open: false }` (`label` has 1 to 60 characters)                                  | Changes no part. The change inputs of one source between its open mark and its next close mark are one step. The input is refused when the form is not correct.                                                                                                                                           |
+| `changes/report` | `{ kind: 'state', last?, limit?, next? }` or `{ kind: 'undo' \| 'redo', seq, step, status, problem?, rewind? }` | Sets `last`, `limit`, and `next`, or sets `action` with no check against the current `action`. Only the source `change-runner` can send it.                                                                                                                                                               |
 
 `changesInputs` makes each input. A refused input changes nothing.
 
-`attachChangeUndo({ hub, log })` attaches the input `change-runner` and the output `change-runner-reader`. After each applied input, it computes `lastStep` and sends `changes/report` when the step differs from `last`. It does the same one time at the attach. For a pending `changes/undo`, it checks the wish list and the step again, sends `hub/rewind` to `first - 1`, and reports `done` with `step` and `rewind`. It reports `refused` with these problems:
+`attachChangeUndo({ hub, log })` attaches the input `change-runner` and the output `change-runner-reader`. After each applied input that is not `changes/report`, it computes `lastStep`, `nextStep`, and the labels, and sends a `state` report when the result differs from the part. It does the same one time at the attach. For a pending `changes/undo`, it checks the wish list and the step again, sends `hub/rewind` to `first - 1` with the mark `{ step: 'undo', redo }` (`redo` is the `seq` of `changes/undo` minus 1), and reports `done` with `step` and `rewind`. For a pending `changes/redo`, it checks the wish list and `next` again, sends `hub/rewind` to `next.target` with the mark `{ step: 'redo' }`, and reports `done`. It reports `refused` with these problems:
 
-- `Stop the wish before you undo a change.` An entry of the part `agent` runs or stops.
-- `The last change is not the same now.` The step differs from `undo.step`.
+- `Stop the wish before you undo a change.` or `Stop the wish before you redo a change.` An entry of the part `agent` runs or stops.
+- `The last change is not the same now.` or `The next change is not the same now.` The step differs from `action.step`.
 - The problems of the hub, when the hub refuses the rewind.
-- `The workbench restarted.` The part holds a pending undo at the attach.
+- `The workbench restarted.` The part holds a pending action at the attach.
 
-`close()` ends the chain, and the runner sends no input after it. The terminal line is `wishem: changes: undid the change <seq>`.
+`close()` ends the chain, and the runner sends no input after it. The terminal lines are `wishem: changes: undid the change <seq>` and `wishem: changes: redid the change <seq>`.
 
 ## The agent subsystem
 
@@ -334,13 +336,22 @@ The guide has twelve topics:
 
 To add a topic, add a file `guide/<name>.md`. Start it with a line `# <Title>`, then an empty line and a summary paragraph. No code changes.
 
+## The guide of a project
+
+The file `project-guide/PROJECT-GUIDE.md` is the guide of a project that `wishem new` copies into a new project. Part 1 gives the steps of a first game in the page. Part 2 gives the layout of the project, the format of each file, and one full example game with a kept play-test.
+
+The subpath `@thrashplay/wishem-agent/project-guide` exports `PROJECT_GUIDE_FILE`: the absolute path of that file. It loads no other module of the package. The `files` list of the package has `project-guide`.
+
+The guide and the guide topics `model-contract`, `script-api`, `view-api`, and `sidecars` hold the same text for each format. A shared part is the text between the line `<!-- shared: <name> -->` and the line `<!-- /shared -->`. The docs check (`@thrashplay/wishem-docs-check`) compares the two texts. A shared part names no tool of the agent in backticks and has no words "the topic". The tool `guide` gives the text of a topic with its markers. The test `src/guide-topics.test.ts` checks these two rules.
+
 ## The code examples
 
-Each fenced block of a topic with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
+Each fenced block of a topic, and of `project-guide/PROJECT-GUIDE.md`, with the language `ts`, `tsx`, or `json` is checked. The test `src/guide-examples.test.ts` does these steps:
 
 - It gives each `ts` and `tsx` block to the TypeScript compiler API as one module, with the options of `tsconfig.json` of the package and `jsx: react-jsx`. The examples import `@thrashplay/wishem-scripts`, `@thrashplay/wishem-core`, and `@thrashplay/wishem-renderer-react`.
 - It parses each `json` block with `JSON.parse`.
-- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the topic.
+- It makes the file `<Name>.script.gen.ts` of each script of `PROJECT-GUIDE.md` in memory, from the block of the sidecar `product/scripts/<Name>.script.json` and the block of the definition file.
+- It reports each failure as `<file>:<line>: error TS<code>: <message>`. The line is the line of the block. The file is the topic, or `PROJECT-GUIDE.md`.
 
 Follow these rules when you write an example:
 
@@ -482,7 +493,7 @@ A save writes only the code file, never the sidecar, and applies no rule of the 
 
 ## New code of a person
 
-`ToolServer.newCode({ kind, componentType, name })` writes a new script (`kind: "script"`) or view (`kind: "view"`) of a product type for a person, and `ToolServer.addProps({ path, fields })` adds the props of fields to a sidecar. Both are for the product only. The tool server attaches the hub port `code-new` (kind `input`) at its start, and closes it in `close()`. Each call sends one input `code/setFiles` with the source `code-new` (`CODE_NEW_SOURCE`). A change step holds one such input, so `Undo last change` removes only the last call.
+`ToolServer.newCode({ kind, componentType, name })` writes a new script (`kind: "script"`) or view (`kind: "view"`) of a product type for a person, and `ToolServer.addProps({ path, fields })` adds the props of fields to a sidecar. Both are for the product only. The tool server attaches the hub port `code-new` (kind `input`) at its start, and closes it in `close()`. Each call sends one input `code/setFiles` with the source `code-new` (`CODE_NEW_SOURCE`). A change step holds one such input, so `Undo` removes only the last call.
 
 `newCode` writes `scripts/<name>.ts` or `views/<name>.tsx` from the template (`scriptTemplate`, `viewTemplate`) and the sidecar with the prop map of each field of the type, after a check. The names of the props come from `addPropNames`: the label in camel case, and the smallest number from 2 for a reserved name or a name of the map (`lives2`). The outcome is one of these:
 

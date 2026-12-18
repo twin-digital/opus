@@ -66,7 +66,7 @@ jobs:
               --project=input-map-gamepad --project=list-filter --project=pixel-view
               --project=tool-tabs --project=project-export --project=generate --project=image-history
               --project=asset-actions --project=run-assets --project=new-code
-              --project=type-list --project=stage-select --project=trial-game
+              --project=type-list --project=stage-select --project=guide-walk --project=code-check --project=trial-game
           - part: workbench-b
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
@@ -76,7 +76,7 @@ jobs:
               --project=wish-box --project=stage-fit --project=type-edit --project=input-map
               --project=run-keys --project=run-problems --project=stage-keys --project=problems --project=problem-selection --project=problem-filters
               --project=type-panel --project=code-edit
-              --project=asset-list --project=image-list --project=packages --project=session-errors
+              --project=asset-list --project=image-list --project=packages --project=session-errors --project=undo-keys
               --project=secrets --project=agent-packages --project=project-build --project=bad-model
           # Each other package.
           - part: other
@@ -85,6 +85,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup dependencies
         uses: ./.github/actions/setup
+
+      # Many parallel projects exhaust the default inotify limits (ENOSPC).
+      - name: Raise the limit of file watchers
+        run: sudo sysctl -w fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=1024
 
       # A pull during the tests can stall their file writes.
       - name: Pull the Playwright image

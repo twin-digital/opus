@@ -33,7 +33,7 @@ This is the path of a first game. Each step has its own section.
 1. Make a project: `wishem new my-game` (see "Make a project").
 2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
 3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
-4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and tells how to make one.
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage says so and has the button `Go to New view of <type>`. The button opens the tab `Code` of the type, where `New view` is.
 5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
 6. Build the game: select `Build` in the menu `Project` of the app bar, or run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
 7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
@@ -83,6 +83,7 @@ The project has this layout:
 ```
 my-game/
   README.txt                  the next commands, with the paths of this project
+  PROJECT-GUIDE.md            the steps of a first game and the format of each file
   .gitignore                  .wishem/, build/, and node_modules/
   pnpm-workspace.yaml         the pnpm workspace of the project
   workbench/package.json      the packages of the workbench scripts (none)
@@ -97,6 +98,8 @@ my-game/
   product/scripts/            the scripts of your product (empty)
   product/tests/              the kept play-tests of your product (empty)
 ```
+
+Read `PROJECT-GUIDE.md` of the project for the steps of a first game and the format of each file.
 
 The type `Position` has the number fields `x` and `y`. A component of this type places its entity in a React view at the point (`x`, `y`), in pixels from the top left corner of the view.
 
@@ -116,6 +119,20 @@ A project from an earlier version has no type `Position`. Do not ask the agent t
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
 
 The workbench also writes `bytes/` in a model folder, in `workbench/model/` or `product/model/`. It holds one file for each image of a list of images and for each `bytes` value of an entity, with the name `<hash><extension>`, and the file `.gitattributes`. Do not edit these files. Git does not hold `.wishem/`, so commit `bytes/`: a copy of your project from git needs it. If your project has such values and no `bytes/`, start the workbench one time where its `.wishem/` is, and then commit `bytes/`.
+
+### Make a new ID
+
+A file that you write by hand needs an ID that no other file has. Run this command with the kind of the thing:
+
+```bash
+wishem id entity
+```
+
+```
+e_6f1c2b9a-4d3e-4f7a-9b8c-2e1d0a9f8b7c
+```
+
+The kind is `entity`, `component`, `component-type`, `field`, or `asset`. The command prints one ID and reads and writes no file. Each run prints a different ID. A kind that the command does not know, no kind, or more than one kind gives the line `wishem: the kind of an ID is one of entity, component, component-type, field, asset`, the usage lines, and exit code 2.
 
 ## Start the workbench
 
@@ -271,7 +288,11 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
-The bar `Changes` is below the app bar line and above the tabs. Its button `Undo last change` removes the last change that no wish made, for example a hand edit of an asset file or of a model file. The line next to the button names the items of that change. The button is disabled with the line `A wish runs.` while a wish runs, with `Not connected.` while the page has no link, and with `No change to undo.` when there is no such change. A refusal shows `Not undone.` and the problem, for example `The last change is not the same now.` After the undo, the line names the next change that you can undo.
+The bar `Changes` is below the app bar line and above the tabs. It has the buttons `Undo` and `Redo`. Each button names its step, for example `Undo: set x` and `Redo: add Hero`. One step is one action of a person: a saved field, an added or removed thing, a saved code file, or an action of the page that makes several changes, for example `Collect garbage`. A wish is one step too, and its button reads `Undo: wish "<text>"`. Press `Undo` to remove the last step, and press `Redo` to do the next step again. A new change drops the steps that you undid, so `Redo` is then disabled.
+
+The line next to the buttons shows a reason, a limit, or a result. A button is disabled with the line `A wish runs.` while a wish runs, and with `Not connected.` while the page has no link. With no step to undo, `Undo` is disabled and the line gives the limit: `Undo stops at the start of the run.`, `Undo stops at a change of the packages.`, `Undo stops at the result of a script or a task.`, `Undo stops at a wish.`, `The record no longer holds the change before.`, or `A change is in progress.` A done press shows `Undone: <step>.` or `Redone: <step>.` A refusal shows `Not undone.` or `Not redone.` and the problem, for example `The last change is not the same now.`
+
+The keys: Ctrl+Z presses `Undo`, and Ctrl+Shift+Z and Ctrl+Y press `Redo`. A key acts when the focus is not in a text box, a select, the code editor, or a dialog. In those places the key keeps its own undo of the text. A key does nothing while its button is disabled or busy.
 
 ## A problem in a model file
 
@@ -357,7 +378,7 @@ The panel has two tabs. Use the arrow keys to move between them.
 - `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
 - `Code` shows an editor for the script file (`scripts/<name>.ts`) and for the view files (`views/<name>.tsx`) of the type. Other files show read-only. Press Ctrl+S or `Save` to write the file. A save with problems writes the file, and the editor marks the lines of the problems. The badge `Not saved` shows while the text differs from the file. A close of the panel with text that is not saved asks first. Press Esc and then Tab to leave the editor with the keyboard.
 
-A type of the product with no script, or with no view, shows the buttons `New script` and `New view` above `File`. A button makes the file `<Name>.ts` or `<Name>.tsx` and its sidecar in the folder `scripts/` or `views/`. The name comes from the label of the type: `Health bar` gives `HealthBar`. When the name is in use, or the label gives no name, a question asks for a name. Type a name, and press `Create`. Press `Cancel` or Esc to close the question. The status line shows `Made <path>.` or the reason that the file is not made. The editor then shows the new code and takes the focus. `New view` reloads the page, and the panel shows again with the tab `Code`. Press `Save` for each file that is not saved before you press `New view`. `Undo last change` removes the two files of the last `New script` or `New view`.
+A type of the product with no script, or with no view, shows the buttons `New script` and `New view` above `File`. A button makes the file `<Name>.ts` or `<Name>.tsx` and its sidecar in the folder `scripts/` or `views/`. The name comes from the label of the type: `Health bar` gives `HealthBar`. When the name is in use, or the label gives no name, a question asks for a name. Type a name, and press `Create`. Press `Cancel` or Esc to close the question. The status line shows `Made <path>.` or the reason that the file is not made. The editor then shows the new code and takes the focus. `New view` reloads the page, and the panel shows again with the tab `Code`. Press `Save` for each file that is not saved before you press `New view`. `Undo` in the bar `Changes` removes the two files of the last `New script` or `New view`.
 
 When you add a field to a type, the prop map of its script or view has no prop for the field. The tab `Code` then shows a callout with the fields and the button `Add to the prop map`. Select the code file or the sidecar of the script or the view to see it. The button adds one prop for each field. A change of the sidecar of a view reloads the page.
 
@@ -412,7 +433,7 @@ Rename an asset. Focus its row and press F2. For an asset that is not an image o
 
 Replace the image of an asset. Select the asset and press `Replace image` in its header, or choose `Replace image` in the row menu. Select one PNG, JPEG, or WebP file. Each use of the asset shows the new picture. When the pipeline of the asset starts with a `File` stage, the file is the new `file` of that stage, and the steps after it run again. `Replace image` is disabled for the model `Workbench (tools)` and for an asset that has no image field.
 
-Remove an asset. Focus its row and press Delete, press `Remove asset` in its header, or choose `Remove` in the row menu. A check shows the asset and the number of uses that the removal clears. Press `Remove` to remove the asset. Press `Cancel` or Escape to keep it. To get the asset back, press `Undo last change` in the bar `Changes`. The undo gives back the asset and each cleared use.
+Remove an asset. Focus its row and press Delete, press `Remove asset` in its header, or choose `Remove` in the row menu. A check shows the asset and the number of uses that the removal clears. Press `Remove` to remove the asset. Press `Cancel` or Escape to keep it. To get the asset back, press `Undo: remove <name>` in the bar `Changes`. The undo gives back the asset and each cleared use.
 
 Limits:
 
@@ -477,14 +498,14 @@ The workbench keeps the earlier states of each image asset. A state holds the ac
 
 The history is local. It is the file `.wishem/pipeline-history.json` of the model folder of the workbench, and git does not hold `.wishem/`. A copy of your project from git has no earlier state. The garbage collect on a copy can remove a picture that a state of a different computer names.
 
-The section `Earlier states` is in the image tab. It shows each state, newest first, with a thumbnail of its active picture, its time, and what it changes, for example `Flip turned off`. Press `Restore` to give the pipeline the stages, the settings, the size, and the picture of a state. A restore runs nothing. A state shows `Bytes missing` when its picture files are gone, and its `Restore` is disabled. A restore is several inputs, and `Undo last change` undoes them one at a time (see "Undo"). The stage of a type whose code changed after the state can run again after the restore. A stage that costs money shows `Out of date` and never runs by itself.
+The section `Earlier states` is in the image tab. It shows each state, newest first, with a thumbnail of its active picture, its time, and what it changes, for example `Flip turned off`. Press `Restore` to give the pipeline the stages, the settings, the size, and the picture of a state. A restore runs nothing. A state shows `Bytes missing` when its picture files are gone, and its `Restore` is disabled. A restore with several inputs is one step: `Undo` in the bar `Changes` undoes all of them (see "Undo"). The stage of a type whose code changed after the state can run again after the restore. A stage that costs money shows `Out of date` and never runs by itself.
 
 A picture of a run that you select as the output has the badge `Picked`. Each picture has a menu:
 
 - `Make its own asset` makes a new image asset of the picture. The new asset has a pipeline with one `File` stage.
-- `Remove` removes the picture from the runs of its stage. A dialog asks you first. `Remove` is disabled for a picture of the output and for a picture that a reference holds. A picked picture, and a picture of an earlier state, need a second confirm in the dialog. `Undo last change` brings a removed picture back.
+- `Remove` removes the picture from the runs of its stage. A dialog asks you first. `Remove` is disabled for a picture of the output and for a picture that a reference holds. A picked picture, and a picture of an earlier state, need a second confirm in the dialog. `Undo` in the bar `Changes` brings a removed picture back.
 
-`Collect garbage...` in the section `Earlier states` removes the pictures that nothing needs in this image. `Collect garbage of all images...` in the menu `Add image` does the same for each image asset. A dialog shows the number of pictures first, and nothing changes until you confirm. The garbage collect keeps a picture that is in the input or the output of a stage or of the pipeline component, that is picked, that a reference holds, that a state of the history holds, or that a kept picture names in its note `from`. `Undo last change` undoes the garbage collect.
+`Collect garbage...` in the section `Earlier states` removes the pictures that nothing needs in this image. `Collect garbage of all images...` in the menu `Add image` does the same for each image asset. A dialog shows the number of pictures first, and nothing changes until you confirm. The garbage collect keeps a picture that is in the input or the output of a stage or of the pipeline component, that is picked, that a reference holds, that a state of the history holds, or that a kept picture names in its note `from`. `Undo` in the bar `Changes` undoes the garbage collect.
 
 The agent has the tools `listPipelineStates`, `restorePipelineState`, `removePictures`, `collectGarbage`, and `promotePicture` for the same actions.
 
@@ -672,7 +693,7 @@ While the callout shows, no handler runs. You can still change the title and the
 
 ### Undo
 
-An undo is a rewind. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. A wish that writes a script or a view sends one input for each write, so one undo of the wish restores the code that the wish wrote, and removes each script and view that the wish added. The agent writes only a path that is state, so an undo never removes another file. You cannot undo a write of a script alone.
+An undo is a rewind. The bar `Changes` gives the undo and the redo of the steps of a person, and the dock gives the undo of a wish. A rewind restores the model and the part of the scripts of the target. The writes of a handler go back with their input. A wish that writes a script or a view sends one input for each write, so one undo of the wish restores the code that the wish wrote, and removes each script and view that the wish added. The agent writes only a path that is state, so an undo never removes another file. You cannot undo a write of a script alone.
 
 A rewind also takes the code files back: the scripts, the views, the sidecars, and the text helper files of the workbench and of the product. Each file goes back to its text at that position. This includes a hand edit that you made later, and a file that no wish changed. A definition and the code that uses it go back together.
 

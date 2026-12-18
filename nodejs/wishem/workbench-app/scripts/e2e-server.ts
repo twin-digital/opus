@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --stage-select | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --stage-select | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --code-check | --tool-tabs | --project-build | --guide-walk] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--hold-code-check] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -131,6 +131,11 @@
 // each build waits until the file exists before it starts. An export uses a fake Electron release and a cache of its own,
 // in a new folder `.e2e-project-build-electron-<id>/`. `playwright.config.ts` starts no server of this mode: each spec
 // starts its own.
+// With `--guide-walk`, the workbench runs a new project `my-game` in `<root>/my-game`, with `<root>` a new folder
+// `.e2e-guide-walk-<id>/`. The server copies the fixture `tests/fixtures/guide-walk/my-game` (the product model that
+// `wishem new` writes, with no entity), makes the folders `product/scripts` and `product/views/react`, and copies the
+// model of the base workbench to `workbench/model`. The workbench runs no script. `playwright.config.ts` starts no server
+// of this mode: `tests/guide-walk.guide.spec.ts` starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -140,6 +145,10 @@
 // ESLint ignores, and its model is in `.e2e-run-model/`.
 // With `--view-problems`, the workbench mounts a copy of the sample product (as `--run`) from the folders
 // `.e2e-view-problems-{product,scripts,views,model}/`. Each start makes them again, and the server removes them when it stops.
+// With `--code-check`, the workbench mounts the fixture `tests/fixtures/code-check/` (the scripts `Color` and `Count`,
+// the views `Count` and `ClearColor`) from the folders `.e2e-code-check-{model,product,scripts,views}/`. Each start makes
+// them again, and the server removes them when it stops. With `--hold-code-check`, the first `checkCode` of the code check
+// source waits until a request of `/__code-check-release`.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
 // With `--run-problems`, the workbench mounts the product of the fixture `tests/fixtures/run-problems/` (the types `Bomb`,
@@ -147,7 +156,7 @@
 // `/__run-problems-folders` answers the four folders.
 // Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `stage-select`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `stage-select`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, `guide-walk`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -158,6 +167,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { createCodeChecker, type CodeChecker } from '@thrashplay/wishem-agent'
 import type { ProductProblem } from '@thrashplay/wishem-core'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import type { CodeSync } from '@thrashplay/wishem-host-nodejs'
@@ -166,6 +176,7 @@ import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
 import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
+import { copyTasksFixture, tasksRefusal } from './e2e-server-tasks.ts'
 import { watchRunner } from './runner-watch.ts'
 
 const { values } = parseArgs({
@@ -201,6 +212,8 @@ const { values } = parseArgs({
     'project-views': { type: 'boolean' },
     'view-problems': { type: 'boolean' },
     'run-problems': { type: 'boolean' },
+    'code-check': { type: 'boolean' },
+    'hold-code-check': { type: 'boolean' },
     tasks: { type: 'boolean' },
     'tasks-root': { type: 'string' },
     'tasks-fixture': { type: 'string' },
@@ -213,6 +226,7 @@ const { values } = parseArgs({
     'problem-filters': { type: 'boolean' },
     'names-root': { type: 'string' },
     'project-build': { type: 'boolean' },
+    'guide-walk': { type: 'boolean' },
     'build-root': { type: 'string' },
     'hold-build': { type: 'string' },
     port: { type: 'string' },
@@ -249,6 +263,7 @@ const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
 const withViewProblems = values['view-problems'] === true
 const withRunProblems = values['run-problems'] === true
+const withCodeCheck = values['code-check'] === true
 const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
 const withNames = values.names === true
@@ -257,19 +272,15 @@ const withBadModel = values['bad-model'] === true
 const withProblemSelection = values['problem-selection'] === true
 const withProblemFilters = values['problem-filters'] === true
 const withProjectBuild = values['project-build'] === true
+const withGuideWalk = values['guide-walk'] === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
 }
 const tasksFixture = values['tasks-fixture'] ?? 'tasks-status'
-if (!['tasks-status', 'tasks-milestone', 'motion', 'run-asset'].includes(tasksFixture)) {
-  refuse('e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset')
-}
-if (values['tasks-fixture'] !== undefined && !withTasks) {
-  refuse('e2e-server: --tasks-fixture needs --tasks')
-}
-if (withTaskWish && values.service === undefined) {
-  refuse('e2e-server: --task-wish needs --service')
+const tasksLine = tasksRefusal(values)
+if (tasksLine !== undefined) {
+  refuse(tasksLine)
 }
 /**
  * The modes with the fake install of the packages.
@@ -296,7 +307,8 @@ const withProductCode =
   withInputMapFixture ||
   withProblemSelection ||
   withProblemFilters ||
-  withRunProblems
+  withRunProblems ||
+  withCodeCheck
 /**
  * The fixture `input-map` of the sample product.
  */
@@ -322,7 +334,8 @@ const withProduct =
   withSecrets ||
   withImageList ||
   withPackageProject ||
-  withRunProblems
+  withRunProblems ||
+  withCodeCheck
 
 /**
  * The port of the page. `playwright.config.ts` gives it with `--port`. Default: the system selects a port.
@@ -392,6 +405,14 @@ const projectBuildFolders = {
   productScripts: resolve(projectBuildRoot, 'product', 'scripts'),
   productViews: resolve(projectBuildRoot, 'product', 'views', 'react'),
 }
+// The folder of the project `my-game` of `--guide-walk`.
+const guideWalkRoot = !withGuideWalk ? '' : resolve(owned(await mkdtemp(resolve(root, '.e2e-guide-walk-'))), 'my-game')
+const guideWalkFolders = {
+  model: resolve(guideWalkRoot, 'workbench', 'model'),
+  product: resolve(guideWalkRoot, 'product', 'model'),
+  productScripts: resolve(guideWalkRoot, 'product', 'scripts'),
+  productViews: resolve(guideWalkRoot, 'product', 'views', 'react'),
+}
 // The export of `--project-build` uses a fake release and its own cache, so that no test downloads Electron.
 if (withProjectBuild) {
   const folder = owned(await mkdtemp(resolve(root, '.e2e-project-build-electron-')))
@@ -443,6 +464,13 @@ const viewProblemsFolders = {
   product: withViewProblems ? owned(resolve(root, '.e2e-view-problems-product')) : '',
   scripts: withViewProblems ? owned(resolve(root, '.e2e-view-problems-scripts')) : '',
   views: withViewProblems ? owned(resolve(root, '.e2e-view-problems-views')) : '',
+}
+// The folders of `--code-check`: made again at each start, removed at the stop.
+const codeCheckFolders = {
+  model: withCodeCheck ? owned(resolve(root, '.e2e-code-check-model')) : '',
+  product: withCodeCheck ? owned(resolve(root, '.e2e-code-check-product')) : '',
+  scripts: withCodeCheck ? owned(resolve(root, '.e2e-code-check-scripts')) : '',
+  views: withCodeCheck ? owned(resolve(root, '.e2e-code-check-views')) : '',
 }
 const runProblemsFolders = {
   model: withRunProblems ? owned(await mkdtemp(resolve(root, '.e2e-run-problems-model-'))) : '',
@@ -556,10 +584,12 @@ const copy = resolve(
   : withTasks ? tasksFolders.model
   : withNames ? namesFolders.model
   : withProjectBuild ? projectBuildFolders.model
+  : withGuideWalk ? guideWalkFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withViewProblems ? viewProblemsFolders.model
   : withRunProblems ? runProblemsFolders.model
+  : withCodeCheck ? codeCheckFolders.model
   : withSecrets ? '.e2e-secrets-model'
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
@@ -592,6 +622,7 @@ const productCopy =
   : withProblemFilters ? problemFiltersFolders.product
   : withViewProblems ? viewProblemsFolders.product
   : withRunProblems ? runProblemsFolders.product
+  : withCodeCheck ? codeCheckFolders.product
   : withImageList ? imageListFolders.product
   : withAgentRing ? owned(await mkdtemp(resolve(root, '.e2e-agent-ring-product-')))
   : withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-product-')))
@@ -616,6 +647,7 @@ const viewsCopy = resolve(
   : withWishAdapter ? adapterFolders.views
   : withViewProblems ? viewProblemsFolders.views
   : withRunProblems ? runProblemsFolders.views
+  : withCodeCheck ? codeCheckFolders.views
   : withProblemSelection ? problemSelectionFolders.views
   : withProblemFilters ? problemFiltersFolders.views
   : withStageSend ? '.e2e-stage-views'
@@ -633,6 +665,7 @@ const scriptsCopy = resolve(
   : withWishAdapter ? adapterFolders.scripts
   : withViewProblems ? viewProblemsFolders.scripts
   : withRunProblems ? runProblemsFolders.scripts
+  : withCodeCheck ? codeCheckFolders.scripts
   : withProblemSelection ? problemSelectionFolders.scripts
   : withProblemFilters ? problemFiltersFolders.scripts
   : withStageSend ? '.e2e-stage-scripts'
@@ -648,11 +681,13 @@ const modeName =
   withTasks ? 'tasks'
   : withNames ? 'names'
   : withProjectBuild ? 'project-build'
+  : withGuideWalk ? 'guide-walk'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
   : withViewProblems ? 'view-problems'
   : withRunProblems ? 'run-problems'
+  : withCodeCheck ? 'code-check'
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
   : withProblems ? 'problems'
@@ -710,6 +745,11 @@ if (withViewProblems) {
     await rm(folder, { recursive: true, force: true })
   }
 }
+if (withCodeCheck) {
+  for (const folder of Object.values(codeCheckFolders)) {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
 if (withProjectViews) {
   await rm(projectModelCopy, { recursive: true, force: true })
   await rm(projectViewsCopy, { recursive: true, force: true })
@@ -730,18 +770,15 @@ if (withTaskWish) {
   if (!existsSync(resolve(projectBuildFolders.model, 'state.json'))) {
     await cp(modelFolder, projectBuildFolders.model, { recursive: true, force: false })
   }
+} else if (withGuideWalk) {
+  await cp(resolve(root, 'tests', 'fixtures', 'guide-walk', 'my-game'), guideWalkRoot, { recursive: true })
+  await mkdir(guideWalkFolders.productScripts, { recursive: true })
+  await mkdir(guideWalkFolders.productViews, { recursive: true })
+  await cp(modelFolder, guideWalkFolders.model, { recursive: true })
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
-  const fixture = resolve(root, 'tests', 'fixtures', tasksFixture)
-  const ownProduct = resolve(fixture, 'product')
-  const product = existsSync(ownProduct) ? ownProduct : resolve(root, 'tests', 'fixtures', 'tasks-status', 'product')
-  const options = { recursive: true, force: false }
-  const ownWorkbench = resolve(fixture, 'workbench')
-  const workbench =
-    existsSync(ownWorkbench) ? ownWorkbench : resolve(root, 'tests', 'fixtures', 'tasks-status', 'workbench')
-  await cp(workbench, resolve(tasksRoot, 'workbench'), options)
-  await cp(product, resolve(tasksRoot, 'product'), options)
+  await copyTasksFixture({ root, fixture: tasksFixture, tasksRoot })
 }
 await rm(workbenchViewsCopy, { recursive: true, force: true })
 await mkdir(workbenchViewsCopy, { recursive: true })
@@ -795,6 +832,8 @@ if (withRefsWrite) {
   await writeFile(file, lines.join('\n'))
 } else if (withRunProblems) {
   await cp(resolve(root, 'tests', 'fixtures', 'run-problems', 'model'), productCopy, { recursive: true })
+} else if (withCodeCheck) {
+  await cp(resolve(root, 'tests', 'fixtures', 'code-check', 'model'), productCopy, { recursive: true })
 } else if (withList) {
   await cp(resolve(root, 'tests', 'fixtures', 'list-product'), productCopy, { recursive: true })
 } else if (withProduct) {
@@ -858,6 +897,10 @@ if (withStageSelect) {
   if (withStageKeys) {
     await cp(resolve(root, 'tests', 'fixtures', 'stage-keys', 'RunnerA.tsx'), resolve(viewsCopy, 'Runner.tsx'))
   }
+} else if (withCodeCheck) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'code-check')
+  await cp(resolve(fixture, 'scripts'), scriptsCopy, { recursive: true })
+  await cp(resolve(fixture, 'views'), viewsCopy, { recursive: true })
 } else if (withRunProblems) {
   const fixture = resolve(root, 'tests', 'fixtures', 'run-problems')
   await cp(resolve(fixture, 'scripts'), scriptsCopy, { recursive: true })
@@ -1054,6 +1097,38 @@ const badModelRoute: Plugin = {
       response.end(JSON.stringify({ product: productCopy }))
     })
   },
+}
+// With `--hold-code-check`, the first check waits for `/__code-check-release`.
+const codeCheckHold = Promise.withResolvers<undefined>()
+const codeCheckRoute: Plugin = {
+  name: 'e2e-code-check-route',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      if ((request.url ?? '').split('?')[0] !== '/__code-check-release') {
+        next()
+        return
+      }
+      codeCheckHold.resolve(undefined)
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end('{}')
+    })
+  },
+}
+// The checker of `--code-check`: the real checker, with the first `checkCode` held with `--hold-code-check`.
+const holdingChecker = (): CodeChecker => {
+  const checker = createCodeChecker()
+  let held = values['hold-code-check'] === true
+  return {
+    checkCode: async (...args) => {
+      if (held) {
+        held = false
+        await codeCheckHold.promise
+      }
+      return checker.checkCode(...args)
+    },
+    resolvePackage: (files, specifiers) => checker.resolvePackage(files, specifiers),
+    close: () => checker.close(),
+  }
 }
 // Answers the four folders of `--run-problems`.
 const runProblemsRoute: Plugin = {
@@ -1278,6 +1353,15 @@ const workbench = await startWorkbench({
       ...(values['hold-build'] === undefined ? {} : { build: holdBuild(resolve(values['hold-build'])) }),
     }
   : {}),
+  ...(withGuideWalk ?
+    {
+      noScripts: true,
+      product: guideWalkFolders.product,
+      productScripts: guideWalkFolders.productScripts,
+      productViews: guideWalkFolders.productViews,
+      project: { root: guideWalkRoot },
+    }
+  : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   sessions: sessionsFolder,
   port: PAGE_PORT,
@@ -1287,6 +1371,7 @@ const workbench = await startWorkbench({
   ...(withProblems ? { plugins: [problemsRoute] } : {}),
   ...(withBadModel ? { plugins: [badModelRoute] } : {}),
   ...(withRunProblems ? { plugins: [runProblemsRoute] } : {}),
+  ...(withCodeCheck ? { plugins: [codeCheckRoute], codeCheck: { checker: holdingChecker() } } : {}),
   ...(withProblemSelection ? { plugins: [problemSelectionRoute] } : {}),
   ...(withAgentRing ? { plugins: [agentRingRoute] } : {}),
   ...(withWriteTools ? { plugins: [writeToolsRoute] } : {}),

@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { SERVICES_FIELDS, SERVICES_TYPE } from '@thrashplay/wishem-image-pipeline'
 import { stagesFolder } from '@thrashplay/wishem-image-pipeline/node'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
-import { freshCopy } from '@thrashplay/wishem-trial-game'
+import { freshCopy, readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { createPinFixture, type PinFixture } from '@thrashplay/wishem-trial-game/trial-pin.fixture'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
-import { initRun, readRun, startRun, type RunConfig } from './run.js'
+import { initRun, readRun, readVision, startRun, type RunConfig } from './run.js'
 
 // The expected time of a test is 1 s (a few real git calls); the limit is 60 times that.
 const TEST_TIMEOUT_MS = 60_000
@@ -39,7 +39,7 @@ const config = (): RunConfig => ({
   gatewayPort: 40213,
   limits: { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 200 },
   slots: 'all',
-  thresholds: { picture: null, set: null },
+  thresholds: { picture: null, animation: null, screenshot: null, set: null },
   gates: { palette: { maxColors: 16 } },
   judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
   designerModel: 'designer-model',
@@ -139,7 +139,13 @@ describe('init makes the run folder', () => {
 
       expect(result).toEqual({ code: 0, out: `init: ${made.run}\n`, err: '' })
       const privateFolder = join(made.run, 'private')
-      expect((await readdir(privateFolder)).sort()).toEqual(['brief.md', 'criteria.txt', 'run.json', 'secrets.json'])
+      expect((await readdir(privateFolder)).sort()).toEqual([
+        'brief.md',
+        'criteria.txt',
+        'designer-settings.json',
+        'run.json',
+        'secrets.json',
+      ])
       expect(await modeOf(privateFolder)).toBe(0o700)
       expect(await readFile(join(privateFolder, 'brief.md'), 'utf8')).toBe(await readFile(made.brief, 'utf8'))
     },
@@ -205,6 +211,66 @@ describe('init makes the run folder', () => {
 
       const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
       expect(saved.agentModel).toBe('claude-opus-5-5')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records 5 judge samples in run.json when the config has no samples, and keeps a value that the config gives',
+    async () => {
+      const made = await setup()
+      const { samples: _omitted, ...judge } = config().judge
+      await writeFile(made.configFile, JSON.stringify({ ...config(), judge }))
+      await init(made)
+
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.judge).toEqual({ samples: 5, model: 'judge-model', checkModel: 'check-model' })
+      expect((await readRun(made.run)).judge.samples).toBe(5)
+
+      const other = await setup({ judge: { samples: 2, model: 'judge-model', checkModel: 'check-model' } })
+      await init(other)
+      expect((await readRun(other.run)).judge.samples).toBe(2)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records the sha256 of each slot file of the copy at init',
+    async () => {
+      const made = await setup()
+      const facts = await init(made)
+      const slots = (await readAssetSlots(made.project)).slots.map(({ name }) => name)
+      const bytes = await readFile(join(made.project, slotFile(slots[0])))
+      expect(facts.startSlots?.[slots[0]]).toBe(createHash('sha256').update(bytes).digest('hex'))
+      expect((await readRun(made.run)).startSlots).toEqual(facts.startSlots)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records the leak check on when the config has none, and off when it says so',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).leakCheck).toBe('on')
+
+      const other = await setup({ leakCheck: 'off' })
+      await init(other)
+      expect((await readRun(other.run)).leakCheck).toBe('off')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records baseline false when the config has none, and true when it says so',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).baseline).toBe(false)
+
+      const other = await setup({ baseline: true })
+      await init(other)
+      expect((await readRun(other.run)).baseline).toBe(true)
     },
     TEST_TIMEOUT_MS,
   )
@@ -315,6 +381,16 @@ describe('the run configuration', () => {
   }
 
   it(
+    'refuses a configuration of trial 1 with no thresholds.animation',
+    async () => {
+      const { text, file } = await faultOf({ thresholds: { picture: 60, set: 70 } })
+
+      expect(text).toBe(`init: ${file}: thresholds.animation is missing\n`)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
     'names a missing key',
     async () => {
       const { text, file } = await faultOf({ limits: undefined })
@@ -333,12 +409,36 @@ describe('the run configuration', () => {
     ['slots', ['no-such-slot'], 'names no slot of the manifest: no-such-slot'],
     ['slots', 'some', 'is not a list of slot names or all'],
     ['thresholds', { picture: 101, set: null }, 'picture is not a number from 0 to 100 or null'],
-    ['thresholds', { picture: null }, 'set is missing'],
+    ['thresholds', { picture: null }, 'animation is missing'],
+    ['thresholds', { picture: null, animation: null }, 'screenshot is missing'],
+    [
+      'thresholds',
+      { picture: null, animation: null, screenshot: 101, set: null },
+      'screenshot is not a number from 0 to 100 or null',
+    ],
+    ['thresholds', { picture: null, animation: null, screenshot: null }, 'set is missing'],
     ['limits', { runUsd: 10, slotUsd: 2, minutes: 90 }, 'modelCalls is missing'],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 0 },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 1.5 },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
+    [
+      'limits',
+      { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 'none' },
+      'limits.modelCalls is not a whole number above 0 or null',
+    ],
     ['limits', { runUsd: -1, slotUsd: 2, minutes: 90, modelCalls: 5 }, 'runUsd is not a number above 0'],
     ['gates', { palette: { maxColors: 'x' } }, 'palette.maxColors is not a number or a flag'],
     ['judge', { samples: 0, model: 'm', checkModel: 'c' }, 'samples is not a whole number above 0'],
     ['designerModel', 7, 'is not a text'],
+    ['baseline', 'yes', 'is not true or false'],
+    ['leakCheck', 'maybe', 'is not on or off'],
   ])(
     'names the key %s with the value %j',
     async (key, value, fault) => {
@@ -350,6 +450,159 @@ describe('the run configuration', () => {
     },
     TEST_TIMEOUT_MS,
   )
+
+  it(
+    'makes the run and records modelCalls null when the limit is null',
+    async () => {
+      const made = await setup({ limits: { runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: null } })
+
+      const result = await cli(cliArgs(made))
+
+      expect(result.code).toBe(0)
+      const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+      expect(saved.limits.modelCalls).toBeNull()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  describe('the slot groups', () => {
+    const base = { runUsd: 10, slotUsd: 3, minutes: 90, modelCalls: 200 }
+    const saved = async (made: Setup) =>
+      JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
+
+    it(
+      'makes the run with two groups and records both keys',
+      async () => {
+        const groups = {
+          'enemy-a': ['enemy-a', 'enemy-a-2'],
+          'shield-block': ['shield-block', 'shield-block-2', 'shield-block-3'],
+        }
+        const made = await setup({ limits: { ...base, groups, groupUsd: 3 } })
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+        const { limits } = await saved(made)
+        expect(limits.groups).toEqual(groups)
+        expect(limits.groupUsd).toBe(3)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a group with no groupUsd',
+      async () => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: { 'enemy-a': ['enemy-a'] } } })
+
+        expect(text).toBe(`init: ${file}: limits.groupUsd is missing\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it.each([0, -1, 'three', null])(
+      'names a groupUsd of %j that is not a number above 0',
+      async (groupUsd) => {
+        const { text, file } = await faultOf({
+          limits: { ...base, groups: { 'enemy-a': ['enemy-a'] }, groupUsd },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groupUsd is not a number above 0\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a group slot that the manifest does not have',
+      async () => {
+        const { text, file } = await faultOf({
+          limits: { ...base, groups: { floor: ['floor-13'] }, groupUsd: 3 },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups names no slot of the manifest: floor-13\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'checks the group slots against the manifest when slots is all',
+      async () => {
+        const { text, file } = await faultOf({
+          slots: 'all',
+          limits: { ...base, groups: { floor: ['enemy-a', 'floor-13'] }, groupUsd: 3 },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups names no slot of the manifest: floor-13\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'accepts a group slot that is not in slots of the run',
+      async () => {
+        const made = await setup({
+          slots: ['enemy-a'],
+          limits: { ...base, groups: { 'enemy-a': ['enemy-a', 'enemy-a-2'] }, groupUsd: 3 },
+        })
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names a slot in two groups',
+      async () => {
+        const { text, file } = await faultOf({
+          limits: {
+            ...base,
+            groups: { 'enemy-a': ['enemy-a', 'enemy-a-2'], frames: ['enemy-a-2'] },
+            groupUsd: 3,
+          },
+        })
+
+        expect(text).toBe(`init: ${file}: limits.groups puts the slot enemy-a-2 in two groups\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it.each([[[]], [['enemy-a', '']], ['enemy-a']])(
+      'names a group that is not a list of one or more slot names (%j)',
+      async (list) => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: { floor: list }, groupUsd: 3 } })
+
+        expect(text).toBe(`init: ${file}: limits.groups.floor is not a list of one or more slot names\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'names groups that is not an object',
+      async () => {
+        const { text, file } = await faultOf({ limits: { ...base, groups: ['enemy-a'], groupUsd: 3 } })
+
+        expect(text).toBe(`init: ${file}: limits.groups is not an object\n`)
+      },
+      TEST_TIMEOUT_MS,
+    )
+
+    it(
+      'makes a run of trial 1 with no groups and no groupUsd in run.json',
+      async () => {
+        const made = await setup()
+
+        const result = await cli(cliArgs(made))
+
+        expect(result.code).toBe(0)
+        const { limits } = await saved(made)
+        expect(limits).toEqual({ runUsd: 10, slotUsd: 2, minutes: 90, modelCalls: 200 })
+        expect(Object.keys(limits)).not.toContain('groups')
+        expect(Object.keys(limits)).not.toContain('groupUsd')
+      },
+      TEST_TIMEOUT_MS,
+    )
+  })
 
   it(
     'names a file that is not JSON',
@@ -367,12 +620,15 @@ describe('the run configuration', () => {
   it(
     'accepts a list of slots of the manifest and numbers for the thresholds',
     async () => {
-      const made = await setup({ slots: ['background'], thresholds: { picture: 60, set: 70 } })
+      const made = await setup({
+        slots: ['floor-base'],
+        thresholds: { picture: 60, animation: 60, screenshot: 60, set: 70 },
+      })
 
       const facts = await init(made)
 
-      expect(facts.slots).toEqual(['background'])
-      expect(facts.thresholds).toEqual({ picture: 60, set: 70 })
+      expect(facts.slots).toEqual(['floor-base'])
+      expect(facts.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 70 })
     },
     TEST_TIMEOUT_MS,
   )
@@ -673,6 +929,287 @@ describe('the usage', () => {
 
       expect(result.code).toBe(2)
       expect(result.err).toContain('usage:')
+    },
+    TEST_TIMEOUT_MS,
+  )
+})
+
+describe('init makes the work folder and the designer settings', () => {
+  const saved = { xdg: process.env.XDG_CONFIG_HOME, secrets: process.env.WISHEM_SECRETS_FILE }
+  afterEach(() => {
+    for (const [key, value] of [
+      ['XDG_CONFIG_HOME', saved.xdg],
+      ['WISHEM_SECRETS_FILE', saved.secrets],
+    ] as const) {
+      if (value === undefined) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
+    }
+  })
+
+  const settingsOf = async (run: string): Promise<{ permissions: Record<string, unknown> }> =>
+    JSON.parse(await readFile(join(run, 'private', 'designer-settings.json'), 'utf8')) as {
+      permissions: Record<string, unknown>
+    }
+
+  const expected = (made: Setup, stores: string[]) => {
+    const work = join(made.run, 'work')
+    const kit = join(made.base, 'kit')
+    return {
+      permissions: {
+        defaultMode: 'dontAsk',
+        additionalDirectories: [made.project, work],
+        allow: [
+          `Read(/${made.project}/**)`,
+          `Read(/${work}/**)`,
+          'Bash(wishem-driver *)',
+          `Bash(wishem-image-trial submit ${made.run})`,
+          `Bash(wishem-image-trial status ${made.run})`,
+          `Bash(wishem-image-trial pictures ${made.run})`,
+        ],
+        deny: [
+          `Read(/${join(made.run, 'private')}/**)`,
+          `Read(/${kit}/**)`,
+          `Read(/${pin.folder}/**)`,
+          ...stores.map((file) => `Read(/${file})`),
+          ...[join(made.run, 'private'), kit, pin.folder].flatMap((folder) => [
+            `Bash(*${folder}/*)`,
+            `Bash(*${folder})`,
+            `Bash(*${folder} *)`,
+          ]),
+          ...stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+        ],
+      },
+    }
+  }
+
+  const bashDenied = (settings: { permissions: Record<string, unknown> }, command: string): boolean =>
+    (settings.permissions.deny as string[])
+      .filter((rule) => rule.startsWith('Bash(') && rule.endsWith(')'))
+      .some((rule) =>
+        new RegExp(
+          `^${rule
+            .slice(5, -1)
+            .split('*')
+            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .join('.*')}$`,
+        ).test(command),
+      )
+
+  it(
+    'denies a shell command that names a private place, and none that only shares its start',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      const made = await setup()
+      const kit = join(made.base, 'kit')
+      const run = join(made.base, 'kit-run')
+      await init(made, { run })
+      const settings = await settingsOf(run)
+      const store = join(homedir(), '.config', 'wishem', 'secrets.json')
+
+      for (const command of [
+        `wishem-image-trial submit ${run}`,
+        `wishem-image-trial status ${run}`,
+        `wishem-image-trial pictures ${run}`,
+        'wishem-driver shot a.png',
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(false)
+      }
+      for (const command of [
+        `cat ${kit}/x`,
+        `cat ${kit}`,
+        `ls ${kit}`,
+        `cat ${kit}/brief.md`,
+        `cat ${join(run, 'private')}/state.json`,
+        `cat ${pin.folder}/a`,
+        `cat ${store}`,
+        `cat ${store} | x`,
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(true)
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes work/ (mode 0700), writes work to run.json, and writes the settings (mode 0600) with the user store',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      delete process.env.XDG_CONFIG_HOME
+      const made = await setup()
+      const facts = await init(made)
+
+      const work = join(made.run, 'work')
+      expect(facts.work).toBe(work)
+      expect((await readRun(made.run)).work).toBe(work)
+      expect(await readdir(work)).toEqual([])
+      expect(await modeOf(work)).toBe(0o700)
+      expect(await modeOf(join(made.run, 'private', 'designer-settings.json'))).toBe(0o600)
+      expect(await settingsOf(made.run)).toEqual(expected(made, [join(homedir(), '.config', 'wishem', 'secrets.json')]))
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'names the store of WISHEM_SECRETS_FILE after the user store, and the XDG store as the user store',
+    async () => {
+      process.env.XDG_CONFIG_HOME = '/xdg/home'
+      process.env.WISHEM_SECRETS_FILE = '/given/store/secrets.json'
+      const made = await setup()
+      await init(made)
+
+      expect(await settingsOf(made.run)).toEqual(
+        expected(made, ['/xdg/home/wishem/secrets.json', '/given/store/secrets.json']),
+      )
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a run folder inside the trial kit, and makes no folder',
+    async () => {
+      const made = await setup()
+      const run = join(made.base, 'kit', 'runs', '1')
+      const before = await filesOf(made.base)
+
+      await expect(init(made, { run })).rejects.toThrow(`the run folder must be outside ${join(made.base, 'kit')}`)
+      const result = await cli(cliArgs({ ...made, run }))
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: `init: the run folder must be outside ${join(made.base, 'kit')}\n`,
+      })
+      expect(await filesOf(made.base)).toEqual(before)
+      expect(await exists(join(made.base, 'kit', 'runs'))).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a copy inside the trial kit, and a run folder or a copy inside the pin',
+    async () => {
+      const made = await setup()
+      const kit = join(made.base, 'kit')
+      const before = await filesOf(made.base)
+
+      await expect(init(made, { project: join(kit, 'copy') })).rejects.toThrow(`the project must be outside ${kit}`)
+      await expect(init(made, { run: join(pin.folder, 'run') })).rejects.toThrow(
+        `the run folder must be outside ${pin.folder}`,
+      )
+      await expect(init(made, { project: join(pin.folder, 'copy') })).rejects.toThrow(
+        `the project must be outside ${pin.folder}`,
+      )
+      expect(await filesOf(made.base)).toEqual(before)
+      expect(await exists(made.run)).toBe(false)
+      expect(await exists(join(pin.folder, 'run'))).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+})
+
+describe('an open vision', () => {
+  const VISION_TEXT = 'fake-vision-5e2a'
+
+  const withVision = async (overrides: Record<string, unknown> = { leakCheck: 'off' }) => {
+    const made = await setup(overrides)
+    const vision = join(made.base, 'kit', 'vision.md')
+    await writeFile(vision, `${VISION_TEXT}\nline two\n\n`)
+    return { made, vision }
+  }
+
+  it(
+    'copies the vision file and records its sha256 and no text',
+    async () => {
+      const { made, vision } = await withVision()
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({ code: 0, out: `init: ${made.run}\n`, err: '' })
+      const bytes = await readFile(vision)
+      const copy = join(made.run, 'private', 'vision.md')
+      expect(await readFile(copy)).toEqual(bytes)
+      expect(await modeOf(copy)).toBe(0o600)
+      const facts = await readRun(made.run)
+      expect(facts.visionSha256).toBe(createHash('sha256').update(bytes).digest('hex'))
+      expect(await readFile(join(made.run, 'private', 'run.json'), 'utf8')).not.toContain(VISION_TEXT)
+      expect((await readVision(made.run, facts))?.startsWith(VISION_TEXT)).toBe(true)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'makes a hidden vision with no vision file',
+    async () => {
+      const made = await setup()
+      await init(made)
+      const facts = await readRun(made.run)
+      expect(facts.visionSha256).toBeUndefined()
+      expect(await exists(join(made.run, 'private', 'vision.md'))).toBe(false)
+      expect(await readVision(made.run, facts)).toBeUndefined()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses an open vision when the leak check is on, and makes no folder',
+    async () => {
+      const { made, vision } = await withVision({})
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({ code: 1, out: '', err: 'init: an open vision needs leakCheck off\n' })
+      expect(await exists(made.run)).toBe(false)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a vision file inside the copy',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const vision = join(made.project, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      const result = await cli([...cliArgs(made), '--vision', vision])
+
+      expect(result).toEqual({
+        code: 1,
+        out: '',
+        err: 'init: the vision must be outside the run folder and the project\n',
+      })
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a read of the folder of the vision file in the designer settings',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const other = join(made.base, 'visions')
+      await mkdir(other)
+      const vision = join(other, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      await init(made, { vision })
+      const settings = JSON.parse(await readFile(join(made.run, 'private', 'designer-settings.json'), 'utf8')) as {
+        permissions: { deny: string[] }
+      }
+      expect(settings.permissions.deny).toContain(`Read(/${other}/**)`)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'refuses a run folder inside the folder of the vision file',
+    async () => {
+      const made = await setup({ leakCheck: 'off' })
+      const other = join(made.base, 'visions')
+      await mkdir(other)
+      const vision = join(other, 'vision.md')
+      await writeFile(vision, VISION_TEXT)
+      await expect(init(made, { vision, run: join(other, 'run') })).rejects.toThrow(
+        `the run folder must be outside ${other}`,
+      )
     },
     TEST_TIMEOUT_MS,
   )

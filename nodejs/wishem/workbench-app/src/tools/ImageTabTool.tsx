@@ -10,7 +10,6 @@ import {
   actions,
   garbagePlan,
   readPipeline,
-  runPlan,
   recordable,
   snapshotOf,
   type PipelineState,
@@ -29,7 +28,7 @@ import { outcomeText } from '../outcome-text.js'
 import { guardViews } from '../view-guard.js'
 import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
-import { pagePipelineHost } from './pipeline-host.js'
+import { runGroupedPlan } from './pipeline-host.js'
 import { useByteEntry } from './use-byte-entry.js'
 import { usePart } from './use-part.js'
 import { usePipelineState } from './use-pipeline.js'
@@ -123,7 +122,7 @@ const CollectDialog = ({
   state: PipelineState
   asset: Id
   kept: ReadonlySet<string>
-  run: (plan: Plan) => Promise<string | undefined>
+  run: (plan: Plan, label?: string) => Promise<string | undefined>
   onClose: () => void
 }) => {
   // The plan follows the current state, so a picture that a run adds while the dialog is open stays.
@@ -137,7 +136,11 @@ const CollectDialog = ({
           `Remove ${String(count)} ${count === 1 ? 'picture' : 'pictures'} that nothing uses?`
         )
       }
-      confirm={count === 0 ? undefined : { label: 'Remove', run: () => run(actions.collectGarbage(state, plan)) }}
+      confirm={
+        count === 0 ? undefined : (
+          { label: 'Remove', run: () => run(actions.collectGarbage(state, plan), 'collect garbage') }
+        )
+      }
       onClose={onClose}
     />
   )
@@ -245,8 +248,8 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
     )
   }
 
-  const run = async (plan: Plan) => {
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+  const run = async (plan: Plan, label = 'change the picture') => {
+    const outcome = await runGroupedPlan(plan, input, label)
     return outcome.ok ? undefined : outcome.problem
   }
 
@@ -254,7 +257,8 @@ const Tab = ({ port, input, views, asset, stage, onStage, fill }: ImageTabToolPr
     state === undefined ? undefined : (
       {
         read: states.read,
-        onRestore: (listed: ListedState) => run(actions.restoreState(state, { asset, snapshot: listed })),
+        onRestore: (listed: ListedState) =>
+          run(actions.restoreState(state, { asset, snapshot: listed }), 'restore a picture state'),
         onRetry: states.reload,
         onCollect: () => {
           if (states.read.status === 'ready') {

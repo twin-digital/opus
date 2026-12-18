@@ -4,14 +4,15 @@ import { waitQuiet } from '@thrashplay/wishem-change-check'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, type JudgeResult } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
+import { baselineCost, formatBaseline, readBaseline, runBaseline, type BaselineOptions } from './baseline.js'
 import { RunError } from './config.js'
-import { finalCheck, type SlotResult, type SubmitResult } from './final-check.js'
-import { formatMeasures, measureRun } from './measures.js'
+import { finalCheck, gateOnlySlots, type SlotResult, type SubmitResult } from './final-check.js'
+import { formatMeasures, measureRun, writtenStepsOf } from './measures.js'
 import { ensureOperatorToken } from './model-command.js'
 import { judgeRaw, type RawResult } from './raw.js'
 import { readRun, type RunFacts } from './run.js'
 import { readScanCount } from './scan.js'
-import { drawSheets } from './sheet.js'
+import { writeContactSheets } from './sheet.js'
 import {
   designerProblem,
   designerRefusal,
@@ -139,10 +140,47 @@ const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>, raw: Ra
   return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} | ${score(raw?.judge)} | ${liftText(liftOf(slot, raw))} |`
 }
 
+const judgeRows = (
+  evaluated: SubmitResult,
+  prior: {
+    animations?: readonly { name: string; judge?: JudgeResult }[]
+    screenshot?: { judge?: JudgeResult; advisory?: boolean }
+  },
+): string[] => {
+  const text = (judge: JudgeResult | undefined, advisory: boolean | undefined): string =>
+    `${score(judge)}${advisory === true ? ' (advisory)' : ''}`
+  return [
+    ...evaluated.animations.map(
+      ({ name, judge }) =>
+        `| animation ${name} | ${score(prior.animations?.find((one) => one.name === name)?.judge)} | ${score(judge)} |`,
+    ),
+    ...(evaluated.screenshot === undefined ?
+      []
+    : [
+        `| screenshot | ${text(prior.screenshot?.judge, prior.screenshot?.advisory)} | ${text(evaluated.screenshot.judge, evaluated.screenshot.advisory)} |`,
+      ]),
+  ]
+}
+
 const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string =>
   ended === undefined ? 'open'
   : ended.why === 'pass' ? `pass at submit ${String(ended.submit)}`
   : ended.why
+
+const preflightText = async (run: string): Promise<string> => {
+  const text = await readOrNull(join(run, PRIVATE, 'preflight.json'))
+  if (text === null) {
+    return 'preflight: not run'
+  }
+  try {
+    const { at, pass } = JSON.parse(text) as { at?: unknown; pass?: unknown }
+    return typeof at === 'string' && typeof pass === 'boolean' ?
+        `preflight: ${pass ? 'pass' : 'fail'} at ${at}`
+      : 'preflight: not run'
+  } catch {
+    return 'preflight: not run'
+  }
+}
 
 const reachableText = (paths: readonly string[]): string => (paths.length === 0 ? 'none' : paths.join(', '))
 
@@ -156,6 +194,7 @@ const reportOf = (o: {
   ended: Awaited<ReturnType<typeof runStatus>>['ended']
   measures: readonly string[]
   scan: number | undefined
+  preflight: string
 }): string => {
   const { facts, chosen, evaluated } = o
   const prior = priorSlots(chosen)
@@ -172,6 +211,10 @@ const reportOf = (o: {
     `- Model of the in-app agent: ${facts.agentModel}`,
     `- Model of the judge: ${facts.judge.model}`,
     `- Model of the leak check: ${facts.judge.checkModel}`,
+    `- Leak check: ${facts.leakCheck ?? 'on'}`,
+    `- Vision: ${facts.visionSha256 === undefined ? 'hidden' : 'open'}`,
+    '',
+    o.preflight,
     '',
     `Outcome: ${o.outcome} (submit ${String(chosen.n)})`,
     '',
@@ -188,6 +231,12 @@ const reportOf = (o: {
     ...evaluated.slots.map((slot) => slotRow(slot, prior, o.raw.get(slot.slot))),
     '',
     `Set score: ${score(priorSet)} at submit, ${score(evaluated.set)} at evaluation`,
+    '',
+    '## Animations and screenshot',
+    '',
+    '| judge | score at submit | score at evaluation |',
+    '| --- | --- | --- |',
+    ...judgeRows(evaluated, chosen.result ?? {}),
     '',
     '## Measures',
     '',
@@ -229,6 +278,34 @@ const rotate = async (folder: string): Promise<void> => {
   }
 }
 
+/**
+ * The baseline arm of a run that has `baseline` in its configuration. A run that has the arm already makes none. The
+ * facts of `run.json` get `baselineArm`, and the report gets the section `## Baseline arm`. A fault of the arm keeps the
+ * evaluation, and rejects with a `RunError` that names the arm.
+ */
+const withBaseline = async (run: string, report: string, options: BaselineOptions): Promise<string> => {
+  if ((await readBaseline(run)) !== undefined) {
+    return report
+  }
+  try {
+    const { result } = await runBaseline(run, options)
+    const file = join(run, PRIVATE, 'run.json')
+    const facts = JSON.parse(await readFile(file, 'utf8')) as RunFacts
+    const { at, options: count, cost } = result
+    const armFact = { at, options: count, requests: cost.requests, failed: cost.failed, usd: await baselineCost(run) }
+    await writeFile(file, `${JSON.stringify({ ...facts, baselineArm: armFact }, null, 2)}\n`, { mode: 0o600 })
+    const lines = formatBaseline(result)
+    const full = `${report}\n## Baseline arm\n\n${lines.map((line) => `- ${line}`).join('\n')}\n`
+    await writeFile(join(run, PRIVATE, `${REPORT}.md`), full, { mode: 0o600 })
+    return full
+  } catch (error) {
+    if (error instanceof RunError) {
+      throw new RunError(`the baseline arm failed: ${error.message}`, error.raw)
+    }
+    throw error
+  }
+}
+
 const summaryOf = (outcome: Outcome, n: number, evaluated: SubmitResult): string => {
   const low =
     outcome === 'pass from luck' || outcome === 'fail' ?
@@ -244,21 +321,28 @@ const summaryOf = (outcome: Outcome, n: number, evaluated: SubmitResult): string
 /**
  * The evaluation of a run: the final check on the frozen set of the passing submit, else of the last submit, else of
  * the current slot files frozen as submit 0. The check calls the model command of the run with the operator token, so
- * the limits of the run do not stop it. It writes `private/evaluation.json`, `private/report.md`, and the two sheets.
+ * the limits of the run do not stop it. It writes `private/evaluation.json`, `private/report.md`, and the contact sheets.
  * Earlier `evaluation.json` and `report.md` move to numbered names. It rejects with a `RunError` when the judge cannot
  * run, and writes no report then. The measures of the report come after the check, so they include its model lines.
  */
 export const evaluateRun = async (
   run: string,
   options: SubmitOptions = {},
+  baseline: BaselineOptions = {},
 ): Promise<{ outcome: Outcome; report: string; summary: string }> => {
   const clock = options.clock ?? realClock
   const facts = await readRun(run)
   const { thresholds } = facts
-  if (thresholds.picture === null || thresholds.set === null) {
+  if (
+    thresholds.picture === null ||
+    thresholds.animation === null ||
+    thresholds.screenshot === null ||
+    thresholds.set === null
+  ) {
     throw new RunError('the run has no thresholds.')
   }
   const names = await slotNames(facts)
+  const gateNames = gateOnlySlots(names, await readAssetSlots(facts.project))
   let chosen = await chooseSubmit(run)
   if (chosen === undefined) {
     const quiet = await waitQuiet(
@@ -270,9 +354,10 @@ export const evaluateRun = async (
     if (!quiet.quiet) {
       throw new NotQuiet(`${quiet.reason}. Wait, then run evaluate again.`)
     }
-    chosen = await freezeCurrent(facts, run, names)
+    chosen = await freezeCurrent(facts, run, [...names, ...gateNames])
   }
   const files = await readFrozen(run, chosen.n, names)
+  const gateFiles = await readFrozen(run, chosen.n, gateNames)
   const criteria = await readCriteriaFile(join(run, PRIVATE, 'criteria.txt')).catch(() => {
     throw new RunError('the criteria file cannot be read.')
   })
@@ -280,6 +365,7 @@ export const evaluateRun = async (
   const host = createModelHost({
     command: [process.execPath, modelBin],
     criteria,
+    leakCheck: facts.leakCheck,
     fixedTexts: await judgeFixedTexts(),
     log: join(run, PRIVATE, 'model.jsonl'),
     env: { WISHEM_IMAGE_TRIAL_RUN: run, WISHEM_IMAGE_TRIAL_OPERATOR: token },
@@ -291,8 +377,10 @@ export const evaluateRun = async (
       run: facts,
       folder: facts.project,
       files,
+      gateFiles,
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
+      criteria,
     })
     raw = await judgeRaw({
       run: facts,
@@ -342,14 +430,26 @@ export const evaluateRun = async (
     )}\n`,
     { mode: 0o600 },
   )
-  const manifest = (await readAssetSlots(facts.project)).slots.filter(({ name }) => names.includes(name))
-  const sheets = drawSheets(manifest, files)
-  await writeFile(join(folder, 'sheet.png'), sheets.one, { mode: 0o600 })
-  await writeFile(join(folder, 'sheet-2x.png'), sheets.two, { mode: 0o600 })
+  await writeContactSheets(folder, await readAssetSlots(facts.project), new Map([...gateFiles, ...files]))
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)
-  const report = reportOf({ facts, at: evaluated.at, chosen, outcome, evaluated, raw, ended, measures, scan })
+  const preflight = await preflightText(run)
+  const writtenSteps = await writtenStepsOf(facts)
+  await writeFile(join(folder, 'run.json'), `${JSON.stringify({ ...facts, writtenSteps }, null, 2)}\n`, { mode: 0o600 })
+  const report = reportOf({
+    facts,
+    at: evaluated.at,
+    chosen,
+    outcome,
+    evaluated,
+    raw,
+    ended,
+    measures,
+    scan,
+    preflight,
+  })
   await writeFile(join(folder, `${REPORT}.md`), report, { mode: 0o600 })
-  return { outcome, report, summary: summaryOf(outcome, chosen.n, evaluated) }
+  const full = facts.baseline === true ? await withBaseline(run, report, baseline) : report
+  return { outcome, report: full, summary: summaryOf(outcome, chosen.n, evaluated) }
 }

@@ -5,7 +5,7 @@ import {
   type CheckProductScriptsOptions,
   type ProductScriptsCheck,
 } from '@thrashplay/wishem-construct-manager/node'
-import type { Id, ProblemList, ProductProblem } from '@thrashplay/wishem-core'
+import type { Id, ProblemList, ProblemThing, ProductProblem } from '@thrashplay/wishem-core'
 import { watchScripts, type PackageLink, type ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { shortId } from '../src/components/entity-name.ts'
 
@@ -97,6 +97,24 @@ const isFileName = (name: string, names: readonly string[]): boolean =>
   name !== '' && !/[\\/\s:]/.test(name) && names.includes(name)
 
 /**
+ * The thing of a script: its name, its component type, and the label `Script <name> · <label of the type>`. A type with
+ * no label gives its first 10 characters.
+ */
+export const scriptThing = (
+  script: string,
+  componentType: Id | undefined,
+  labelOf: (componentType: Id) => string | undefined,
+): Extract<ProblemThing, { kind: 'script' }> => {
+  const label = componentType === undefined ? undefined : (labelOf(componentType) ?? shortId(componentType))
+  return {
+    kind: 'script',
+    script,
+    ...(componentType === undefined ? {} : { componentType }),
+    label: label === undefined ? `Script ${script}` : `Script ${script} · ${label}`,
+  }
+}
+
+/**
  * The rows of the problem list for the result of one check. A check that passes gives no row.
  */
 export const scriptProblemRows = (check: ProductScriptsCheck, context: ScriptProblemsContext): ProductProblem[] => {
@@ -116,14 +134,7 @@ export const scriptProblemRows = (check: ProductScriptsCheck, context: ScriptPro
   }
   const script = scriptOfFile(name, context.names)
   if (script !== undefined) {
-    const componentType = context.componentTypeOf(script)
-    const label = componentType === undefined ? undefined : (context.labelOf(componentType) ?? shortId(componentType))
-    row.thing = {
-      kind: 'script',
-      script,
-      ...(componentType === undefined ? {} : { componentType }),
-      label: label === undefined ? `Script ${script}` : `Script ${script} · ${label}`,
-    }
+    row.thing = scriptThing(script, context.componentTypeOf(script), context.labelOf)
   }
   return [row]
 }

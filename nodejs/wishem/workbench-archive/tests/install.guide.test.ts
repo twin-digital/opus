@@ -139,7 +139,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
   // The launcher: the usage lines and the exit codes.
   const bare = await run('wishem', wishem, [], LAUNCHER_MS, undefined, launcherEnv(), false)
   assert.equal(bare.code, 2)
-  assert.equal(bare.lines.length, 7)
+  assert.equal(bare.lines.length, 8)
   assert.deepEqual(
     bare.lines.map((line) => /^(?:usage: |\s+)(wishem \w+)/.exec(line)?.[1]),
     [
@@ -150,6 +150,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
       'wishem export',
       'wishem test',
       'wishem actions',
+      'wishem id',
     ],
   )
   const unknown = await run('wishem open', wishem, ['open'], LAUNCHER_MS, undefined, launcherEnv(), false)

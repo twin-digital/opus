@@ -16,9 +16,9 @@ const REQUEST_MS = 5_000
 const MESSAGE_MS = 10_000
 const CLOSE_MS = 15_000
 const TEST_MS = 90_000
-// The first save can be lost, so each attempt is short. The attempts give 18 s in total.
-const SAVE_WAIT_MS = 2_000
-const SAVE_ATTEMPTS = 9
+const RELOAD_MS = 2_000
+// The watcher drops a change that follows a change of the same file within 50 ms. The gap is 3 times that.
+const WATCHER_GAP_MS = 150
 // The file shares one Vite cache, so only its first start runs a cold dependency optimizer.
 const CACHE_DIR = process.env.WISHEM_VITE_CACHE_DIR as string
 
@@ -131,24 +131,17 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
         ms,
       )
     /**
-     * Saves the file again with new text until the message comes, because the watcher drops a change that follows a change within 50 ms.
+     * Writes the file after the gap of the watcher and waits for the full reload.
      */
-    const save = async (what: string, file: string, text: (attempt: number) => string) => {
-      for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
-        writeFileSync(file, text(attempt))
-        try {
-          await waitFor(what, reloaded, SAVE_WAIT_MS)
-          return
-        } catch (error) {
-          if (attempt === SAVE_ATTEMPTS) {
-            throw error
-          }
-        }
-      }
+    const saveAfterGap = async (file: string, text: string) => {
+      // eslint-disable-next-line wishem/no-fixed-wait -- the watcher drops a change within 50 ms of the last one
+      await new Promise((done) => setTimeout(done, WATCHER_GAP_MS))
+      writeFileSync(file, text)
+      await waitFor('full reload of the correct file', reloaded, RELOAD_MS)
     }
     await waitFor('connected message', (all) => all.some((text) => text.includes('"connected"')))
     messages.length = 0
-    return { messages, waitFor, save }
+    return { messages, waitFor, saveAfterGap }
   }
 
   const reloaded = (messages: string[]) => messages.some((text) => text.includes('full-reload'))
@@ -268,9 +261,7 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
       await socket.waitFor('full reload of the broken file', reloaded)
       socket.messages.length = 0
 
-      await socket.save('full reload of the correct file', join(project, 'Note.tsx'), (attempt) =>
-        note(`three ${String(attempt)}`),
-      )
+      await socket.saveAfterGap(join(project, 'Note.tsx'), note('three'))
     })
 
     it('sends a full reload for a correct save of a file that was broken before the first request', async () => {
@@ -334,7 +325,7 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
       await socket.waitFor('full reload of the broken file', reloaded)
       socket.messages.length = 0
 
-      await socket.save('full reload of the correct file', file, (attempt) => `${original}\n// ${String(attempt)}\n`)
+      await socket.saveAfterGap(file, original)
     })
 
     it('sends a full reload when a sidecar changes', async () => {

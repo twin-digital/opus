@@ -69,7 +69,7 @@ const watchLink = async () => {
   return { link, port, applied }
 }
 
-const clearCount = (page: Page) => page.getByRole('button', { name: 'Clear count' })
+const clearCount = (page: Page) => page.getByRole('button', { name: 'Clear count', exact: true })
 
 const countField = (page: Page) => page.getByRole('group', { name: 'Counter' }).getByRole('textbox', { name: 'count' })
 
@@ -223,9 +223,12 @@ test('a reference blocks the removal of its entity until Clear target removes th
     const removal = { type: 'product/remove-entity', payload: { entity: SAMPLE_ENTITY } }
     const refused = await port.submit(removal)
     expect(refused.ok).toBe(false)
-    await page.getByRole('button', { name: 'Clear target' }).click()
+    await page.getByRole('button', { name: 'Clear target', exact: true }).click()
     await expect(page.getByRole('combobox', { name: 'target' })).toContainText('No value')
-    await expect(page.getByRole('button', { name: 'Clear target' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByRole('button', { name: 'Clear target', exact: true })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     const accepted = await port.submit(removal)
     expect(accepted.ok).toBe(true)
     await expect(page.getByRole('button', { name: /^Counter, Color/ })).toHaveCount(0)

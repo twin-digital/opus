@@ -59,6 +59,102 @@ describe('hubInputs.rewind', () => {
   })
 })
 
+describe('the mark of a rewind', () => {
+  it('makes the input with the mark', () => {
+    expect(hubInputs.rewind(2, { step: 'undo', redo: 4 })).toEqual({
+      type: REWIND_INPUT_TYPE,
+      payload: { seq: 2, step: 'undo', redo: 4 },
+    })
+    expect(hubInputs.rewind(4, { step: 'redo' })).toEqual({
+      type: REWIND_INPUT_TYPE,
+      payload: { seq: 4, step: 'redo' },
+    })
+  })
+
+  it('keeps an undo mark in the record and uses only seq', async () => {
+    const { hub, keyboard } = running()
+    await send(keyboard, 5)
+    const result = await keyboard.submit(hubInputs.rewind(2, { step: 'undo', redo: 4 }))
+    expect(result).toEqual({ ok: true, seq: 6 })
+    expect(count(hub)).toBe(2)
+    expect(hub.record()[5].payload).toEqual({ seq: 2, step: 'undo', redo: 4 })
+  })
+
+  it('accepts a redo mark with a target after the undo', async () => {
+    const { hub, keyboard } = running()
+    await send(keyboard, 5)
+    await keyboard.submit(hubInputs.rewind(2, { step: 'undo', redo: 4 }))
+    const result = await keyboard.submit(hubInputs.rewind(4, { step: 'redo' }))
+    expect(result).toEqual({ ok: true, seq: 7 })
+    expect(count(hub)).toBe(4)
+    expect(hub.record()[6].payload).toEqual({ seq: 4, step: 'redo' })
+  })
+
+  it('accepts redo at the start and at lastSeq', async () => {
+    const { keyboard } = running()
+    await send(keyboard, 3)
+    expect(await keyboard.submit(hubInputs.rewind(1, { step: 'undo', redo: 0 }))).toMatchObject({ ok: true })
+    expect(await keyboard.submit(hubInputs.rewind(1, { step: 'undo', redo: 4 }))).toMatchObject({ ok: true })
+  })
+
+  it.each([
+    [
+      'an undo with no redo',
+      { seq: 2, step: 'undo' },
+      'payload.redo',
+      'The redo target must be an integer from 0 to 5.',
+    ],
+    ['an unknown step', { seq: 2, step: 'back' }, 'payload.step', "The step of a rewind is 'undo' or 'redo'."],
+    ['a step that is not text', { seq: 2, step: 1 }, 'payload.step', "The step of a rewind is 'undo' or 'redo'."],
+    [
+      'a redo after lastSeq',
+      { seq: 2, step: 'undo', redo: 6 },
+      'payload.redo',
+      'The redo target must be an integer from 0 to 5.',
+    ],
+    [
+      'a negative redo',
+      { seq: 2, step: 'undo', redo: -1 },
+      'payload.redo',
+      'The redo target must be an integer from 0 to 5.',
+    ],
+    [
+      'a fraction redo',
+      { seq: 2, step: 'undo', redo: 1.5 },
+      'payload.redo',
+      'The redo target must be an integer from 0 to 5.',
+    ],
+    [
+      'a redo with a redo target',
+      { seq: 2, step: 'redo', redo: 4 },
+      'payload.redo',
+      'Only an undo rewind has a redo target.',
+    ],
+    ['a redo target with no step', { seq: 2, redo: 4 }, 'payload.redo', 'Only an undo rewind has a redo target.'],
+  ])('rejects %s', async (_name, payload, path, message) => {
+    const { hub, keyboard } = running()
+    await send(keyboard, 5)
+    const before = hub.read()
+    const result = await keyboard.submit({ type: REWIND_INPUT_TYPE, payload })
+    expect(result).toEqual({ ok: false, reason: 'invalid', problems: [{ message, path: path.split('.') }] })
+    expect(hub.read()).toBe(before)
+    expect(hub.record()).toHaveLength(5)
+  })
+
+  it('replays a record with marks to an equal state', async () => {
+    const { hub, keyboard } = running()
+    await send(keyboard, 5)
+    await keyboard.submit(hubInputs.rewind(2, { step: 'undo', redo: 4 }))
+    await keyboard.submit(hubInputs.rewind(4, { step: 'redo' }))
+    const copy = createHub({
+      subsystems: [makeCounter({ applied: [] }), label],
+      record: { start: hub.recordStart(), inputs: hub.record() },
+    })
+    expect(copy.read()).toEqual(hub.read())
+    expect(copy.record()).toEqual(hub.record())
+  })
+})
+
 describe('a rewind returns the construct to an earlier point', () => {
   it('after five inputs, rewinds to the input 2', async () => {
     const { hub, keyboard } = running()

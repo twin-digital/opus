@@ -1,13 +1,17 @@
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { calibrate, formatCalibration } from './calibrate.js'
 import { runBaseline, formatBaseline, type BaselineOptions } from './baseline.js'
 import { compareBaseline } from './compare-baseline.js'
 import { compareRuns } from './compare.js'
 import { RunError } from './config.js'
+import { runDesigner } from './designer.js'
 import { evaluateRun } from './evaluate.js'
 import { startGateway } from './gateway.js'
 import { formatMeasures, measureRun, writeMeasures } from './measures.js'
-import { initRun, startRun } from './run.js'
+import { copyPictures } from './pictures.js'
+import { preflight, type Colour } from './preflight.js'
+import { initRun, readRun, startRun } from './run.js'
 import { scanTranscript } from './scan.js'
 import { formatResult, formatStatus, NotQuiet, runStatus, submit, type SubmitOptions } from './submit.js'
 
@@ -17,13 +21,16 @@ export interface CliIo {
 }
 
 export const USAGE = `usage:
-  wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file>
+  wishem-image-trial init <run> --project <copy> --config <file> --brief <file> --criteria <file> [--vision <file>]
   wishem-image-trial start <run>
   wishem-image-trial gateway <run> [--port <n>] [--image-service <url>]
   wishem-image-trial submit <run>
   wishem-image-trial status <run>
+  wishem-image-trial pictures <run>
+  wishem-image-trial preflight <run>
+  wishem-image-trial designer <run>
   wishem-image-trial measures <run>
-  wishem-image-trial evaluate <run>
+  wishem-image-trial evaluate <run> [--image-service <url>]
   wishem-image-trial baseline <run> [--image-service <url>]
   wishem-image-trial compare <run> <run> [<run> ...]
   wishem-image-trial compare <run> --baseline
@@ -45,6 +52,7 @@ export interface CliOptions {
   clock?: () => number
   submit?: SubmitOptions
   baseline?: BaselineOptions
+  preflight?: { driver?: string; colour?: Colour }
   /**
    * Ends the command `gateway`. The default is `SIGTERM` or `SIGINT`.
    */
@@ -72,6 +80,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         config: { type: 'string' },
         brief: { type: 'string' },
         criteria: { type: 'string' },
+        vision: { type: 'string' },
         port: { type: 'string' },
         'image-service': { type: 'string' },
         pictures: { type: 'string' },
@@ -99,6 +108,7 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
         config,
         brief,
         criteria,
+        ...(parsed.values.vision === undefined ? {} : { vision: parsed.values.vision }),
         repo: options.repo,
       })
       io.out(`init: ${run}\n`)
@@ -131,6 +141,19 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
       io.out(`${formatResult(await submit(run, options.submit)).join('\n')}\n`)
       return 0
     }
+    if (command === 'pictures' && count === 2) {
+      const { files, lines } = await copyPictures(run)
+      io.out(
+        `${[...lines, `pictures: ${String(files.length)} files in ${join((await readRun(run)).work ?? '', 'pictures')}`].join('\n')}\n`,
+      )
+      return 0
+    }
+    if (command === 'preflight' && count === 2) {
+      return (await preflight(run, { ...options.preflight, io })).pass ? 0 : 1
+    }
+    if (command === 'designer' && count === 2) {
+      return await runDesigner(run, { io })
+    }
     if (command === 'measures' && count === 2) {
       const measures = await measureRun(run)
       await writeMeasures(run, measures)
@@ -138,7 +161,9 @@ export const runCli = async (argv: string[], options: CliOptions = {}): Promise<
       return 0
     }
     if (command === 'evaluate' && count === 2) {
-      io.out(`${(await evaluateRun(run, options.submit)).summary}\n`)
+      const imageService = parsed.values['image-service']
+      const arm = { ...(imageService === undefined ? {} : { imageService }), ...options.baseline }
+      io.out(`${(await evaluateRun(run, options.submit, arm)).summary}\n`)
       return 0
     }
     if (command === 'baseline' && count === 2) {

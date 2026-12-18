@@ -45,3 +45,8 @@ export const startExport = exportInputs.start
  * The address of the file of the done export. `scripts/export-routes.ts` serves it.
  */
 export const EXPORT_DOWNLOAD_PATH = '/@wishem/export/download'
+
+/**
+ * The address of the guide of the project. `scripts/guide-routes.ts` serves it.
+ */
+export const GUIDE_PATH = '/@wishem/guide'

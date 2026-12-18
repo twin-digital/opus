@@ -15,12 +15,15 @@ import {
   attachChangeUndo,
   createChangeList,
   createClaudeAdapter,
+  createCodeChecker,
   createWishList,
   isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
   type ChangeUndoRunner,
+  type ClaudeAdapterOptions,
+  type CodeChecker,
   type CodeCheckerOptions,
   type PackageView,
   type ToolServer,
@@ -29,6 +32,7 @@ import { createBuildState } from '@thrashplay/wishem-product-build/part'
 import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
 import { createExportState, EXPORT_ID, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { exportPlugin } from './export-routes.ts'
+import { guidePlugin } from './guide-routes.ts'
 import { attachExportRunner, type ExportRunner } from './export-runner.ts'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
@@ -93,6 +97,7 @@ import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { startCodeCheckProblems } from './code-check-problems.ts'
 import { startScriptProblems } from './script-problems.ts'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { startModelService } from './model-service.ts'
@@ -287,6 +292,11 @@ export interface WorkbenchOptions {
    * For tests: the options of the code checker of the tool server.
    */
   checker?: CodeCheckerOptions
+  /**
+   * The code check of the product files. Default: a new checker with the default limits.
+   * `checker` is the checker of the problems source only, not the checker of the tool server.
+   */
+  codeCheck?: { checker?: CodeChecker; checkerOptions?: CodeCheckerOptions }
   /**
    * For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result.
    */
@@ -1613,19 +1623,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw new StartError('the tool server cannot start')
   }
 
-  const agentModel =
-    options.agentModel ?? (process.env.WISHEM_AGENT_MODEL === '' ? undefined : process.env.WISHEM_AGENT_MODEL)
   let agent: AgentRunner
   try {
     agent = attachAgent({
       hub: construct.hub,
       tools,
-      adapter:
-        options.agent ??
-        createClaudeAdapter({
-          ...(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
-          ...(agentModel === undefined ? {} : { model: agentModel }),
-        }),
+      adapter: options.agent ?? createClaudeAdapter(claudeAdapterOptions(options, process.env)),
       ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
       onTimes: wishTimesWriter({ folder: model, log }),
       log,
@@ -1757,6 +1760,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
                 readPart: () => construct.hub.read()[EXPORT_ID] as ExportPart | undefined,
               }),
             ]),
+          guidePlugin({ file: () => (project === undefined ? undefined : join(project.root, 'PROJECT-GUIDE.md')) }),
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
@@ -1826,6 +1830,43 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   log(`wishem: secret store at ${secretStore.file}`)
   log(`wishem: workbench at ${pageUrl}`)
   sessionState.printed = true
+  const codeCheckFolders = {
+    ...(productScripts === undefined ? {} : { scripts: resolve(productScripts) }),
+    ...(productViews === undefined ? {} : { views: resolve(productViews) }),
+  }
+  const codeCheck =
+    product !== undefined && construct.problems !== undefined && Object.keys(codeCheckFolders).length > 0 ?
+      startCodeCheckProblems({
+        hub: construct.hub,
+        list: construct.problems,
+        checker: options.codeCheck?.checker ?? createCodeChecker(options.codeCheck?.checkerOptions),
+        folders: codeCheckFolders,
+        log: (line: string) => {
+          log(`wishem: check: ${line}`)
+        },
+        ...(process.env.WISHEM_TEST_CODE_CHECK_LOG === '1' ?
+          {
+            testLog: (line: string) => {
+              log(line)
+            },
+          }
+        : {}),
+      })
+    : undefined
+  if (codeCheck !== undefined) {
+    if (stopSignal?.aborted === true) {
+      codeCheck.close().catch(() => undefined)
+    } else {
+      stopSignal?.addEventListener(
+        'abort',
+        () => {
+          codeCheck.close().catch(() => undefined)
+        },
+        { once: true },
+      )
+    }
+    codeCheck.start()
+  }
   attachSessionWhenReady()
 
   const keeper =
@@ -1850,6 +1891,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     ...(construct.problems === undefined ? {} : { problems: construct.problems }),
     fatal,
     close: async () => {
+      await codeCheck?.close()
       viewProblems?.close()
       sessionState.detach?.()
       try {
@@ -2058,10 +2100,30 @@ export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   }
 }
 
+/**
+ * Parses the command-line arguments into options. Throws an `Error` for an argument that is not correct.
+ */
+export const optionsFromArgs = (args: readonly string[]): WorkbenchOptions =>
+  optionsFromValues(parseArgs({ args: [...args], options: OPTION_SPEC }).values)
+
+/**
+ * The options of the Claude adapter: the command, and the model from `agentModel`, else from `WISHEM_AGENT_MODEL`.
+ */
+export const claudeAdapterOptions = (
+  options: Pick<WorkbenchOptions, 'claudeCommand' | 'agentModel'>,
+  env: NodeJS.ProcessEnv,
+): ClaudeAdapterOptions => {
+  const model = options.agentModel ?? (env.WISHEM_AGENT_MODEL === '' ? undefined : env.WISHEM_AGENT_MODEL)
+  return {
+    ...(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+    ...(model === undefined ? {} : { model }),
+  }
+}
+
 const main = async () => {
   let options: WorkbenchOptions
   try {
-    options = optionsFromValues(parseArgs({ options: OPTION_SPEC }).values)
+    options = optionsFromArgs(process.argv.slice(2))
   } catch (error) {
     return exitAfter(error)
   }

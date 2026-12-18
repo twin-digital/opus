@@ -523,7 +523,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       return
     }
     const removed = part.wishes.filter((item) => item.seq > plan.rewind && item.wish !== entry.wish)
-    const rewind = await input.submit(hubInputs.rewind(plan.rewind))
+    const rewind = await input.submit(hubInputs.rewind(plan.rewind, { step: 'undo', redo: recorded.seq - 1 }))
     if (!rewind.ok) {
       await refuse(problemsOf(rewind))
       return

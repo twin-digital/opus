@@ -12,6 +12,7 @@ Check each of these items:
 
 - Each **Agreed** item and each requirement of the issue is in the plan. The plan does not drop or reduce a feature that the owner named.
 - The architecture document (`nodejs/wishem/docs/architecture/README.md` and `render.mjs`) and each README show each package, process, relationship, and import that the change adds, changes, or removes.
+- Each task that adds a command, or that adds a read or a write of a store, names the row of the container table and the edit of the alt text that it changes, in `nodejs/wishem/docs/architecture/README.md`. A task with no such name is a finding of the grade Important.
 - A delta spec that modifies a requirement copies the current text of `main` for that requirement, with each scenario that `main` has.
 - The expected results of "The test guide" come from a real run on `main` where the behavior exists, or say clearly that they are the result after the change.
 - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.

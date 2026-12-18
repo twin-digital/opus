@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readAssetSlots } from '@thrashplay/wishem-trial-game'
 import { describe, expect, it } from 'vitest'
 import { parseConfig, RunError } from './config.js'
 import { gateSetProblem } from './final-check.js'
+import { designerSettings, type DesignerSettings } from './run.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -23,13 +25,68 @@ describe('run-config.example.json', () => {
   it('is a valid configuration with a pin path', async () => {
     const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
 
-    const { config } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', SLOTS)
+    const names = (await readAssetSlots()).slots.map((slot) => slot.name)
+    const { config, checkSlots } = parseConfig(JSON.stringify({ ...data, pin: '/made/up/pin' }), 'example', () =>
+      Promise.resolve(names),
+    )
 
-    expect(config.limits).toMatchObject({ runUsd: 10, slotUsd: 1.5, minutes: 180 })
-    expect(config.thresholds).toEqual({ picture: null, set: null })
+    await expect(checkSlots()).resolves.toBeUndefined()
+    expect(config.limits).toMatchObject({ runUsd: 25, slotUsd: 3, groupUsd: 3, minutes: 300, modelCalls: null })
+    const grouped = Object.values(config.limits.groups ?? {}).flat()
+    expect(grouped.length).toBeGreaterThan(0)
+    for (const slot of grouped) {
+      expect(names).toContain(slot)
+    }
+    expect(config.thresholds).toEqual({ picture: null, animation: null, screenshot: null, set: null })
     expect(config.judge.samples).toBe(5)
     expect(config.slots).toBe('all')
     expect(gateSetProblem(config.gates)).toBeUndefined()
+  })
+
+  it('has leakCheck off and baseline true', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as Record<string, unknown>
+
+    expect(data.leakCheck).toBe('off')
+    expect(data.baseline).toBe(true)
+  })
+
+  it('has the gate set of trial 2 with the defaults, and no pair', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as { gates: Record<string, unknown> }
+
+    expect(data.gates).toEqual({
+      palette: { colours: 24 },
+      body: { share: 80 },
+      setPalette: { colours: 24 },
+      frames: { differMin: 8, differMax: 25, explosionDifferMin: 15, explosionDifferMax: 40, silhouette: 10 },
+      growth: { grow: 10 },
+      series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+      seams: { ratio: 3 },
+      contrast: { lightness: 13.5 },
+      'artifacts.lines': { minRun: 8, thick: 2, step: 20, sides: 8, share: 20 },
+    })
+  })
+
+  it('has the groups of the fixture: each animation, the shield block, and the floor', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as {
+      limits: { groups: Record<string, string[]> }
+    }
+    const { slots, animations, floor } = await readAssetSlots()
+
+    expect(data.limits.groups).toEqual({
+      ...Object.fromEntries(animations.map(({ name, frames }) => [name, frames])),
+      'shield-block': slots.map(({ name }) => name).filter((name) => name.startsWith('shield-block')),
+      floor: Object.values(floor.tiles),
+    })
+    expect(Object.keys(data.limits.groups)).toEqual([
+      'enemy-a',
+      'enemy-b',
+      'enemy-c',
+      'explosion',
+      'shield-block',
+      'floor',
+    ])
+    expect(data.limits.groups['shield-block']).toHaveLength(3)
+    expect(data.limits.groups.floor).toHaveLength(12)
   })
 
   it('holds no path of a machine and no text of the trial', async () => {
@@ -40,10 +97,12 @@ describe('run-config.example.json', () => {
     expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(
       [
         'agentModel',
+        'baseline',
         'designerModel',
         'gatewayPort',
         'gates',
         'judge',
+        'leakCheck',
         'limits',
         'run',
         'slots',
@@ -55,27 +114,30 @@ describe('run-config.example.json', () => {
 })
 
 describe('designer-settings.example.json', () => {
-  const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/SECRET-STORE', '/PATH/TO/PIN']
+  const PLACES = ['/PATH/TO/RUN/private', '/PATH/TO/TRIAL-KIT', '/PATH/TO/PIN', '/PATH/TO/SECRET-STORE/secrets.json']
 
-  const read = async (): Promise<{ permissions: { allow: string[]; deny: string[] } }> =>
-    JSON.parse(await readExample('designer-settings.example.json')) as {
-      permissions: { allow: string[]; deny: string[] }
-    }
+  const read = async (): Promise<DesignerSettings> =>
+    JSON.parse(await readExample('designer-settings.example.json')) as DesignerSettings
+
+  it('has the keys and the rule forms that init writes', async () => {
+    const made = designerSettings({
+      run: '/PATH/TO/RUN',
+      project: '/PATH/TO/COPY',
+      work: '/PATH/TO/RUN/work',
+      kit: ['/PATH/TO/TRIAL-KIT'],
+      pin: '/PATH/TO/PIN',
+      stores: ['/PATH/TO/SECRET-STORE/secrets.json'],
+    })
+
+    expect(await read()).toEqual(made)
+  })
 
   it('denies Read and Bash on each private place', async () => {
     const { deny } = (await read()).permissions
 
     for (const place of PLACES) {
-      expect(deny).toContain(`Read(/${place}/**)`)
+      expect(deny.some((rule) => rule.startsWith('Read(//') && rule.includes(place))).toBe(true)
       expect(deny.some((rule) => rule.startsWith('Bash(') && rule.includes(place))).toBe(true)
-    }
-  })
-
-  it('writes each Read deny rule with an absolute path', async () => {
-    const { deny } = (await read()).permissions
-
-    for (const rule of deny.filter((r) => r.startsWith('Read('))) {
-      expect(rule.startsWith('Read(//')).toBe(true)
     }
   })
 
@@ -83,16 +145,6 @@ describe('designer-settings.example.json', () => {
     const { deny } = (await read()).permissions
 
     expect(deny.filter((rule) => rule.startsWith('Grep(') || rule.startsWith('Glob('))).toEqual([])
-  })
-
-  it('allows only the driver, submit, and status', async () => {
-    const { allow } = (await read()).permissions
-
-    expect(allow).toEqual([
-      'Bash(wishem-driver *)',
-      'Bash(wishem-image-trial submit /PATH/TO/RUN)',
-      'Bash(wishem-image-trial status /PATH/TO/RUN)',
-    ])
   })
 
   it('holds no text of the trial', async () => {

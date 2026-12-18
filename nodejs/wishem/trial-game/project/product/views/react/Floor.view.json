@@ -1,0 +1,18 @@
+{
+  "kind": "react",
+  "componentType": "ct_dc85a9f8-939e-4cd2-bd3e-a34e9c8b3c46",
+  "props": {
+    "base": "fld_a0170716-a679-4c8a-b6c6-de024185dce3",
+    "base2": "fld_a8b5783f-2381-469f-a0af-dc67214a9ef8",
+    "patch": "fld_df4f2455-20b1-44a1-89bc-9bb772f92c98",
+    "patch2": "fld_c3b727e4-d34c-4c7b-b27f-73bb7d501f31",
+    "edgeN": "fld_2d4395f1-1ad2-42dd-9fdb-9b6779933b99",
+    "edgeE": "fld_5e768dfe-2d76-4535-b8c8-185dfad05669",
+    "edgeS": "fld_97acb187-a6fa-400f-b635-1302c59ae740",
+    "edgeW": "fld_227efde8-434a-44fe-ad57-765e44dbb3a3",
+    "cornerNw": "fld_14e8eec8-7bad-41fe-ba60-b130f1f73d05",
+    "cornerNe": "fld_3fcdcbdb-5760-4684-a30c-19c94427342b",
+    "cornerSe": "fld_9c7ea2ca-b5b2-435d-b42d-1c58548d5a47",
+    "cornerSw": "fld_5a98ac51-8e40-42dc-88de-d8e4059adf21"
+  }
+}

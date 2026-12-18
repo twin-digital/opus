@@ -1,0 +1,78 @@
+{
+  "id": "ct_dc85a9f8-939e-4cd2-bd3e-a34e9c8b3c46",
+  "label": "Floor",
+  "fields": [
+    {
+      "id": "fld_a0170716-a679-4c8a-b6c6-de024185dce3",
+      "label": "base",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_a8b5783f-2381-469f-a0af-dc67214a9ef8",
+      "label": "base 2",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_df4f2455-20b1-44a1-89bc-9bb772f92c98",
+      "label": "patch",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_c3b727e4-d34c-4c7b-b27f-73bb7d501f31",
+      "label": "patch 2",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_2d4395f1-1ad2-42dd-9fdb-9b6779933b99",
+      "label": "edge n",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_5e768dfe-2d76-4535-b8c8-185dfad05669",
+      "label": "edge e",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_97acb187-a6fa-400f-b635-1302c59ae740",
+      "label": "edge s",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_227efde8-434a-44fe-ad57-765e44dbb3a3",
+      "label": "edge w",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_14e8eec8-7bad-41fe-ba60-b130f1f73d05",
+      "label": "corner nw",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_3fcdcbdb-5760-4684-a30c-19c94427342b",
+      "label": "corner ne",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_9c7ea2ca-b5b2-435d-b42d-1c58548d5a47",
+      "label": "corner se",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    },
+    {
+      "id": "fld_5a98ac51-8e40-42dc-88de-d8e4059adf21",
+      "label": "corner sw",
+      "type": "asset",
+      "requires": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2"
+    }
+  ]
+}

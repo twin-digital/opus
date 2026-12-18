@@ -98,7 +98,7 @@ test('step 7: a drag of text keeps its behavior, and a drag of files shows the o
   await expect(overlay).toHaveCount(0, WAIT)
   expect(await dragEventOf(page, 'dragenter', 'files')).toBe(true)
   await expect(overlay).toBeVisible(WAIT)
-  await expect(overlay).toContainText('Drop PNG files to add assets to the product', WAIT)
+  await expect(overlay).toContainText('Drop files to add assets to the product', WAIT)
   await dragEventOf(page, 'dragleave', 'files', false)
   await expect(overlay).toBeVisible(WAIT)
   await dragEventOf(page, 'dragleave', 'files', true)

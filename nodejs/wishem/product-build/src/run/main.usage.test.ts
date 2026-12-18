@@ -111,6 +111,17 @@ describe('run.mjs of a real build: the options and the start', () => {
     expect(linkOf(started.output())).toBeUndefined()
   })
 
+  it('ends with exit code 2 for a Godot kill limit that is not a positive integer', { timeout: FAST_MS }, async () => {
+    const started = runProduct(build.folder, ['--port', '0'], {
+      env: { WISHEM_TEST_GODOT_KILL_MS: '0' },
+      exitMs: FAST_MS,
+    })
+
+    expect(await started.exit).toBe(2)
+    expect(started.output()).toContain('WISHEM_TEST_GODOT_KILL_MS must be a positive integer, not "0"')
+    expect(linkOf(started.output())).toBeUndefined()
+  })
+
   it('keeps a construct process that listens in the start limit', { timeout: RUN_MS }, async () => {
     const spawnedAt = Date.now()
     const started = runProduct(build.folder, ['--port', '0'], {

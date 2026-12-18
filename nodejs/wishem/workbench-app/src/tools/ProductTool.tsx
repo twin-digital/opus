@@ -18,7 +18,6 @@ import {
   GENERATE_TYPE,
   projectCost,
   readPipelines,
-  runPlan,
   type NewId,
   type Plan,
 } from '@thrashplay/wishem-image-pipeline'
@@ -47,7 +46,7 @@ import type { IdPrefix } from './new-id.js'
 import { problemMarks } from '../components/problem-place.js'
 import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
-import { pagePipelineHost } from './pipeline-host.js'
+import { runGroupedPlan } from './pipeline-host.js'
 import { runState } from './run-state.js'
 import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
@@ -128,6 +127,10 @@ export interface ProductToolProps {
    * Called by the button `Show problems` of the message of a product model that is not correct.
    */
   onShowProblems?: () => void
+  /**
+   * A new `n` sets the select Model to `Game` and opens the form of `New component type`.
+   */
+  newTypeRequest?: { n: number }
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
@@ -152,7 +155,7 @@ const NewImage = ({
 }) => {
   const state = usePipelineState()
   const run = async (plan: Plan) => {
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'add a picture')
     return outcome.ok ? undefined : outcome.problem
   }
   return state ? <NewImageDialog state={state} run={run} onCreated={onCreated} onClose={onClose} /> : null
@@ -198,7 +201,7 @@ const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose:
   }, [state])
 
   const run = async (plan: Plan) => {
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'collect garbage')
     return outcome.ok ? undefined : outcome.problem
   }
 
@@ -259,6 +262,7 @@ export const ProductTool = ({
   reveal,
   pick,
   onShowProblems,
+  newTypeRequest,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -281,6 +285,9 @@ export const ProductTool = ({
   const [seen, setSeen] = useState<number>()
   // The last `n` of `pick` that the tool read.
   const [seenPick, setSeenPick] = useState<number>()
+  // The last `n` of `newTypeRequest` that the tool read, and the count that opens the form.
+  const [seenNewType, setSeenNewType] = useState<number>()
+  const [openNewType, setOpenNewType] = useState<number>()
   const picked = useRef<Id>(undefined)
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
@@ -327,7 +334,7 @@ export const ProductTool = ({
       stageTypes: [],
     }
     const plan = actions.newImageAsset(state, { source: 'generate' }, newPlanId)
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'generate a picture')
     if (!outcome.ok) {
       setGenerateProblem(outcome.problem)
     } else if (plan.ok) {
@@ -427,6 +434,20 @@ export const ProductTool = ({
     setMark(undefined)
     setSelected({ kind: 'entity', id: pick.entity })
     picked.current = pick.entity
+  }
+
+  // A new request of the stage sets the select Model to `Game` and opens the form of `New component type`.
+  if (newTypeRequest === undefined) {
+    if (seenNewType !== undefined) {
+      setSeenNewType(undefined)
+    }
+  } else if (newTypeRequest.n !== seenNewType) {
+    setSeenNewType(newTypeRequest.n)
+    setSource('product')
+    setCreated(undefined)
+    setMark(undefined)
+    setSelected(undefined)
+    setOpenNewType(newTypeRequest.n)
   }
 
   // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
@@ -570,6 +591,7 @@ export const ProductTool = ({
         marks={marks}
         onSource={(next) => {
           setMark(undefined)
+          setOpenNewType(undefined)
           setSource(next)
           setSelected(undefined)
           setCreated(undefined)
@@ -627,6 +649,7 @@ export const ProductTool = ({
             onOpenType({ target: source, type, origin: 'list' })
           })
         }
+        {...(openNewType !== undefined && { openNewType })}
         newType={
           input && {
             create: async (label) => {

@@ -42,6 +42,17 @@ The hub takes the last checkpoint at or before the target. It gives the inputs a
 
 A target that is not an integer, is before the start of the record, or is after `hub.seq` gives the rejection `invalid` with a problem at the path `['payload', 'seq']`. A rejected rewind changes nothing. When a model subsystem throws while it applies an input again, the hub changes nothing and the promise of `submit` rejects with the error. Each other type `hub/<name>` gives the rejection `unknown-type`.
 
+### The mark of a rewind
+
+The payload of `hub/rewind` can have a mark of an undo control. `{ seq, step: 'undo', redo }` marks an undo: `redo` is an integer from the start of the record to `hub.seq`, and it is the target that gives the state before the undo request. `{ seq, step: 'redo' }` marks a redo and has no `redo`. `hubInputs.rewind(seq, mark?)` adds the mark, and the type `RewindMark` describes it.
+
+A form that is not correct gives the rejection `invalid` with a problem at `['payload', 'step']` or `['payload', 'redo']`, and the record does not change. The hub keeps the mark in the record and uses only `seq` for the state. A replay of a record with marks gives the same state.
+
+```ts
+await port.submit(hubInputs.rewind(2, { step: 'undo', redo: 4 }))
+await port.submit(hubInputs.rewind(4, { step: 'redo' }))
+```
+
 ### Limit the sources of a rewind
 
 The option `rewindSources` is a list of the IDs of the subsystems that can send `hub/rewind`. With no list, each input subsystem can send it. When the list is given, the hub rejects a rewind from each other source with the reason `not-permitted`, before the input gets a sequence number. The rejection changes nothing. Other input types are not limited. The hub does not check the inputs of `options.record`. `createHub` throws a `HubConfigurationError` that names a source that is not an ID.

@@ -2,33 +2,72 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { writePng } from '@thrashplay/wishem-art-judge'
+import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { loadJudge, type ModelCall } from '@thrashplay/wishem-image-pipeline/node'
+import { sceneOf } from '@thrashplay/wishem-trial-game'
 import { ModelCommandError } from '@thrashplay/wishem-scripts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { finalCheck } from './final-check.js'
+import { finalCheck, finalCheckGates, gateOnlySlots, seamPairs } from './final-check.js'
 import { madeInWishem, type Made } from './made.js'
+import { drawScreenshot } from './scene.js'
 import type { RunFacts } from './run.js'
 
 vi.mock('./made.js', () => ({ madeInWishem: vi.fn() }))
 
+const FRAMES = (name: string, count = 4): string[] => [
+  name,
+  ...Array.from({ length: count - 1 }, (_, i) => `${name}-${String(i + 2)}`),
+]
+const FLOOR_TILES: Record<string, string> = {
+  '.': 'floor-base',
+  ':': 'floor-base-2',
+  p: 'floor-patch',
+  q: 'floor-patch-2',
+  n: 'floor-edge-n',
+  e: 'floor-edge-e',
+  s: 'floor-edge-s',
+  w: 'floor-edge-w',
+  A: 'floor-corner-nw',
+  B: 'floor-corner-ne',
+  C: 'floor-corner-se',
+  D: 'floor-corner-sw',
+}
+const TILE = 4
+
 const SLOTS = [
   { name: 'player-ship', width: 8, height: 8 },
-  { name: 'enemy-a', width: 8, height: 8 },
-  { name: 'enemy-a-2', width: 8, height: 8 },
+  ...['enemy-a', 'enemy-b', 'enemy-c'].flatMap((name) => FRAMES(name).map((n) => ({ name: n, width: 8, height: 8 }))),
+  { name: 'player-shot', width: 4, height: 8 },
   { name: 'enemy-shot', width: 4, height: 8 },
-  { name: 'shield-block', width: 8, height: 8 },
-  { name: 'shield-block-2', width: 8, height: 8 },
-  { name: 'shield-block-3', width: 8, height: 8 },
-  { name: 'background', width: 12, height: 12 },
+  ...FRAMES('explosion').map((name) => ({ name, width: 8, height: 8 })),
+  ...FRAMES('shield-block', 3).map((name) => ({ name, width: 8, height: 8 })),
+  { name: 'lives-icon', width: 8, height: 8 },
+  ...Object.values(FLOOR_TILES).map((name) => ({ name, width: TILE, height: TILE })),
 ]
 const NAMES = SLOTS.map(({ name }) => name)
+const FLOOR_NAMES = Object.values(FLOOR_TILES)
+
+const MANIFEST = {
+  slots: SLOTS.map((s) => ({ ...s, description: '' })),
+  animations: [
+    ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ({ name, frames: FRAMES(name), loop: true, frameTicks: null })),
+    { name: 'explosion', frames: FRAMES('explosion'), loop: false, frameTicks: 2 },
+  ],
+  floor: {
+    tile: TILE,
+    columns: 3,
+    rows: 2,
+    patch: { column: 1, row: 0, size: 1 },
+    tiles: FLOOR_TILES,
+    layout: ['.:p', '.nA'],
+  },
+}
 
 type Painter = (x: number, y: number) => readonly number[] | undefined
 
 const RED = [200, 30, 30, 255]
 const BLUE = [30, 30, 200, 255]
-const GREEN = [30, 200, 30, 255]
+const LIGHT = [230, 230, 230, 255]
 
 const picture = (width: number, height: number, paint: Painter): Uint8Array => {
   const data = new Uint8Array(width * height * 4)
@@ -52,18 +91,44 @@ const block =
     return x < w / 2 !== flip ? RED : BLUE
   }
 
+/**
+ * The red square of the explosion: the frame number 1 to 4 gives 2, 4, 6, and 5 pixels.
+ */
+const burst =
+  (frame: number): Painter =>
+  (x, y) => {
+    const side = frame === 4 ? 5 : frame * 2
+    return x < side && y < side ? RED : undefined
+  }
+
+const goodPicture = (name: string, width: number, height: number): Uint8Array => {
+  const frame = /-(\d)$/.exec(name)
+  const n = frame === null ? 1 : Number(frame[1])
+  if (FLOOR_NAMES.includes(name)) {
+    return picture(width, height, () => LIGHT)
+  }
+  if (name.startsWith('explosion')) {
+    return picture(width, height, burst(n))
+  }
+  if (name.startsWith('shield-block')) {
+    return picture(
+      width,
+      height,
+      block(
+        width,
+        height,
+        false,
+        n === 1 ? 6
+        : n === 2 ? 4
+        : 2,
+      ),
+    )
+  }
+  return picture(width, height, block(width, height, n % 2 === 0))
+}
+
 const goodFiles = (): Map<string, Uint8Array> =>
-  new Map(
-    SLOTS.map(({ name, width, height }) => {
-      const paint: Painter =
-        name === 'background' ? () => GREEN
-        : name === 'enemy-a-2' ? block(width, height, true)
-        : name === 'shield-block-2' ? block(width, height, false, 4)
-        : name === 'shield-block-3' ? block(width, height, false, 2)
-        : block(width, height)
-      return [name, picture(width, height, paint)]
-    }),
-  )
+  new Map(SLOTS.map(({ name, width, height }) => [name, goodPicture(name, width, height)]))
 
 const GATES = {
   size: {},
@@ -71,9 +136,26 @@ const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
+
+/**
+ * The set gates of a run of all slots, in order, as `[check, on]`.
+ */
+const SET_GATES: [string, string | undefined][] = [
+  ['setPalette', undefined],
+  ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['frames', name]),
+  ['growth', 'explosion'],
+  ['series', 'shield-block'],
+  ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['artifacts.lines', name]),
+  ['seams', undefined],
+  ...NAMES.filter((name) => !FLOOR_NAMES.includes(name)).map((name): [string, string] => ['contrast', name]),
+]
 
 const runFacts = (over: Partial<RunFacts> = {}): RunFacts => ({
   trial: 't',
@@ -82,7 +164,7 @@ const runFacts = (over: Partial<RunFacts> = {}): RunFacts => ({
   gatewayPort: 1,
   limits: { runUsd: 1, slotUsd: 1, minutes: 1, modelCalls: 100 },
   slots: 'all',
-  thresholds: { picture: 60, set: 50 },
+  thresholds: { picture: 60, animation: 60, screenshot: 60, set: 50 },
   gates: GATES,
   judge: { samples: 1, model: 'm', checkModel: 'c' },
   designerModel: 'd',
@@ -102,27 +184,63 @@ interface Calls {
   asks: string[]
   sets: { names: string[]; images: number }[]
   checks: number
+  animations: { text: string; images: number }[]
+  screenshots: { text: string; images: Uint8Array[] }[]
+  order: string[]
 }
+
+interface Scores {
+  animation?: Readonly<Record<string, number>> | number
+  screenshot?: number
+  // A text in place of the answer, by the kind of the call.
+  broken?: 'animation' | 'screenshot'
+}
+
+const answer = (score: number, note = 'The shape is clear.') =>
+  Promise.resolve({ text: JSON.stringify({ score, notes: [note] }), tokens: 1 })
 
 /**
  * A model call: the pictures get `scores` in order, the set gets `setScore`, a leak check says no leak.
  */
-const fakeCall = (scores: readonly number[], setScore: number): { call: ModelCall; calls: Calls } => {
-  const calls: Calls = { pictures: 0, asks: [], sets: [], checks: 0 }
+const fakeCall = (
+  scores: readonly number[],
+  setScore: number,
+  more: Scores = {},
+): { call: ModelCall; calls: Calls } => {
+  const calls: Calls = { pictures: 0, asks: [], sets: [], checks: 0, animations: [], screenshots: [], order: [] }
   const call: ModelCall = (request) => {
     if (request.images.length === 0) {
       calls.checks += 1
       return Promise.resolve({ text: JSON.stringify({ leak: false, reason: '' }), tokens: 1 })
     }
+    if (request.text.startsWith('Animation: ')) {
+      const name = /^Animation: ([^.]+)\./.exec(request.text)?.[1] ?? ''
+      calls.animations.push({ text: request.text, images: request.images.length })
+      calls.order.push(`animation:${name}`)
+      if (more.broken === 'animation') {
+        return Promise.resolve({ text: 'not json', tokens: 1 })
+      }
+      const given = more.animation
+      return answer(typeof given === 'number' ? given : (given?.[name] ?? 80), 'The frames keep one body.')
+    }
+    if (request.text.startsWith('Screenshot: ')) {
+      calls.screenshots.push({ text: request.text, images: [...request.images] })
+      calls.order.push('screenshot')
+      return more.broken === 'screenshot' ?
+          Promise.resolve({ text: 'not json', tokens: 1 })
+        : answer(more.screenshot ?? 80, 'The stage is readable.')
+    }
     if (request.text.includes('a.png:')) {
+      calls.order.push('set')
       calls.sets.push({
-        names: [...request.text.matchAll(/^[a-z]\.png: (.*)$/gm)].map((m) => m[1]),
+        names: [...request.text.matchAll(/^(?:.|p\d+)\.png: (.*)$/gm)].map((m) => m[1]),
         images: request.images.length,
       })
       return Promise.resolve({ text: JSON.stringify({ score: setScore, notes: ['The set is even.'] }), tokens: 1 })
     }
     const score = scores[calls.pictures] ?? 0
     calls.pictures += 1
+    calls.order.push('picture')
     calls.asks.push(request.text)
     expect(request.images).toHaveLength(1)
     return Promise.resolve({ text: JSON.stringify({ score, notes: ['The shape is clear.'] }), tokens: 1 })
@@ -135,10 +253,7 @@ let folder: string
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'final-check-'))
   await mkdir(join(folder, 'workbench', 'scripts'), { recursive: true })
-  await writeFile(
-    join(folder, 'asset-slots.json'),
-    JSON.stringify({ slots: SLOTS.map((s) => ({ ...s, description: '' })) }),
-  )
+  await writeFile(join(folder, 'asset-slots.json'), JSON.stringify(MANIFEST))
   vi.mocked(madeInWishem).mockClear()
   vi.mocked(madeInWishem).mockImplementation((_copy, slots) =>
     Promise.resolve(new Map<string, Made>(slots.map((slot) => [slot, 'ok']))),
@@ -149,14 +264,24 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true })
 })
 
-const run = async (o: { run?: RunFacts; files?: Map<string, Uint8Array>; scores?: number[]; setScore?: number }) => {
-  const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70)
+const run = async (o: {
+  run?: RunFacts
+  files?: Map<string, Uint8Array>
+  gateFiles?: Map<string, Uint8Array>
+  scores?: number[]
+  setScore?: number
+  more?: Scores
+  criteria?: string
+}) => {
+  const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70, o.more)
   const result = await finalCheck({
     run: o.run ?? runFacts(),
     folder,
     files: o.files ?? goodFiles(),
+    ...(o.gateFiles === undefined ? {} : { gateFiles: o.gateFiles }),
     call,
     criteriaMark: 'mark-1',
+    ...(o.criteria === undefined ? {} : { criteria: o.criteria }),
   })
   return { result, calls }
 }
@@ -169,6 +294,44 @@ const slot = (result: Awaited<ReturnType<typeof run>>['result'], name: string) =
   return found
 }
 
+const LEAK_CRITERIA = 'fake private alpha beta gamma delta epsilon'
+
+const notesOf = async (note: string, leakCheck?: 'on' | 'off'): Promise<readonly string[] | undefined> => {
+  const { call } = fakeCall([80], 70)
+  const files = new Map([['enemy-a', goodFiles().get('enemy-a') as Uint8Array]])
+  const result = await finalCheck({
+    run: runFacts({ slots: ['enemy-a'], ...(leakCheck === undefined ? {} : { leakCheck }) }),
+    folder,
+    files,
+    call: (request) =>
+      request.images.length === 1 && !request.text.includes('a.png:') ?
+        Promise.resolve({ text: JSON.stringify({ score: 80, notes: [note] }), tokens: 1 })
+      : call(request),
+    criteriaMark: 'mark-1',
+    criteria: LEAK_CRITERIA,
+  })
+  return result.slots[0].judge?.notes
+}
+
+describe('finalCheck notes', () => {
+  it('replaces a run of 5 words of the criteria in a note that the check let pass', async () => {
+    expect(await notesOf('Edge is soft. Fake private alpha beta gamma delta here.')).toEqual([
+      'Edge is soft. [removed] here.',
+    ])
+  })
+
+  it('passes a note word for word when the leak check is off, and scrubs it when the check is on', async () => {
+    const note = 'Edge is soft. Fake private alpha beta gamma delta here.'
+    expect(await notesOf(note, 'off')).toEqual([note])
+    expect(await notesOf(note, 'on')).toEqual(['Edge is soft. [removed] here.'])
+  })
+
+  it('keeps a note with a 4-word overlap and a clean note', async () => {
+    expect(await notesOf('Fake private alpha beta only.')).toEqual(['Fake private alpha beta only.'])
+    expect(await notesOf('The shape is clear.')).toEqual(['The shape is clear.'])
+  })
+})
+
 describe('finalCheck', () => {
   it('passes when each gate, the made check, and the judges pass', async () => {
     const { result, calls } = await run({})
@@ -176,22 +339,20 @@ describe('finalCheck', () => {
     expect(result.slots.map((s) => s.slot)).toEqual(NAMES)
     expect(result.slots.every((s) => s.pass && s.made === 'ok' && s.judge?.score === 80)).toBe(true)
     expect(result.set?.score).toBe(70)
-    expect(result.thresholds).toEqual({ picture: 60, set: 50 })
+    expect(result.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 50 })
     expect(result.criteriaReachable).toEqual([])
     expect(result.judge).toBe((await loadJudge()).judgeVersion(runFacts().judge, 'mark-1'))
     expect(calls.pictures).toBe(NAMES.length)
-    expect(result.setGates.map((g) => [g.check, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual([
-      ['setPalette', true],
-      ['pair', true],
-      ['series', true],
-    ])
+    expect(result.setGates.map((g) => [g.check, g.on, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual(
+      SET_GATES.map(([check, on]) => [check, on, true]),
+    )
   })
 
   it('gives the slot name and the size of each picture to the picture judge', async () => {
     const { calls } = await run({})
     expect(calls.asks).toHaveLength(NAMES.length)
     expect(calls.asks[0]).toContain('Slot: player-ship. Size: 8 x 8 pixels.')
-    expect(calls.asks[3]).toContain('Slot: enemy-shot. Size: 4 x 8 pixels.')
+    expect(calls.asks[NAMES.indexOf('enemy-shot')]).toContain('Slot: enemy-shot. Size: 4 x 8 pixels.')
     expect(calls.sets[0].names).toEqual(NAMES)
   })
 
@@ -202,26 +363,53 @@ describe('finalCheck', () => {
     expect(slot(result, 'enemy-a').sha256).toBe(createHash('sha256').update(bytes).digest('hex'))
   })
 
-  it('runs the gates of D1 on the slots that the gate set names', async () => {
+  it('runs the gates of a slot of D7', async () => {
     const { result } = await run({})
     const checks = (name: string) => slot(result, name).gates.map((g) => g.check)
-    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'body'])
-    expect(checks('enemy-shot')).toEqual(['size', 'alpha', 'palette'])
-    expect(checks('background')).toEqual(['size', 'alpha', 'palette'])
+    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
+    expect(checks('enemy-a-3')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
+    expect(checks('lives-icon')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
   })
 
-  it('leaves the body gate off the shots, the explosion, and the background', async () => {
-    const slots = [
-      { name: 'player-shot', width: 4, height: 8 },
-      { name: 'enemy-shot', width: 4, height: 8 },
-      { name: 'explosion', width: 8, height: 8 },
-    ]
-    await writeFile(join(folder, 'asset-slots.json'), JSON.stringify({ slots }))
-    const files = new Map(slots.map((s) => [s.name, picture(s.width, s.height, block(s.width, s.height))]))
-    const { result } = await run({ files, scores: [80, 80, 80] })
-    for (const s of result.slots) {
-      expect(s.gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette'])
+  it('leaves the body gate off the shots, the explosion frames, and the floor tiles', async () => {
+    const { result } = await run({})
+    const off = ['player-shot', 'enemy-shot', ...FRAMES('explosion'), ...FLOOR_NAMES]
+    for (const name of off) {
+      expect(slot(result, name).gates.map((g) => g.check)).not.toContain('body')
     }
+  })
+
+  it('leaves the lines gate off the shots and the floor tiles', async () => {
+    const { result } = await run({})
+    for (const name of ['player-shot', 'enemy-shot', ...FLOOR_NAMES]) {
+      expect(slot(result, name).gates.map((g) => g.check)).not.toContain('artifacts.lines')
+    }
+    expect(slot(result, FRAMES('explosion')[0]).gates.map((g) => g.check)).toContain('artifacts.lines')
+  })
+
+  it('gives alpha with opaque to a floor tile only, and passes a fully opaque tile', async () => {
+    const { result } = await run({})
+    expect(slot(result, 'floor-base').gates.find((g) => g.check === 'alpha')?.verdict.pass).toBe(true)
+    const files = goodFiles()
+    files.set(
+      'player-ship',
+      picture(8, 8, () => LIGHT),
+    )
+    const again = await run({ files })
+    expect(slot(again.result, 'player-ship').gates.find((g) => g.check === 'alpha')?.verdict.pass).toBe(true)
+  })
+
+  it('names the alpha gate for a floor tile with a transparent pixel', async () => {
+    const files = goodFiles()
+    files.set(
+      'floor-patch',
+      picture(TILE, TILE, (x, y) => (x === 0 && y === 0 ? undefined : LIGHT)),
+    )
+    const { result } = await run({ files })
+    expect(result.result).toBe('fail')
+    expect(slot(result, 'floor-patch').gates.find((g) => g.check === 'alpha')?.verdict.reason).toBe(
+      '1 pixel is not fully opaque.',
+    )
   })
 
   it('names the alpha gate and its reason for a half-transparent pixel', async () => {
@@ -238,19 +426,6 @@ describe('finalCheck', () => {
     expect(gate?.verdict.pass).toBe(false)
     expect(gate?.verdict.reason).toBe('1 pixel is not fully transparent or fully opaque.')
     expect(result.slots.filter((s) => !s.pass).map((s) => s.slot)).toEqual(['enemy-shot'])
-  })
-
-  it('needs an opaque background', async () => {
-    const files = goodFiles()
-    files.set(
-      'background',
-      picture(12, 12, (x) => (x === 0 ? undefined : GREEN)),
-    )
-    const { result } = await run({ files })
-    expect(slot(result, 'background').gates.find((g) => g.check === 'alpha')?.verdict.reason).toBe(
-      '12 pixels are not fully opaque.',
-    )
-    expect(result.result).toBe('fail')
   })
 
   it('checks the size against the manifest', async () => {
@@ -276,16 +451,62 @@ describe('finalCheck', () => {
     expect(set?.verdict).toMatchObject({ pass: false, reason: expect.stringContaining('more than 1') as string })
   })
 
-  it('passes the settings of the pair and of the series to the set checks', async () => {
-    const gates = { ...GATES, pair: { differ: 99 }, series: { ...GATES.series, keep2Min: 90 } }
+  it('passes the settings of frames and of the series to the set gates', async () => {
+    const gates = { ...GATES, frames: { differMin: 99, differMax: 100 }, series: { ...GATES.series, keep2Min: 90 } }
     const { result } = await run({ run: runFacts({ gates }) })
-    const verdict = (check: string) => {
-      const found = result.setGates.find((g) => g.check === check)?.verdict
+    const verdict = (check: string, on: string) => {
+      const found = result.setGates.find((g) => g.check === check && g.on === on)?.verdict
       return found === 'skipped' ? undefined : found
     }
-    expect(verdict('pair')?.pass).toBe(false)
-    expect(verdict('series')?.reason).toContain('shield-block-2 keeps')
+    expect(verdict('frames', 'enemy-a')?.pass).toBe(false)
+    expect(verdict('series', 'shield-block')?.reason).toContain('shield-block-2 keeps')
     expect(result.result).toBe('fail')
+  })
+
+  it('gives the explosion its own range of frame difference', async () => {
+    const gates = {
+      ...GATES,
+      frames: { differMin: 99, differMax: 100, explosionDifferMin: 0, explosionDifferMax: 100 },
+    }
+    const { result } = await run({ run: runFacts({ gates }) })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('explosion')).toMatchObject({ pass: true })
+    expect(verdict('enemy-a')).toMatchObject({ pass: false })
+  })
+
+  it('keeps the silhouette of an enemy animation within the setting and leaves the explosion free', async () => {
+    const gates = { ...GATES, frames: { ...GATES.frames, silhouette: 0 } }
+    const { result } = await run({ run: runFacts({ gates }) })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('enemy-a')).toMatchObject({ pass: true })
+    expect(verdict('explosion')).toMatchObject({ pass: true })
+  })
+
+  it('fails an enemy frame whose box is outside the default silhouette of 10 percent', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-2', picture(8, 8, block(8, 8, true, 5)))
+    const gates = { ...GATES, frames: { differMin: 0, differMax: 100 } }
+    const { result } = await run({ run: runFacts({ gates }), files })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('enemy-a')).toMatchObject({ pass: false })
+    expect((verdict('enemy-a') as { reason?: string } | undefined)?.reason).toContain(
+      'has a box of 30 pixels, not within 10 percent of the 36 of enemy-a',
+    )
+    expect(verdict('enemy-b')).toMatchObject({ pass: true })
+  })
+
+  it('refuses a gate set of trial 1 with pair before any model call', async () => {
+    const { call, calls } = fakeCall([], 0)
+    await expect(
+      finalCheck({
+        run: runFacts({ gates: { ...GATES, pair: { differ: 8 } } }),
+        folder,
+        files: goodFiles(),
+        call,
+        criteriaMark: 'm',
+      }),
+    ).rejects.toThrow('the gate set of the run has an unknown check: pair')
+    expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
   })
 
   it('refuses a gate set with an unknown check before any model call', async () => {
@@ -316,7 +537,9 @@ describe('finalCheck', () => {
     const { call, calls } = fakeCall([], 0)
     await expect(
       finalCheck({ run: runFacts({ gates: {} }), folder, files: goodFiles(), call, criteriaMark: 'm' }),
-    ).rejects.toThrow('the gate set of the run has no check: palette, body, setPalette, pair, series')
+    ).rejects.toThrow(
+      'the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast, artifacts.lines',
+    )
     expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
   })
 
@@ -325,7 +548,13 @@ describe('finalCheck', () => {
     const files = goodFiles()
     files.set('enemy-a', picture(6, 6, block(6, 6)))
     const { result } = await run({ run: runFacts({ gates }), files })
-    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body'])
+    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual([
+      'size',
+      'alpha',
+      'palette',
+      'body',
+      'artifacts.lines',
+    ])
     expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'size')?.verdict.pass).toBe(false)
   })
 
@@ -359,7 +588,7 @@ describe('finalCheck', () => {
   })
 
   it('judges one slot in each call, in the order of the manifest', async () => {
-    const scores = NAMES.map((_n, i) => 70 + i)
+    const scores = NAMES.map((_n, i) => 60 + i)
     const { result, calls } = await run({ scores })
     expect(calls.pictures).toBe(NAMES.length)
     expect(result.slots.map((s) => s.judge?.score)).toEqual(scores)
@@ -407,27 +636,113 @@ describe('finalCheck', () => {
     expect(slot(result, 'player-ship').sha256).toBe('')
   })
 
-  it('runs a dry run of 2 slots with the set checks skipped', async () => {
+  it('runs a dry run of 2 slots with the set gates of other slots skipped', async () => {
     const { result, calls } = await run({
       run: runFacts({ slots: ['enemy-a', 'shield-block'] }),
       scores: [80, 80],
     })
     expect(result.slots.map((s) => s.slot)).toEqual(['enemy-a', 'shield-block'])
-    expect(result.setGates.map((g) => [g.check, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual([
-      ['setPalette', true],
-      ['pair', 'skipped'],
-      ['series', 'skipped'],
+    expect(result.setGates.map((g) => [g.check, g.on, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual([
+      ['setPalette', undefined, true],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name, 'skipped']),
+      ['growth', 'explosion', 'skipped'],
+      ['series', 'shield-block', 'skipped'],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name, 'skipped']),
+      ['seams', undefined, 'skipped'],
+      ['contrast', 'enemy-a', 'skipped'],
+      ['contrast', 'shield-block', 'skipped'],
     ])
     expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
     expect(result.result).toBe('pass')
     expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, ['enemy-a', 'shield-block'], expect.any(Map))
   })
 
-  it('fails when a set check fails', async () => {
+  it('runs the set gates of a dry run on the gate files, and judges no gate file', async () => {
+    const all = goodFiles()
+    const runSlots = ['enemy-a', 'shield-block']
+    const gateFiles = new Map(gateOnlySlots(runSlots, MANIFEST).map((n) => [n, all.get(n) as Uint8Array]))
+    const { result, calls } = await run({
+      run: runFacts({ slots: runSlots }),
+      files: new Map(runSlots.map((n) => [n, all.get(n) as Uint8Array])),
+      gateFiles,
+      scores: [80, 80],
+    })
+    const gate = (check: string, on?: string) => result.setGates.find((g) => g.check === check && g.on === on)
+    expect(gate('frames', 'enemy-a')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(gate('series', 'shield-block')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(gate('seams')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(gate('contrast', 'enemy-a')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(gate('contrast', 'shield-block')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(gate('frames', 'enemy-b')).toMatchObject({ verdict: { pass: true }, advisory: true })
+    expect(calls.pictures).toBe(2)
+    expect(calls.sets).toEqual([{ names: runSlots, images: 2 }])
+    expect(result.result).toBe('pass')
+  })
+
+  it('does not count a failed advisory gate', async () => {
+    const all = goodFiles()
+    const runSlots = ['enemy-a']
+    const gateFiles = new Map(gateOnlySlots(runSlots, MANIFEST).map((n) => [n, all.get(n) as Uint8Array]))
+    gateFiles.set('enemy-a-3', all.get('enemy-a-2') as Uint8Array)
+    const { result } = await run({
+      run: runFacts({ slots: runSlots }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles,
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-a')).toMatchObject({
+      verdict: { pass: false },
+      advisory: true,
+    })
+    expect(result.result).toBe('pass')
+  })
+
+  it('counts a failed frames gate when each frame is in the run', async () => {
     const files = goodFiles()
-    files.set('enemy-a-2', files.get('enemy-a') as Uint8Array)
+    files.set('enemy-a-3', files.get('enemy-a-2') as Uint8Array)
     const { result } = await run({ files })
-    expect(result.setGates.find((g) => g.check === 'pair')?.verdict).toMatchObject({ pass: false })
+    const frames = result.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-a')
+    expect(frames?.verdict).toMatchObject({ pass: false, measures: { 'differ.enemy-a-3': 0 } })
+    expect(frames?.advisory).toBeUndefined()
+    expect(result.result).toBe('fail')
+  })
+
+  it('skips a gate when a gate file is not a PNG file', async () => {
+    const all = goodFiles()
+    const { result } = await run({
+      run: runFacts({ slots: ['enemy-a'] }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles: new Map([['enemy-a-2', new Uint8Array([1, 2, 3])]]),
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-a')?.verdict).toBe('skipped')
+  })
+
+  it('fails the seams gate for a black right column in floor-base, and names the pair', async () => {
+    const files = goodFiles()
+    files.set(
+      'floor-base',
+      picture(TILE, TILE, (x) => (x === TILE - 1 ? [0, 0, 0, 255] : LIGHT)),
+    )
+    const { result } = await run({ files })
+    const seams = result.setGates.find((g) => g.check === 'seams')
+    expect(seams?.on).toBeUndefined()
+    expect(seams?.verdict).toMatchObject({
+      pass: false,
+      reason: expect.stringContaining('The seam of floor-base and floor-base-2 (right) is') as string,
+    })
+    expect(result.result).toBe('fail')
+  })
+
+  it('fails the contrast gate of a slot that has the lightness of a floor tile', async () => {
+    const files = goodFiles()
+    files.set(
+      'enemy-b',
+      picture(8, 8, () => [225, 225, 225, 255]),
+    )
+    const { result } = await run({ files })
+    const gate = result.setGates.find((g) => g.check === 'contrast' && g.on === 'enemy-b')
+    expect(gate?.verdict).toMatchObject({ pass: false })
     expect(result.result).toBe('fail')
   })
 
@@ -438,8 +753,215 @@ describe('finalCheck', () => {
     expect(result.result).toBe('pass')
   })
 
-  it('refuses a run with no thresholds', async () => {
-    const facts = runFacts({ thresholds: { picture: null, set: 50 } })
-    await expect(run({ run: facts })).rejects.toThrow('the run has no thresholds')
+  it.each([
+    ['picture', { picture: null, animation: 60, screenshot: 60, set: 50 }],
+    ['animation', { picture: 60, animation: null, screenshot: 60, set: 50 }],
+    ['screenshot', { picture: 60, animation: 60, screenshot: null, set: 50 }],
+    ['set', { picture: 60, animation: 60, screenshot: 60, set: null }],
+  ])('refuses a run with no %s threshold', async (_name, thresholds) => {
+    await expect(run({ run: runFacts({ thresholds }) })).rejects.toThrow('the run has no thresholds')
+  })
+})
+
+describe('finalCheck animations and screenshot', () => {
+  const PICTURE_CALLS = NAMES.length
+
+  it('runs the judges in the order of D6: the pictures, the animations, the screenshot, the set', async () => {
+    const { calls } = await run({})
+    expect(calls.order).toEqual([
+      ...NAMES.map(() => 'picture'),
+      'animation:enemy-a',
+      'animation:enemy-b',
+      'animation:enemy-c',
+      'animation:explosion',
+      'screenshot',
+      'set',
+    ])
+  })
+
+  it('judges each animation of a run of all slots with its four frames, its play, and its frame time', async () => {
+    const { result, calls } = await run({})
+    expect(result.animations.map(({ name, pass }) => [name, pass])).toEqual([
+      ['enemy-a', true],
+      ['enemy-b', true],
+      ['enemy-c', true],
+      ['explosion', true],
+    ])
+    expect(result.animations[0].judge.score).toBe(80)
+    expect(calls.animations.map(({ images }) => images)).toEqual([4, 4, 4, 4])
+    expect(calls.animations[0].text).toContain(
+      'Animation: enemy-a. It plays in a loop. Each frame shows for one step of the game.',
+    )
+    expect(calls.animations[3].text).toContain('Animation: explosion. It plays one time. Each frame shows for 100 ms.')
+    expect(calls.animations[3].text).toContain('d.png: explosion-4')
+    expect(calls.pictures).toBe(PICTURE_CALLS)
+  })
+
+  it('judges no animation whose frame is not in the run', async () => {
+    const { result, calls } = await run({ run: runFacts({ slots: ['player-ship', 'enemy-a'] }), scores: [80, 80] })
+    expect(result.animations).toEqual([])
+    expect(calls.animations).toEqual([])
+  })
+
+  it('judges no animation with a frame that is not a PNG file', async () => {
+    const files = goodFiles()
+    files.set('explosion-3', new Uint8Array([1, 2, 3]))
+    const { result } = await run({ files })
+    expect(result.animations.map(({ name }) => name)).toEqual(['enemy-a', 'enemy-b', 'enemy-c'])
+  })
+
+  it('gives the screenshot judge the picture of the scene from the files of the run and the gate files', async () => {
+    const all = goodFiles()
+    const runSlots = ['player-ship', 'enemy-a']
+    const gateFiles = new Map(NAMES.filter((n) => !runSlots.includes(n)).map((n) => [n, all.get(n) as Uint8Array]))
+    const { result, calls } = await run({
+      run: runFacts({ slots: runSlots }),
+      files: new Map(runSlots.map((n) => [n, all.get(n) as Uint8Array])),
+      gateFiles,
+      scores: [80, 80],
+    })
+    expect(calls.screenshots).toHaveLength(1)
+    const sent = readPng(calls.screenshots[0].images[0])
+    const expected = drawScreenshot(
+      sceneOf(MANIFEST),
+      new Map(NAMES.map((n) => [n, readPng(all.get(n) as Uint8Array)])),
+    )
+    expect([sent.width, sent.height]).toEqual([608, 688])
+    expect(Buffer.from(sent.data).equals(Buffer.from(expected.data))).toBe(true)
+    expect(calls.screenshots[0].text).toContain('Screenshot: 608 x 688 pixels. Slots in it: floor-base,')
+    expect(calls.screenshots[0].text).toContain('lives-icon')
+    expect(result.screenshot).toMatchObject({ pass: true, advisory: true })
+  })
+
+  it('draws no piece of a slot with a file that is not a PNG file, and judges the screenshot', async () => {
+    const all = goodFiles()
+    all.set('lives-icon', new Uint8Array([1, 2, 3]))
+    const { result, calls } = await run({ files: all })
+    expect(calls.screenshots[0].text).not.toContain('lives-icon')
+    expect(result.screenshot?.judge.score).toBe(80)
+  })
+
+  it('does not give an advisory screenshot to a run of all slots', async () => {
+    const { result } = await run({ more: { screenshot: 58 } })
+    expect(result.screenshot).toMatchObject({ pass: false })
+    expect(result.screenshot?.advisory).toBeUndefined()
+    expect(result.result).toBe('fail')
+  })
+
+  it('does not count an advisory screenshot of a dry run in the result', async () => {
+    const { result } = await run({
+      run: runFacts({ slots: ['player-ship', 'enemy-a'] }),
+      scores: [80, 80],
+      more: { screenshot: 40 },
+    })
+    expect(result.screenshot).toMatchObject({ advisory: true })
+    expect(result.screenshot?.judge.score).toBe(40)
+    expect(result.result).toBe('pass')
+  })
+
+  it('fails the result for an animation below its threshold, and gives the score of each call (step 4)', async () => {
+    const { result } = await run({ more: { animation: { 'enemy-c': 50 } }, scores: NAMES.map(() => 90) })
+    expect(result.animations.map(({ name, judge, pass }) => [name, judge.score, pass])).toEqual([
+      ['enemy-a', 80, true],
+      ['enemy-b', 80, true],
+      ['enemy-c', 50, false],
+      ['explosion', 80, true],
+    ])
+    expect(result.slots.every((one) => one.pass)).toBe(true)
+    expect(result.result).toBe('fail')
+  })
+
+  it('passes an animation at exactly its threshold', async () => {
+    const { result } = await run({ more: { animation: 60 } })
+    expect(result.animations.every(({ pass }) => pass)).toBe(true)
+    expect(result.result).toBe('pass')
+  })
+
+  it('records the four thresholds and the version j3', async () => {
+    const { result } = await run({})
+    expect(result.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 50 })
+    expect(result.judge.startsWith('j3/')).toBe(true)
+  })
+
+  it.each(['animation', 'screenshot'] as const)('gives no-result for a problem of the %s judge', async (broken) => {
+    const { result } = await run({ more: { broken } })
+    expect(result.result).toBe('no-result')
+    const judge = broken === 'animation' ? result.animations[0].judge : result.screenshot?.judge
+    expect(judge?.problem).toBeDefined()
+  })
+
+  it('scrubs the notes of the animation judge and the screenshot judge', async () => {
+    const criteria = 'the frames keep one body and the stage is readable'
+    const { result } = await run({ criteria })
+    expect(result.animations[0].judge.notes).toEqual(['[removed].'])
+    expect(result.screenshot?.judge.notes).toEqual(['The stage is readable.'])
+  })
+})
+
+describe('seamPairs', () => {
+  const floor = { ...MANIFEST.floor, tile: TILE }
+
+  it('lists the pairs to the right and below for each cell of a 3 x 2 layout, in order', () => {
+    expect(seamPairs({ ...floor, layout: ['.:p', 'qnA'] })).toEqual([
+      { first: 'floor-base', second: 'floor-base-2', side: 'right' },
+      { first: 'floor-base', second: 'floor-patch-2', side: 'below' },
+      { first: 'floor-base-2', second: 'floor-patch', side: 'right' },
+      { first: 'floor-base-2', second: 'floor-edge-n', side: 'below' },
+      { first: 'floor-patch', second: 'floor-corner-nw', side: 'below' },
+      { first: 'floor-patch-2', second: 'floor-edge-n', side: 'right' },
+      { first: 'floor-edge-n', second: 'floor-corner-nw', side: 'right' },
+    ])
+  })
+
+  it('lists each different pair one time, and a slot with itself is a pair', () => {
+    expect(seamPairs({ ...floor, layout: ['..:', '..:'] })).toEqual([
+      { first: 'floor-base', second: 'floor-base', side: 'right' },
+      { first: 'floor-base', second: 'floor-base', side: 'below' },
+      { first: 'floor-base', second: 'floor-base-2', side: 'right' },
+      { first: 'floor-base-2', second: 'floor-base-2', side: 'below' },
+    ])
+  })
+})
+
+describe('gateOnlySlots', () => {
+  it('gives each slot of the manifest that the run has not, in the order of the manifest', () => {
+    const own = ['player-ship', 'enemy-a']
+    expect(gateOnlySlots(own, MANIFEST)).toEqual(NAMES.filter((name) => !own.includes(name)))
+    expect(gateOnlySlots(own, MANIFEST)).toContain('lives-icon')
+    expect(gateOnlySlots(own, MANIFEST)).toContain('player-shot')
+  })
+
+  it('gives nothing for a run of all slots, and no slot of the run for a run of one floor tile', () => {
+    expect(gateOnlySlots(NAMES, MANIFEST)).toEqual([])
+    const floorOnly = gateOnlySlots(['floor-base'], MANIFEST)
+    expect(floorOnly).not.toContain('floor-base')
+    expect(floorOnly).toHaveLength(NAMES.length - 1)
+  })
+})
+
+describe('finalCheckGates', () => {
+  it('gives the gates of each slot and the set gates with no judge', async () => {
+    const files = goodFiles()
+    const pictures = NAMES.map((name) => ({ name, picture: readPng(files.get(name) as Uint8Array) }))
+    const done = await finalCheckGates({
+      manifest: MANIFEST,
+      slots: ['enemy-a'],
+      gates: GATES,
+      pictures: pictures.filter(({ name }) => name === 'enemy-a'),
+      gatePictures: pictures.filter(({ name }) => name !== 'enemy-a'),
+    })
+    expect(done.slots).toHaveLength(1)
+    expect(done.slots[0].gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
+    expect(done.setGates.map((g) => [g.check, g.on])).toEqual([
+      ['setPalette', undefined],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name]),
+      ['growth', 'explosion'],
+      ['series', 'shield-block'],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name]),
+      ['seams', undefined],
+      ['contrast', 'enemy-a'],
+    ])
+    expect(done.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-b')?.advisory).toBe(true)
+    expect(done.setGates.find((g) => g.check === 'setPalette')?.advisory).toBeUndefined()
   })
 })

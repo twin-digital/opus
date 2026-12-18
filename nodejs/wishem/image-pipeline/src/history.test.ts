@@ -121,7 +121,7 @@ interface Started {
  */
 const start = async (
   options: TestHubOptions,
-  extra: { folder?: string; known?: ReadonlySet<string>; clock?: { tick: number } } = {},
+  extra: { folder?: string; known?: ReadonlySet<string>; clock?: { tick: number }; settle?: false } = {},
 ): Promise<Started> => {
   const folder = extra.folder ?? (await newFolder())
   const test = createTestHub(options)
@@ -143,7 +143,9 @@ const start = async (
     log: (line) => logs.push(line),
   })
   histories.push(history)
-  await history.idle()
+  if (extra.settle !== false) {
+    await history.idle()
+  }
   return { test, history, folder, logs, ensured, clock }
 }
 
@@ -475,6 +477,39 @@ describe('A list of the states gives back the byte index entries', () => {
     expect([...hashes]).toEqual(expect.arrayContaining([picture('h1'), picture('h2')]) as unknown)
     expect(hashes.has(picture('other'))).toBe(false)
     expect(started.history.hashes(heroIds.asset).size).toBe(0)
+  })
+
+  it('gives the states of the file in listStates before the first load ends', async () => {
+    const folder = await newFolder()
+    const before = await plain('h1', { folder })
+    await change(before, setFile('h2'))
+    before.history.close()
+
+    const started = await start({ ship: { stages: oneStage('h2'), bytes: picture('h2') } }, { folder, settle: false })
+    const states = await started.history.listStates(asset)
+
+    expect(states).toHaveLength(2)
+  })
+
+  it('gives the hashes of the file after ready, before the first load ends', async () => {
+    const folder = await newFolder()
+    const before = await plain('h1', { folder })
+    await change(before, setFile('h2'))
+    before.history.close()
+
+    const started = await start({ ship: { stages: oneStage('h2'), bytes: picture('h2') } }, { folder, settle: false })
+    await started.history.ready()
+
+    expect([...started.history.hashes(asset)]).toEqual(
+      expect.arrayContaining([picture('h1'), picture('h2')]) as unknown,
+    )
+    expect(started.history.list(asset)).toHaveLength(2)
+  })
+
+  it('resolves ready after a load of a file that is not there', async () => {
+    const started = await start({ ship: { stages: oneStage('h1'), bytes: picture('h1') } }, { settle: false })
+
+    await expect(started.history.ready()).resolves.toBeUndefined()
   })
 
   it('gives no states for an asset with no state', async () => {

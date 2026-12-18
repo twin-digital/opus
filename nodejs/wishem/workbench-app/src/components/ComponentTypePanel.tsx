@@ -107,9 +107,10 @@ export interface CodeEditProps {
   onLeave: () => void
   onStay: () => void
   /**
-   * A new value moves the focus into the editor.
+   * A value moves the focus into the editor, then the panel calls `onFocused`.
    */
   focusKey?: number
+  onFocused?: () => void
 }
 
 /**
@@ -283,6 +284,7 @@ const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
               key={kind}
               variant='maker'
               data-new-kind={kind}
+              data-new-view={kind === 'view' ? '' : undefined}
               loading={making === kind}
               disabled={making !== undefined}
               onClick={() => {
@@ -430,6 +432,7 @@ const CodeFile = ({ files, file, onFile, markedLine, codeEdit, newCode }: CodeFi
             onChange={codeEdit.onChange}
             onSave={codeEdit.onSave}
             {...(codeEdit.focusKey !== undefined && { focusKey: codeEdit.focusKey })}
+            {...(codeEdit.onFocused !== undefined && { onFocused: codeEdit.onFocused })}
             {...(draft.problems !== undefined && { problems: draft.problems })}
             {...(marked && { markedLine: { line: markedLine.line, severity: markedLine.severity } })}
           />

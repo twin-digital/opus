@@ -1,4 +1,4 @@
-import type { Input, RewindPayload } from './types.js'
+import type { Input, RewindMark, RewindPayload } from './types.js'
 
 // Literals, so that a bundle with no use of the checks holds no code of this module.
 const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -36,5 +36,8 @@ export const hubInputs = {
   /**
    * Makes the input that returns the joined state to the state after the input `seq`.
    */
-  rewind: (seq: number): Input => ({ type: REWIND_INPUT_TYPE, payload: { seq } satisfies RewindPayload }),
+  rewind: (seq: number, mark?: RewindMark): Input => ({
+    type: REWIND_INPUT_TYPE,
+    payload: { seq, ...mark } satisfies RewindPayload,
+  }),
 }

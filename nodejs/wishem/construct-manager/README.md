@@ -250,7 +250,7 @@ The launcher calls `onLoaded()` after a `scanned` of a load that succeeded, when
 - N gets new package read paths. The restart calls `onLine`, `onRestartWanted`, and `onLoaded` of the launch, not `onProcess`.
 - A play-test launch has no `restart`.
 
-The options `holdFreeze`, `holdRestart`, and `holdServing` are for tests.
+The options `holdFreeze`, `holdRestart`, `holdServing`, and `limitTimer` are for tests. `limitTimer` is a `LimitTimer` (`set(callback, ms)` gives a function that cancels the call). The launcher starts the timers of `processStartMs`, `startMs`, `thawMs`, `stopMs`, and the `answerMs` of a submit and of a ping with it. The default uses `setTimeout` and `clearTimeout`.
 
 ### The messages of a state move
 
@@ -411,7 +411,7 @@ if (parsed.ok) {
 
 ## The script host
 
-`startScriptHost({ folder, builtInScripts, callTimeoutMs, startTimeoutMs, onLine, onWarning, byteIndex, targets, isPerson, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, builtInScripts, callTimeoutMs, startTimeoutMs, limitTimer, onLine, onWarning, byteIndex, targets, isPerson, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the ID of the current process (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, `missingPackages()`, `restart(from)`, `reloadFromDigests(version)` (see "The restart of the script process"), and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 At each scan of the current process, the host records the linked versions (`recordLinkedVersions`).
 
@@ -495,6 +495,7 @@ if (result.ok) {
 
 - `restart(from)` takes the version of the part `update`. `changed` holds the scripts that differ from that version.
 - `restart(from)` forks a process that loads the folder and holds each earlier version by its digests. A set with the digest of an earlier version gets that version. Else it gets the next version.
+- The option `limitTimer` is for tests: a `LimitTimer` that starts the timer of `startTimeoutMs`. The default uses `setTimeout` and `clearTimeout`.
 - `restart(from)` rejects when the folder cannot be loaded, the new process ends or does not start in `startTimeoutMs`, or a different restart runs. The earlier process then continues.
 - `restart(from)` also rejects when the host is down or closed. The earlier process then does not continue.
 - The update proxy sends the next new `update/reload` to the new process. When that process gives a part, each later input goes to it. Else the reload is refused, and the earlier process continues.
@@ -605,7 +606,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, startMs, answerMs, signal })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader; for a package that an install adds after the start of the check, the text is `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`; with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The option `signal` stops the check: an abort kills the child with `SIGKILL` and gives `{ ok: false, reason: 'load', message: 'The check was stopped.' }`. A signal that aborted before the call gives the same result and starts no child. The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs, signal, limitTimer })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader; for a package that an install adds after the start of the check, the text is `The package <name> was installed after the start of the check. Check the scripts again to load <name>.`; with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The option `signal` stops the check: an abort kills the child with `SIGKILL` and gives `{ ok: false, reason: 'load', message: 'The check was stopped.' }`. A signal that aborted before the call gives the same result and starts no child. The launcher kills the child in each case, so no process stays. The option `limitTimer` is for tests: a `LimitTimer` that starts the timers of `startMs` and `answerMs`. The default uses `setTimeout` and `clearTimeout`.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 
@@ -656,7 +657,7 @@ const library = await recordedLibrary({ record: productRecord, code: workbenchRe
 
 `createModelHost(options)` (entry `node`) runs the Claude command for the model asks of a stage task. It gives `{ criteriaMark, ask(request, signal?), stop() }`.
 
-For each ask, the host makes a new temporary folder, writes the images as `a.png`, `b.png`, and so on in their order (at most 26), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
+For each ask, the host makes a new temporary folder, writes the images as `a.png` to `z.png`, then `p27.png`, `p28.png`, and so on in their order (at most 40), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
 
 ```
 -p <text and the line of the files> --model <model> --system-prompt <system> --output-format json
@@ -697,6 +698,7 @@ A judge stage treats a `ModelCommandError` as an invalid sample. Each other erro
 - An ask with no marker goes to the command unchanged.
 - `criteriaMark` is the mark of the criteria (`criteriaMarkOf`), or `none` with no criteria.
 - The host removes the criteria from the text of each error of the command. No error, log line, or file of the project holds the criteria.
+- The host replaces each run of 5 words of the criteria in a model answer with `[removed]`. It does this for each JSON string of the answer, one string at a time. The answer stays valid JSON, and the host holds back and drops no note.
 
 ### The model log
 

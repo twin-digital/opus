@@ -73,6 +73,10 @@ export interface ComponentTypeToolProps {
    * The place that a reload of the page kept. The tool starts on the tab `Code` with its file and its status line.
    */
   restore?: CodeTab
+  /**
+   * A count. Each new value selects the tab `Code` and moves the focus to `New view`, or to the tab `Code`.
+   */
+  code?: number
 }
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
@@ -120,6 +124,7 @@ export const ComponentTypeTool = ({
   onClose,
   closeGuard,
   restore,
+  code: codeRequest,
 }: ComponentTypeToolProps) => {
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
@@ -138,11 +143,14 @@ export const ComponentTypeTool = ({
         message: reveal.message,
       }
     : undefined
-  const [tab, setTab] = useState<'wish' | 'code'>(goTo === undefined && restore === undefined ? 'wish' : 'code')
+  const [tab, setTab] = useState<'wish' | 'code'>(
+    goTo === undefined && restore === undefined && codeRequest === undefined ? 'wish' : 'code',
+  )
   const [file, setFile] = useState(goTo?.file ?? restore?.file)
   const [focusHeading] = useState(
     () =>
       restore === undefined &&
+      codeRequest === undefined &&
       !(
         reveal !== undefined &&
         (reveal.place.kind === 'code' || reveal.place.kind === 'type') &&
@@ -150,6 +158,7 @@ export const ComponentTypeTool = ({
       ),
   )
   const [seenReveal, setSeenReveal] = useState(goTo?.n)
+  const [seenCode, setSeenCode] = useState(codeRequest)
   const [sending, setSending] = useState<string>()
   const [sendLine, setSendLine] = useState<string>()
   const [ownWish, setOwnWish] = useState<string>()
@@ -165,6 +174,7 @@ export const ComponentTypeTool = ({
   const [focus, setFocus] = useState(restore?.focus)
   const [fromFocus] = useState(restore?.focus !== undefined)
   const [focusKey, setFocusKey] = useState<number>()
+  const [focusFile, setFocusFile] = useState(false)
   const calling = useRef(false)
   const busy = useRef(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -193,6 +203,12 @@ export const ComponentTypeTool = ({
     setSeenReveal(goTo.n)
     setTab('code')
     setFile(goTo.file)
+  }
+
+  // A new request of the stage shows the tab `Code`.
+  if (codeRequest !== undefined && codeRequest !== seenCode) {
+    setSeenCode(codeRequest)
+    setTab('code')
   }
 
   const files = useMemo(() => codeFiles(code, type).map((path) => ({ path, text: code[path] })), [code, type])
@@ -279,6 +295,14 @@ export const ComponentTypeTool = ({
     }
   }, [code, focus, fromFocus])
 
+  // After an add to the prop map, the focus goes to the select `File`, because the callout with the button is gone.
+  useEffect(() => {
+    if (focusFile && tab === 'code') {
+      setFocusFile(false)
+      wrapper.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+    }
+  }, [focusFile, tab])
+
   // A pending add that the part holds is done, also after a reload.
   useEffect(() => {
     if (pending?.kind !== 'props') {
@@ -288,6 +312,7 @@ export const ComponentTypeTool = ({
     if (names !== undefined) {
       setPending(undefined)
       setNewStatus(`Added to the prop map: ${names.join(', ')}.`)
+      setFocusFile(true)
     }
   }, [code, pending])
 
@@ -568,6 +593,9 @@ export const ComponentTypeTool = ({
       }
     },
     ...(focusKey !== undefined && { focusKey }),
+    onFocused: () => {
+      setFocusKey(undefined)
+    },
     ...(leaving !== undefined && { leaveCheck: leaving }),
     onLeave: () => {
       const next = pendingClose.current
@@ -607,6 +635,19 @@ export const ComponentTypeTool = ({
       setBox({ key: current.key + 1, draft: stored ?? sentText })
     }
   }
+
+  // A request of the stage moves the focus to `New view`, or to the tab `Code`.
+  useLayoutEffect(() => {
+    if (codeRequest !== undefined) {
+      const root = wrapper.current
+      const target =
+        root?.querySelector<HTMLElement>('[data-new-view]') ??
+        Array.from(root?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []).find(
+          (candidate) => candidate.textContent === 'Code',
+        )
+      target?.focus()
+    }
+  }, [codeRequest])
 
   // The heading of the panel takes the focus when the panel opens, but not for a go-to.
   useLayoutEffect(() => {

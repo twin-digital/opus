@@ -7,7 +7,6 @@ interface Props {
   lives: number | undefined
   wave: number | undefined
   state: string | undefined
-  background: string | undefined
   livesIcon: string | undefined
   sprites: readonly ReactNode[] | undefined
   wishem: ViewTools
@@ -29,12 +28,11 @@ const stage: CSSProperties = {
 const line: CSSProperties = { position: 'absolute', left: 0, right: 0, top: 0, textAlign: 'center' }
 
 /**
- * The stage: the art slot background (608 by 688 pixels), each piece of the game in the order of `sprites`, the score,
- * the wave, and one image of the art slot lives-icon (32 by 32 pixels) for each life.
+ * The stage: each piece of the game in the order of `sprites` (the floor first), the score, the wave, and one image of
+ * the art slot lives-icon (32 by 32 pixels) for each life.
  */
-const Game = ({ score = 0, lives = 0, wave = 1, state, background, livesIcon, sprites = [], wishem }: Props) => (
+const Game = ({ score = 0, lives = 0, wave = 1, state, livesIcon, sprites = [], wishem }: Props) => (
   <div style={stage}>
-    <Picture image={background} x={0} y={0} width={STAGE.width} height={STAGE.height} wishem={wishem} />
     {sprites}
     <div style={{ ...line, left: 20, textAlign: 'left' }}>{`SCORE ${String(score).padStart(5, '0')}`}</div>
     <div style={line}>{`WAVE ${String(wave)}`}</div>

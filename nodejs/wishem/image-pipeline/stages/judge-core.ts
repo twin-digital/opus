@@ -2,7 +2,13 @@
  * The judge of the image pipeline: the samples, the mean, and the notes. The stage scripts and `loadJudge()` of
  * `./node` use this one file. The file uses no Node.js API and no random value.
  */
-import { ModelCommandError, type ModelAnswer, type ModelRequest, type PictureNotes } from '@thrashplay/wishem-scripts'
+import {
+  ModelCommandError,
+  pictureFileName,
+  type ModelAnswer,
+  type ModelRequest,
+  type PictureNotes,
+} from '@thrashplay/wishem-scripts'
 import type { NamedPicture, Rgba } from './image-checks.ts'
 
 export type { NamedPicture, Rgba } from './image-checks.ts'
@@ -49,6 +55,8 @@ const MAX_SIDE = 512
 const MAX_FACTOR = 16
 const NOTES_LIMIT_PICTURE = 3
 const NOTES_LIMIT_SET = 5
+const NOTES_LIMIT_ANIMATION = 3
+const NOTES_LIMIT_SCREENSHOT = 5
 
 const ANSWER_FORM = '{"score": <0 to 100>, "notes": [<text>]}'
 
@@ -70,12 +78,23 @@ export const setJudgeSystemText = (criteria: string): string =>
   `Criteria: ${criteria}`
 
 /**
- * The fixed system text of the leak check of a bundle of notes.
+ * The fixed system text of the judge of an animation.
  */
-export const checkSystemText = (criteria: string): string =>
-  `You check the notes of an art director for a leak. Answer with {"leak": <true or false>, "reason": <text>} ` +
-  `and no other text. answer form: leak. A note leaks when it quotes or restates the criteria, or names a part of ` +
-  `the criteria that the note does not need to describe the picture.\n` +
+export const animationJudgeSystemText = (criteria: string): string =>
+  `You are an art director. The pictures are the frames of one animation, in the order of play. ` +
+  `Score how well the animation meets the criteria as one creature or one effect in motion, from 0 to 100. ` +
+  `Talk about the frames only, and name a frame by its file name when a note is about one frame. ` +
+  `Do not quote the criteria. Answer with the JSON answer form and no other text.\n` +
+  `Criteria: ${criteria}`
+
+/**
+ * The fixed system text of the judge of a screenshot of the game.
+ */
+export const screenshotJudgeSystemText = (criteria: string): string =>
+  `You are an art director. The picture is a screenshot of the game, with each piece of art at its place in play. ` +
+  `Score how well the art in the game meets the criteria, from 0 to 100. ` +
+  `Talk about the picture only, and name a slot when a note is about one piece. ` +
+  `Do not quote the criteria. Answer with the JSON answer form and no other text.\n` +
   `Criteria: ${criteria}`
 
 /**
@@ -110,10 +129,10 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
- * The note `judge`: `j2/<model>/<checkModel>/<samples>/<criteria mark>`.
+ * The note `judge`: `j3/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
-  `j2/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
+  `j3/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
 
 interface Sample {
   score: number
@@ -185,86 +204,14 @@ const sampleOne = async (asked: ModelRequest, call: ModelCall): Promise<Sampled>
   return { tokens, commandProblem }
 }
 
-const FEATURE_WORDS = [
-  'stage',
-  'stages',
-  'pipeline',
-  'pipelines',
-  'reference',
-  'references',
-  'refine',
-  'wish',
-  'wishes',
-  'wishem',
-  'workbench',
-  'prompt',
-  'generate',
-  'asset',
-  'assets',
-]
-const FEATURE_PATTERN = new RegExp(`\\b(${FEATURE_WORDS.join('|')})\\b`, 'i')
 const MAX_NOTE_LENGTH = 500
-const MAX_REFUSED = 3
-const BAD_CHECK_ANSWER = 'The check answer is not of the form.'
-
-const parseCheck = (text: string): { leak: boolean; reason: string } | undefined => {
-  let value: unknown
-  try {
-    value = parseAnswer(text)
-  } catch {
-    return undefined
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return undefined
-  }
-  const { leak, reason } = value as { leak?: unknown; reason?: unknown }
-  return typeof leak === 'boolean' && typeof reason === 'string' ? { leak, reason } : undefined
-}
 
 /**
- * The leak check of a bundle of notes: the fixed rules, then one ask of the check model. A bundle with no notes passes.
- * A bad answer of the check, or a failure of the command, refuses the bundle.
+ * The notes of a sample: each note cut to 500 characters. An empty note has no text and is left out. The judge holds no
+ * note back and changes no word of a note.
  */
-export const checkBundle = async (
-  notes: readonly string[],
-  limit: number,
-  o: { call: ModelCall; checkModel: string },
-): Promise<{ ok: boolean; reason: string; tokens: number }> => {
-  if (notes.length > limit) {
-    return { ok: false, reason: `The bundle has more than ${limit} notes.`, tokens: 0 }
-  }
-  for (const note of notes) {
-    if (note.length > MAX_NOTE_LENGTH) {
-      return { ok: false, reason: `A note has more than ${MAX_NOTE_LENGTH} characters.`, tokens: 0 }
-    }
-    const word = FEATURE_PATTERN.exec(note)
-    if (word !== null) {
-      return { ok: false, reason: `A note holds the word ${word[1].toLowerCase()}.`, tokens: 0 }
-    }
-  }
-  if (notes.length === 0) {
-    return { ok: true, reason: '', tokens: 0 }
-  }
-  let answer: ModelAnswer
-  try {
-    answer = await o.call({
-      model: o.checkModel,
-      system: checkSystemText(CRITERIA_MARKER),
-      text: `Notes: ${JSON.stringify(notes)}`,
-      images: [],
-    })
-  } catch (error) {
-    if (error instanceof ModelCommandError) {
-      return { ok: false, reason: error.message, tokens: 0 }
-    }
-    throw error
-  }
-  const check = parseCheck(answer.text)
-  if (check === undefined) {
-    return { ok: false, reason: BAD_CHECK_ANSWER, tokens: answer.tokens }
-  }
-  return { ok: !check.leak, reason: check.reason, tokens: answer.tokens }
-}
+const notesOf = (notes: readonly string[]): string[] =>
+  notes.map((note) => note.slice(0, MAX_NOTE_LENGTH)).filter((note) => note.trim() !== '')
 
 const nearestOf = (samples: readonly Sample[], mean: number): Sample => {
   let nearest = samples[0]
@@ -277,9 +224,9 @@ const nearestOf = (samples: readonly Sample[], mean: number): Sample => {
 }
 
 /**
- * The result of one picture or set: the samples one after the other, the mean, and the notes after the leak check.
+ * The result of one picture or set: the samples one after the other, the mean, and the notes of the nearest sample.
  */
-const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Promise<JudgeResult> => {
+const judgeOne = async (asked: ModelRequest, o: JudgeOptions): Promise<JudgeResult> => {
   const judge = judgeVersion(o.settings, o.criteriaMark)
   const count = samplesOf(o.settings)
   const samples: Sample[] = []
@@ -306,32 +253,15 @@ const judgeOne = async (asked: ModelRequest, limit: number, o: JudgeOptions): Pr
   }
   const mean = samples.reduce((sum, sample) => sum + sample.score, 0) / samples.length
   const variance = samples.reduce((sum, sample) => sum + (sample.score - mean) ** 2, 0) / samples.length
-  let candidate: Sample | undefined = nearestOf(samples, mean)
-  const rawRefused: string[][] = []
-  const checkModel = o.settings.checkModel ?? DEFAULT_CHECK_MODEL
-  while (candidate !== undefined) {
-    const check = await checkBundle(candidate.notes, limit, { call: o.call, checkModel })
-    tokens += check.tokens
-    if (check.ok) {
-      break
-    }
-    rawRefused.push([...candidate.notes])
-    candidate = undefined
-    if (rawRefused.length < MAX_REFUSED) {
-      const sampled = await sampleOne(asked, o.call)
-      tokens += sampled.tokens
-      candidate = sampled.sample
-    }
-  }
   return {
     score: oneDecimal(mean),
     spread: oneDecimal(Math.sqrt(variance)),
-    notes: candidate?.notes ?? [],
-    held: candidate === undefined,
-    refused: rawRefused.length,
+    notes: notesOf(nearestOf(samples, mean).notes),
+    held: false,
+    refused: 0,
     tokens,
     judge,
-    rawRefused,
+    rawRefused: [],
   }
 }
 
@@ -351,7 +281,6 @@ export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeO
           text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
           images: [o.encode(scaleUp(picture))],
         },
-        NOTES_LIMIT_PICTURE,
         o,
       ),
     )
@@ -359,13 +288,11 @@ export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeO
   return results
 }
 
-const fileName = (index: number): string => `${String.fromCharCode(97 + index)}.png`
-
 /**
  * The result for a set of pictures. Each ask has each picture of the set, with its file name in the text.
  */
 export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult> => {
-  const names = set.map(({ name }, index) => `${fileName(index)}: ${name}`).join('\n')
+  const names = set.map(({ name }, index) => `${pictureFileName(index)}: ${name}`).join('\n')
   return judgeOne(
     {
       model: o.settings.model ?? DEFAULT_MODEL,
@@ -373,7 +300,61 @@ export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise
       text: `${names}\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_SET} notes.`,
       images: set.map(({ picture }) => o.encode(scaleUp(picture))),
     },
-    NOTES_LIMIT_SET,
+    o,
+  )
+}
+
+export interface JudgedAnimation {
+  name: string
+  /**
+   * The frames, in the order of play.
+   */
+  frames: readonly NamedPicture[]
+  loop: boolean
+  /**
+   * The time of one frame, or `null` for one step of the game.
+   */
+  frameMs: number | null
+}
+
+export interface JudgedScreenshot {
+  picture: Rgba
+  /**
+   * The slots in the screenshot, each one time.
+   */
+  slots: readonly string[]
+}
+
+/**
+ * The result for one animation. One ask has each frame, in the order of play, with its file name and slot in the text.
+ */
+export const judgeAnimation = (animation: JudgedAnimation, o: JudgeOptions): Promise<JudgeResult> => {
+  const play = animation.loop ? 'It plays in a loop.' : 'It plays one time.'
+  const time = animation.frameMs === null ? 'one step of the game' : `${String(animation.frameMs)} ms`
+  const names = animation.frames.map(({ name }, index) => `${pictureFileName(index)}: ${name}`).join('\n')
+  return judgeOne(
+    {
+      model: o.settings.model ?? DEFAULT_MODEL,
+      system: animationJudgeSystemText(CRITERIA_MARKER),
+      text: `Animation: ${animation.name}. ${play} Each frame shows for ${time}.\n${names}\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_ANIMATION} notes.`,
+      images: animation.frames.map(({ picture }) => o.encode(scaleUp(picture))),
+    },
+    o,
+  )
+}
+
+/**
+ * The result for one screenshot. One ask has one picture, and its text gives the size and the slots.
+ */
+export const judgeScreenshot = (screenshot: JudgedScreenshot, o: JudgeOptions): Promise<JudgeResult> => {
+  const { picture, slots } = screenshot
+  return judgeOne(
+    {
+      model: o.settings.model ?? DEFAULT_MODEL,
+      system: screenshotJudgeSystemText(CRITERIA_MARKER),
+      text: `Screenshot: ${String(picture.width)} x ${String(picture.height)} pixels. Slots in it: ${slots.join(', ')}.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_SCREENSHOT} notes.`,
+      images: [o.encode(scaleUp(picture))],
+    },
     o,
   )
 }

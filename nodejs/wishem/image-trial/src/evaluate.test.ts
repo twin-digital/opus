@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
+import { startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
+import { readBaseline } from './baseline.js'
 import { evaluateRun } from './evaluate.js'
-import { writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
 import { measureRun } from './measures.js'
 import { startRun, type RunFacts } from './run.js'
 import { NotQuiet, submit, type SubmitOptions } from './submit.js'
@@ -17,6 +19,7 @@ const WAIT_MS = 90_000
 const TEST_TIMEOUT_MS = 240_000
 const CRITERIA_TEXT = 'fake-criteria-2b9e'
 const BRIEF_TEXT = 'fake-brief-7c41'
+const BRIEF_FILE = `## The world\n${BRIEF_TEXT}\n`
 const PICTURE_LIMIT = 41.5
 const SET_LIMIT = 43.5
 
@@ -24,6 +27,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const fakeClaude = join(here, '..', '..', 'fake-image-service', 'bin', 'wishem-fake-claude.js')
 
 const folders: string[] = []
+const services: FakeImageService[] = []
+const KEY = 'fake-key-evaluate-4e7a'
 const saved = { claude: process.env.WISHEM_IMAGE_TRIAL_CLAUDE, queue: process.env.WISHEM_FAKE_CLAUDE_QUEUE }
 
 beforeAll(() => {
@@ -45,6 +50,7 @@ afterAll(() => {
 })
 
 afterEach(async () => {
+  await Promise.all(services.splice(0).map((service) => service.close()))
   process.env.WISHEM_IMAGE_TRIAL_CLAUDE = fakeClaude
   delete process.env.WISHEM_FAKE_CLAUDE_QUEUE
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
@@ -76,8 +82,12 @@ const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
 
 interface World {
@@ -102,6 +112,12 @@ const rawPicture = (green = 180): Buffer => {
 const makeWorld = async (
   options: {
     slots?: readonly string[]
+    manifestSlots?: readonly string[]
+    animations?: readonly unknown[]
+    floor?: unknown
+    leakCheck?: 'on' | 'off'
+    baseline?: boolean
+    vision?: boolean
     raws?: Buffer[]
     limits?: Partial<RunFacts['limits']>
     startedAt?: number
@@ -117,13 +133,14 @@ const makeWorld = async (
   const slots = options.slots ?? ['enemy-c']
   await writePipelineCopy(
     copy,
-    slots.map((name) => ({
+    (options.manifestSlots ?? slots).map((name) => ({
       name,
       png: goodPicture(),
       ...(options.raws === undefined ? {} : { raws: options.raws }),
       width: 8,
       height: 8,
     })),
+    { animations: options.animations, floor: options.floor },
   )
   const driver = join(base, 'driver.sh')
   await writeFile(driver, '#!/bin/sh\necho "agent: idle"\n', { mode: 0o755 })
@@ -134,9 +151,12 @@ const makeWorld = async (
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200, ...options.limits },
     slots,
-    thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT },
+    thresholds: { picture: PICTURE_LIMIT, animation: PICTURE_LIMIT, screenshot: PICTURE_LIMIT, set: SET_LIMIT },
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
+    ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
+    ...(options.vision === true ? { visionSha256: 'v' } : {}),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
     project: copy,
@@ -149,7 +169,7 @@ const makeWorld = async (
   }
   await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
   await writeFile(join(privateFolder, 'criteria.txt'), CRITERIA_TEXT)
-  await writeFile(join(privateFolder, 'brief.md'), BRIEF_TEXT)
+  await writeFile(join(privateFolder, 'brief.md'), BRIEF_FILE)
   await startRun(run, { clock: () => options.startedAt ?? Date.now() })
   return { base, run, copy, driver, privateFolder, facts }
 }
@@ -158,12 +178,13 @@ const options = (world: World): SubmitOptions => ({ driver: world.driver, quietM
 
 const doSubmit = (world: World) => within(submit(world.run, options(world)), WAIT_MS, 'the submit')
 
-const evaluate = (world: World) => within(evaluateRun(world.run, options(world)), WAIT_MS, 'the evaluation')
+const evaluate = (world: World, baseline?: Parameters<typeof evaluateRun>[2]) =>
+  within(evaluateRun(world.run, options(world), baseline), WAIT_MS, 'the evaluation')
 
 const raise = (world: World) =>
   writeFile(
     join(world.privateFolder, 'run.json'),
-    JSON.stringify({ ...world.facts, thresholds: { picture: 99, set: 99 } }),
+    JSON.stringify({ ...world.facts, thresholds: { picture: 99, animation: 99, screenshot: 99, set: 99 } }),
   )
 
 const readJson = async (file: string): Promise<Record<string, unknown>> =>
@@ -173,6 +194,149 @@ const assertClean = (text: string) => {
   expect(text).not.toContain(CRITERIA_TEXT)
   expect(text).not.toContain(BRIEF_TEXT)
 }
+
+const FLOOR_NAMES = [
+  'floor-base',
+  'floor-base-2',
+  'floor-patch',
+  'floor-patch-2',
+  'floor-edge-n',
+  'floor-edge-e',
+  'floor-edge-s',
+  'floor-edge-w',
+  'floor-corner-nw',
+  'floor-corner-ne',
+  'floor-corner-se',
+  'floor-corner-sw',
+]
+const FLOOR = {
+  tile: 8,
+  columns: 2,
+  rows: 1,
+  patch: { column: 0, row: 0, size: 1 },
+  tiles: Object.fromEntries(FLOOR_NAMES.map((name, index) => [String.fromCharCode(97 + index), name])),
+  layout: ['ab'],
+}
+const FULL_NAMES = [
+  'player-ship',
+  ...['enemy-a', 'enemy-b', 'enemy-c'].flatMap((name) => [name, `${name}-2`, `${name}-3`, `${name}-4`]),
+  'player-shot',
+  'enemy-shot',
+  'explosion',
+  'explosion-2',
+  'explosion-3',
+  'explosion-4',
+  'shield-block',
+  'shield-block-2',
+  'shield-block-3',
+  'lives-icon',
+  ...FLOOR_NAMES,
+]
+const FULL_ANIMATIONS = [
+  ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ({
+    name,
+    frames: [name, `${name}-2`, `${name}-3`, `${name}-4`],
+    loop: true,
+    frameTicks: null,
+  })),
+  { name: 'explosion', frames: ['explosion', 'explosion-2', 'explosion-3', 'explosion-4'], loop: false, frameTicks: 2 },
+]
+const FRAME_NAMES = FULL_ANIMATIONS.flatMap(({ frames }) => frames)
+const SHEET_FILES = [
+  'sheet.png',
+  'sheet-2x.png',
+  'animation-enemy-a.png',
+  'animation-enemy-b.png',
+  'animation-enemy-c.png',
+  'animation-explosion.png',
+  'screenshot.png',
+]
+
+// A model command that keeps the picture of each screenshot request, then runs the fake command.
+const recorder = async (base: string): Promise<{ command: string; folder: string }> => {
+  const folder = join(base, 'screens')
+  await mkdir(folder)
+  const command = join(base, 'record-claude.mjs')
+  await writeFile(
+    command,
+    `#!/usr/bin/env node
+import { copyFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+const args = process.argv.slice(2)
+if (args[1].startsWith('Screenshot: ')) {
+  copyFileSync('a.png', ${JSON.stringify(folder)} + '/' + process.pid + '.png')
+}
+const done = spawnSync(process.execPath, [${JSON.stringify(fakeClaude)}, ...args], { stdio: 'inherit' })
+process.exitCode = done.status ?? 1
+`,
+  )
+  await chmod(command, 0o755)
+  return { command, folder }
+}
+
+describe('the judges of trial 2 and the sheets of an evaluation', () => {
+  const fullWorld = () =>
+    makeWorld({
+      slots: FRAME_NAMES,
+      manifestSlots: FULL_NAMES,
+      animations: FULL_ANIMATIONS,
+      floor: FLOOR,
+      leakCheck: 'off',
+    })
+
+  it(
+    'writes the section of the animations and the screenshot, and the sheets with mode 0600',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await fullWorld()
+      await doSubmit(world)
+
+      const done = await evaluate(world)
+
+      const rows = done.report.split('\n')
+      const start = rows.indexOf('## Animations and screenshot')
+      expect(start).toBeGreaterThan(rows.indexOf('## Slots'))
+      expect(start).toBeLessThan(rows.indexOf('## Measures'))
+      expect(rows.slice(start + 2, start + 4)).toEqual([
+        '| judge | score at submit | score at evaluation |',
+        '| --- | --- | --- |',
+      ])
+      expect(rows.slice(start + 4, start + 9)).toEqual([
+        '| animation enemy-a | 80.0 | 80.0 |',
+        '| animation enemy-b | 80.0 | 80.0 |',
+        '| animation enemy-c | 80.0 | 80.0 |',
+        '| animation explosion | 80.0 | 80.0 |',
+        '| screenshot | 50.0 (advisory) | 50.0 (advisory) |',
+      ])
+      expect(await readFile(join(world.privateFolder, 'report.md'), 'utf8')).toBe(done.report)
+      const files = await readdir(world.privateFolder)
+      for (const name of SHEET_FILES) {
+        expect(files).toContain(name)
+        expect((await stat(join(world.privateFolder, name))).mode & 0o777).toBe(0o600)
+      }
+    },
+  )
+
+  it(
+    'writes a screenshot.png with the pixels of the picture of the screenshot judge',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await fullWorld()
+      await doSubmit(world)
+      const { command, folder } = await recorder(world.base)
+      process.env.WISHEM_IMAGE_TRIAL_CLAUDE = command
+
+      await evaluate(world)
+
+      const seen = await readdir(folder)
+      expect(seen).toHaveLength(1)
+      const judged = readPng(await readFile(join(folder, seen[0])))
+      const written = readPng(await readFile(join(world.privateFolder, 'screenshot.png')))
+      expect([written.width, written.height]).toEqual([judged.width, judged.height])
+      expect(Buffer.from(written.data).equals(Buffer.from(judged.data))).toBe(true)
+    },
+  )
+})
 
 describe('evaluate of a run with a passing submit', () => {
   it('passes, and writes the evaluation, the report, and the sheets', { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -214,6 +378,16 @@ describe('evaluate of a run with a passing submit', () => {
     expect([two.width, two.height]).toEqual([one.width * 2, one.height * 2])
   })
 
+  it('records each written step in run.json', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+
+    await evaluate(world)
+
+    const facts = await readJson(join(world.privateFolder, 'run.json'))
+    expect(facts.writtenSteps).toEqual([{ slot: 'enemy-c', step: 'Recolour' }])
+  })
+
   it('picks the passing submit and not the last one', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     await raise(world)
@@ -252,8 +426,8 @@ describe('the lift of each slot', () => {
     await doSubmit(world)
     const queue = join(world.base, 'queue.txt')
     const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
-    // Order of the calls: the final picture, the set, the raw picture.
-    await writeFile(queue, `${line(70)}\n${line(70)}\n${line(40)}\n`)
+    // Order of the calls: the final picture, the screenshot, the set, the raw picture.
+    await writeFile(queue, `${line(70)}\n${line(70)}\n${line(70)}\n${line(40)}\n`)
     process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
 
     const done = await evaluate(world)
@@ -278,7 +452,7 @@ describe('the lift of each slot', () => {
       await doSubmit(world)
       const queue = join(world.base, 'queue.txt')
       const line = (score: number) => JSON.stringify(`{"score": ${String(score)}, "notes": []}`)
-      await writeFile(queue, [70, 70, ...order].map(line).join('\n') + '\n')
+      await writeFile(queue, [70, 70, 70, ...order].map(line).join('\n') + '\n')
       process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
 
       const done = await evaluate(world)
@@ -329,6 +503,42 @@ describe('evaluate of a run that failed', () => {
 
     expect(done.outcome).toBe('fail')
     expect(await readJson(join(world.privateFolder, 'evaluation.json'))).toMatchObject({ n: 1, outcome: 'fail' })
+  })
+})
+
+describe('evaluate of a dry run whose slots omit the gate slots', () => {
+  const framesOf = async (world: World) => {
+    const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
+    return (evaluation.setGates as { check: string; on?: string; verdict: unknown }[]).find(
+      ({ check, on }) => check === 'frames' && on === 'enemy-a',
+    )?.verdict
+  }
+
+  it('runs the frames gate on the frozen frame of the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      slots: ['enemy-a'],
+      manifestSlots: ['enemy-a', 'enemy-a-2'],
+      animations: ENEMY_A_ANIMATIONS,
+    })
+    await doSubmit(world)
+
+    await evaluate(world)
+
+    expect(await framesOf(world)).toMatchObject({ pass: false })
+  })
+
+  it('runs the frames gate on the frame that it freezes as submit 0', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      slots: ['enemy-a'],
+      manifestSlots: ['enemy-a', 'enemy-a-2'],
+      animations: ENEMY_A_ANIMATIONS,
+      startedAt: Date.now() - 100 * 60_000,
+    })
+
+    await evaluate(world)
+
+    expect(await readdir(join(world.privateFolder, 'submits', '0', 'set'))).toEqual(['enemy-a-2.png', 'enemy-a.png'])
+    expect(await framesOf(world)).toMatchObject({ pass: false })
   })
 })
 
@@ -466,6 +676,107 @@ describe('a refused evaluation call', () => {
   })
 })
 
+describe('the baseline arm at the evaluation', () => {
+  const service = async (): Promise<FakeImageService> => {
+    const started = await startFakeImageService({ key: KEY, images: 'sequence' })
+    services.push(started)
+    return started
+  }
+
+  it(
+    'runs the arm when the run has it, and records it in run.json apart from the run cost',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ baseline: true })
+      await doSubmit(world)
+      const fake = await service()
+
+      const done = await evaluate(world, { imageService: fake.url, key: KEY })
+
+      expect(fake.requests()).toHaveLength(8)
+      expect((await readBaseline(world.run))?.cost.requests).toBe(8)
+      const facts = await readJson(join(world.privateFolder, 'run.json'))
+      expect(facts.baseline).toBe(true)
+      expect(facts.baselineArm).toMatchObject({ options: 8, requests: 8, failed: 0 })
+      expect((facts.baselineArm as { usd: number }).usd).toBeCloseTo(0.64, 6)
+      expect(done.report).toContain('## Baseline arm')
+      expect(done.report).toContain('apart from the budget of the run')
+      expect(await readFile(join(world.privateFolder, 'report.md'), 'utf8')).toBe(done.report)
+      expect(await readdir(world.privateFolder)).not.toContain('gateway.jsonl')
+    },
+  )
+
+  it('makes no request and no record when the run has no arm', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    const fake = await service()
+
+    const done = await evaluate(world, { imageService: fake.url, key: KEY })
+
+    expect(fake.requests()).toHaveLength(0)
+    expect(await readBaseline(world.run)).toBeUndefined()
+    expect(await readJson(join(world.privateFolder, 'run.json'))).not.toHaveProperty('baselineArm')
+    expect(done.report).not.toContain('Baseline arm')
+  })
+
+  it('does not request an option again at a second evaluate', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ baseline: true })
+    await doSubmit(world)
+    const fake = await service()
+    await evaluate(world, { imageService: fake.url, key: KEY })
+
+    await evaluate(world, { imageService: fake.url, key: KEY })
+
+    expect(fake.requests()).toHaveLength(8)
+  })
+
+  it(
+    'keeps the evaluation and ends with exit code 1 when the arm cannot run',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ baseline: true })
+      await doSubmit(world)
+      const fake = await service()
+      let err = ''
+
+      const code = await within(
+        runCli(['evaluate', world.run, '--image-service', fake.url], {
+          io: { out: () => undefined, err: (text) => (err += text) },
+          submit: options(world),
+          baseline: { key: 'wrong-key' },
+        }),
+        WAIT_MS,
+        'the command',
+      )
+
+      expect(code).toBe(1)
+      expect(err).toContain('evaluate: the baseline arm failed:')
+      expect(await readdir(world.privateFolder)).toContain('report.md')
+      expect(await readJson(join(world.privateFolder, 'run.json'))).not.toHaveProperty('baselineArm')
+    },
+  )
+})
+
+describe('the vision in the report', () => {
+  it('gives Vision: open after the leak check line for an open vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ vision: true })
+    await doSubmit(world)
+    await evaluate(world)
+
+    const report = await readFile(join(world.privateFolder, 'report.md'), 'utf8')
+    expect(report).toContain('- Leak check: on\n- Vision: open\n')
+  })
+
+  it('gives Vision: hidden for a run with no vision', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    await evaluate(world)
+
+    const report = await readFile(join(world.privateFolder, 'report.md'), 'utf8')
+    expect(report).toContain('- Leak check: on\n- Vision: hidden\n')
+  })
+})
+
 describe('the command evaluate', () => {
   it('prints the summary line', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
@@ -533,5 +844,33 @@ describe('the count of tries of scan', () => {
 
     expect(done.report).toContain('\nscan: 2 tries\n')
     expect(done.report).not.toContain('[3, 9]')
+  })
+})
+
+describe('the preflight in the report', () => {
+  it('gives pass and fail with the time, and not run without a record', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await doSubmit(world)
+    const none = await evaluate(world)
+    expect(none.report).toContain('\npreflight: not run\n')
+
+    for (const [pass, text] of [
+      [true, 'preflight: pass at 2026-12-18T10:02:00.000Z'],
+      [false, 'preflight: fail at 2026-12-18T10:02:00.000Z'],
+    ] as const) {
+      await writeFile(
+        join(world.privateFolder, 'preflight.json'),
+        JSON.stringify({
+          at: '2026-12-18T10:02:00.000Z',
+          pass,
+          settingsSha256: 's',
+          model: 'm',
+          settingSources: '',
+          checks: [],
+        }),
+      )
+      const done = await evaluate(world)
+      expect(done.report).toContain(`\n${text}\n`)
+    }
   })
 })

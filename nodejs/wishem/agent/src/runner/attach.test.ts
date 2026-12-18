@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { createStore } from '@thrashplay/wishem-core'
-import { createHub, hubInputs } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
@@ -1047,6 +1047,38 @@ describe('a wish from the panel of a component type', () => {
       await waitFor(f.page, () => (f.part().undo?.status === 'done' ? true : undefined))
       expect(codeFile(f, SIDECAR)).toBe(sidecar)
       expect(codeFile(f, 'scripts/Color.ts')).toBe(code)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'marks the rewind of the undo, and a redo rewind gives the wish back and allows a second undo',
+    async () => {
+      const { f } = await startRecording({ calls: [await writeColor('// warm\n')], reply: 'ok' })
+      const before = codeFile(f, 'scripts/Color.ts')
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      await f.ended(wish)
+      const written = codeFile(f, 'scripts/Color.ts')
+      expect(written).not.toBe(before)
+      const first = wishInputs(f, wish)[0].seq
+      const undone = await f.page.submit(agentInputs.undo({ wish }))
+      expect(undone.ok).toBe(true)
+      await waitFor(f.page, () => (f.part().undo?.status === 'done' ? true : undefined))
+      const rewind = f.hub.record().find((input) => input.type === REWIND_INPUT_TYPE)
+      expect(rewind?.payload).toEqual({ seq: first - 1, step: 'undo', redo: (undone.ok ? undone.seq : 0) - 1 })
+      expect(codeFile(f, 'scripts/Color.ts')).toBe(before)
+      expect(f.entry(wish)?.undone).toBeDefined()
+
+      expect((await f.page.submit(hubInputs.rewind((undone.ok ? undone.seq : 0) - 1, { step: 'redo' }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.entry(wish)?.undone === undefined ? true : undefined))
+      expect(codeFile(f, 'scripts/Color.ts')).toBe(written)
+
+      const again = await f.page.submit(agentInputs.undo({ wish }))
+      expect(again.ok).toBe(true)
+      await waitFor(f.page, () =>
+        f.part().undo?.status === 'done' && f.entry(wish)?.undone !== undefined ? true : undefined,
+      )
+      expect(codeFile(f, 'scripts/Color.ts')).toBe(before)
     },
     TEST_TIMEOUT,
   )

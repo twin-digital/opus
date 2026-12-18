@@ -10,6 +10,7 @@ import { writeFakeRelease } from '@thrashplay/wishem-windows-export/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXPORT_DOWNLOAD_PATH } from '../scripts/export-routes.js'
 import { optionsFromValues, startWorkbench, StartError, type Workbench } from '../scripts/start.js'
+import { GUIDE_PATH } from './tools/page-parts.js'
 
 const here = import.meta.dirname
 const fixture = join(here, '..', 'tests', 'fixtures', 'project-build', 'my-game')
@@ -152,6 +153,26 @@ describe('the workbench with a project', { timeout: TEST_MS }, () => {
     vi.stubEnv('WISHEM_TEST_ELECTRON_RELEASE', file)
     vi.stubEnv('WISHEM_ELECTRON_CACHE', join(folder, 'electron-cache'))
   }
+
+  it('serves PROJECT-GUIDE.md of the project root at the guide path, and the new text after a change', async () => {
+    writeFileSync(join(root, 'PROJECT-GUIDE.md'), '# The guide of my-game\nfirst\n')
+    workbench = await startWithProject()
+    const url = new URL(GUIDE_PATH, workbench.pageUrl)
+    const first = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) })
+    expect(first.status).toBe(200)
+    expect(first.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    expect(await first.text()).toBe('# The guide of my-game\nfirst\n')
+    writeFileSync(join(root, 'PROJECT-GUIDE.md'), '# The guide of my-game\nsecond\n')
+    const second = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) })
+    expect(await second.text()).toBe('# The guide of my-game\nsecond\n')
+  })
+
+  it('answers 404 at the guide path with no --project', async () => {
+    workbench = await within('start', startWorkbench(options({ product: join(root, 'product', 'model') })), START_MS)
+    const response = await fetch(new URL(GUIDE_PATH, workbench.pageUrl), { signal: AbortSignal.timeout(FETCH_MS) })
+    expect(response.status).toBe(404)
+    expect(await response.text()).toBe('This project has no PROJECT-GUIDE.md. A project that wishem new makes has one.')
+  })
 
   const zipFile = () => join(root, 'build', 'my-game-windows.zip')
 

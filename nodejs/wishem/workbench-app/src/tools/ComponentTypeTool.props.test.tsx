@@ -190,6 +190,17 @@ describe('ComponentTypeTool Add to the prop map', () => {
       expect(stored()?.pending).toBeUndefined()
     })
 
+    it('moves the focus to the select File after added', async () => {
+      add.mockImplementation(() => {
+        set({ ...VIEW_CODE, 'views/Player.view.json': sidecar({ x: 'f-x', score: 'f-score', lives: 'f-lives' }) })
+        return Promise.resolve({ status: 'added', seq: 1, names: ['lives'] })
+      })
+      draw(VIEW_CODE)
+      openCode()
+      await press(ADD)
+      expect(document.activeElement).toBe(view.container.querySelector('[role="combobox"]'))
+    })
+
     it('shows the names of two props', async () => {
       add.mockResolvedValue({ status: 'added', seq: 1, names: ['x', 'lives'] })
       draw({ ...VIEW_CODE, 'views/Player.view.json': sidecar({ y: 'f-score' }) })
@@ -256,6 +267,14 @@ describe('ComponentTypeTool Add to the prop map', () => {
       expect(status()).toBe('Added to the prop map: lives.')
       expect(stored()?.pending).toBeUndefined()
       expect(stored()?.status).toBe('Added to the prop map: lives.')
+    })
+
+    it('moves the focus to the select File when the map holds each prop', () => {
+      draw(
+        { ...VIEW_CODE, 'views/Player.view.json': sidecar({ x: 'f-x', score: 'f-score', lives: 'f-lives' }) },
+        { restore },
+      )
+      expect(document.activeElement).toBe(view.container.querySelector('[role="combobox"]'))
     })
 
     it('waits while the map has no prop for a field', () => {

@@ -4,6 +4,7 @@
  * Expected times: the start 2 s, the link and each request under 1 s, the wish 3 s, the write of the view file 1 s, the stop 1 s. Each limit is at least
  * 10 times its expected time, and the sum of the limits is less than the timeout of the test.
  */
+import { CHECK_RUNS_TEXT } from '../scripts/code-check-problems.ts'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -99,7 +100,11 @@ const TOOL_VIEWS = ['Broken', 'Float', 'Generator', 'Mirror', 'Preview', 'Tall',
   (name) => `${name}.view.json`,
 )
 
-const problemsOf = (part: unknown) => Object.values((part ?? {}) as Record<string, unknown[]>).flat()
+// The row of the first pass of the code check is progress, not a problem.
+const problemsOf = (part: unknown) =>
+  Object.values((part ?? {}) as Record<string, { message?: string }[]>)
+    .flat()
+    .filter((row) => row.message !== CHECK_RUNS_TEXT)
 
 describe('e2e-server --tool-tabs as a process', () => {
   it('builds its model with no problem, and runs the wish that makes the tool Lens', { timeout: TEST_MS }, async () => {

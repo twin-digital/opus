@@ -110,7 +110,16 @@ The page SHALL reload after a new, removed, or changed view file or view sidecar
 #### Scenario: Add to the prop map reloads the page
 
 - **WHEN** a person selects `Add to the prop map` for `views/Player.view.json`, and the page reloads before the answer
-- **THEN** the panel shows the tab `Code`, and the status line is `Added to the prop map: lives.`
+- **THEN** the panel shows the tab `Code`, the status line is `Added to the prop map: lives.`, and the select `File` has the focus
+
+### Requirement: The focus moves one time after a make or an add
+
+After `Add to the prop map` adds the props, also after a reload, the focus SHALL be in the select `File`. The editor SHALL take the focus one time for each make, and SHALL NOT take it again when it mounts again.
+
+#### Scenario: A new editor keeps the place of the focus
+
+- **WHEN** a person makes a file, then selects a different file in `File` and the first file again, or opens the tab `Wish` and the tab `Code`
+- **THEN** the focus stays on the control in use
 
 ### Requirement: A draft stops a write that reloads the page
 
@@ -141,11 +150,11 @@ When the shown file of the tab `Code` is the code file or the sidecar of a scrip
 
 ### Requirement: An undo removes the new files
 
-`Undo last change` SHALL remove the two files of the last `New script` or `New view`, and SHALL remove the props of the last `Add to the prop map`. A rewind of the hub to the input before them SHALL do the same. The tab `Code` SHALL then show the files of the code part, and the editor SHALL keep no draft of a removed file.
+The button `Undo` of the bar `Changes` SHALL remove the two files of the last `New script` or `New view`, and SHALL remove the props of the last `Add to the prop map`. A rewind of the hub to the input before them SHALL do the same. The tab `Code` SHALL then show the files of the code part, and the editor SHALL keep no draft of a removed file.
 
 #### Scenario: Undo of New script
 
-- **WHEN** a person selects `New script` for `Player`, and then presses `Undo last change`
+- **WHEN** a person selects `New script` for `Player`, and then presses `Undo: new scripts/Player.ts`
 - **THEN** `Player.ts` and `Player.script.json` are gone from the scripts folder, the tab shows `New script` again, and `File` does not name `scripts/Player.ts`
 
 #### Scenario: A draft of a removed file

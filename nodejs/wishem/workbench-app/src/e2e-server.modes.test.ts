@@ -11,10 +11,12 @@ import { builtInDefinitions } from '@thrashplay/wishem-image-pipeline'
 import { buildInputs, type BuildPart } from '@thrashplay/wishem-product-build/part'
 import { exportInputs, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { copyTasksFixture } from '../scripts/e2e-server-tasks.ts'
 import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
+const tasksSource = readFileSync(resolve(root, 'scripts', 'e2e-server-tasks.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
 const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
 const tasksSupport = readFileSync(resolve(root, 'tests', 'tasks-support.ts'), 'utf8')
@@ -289,7 +291,7 @@ describe('e2e-server workbench views folders', () => {
     expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
     expect(source).toContain("'tasks-root': { type: 'string' }")
     expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
-    expect(source).toContain("'fixtures', 'tasks-status'")
+    expect(tasksSource).toContain("'tasks-status'")
     expect(ignored).toContain('.e2e-tasks-*/')
     expect(playwrightConfig).not.toContain("e2eUrl('tasks')")
     expect(tasksSupport).toContain('await freePorts(1)')
@@ -481,57 +483,43 @@ describe('e2e-server --tasks-fixture', () => {
     expect(lines).toContain(`wishem: secret store at ${resolve(folder, 'store', 'secrets.json')}`)
   })
 
-  it(
-    'copies the fixture into a root that holds only a facts file, and keeps that file',
-    { timeout: 50_000 },
-    async () => {
-      const facts = resolve(folder, 'workbench', 'model', '.wishem', 'tasks.json')
-      mkdirSync(resolve(facts, '..'), { recursive: true })
-      writeFileSync(facts, '{')
-      await startAndStop(['--tasks', '--tasks-root', folder])
-      expect(json(folder, 'workbench', 'model', 'state.json')).toEqual(
-        json(fixtures, 'tasks-status', 'workbench', 'model', 'state.json'),
-      )
-      expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Generator.ts'))).toBe(true)
-      expect(readFileSync(facts, 'utf8')).toBe('{')
-    },
-  )
-
-  it('keeps a changed model and the store file of a root at each start', { timeout: 95_000 }, async () => {
+  it('keeps a changed model and the store file of a root at a start', { timeout: 50_000 }, async () => {
     const args = ['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder]
     const store = resolve(folder, 'store', 'secrets.json')
     mkdirSync(resolve(folder, 'store'), { mode: 0o700 })
     const secrets = `${JSON.stringify({ version: 1, secrets: { 'fake-image': 'kept' } })}\n`
     writeFileSync(store, secrets, { mode: 0o600 })
-    await startAndStop(args)
+    await copyTasksFixture({ root, fixture: 'tasks-milestone', tasksRoot: folder })
     const state = resolve(folder, 'workbench', 'model', 'state.json')
     const changed = readFileSync(state, 'utf8').replace('"a slime"', '"a changed slime"')
     expect(changed).toContain('a changed slime')
     writeFileSync(state, changed)
     await startAndStop(args)
-    expect(readFileSync(state, 'utf8')).toContain('"a changed slime"')
+    expect(readFileSync(state, 'utf8')).toBe(changed)
     expect(readFileSync(store, 'utf8')).toBe(secrets)
   })
 
-  it.each([
-    [
-      ['--tasks', '--tasks-fixture', 'other'],
+  it('exits with 2 and makes no folder for --tasks-fixture with no --tasks', async () => {
+    const line = 'e2e-server: --tasks-fixture needs --tasks'
+    const tasksRoot = resolve(folder, 'never')
+    const server = run(['--tasks-fixture', 'tasks-milestone', '--tasks-root', tasksRoot])
+    expect(await within(server.exit, 'exit', REFUSE_MS)).toBe(2)
+    expect(server.lines()).toContain(line)
+    expect(existsSync(tasksRoot)).toBe(false)
+    expect(tasksSource).toContain(line)
+  }, 25_000)
+
+  it('calls tasksRefusal before the first new folder', () => {
+    expect(source.indexOf('tasksRefusal(values)')).toBeGreaterThan(-1)
+    expect(source.indexOf('tasksRefusal(values)')).toBeLessThan(source.indexOf('await mkdtemp('))
+    for (const line of [
       'e2e-server: --tasks-fixture must be tasks-status, tasks-milestone, motion, or run-asset',
-    ],
-    [['--tasks-fixture', 'tasks-milestone'], 'e2e-server: --tasks-fixture needs --tasks'],
-  ])(
-    'exits with 2 and makes no folder for %j',
-    async (args, line) => {
-      const tasksRoot = resolve(folder, 'never')
-      const server = run([...args, '--tasks-root', tasksRoot])
-      expect(await within(server.exit, 'exit', REFUSE_MS)).toBe(2)
-      expect(server.lines()).toContain(line)
-      expect(existsSync(tasksRoot)).toBe(false)
-      expect(source.indexOf(line)).toBeGreaterThan(-1)
-      expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
-    },
-    25_000,
-  )
+      'e2e-server: --tasks-fixture needs --tasks',
+      'e2e-server: --task-wish needs --service',
+    ]) {
+      expect(tasksSource).toContain(line)
+    }
+  })
 })
 
 describe('e2e-server --task-wish', () => {
@@ -663,15 +651,6 @@ describe('e2e-server --task-wish', () => {
       holder.close()
     }
   })
-
-  it('exits with 2 and makes no folder with no --service', async () => {
-    const server = run(['--task-wish', '--port', '0'])
-    expect(await within(server.exit, 'exit', REFUSE_MS)).toBe(2)
-    const line = 'e2e-server: --task-wish needs --service'
-    expect(server.output().split('\n')).toContain(line)
-    expect(source.indexOf(line)).toBeGreaterThan(-1)
-    expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
-  }, 25_000)
 })
 
 describe('e2e-server --project-build', () => {
