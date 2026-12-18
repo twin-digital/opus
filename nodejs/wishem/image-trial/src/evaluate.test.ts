@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
 import { readBaseline } from './baseline.js'
 import { evaluateRun } from './evaluate.js'
-import { writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
 import { measureRun } from './measures.js'
 import { startRun, type RunFacts } from './run.js'
 import { NotQuiet, submit, type SubmitOptions } from './submit.js'
@@ -82,8 +82,11 @@ const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
 }
 
 interface World {
@@ -109,6 +112,7 @@ const makeWorld = async (
   options: {
     slots?: readonly string[]
     manifestSlots?: readonly string[]
+    animations?: readonly unknown[]
     baseline?: boolean
     vision?: boolean
     raws?: Buffer[]
@@ -133,6 +137,7 @@ const makeWorld = async (
       width: 8,
       height: 8,
     })),
+    { animations: options.animations },
   )
   const driver = join(base, 'driver.sh')
   await writeFile(driver, '#!/bin/sh\necho "agent: idle"\n', { mode: 0o755 })
@@ -354,32 +359,39 @@ describe('evaluate of a run that failed', () => {
   })
 })
 
-describe('evaluate of a dry run whose slots omit the pair slots', () => {
-  const pairOf = async (world: World) => {
+describe('evaluate of a dry run whose slots omit the gate slots', () => {
+  const framesOf = async (world: World) => {
     const evaluation = await readJson(join(world.privateFolder, 'evaluation.json'))
-    return (evaluation.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair')?.verdict
+    return (evaluation.setGates as { check: string; on?: string; verdict: unknown }[]).find(
+      ({ check, on }) => check === 'frames' && on === 'enemy-a',
+    )?.verdict
   }
 
-  it('runs the pair gate on the frozen pair slot of the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld({ slots: ['enemy-a'], manifestSlots: ['enemy-a', 'enemy-a-2'] })
+  it('runs the frames gate on the frozen frame of the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      slots: ['enemy-a'],
+      manifestSlots: ['enemy-a', 'enemy-a-2'],
+      animations: ENEMY_A_ANIMATIONS,
+    })
     await doSubmit(world)
 
     await evaluate(world)
 
-    expect(await pairOf(world)).toMatchObject({ pass: false })
+    expect(await framesOf(world)).toMatchObject({ pass: false })
   })
 
-  it('runs the pair gate on the pair slot that it freezes as submit 0', { timeout: TEST_TIMEOUT_MS }, async () => {
+  it('runs the frames gate on the frame that it freezes as submit 0', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({
       slots: ['enemy-a'],
       manifestSlots: ['enemy-a', 'enemy-a-2'],
+      animations: ENEMY_A_ANIMATIONS,
       startedAt: Date.now() - 100 * 60_000,
     })
 
     await evaluate(world)
 
     expect(await readdir(join(world.privateFolder, 'submits', '0', 'set'))).toEqual(['enemy-a-2.png', 'enemy-a.png'])
-    expect(await pairOf(world)).toMatchObject({ pass: false })
+    expect(await framesOf(world)).toMatchObject({ pass: false })
   })
 })
 

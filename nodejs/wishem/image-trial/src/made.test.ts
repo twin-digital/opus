@@ -91,6 +91,19 @@ describe('madeOfSlot', () => {
     expect(verdict([{ asset: A, specs }])).toBe('ok')
   })
 
+  it('passes a floor tile that a written step cuts from the sheet of a Generate stage', () => {
+    const specs: Spec[] = [GEN([hash('1')]), { type: RECOLOUR_TYPE, output: [hash('2')] }]
+    expect(verdict([{ asset: A, specs }])).toBe('ok')
+  })
+
+  it('fails a floor tile whose first stage with an output draws with an empty input', () => {
+    const specs: Spec[] = [
+      { type: DRAW_TYPE, output: [hash('1')] },
+      { type: RECOLOUR_TYPE, output: [hash('2')] },
+    ]
+    expect(verdict([{ asset: A, specs }])).toBe('drawn by code')
+  })
+
   it('fails with "not the result of a pipeline" for an asset with no pipeline', () => {
     expect(verdict([{ asset: A, specs: [GEN([hash('1')])] }], [], {}, B)).toBe('not the result of a pipeline')
   })
@@ -137,6 +150,23 @@ describe('madeOfSlot', () => {
         { asset: B, specs: [follow(A)] },
       ]
       expect(verdict(slots, [], {}, A)).toBe('not the result of a pipeline')
+    })
+
+    it('passes a frame that follows the pipeline of the first frame, with four output pictures', () => {
+      const slots = [
+        { asset: A, specs: [GEN([hash('1'), hash('2'), hash('3'), hash('4')])] },
+        {
+          asset: B,
+          specs: [
+            {
+              type: ASSET_TYPE,
+              output: [hash('3')],
+              values: { asset: [{ image: hash('3'), notes: { follows: ident('c', `${A}-result`) } }] },
+            },
+          ],
+        },
+      ]
+      expect(verdict(slots, [], {}, B)).toBe('ok')
     })
 
     it('fails an item that follows nothing', () => {

@@ -8,9 +8,10 @@ import {
   type ModelCall,
   type NamedPicture,
   type Rgba,
+  type SeamPair,
   type Verdict,
 } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { readAssetSlots, type AssetSlots, type SlotFloor } from '@thrashplay/wishem-trial-game'
 import type { Made } from './made.js'
 import { madeInWishem } from './made.js'
 import type { RunFacts } from './run.js'
@@ -28,34 +29,127 @@ export interface SlotResult {
   pass: boolean
 }
 
+export interface SetGate {
+  check: string
+  /**
+   * The slot whose line shows a fail. No `on`: the line `set`.
+   */
+  on?: string
+  verdict: Verdict | 'skipped'
+  advisory?: true
+}
+
 export interface SubmitResult {
   n: number
   at: string
   slots: readonly SlotResult[]
   set?: JudgeResult
   criteriaReachable: readonly string[]
-  setGates: readonly { check: string; verdict: Verdict | 'skipped'; advisory?: true }[]
+  setGates: readonly SetGate[]
   thresholds: { picture: number; set: number }
   result: 'pass' | 'fail' | 'no-result'
   judge: string
   /**
-   * The sha256 of the frozen file of each slot that only the pair and series checks use. The slot is not in the run.
+   * The sha256 of the frozen file of each slot that only a set gate reads. The slot is not in the run.
    */
   gateSlots?: readonly { slot: string; sha256: string }[]
 }
 
 const NOT_PNG = 'The picture is not a PNG file.'
 const NO_PIPELINE: Made = 'not the result of a pipeline'
-const NO_BODY = new Set(['player-shot', 'enemy-shot', 'explosion', 'background'])
-const PAIR = ['enemy-a', 'enemy-a-2']
 const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']
+const GROUNDS = ['floor-base', 'floor-base-2', 'floor-patch', 'floor-patch-2']
+const NO_BODY = new Set(['player-shot', 'enemy-shot'])
+
+const floorTiles = (manifest: AssetSlots): string[] => Object.values(manifest.floor.tiles)
 
 /**
- * The slots of the pair and series checks that are in the manifest and not in the run. A submit freezes them, and the
- * checks read them, so the checks run for a run of a few slots. The judges and the gates of a slot skip them.
+ * Each different pair of neighbouring cells of the layout, to the right and below, in the order of the layout.
  */
-export const gateOnlySlots = (runSlots: readonly string[], manifest: readonly string[]): string[] =>
-  [...PAIR, ...SERIES].filter((name) => manifest.includes(name) && !runSlots.includes(name))
+export const seamPairs = (floor: SlotFloor): SeamPair[] => {
+  const pairs: SeamPair[] = []
+  const seen = new Set<string>()
+  const add = (first: string, second: string, side: SeamPair['side']) => {
+    const key = [first, second, side].join('|')
+    if (!seen.has(key)) {
+      seen.add(key)
+      pairs.push({ first, second, side })
+    }
+  }
+  floor.layout.forEach((row, y) => {
+    for (let x = 0; x < row.length; x += 1) {
+      const cell = floor.tiles[row.charAt(x)]
+      if (x + 1 < row.length) {
+        add(cell, floor.tiles[row.charAt(x + 1)], 'right')
+      }
+      if (y + 1 < floor.layout.length) {
+        add(cell, floor.tiles[floor.layout[y + 1].charAt(x)], 'below')
+      }
+    }
+  })
+  return pairs
+}
+
+interface SetEntry {
+  check: string
+  on?: string
+  members: string[]
+  run: (checks: Checks, set: NamedPicture[], settings: Settings) => Verdict
+}
+
+/**
+ * The set gates of D8 for a run of the slots `names`, in order. `setPalette` is first and has the run slots as members.
+ */
+const setEntries = (manifest: AssetSlots, names: readonly string[]): SetEntry[] => {
+  const tiles = floorTiles(manifest)
+  const entries: SetEntry[] = [
+    { check: 'setPalette', members: [...names], run: (checks, set, s) => checks.setPalette(set, s) },
+    ...manifest.animations.map(({ name, frames, loop }): SetEntry => ({
+      check: 'frames',
+      on: frames[0] ?? name,
+      members: frames,
+      run: (checks, set, s) => checks.frames(set, { ...s, loop }),
+    })),
+    ...manifest.animations
+      .filter(({ loop }) => !loop)
+      .map(({ name, frames }): SetEntry => ({
+        check: 'growth',
+        on: frames[0] ?? name,
+        members: frames,
+        run: (checks, set, s) => checks.growth(set, s),
+      })),
+    { check: 'series', on: SERIES[0], members: SERIES, run: (checks, set, s) => checks.series(set, s) },
+  ]
+  if (tiles.length > 0) {
+    entries.push({
+      check: 'seams',
+      members: tiles,
+      run: (checks, set, s) => checks.seams(set, { ...s, tile: manifest.floor.tile, pairs: seamPairs(manifest.floor) }),
+    })
+  }
+  for (const name of names.filter((one) => !tiles.includes(one))) {
+    entries.push({
+      check: 'contrast',
+      on: name,
+      members: [name, ...GROUNDS],
+      run: (checks, [one, ...grounds], s) => checks.contrast(one.picture, grounds, s),
+    })
+  }
+  return entries
+}
+
+/**
+ * The member slots of the set gates (but `setPalette`) that the manifest has and the run has not. A submit freezes
+ * them, and the gates read them, so the gates run for a run of a few slots. The judges and the gates of a slot skip them.
+ */
+export const gateOnlySlots = (runSlots: readonly string[], manifest: AssetSlots): string[] => {
+  const members = new Set(
+    setEntries(manifest, runSlots)
+      .slice(1)
+      .flatMap((entry) => entry.members),
+  )
+  return manifest.slots.map(({ name }) => name).filter((name) => members.has(name) && !runSlots.includes(name))
+}
 
 type Settings = Record<string, number | boolean>
 
@@ -79,20 +173,23 @@ interface SlotInput {
 }
 
 /**
- * The checks of D1 that run on one slot, in order, as `[check, run it]`.
+ * The checks of D7 that run on one slot, in order, as `[check, run it]`.
  */
 const slotChecks = (
   slot: SlotInput,
   checks: Checks,
   gates: RunFacts['gates'],
+  manifest: AssetSlots,
 ): [string, ((p: Rgba) => Verdict) | undefined][] => {
   const settings = (check: string): Settings => gates[check]
+  const floor = floorTiles(manifest).includes(slot.name)
+  const explosion = manifest.animations.some(({ name, frames }) => name === 'explosion' && frames.includes(slot.name))
   const entries: [string, ((p: Rgba) => Verdict) | undefined][] = [
     ['size', (p) => checks.size(p, { width: slot.width, height: slot.height })],
-    ['alpha', (p) => checks.alpha(p, slot.name === 'background' ? { opaque: true } : undefined)],
+    ['alpha', (p) => checks.alpha(p, floor ? { opaque: true } : undefined)],
     ['palette', (p) => checks.palette(p, settings('palette'))],
   ]
-  if (!NO_BODY.has(slot.name)) {
+  if (!floor && !explosion && !NO_BODY.has(slot.name)) {
     entries.push(['body', (p) => checks.body(p, settings('body'))])
   }
   return entries
@@ -101,8 +198,19 @@ const slotChecks = (
 const sha256Of = (bytes: Uint8Array | undefined): string =>
   bytes === undefined ? '' : createHash('sha256').update(bytes).digest('hex')
 
-const KNOWN_CHECKS = ['size', 'alpha', 'palette', 'body', 'setPalette', 'pair', 'series']
-const REQUIRED_CHECKS = ['palette', 'body', 'setPalette', 'pair', 'series']
+const KNOWN_CHECKS = [
+  'size',
+  'alpha',
+  'palette',
+  'body',
+  'setPalette',
+  'frames',
+  'growth',
+  'series',
+  'seams',
+  'contrast',
+]
+const REQUIRED_CHECKS = KNOWN_CHECKS.filter((name) => name !== 'size' && name !== 'alpha')
 
 /**
  * The problem of a gate set: an unknown check name or a missing required check name, or `undefined` when it is fine.
@@ -140,7 +248,7 @@ export const finalCheck = async (o: {
   if (gateProblem !== undefined) {
     throw new Error(gateProblem)
   }
-  const [checks, judge, manifest] = await Promise.all([loadChecks(), loadJudge(), readAssetSlots(folder)])
+  const [judge, manifest] = await Promise.all([loadJudge(), readAssetSlots(folder)])
   const wanted = run.slots === 'all' ? undefined : new Set(run.slots)
   const slots = manifest.slots.filter(({ name }) => wanted?.has(name) ?? true)
   const names = slots.map(({ name }) => name)
@@ -161,12 +269,19 @@ export const finalCheck = async (o: {
   const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
   const set = judgedSet === undefined ? undefined : scrub(judgedSet)
 
+  const gatePictures = [...gateFiles].flatMap(([name, bytes]) => {
+    const picture = names.includes(name) ? undefined : readPicture(bytes)
+    return picture === undefined ? [] : [{ name, picture }]
+  })
+  const { slots: slotGates, setGates } = await finalCheckGates({
+    manifest,
+    slots: names,
+    gates: run.gates,
+    pictures: judged,
+    gatePictures,
+  })
   const results: SlotResult[] = slots.map((slot) => {
-    const picture = pictures.get(slot.name)
-    const gates = slotChecks(slot, checks, run.gates).map(([check, verdict]) => ({
-      check,
-      verdict: picture === undefined || verdict === undefined ? notPng : verdict(picture),
-    }))
+    const gates = slotGates.find((one) => one.slot === slot.name)?.gates ?? []
     const slotJudge = judgeOf.get(slot.name)
     const slotMade = made.get(slot.name) ?? NO_PIPELINE
     return {
@@ -179,11 +294,6 @@ export const finalCheck = async (o: {
     }
   })
 
-  const gatePictures = [...gateFiles].flatMap(([name, bytes]) => {
-    const picture = names.includes(name) ? undefined : readPicture(bytes)
-    return picture === undefined ? [] : [{ name, picture }]
-  })
-  const setGates = setChecks(checks, run.gates, names, judged, [...judged, ...gatePictures])
   const problem = [...judgeOf.values(), set].some((one) => one?.problem !== undefined)
   const passed =
     results.every(({ pass }) => pass) &&
@@ -206,34 +316,42 @@ export const finalCheck = async (o: {
   }
 }
 
-const setChecks = (
-  checks: Checks,
-  gates: RunFacts['gates'],
-  names: readonly string[],
-  judged: readonly NamedPicture[],
-  pool: readonly NamedPicture[],
-): { check: string; verdict: Verdict | 'skipped'; advisory?: true }[] => {
-  const settings = (check: string): Settings => gates[check]
-  const named = (from: readonly NamedPicture[], wanted: readonly string[]): NamedPicture[] | undefined => {
-    const set = wanted.flatMap((name) => from.filter((one) => one.name === name))
-    return set.length === wanted.length ? set : undefined
-  }
-  const onSet = (
-    check: string,
-    wanted: readonly string[],
-    from: readonly NamedPicture[],
-    run: (set: NamedPicture[]) => Verdict,
-  ) => {
-    const set = named(from, wanted)
-    return { check, verdict: set === undefined ? ('skipped' as const) : run(set) }
-  }
-  return [
-    onSet('setPalette', names, judged, (set) => checks.setPalette(set, settings('setPalette'))),
-    onSet('pair', PAIR, pool, (set) => checks.pair(set, settings('pair'))),
-    onSet('series', SERIES, pool, (set) => checks.series(set, settings('series'))),
-  ].map((gate, index) => {
-    const members = [[], PAIR, SERIES][index]
-    const advisory = gate.verdict !== 'skipped' && members.some((name) => !names.includes(name))
-    return advisory ? { ...gate, advisory: true as const } : gate
+/**
+ * The gates of a slot and the set gates on named pictures, with no judge and no made check. A slot with no picture in
+ * `pictures` fails each gate as a file that is not a PNG file.
+ */
+export const finalCheckGates = async (o: {
+  manifest: AssetSlots
+  slots: readonly string[]
+  gates: RunFacts['gates']
+  pictures: readonly NamedPicture[]
+  gatePictures: readonly NamedPicture[]
+}): Promise<{ slots: { slot: string; gates: { check: string; verdict: Verdict }[] }[]; setGates: SetGate[] }> => {
+  const { manifest, slots, gates, pictures, gatePictures } = o
+  const checks = await loadChecks()
+  const slotResults = slots.map((name) => {
+    const size = manifest.slots.find((one) => one.name === name)
+    const picture = pictures.find((one) => one.name === name)?.picture
+    const entries = size === undefined ? [] : slotChecks(size, checks, gates, manifest)
+    return {
+      slot: name,
+      gates: entries.map(([check, verdict]) => ({
+        check,
+        verdict: picture === undefined || verdict === undefined ? notPng : verdict(picture),
+      })),
+    }
   })
+  const pool = [...pictures, ...gatePictures]
+  const setGates = setEntries(manifest, slots).map((entry, index): SetGate => {
+    const from = index === 0 ? pictures : pool
+    const set = entry.members.flatMap((member) => from.filter((one) => one.name === member))
+    const gate: SetGate = {
+      check: entry.check,
+      ...(entry.on === undefined ? {} : { on: entry.on }),
+      verdict: set.length === entry.members.length ? entry.run(checks, set, gates[entry.check]) : 'skipped',
+    }
+    const advisory = gate.verdict !== 'skipped' && entry.members.some((member) => !slots.includes(member))
+    return advisory ? { ...gate, advisory: true } : gate
+  })
+  return { slots: slotResults, setGates }
 }

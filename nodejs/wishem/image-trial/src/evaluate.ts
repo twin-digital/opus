@@ -309,10 +309,7 @@ export const evaluateRun = async (
     throw new RunError('the run has no thresholds.')
   }
   const names = await slotNames(facts)
-  const gateNames = gateOnlySlots(
-    names,
-    (await readAssetSlots(facts.project)).slots.map(({ name }) => name),
-  )
+  const gateNames = gateOnlySlots(names, await readAssetSlots(facts.project))
   let chosen = await chooseSubmit(run)
   if (chosen === undefined) {
     const quiet = await waitQuiet(

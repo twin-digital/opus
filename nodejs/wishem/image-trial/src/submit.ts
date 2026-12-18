@@ -238,13 +238,6 @@ export const formatStatus = (status: Awaited<ReturnType<typeof runStatus>>): str
   ...(status.last === undefined ? [] : [`last: ${status.last}`]),
 ]
 
-const PAIR_FIRST = 'enemy-a'
-const SERIES_FIRST = 'shield-block'
-const ATTACHED = new Map([
-  ['pair', PAIR_FIRST],
-  ['series', SERIES_FIRST],
-])
-
 const judgeText = (judge: JudgeResult | undefined): string | undefined => {
   if (judge === undefined) {
     return undefined
@@ -279,19 +272,19 @@ const rowOf = (name: string, verdict: string | undefined, parts: readonly (strin
  * refused note, and no path.
  */
 export const formatResult = (result: SubmitResult): string[] => {
-  const failedSet = result.setGates.flatMap(({ check, verdict, advisory }) =>
+  const failedSet = result.setGates.flatMap(({ check, on, verdict, advisory }) =>
     verdict === 'skipped' || verdict.pass ?
       []
     : [
         {
-          check,
+          on,
           advisory: advisory === true,
           text: gateText(advisory === true ? `${check} (advisory)` : check, verdict),
         },
       ],
   )
-  const attached = (slot: string): { advisory: boolean; text: string }[] =>
-    failedSet.filter(({ check }) => ATTACHED.get(check) === slot)
+  const names = new Set(result.slots.map(({ slot }) => slot))
+  const attached = (slot: string): { advisory: boolean; text: string }[] => failedSet.filter(({ on }) => on === slot)
   const slotRow = (slot: SlotResult): string => {
     const own = attached(slot.slot)
     const failedGates = slot.gates.flatMap(({ check, verdict }) => (verdict.pass ? [] : [gateText(check, verdict)]))
@@ -302,8 +295,7 @@ export const formatResult = (result: SubmitResult): string[] => {
       judgeText(slot.judge),
     ])
   }
-  const names = new Set(result.slots.map(({ slot }) => slot))
-  const rest = failedSet.filter(({ check }) => !names.has(ATTACHED.get(check) ?? ''))
+  const rest = failedSet.filter(({ on }) => on === undefined || !names.has(on))
   const setParts = [...rest.map(({ text }) => text), judgeText(result.set)]
   return [
     ...result.slots.map(slotRow),
@@ -407,7 +399,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
     return frozen
   }
   const files = await freeze(names)
-  const manifest = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
+  const manifest = await readAssetSlots(facts.project)
   const gateFiles = await freeze(gateOnlySlots(names, manifest))
   await options.hold?.('frozen')
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { writePng } from '@thrashplay/wishem-art-judge'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
-import { writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
 import { lowestPrice } from './price.js'
 import { startRun, type RunFacts } from './run.js'
 import { designerProblem, formatResult, runStatus, submit, type SubmitOptions } from './submit.js'
@@ -89,8 +89,11 @@ const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
 }
 
 const sha256Of = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
@@ -107,6 +110,8 @@ interface WorldOptions {
   placeholders?: boolean
   slots?: readonly string[]
   manifestSlots?: readonly string[]
+  animations?: readonly unknown[]
+  floor?: unknown
   limits?: Partial<RunFacts['limits']>
   thresholds?: RunFacts['thresholds']
   gates?: RunFacts['gates']
@@ -138,6 +143,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
       height: 8,
       ...(options.placeholders === true ? { placeholder: true } : {}),
     })),
+    { animations: options.animations, floor: options.floor },
   )
   const driver = join(base, 'driver.sh')
   await writeFile(driver, '#!/bin/sh\ncat "$(dirname "$0")/driver-state"\n', { mode: 0o755 })
@@ -250,44 +256,109 @@ describe('submit of a copy whose slots hold their placeholders', () => {
   })
 })
 
-describe('submit of a dry run whose slots omit the pair slots', () => {
-  it('freezes the pair slot and runs the pair gate at the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld({ manifestSlots: ['player-ship', 'enemy-a', 'enemy-a-2'] })
+const FLOOR_NAMES = [
+  'floor-base',
+  'floor-base-2',
+  'floor-patch',
+  'floor-patch-2',
+  'floor-edge-n',
+  'floor-edge-e',
+  'floor-edge-s',
+  'floor-edge-w',
+  'floor-corner-nw',
+  'floor-corner-ne',
+  'floor-corner-se',
+  'floor-corner-sw',
+]
+const FLOOR = {
+  tile: 8,
+  columns: 2,
+  rows: 1,
+  patch: { column: 0, row: 0, size: 1 },
+  tiles: Object.fromEntries(FLOOR_NAMES.map((name, index) => [String.fromCharCode(97 + index), name])),
+  layout: ['ab'],
+}
+
+interface SavedGate {
+  check: string
+  on?: string
+  verdict: unknown
+  advisory?: boolean
+}
+
+describe('submit of a dry run whose slots omit the gate slots', () => {
+  it('freezes the frames of the animation and the floor tiles of contrast', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      manifestSlots: ['player-ship', 'enemy-a', 'enemy-a-2', 'enemy-a-3', 'enemy-a-4', ...FLOOR_NAMES],
+      animations: [
+        { name: 'enemy-a', frames: ['enemy-a', 'enemy-a-2', 'enemy-a-3', 'enemy-a-4'], loop: true, frameTicks: null },
+      ],
+      floor: FLOOR,
+    })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.code).toBe(0)
+    const record = join(world.privateFolder, 'submits', '1')
+    const frozen = await readdir(join(record, 'set'))
+    for (const name of [
+      'enemy-a-2',
+      'enemy-a-3',
+      'enemy-a-4',
+      'floor-base',
+      'floor-base-2',
+      'floor-patch',
+      'floor-patch-2',
+    ]) {
+      expect(frozen).toContain(`${name}.png`)
+    }
+    const saved = await readJson(join(record, 'result.json'))
+    expect((saved.slots as { slot: string }[]).map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+    const gates = saved.setGates as SavedGate[]
+    const frames = gates.find(({ check, on }) => check === 'frames' && on === 'enemy-a')
+    expect(frames?.verdict).not.toBe('skipped')
+    expect(frames?.advisory).toBe(true)
+    for (const on of ['player-ship', 'enemy-a']) {
+      const contrast = gates.find((gate) => gate.check === 'contrast' && gate.on === on)
+      expect(contrast?.verdict).not.toBe('skipped')
+      expect(contrast?.advisory).toBe(true)
+    }
+    assertClean(world, result.out + result.err)
+  })
+
+  it('freezes the second frame of a dry run of two slots', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({
+      manifestSlots: ['player-ship', 'enemy-a', 'enemy-a-2'],
+      animations: ENEMY_A_ANIMATIONS,
+    })
 
     const result = await cli(world, ['submit'])
 
     expect(result.err).toBe('')
     expect(result.code).toBe(0)
     const rows = lines(result.out)
-    const enemy = rows.find((one) => one.startsWith('enemy-a'))
-    expect(enemy).toContain('pair (advisory):')
-    expect(enemy).toContain('pass')
+    expect(rows.find((one) => one.startsWith('enemy-a'))).toContain('pass')
     expect(rows.at(-1)).toBe('submit 1: pass')
     const record = join(world.privateFolder, 'submits', '1')
     expect((await readdir(join(record, 'set'))).sort()).toEqual(['enemy-a-2.png', 'enemy-a.png', 'player-ship.png'])
     const saved = await readJson(join(record, 'result.json'))
-    expect((saved.slots as { slot: string }[]).map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
     expect(saved.gateSlots).toEqual([
       { slot: 'enemy-a-2', sha256: sha256Of(await readFile(join(record, 'set', 'enemy-a-2.png'))) },
     ])
-    const pair = (saved.setGates as { check: string; verdict: unknown; advisory?: boolean }[]).find(
-      ({ check }) => check === 'pair',
-    )
-    expect(pair?.verdict).not.toBe('skipped')
-    expect(pair?.advisory).toBe(true)
-    assertClean(world, result.out + result.err)
+    const frames = (saved.setGates as SavedGate[]).find(({ check, on }) => check === 'frames' && on === 'enemy-a')
+    expect(frames?.verdict).not.toBe('skipped')
+    expect(frames?.advisory).toBe(true)
   })
 
-  it('skips the pair gate when the manifest has no pair slot', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld()
+  it('skips the frames gate when the manifest has no other frame', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ animations: ENEMY_A_ANIMATIONS })
 
     await cli(world, ['submit'])
 
     const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
     expect(saved).not.toHaveProperty('gateSlots')
-    expect(
-      (saved.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair')?.verdict,
-    ).toBe('skipped')
+    expect((saved.setGates as SavedGate[]).find(({ check }) => check === 'frames')?.verdict).toBe('skipped')
   })
 })
 
@@ -377,7 +448,7 @@ describe('the refusals of submit', () => {
     expect(result).toEqual({
       code: 1,
       out: '',
-      err: 'submit: the gate set of the run has no check: palette, body, setPalette, pair, series.\n',
+      err: 'submit: the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast.\n',
     })
     await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
     expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
@@ -716,7 +787,7 @@ describe('the text of a result', () => {
     ],
     set: judge(66, ['enemy-b does not match the others.']),
     criteriaReachable: ['workbench/scripts/Wish.ts'],
-    setGates: [{ check: 'pair', verdict: 'skipped' }],
+    setGates: [{ check: 'seams', verdict: 'skipped' }],
     thresholds: { picture: 77.7, set: 66.6 },
     result: 'fail',
     judge: 'j',
@@ -767,34 +838,63 @@ describe('the text of a result', () => {
     const rows = formatResult({
       ...result,
       slots: [{ ...result.slots[1], slot: 'enemy-a' }],
-      setGates: [{ check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88%.'), advisory: true }],
-    })
-
-    expect(rows[0]).toBe(
-      'enemy-a       pass  pair (advisory): The pictures differ in 4.88%.  judge 61.0: The notes were held back.',
-    )
-  })
-
-  it('puts the failed set gate of a pair on the first slot of the pair', () => {
-    const result = base()
-    const rows = formatResult({
-      ...result,
-      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
       setGates: [
-        { check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88% of the pixels, less than 8%.') },
-        {
-          check: 'setPalette',
-          verdict: verdict(false, 'The set has 30 colours.', { colours: 30, 'colours.enemy-a': 12 }),
-        },
+        { check: 'frames', on: 'enemy-a', verdict: verdict(false, 'enemy-a-3 differs in 0%.'), advisory: true },
       ],
     })
 
     expect(rows[0]).toBe(
-      'enemy-a       fail  pair: The pictures differ in 4.88% of the pixels, less than 8%.  judge 61.0: The notes were held back.',
+      'enemy-a       pass  frames (advisory): enemy-a-3 differs in 0%.  judge 61.0: The notes were held back.',
     )
+  })
+
+  it('puts a failed seams gate with no on on the line set', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        { check: 'seams', verdict: verdict(false, 'The seam is 4.12 times the steps.', { ratio: 4.12, pairs: 31 }) },
+      ],
+    })
+
+    expect(rows.at(-2)).toBe(
+      'set           seams: The seam is 4.12 times the steps. (measured: ratio 4.12, pairs 31)  judge 66.0: enemy-b does not match the others.',
+    )
+    expect(rows[1]).toBe('enemy-b       pass  judge 61.0: The notes were held back.')
+  })
+
+  it('puts a failed frames gate on the line of its on slot', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        {
+          check: 'frames',
+          on: 'enemy-b',
+          verdict: verdict(false, 'enemy-b-2 differs in 2.4%.', { 'differ.enemy-b-2': 2.4 }),
+        },
+      ],
+    })
+
     expect(rows[1]).toBe(
-      'set           setPalette: The set has 30 colours. (measured: colours 30, colours.enemy-a 12)  judge 66.0: enemy-b does not match the others.',
+      'enemy-b       fail  frames: enemy-b-2 differs in 2.4%. (measured: differ.enemy-b-2 2.4)  judge 61.0: The notes were held back.',
     )
+    expect(rows.at(-2)).toBe('set           judge 66.0: enemy-b does not match the others.')
+  })
+
+  it('puts a failed set gate of a slot that is not in the run on the line set', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        { check: 'frames', on: 'enemy-c', verdict: verdict(false, 'enemy-c-2 differs in 0%.'), advisory: true },
+      ],
+    })
+
+    expect(rows.at(-2)).toBe(
+      'set           frames (advisory): enemy-c-2 differs in 0%.  judge 66.0: enemy-b does not match the others.',
+    )
+    expect(rows.join('\n')).not.toContain('enemy-c  ')
   })
 })
 
