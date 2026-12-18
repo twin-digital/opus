@@ -190,6 +190,7 @@ const reportOf = (o: {
     `- Model of the judge: ${facts.judge.model}`,
     `- Model of the leak check: ${facts.judge.checkModel}`,
     `- Leak check: ${facts.leakCheck ?? 'on'}`,
+    `- Vision: ${facts.visionSha256 === undefined ? 'hidden' : 'open'}`,
     '',
     o.preflight,
     '',
