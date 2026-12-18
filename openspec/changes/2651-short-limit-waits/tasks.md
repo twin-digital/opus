@@ -40,9 +40,9 @@ Read: design.md "Context", D1, "Rules of the tests"
 
 Files: none in the repository (the measure files go in `.superpowers/` of the worktree)
 
-- [ ] 4.1 Measure each file of D1 with the Vitest JSON reporter, in the way that "Context" gives, and verify each changed test has its expected time
-- [ ] 4.2 Post one comment on #2651 with the before and after times of each file of D1 and of each changed test, the list of the tests that keep a wait with their reasons (K1 to K6), and the result of the 10 runs; verify the comment is on the issue
-- [ ] 4.3 Compare the done-when list of #2207 with the results of the parts of #2427; close #2207 only when each item is complete, else post a comment that names the items that are not complete; verify the state of #2207 agrees
+- [x] 4.1 Measure each file of D1 with the Vitest JSON reporter, in the way that "Context" gives, and verify each changed test has its expected time
+- [x] 4.2 Post one comment on #2651 with the before and after times of each file of D1 and of each changed test, the list of the tests that keep a wait with their reasons (K1 to K6), and the result of the 10 runs; verify the comment is on the issue
+- [x] 4.3 Compare the done-when list of #2207 with the results of the parts of #2427; close #2207 only when each item is complete, else post a comment that names the items that are not complete; verify the state of #2207 agrees
 
 ## Workflow follow-up
 
