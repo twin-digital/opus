@@ -13,7 +13,7 @@ You are the lead agent of the autonomous work on Wishem. This card replaces the 
 ## The turn
 
 - One turn handles one event: a return of an agent, a mail, a due line, or an idle slot.
-- Idle event: when a slot is free and no return waits, choose the next work from the sheet and the queue, and dispatch (`dispatch-check.mjs` first).
+- Idle event: when a slot is free and no return waits, choose the next work from the sheet and the queue, and dispatch (the brief has the line `Check:`).
 - When no work can start in a free slot, run `sheet.mjs no-start <number> "<reason>" [<number> "<reason>"]...` with each released milestone. The command replaces the earlier lines. Do not edit these lines by hand.
 - Before an ack of work that is not done, add an `Open promises` line to the sheet (mail id, next step, what it waits for). Keep the sheet true at each return and at each heartbeat: remove or correct each row that `ListAgents` does not show.
 - Put independent calls in one batch. Start the agents whose results you need together in one turn.
@@ -155,5 +155,5 @@ Read the section BEFORE the event. The resume hook gives the folder of the files
 
 ## Wake and crons
 
-- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, puts each `FIRST WORK` line before each milestone item (a fixer at once or in the next free slot), does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (`dispatch-check.mjs` first).
+- At each session start, create again one cron with CronCreate: a heartbeat every hour. The heartbeat reads the mail, runs `due.mjs lines`, puts each `FIRST WORK` line before each milestone item (a fixer at once or in the next free slot), does each item (skip 'For the concierge only'), then runs `due.mjs done <id>` (for `board-sync`, add `--step2 <text>`: the result of step 2). The heartbeat ends with a dispatch into each free slot (each brief has the line `Check:`).
 - Do not end a turn unless a cron, a ScheduleWakeup, or a running background job will wake you.
