@@ -17,6 +17,10 @@ export interface StageFrameProps {
    */
   message?: string
   /**
+   * With `message`, a control below the text of the zero state.
+   */
+  action?: ReactNode
+  /**
    * Lines below the picture, such as the text of a link that is down.
    */
   notes?: readonly string[]
@@ -40,10 +44,20 @@ export interface StageFrameProps {
 }
 
 export const NO_VIEWS_MESSAGE =
-  'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
+  'The product has no React views. A view draws a component on the stage. Select New view in the tab Code of a component type to make one, or make a wish in Wishes.'
 
 export const NO_TYPE_MESSAGE =
-  'The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.'
+  'The product has no component type. A view draws a component on the stage. Select New component type in the product panel to make a type and then its view, or make a wish in Wishes.'
+
+/**
+ * The name of the stage button that goes to `New view` of a type.
+ */
+export const goToViewName = (label: string) => `Go to New view of ${label}`
+
+/**
+ * The name of the stage button that goes to the form of `New component type`.
+ */
+export const GO_TO_NEW_TYPE = 'Go to New component type'
 
 export const KEYLESS_NOTE = 'No part of the game takes the keys. An input map gives the keys to the game.'
 
@@ -218,6 +232,7 @@ const OutlineLayer = ({ layerRef, outline }: OutlineLayerProps) => {
  */
 export const StageFrame = ({
   message,
+  action,
   notes = [],
   takesKeys = false,
   frameRef,
@@ -426,7 +441,7 @@ export const StageFrame = ({
           )}
         </>
       : <div className='h-[180px]'>
-          <ZeroState label='Stage' message={message} />
+          <ZeroState label='Stage' message={message} action={action} />
         </div>
       }
     </section>

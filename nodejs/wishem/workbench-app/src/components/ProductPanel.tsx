@@ -194,6 +194,10 @@ export interface ProductPanelProps {
    */
   newType?: NewType
   /**
+   * A count. Each new value opens the form of `New component type`.
+   */
+  openNewType?: number
+  /**
    * The code part of the model of the panel: `product-code` for `product`, `code` for `workbench`. Default: `{}`.
    */
   code?: CodePart
@@ -260,15 +264,24 @@ export const ComponentTypesSection = ({
   list,
   source,
   newType,
+  openNewType,
   onOpen,
 }: {
   list: TypeList
   source?: PanelModel
   newType?: NewType
+  openNewType?: number
   onOpen?: (type: Id) => void
 }) => (
   <section aria-label='Component types' data-component-types className='border-t border-line'>
-    <ComponentTypeList key={source} rows={list.rows} loose={list.loose} newType={newType} onOpen={onOpen} />
+    <ComponentTypeList
+      key={source}
+      rows={list.rows}
+      loose={list.loose}
+      newType={newType}
+      {...(openNewType !== undefined && { openNewType })}
+      onOpen={onOpen}
+    />
   </section>
 )
 
@@ -297,6 +310,7 @@ export const ProductPanel = ({
   waiting = [],
   onOpenType,
   newType,
+  openNewType,
   code = NO_CODE,
   onOpenListType,
   live,
@@ -741,7 +755,13 @@ export const ProductPanel = ({
                 })
               }
             />
-            <ComponentTypesSection list={types} source={source} newType={newType} onOpen={onOpenListType} />
+            <ComponentTypesSection
+              list={types}
+              source={source}
+              newType={newType}
+              {...(openNewType !== undefined && { openNewType })}
+              onOpen={onOpenListType}
+            />
             <section aria-label='Assets' data-assets className='border-t border-line'>
               <AssetList
                 key={source}

@@ -284,6 +284,7 @@ const NewCodeControls = ({ newCode }: { newCode: NewCodeProps }) => {
               key={kind}
               variant='maker'
               data-new-kind={kind}
+              data-new-view={kind === 'view' ? '' : undefined}
               loading={making === kind}
               disabled={making !== undefined}
               onClick={() => {
