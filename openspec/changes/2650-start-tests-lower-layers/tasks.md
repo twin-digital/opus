@@ -57,6 +57,6 @@ Read: design.md "Context", D8, "The sort of the tests", "The test guide", "Owner
 
 Files: none in the repository (the report and two comments on GitHub)
 
-- [ ] 5.1 Measure the groups of D8 with the command of "Time before the change". Save the JSON reports under `.superpowers/` and give the paths in the report. Run step 4 and step 5 of "The test guide".
-- [ ] 5.2 Post a comment on #2650 (`GH_ORG=twin-digital gh issue comment 2650 -R twin-digital/opus --body-file <file>`) with the table before and after (the tests and the sum of the file times of each group), and one line for each new file.
-- [ ] 5.3 Post a comment on #2208 that names the items of #2208 that this part completes, and the files of `start.*` that it did not sort (Owner decision 3). Do not close #2208.
+- [x] 5.1 Measure the groups of D8 with the command of "Time before the change". Save the JSON reports under `.superpowers/` and give the paths in the report. Run step 4 and step 5 of "The test guide".
+- [x] 5.2 Post a comment on #2650 (`GH_ORG=twin-digital gh issue comment 2650 -R twin-digital/opus --body-file <file>`) with the table before and after (the tests and the sum of the file times of each group), and one line for each new file.
+- [x] 5.3 Post a comment on #2208 that names the items of #2208 that this part completes, and the files of `start.*` that it did not sort (Owner decision 3). Do not close #2208.
