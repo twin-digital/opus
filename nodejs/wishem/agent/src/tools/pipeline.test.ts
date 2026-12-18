@@ -2133,6 +2133,33 @@ describe('runStage asks the designer before a run that costs money', () => {
   )
 
   it(
+    'gives the error result and sends no input when a setting changes while the hold keeps the send of an approved run',
+    async () => {
+      const h = await start()
+      const { args } = await paid(h)
+      const holding = Promise.withResolvers<undefined>()
+      const release = Promise.withResolvers<undefined>()
+      // The first hold of the call is before the question, and the second is before the send.
+      let holds = 0
+      const holdBeforeSubmit = async () => {
+        holds += 1
+        if (holds === 2) {
+          holding.resolve(undefined)
+          await release.promise
+        }
+      }
+      const call = runStage({ ...h.context, holdBeforeSubmit }, args)
+      await answer(h, await waiting(h), 'allow')
+      await within(holding.promise, WAIT)
+      await promptChange(h, args)
+      release.resolve(undefined)
+      expect(await within(call, WAIT)).toEqual({ ok: false, text: RUN_CHANGED })
+      expect(inputsOf(h, SEND_INPUT)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'does not use a spent approval for another call that waits for it',
     async () => {
       const h = await start()

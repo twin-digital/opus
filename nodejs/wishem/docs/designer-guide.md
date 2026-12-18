@@ -83,6 +83,7 @@ The project has this layout:
 ```
 my-game/
   README.txt                  the next commands, with the paths of this project
+  PROJECT-GUIDE.md            the steps of a first game and the format of each file
   .gitignore                  .wishem/, build/, and node_modules/
   pnpm-workspace.yaml         the pnpm workspace of the project
   workbench/package.json      the packages of the workbench scripts (none)
@@ -97,6 +98,8 @@ my-game/
   product/scripts/            the scripts of your product (empty)
   product/tests/              the kept play-tests of your product (empty)
 ```
+
+Read `PROJECT-GUIDE.md` of the project for the steps of a first game and the format of each file.
 
 The type `Position` has the number fields `x` and `y`. A component of this type places its entity in a React view at the point (`x`, `y`), in pixels from the top left corner of the view.
 
@@ -116,6 +119,20 @@ A project from an earlier version has no type `Position`. Do not ask the agent t
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
 
 The workbench also writes `bytes/` in a model folder, in `workbench/model/` or `product/model/`. It holds one file for each image of a list of images and for each `bytes` value of an entity, with the name `<hash><extension>`, and the file `.gitattributes`. Do not edit these files. Git does not hold `.wishem/`, so commit `bytes/`: a copy of your project from git needs it. If your project has such values and no `bytes/`, start the workbench one time where its `.wishem/` is, and then commit `bytes/`.
+
+### Make a new ID
+
+A file that you write by hand needs an ID that no other file has. Run this command with the kind of the thing:
+
+```bash
+wishem id entity
+```
+
+```
+e_6f1c2b9a-4d3e-4f7a-9b8c-2e1d0a9f8b7c
+```
+
+The kind is `entity`, `component`, `component-type`, `field`, or `asset`. The command prints one ID and reads and writes no file. Each run prints a different ID. A kind that the command does not know, no kind, or more than one kind gives the line `wishem: the kind of an ID is one of entity, component, component-type, field, asset`, the usage lines, and exit code 2.
 
 ## Start the workbench
 

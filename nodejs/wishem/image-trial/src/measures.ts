@@ -206,6 +206,24 @@ const gatewayMeasures = (slots: readonly string[], rows: Rows | undefined): Meas
   ]
 }
 
+/**
+ * The steps that the designer wrote, one entry for each non-built-in stage of a slot. Gives nothing when the copy
+ * cannot be read.
+ */
+export const writtenStepsOf = async (facts: RunFacts): Promise<readonly { slot: string; step: string }[]> => {
+  const read = await readCopy(facts.project)
+  if (read === undefined) {
+    return []
+  }
+  const views = readPipelines(read.state)
+  const slots = await slotNames(facts).catch(() => [] as readonly string[])
+  return slots.flatMap((slot) => {
+    const asset = assetOfSlot(read.files, slot)
+    const stages = views.find((view) => view.asset === asset)?.stages ?? []
+    return stages.filter(({ builtIn }) => !builtIn).map(({ typeLabel }) => ({ slot, step: typeLabel }))
+  })
+}
+
 const pipelineMeasures = async (
   facts: RunFacts,
   slots: readonly string[],

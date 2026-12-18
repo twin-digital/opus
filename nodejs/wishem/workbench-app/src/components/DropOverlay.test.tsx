@@ -9,7 +9,7 @@ describe('DropOverlay', () => {
   it('names the action, hides itself from a screen reader, and takes no pointer events', () => {
     view.draw(<DropOverlay />)
     const overlay = document.body.querySelector('[data-drop-overlay]') as HTMLElement
-    expect(overlay.textContent).toBe('Drop PNG files to add assets to the product')
+    expect(overlay.textContent).toBe('Drop files to add assets to the product')
     expect(overlay.getAttribute('aria-hidden')).toBe('true')
     expect(overlay.className).toContain('pointer-events-none')
     expect(overlay.className).toContain('fixed')

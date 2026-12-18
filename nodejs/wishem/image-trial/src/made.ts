@@ -24,7 +24,7 @@ const NOT_A_RESULT: Made = 'not the result of a pipeline'
 interface Walk {
   made: Made
   /**
-   * The hashes of the path of the result.
+   * The hashes of the Generate output and its references.
    */
   path: ReadonlySet<string>
 }
@@ -32,7 +32,11 @@ interface Walk {
 const hashesOf = (items: readonly { image: string }[]): string[] => items.map(({ image }) => image)
 
 /**
- * The outcome of the path of a pipeline, from its last enabled stage back to its source.
+ * The outcome of the source of a pipeline. A pipeline with an enabled Generate stage that has output gives `ok`, at
+ * any place in its stage list. With no such stage, the first enabled Asset stage with output gives the outcome of the
+ * followed pipeline. With neither, the first enabled stage with output that is a File stage or has an empty input gives `from a file` or `drawn by
+ * code`. Otherwise the outcome is `not the result of a pipeline`. A later stage, such as a hand edit or a written step,
+ * does not change the outcome.
  */
 const walkPipeline = (
   view: PipelineView,
@@ -46,29 +50,26 @@ const walkPipeline = (
     return fail(NOT_A_RESULT)
   }
   const seen = new Set(visited).add(view.asset)
-  for (const stage of view.stages.filter(({ enabled }) => enabled).reverse()) {
-    if (stage.output.length === 0) {
-      continue
-    }
-    hashesOf(stage.output).forEach((hash) => path.add(hash))
-    if (stage.type === GENERATE_TYPE) {
+  const stages = view.stages.filter(({ enabled, output }) => enabled && output.length > 0)
+  const generates = stages.filter(({ type }) => type === GENERATE_TYPE)
+  if (generates.length > 0) {
+    for (const stage of generates) {
+      hashesOf(stage.output).forEach((hash) => path.add(hash))
       for (const { items } of stage.references) {
         hashesOf(items).forEach((hash) => path.add(hash))
       }
-      return { made: 'ok', path }
     }
+    return { made: 'ok', path }
+  }
+  const asset = stages.find(({ type }) => type === ASSET_TYPE)
+  if (asset !== undefined) {
+    const follows = asset.references.flatMap(({ items }) => items).at(0)?.notes.follows
+    const followed = typeof follows === 'string' ? byAsset.get(assetOf.get(follows) ?? '') : undefined
+    return followed === undefined ? fail(NOT_A_RESULT) : walkPipeline(followed, byAsset, assetOf, seen)
+  }
+  for (const stage of stages) {
     if (stage.type === FILE_TYPE) {
       return fail('from a file')
-    }
-    if (stage.type === ASSET_TYPE) {
-      const follows = stage.references.flatMap(({ items }) => items).at(0)?.notes.follows
-      const followed = typeof follows === 'string' ? byAsset.get(assetOf.get(follows) ?? '') : undefined
-      if (followed === undefined) {
-        return fail(NOT_A_RESULT)
-      }
-      const inner = walkPipeline(followed, byAsset, assetOf, seen)
-      inner.path.forEach((hash) => path.add(hash))
-      return { made: inner.made, path }
     }
     if (stage.input.length === 0) {
       return fail('drawn by code')
@@ -109,7 +110,7 @@ export const madeOfSlot = (state: PipelineState, lines: readonly SessionLine[], 
     return made
   }
   const outside = outsideHashes(lines)
-  return outside.has(frozen) || [...path].some((hash) => outside.has(hash)) ? 'from outside the pipeline' : 'ok'
+  return [...path].some((hash) => outside.has(hash)) ? 'from outside the pipeline' : 'ok'
 }
 
 const readModel = async (folder: string, targets: readonly Model[] = []): Promise<Model | undefined> => {

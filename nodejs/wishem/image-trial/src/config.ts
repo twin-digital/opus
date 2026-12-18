@@ -13,6 +13,14 @@ export interface RunConfig {
   thresholds: { picture: number | null; set: number | null }
   gates: Readonly<Record<string, Readonly<Record<string, number | boolean>>>>
   judge: { samples: number; model: string; checkModel: string }
+  /**
+   * True when `evaluate` also makes the baseline arm. Absent means false.
+   */
+  baseline?: boolean
+  /**
+   * `off` turns off the word-for-word scrub of the judge notes in the final check and in the model host. Absent means `on`.
+   */
+  leakCheck?: 'on' | 'off'
   designerModel: string
   agentModel: string
 }
@@ -21,6 +29,11 @@ export interface RunConfig {
  * The model of the in-app agent when the configuration file has no `agentModel`.
  */
 export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5'
+
+/**
+ * The judge samples of a run when the configuration file has no `judge.samples`.
+ */
+export const DEFAULT_JUDGE_SAMPLES = 5
 
 /**
  * A fault of a command. The text has no name of the command: the command puts it in front. A `raw` fault is a line of
@@ -123,10 +136,21 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
   }
   const judgeTable = section('judge')
   const judge = {
-    samples: inner(judgeTable, 'judge', 'samples', isCount, 'is not a whole number above 0'),
+    samples:
+      judgeTable.samples === undefined ?
+        DEFAULT_JUDGE_SAMPLES
+      : inner(judgeTable, 'judge', 'samples', isCount, 'is not a whole number above 0'),
     model: inner(judgeTable, 'judge', 'model', isText, 'is not a text'),
     checkModel: inner(judgeTable, 'judge', 'checkModel', isText, 'is not a text'),
   }
+  const baseline =
+    data.baseline === undefined ?
+      false
+    : need(file, 'baseline', data.baseline, (v): v is boolean => typeof v === 'boolean', 'is not true or false')
+  const leakCheck =
+    data.leakCheck === undefined ?
+      'on'
+    : need(file, 'leakCheck', data.leakCheck, (v): v is 'on' | 'off' => v === 'on' || v === 'off', 'is not on or off')
   const designerModel = need(file, 'designerModel', data.designerModel, isText, 'is not a text')
   const agentModel =
     data.agentModel === undefined ?
@@ -149,6 +173,8 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     thresholds,
     gates,
     judge,
+    baseline,
+    leakCheck,
     designerModel,
     agentModel,
   }

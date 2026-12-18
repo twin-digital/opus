@@ -149,12 +149,19 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true })
 })
 
-const run = async (o: { run?: RunFacts; files?: Map<string, Uint8Array>; scores?: number[]; setScore?: number }) => {
+const run = async (o: {
+  run?: RunFacts
+  files?: Map<string, Uint8Array>
+  gateFiles?: Map<string, Uint8Array>
+  scores?: number[]
+  setScore?: number
+}) => {
   const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70)
   const result = await finalCheck({
     run: o.run ?? runFacts(),
     folder,
     files: o.files ?? goodFiles(),
+    ...(o.gateFiles === undefined ? {} : { gateFiles: o.gateFiles }),
     call,
     criteriaMark: 'mark-1',
   })
@@ -168,6 +175,44 @@ const slot = (result: Awaited<ReturnType<typeof run>>['result'], name: string) =
   }
   return found
 }
+
+const LEAK_CRITERIA = 'fake private alpha beta gamma delta epsilon'
+
+const notesOf = async (note: string, leakCheck?: 'on' | 'off'): Promise<readonly string[] | undefined> => {
+  const { call } = fakeCall([80], 70)
+  const files = new Map([['enemy-a', goodFiles().get('enemy-a') as Uint8Array]])
+  const result = await finalCheck({
+    run: runFacts({ slots: ['enemy-a'], ...(leakCheck === undefined ? {} : { leakCheck }) }),
+    folder,
+    files,
+    call: (request) =>
+      request.images.length === 1 && !request.text.includes('a.png:') ?
+        Promise.resolve({ text: JSON.stringify({ score: 80, notes: [note] }), tokens: 1 })
+      : call(request),
+    criteriaMark: 'mark-1',
+    criteria: LEAK_CRITERIA,
+  })
+  return result.slots[0].judge?.notes
+}
+
+describe('finalCheck notes', () => {
+  it('replaces a run of 5 words of the criteria in a note that the check let pass', async () => {
+    expect(await notesOf('Edge is soft. Fake private alpha beta gamma delta here.')).toEqual([
+      'Edge is soft. [removed] here.',
+    ])
+  })
+
+  it('passes a note word for word when the leak check is off, and scrubs it when the check is on', async () => {
+    const note = 'Edge is soft. Fake private alpha beta gamma delta here.'
+    expect(await notesOf(note, 'off')).toEqual([note])
+    expect(await notesOf(note, 'on')).toEqual(['Edge is soft. [removed] here.'])
+  })
+
+  it('keeps a note with a 4-word overlap and a clean note', async () => {
+    expect(await notesOf('Fake private alpha beta only.')).toEqual(['Fake private alpha beta only.'])
+    expect(await notesOf('The shape is clear.')).toEqual(['The shape is clear.'])
+  })
+})
 
 describe('finalCheck', () => {
   it('passes when each gate, the made check, and the judges pass', async () => {
@@ -421,6 +466,61 @@ describe('finalCheck', () => {
     expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
     expect(result.result).toBe('pass')
     expect(vi.mocked(madeInWishem)).toHaveBeenCalledWith(folder, ['enemy-a', 'shield-block'], expect.any(Map))
+  })
+
+  it('runs the pair and the series checks of a dry run on the gate files, and judges no gate file', async () => {
+    const all = goodFiles()
+    const gateFiles = new Map(
+      ['enemy-a-2', 'shield-block-2', 'shield-block-3'].map((n) => [n, all.get(n) as Uint8Array]),
+    )
+    const { result, calls } = await run({
+      run: runFacts({ slots: ['enemy-a', 'shield-block'] }),
+      files: new Map(['enemy-a', 'shield-block'].map((n) => [n, all.get(n) as Uint8Array])),
+      gateFiles,
+      scores: [80, 80],
+    })
+    expect(result.slots.map((s) => s.slot)).toEqual(['enemy-a', 'shield-block'])
+    expect(result.setGates.map((g) => [g.check, g.verdict === 'skipped' ? g.verdict : g.verdict.pass])).toEqual([
+      ['setPalette', true],
+      ['pair', true],
+      ['series', true],
+    ])
+    expect(calls.pictures).toBe(2)
+    expect(calls.sets).toEqual([{ names: ['enemy-a', 'shield-block'], images: 2 }])
+    expect(result.result).toBe('pass')
+  })
+
+  it('fails a dry run when the pair check fails on a gate file', async () => {
+    const all = goodFiles()
+    const { result } = await run({
+      run: runFacts({ slots: ['enemy-a'] }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles: new Map([['enemy-a-2', all.get('enemy-a') as Uint8Array]]),
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'pair')).toMatchObject({ verdict: { pass: false }, advisory: true })
+    expect(result.result).toBe('pass')
+  })
+
+  it('counts a failed pair check when both slots are in the run', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-2', files.get('enemy-a') as Uint8Array)
+    const { result } = await run({ run: runFacts({ slots: ['enemy-a', 'enemy-a-2'] }), files, scores: [80, 80] })
+    const pair = result.setGates.find((g) => g.check === 'pair')
+    expect(pair?.verdict).toMatchObject({ pass: false })
+    expect(pair?.advisory).toBeUndefined()
+    expect(result.result).toBe('fail')
+  })
+
+  it('skips the pair check when a gate file is not a PNG file', async () => {
+    const all = goodFiles()
+    const { result } = await run({
+      run: runFacts({ slots: ['enemy-a'] }),
+      files: new Map([['enemy-a', all.get('enemy-a') as Uint8Array]]),
+      gateFiles: new Map([['enemy-a-2', new Uint8Array([1, 2, 3])]]),
+      scores: [80],
+    })
+    expect(result.setGates.find((g) => g.check === 'pair')?.verdict).toBe('skipped')
   })
 
   it('fails when a set check fails', async () => {

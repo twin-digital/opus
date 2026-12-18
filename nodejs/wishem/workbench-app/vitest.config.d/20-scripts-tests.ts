@@ -8,6 +8,7 @@ export default {
       'scripts/code-routes.test.ts',
       'scripts/build-runner.test.ts',
       'scripts/export-routes.test.ts',
+      'scripts/guide-routes.test.ts',
       'scripts/export-runner.test.ts',
       'scripts/model-service.test.ts',
     ],

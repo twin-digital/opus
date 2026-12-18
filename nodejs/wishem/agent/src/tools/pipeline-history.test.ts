@@ -1063,6 +1063,55 @@ describe('promotePicture', () => {
   )
 })
 
+describe('A history that is not loaded', () => {
+  const slow = (h: Harness) => {
+    const calls: string[] = []
+    let open: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const history: PipelineHistory = {
+      ...h.history,
+      ready: () => gate,
+      hashes: (held) => {
+        calls.push(held)
+        return h.history.hashes(held)
+      },
+    }
+    return { context: { ...h.context, history }, calls, open }
+  }
+
+  it(
+    'collectGarbage reads the hashes after the history is loaded',
+    async () => {
+      const h = await start()
+      const { asset } = await withPaint(h)
+      const slowed = slow(h)
+      const pending = collectGarbage(slowed.context, { asset })
+      expect(slowed.calls).toEqual([])
+      slowed.open()
+      expect((await pending).ok).toBe(true)
+      expect(slowed.calls.length).toBeGreaterThan(0)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'removePictures reads the hashes after the history is loaded',
+    async () => {
+      const h = await start()
+      const { asset, spare } = await withPaint(h)
+      const slowed = slow(h)
+      const pending = removePictures(slowed.context, { asset, stage: 'Paint', pictures: [spare[0]] })
+      expect(slowed.calls).toEqual([])
+      slowed.open()
+      expect((await pending).ok).toBe(true)
+      expect(slowed.calls.length).toBeGreaterThan(0)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
 describe('selectOutput and the picked note', () => {
   it(
     'A picture that selectOutput picks is not garbage',

@@ -132,6 +132,46 @@ test('a changed file of src/ of a package that the style guide imports selects t
   assert.equal(app(['pk/ui/src/Button.tsx', 'pk/app/src/x.ts']), 'all')
 })
 
+test('a changed file of src/ of a dependency selects all specs of a package with test:ui', () => {
+  const dep = (name, deps) =>
+    JSON.stringify({ name, scripts: { test: 'x', 'test:ui': 'x' }, dependencies: { ...deps } })
+  const root = write(mkdtempSync(join(TMP, 'ui-select-')), {
+    'pnpm-workspace.yaml': "packages:\n  - 'pk/*'\n",
+    'pk/core/package.json': pkg('@t/core', false),
+    'pk/core/src/names.ts': '',
+    'pk/mid/package.json': pkg('@t/mid', false).replace('}}', '},"dependencies":{"@t/core":"workspace:*"}}'),
+    'pk/mid/src/mid.ts': '',
+    'pk/app/package.json': dep('@t/app', { '@t/mid': 'workspace:*' }),
+    'pk/app/tests/product-list.spec.ts': '',
+    'pk/solo/package.json': dep('@t/solo', {}),
+    'pk/solo/tests/a.spec.ts': '',
+  })
+  made.push(root)
+  const packages = discoverPackages(root)
+  const run = (files) => selectUi(packages, files, root)
+  assert.deepEqual(
+    run(['pk/mid/src/mid.ts']),
+    new Map([
+      ['@t/app', 'all'],
+      ['@t/solo', 'none'],
+    ]),
+  )
+  assert.deepEqual(
+    run(['pk/core/src/names.ts']),
+    new Map([
+      ['@t/app', 'all'],
+      ['@t/solo', 'none'],
+    ]),
+  )
+  assert.deepEqual(
+    run(['pk/core/src/names.test.ts', 'pk/core/src/x.d.ts']),
+    new Map([
+      ['@t/app', 'none'],
+      ['@t/solo', 'none'],
+    ]),
+  )
+})
+
 test('a changed spec file selects itself and each other package has none', () => {
   assert.deepEqual(select(['pk/pix/tests/reconnect.spec.ts']), new Map([...NONE, [PIXI, ['tests/reconnect.spec.ts']]]))
 })

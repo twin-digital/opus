@@ -185,4 +185,10 @@ describe('CodeEditor', () => {
     draw({ focusKey: 2 })
     expect(document.activeElement).toBe(content())
   })
+
+  it('calls onFocused after it takes the focus', () => {
+    const onFocused = vi.fn()
+    draw({ focusKey: 1, onFocused })
+    expect(onFocused).toHaveBeenCalledTimes(1)
+  })
 })

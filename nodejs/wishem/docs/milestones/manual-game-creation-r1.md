@@ -1264,7 +1264,7 @@ The tab `Code` of a component type of the product makes the script and the view 
 4. Press `New view`. Result: the page reloads. Then the panel of `Player` shows the tab `Code`, `File` shows `views/Player.tsx`, the status line is `Made views/Player.tsx.`. `ls "$D/views"` lists `Player.tsx` and `Player.view.json`, and the sidecar has the props `x` and `score`.
 5. Press `Undo last change`. Result: the page reloads. `Player.tsx` and `Player.view.json` are gone, `scripts/Player.ts` stays, `New view` shows, and `File` does not name the view. Press `New view` again. Result: the view is back.
 6. Press `Back to the product panel`, and press `Run`. Result: the run state is `Running`. Open the panel of `Player`: the script status is `Hand-written`, and no fault shows. The stage shows `Player`, `x: 10`, `score: 3`, `Player`, `x: 20`, and `score: 4`.
-7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, and the callout is gone. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
+7. Press `Add field`, type `lives`, select the type `number`, and press `Add`. Press the tab `Code`, and select `views/Player.tsx` in `File`. Result: the callout says `The prop map of views/Player.view.json has no prop for lives.`. Press `Add to the prop map`. Result: the page reloads, then the status line is `Added to the prop map: lives.`, the sidecar has `lives`, the callout is gone, and the select `File` has the focus. Add the line `<p>{String(props.lives ?? '')}</p>` before the last `</div>` of the view, and press Ctrl+S. Result: `Saved.`.
 8. Press `Back to the product panel`. Select the first entity, press `Health bar`, select the tab `Code`, and press `New script`. Result: `Made scripts/HealthBar.ts.`. Press `Back to the product panel`. Select the second entity, press `Health-bar`, select the tab `Code`, and press `New script`. Result: the question shows `The name HealthBar is in use in the scripts folder.` with the focus in `Name`, and no file is written. Type `HealthBar2`, and press `Create`. Result: `Made scripts/HealthBar2.ts.`.
 9. Program only: type one character in `scripts/HealthBar2.ts`, and rewind the hub to the input before step 8. Result: the two `HealthBar` scripts are gone, and `Back to the product panel` closes the panel with no check.
 10. With the keyboard only, open the tab `Code` of `Player` and select `scripts/Player.ts` (the map of the script has no `lives`). Result: Tab reaches `Add to the prop map`, then `File`, then the editor. Press Enter on `Add to the prop map`. Result: `scripts/Player.script.json` has `lives`. Axe finds no violation in the tab `Code`.
@@ -1287,6 +1287,48 @@ The tab `Code` of a component type of the product makes the script and the view 
     ```
 
     Result: `2 passed`. A run on a computer with no `CI` variable compares no screenshot.
+
+## A guide for work by hand
+
+A new project has the file `PROJECT-GUIDE.md`. Part 1 gives the steps of a first game in the page. Part 2 gives the format of each file. Each Result line below is the result after this change (no run on `main` is possible). Run each command from the root of the worktree after a build of `@thrashplay/wishem`.
+
+1. Run `node nodejs/wishem/workbench-archive/bin/wishem.js id entity` two times.
+
+   Result: two different lines that match `^e_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
+
+2. Run `node nodejs/wishem/workbench-archive/bin/wishem.js id player; echo $?`.
+
+   Result: the line of the kinds, the usage lines with the line of `wishem id`, and `2`.
+
+3. Run `D=$(mktemp -d) && node nodejs/wishem/workbench-archive/bin/wishem.js new "$D/my-game"`.
+
+   Result: `$D/my-game/PROJECT-GUIDE.md` exists, `cmp nodejs/wishem/agent/project-guide/PROJECT-GUIDE.md "$D/my-game/PROJECT-GUIDE.md"` prints nothing, and `README.txt` names `PROJECT-GUIDE.md` and `wishem id`.
+
+4. Write each block of part 2 that has a `File:` line to its path in `$D/my-game`. Run `node nodejs/wishem/workbench-archive/bin/wishem.js test "$D/my-game"`. Run the `wishem build` command of `README.txt` with the launcher.
+
+   Result: the play-test `coin` passes. The build ends with exit code 0, and `build/my-game` exists.
+
+5. Change one word of the shared part `prop-map` in `nodejs/wishem/agent/guide/sidecars.md`. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-docs-check test`. Undo the change.
+
+   Result: the test fails and names `prop-map`, `sidecars.md`, and `PROJECT-GUIDE.md`.
+
+6. Start the workbench of the project: `pnpm --filter @thrashplay/wishem-workbench-app start --product "$D/my-game/product/model" --project "$D/my-game" --port <free port> --hub-port <free port>`. Use no port from 4771 to 4773 and no port of `nodejs/wishem/docs/flow/ports.md`. Open `http://127.0.0.1:<port>/@wishem/guide`. Then remove `PROJECT-GUIDE.md` and reload. Stop with Ctrl+C.
+
+   Result: the browser shows the text of `PROJECT-GUIDE.md`. After the removal, it shows `This project has no PROJECT-GUIDE.md. A project that wishem new makes has one.`
+
+7. In a second new project, do the steps of part 1 of `PROJECT-GUIDE.md` in the page, as a person who did not write the guide. Record each step and its result.
+
+   Result: the stage shows `Score 0`, the player, and the coin. The arrow keys move the player, and `Score` grows by 1 when the player reaches the coin.
+
+### The same steps as a program
+
+8. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=guide-walk
+   ```
+
+   Result: `1 passed`. The test `tests/guide-walk.guide.spec.ts` does step 7 in a copy of the layout of a new project (the fixture `tests/fixtures/guide-walk/`, on the server `--guide-walk`). It reads the steps from part 1 and the code of `Player.ts` and `Player.tsx` from part 2. Steps 1 and 2 are `src/launcher/new-id.test.ts`. Steps 3 and 4 are `src/launcher/project-guide.test.ts` of `workbench-archive`. Step 5 is `src/project-guide.test.ts` of `docs-check`. Step 6 is `scripts/guide-routes.test.ts` and `src/start.project.test.ts` of `workbench-app`.
 
 ## What the milestone did not build
 

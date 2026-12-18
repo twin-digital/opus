@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { cp, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { PROJECT_GUIDE_FILE } from '@thrashplay/wishem-agent/project-guide'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { withoutStorageFiles } from '../archive/copy-rules.js'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
@@ -14,6 +15,8 @@ export const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `
 const readme = (root: string, name: string) =>
   [
     'This is a Wishem project.',
+    'Read PROJECT-GUIDE.md: how to make a game in the page, and the format of each file of the project.',
+    'Make a new ID for a file that you write by hand: wishem id <entity|component|component-type|field|asset>',
     '',
     'Start the workbench:',
     `  cd ${quote(root)}`,
@@ -63,9 +66,9 @@ const POSITION_TYPE = `{
 `
 
 /**
- * Writes the files of a project into `staging`.
+ * Writes the files of a project into `staging`. `guide` is the file that becomes `PROJECT-GUIDE.md`.
  */
-export const writeLayout = async (staging: string, root: string) => {
+export const writeLayout = async (staging: string, root: string, guide: string = PROJECT_GUIDE_FILE) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
   await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
@@ -78,6 +81,7 @@ export const writeLayout = async (staging: string, root: string) => {
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
   await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\nnode_modules/\n')
   await writeWorkspace(staging)
+  await copyFile(guide, join(staging, 'PROJECT-GUIDE.md'))
   await writeFile(join(staging, 'README.txt'), readme(root, basename(root)))
 }
 

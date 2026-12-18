@@ -787,6 +787,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       return result
     }
     const { place } = result
+    onTab(GAME_TAB)
     revealCount.current += 1
     const n = revealCount.current
     const show = () => {
@@ -840,7 +841,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       <div ref={root} className='flex h-screen flex-col'>
         {port && (
           // Mounted with no entity too: a renderer writes the view warnings. `translate` contains the fixed elements.
-          <div className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
+          <div tabIndex={0} className='max-h-[30vh] overflow-auto [translate:0] empty:hidden'>
             <PagePartsContext value={port}>
               <Renderer port={port} input={input} views={checked} entities={bar} />
             </PagePartsContext>

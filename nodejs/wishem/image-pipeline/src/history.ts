@@ -43,6 +43,10 @@ export interface ListedState extends PipelineSnapshot {
 }
 
 export interface PipelineHistory {
+  /**
+   * Resolves when the history file is read. `list` and `hashes` give empty results before it. Await it before them.
+   */
+  ready(): Promise<void>
   list(asset: Id): readonly PipelineSnapshot[]
   listStates(asset: Id): Promise<readonly ListedState[]>
   /**
@@ -224,6 +228,10 @@ export const attachPipelineHistory = (options: PipelineHistoryOptions): Pipeline
   let dirty = false
   let running: Promise<void> | undefined
   let loaded = false
+  let markReady: () => void = () => undefined
+  const ready = new Promise<void>((resolve) => {
+    markReady = resolve
+  })
   let writes: Promise<void> = Promise.resolve()
 
   const state = (): PipelineState => {
@@ -299,7 +307,11 @@ export const attachPipelineHistory = (options: PipelineHistoryOptions): Pipeline
     await Promise.resolve()
     if (!loaded) {
       loaded = true
-      await load()
+      try {
+        await load()
+      } finally {
+        markReady()
+      }
     }
     while (dirty && !closed) {
       dirty = false
@@ -334,9 +346,11 @@ export const attachPipelineHistory = (options: PipelineHistoryOptions): Pipeline
   }
 
   return {
+    ready: () => ready,
     list: (asset) => lists.get(asset) ?? [],
     hashes: (asset) => new Set((lists.get(asset) ?? []).flatMap((snapshot) => [...hashesOf(snapshot)])),
     listStates: async (asset) => {
+      await ready
       const list = lists.get(asset) ?? []
       const current = state()
       const key = snapshotOf(current, asset)?.key

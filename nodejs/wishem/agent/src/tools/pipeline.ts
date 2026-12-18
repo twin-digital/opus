@@ -551,11 +551,7 @@ const planRun = (state: PipelineState, { asset, stage, values }: RunStageArgs): 
 
 const fallbackOf = ({ values }: RunStageArgs): string => (values === undefined ? 'stage' : 'values')
 
-const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolResult => {
-  const state = stateOf(context)
-  if (state === undefined) {
-    return { ok: false, text: NO_PRODUCT }
-  }
+const targetIn = (state: PipelineState, args: RunStageArgs): RunTarget | ToolResult => {
   const plan = planRun(state, args)
   if (!plan.ok) {
     return namedProblem(plan.problem, fallbackOf(args))
@@ -569,11 +565,16 @@ const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolRes
   return { component, paid: { stage: stage.name, file, price: priceOf(stage, args.values) } }
 }
 
+const targetOf = (context: ToolContext, args: RunStageArgs): RunTarget | ToolResult => {
+  const state = stateOf(context)
+  return state === undefined ? { ok: false, text: NO_PRODUCT } : targetIn(state, args)
+}
+
 /**
  * The run that a call asks for in the current state. A run that costs no money is not a run of a question.
  */
-const runOf = (context: ToolContext, args: RunStageArgs): AskedRun | ToolResult => {
-  const target = targetOf(context, args)
+const runIn = (state: PipelineState, args: RunStageArgs): AskedRun | ToolResult => {
+  const target = targetIn(state, args)
   if (!('component' in target)) {
     return target
   }
@@ -581,8 +582,7 @@ const runOf = (context: ToolContext, args: RunStageArgs): AskedRun | ToolResult 
   if (paid === undefined) {
     return RUN_CHANGED
   }
-  // A paid target has a state, a component of a stage, and its stage type.
-  const state = stateOf(context) as PipelineState
+  // A paid target has a component of a stage and its stage type.
   const held = state.workbench.entities.flatMap(({ components }) => components).find(({ id }) => id === component)
   const type = state.stageTypes.find(({ componentType }) => componentType === held?.type) as StageType
   const mark = componentMark(held as NonNullable<typeof held>, type)
@@ -593,6 +593,11 @@ const NO_SCRIPT = ' has no script.'
 
 const digestOf = (context: ToolContext): unknown =>
   (context.port.read()[UPDATE_ID] as { digest?: unknown } | undefined)?.digest
+
+const runOf = (context: ToolContext, args: RunStageArgs): AskedRun | ToolResult => {
+  const state = stateOf(context)
+  return state === undefined ? { ok: false, text: NO_PRODUCT } : runIn(state, args)
+}
 
 /**
  * Waits until the set of scripts that is loaded changes, the wish session closes, or `limitMs` passes.
@@ -628,12 +633,27 @@ const sendRun = async (
   context: ToolContext,
   args: RunStageArgs,
   component: Id,
+  asked?: { run: AskedRun; asset: Id },
   deadline = Date.now() + (context.callLimitMs ?? CALL_LIMIT_MS),
 ): Promise<RunSend> => {
   const target = args.stage === undefined ? args : { ...args, stage: component }
   for (;;) {
     const since = digestOf(context)
-    const applied = await apply(context, 'runStage', fallbackOf(args), (state) => planRun(state, target))
+    let changed = false as boolean
+    const applied = await apply(context, 'runStage', fallbackOf(args), (state) => {
+      // The state is read after the hold, so a change during the hold shows here.
+      if (asked !== undefined) {
+        const run = runIn(state, args)
+        if ('ok' in run || !isAskedRun(run, asked.run, asked.asset)) {
+          changed = true
+          return { ok: false, problem: RUN_CHANGED.text }
+        }
+      }
+      return planRun(state, target)
+    })
+    if (changed) {
+      return { ok: false, result: RUN_CHANGED }
+    }
     if (applied.ok) {
       return { ok: true, seq: applied.seq }
     }
@@ -751,7 +771,7 @@ const answerRun = async (
       forget()
       return RUN_CHANGED
     }
-    open.sending = sendRun(context, args, open.component)
+    open.sending = sendRun(context, args, open.component, { run: open.run, asset: args.asset })
   } else if (!isEqual(args.values, open.run.values)) {
     // The send works the component, so only the values of this call can show another run.
     return RUN_CHANGED

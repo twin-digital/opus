@@ -2,13 +2,13 @@
 
 ## Purpose
 
-The gate of a change and CI run only the UI spec files that the change adds or edits. Only a scheduled run runs the full UI suite. The receipt check needs the same selection as the run.
+The gate of a change and CI run only the UI specs that the change selects. A changed file of `src/` selects all specs of its package and of each package with `test:ui` that depends on it. The receipt check needs the same selection as the run.
 
 ## Requirements
 
 ### Requirement: The UI selection gives one result for each UI package
 
-The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of two results: `none` or a sorted list of spec files. A spec file is a file of `tests/` that ends with `.spec.ts`, `.ui.test.ts`, or `.guide.test.ts`, or the file `tests/local-registry.test.ts`. The result SHALL join the results of all changed files, with no spec two times. No changed file SHALL select all specs.
+The function `selectUi` of `ui-select.mjs` SHALL give, for each workspace package with the script `test:ui`, one of three results: `none`, `all`, or a sorted list of spec files. A spec file is a file of `tests/` that ends with `.spec.ts`, `.ui.test.ts`, or `.guide.test.ts`, or the file `tests/local-registry.test.ts`. The result SHALL join the results of all changed files, with no spec two times.
 
 #### Scenario: Two changed files join
 
@@ -43,13 +43,22 @@ A changed file under `tests/` that is not a spec SHALL select each spec that imp
 - **WHEN** a change touches only a file of `tests/` that no spec imports
 - **THEN** the selection is `none` for each package
 
+### Requirement: A change of src/ selects all specs of the dependents
+
+A changed or deleted file of `src/` SHALL select all specs of its own package and of each package with `test:ui` that depends on it, also through other packages. A unit test file and a `.d.ts` file of `src/` SHALL select nothing.
+
+#### Scenario: Source of a dependency
+
+- **WHEN** a change touches only `nodejs/wishem/core/src/names.ts`
+- **THEN** the selection is `all` for each package with `test:ui` that depends on `core`, directly or through other packages
+
 ### Requirement: No other file selects a spec
 
-A file that is not under the `tests/` folder of a package with `test:ui` SHALL select nothing. This includes product source, configuration files, and unit tests under `src/`. A file under `tests/` that ends with `.md`, or a file under `__screenshots__/`, SHALL select nothing.
+A file that is not under `src/` or `tests/` of a package SHALL select nothing. This includes configuration files. A file under `tests/` that ends with `.md`, or a file under `__screenshots__/`, SHALL select nothing.
 
-#### Scenario: Product source
+#### Scenario: Configuration
 
-- **WHEN** a change touches only `nodejs/wishem/workbench-app/src/main.tsx` and `nodejs/wishem/workbench-app/playwright.config.ts`
+- **WHEN** a change touches only `nodejs/wishem/workbench-app/playwright.config.ts`
 - **THEN** the selection is `none` for each package
 
 ### Requirement: The gate makes UI parts only from the selection

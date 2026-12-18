@@ -23,7 +23,30 @@ import { goodPicture } from './baseline.fixture.js'
 const WAIT_MS = 30_000
 const TEST_TIMEOUT_MS = 90_000
 const KEY = 'fake-key-baseline-91c2'
-const BRIEF = 'brief-text-5d1f: a small shooter with a ship and enemies.'
+const WORLD = 'world-text-5d1f: a small shooter with a ship and enemies.'
+const REQUIREMENTS = 'requirements-text-77a0: pixel art, clear outlines.'
+const BRIEF = [
+  'You are the designer of run `r1`.',
+  '',
+  '## The job',
+  'job-text-0c3e: make each picture.',
+  '',
+  '## The world',
+  WORLD,
+  '',
+  '## Requirements',
+  REQUIREMENTS,
+  '',
+  '## Submit',
+  'submit-text-9b12: run submit often.',
+  '',
+  '## Limits',
+  'limits-text-4e66: 45 minutes.',
+  '',
+  '## Notes',
+  'notes-text-2d8a: be brief.',
+  '',
+].join('\n')
 const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
@@ -81,7 +104,7 @@ const SLOTS = [
   { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
+const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ name }) => name)): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -99,7 +122,7 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS): Promise<World> => {
     pin: 'pin-folder',
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200 },
-    slots: slots.map(({ name }) => name),
+    slots: runSlots,
     thresholds: { picture: 41.5, set: 43.5 },
     gates: GATES,
     judge: JUDGE,
@@ -158,7 +181,8 @@ describe('the baseline arm', () => {
       expect(requests).toHaveLength(16)
       expect(requests.every(({ path, auth }) => path === '/v2/create-image-pixen' && auth === 'ok')).toBe(true)
       const first = requests[0]?.body as { description: string; image_size: unknown; no_background: boolean }
-      expect(first.description).toContain(BRIEF)
+      expect(first.description).toContain(WORLD)
+      expect(first.description).toContain(REQUIREMENTS)
       expect(first.description).toContain('player-ship')
       expect(first.image_size).toEqual({ width: 32, height: 32 })
       expect(first.no_background).toBe(true)
@@ -177,6 +201,33 @@ describe('the baseline arm', () => {
       expect(await readBaselineRecord(world.run)).toHaveLength(16)
       await expect(readFile(join(world.privateFolder, 'gateway.jsonl'))).rejects.toThrow()
       expect((await readBaseline(world.run))?.cost.usd).toBeCloseTo(1.28, 6)
+    },
+  )
+
+  it(
+    'runs the pair gate on the frozen file of a slot that is not in the run, and marks the gate advisory',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(
+        BRIEF,
+        [
+          { name: 'enemy-a', width: 32, height: 32 },
+          { name: 'enemy-a-2', width: 16, height: 16 },
+        ],
+        ['enemy-a'],
+      )
+      const service = await startService()
+
+      const { result } = await within(
+        runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }),
+        WAIT_MS,
+        'baseline',
+      )
+
+      const pair = result.setGates.find(({ check }) => check === 'pair')
+      expect(pair?.verdict).not.toBe('skipped')
+      expect(pair?.advisory).toBe(true)
+      expect(service.requests()).toHaveLength(8)
     },
   )
 
@@ -258,8 +309,64 @@ describe('the baseline arm', () => {
     expect(service.requests()).toHaveLength(16)
   })
 
+  it(
+    'sends only the art sections of the brief and the name, size, and role of the slot, and records the lengths',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld(BRIEF, [{ name: 'player-ship', width: 32, height: 32 }])
+      const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+      await writeFile(
+        join(copy, 'asset-slots.json'),
+        JSON.stringify({ slots: [{ name: 'player-ship', width: 32, height: 32, description: 'the ship' }] }),
+      )
+      const service = await startService()
+
+      await within(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall }), WAIT_MS, 'baseline')
+
+      const { description } = service.requests()[0]?.body as { description: string }
+      for (const dropped of ['designer of run', 'job-text', 'submit-text', 'limits-text', 'notes-text']) {
+        expect(description).not.toContain(dropped)
+      }
+      expect(description).toContain('Picture: player-ship, 32x32. the ship')
+      const facts = JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as {
+        baselinePromptLength?: Record<string, number>
+      }
+      expect(facts.baselinePromptLength).toEqual({ 'player-ship': description.length })
+    },
+  )
+
+  it('leaves run.json without the prompt lengths for a run with no key', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const service = await startService()
+    const before = process.env.WISHEM_SECRETS_FILE
+    process.env.WISHEM_SECRETS_FILE = join(world.privateFolder, 'no-secret-store.json')
+    try {
+      await expect(runBaseline(world.run, { imageService: service.url, call: fakeCall })).rejects.toThrow(/secret/)
+    } finally {
+      if (before === undefined) {
+        delete process.env.WISHEM_SECRETS_FILE
+      } else {
+        process.env.WISHEM_SECRETS_FILE = before
+      }
+    }
+
+    expect(service.requests()).toHaveLength(0)
+    const facts = JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as object
+    expect(facts).not.toHaveProperty('baselinePromptLength')
+  })
+
+  it('stops before the first request for a brief with no art section', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld('## The job\njob-text: make pictures.\n')
+    const service = await startService()
+
+    await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(
+      /no art section/,
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
   it('stops before the first request for a prompt that is too long', { timeout: TEST_TIMEOUT_MS }, async () => {
-    const world = await makeWorld('x'.repeat(2100))
+    const world = await makeWorld(`## The world\n${'x'.repeat(2100)}`)
     const service = await startService()
 
     await expect(runBaseline(world.run, { imageService: service.url, key: KEY, call: fakeCall })).rejects.toThrow(

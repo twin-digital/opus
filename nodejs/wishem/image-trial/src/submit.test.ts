@@ -106,11 +106,13 @@ interface World {
 interface WorldOptions {
   placeholders?: boolean
   slots?: readonly string[]
+  manifestSlots?: readonly string[]
   limits?: Partial<RunFacts['limits']>
   thresholds?: RunFacts['thresholds']
   gates?: RunFacts['gates']
   startedAt?: number
   agent?: 'idle' | 'busy'
+  leakCheck?: 'on' | 'off'
 }
 
 const SLOT_NAMES = ['player-ship', 'enemy-a']
@@ -129,7 +131,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
   await mkdir(copy)
   await writePipelineCopy(
     copy,
-    slots.map((name) => ({
+    (options.manifestSlots ?? slots).map((name) => ({
       name,
       png: goodPicture(),
       width: 8,
@@ -151,6 +153,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
     thresholds: options.thresholds ?? { picture: PICTURE_LIMIT, set: SET_LIMIT },
     gates: options.gates ?? GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
     project: copy,
@@ -244,6 +247,47 @@ describe('submit of a copy whose slots hold their placeholders', () => {
     const summary = lines(await readFile(join(world.privateFolder, 'submits.jsonl'), 'utf8'))
     expect(summary).toHaveLength(1)
     expect(JSON.parse(summary[0])).toMatchObject({ n: 1, result: 'fail' })
+  })
+})
+
+describe('submit of a dry run whose slots omit the pair slots', () => {
+  it('freezes the pair slot and runs the pair gate at the submit', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ manifestSlots: ['player-ship', 'enemy-a', 'enemy-a-2'] })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.code).toBe(0)
+    const rows = lines(result.out)
+    const enemy = rows.find((one) => one.startsWith('enemy-a'))
+    expect(enemy).toContain('pair (advisory):')
+    expect(enemy).toContain('pass')
+    expect(rows.at(-1)).toBe('submit 1: pass')
+    const record = join(world.privateFolder, 'submits', '1')
+    expect((await readdir(join(record, 'set'))).sort()).toEqual(['enemy-a-2.png', 'enemy-a.png', 'player-ship.png'])
+    const saved = await readJson(join(record, 'result.json'))
+    expect((saved.slots as { slot: string }[]).map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+    expect(saved.gateSlots).toEqual([
+      { slot: 'enemy-a-2', sha256: sha256Of(await readFile(join(record, 'set', 'enemy-a-2.png'))) },
+    ])
+    const pair = (saved.setGates as { check: string; verdict: unknown; advisory?: boolean }[]).find(
+      ({ check }) => check === 'pair',
+    )
+    expect(pair?.verdict).not.toBe('skipped')
+    expect(pair?.advisory).toBe(true)
+    assertClean(world, result.out + result.err)
+  })
+
+  it('skips the pair gate when the manifest has no pair slot', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    await cli(world, ['submit'])
+
+    const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
+    expect(saved).not.toHaveProperty('gateSlots')
+    expect(
+      (saved.setGates as { check: string; verdict: unknown }[]).find(({ check }) => check === 'pair')?.verdict,
+    ).toBe('skipped')
   })
 })
 
@@ -439,6 +483,74 @@ const failingClaude = async (world: World, exit: number, text: string): Promise<
   await writeFile(script, `#!/bin/sh\ncat >/dev/null\necho '${text}' >&2\nexit ${String(exit)}\n`, { mode: 0o755 })
   process.env.WISHEM_IMAGE_TRIAL_CLAUDE = script
 }
+
+describe('the notes of a submit and the criteria', () => {
+  it('shows a note with a run of 5 words of the criteria with [removed]', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    await writeFile(join(world.privateFolder, 'criteria.txt'), 'fake private alpha beta gamma delta epsilon')
+    const queue = join(world.base, 'queue.txt')
+    const answers = [
+      JSON.stringify({ score: 80, notes: ['Soft edge. Fake private alpha beta gamma delta here.'] }),
+      JSON.stringify({ score: 80, notes: ['The set is even.'] }),
+    ]
+    await writeFile(queue, `${answers.map((answer) => JSON.stringify(answer)).join('\n')}\n`)
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.out).toContain('judge 80.0: Soft edge. [removed] here.')
+    expect(result.out).not.toContain('alpha beta gamma delta')
+  })
+})
+
+describe('the notes of a submit with the leak check off', () => {
+  it('shows a note word for word', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ leakCheck: 'off' })
+    await writeFile(join(world.privateFolder, 'criteria.txt'), 'fake private alpha beta gamma delta epsilon')
+    const queue = join(world.base, 'queue.txt')
+    const answers = [
+      JSON.stringify({ score: 80, notes: ['Soft edge. Fake private alpha beta gamma delta here.'] }),
+      JSON.stringify({ score: 80, notes: ['The set is even.'] }),
+    ]
+    await writeFile(queue, `${answers.map((answer) => JSON.stringify(answer)).join('\n')}\n`)
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const result = await cli(world, ['submit'])
+
+    expect(result.err).toBe('')
+    expect(result.out).toContain('judge 80.0: Soft edge. Fake private alpha beta gamma delta here.')
+    expect(result.out).not.toContain('[removed]')
+  })
+})
+
+describe('a slot file that is still the starting picture', () => {
+  it('refuses the submit, names the slot, and counts nothing', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const facts = (await readJson(join(world.privateFolder, 'run.json'))) as unknown as RunFacts
+    const slotPath = join(world.copy, 'product', 'model', 'assets', 'player-ship.png')
+    await writeFacts(world, { ...facts, startSlots: { 'player-ship': sha256Of(await readFile(slotPath)) } })
+    const queue = join(world.base, 'queue.txt')
+    await writeFile(queue, '')
+    process.env.WISHEM_FAKE_CLAUDE_QUEUE = queue
+
+    const refused = await cli(world, ['submit'])
+
+    expect(refused.code).not.toBe(0)
+    expect(refused.err).toContain('player-ship')
+    expect(refused.err).toContain('still the starting picture')
+    expect(refused.err).toContain('Make the slot asset itself produce the picture')
+    expect(refused.err).not.toContain('enemy-a')
+    await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+
+    await writeFile(slotPath, goodPicture(16, 16))
+    const accepted = await cli(world, ['submit'])
+
+    expect(accepted.err).not.toContain('starting picture')
+    expect(await runStatus(world.run)).toMatchObject({ submits: 1 })
+  })
+})
 
 describe('the output of a judge that cannot run', () => {
   it(
@@ -648,6 +760,19 @@ describe('the text of a result', () => {
     expect(text).not.toContain('77.7')
     expect(text).not.toContain('66.6')
     expect(text).not.toContain('Wish.ts')
+  })
+
+  it('shows a failed advisory gate with the word advisory and keeps the slot pass', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
+      setGates: [{ check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88%.'), advisory: true }],
+    })
+
+    expect(rows[0]).toBe(
+      'enemy-a       pass  pair (advisory): The pictures differ in 4.88%.  judge 61.0: The notes were held back.',
+    )
   })
 
   it('puts the failed set gate of a pair on the first slot of the pair', () => {

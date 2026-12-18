@@ -75,9 +75,25 @@ const guideImports = (root, dir, names) => {
   return found
 }
 
+/** Gives the names of the packages that depend on `name`, directly or through other packages. */
+const dependentsOf = (packages, name) => {
+  const found = new Set()
+  const queue = [name]
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    for (const pkg of packages.values()) {
+      if (pkg.dependencies.includes(next) && !found.has(pkg.name)) {
+        found.add(pkg.name)
+        queue.push(pkg.name)
+      }
+    }
+  }
+  return found
+}
+
 /**
  * Selects the UI specs of a change for each package with `test:ui`: `all` for a changed or deleted file of its `src/`
- * (a unit test file and a `.d.ts` file excepted), each added or changed spec file, each spec that imports a changed
+ * (a unit test file and a `.d.ts` file excepted), `all` for a package that depends on a package with a changed or
+ * deleted file of `src/` (also through other packages), each added or changed spec file, each spec that imports a changed
  * file of `tests/`, and the style guide spec for a changed file of `src/` of a package that its style guide imports.
  * No other file selects a spec. `files` are the changed paths from the repository root.
  * @returns {Map<string, UiSelection>}
@@ -99,6 +115,8 @@ export const selectUi = (packages, files, root) => {
     if (!SPEC.test(rel)) for (const spec of importers(root, owner.dir, rel)) specs.add(spec)
     else if (existsSync(join(root, file))) specs.add(rel)
   }
+  for (const name of sources)
+    for (const dependent of dependentsOf(packages, name)) if (chosen.has(dependent)) full.add(dependent)
   const names = new Set([...packages.values()].map((pkg) => pkg.name))
   for (const [name, specs] of chosen) {
     const { dir } = packages.get(name)

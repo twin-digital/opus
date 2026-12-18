@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ModelCommandError, criteriaMarkOf } from '@thrashplay/wishem-scripts'
+import { ModelCommandError, criteriaMarkOf, scrubNote } from '@thrashplay/wishem-scripts'
 import type { ModelAnswer, ModelRequest } from '@thrashplay/wishem-scripts'
 
 const MARKER = '{{criteria}}'
@@ -37,6 +37,10 @@ export interface ModelHostOptions {
    * The system texts that hold the marker `{{criteria}}`.
    */
   fixedTexts?: readonly string[]
+  /**
+   * `off` turns off the word-for-word scrub of the JSON strings of a model answer. Default: `on`.
+   */
+  leakCheck?: 'on' | 'off'
   /**
    * The file of the model log. With no value, the host writes no log.
    */
@@ -110,7 +114,7 @@ export const readCriteriaFile = async (file: string): Promise<string> =>
  * process group, with the login of the user. The host never gives the criteria to a log or to an error.
  */
 export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
-  const { criteria, fixedTexts = [], log, env = {}, timeoutMs = LIMIT_MS } = options
+  const { criteria, fixedTexts = [], leakCheck = 'on', log, env = {}, timeoutMs = LIMIT_MS } = options
   const hasCriteria = criteria !== undefined && criteria !== ''
   const killers = new Set<() => void>()
   const pending = new Set<Promise<unknown>>()
@@ -129,6 +133,23 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
     hasCriteria ?
       [criteria, JSON.stringify(criteria).slice(1, -1)].reduce((out, form) => out.split(form).join('[criteria]'), text)
     : text
+
+  // Removes each 5-word run of the criteria from each JSON string of a model answer.
+  const scrubAnswer = (text: string): string => {
+    if (!hasCriteria || leakCheck === 'off') {
+      return text
+    }
+    const whole = scrub(text)
+    return whole.replace(/"(?:[^"\\]|\\.)*"/g, (literal) => {
+      try {
+        const value = JSON.parse(literal) as string
+        const clean = scrubNote(value, criteria)
+        return clean === value ? literal : JSON.stringify(clean)
+      } catch {
+        return `"${scrubNote(literal.slice(1, -1), criteria)}"`
+      }
+    })
+  }
 
   const writeLog = async (model: string, reason: string): Promise<void> => {
     if (log === undefined || log === '') {
@@ -241,7 +262,7 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
       count('cache_creation_input_tokens') +
       count('cache_read_input_tokens') +
       count('output_tokens')
-    return { text: scrub(result), tokens }
+    return { text: scrubAnswer(result), tokens }
   }
 
   const run = async (request: ModelRequest, signal: AbortSignal | undefined): Promise<ModelAnswer> => {

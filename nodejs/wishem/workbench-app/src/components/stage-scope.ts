@@ -1,6 +1,6 @@
 /**
  * The scopes of the CSS of the page. The workbench CSS applies to the workbench and to its islands, and not to the
- * picture of the product. The CSS of a view applies only to the picture. Node.js loads this file with no build step:
+ * picture of the product. The CSS of a view applies only to the picture, and not to an island of the workbench in it. Node.js loads this file with no build step:
  * it uses only erasable syntax and has no relative import.
  */
 
@@ -10,7 +10,7 @@ export const WORKBENCH_ATTRIBUTE = 'data-stage-workbench'
 const LIMIT = `[${PICTURE_ATTRIBUTE}] > *`
 
 export const WORKBENCH_SCOPE = `@scope (:root, [${WORKBENCH_ATTRIBUTE}]) to (${LIMIT})`
-export const VIEW_SCOPE = `@scope (${LIMIT})`
+export const VIEW_SCOPE = `@scope (${LIMIT}) to ([${WORKBENCH_ATTRIBUTE}])`
 
 /**
  * The names (with no `@`) of the at-rules that stay outside the scope. The `@layer` statement with no block is also

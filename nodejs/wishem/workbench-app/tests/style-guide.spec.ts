@@ -866,7 +866,7 @@ test.describe('components section', only(IN_TEST), () => {
       expect(new Set(colors).size).toBe(3)
       const overlay = specimen(page, id, 'Import, overlay').locator('[data-drop-overlay]')
       await expect(overlay).toHaveAttribute('aria-hidden', 'true')
-      await expect(overlay).toContainText('Drop PNG files to add assets to the product')
+      await expect(overlay).toContainText('Drop files to add assets to the product')
       const look = await overlay.evaluate((e) => ({
         events: getComputedStyle(e).pointerEvents,
         border: getComputedStyle(e.firstElementChild as Element).borderStyle,
@@ -3036,6 +3036,8 @@ test.describe('component type panel specimens', only('components-type-panel'), (
       expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
       await box.getByRole('tab', { name: 'Code' }).focus()
       await page.keyboard.press('Tab')
+      await expect(box.getByRole('tabpanel')).toBeFocused()
+      await page.keyboard.press('Tab')
       await expect(code).toBeFocused()
     })
 
@@ -3482,3 +3484,41 @@ test.describe('undo bar group', only('components-undo-bar'), () => {
     })
   }
 })
+
+test(
+  'the count of a stage row stays clear of its controls, also with two digits',
+  only('components-stages-light'),
+  async ({ page }) => {
+    const limit = { timeout: SPECIMEN_MS }
+    const list = page.getByTestId('components-stages-light').locator('section[aria-label="Stage row, states"]')
+    const counts = list.locator('[data-row-count]')
+    const controls = list.locator('[data-stage-controls]')
+    await expect(controls).toHaveCount(6, limit)
+    for (const text of ['No picture', '12 pictures', '99 pictures']) {
+      await counts.evaluateAll((all, value) => {
+        for (const count of all) {
+          count.textContent = value
+        }
+      }, text)
+      for (let index = 0; index < 6; index++) {
+        const first = await controls.nth(index).locator('input, button').first().boundingBox(limit)
+        const textRight = await counts.nth(index).evaluate(
+          (element) => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return range.getBoundingClientRect().right
+          },
+          undefined,
+          limit,
+        )
+        expect(first).not.toBeNull()
+        const middles = await controls
+          .nth(index)
+          .locator('input, button')
+          .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))
+        expect(Math.max(...middles) - Math.min(...middles), `${text}, row ${index} stays on one line`).toBeLessThan(2)
+        expect(textRight, `${text}, row ${index}`).toBeLessThanOrEqual(first?.x ?? 0)
+      }
+    }
+  },
+)
