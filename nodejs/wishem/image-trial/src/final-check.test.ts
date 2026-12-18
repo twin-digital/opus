@@ -139,6 +139,7 @@ const GATES = {
   setPalette: { colours: 24 },
   frames: { differMin: 8, differMax: 60 },
   growth: { grow: 10 },
+  sizeSteady: { ratio: 1.3, height: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },
@@ -152,6 +153,7 @@ const SET_GATES: [string, string | undefined][] = [
   ['setPalette', undefined],
   ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['frames', name]),
   ['growth', 'explosion'],
+  ...['enemy-a', 'enemy-b', 'enemy-c'].map((name): [string, string] => ['sizeSteady', name]),
   ['series', 'shield-block'],
   ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['artifacts.lines', name]),
   ['seams', undefined],
@@ -496,6 +498,96 @@ describe('finalCheck', () => {
     expect(verdict('enemy-b')).toMatchObject({ pass: true })
   })
 
+  it('gives the enemy animations the frame difference range of 15 to 55 percent by default', async () => {
+    const flicker = (...k: number[]): Map<string, Uint8Array> => {
+      const files = goodFiles()
+      k.forEach((n, i) =>
+        files.set(
+          i === 0 ? 'enemy-a' : `enemy-a-${String(i + 1)}`,
+          picture(8, 8, (x, y) => (y * 8 + x < n ? BLUE : RED)),
+        ),
+      )
+      return files
+    }
+    const verdict = async (...k: number[]) => {
+      const gates = { ...GATES, frames: {} }
+      const { result } = await run({ run: runFacts({ gates }), files: flicker(...k) })
+      return result.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-a')?.verdict
+    }
+    expect(await verdict(0, 10, 0, 10)).toMatchObject({ pass: true })
+    expect(await verdict(0, 35, 0, 35)).toMatchObject({ pass: true })
+    expect(await verdict(0, 9, 0, 9)).toMatchObject({
+      pass: false,
+      reason: 'enemy-a differs from enemy-a-4 in 14.06 percent of the pixels, not 15 to 55 percent.',
+    })
+    expect(await verdict(0, 36, 0, 36)).toMatchObject({ pass: false })
+  })
+
+  it('gives the explosion 15 to 60 percent for the first two steps and 15 to 100 percent for the last', async () => {
+    const files = (...k: number[]): Map<string, Uint8Array> => {
+      const all = goodFiles()
+      k.forEach((n, i) =>
+        all.set(
+          i === 0 ? 'explosion' : `explosion-${String(i + 1)}`,
+          picture(8, 8, (x, y) => (y * 8 + x < n ? BLUE : RED)),
+        ),
+      )
+      return all
+    }
+    const verdict = async (...k: number[]) => {
+      const gates = { ...GATES, frames: {} }
+      const { result } = await run({ run: runFacts({ gates }), files: files(...k) })
+      return result.setGates.find((g) => g.check === 'frames' && g.on === 'explosion')?.verdict
+    }
+    expect(await verdict(0, 38, 0, 64)).toMatchObject({ pass: true })
+    expect(await verdict(0, 39, 0, 64)).toMatchObject({
+      pass: false,
+      reason: 'explosion-2 differs from explosion in 60.94 percent of the pixels, not 15 to 60 percent.',
+    })
+    expect(await verdict(0, 38, 39, 64)).toMatchObject({ pass: false })
+    expect(await verdict(0, 38, 0, 9)).toMatchObject({ pass: false })
+  })
+
+  it('reads explosionDifferMaxLast of the settings', async () => {
+    const gates = { ...GATES, frames: { explosionDifferMaxLast: 50 } }
+    const all = goodFiles()
+    all.set(
+      'explosion-4',
+      picture(8, 8, () => BLUE),
+    )
+    const { result } = await run({ run: runFacts({ gates }), files: all })
+    const frames = result.setGates.find((g) => g.check === 'frames' && g.on === 'explosion')?.verdict
+    expect(frames).toMatchObject({ pass: false })
+  })
+
+  it('runs the gate sizeSteady on each enemy animation and not on the explosion', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-3', picture(8, 8, block(8, 8, false, 2)))
+    const gates = { ...GATES, frames: { differMin: 0, differMax: 100 } }
+    const { result } = await run({ run: runFacts({ gates }), files })
+    const found = result.setGates.filter((g) => g.check === 'sizeSteady')
+    expect(found.map((g) => g.on)).toEqual(['enemy-a', 'enemy-b', 'enemy-c'])
+    expect(found[0].verdict).toMatchObject({
+      pass: false,
+      reason: 'frame 3: 12 opaque pixels vs 36 in the others.',
+    })
+    expect(found[1].verdict).toMatchObject({ pass: true })
+    expect(result.result).toBe('fail')
+  })
+
+  it('passes the settings of sizeSteady to the gate', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-3', picture(8, 8, block(8, 8, false, 4)))
+    const gates = { ...GATES, frames: { differMin: 0, differMax: 100 } }
+    const verdict = async (sizeSteady: Record<string, number>) =>
+      (await run({ run: runFacts({ gates: { ...gates, sizeSteady } }), files })).result.setGates.find(
+        (g) => g.check === 'sizeSteady' && g.on === 'enemy-a',
+      )?.verdict
+    expect(await verdict({ ratio: 1.3, height: 100 })).toMatchObject({ pass: false })
+    expect(await verdict({ ratio: 2, height: 100 })).toMatchObject({ pass: true })
+    expect(await verdict({ ratio: 2, height: 10 })).toMatchObject({ pass: false })
+  })
+
   it('refuses a gate set of trial 1 with pair before any model call', async () => {
     const { call, calls } = fakeCall([], 0)
     await expect(
@@ -539,7 +631,7 @@ describe('finalCheck', () => {
     await expect(
       finalCheck({ run: runFacts({ gates: {} }), folder, files: goodFiles(), call, criteriaMark: 'm' }),
     ).rejects.toThrow(
-      'the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast, artifacts.lines',
+      'the gate set of the run has no check: palette, body, setPalette, frames, growth, sizeSteady, series, seams, contrast, artifacts.lines',
     )
     expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
   })
@@ -647,6 +739,7 @@ describe('finalCheck', () => {
       ['setPalette', undefined, true],
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name, 'skipped']),
       ['growth', 'explosion', 'skipped'],
+      ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ['sizeSteady', name, 'skipped']),
       ['series', 'shield-block', 'skipped'],
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name, 'skipped']),
       ['seams', undefined, 'skipped'],
@@ -957,6 +1050,7 @@ describe('finalCheckGates', () => {
       ['setPalette', undefined],
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name]),
       ['growth', 'explosion'],
+      ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ['sizeSteady', name]),
       ['series', 'shield-block'],
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name]),
       ['seams', undefined],

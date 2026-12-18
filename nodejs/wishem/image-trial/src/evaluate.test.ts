@@ -84,6 +84,7 @@ const GATES = {
   setPalette: { colours: 24 },
   frames: { differMin: 8, differMax: 60 },
   growth: { grow: 10 },
+  sizeSteady: { ratio: 1.3, height: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },

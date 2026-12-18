@@ -103,6 +103,14 @@ export interface LinesSettings {
 }
 
 /**
+ * The settings of the gate `sizeSteady`. See `SizeSteadySettings` of `stages/image-checks.ts`.
+ */
+export interface SizeSteadySettings {
+  ratio?: number
+  height?: number
+}
+
+/**
  * The checks of `stages/image-checks.ts`.
  */
 export interface Checks {
@@ -116,12 +124,17 @@ export interface Checks {
    */
   frames(
     set: readonly NamedPicture[],
-    s: { loop: boolean; differMin?: number; differMax?: number; silhouette?: number },
+    s: { loop: boolean; differMin?: number; differMax?: number; differMaxLast?: number; silhouette?: number },
   ): Verdict
   /**
    * The frames of one animation that does not loop, in order. The area grows from frame 1 to frame 3. Each later frame is smaller than the frame before it.
    */
   growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
+  /**
+   * The frames of one animation, in order: the opaque pixel count (`ratio`) and the height of the opaque box (`height`)
+   * stay steady from frame to frame.
+   */
+  sizeSteady(set: readonly NamedPicture[], s?: SizeSteadySettings): Verdict
   series(
     set: readonly NamedPicture[],
     s?: { keep2Min?: number; keep2Max?: number; keep3Min?: number; keep3Max?: number },
