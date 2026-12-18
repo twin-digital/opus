@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, loadJudge, type JudgeResult, type ModelCall } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots, slotFile, type AssetSlot } from '@thrashplay/wishem-trial-game'
+import { readAssetSlots, slotFile, type AssetSlot, type SlotAnimation } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
 import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './final-check.js'
 import { readJsonLines, readKey } from './gateway.js'
 import { ensureOperatorToken } from './model-command.js'
-import { createPricer, usdText } from './price.js'
+import { createPricer, usdText, type Pricer } from './price.js'
 import { readRun, readVision } from './run.js'
 import { designerProblem, designerRefusal, modelBin } from './submit.js'
 
@@ -22,7 +22,10 @@ const FOLDER = 'baseline'
 const RECORD = 'baseline.jsonl'
 const RESULT = 'result.json'
 const REPORT = 'report.md'
-const ENDPOINT = 'create-image-pixen'
+const PLAIN: BaselineEndpoint = 'create-image-pixen'
+const ANIMATE = 'animate-with-text-v3' as const
+const DEFAULT_JOB_WAIT_MS = 5000
+const FRAMES = 4
 const DEFAULT_SERVICE = 'https://api.pixellab.ai'
 const SERVICE_TIMEOUT_MS = 300_000
 const PROMPT_LIMIT = 2000
@@ -34,12 +37,24 @@ const SMALL_SIDE = 32
 const NAME_WIDTH = 16
 
 /**
+ * The image service endpoint of a request of the baseline arm.
+ */
+export type BaselineEndpoint = 'create-image-pixen' | 'animate-with-text-v3' | 'create-tileset'
+
+/**
  * One line of `private/baseline.jsonl`: one image request of the baseline arm. A failed request has `error`.
  */
 export interface BaselineLine {
   at: string
+  /**
+   * The unit: a slot, an animation name, or `floor`.
+   */
   slot: string
   option: number
+  /**
+   * Absent in a record made before trial 2: `create-image-pixen`.
+   */
+  endpoint?: BaselineEndpoint
   status: number
   price: number
   cost: number
@@ -61,6 +76,10 @@ export interface BaselineOptions {
   call?: ModelCall
   clock?: () => number
   timeoutMs?: number
+  /**
+   * The wait between two reads of a background job. Default 5000.
+   */
+  jobWaitMs?: number
 }
 
 export interface BaselinePick {
@@ -73,6 +92,10 @@ export interface BaselinePick {
    * The picture score of each option, in the order of the options. An option with no picture or no score has `null`.
    */
   scores: readonly (number | null)[]
+  /**
+   * The endpoint of an animation or floor slot. Absent for a plain slot.
+   */
+  via?: 'animate-with-text-v3' | 'create-tileset'
 }
 
 /**
@@ -218,6 +241,12 @@ export const artDirection = (brief: string): string => {
 export const plainPrompt = (art: string, slot: AssetSlot): string =>
   `${art}\n\nPicture: ${slot.name}, ${String(slot.width)}x${String(slot.height)}. ${slot.description}`.trim()
 
+/**
+ * The action text of an animation: the description of its first frame slot and the loop text.
+ */
+export const actionText = (animation: SlotAnimation, first: AssetSlot): string =>
+  `${first.description} ${animation.loop ? 'A loop of 4 frames.' : '4 frames, played one time.'}`
+
 const optionFile = (run: string, slot: string, option: number): string =>
   join(run, PRIVATE, FOLDER, 'options', slot, `${String(option)}.png`)
 
@@ -238,55 +267,144 @@ export const readBaseline = async (run: string): Promise<BaselineResult | undefi
   return bytes === undefined ? undefined : (JSON.parse(bytes.toString('utf8')) as BaselineResult)
 }
 
-interface Sent {
-  png?: Uint8Array
-  line: Omit<BaselineLine, 'at' | 'slot' | 'option'>
+/**
+ * The answer of `requestService`: the pictures, the line of the record (with no slot and no option), and the deadline of
+ * the request in `Date.now()` milliseconds.
+ */
+export interface ServiceAnswer {
+  images: Uint8Array[]
+  line: Omit<BaselineLine, 'at' | 'slot' | 'option'> & { endpoint: BaselineEndpoint }
+  deadline: number
+}
+
+export interface ServiceContext {
+  url: string
+  key: string
+  price: Pricer
+  timeoutMs: number
+  waitMs: number
 }
 
 const decode = (base64: string): Uint8Array => Buffer.from(base64.slice(base64.indexOf(',') + 1), 'base64')
 
-const requestOne = async (
-  service: string,
-  key: string,
-  body: object,
-  price: number,
-  timeoutMs: number,
-): Promise<Sent> => {
-  let forwarded: Response
+const usdOf = (table: Record<string, unknown>): number | undefined => {
+  const usage = isTable(table.usage) ? table.usage : {}
+  return usage.type === 'usd' && typeof usage.usd === 'number' && Number.isFinite(usage.usd) ? usage.usd : undefined
+}
+
+const imagesOf = (value: unknown): Uint8Array[] =>
+  Array.isArray(value) ?
+    (value as unknown[]).flatMap((item) =>
+      isTable(item) && typeof item.base64 === 'string' ? [decode(item.base64)] : [],
+    )
+  : []
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+
+type Reply = { status: number; ok: boolean; table: Record<string, unknown> } | 'timeout'
+
+const exchange = async (
+  service: ServiceContext,
+  path: string,
+  body: object | undefined,
+  deadline: number,
+): Promise<Reply> => {
   try {
-    forwarded = await fetch(`${service}/v2/${ENDPOINT}`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+    const forwarded = await fetch(`${service.url}/v2/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        authorization: `Bearer ${service.key}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
     })
+    const parsed = await forwarded.json().catch(() => undefined)
+    return { status: forwarded.status, ok: forwarded.ok, table: isTable(parsed) ? parsed : {} }
   } catch (error) {
-    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
-    if (timedOut) {
-      return { line: { status: 504, price, cost: price, error: 'The image service did not answer.' } }
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      return 'timeout'
     }
     throw new RunError('the image service is not reachable.')
   }
-  const parsed = await forwarded.json().catch(() => undefined)
-  const table = isTable(parsed) ? parsed : {}
-  const usage = isTable(table.usage) ? table.usage : {}
-  const usd =
-    usage.type === 'usd' && typeof usage.usd === 'number' && Number.isFinite(usage.usd) ? usage.usd : undefined
-  if (!forwarded.ok) {
-    return {
-      line: {
-        status: forwarded.status,
-        price,
-        cost: 0,
-        error: `The image service answered ${String(forwarded.status)}.`,
-      },
+}
+
+/**
+ * One request of the arm. A 200 answer with `image` gives the picture. A 202 answer with `background_job_id` starts the
+ * wait: the job is read every `waitMs` until it is `completed` or `failed`, within one deadline of `timeoutMs` that
+ * starts at the request. The pictures of a completed job are `last_response.images`.
+ */
+export const requestService = async (
+  service: ServiceContext,
+  endpoint: BaselineEndpoint,
+  body: object,
+): Promise<ServiceAnswer> => {
+  const deadline = Date.now() + service.timeoutMs
+  const price = service.price(endpoint, body)
+  const done = (line: Omit<ServiceAnswer['line'], 'endpoint'>, images: Uint8Array[] = []): ServiceAnswer => ({
+    images,
+    deadline,
+    line: { endpoint, ...line },
+  })
+  const timedOut = { status: 504, price, cost: price, error: 'The image service did not answer.' }
+  const first = await exchange(service, endpoint, body, deadline)
+  if (first === 'timeout') {
+    return done(timedOut)
+  }
+  if (!first.ok) {
+    return done({ status: first.status, price, cost: 0, error: `The image service answered ${String(first.status)}.` })
+  }
+  const jobId = first.table.background_job_id
+  if (first.status !== 202 || typeof jobId !== 'string') {
+    const image = isTable(first.table.image) ? first.table.image.base64 : undefined
+    return done(
+      { status: first.status, price, cost: usdOf(first.table) ?? price },
+      typeof image === 'string' ? [decode(image)] : [],
+    )
+  }
+  for (;;) {
+    const read = await exchange(service, `background-jobs/${jobId}`, undefined, deadline)
+    if (read === 'timeout') {
+      return done(timedOut)
     }
+    if (!read.ok) {
+      return done({ status: read.status, price, cost: 0, error: `The image service answered ${String(read.status)}.` })
+    }
+    if (read.table.status === 'completed') {
+      const response = isTable(read.table.last_response) ? read.table.last_response : {}
+      return done(
+        { status: first.status, price, cost: usdOf(first.table) ?? usdOf(read.table) ?? price },
+        imagesOf(response.images),
+      )
+    }
+    if (read.table.status === 'failed') {
+      return done({
+        status: first.status,
+        price,
+        cost: usdOf(read.table) ?? 0,
+        error: 'The background job failed.',
+      })
+    }
+    const left = deadline - Date.now()
+    if (left <= 0) {
+      return done(timedOut)
+    }
+    await sleep(Math.min(service.waitMs, left))
   }
-  const base64 = isTable(table.image) ? table.image.base64 : undefined
-  if (typeof base64 !== 'string') {
-    return { line: { status: forwarded.status, price, cost: usd ?? price, error: 'The answer holds no picture.' } }
-  }
-  return { png: decode(base64), line: { status: forwarded.status, price, cost: usd ?? price } }
+}
+
+interface Unit {
+  name: string
+  animation: SlotAnimation | undefined
+  members: AssetSlot[]
+  first: AssetSlot
+  transparent: boolean
+  description: string
+  size: { width: number; height: number }
+  resized: boolean
 }
 
 const readable = (bytes: Uint8Array) => {
@@ -341,75 +459,173 @@ export const runBaseline = async (
       vision === undefined ? 'the brief has no art section (The world or Requirements).' : 'the vision file is empty.',
     )
   }
-  const manifest = (await readAssetSlots(facts.project)).slots.filter(
-    ({ name }) => facts.slots === 'all' || facts.slots.includes(name),
+  const manifest = await readAssetSlots(facts.project)
+  const inRun = new Set(
+    manifest.slots.filter(({ name }) => facts.slots === 'all' || facts.slots.includes(name)).map(({ name }) => name),
   )
+  const animationOf = new Map<string, SlotAnimation>()
+  for (const animation of (manifest as { animations?: SlotAnimation[] }).animations ?? []) {
+    for (const frame of animation.frames) {
+      animationOf.set(frame, animation)
+    }
+  }
   const skipped: { slot: string; reason: string }[] = []
   const scaled: { slot: string; width: number; height: number }[] = []
-  const wanted = manifest.flatMap((slot) => {
-    const transparent = slot.name !== 'background'
-    const size = requestSize(slot.width, slot.height, transparent)
+  const units: Unit[] = []
+  for (const slot of manifest.slots) {
+    const animation = animationOf.get(slot.name)
+    const name = animation?.name ?? slot.name
+    if (units.some((unit) => unit.name === name)) {
+      continue
+    }
+    const members =
+      animation === undefined ?
+        [slot]
+      : animation.frames.map(
+          (frame) =>
+            manifest.slots.find((one) => one.name === frame) ??
+            ((): never => {
+              throw new RunError(`the animation ${animation.name} names the slot ${frame}, which the manifest lacks.`)
+            })(),
+        )
+    if (!members.some((member) => inRun.has(member.name))) {
+      continue
+    }
+    const first = members[0]
+    const transparent = first.name !== 'background'
+    const size = requestSize(first.width, first.height, transparent)
     if (size === undefined) {
-      skipped.push({
-        slot: slot.name,
-        reason: sizeProblem(slot.width, slot.height, transparent) ?? 'the service takes no size with this aspect ratio',
-      })
-      return []
+      for (const member of members.filter(({ name: one }) => inRun.has(one))) {
+        skipped.push({
+          slot: member.name,
+          reason:
+            sizeProblem(first.width, first.height, transparent) ?? 'the service takes no size with this aspect ratio',
+        })
+      }
+      continue
     }
-    const resized = size.width !== slot.width || size.height !== slot.height
+    const resized = size.width !== first.width || size.height !== first.height
     if (resized) {
-      scaled.push({ slot: slot.name, ...size })
+      scaled.push({ slot: first.name, ...size })
     }
-    const description = plainPrompt(art, slot)
+    const description = plainPrompt(art, first)
     if (description.length > PROMPT_LIMIT) {
       throw new RunError(
-        `the plain prompt of the slot ${slot.name} has ${String(description.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
+        `the plain prompt of the slot ${first.name} has ${String(description.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
       )
     }
-    return [{ slot, transparent, description, size, resized }]
-  })
+    units.push({ name, animation, members, first, transparent, description, size, resized })
+  }
   const key = options.key ?? (await readKey())
   const factsFile = join(run, PRIVATE, 'run.json')
   const baselinePromptLength = Object.fromEntries(
-    wanted.map(({ slot, description }) => [slot.name, description.length]),
+    units.map(({ first, description }) => [first.name, description.length]),
   )
   await writeFile(
     factsFile,
     `${JSON.stringify({ ...JSON.parse(await readFile(factsFile, 'utf8')), baselinePromptLength }, null, 2)}\n`,
     { mode: 0o600 },
   )
-  const service = (options.imageService ?? DEFAULT_SERVICE).replace(/\/+$/, '')
-  const price = await createPricer()
+  const service: ServiceContext = {
+    url: (options.imageService ?? DEFAULT_SERVICE).replace(/\/+$/, ''),
+    key,
+    price: await createPricer(),
+    timeoutMs: options.timeoutMs ?? SERVICE_TIMEOUT_MS,
+    waitMs: options.jobWaitMs ?? DEFAULT_JOB_WAIT_MS,
+  }
   const clock = options.clock ?? Date.now
 
+  const ask = async (
+    unit: Unit,
+    option: number,
+    endpoint: BaselineEndpoint,
+    body: object,
+    check: (images: readonly Uint8Array[]) => string | undefined,
+    size?: { width: number; height: number },
+  ): Promise<ServiceAnswer & { ok: boolean }> => {
+    const answer = await requestService(service, endpoint, body)
+    const error = answer.line.error ?? (answer.line.status < 300 ? check(answer.images) : undefined)
+    const line: BaselineLine = {
+      at: new Date(clock()).toISOString(),
+      slot: unit.name,
+      option,
+      ...answer.line,
+      ...(error === undefined ? {} : { error }),
+      ...(size === undefined ? {} : { size }),
+    }
+    await appendFile(join(run, PRIVATE, RECORD), `${JSON.stringify(line)}\n`, { mode: 0o600 })
+    if (answer.line.status === 401 || answer.line.status === 402) {
+      throw new RunError(`the image service refused the request: ${String(answer.line.status)}.`)
+    }
+    return { ...answer, ok: error === undefined }
+  }
+  const onePicture = (images: readonly Uint8Array[]) =>
+    images.length === 0 ? 'The answer holds no picture.' : undefined
+  const fourFrames = (images: readonly Uint8Array[]) =>
+    images.length < FRAMES ? `The answer holds ${String(images.length)} frames.` : undefined
+
   await mkdir(join(run, PRIVATE, FOLDER), { recursive: true, mode: 0o700 })
-  for (const { slot, transparent, description, size, resized } of wanted) {
-    await mkdir(join(run, PRIVATE, FOLDER, 'options', slot.name), { recursive: true, mode: 0o700 })
+  for (const unit of units) {
+    await mkdir(join(run, PRIVATE, FOLDER, 'options', unit.name), { recursive: true, mode: 0o700 })
+    for (const member of unit.members) {
+      await mkdir(join(run, PRIVATE, FOLDER, 'options', member.name), { recursive: true, mode: 0o700 })
+    }
     for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
-      if ((await readBytes(optionFile(run, slot.name, option))) !== undefined) {
+      const files = await Promise.all(unit.members.map((member) => readBytes(optionFile(run, member.name, option))))
+      if (files.every((file) => file !== undefined)) {
         continue
       }
-      const body = {
-        description,
-        image_size: size,
-        no_background: transparent,
+      const plainBody = {
+        description: unit.description,
+        image_size: unit.size,
+        no_background: unit.transparent,
       }
-      const sent = await requestOne(service, key, body, price(ENDPOINT, body), options.timeoutMs ?? SERVICE_TIMEOUT_MS)
-      const line: BaselineLine = {
-        at: new Date(clock()).toISOString(),
-        slot: slot.name,
+      const firstFile = join(run, PRIVATE, FOLDER, 'options', unit.name, `${String(option)}.first.png`)
+      if (unit.animation === undefined) {
+        const sent = await ask(unit, option, PLAIN, plainBody, onePicture, unit.resized ? unit.size : undefined)
+        const png = sent.images[0] as Uint8Array | undefined
+        if (png !== undefined && sent.ok) {
+          const picture = unit.resized ? readable(png) : undefined
+          const bytes =
+            picture === undefined ? png : writePng(scaleNearest(picture, unit.first.width, unit.first.height))
+          await writeFile(optionFile(run, unit.first.name, option), bytes, { mode: 0o600 })
+        }
+        continue
+      }
+      let firstPng: Uint8Array | undefined = await readBytes(firstFile)
+      if (firstPng === undefined) {
+        const sent = await ask(unit, option, PLAIN, plainBody, onePicture, unit.resized ? unit.size : undefined)
+        const png = sent.images[0] as Uint8Array | undefined
+        if (png === undefined || !sent.ok) {
+          continue
+        }
+        firstPng = png
+        await writeFile(firstFile, firstPng, { mode: 0o600 })
+      }
+      const sent = await ask(
+        unit,
         option,
-        ...sent.line,
-        ...(resized ? { size } : {}),
+        ANIMATE,
+        {
+          first_frame: { type: 'base64', base64: Buffer.from(firstPng).toString('base64'), format: 'png' },
+          action: actionText(unit.animation, unit.first),
+          frame_count: FRAMES,
+          no_background: true,
+          enhance_prompt: true,
+        },
+        fourFrames,
+      )
+      if (!sent.ok) {
+        continue
       }
-      await appendFile(join(run, PRIVATE, RECORD), `${JSON.stringify(line)}\n`, { mode: 0o600 })
-      if (sent.line.status === 401 || sent.line.status === 402) {
-        throw new RunError(`the image service refused the request: ${String(sent.line.status)}.`)
-      }
-      if (sent.png !== undefined) {
-        const picture = resized ? readable(sent.png) : undefined
-        const bytes = picture === undefined ? sent.png : writePng(scaleNearest(picture, slot.width, slot.height))
-        await writeFile(optionFile(run, slot.name, option), bytes, { mode: 0o600 })
+      for (const [index, member] of unit.members.entries()) {
+        const png = sent.images[index]
+        const picture = readable(png)
+        const bytes =
+          picture === undefined || (picture.width === member.width && picture.height === member.height) ?
+            png
+          : writePng(scaleNearest(picture, member.width, member.height))
+        await writeFile(optionFile(run, member.name, option), bytes, { mode: 0o600 })
       }
     }
   }
@@ -433,47 +649,80 @@ export const runBaseline = async (
     const judgeOptions = { call, criteriaMark, settings: facts.judge, encode: writePng }
     const picks: BaselinePick[] = []
     const files = new Map<string, Uint8Array>()
-    for (const { slot } of wanted) {
-      const found: { option: number; bytes: Uint8Array; picture: NonNullable<ReturnType<typeof readable>> }[] = []
-      for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
-        const bytes = await readBytes(optionFile(run, slot.name, option))
-        const picture = bytes === undefined ? undefined : readable(bytes)
-        if (bytes !== undefined && picture !== undefined) {
-          found.push({ option, bytes, picture })
-        }
-      }
-      if (found.length === 0) {
-        skipped.push({ slot: slot.name, reason: 'the service gave no picture' })
+    for (const unit of units) {
+      const found = await Promise.all(
+        unit.members.map(async (member) => {
+          const table = new Map<number, { bytes: Uint8Array; picture: NonNullable<ReturnType<typeof readable>> }>()
+          for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
+            const bytes = await readBytes(optionFile(run, member.name, option))
+            const picture = bytes === undefined ? undefined : readable(bytes)
+            if (bytes !== undefined && picture !== undefined) {
+              table.set(option, { bytes, picture })
+            }
+          }
+          return table
+        }),
+      )
+      const complete = Array.from({ length: BASELINE_OPTIONS }, (_, index) => index + 1).flatMap((option) => {
+        const entries = found.map((table) => table.get(option))
+        return entries.every((entry) => entry !== undefined) ? [{ option, entries }] : []
+      })
+      const named = unit.members.filter(({ name }) => inRun.has(name))
+      if (complete.length === 0) {
+        skipped.push(...named.map(({ name }) => ({ slot: name, reason: 'the service gave no picture' })))
         continue
       }
-      const results: JudgeResult[] = await judge.judgePictures(
-        found.map(({ picture }) => ({ name: slot.name, picture })),
-        judgeOptions,
-      )
-      const problem = results.find((one) => one.problem !== undefined)
-      if (problem !== undefined) {
-        throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
+      const scoreOf = new Map<string, Map<number, number>>()
+      for (const [index, member] of unit.members.entries()) {
+        const results: JudgeResult[] = await judge.judgePictures(
+          complete.map(({ entries }) => ({ name: member.name, picture: entries[index].picture })),
+          judgeOptions,
+        )
+        const problem = results.find((one) => one.problem !== undefined)
+        if (problem !== undefined) {
+          throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
+        }
+        const scores = new Map<number, number>()
+        for (const [at, { option }] of complete.entries()) {
+          const score = results[at]?.score
+          if (score !== undefined) {
+            scores.set(option, score)
+          }
+        }
+        scoreOf.set(member.name, scores)
       }
-      const scores = Array.from({ length: BASELINE_OPTIONS }, (): number | null => null)
-      let best: { option: number; bytes: Uint8Array; score: number } | undefined
-      for (const [index, one] of found.entries()) {
-        const score = results[index]?.score
-        if (score === undefined) {
+      let best: { option: number; mean: number } | undefined
+      for (const { option } of complete) {
+        const all = unit.members.map(({ name }) => scoreOf.get(name)?.get(option))
+        const scores = all.filter((score) => score !== undefined)
+        if (scores.length < all.length) {
           continue
         }
-        scores[one.option - 1] = score
-        if (best === undefined || score > best.score) {
-          best = { option: one.option, bytes: one.bytes, score }
+        const mean = scores.reduce((sum, score) => sum + score, 0) / scores.length
+        if (best === undefined || mean > best.mean) {
+          best = { option, mean }
         }
       }
       if (best === undefined) {
-        skipped.push({ slot: slot.name, reason: 'the judge gave no score' })
+        skipped.push(...named.map(({ name }) => ({ slot: name, reason: 'the judge gave no score' })))
         continue
       }
-      picks.push({ slot: slot.name, option: best.option, scores })
-      files.set(slot.name, best.bytes)
-      await mkdir(join(run, PRIVATE, FOLDER, 'set'), { recursive: true, mode: 0o700 })
-      await writeFile(join(run, PRIVATE, FOLDER, 'set', `${slot.name}.png`), best.bytes, { mode: 0o600 })
+      for (const member of named) {
+        const index = unit.members.indexOf(member)
+        const bytes = complete.find(({ option }) => option === best.option)?.entries[index].bytes ?? new Uint8Array()
+        picks.push({
+          slot: member.name,
+          option: best.option,
+          scores: Array.from(
+            { length: BASELINE_OPTIONS },
+            (_, at): number | null => scoreOf.get(member.name)?.get(at + 1) ?? null,
+          ),
+          ...(unit.animation === undefined ? {} : { via: ANIMATE }),
+        })
+        files.set(member.name, bytes)
+        await mkdir(join(run, PRIVATE, FOLDER, 'set'), { recursive: true, mode: 0o700 })
+        await writeFile(join(run, PRIVATE, FOLDER, 'set', `${member.name}.png`), bytes, { mode: 0o600 })
+      }
     }
 
     const gateFiles = new Map<string, Uint8Array>()
@@ -538,7 +787,7 @@ export const formatBaseline = (result: BaselineResult): string[] => [
     return `${slot.slot.padEnd(NAME_WIDTH)}${
       pick === undefined ?
         `no option (${result.skipped.find(({ slot: name }) => name === slot.slot)?.reason ?? 'no picture'})`
-      : `option ${String(pick.option)}  score ${scoreText(slot.judge?.score)}  ${gates}${requestText(result, slot.slot)}`
+      : `option ${String(pick.option)}  score ${scoreText(slot.judge?.score)}  ${gates}${requestText(result, slot.slot)}${pick.via === undefined ? '' : `  via ${pick.via}`}`
     }`
   }),
   `${'set'.padEnd(NAME_WIDTH)}score ${scoreText(result.set?.score)}`,

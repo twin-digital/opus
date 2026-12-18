@@ -4,3 +4,6 @@ T1-M2 | M | the unreadable vision file error has no test | deferred | follow-up:
 T1-M3 | M | the report gives counts, not the result line of each of 5 runs | deferred | follow-up: logged by the reviewer in the Minor log
 T2-M1 | M | the report gives one summary line for the five runs | deferred | follow-up: logged by the reviewer in the Minor log
 T2-M2 | M | no test of GET on the animate or tileset POST path | deferred | follow-up: logged by the reviewer in the Minor log
+T3-M1 | M | no price table for animate-with-text-v3 in the pricer | deferred | follow-up: logged by the reviewer in the Minor log
+T3-M2 | M | no test of 401 or 402 on a job read, or a frame of a wrong size | deferred | follow-up: logged by the reviewer in the Minor log
+T3-M3 | M | the report gives no result line for each of the five runs | deferred | follow-up: logged by the reviewer in the Minor log

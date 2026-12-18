@@ -587,11 +587,15 @@ the gap. The reviewer records the way of the designer as a finding of the trial.
 wishem-image-trial baseline <run> [--image-service <url>]
 ```
 
-`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The art text of a run with an open vision is the full text of `private/vision.md`. The art text of a run with a hidden vision is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped). The prompt of a slot is the art text, then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. For each slot, `baseline` sends 8 requests to `create-image-pixen`. The judge scores each option with the picture judge, and the best option of the slot is the pick. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
+`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The art text of a run with an open vision is the full text of `private/vision.md`. The art text of a run with a hidden vision is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped). The prompt of a slot is the art text, then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. `baseline` groups the slots of the manifest into units. Each animation of the manifest is one unit, and each other slot is one unit with one slot. A unit takes part when one of its slots is in the run. The arm makes the whole unit and gives a pick and the final check only to the slots of the run. Each unit has 8 options. A plain slot gets 8 requests to `create-image-pixen`. The judge scores each option of each slot of a unit with the picture judge. The pick of a plain slot is its best option. The pick of an animation is the option with the highest mean score of its 4 frame slots (the lower option number on a tie), and each frame slot gets the picture of that option. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
 
 The requests do not go through the gateway. Their cost counts apart from the budget of the run. The command prints the cost of the arm in its last line.
 
-The arm sends 8 requests for each slot of the run and no more; a rerun does not request an option that exists. The owner approves the arm with the count of requests and the estimate (count x the price of one request).
+The arm sends 8 requests for each plain slot and 16 requests for each animation (8 plain and 8 animate requests), and no more. A rerun does not request an option that exists.
+
+For option n of an animation, the arm sends one plain request for the first frame slot, then one `POST /v2/animate-with-text-v3` with the body `first_frame` (the plain picture, base64, format `png`), `action`, `frame_count` 4, `no_background` `true`, and `enhance_prompt` `true`. The action text is the description of the first frame slot, a space, and `A loop of 4 frames.` (the animation loops) or `4 frames, played one time.` (it does not loop). It holds no text of the vision or of the brief. The plain picture is kept as `options/<animation>/<n>.first.png`, so a rerun after a failed animate request sends only the animate request. Images 1 to 4 of the answer are the options of `frames[0]` to `frames[3]`. An image whose size is not the slot size is scaled to the slot size with nearest-neighbour. An answer with fewer than 4 images is a failed request (`The answer holds <n> frames.`), and a failed plain request of the first frame gives no animate request for that option.
+
+An answer with `background_job_id` (status 202) makes the arm read `GET /v2/background-jobs/<id>` every 5 seconds, until `status` is `completed` or `failed`. One deadline of 300 seconds starts at the request. Past it, the line has status 504 and the price as its cost. A failed job gives the line `error` `The background job failed.` and the cost of the job (0 when it has none). A read of a job is not a line of the record. The cost of a request is `usage.usd` of the first answer or of the completed job, else the price. The owner approves the arm with the count of requests and the estimate (count x the price of one request).
 
 Each request is a paid call. Run `baseline` only with the approval of the owner, as for the run. The key comes from the secret store of the user.
 
@@ -600,14 +604,15 @@ Each request is a paid call. Run `baseline` only with the approval of the owner,
 The files are in `private/`:
 
 ```
-baseline.jsonl             one line for each request: slot, option, status, price, cost, the request size (when it differs from the slot size), and error
+baseline.jsonl             one line for each request: slot (the slot, or the animation name), option, endpoint, status, price, cost, the request size (when it differs from the slot size), and error
 baseline/options/<slot>/<n>.png  the pictures of the options
+baseline/options/<animation>/<n>.first.png  the plain picture of the first frame of an option
 baseline/set/<slot>.png    the picked pictures
 baseline/result.json       the picks, the scores, the final check, and the cost
 baseline/report.md         the lines that the command prints
 ```
 
-An option file that exists is not requested again. After a fault of the judge, run `baseline` again: it reuses the options.
+The line of a slot in the output ends with `via animate-with-text-v3` for a slot of an animation. A line of a record that has no `endpoint` is a `create-image-pixen` line. An option of a unit is complete when each slot of the unit has its option file, and the arm does not request a complete option again. After a fault of the judge, run `baseline` again: it reuses the options.
 
 ## compare
 

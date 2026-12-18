@@ -4,9 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPng } from '@thrashplay/wishem-art-judge'
 import type { ModelCall } from '@thrashplay/wishem-image-pipeline/node'
-import { FAKE_PNGS, startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import {
+  FAKE_PNGS,
+  startFakeImageService,
+  type FakeImageService,
+  type FakeImageServiceOptions,
+} from '@thrashplay/wishem-fake-image-service'
+import type { AssetSlot, SlotAnimation } from '@thrashplay/wishem-trial-game'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  actionText,
   BASELINE_OPTIONS,
   requestSize,
   readBaseline,
@@ -151,8 +158,8 @@ const makeWorld = async (
   return { run, privateFolder }
 }
 
-const startService = async (): Promise<FakeImageService> => {
-  const service = await startFakeImageService({ key: KEY, images: 'sequence' })
+const startService = async (extra: Partial<FakeImageServiceOptions> = {}): Promise<FakeImageService> => {
+  const service = await startFakeImageService({ key: KEY, images: 'sequence', ...extra })
   services.push(service)
   return service
 }
@@ -420,6 +427,255 @@ describe('the baseline arm', () => {
       'the image service refused the request: 401.',
     )
     expect(service.requests()).toHaveLength(1)
+  })
+})
+
+const FRAME_NAMES = ['enemy-a', 'enemy-a-2', 'enemy-a-3', 'enemy-a-4']
+const ENEMY: SlotAnimation = { name: 'enemy-a', frames: FRAME_NAMES, loop: true, frameTicks: null }
+const ENEMY_TEXT = 'an enemy ship'
+const POSTS = '/v2/create-image-pixen'
+const ANIMATE = '/v2/animate-with-text-v3'
+
+// A manifest of one plain slot and the animation `enemy-a` of four frames.
+const makeAnimWorld = async (
+  runSlots?: string[],
+  options: { plain?: boolean; animation?: SlotAnimation } = {},
+): Promise<World> => {
+  const { plain = true, animation = ENEMY } = options
+  const slots = [...(plain ? ['player-ship'] : []), ...animation.frames].map((name) => ({
+    name,
+    width: 32,
+    height: 32,
+  }))
+  const world = await makeWorld(BRIEF, slots, runSlots)
+  const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+  const described: AssetSlot[] = slots.map((slot) => ({
+    ...slot,
+    description: slot.name === animation.frames[0] ? ENEMY_TEXT : `the picture ${slot.name}`,
+  }))
+  await writeFile(
+    join(copy, 'asset-slots.json'),
+    JSON.stringify({ slots: described, animations: [animation], floor: undefined }),
+  )
+  return world
+}
+
+const posts = (service: FakeImageService) => service.requests().filter(({ method }) => method === 'POST')
+
+const optionNames = async (world: World, slot: string): Promise<string[]> =>
+  (await readdir(join(world.privateFolder, 'baseline', 'options', slot))).filter((name) => !name.includes('.first.'))
+
+const options = (service: FakeImageService) => ({ imageService: service.url, key: KEY, call: fakeCall, jobWaitMs: 1 })
+
+describe('actionText', () => {
+  const first: AssetSlot = { name: 'explosion', width: 32, height: 32, description: 'a blast of fire' }
+
+  it('ends with the loop text of the animation', () => {
+    const explosion: SlotAnimation = { name: 'explosion', frames: [], loop: false, frameTicks: null }
+    expect(actionText(explosion, first)).toBe('a blast of fire 4 frames, played one time.')
+    expect(actionText({ ...explosion, loop: true }, first)).toBe('a blast of fire A loop of 4 frames.')
+  })
+})
+
+describe('the baseline arm with an animation', () => {
+  it(
+    'sends 8 plain and 8 animate requests for the animation and gives each frame slot 8 options',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const sent = posts(service)
+      expect(sent.filter(({ path }) => path === POSTS)).toHaveLength(16)
+      expect(sent.filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+      for (const name of FRAME_NAMES) {
+        const files = await optionNames(world, name)
+        expect(files).toHaveLength(8)
+        const picture = readPng(
+          new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'options', name, files[0]))),
+        )
+        expect([picture.width, picture.height]).toEqual([32, 32])
+      }
+      const animate = sent.find(({ path }) => path === ANIMATE)?.body as Record<string, unknown>
+      const firstFile = await readFile(join(world.privateFolder, 'baseline', 'options', 'enemy-a', '1.first.png'))
+      expect(animate).toEqual({
+        first_frame: { type: 'base64', base64: firstFile.toString('base64'), format: 'png' },
+        action: `${ENEMY_TEXT} A loop of 4 frames.`,
+        frame_count: 4,
+        no_background: true,
+        enhance_prompt: true,
+      })
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(24)
+      expect(record.filter(({ endpoint }) => endpoint === 'animate-with-text-v3')).toHaveLength(8)
+      expect(record.filter(({ endpoint }) => endpoint === 'create-image-pixen')).toHaveLength(16)
+      expect(record.filter(({ slot }) => slot === 'enemy-a')).toHaveLength(16)
+      expect(record.every(({ cost }) => cost === 0.08)).toBe(true)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...FRAME_NAMES])
+      expect(result.picks.map(({ via }) => via)).toEqual([
+        undefined,
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+        'animate-with-text-v3',
+      ])
+      const rows = lines(report)
+      expect(rows.find((row) => row.includes('player-ship'))).not.toContain('via')
+      expect(rows.find((row) => row.includes('enemy-a-3'))?.endsWith('via animate-with-text-v3')).toBe(true)
+    },
+  )
+
+  it('sends the action text of a one-time animation', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld(undefined, { plain: false, animation: { ...ENEMY, loop: false } })
+    const service = await startService()
+
+    await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const animate = posts(service).find(({ path }) => path === ANIMATE)?.body as { action: string }
+    expect(animate.action).toBe(`${ENEMY_TEXT} 4 frames, played one time.`)
+  })
+
+  it(
+    'records an answer with three frames as a failed request and writes no option',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld(undefined, { plain: false })
+      const service = await startService({ frames: 3 })
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const failed = (await readBaselineRecord(world.run)).filter(({ endpoint }) => endpoint === 'animate-with-text-v3')
+      expect(failed).toHaveLength(8)
+      expect(failed.every(({ error }) => error === 'The answer holds 3 frames.')).toBe(true)
+      for (const name of FRAME_NAMES) {
+        expect(await optionNames(world, name)).toEqual([])
+      }
+      expect(result.picks).toEqual([])
+    },
+  )
+
+  it(
+    'records a failed job, goes on, and a repeated run sends only the animate requests',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const failing = await startService({ jobEnd: 'failed' })
+
+      await within(runBaseline(world.run, options(failing)), WAIT_MS, 'baseline')
+
+      const lost = (await readBaselineRecord(world.run)).filter(({ endpoint }) => endpoint === 'animate-with-text-v3')
+      expect(lost).toHaveLength(8)
+      expect(
+        lost.every(({ error, cost, status }) => error === 'The background job failed.' && cost === 0 && status === 202),
+      ).toBe(true)
+      expect(await readdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'))).toHaveLength(8)
+      await rm(join(world.privateFolder, 'baseline', 'result.json'))
+      const working = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(working)), WAIT_MS, 'again')
+
+      expect(posts(working).map(({ path }) => path)).toEqual(Array.from({ length: 8 }, () => ANIMATE))
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...FRAME_NAMES])
+    },
+  )
+
+  it('gives a job that does not end the status 504 and goes on', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld(undefined, { plain: false })
+    await mkdir(join(world.privateFolder, 'baseline', 'options', 'enemy-a'), { recursive: true })
+    for (let option = 1; option <= BASELINE_OPTIONS; option += 1) {
+      await writeFile(
+        join(world.privateFolder, 'baseline', 'options', 'enemy-a', `${String(option)}.first.png`),
+        goodPicture(32, 32),
+      )
+    }
+    const service = await startService({ job: 1_000_000 })
+
+    const { result } = await within(
+      runBaseline(world.run, { ...options(service), timeoutMs: 900, jobWaitMs: 20 }),
+      WAIT_MS,
+      'baseline',
+    )
+
+    const record = await readBaselineRecord(world.run)
+    expect(record).toHaveLength(8)
+    expect(
+      record.every(
+        ({ status, error, endpoint, cost, price }) =>
+          status === 504 &&
+          error === 'The image service did not answer.' &&
+          endpoint === 'animate-with-text-v3' &&
+          cost === price,
+      ),
+    ).toBe(true)
+    expect(result.picks).toEqual([])
+  })
+
+  it(
+    'gives each frame slot the picture of one option, the best by the mean score',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      // The means of the options are highest at option 6; frame 2 alone is highest at option 8.
+      const second = result.picks.find(({ slot }) => slot === 'enemy-a-2')
+      const scores = (second?.scores ?? []).map((score) => score ?? -1)
+      expect(scores.indexOf(Math.max(...scores)) + 1).toBe(8)
+      for (const name of FRAME_NAMES) {
+        expect(result.picks.find((pick) => pick.slot === name)?.option).toBe(6)
+        const picked = await readFile(join(world.privateFolder, 'baseline', 'set', `${name}.png`))
+        const option = await readFile(join(world.privateFolder, 'baseline', 'options', name, '6.png'))
+        expect(picked.equals(option)).toBe(true)
+      }
+    },
+  )
+
+  it('picks the lower option on equal means', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld()
+    const service = await startService()
+    const flat: ModelCall = (request) =>
+      request.model === JUDGE.checkModel ?
+        fakeCall(request)
+      : Promise.resolve({ text: JSON.stringify({ score: 60, notes: ['ok'] }), tokens: 1 })
+
+    const { result } = await within(runBaseline(world.run, { ...options(service), call: flat }), WAIT_MS, 'baseline')
+
+    expect(result.picks.map(({ option }) => option)).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it(
+    'makes the whole animation for a run with one frame and picks only that frame',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld(['player-ship', 'enemy-a'])
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      expect(posts(service).filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+      for (const name of FRAME_NAMES) {
+        expect(await optionNames(world, name)).toHaveLength(8)
+      }
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+      expect(result.picks[1]?.via).toBe('animate-with-text-v3')
+      expect(await readdir(join(world.privateFolder, 'baseline', 'set'))).toEqual(['enemy-a.png', 'player-ship.png'])
+      expect(result.slots.map(({ slot }) => slot)).toEqual(['player-ship', 'enemy-a'])
+    },
+  )
+
+  it('waits for the job of a plain request', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld(BRIEF, [{ name: 'player-ship', width: 32, height: 32 }])
+    const service = await startService({ job: 2 })
+
+    const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    expect(result.picks).toHaveLength(1)
+    expect(service.requests().filter(({ method }) => method === 'GET').length).toBeGreaterThanOrEqual(24)
+    expect((await readBaselineRecord(world.run)).every(({ status }) => status === 202)).toBe(true)
   })
 })
 
