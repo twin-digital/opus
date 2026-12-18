@@ -489,7 +489,9 @@ describe('finalCheck', () => {
     const { result } = await run({ run: runFacts({ gates }), files })
     const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
     expect(verdict('enemy-a')).toMatchObject({ pass: false })
-    expect(verdict('enemy-a')?.reason).toContain('has a box of 30 pixels, not within 10 percent of the 36 of enemy-a')
+    expect((verdict('enemy-a') as { reason?: string } | undefined)?.reason).toContain(
+      'has a box of 30 pixels, not within 10 percent of the 36 of enemy-a',
+    )
     expect(verdict('enemy-b')).toMatchObject({ pass: true })
   })
 
