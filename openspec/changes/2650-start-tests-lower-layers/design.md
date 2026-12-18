@@ -227,11 +227,11 @@ export const copyTasksFixture: (options: {
 | ------------------------------------------ | -------------------- | ----- | --------------------------------------------------------------------------------------- |
 | `@thrashplay/wishem-workbench-app`         | private              | patch | `start.ts` exports two option functions; `e2e-server.ts` uses a new module; tests move. |
 | `@thrashplay/wishem-docs-check`            | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
-| `@thrashplay/wishem-designer-driver`         | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
+| `@thrashplay/wishem-designer-driver`       | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 | `@thrashplay/wishem-three-renderers`       | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 | `@thrashplay/wishem` (`workbench-archive`) | private              | patch | dependent of `workbench-app`; no behavior change.                                       |
 
-Changesets (one for each distinct change, `~/.claude/rules/changesets.md`): `2650-start-option-functions.md` (Task 1), `2650-start-tests-in-process.md` (Tasks 2 and 3, the same change in two files), `2650-e2e-server-tasks-module.md` (Task 4), and `2650-workbench-app-dependents.md` (the three dependents).
+Changesets (one for each distinct change, `~/.claude/rules/changesets.md`): `2650-start-option-functions.md` (Task 1), `2650-start-tests-in-process.md` (Tasks 2 and 3, the same change in two files), `2650-e2e-server-tasks-module.md` (Task 4), and `2650-workbench-app-dependents.md` (the four dependents).
 
 ## Bugs that touch the same files
 

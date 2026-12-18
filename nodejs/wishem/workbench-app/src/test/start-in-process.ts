@@ -15,7 +15,7 @@ export interface InProcessRun {
    */
   started: Promise<Workbench>
   /**
-   * Closes the workbench when it started. Resolves also after a refused start. Can be called more than once; rejects with an error that names the stop after CLOSE_MS (20 s).
+   * Closes the workbench when it starts, also when the start took longer than START_MS. Resolves also after a refused start. Can be called more than once; rejects with an error that names the stop after CLOSE_MS (20 s).
    */
   close: () => Promise<void>
 }
@@ -41,14 +41,16 @@ export const runInProcess = (args: readonly string[], extra: Partial<WorkbenchOp
   const log = (line: string) => {
     text += `${line}\n`
   }
-  const started = within('start', (async () => startWorkbench({ ...optionsFromArgs(args), log, ...extra }))(), START_MS)
+  const starting = (async () => startWorkbench({ ...optionsFromArgs(args), log, ...extra }))()
+  starting.catch(() => undefined)
+  const started = within('start', starting, START_MS)
   // A run that nobody awaits gives no unhandled rejection.
   started.catch(() => undefined)
   let closing: Promise<void> | undefined
   const close = () => {
     closing ??= within(
       'stop',
-      started.then(
+      starting.then(
         (workbench) => workbench.close(),
         () => undefined,
       ),

@@ -13,7 +13,7 @@ Files: `nodejs/wishem/workbench-app/scripts/start.ts`, `nodejs/wishem/workbench-
 - [x] 1.3 For each case of D1 that moves, break the code that it checks, run the new case, record the failing line, and put the code back (see "Rules of the tests").
 - [x] 1.4 Remove from `start.test.ts` the moved child cases: the 4 rows of the `it.each` of the port numbers except `['--port', 'abc']` (K8), the empty `--product` case, the empty `--product-scripts` case, and the four `INIT_CWD` cases (`--model`, `--product`, `--product-scripts`, `--product-views`). Keep K12.
 - [x] 1.5 Run step 1, 2, and 3 of "The test guide" and record the output and the exit codes. Run `start.test.ts` and `start.options.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app` with a turbo filter.
-- [x] 1.6 Add the patch changeset `2650-start-option-functions.md` for `@thrashplay/wishem-workbench-app`, and the patch changeset `2650-workbench-app-dependents.md` for `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem`.
+- [x] 1.6 Add the patch changeset `2650-start-option-functions.md` for `@thrashplay/wishem-workbench-app`, and the patch changeset `2650-workbench-app-dependents.md` for `@thrashplay/wishem-designer-driver`, `@thrashplay/wishem-docs-check`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem`.
 
 ## Task 2: The start cases in the test process
 
