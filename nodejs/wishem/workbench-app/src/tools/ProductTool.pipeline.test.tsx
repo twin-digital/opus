@@ -269,7 +269,7 @@ describe('the total of the costs', () => {
 describe('the view and the settings of a stage in an image tab', () => {
   const screen = useRender()
   const page = imagePage(() => screen.container)
-  const submit = vi.fn(() => Promise.resolve({ ok: true as const, seq: 1 }))
+  const submit = vi.fn((_input: unknown) => Promise.resolve({ ok: true as const, seq: 1 }))
   const sent = () => submit.mock.calls.map((call) => (call as unknown[])[0]).filter((input) => !isMark(input))
 
   beforeEach(() => {
