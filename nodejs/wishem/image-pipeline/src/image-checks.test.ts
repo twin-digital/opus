@@ -308,14 +308,14 @@ describe('frames', () => {
   it('fails a step under differMin and names both frames', () => {
     const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(20), greens(20)]), { loop: false })
     expect(verdict.pass).toBe(false)
-    expect(verdict.reason).toBe('a-3 differs from a-2 in 0 percent of the pixels, not 8 to 60 percent.')
+    expect(verdict.reason).toBe('a-3 differs from a-2 in 0 percent of the pixels, not 8 to 25 percent.')
     expect(verdict.measures).toEqual({ 'differ.a-2': 20, 'differ.a-3': 0 })
   })
 
   it('fails a step over differMax', () => {
     const verdict = checks.frames(framesOf(NAMES, [greens(0), greens(70), greens(90)]), { loop: false })
     expect(verdict.pass).toBe(false)
-    expect(verdict.reason).toBe('a-2 differs from a in 70 percent of the pixels, not 8 to 60 percent.')
+    expect(verdict.reason).toBe('a-2 differs from a in 70 percent of the pixels, not 8 to 25 percent.')
   })
 
   it('passes a value equal to a limit', () => {
@@ -327,13 +327,24 @@ describe('frames', () => {
 
   it('with loop true measures the step from the last frame to the first', () => {
     const set = framesOf(NAMES, [greens(0), greens(20), greens(40)])
-    const verdict = checks.frames(set, { loop: true })
+    const verdict = checks.frames(set, { loop: true, differMax: 60 })
     expect(verdict.pass).toBe(true)
     expect(verdict.measures).toEqual({ 'differ.a': 40, 'differ.a-2': 20, 'differ.a-3': 20 })
     const jump = checks.frames(set, { loop: true, differMax: 30 })
     expect(jump.pass).toBe(false)
     expect(jump.reason).toBe('a differs from a-3 in 40 percent of the pixels, not 8 to 30 percent.')
     expect(checks.frames(set, { loop: false, differMax: 30 }).pass).toBe(true)
+  })
+
+  it('fails a frame whose box differs from the first frame by more than the silhouette setting', () => {
+    const box = (w: number, h: number): Rgba =>
+      make(10, 10, (x, y) => ((x === 0 && y === 0) || (x === w - 1 && y === h - 1) ? GREEN : CLEAR))
+    const set = framesOf(NAMES, [box(5, 4), box(5, 4), box(5, 5)])
+    expect(checks.frames(set, { loop: false, differMin: 0, differMax: 100 }).pass).toBe(true)
+    const verdict = checks.frames(set, { loop: false, differMin: 0, differMax: 100, silhouette: 10 })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('a-3 has a box of 25 pixels, not within 10 percent of the 20 of a.')
+    expect(checks.frames(set, { loop: false, differMin: 0, differMax: 100, silhouette: 25 }).pass).toBe(true)
   })
 
   it('fails frames of two sizes', () => {
@@ -353,7 +364,7 @@ describe('growth', () => {
 
   it('passes frames that grow and records the areas of the rectangles', () => {
     const verdict = checks.growth(
-      framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(5, 5)]),
+      framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(3, 4)]),
       {
         grow: 10,
       },
@@ -361,7 +372,7 @@ describe('growth', () => {
     expect(verdict).toEqual({
       pass: true,
       reason: '',
-      measures: { 'area.e': 4, 'area.e-2': 9, 'area.e-3': 16, 'area.e-4': 25 },
+      measures: { 'area.e': 4, 'area.e-2': 9, 'area.e-3': 16, 'area.e-4': 12 },
     })
   })
 
@@ -372,10 +383,24 @@ describe('growth', () => {
   })
 
   it('gives area 0 to a frame with no opaque pixel', () => {
-    const verdict = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), make(50, 50)]))
+    const verdict = checks.growth(framesOf(NAMES, [rectangle(2, 2), make(50, 50), rectangle(4, 4), rectangle(3, 3)]))
     expect(verdict.pass).toBe(false)
-    expect(verdict.measures['area.e-4']).toBe(0)
-    expect(verdict.reason).toBe('e-4 has an area of 0 pixels, less than 17.6 (the 16 of e-3 plus 10 percent).')
+    expect(verdict.measures['area.e-2']).toBe(0)
+    expect(verdict.reason).toBe('e-2 has an area of 0 pixels, less than 4.4 (the 4 of e plus 10 percent).')
+  })
+
+  it('passes a last frame smaller than the third frame with no growth rule', () => {
+    const verdict = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(4, 3)]))
+    expect(verdict.pass).toBe(true)
+    expect(verdict.measures['area.e-4']).toBe(12)
+  })
+
+  it('fails a last frame that is not smaller than the third frame', () => {
+    const same = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(4, 4)]))
+    expect(same.pass).toBe(false)
+    expect(same.reason).toBe('e-4 has an area of 16 pixels, not smaller than the 16 of e-3.')
+    const bigger = checks.growth(framesOf(NAMES, [rectangle(2, 2), rectangle(3, 3), rectangle(4, 4), rectangle(5, 5)]))
+    expect(bigger.pass).toBe(false)
   })
 
   it('passes an area equal to the limit and uses the grow setting', () => {
@@ -480,6 +505,12 @@ describe('contrast', () => {
     expect(lightnessOf([128, 128, 128, 255])).toBe(59.99)
   })
 
+  it('passes a difference of 14.79 with the default limit of 13.5', () => {
+    const verdict = checks.contrast(solid([128, 128, 128, 255]), [ground('blue', [0, 0, 255, 255])])
+    expect(verdict.pass).toBe(true)
+    expect(verdict.measures.lightness).toBe(14.79)
+  })
+
   it('passes a picture that is far from each ground and records the differences', () => {
     const verdict = checks.contrast(solid([128, 128, 128, 255]), [BLACK, ground('white', [255, 255, 255, 255])])
     expect(verdict).toEqual({
@@ -492,7 +523,7 @@ describe('contrast', () => {
   it('fails a picture too near a ground and names it', () => {
     const verdict = checks.contrast(solid([128, 128, 128, 255]), [BLACK, ground('floor-patch', [136, 136, 136, 255])])
     expect(verdict.pass).toBe(false)
-    expect(verdict.reason).toBe('The picture differs from floor-patch in lightness by 2.69, less than 15.')
+    expect(verdict.reason).toBe('The picture differs from floor-patch in lightness by 2.69, less than 13.5.')
     expect(verdict.measures.lightness).toBe(2.69)
   })
 

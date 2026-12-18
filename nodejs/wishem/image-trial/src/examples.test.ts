@@ -57,11 +57,11 @@ describe('run-config.example.json', () => {
       palette: { colours: 24 },
       body: { share: 80 },
       setPalette: { colours: 24 },
-      frames: { differMin: 8, differMax: 60 },
+      frames: { differMin: 8, differMax: 25, explosionDifferMin: 15, explosionDifferMax: 40, silhouette: 10 },
       growth: { grow: 10 },
       series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
       seams: { ratio: 3 },
-      contrast: { lightness: 15 },
+      contrast: { lightness: 13.5 },
     })
   })
 
