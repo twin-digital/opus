@@ -3,3 +3,5 @@ T1-M2 | M | design.md count of at least 109 tests is stale after 10 removals | d
 T2-M1 | M | no break of the product link part fails the no-product case | deferred | follow-up (logged by the reviewer)
 T3-M1 | M | state.json case writes stale but never checks it | deferred | follow-up (logged by the reviewer)
 T3-M2 | M | start 20 s plus wait 20 s can exceed the 30 s test timeout | deferred | follow-up (logged by the reviewer)
+T4-M1 | M | module state guard repeats the one in e2e-server.ts and force false survives | deferred | follow-up (logged by the reviewer)
+T5-M1 | M | comment blames load for the guide group time rise with no evidence | deferred | follow-up (logged by the reviewer)
