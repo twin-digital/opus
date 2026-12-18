@@ -198,7 +198,7 @@ const makeWorld = async (
     gatewayPort: 40999,
     limits: { ...LIMITS, ...limits },
     slots,
-    thresholds: { picture: null, set: null },
+    thresholds: { picture: null, animation: null, screenshot: null, set: null },
     gates: {},
     judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
     designerModel: 'designer-model',

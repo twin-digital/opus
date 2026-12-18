@@ -238,14 +238,14 @@ export const formatStatus = (status: Awaited<ReturnType<typeof runStatus>>): str
   ...(status.last === undefined ? [] : [`last: ${status.last}`]),
 ]
 
-const judgeText = (judge: JudgeResult | undefined): string | undefined => {
+const judgeText = (judge: JudgeResult | undefined, name = 'judge'): string | undefined => {
   if (judge === undefined) {
     return undefined
   }
   if (judge.score === undefined) {
-    return 'judge: no score'
+    return `${name}: no score`
   }
-  const head = `judge ${judge.score.toFixed(1)}`
+  const head = `${name} ${judge.score.toFixed(1)}`
   if (judge.held) {
     return `${head}: The notes were held back.`
   }
@@ -267,7 +267,7 @@ const rowOf = (name: string, verdict: string | undefined, parts: readonly (strin
 }
 
 /**
- * The lines of a result for the designer: one line for each slot, the line of the set, and the summary line. Each
+ * The lines of a result for the designer: one line for each slot, the line of the screenshot, the line of the set, and the summary line. Each
  * failed gate has its name, its reason, and its measured values. The lines hold no judge threshold, no criteria, no
  * refused note, and no path.
  */
@@ -287,18 +287,35 @@ export const formatResult = (result: SubmitResult): string[] => {
   const attached = (slot: string): { advisory: boolean; text: string }[] => failedSet.filter(({ on }) => on === slot)
   const slotRow = (slot: SlotResult): string => {
     const own = attached(slot.slot)
+    const animation = result.animations.find(({ name }) => name === slot.slot)
     const failedGates = slot.gates.flatMap(({ check, verdict }) => (verdict.pass ? [] : [gateText(check, verdict)]))
-    return rowOf(slot.slot, slot.pass && own.every(({ advisory }) => advisory) ? 'pass' : 'fail', [
+    const passed = slot.pass && own.every(({ advisory }) => advisory) && animation?.pass !== false
+    return rowOf(slot.slot, passed ? 'pass' : 'fail', [
       ...failedGates,
       ...(slot.made === 'ok' ? [] : [`made in Wishem: ${slot.made}`]),
       ...own.map(({ text }) => text),
       judgeText(slot.judge),
+      judgeText(animation?.judge, 'animation'),
     ])
   }
+  const { screenshot } = result
+  const screenshotRow =
+    screenshot === undefined ?
+      []
+    : [
+        rowOf(
+          'screenshot',
+          screenshot.advisory === true ? 'advisory'
+          : screenshot.pass ? 'pass'
+          : 'fail',
+          [judgeText(screenshot.judge)],
+        ),
+      ]
   const rest = failedSet.filter(({ on }) => on === undefined || !names.has(on))
   const setParts = [...rest.map(({ text }) => text), judgeText(result.set)]
   return [
     ...result.slots.map(slotRow),
+    ...screenshotRow,
     ...(setParts.some((part) => part !== undefined) ? [rowOf('set', undefined, setParts)] : []),
     `submit ${String(result.n)}: ${result.result}`,
   ]
@@ -348,7 +365,12 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
   if (ended !== undefined) {
     throw new RunError(`the run ended: ${ended.why}.`)
   }
-  if (thresholds.picture === null || thresholds.set === null) {
+  if (
+    thresholds.picture === null ||
+    thresholds.animation === null ||
+    thresholds.screenshot === null ||
+    thresholds.set === null
+  ) {
     throw new RunError('the run has no thresholds.')
   }
   const gateProblem = gateSetProblem(facts.gates)
@@ -422,7 +444,12 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       criteriaMark: host.criteriaMark,
       criteria,
     })
-    const problem = [...done.slots.map((slot) => slot.judge), done.set].find((judge) => judge?.problem !== undefined)
+    const problem = [
+      ...done.slots.map((slot) => slot.judge),
+      ...done.animations.map((animation) => animation.judge),
+      done.screenshot?.judge,
+      done.set,
+    ].find((judge) => judge?.problem !== undefined)
     const result: SubmitResult = { n, at, ...done }
     if (problem !== undefined) {
       await writeRecord(run, n, result, `submit ${String(n)}: no-result`, at)

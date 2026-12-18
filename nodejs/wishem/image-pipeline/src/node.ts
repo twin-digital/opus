@@ -143,13 +143,38 @@ export interface Judge {
   CRITERIA_MARKER: typeof CRITERIA_MARKER
   judgeSystemText(criteria: string): string
   setJudgeSystemText(criteria: string): string
+  animationJudgeSystemText(criteria: string): string
+  screenshotJudgeSystemText(criteria: string): string
   scaleUp(p: Rgba): Rgba
   samplesOf(settings: JudgeSettings): number
   judgeVersion(settings: JudgeSettings, criteriaMark: string): string
   judgePictures(pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]>
   judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
+  judgeAnimation(animation: JudgedAnimation, o: JudgeOptions): Promise<JudgeResult>
+  judgeScreenshot(screenshot: JudgedScreenshot, o: JudgeOptions): Promise<JudgeResult>
   contactSheet(set: readonly NamedPicture[]): Rgba
   notesOfResult(result: JudgeResult): PictureNotes
+}
+
+export interface JudgedAnimation {
+  name: string
+  /**
+   * The frames, in the order of play.
+   */
+  frames: readonly NamedPicture[]
+  loop: boolean
+  /**
+   * The time of one frame, or `null` for one step of the game.
+   */
+  frameMs: number | null
+}
+
+export interface JudgedScreenshot {
+  picture: Rgba
+  /**
+   * The slots in the screenshot, each one time.
+   */
+  slots: readonly string[]
 }
 
 export type ModelCall = (request: ModelRequest) => Promise<ModelAnswer>
@@ -214,12 +239,29 @@ export const setJudgeSystemText = async (criteria: string): Promise<string> =>
   (await loadJudge()).setJudgeSystemText(criteria)
 
 /**
- * The fixed system texts of the judge in the marker form: the judge of a picture and the judge of a set. The model host puts the criteria in place of the marker of each one.
+ * The fixed system text of the judge of an animation.
+ */
+export const animationJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).animationJudgeSystemText(criteria)
+
+/**
+ * The fixed system text of the judge of a screenshot.
+ */
+export const screenshotJudgeSystemText = async (criteria: string): Promise<string> =>
+  (await loadJudge()).screenshotJudgeSystemText(criteria)
+
+/**
+ * The fixed system texts of the judge in the marker form: the judge of a picture, of a set, of an animation, and of a screenshot. The model host puts the criteria in place of the marker of each one.
  */
 export const judgeFixedTexts = async (): Promise<readonly string[]> => {
   const loaded = await loadJudge()
   const marker = loaded.CRITERIA_MARKER
-  return [loaded.judgeSystemText(marker), loaded.setJudgeSystemText(marker)]
+  return [
+    loaded.judgeSystemText(marker),
+    loaded.setJudgeSystemText(marker),
+    loaded.animationJudgeSystemText(marker),
+    loaded.screenshotJudgeSystemText(marker),
+  ]
 }
 
 export { attachPipelineHistory, HISTORY_LIMIT } from './history.js'

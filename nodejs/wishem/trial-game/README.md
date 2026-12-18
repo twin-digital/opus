@@ -137,6 +137,24 @@ The key `floor` gives the tile size, the columns, the rows, the place and size o
 
 To change the art of a slot, save a new PNG file of the same size over the file of the slot. The workbench reads the new file, also while it runs, and sets the hash of the image of that asset. Only the pieces of that slot change on the stage. Change no script, no view, and no model file.
 
+## The scene of the screenshot
+
+`sceneOf(manifest)` gives the scene of the screenshot of the judge: one fixed moment of play on the stage of 608 x 688 pixels. The result has `width`, `height`, and `pieces`. Each piece has a `slot` and the left top corner `x` and `y`. The pieces are in the order of drawing:
+
+1. The floor: one piece for each cell of `manifest.floor`, at `x = 32 c` and `y = 32 r`.
+2. The pieces of the start state, in the order of the field `sprites` of the game, each at the place of its entity. Each enemy shows the first frame of its row. The fourth enemy of the bottom row shows `explosion-2`. One `player-shot` is 120 pixels above the player. One `enemy-shot` is below the second enemy of the bottom row. The top row of blocks of the second shield shows `shield-block-2`, and the top row of the third shield shows `shield-block-3`.
+3. Three `lives-icon` pieces at x 560, 520, and 480, and y 4.
+
+The scene has 463 pieces, and each slot of it is a slot of the manifest. The types `Scene` and `ScenePiece` have this form:
+
+```ts
+interface ScenePiece {
+  slot: string
+  x: number
+  y: number
+}
+```
+
 ## Pin a trial
 
 A pin fixes the workbench of a trial to one commit. All runs of one trial use the same pin folder, so each run uses the same workbench.

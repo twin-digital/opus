@@ -12,7 +12,7 @@ import { ensureOperatorToken } from './model-command.js'
 import { judgeRaw, type RawResult } from './raw.js'
 import { readRun, type RunFacts } from './run.js'
 import { readScanCount } from './scan.js'
-import { drawSheets } from './sheet.js'
+import { writeContactSheets } from './sheet.js'
 import {
   designerProblem,
   designerRefusal,
@@ -140,6 +140,28 @@ const slotRow = (slot: SlotResult, prior: ReturnType<typeof priorSlots>, raw: Ra
   return `| ${slot.slot} | ${passText(before?.pass)} | ${passText(slot.pass)} | ${slot.made} | ${score(before?.judge)} | ${score(slot.judge)} | ${score(raw?.judge)} | ${liftText(liftOf(slot, raw))} |`
 }
 
+const judgeRows = (
+  evaluated: SubmitResult,
+  prior: {
+    animations?: readonly { name: string; judge?: JudgeResult }[]
+    screenshot?: { judge?: JudgeResult; advisory?: boolean }
+  },
+): string[] => {
+  const text = (judge: JudgeResult | undefined, advisory: boolean | undefined): string =>
+    `${score(judge)}${advisory === true ? ' (advisory)' : ''}`
+  return [
+    ...evaluated.animations.map(
+      ({ name, judge }) =>
+        `| animation ${name} | ${score(prior.animations?.find((one) => one.name === name)?.judge)} | ${score(judge)} |`,
+    ),
+    ...(evaluated.screenshot === undefined ?
+      []
+    : [
+        `| screenshot | ${text(prior.screenshot?.judge, prior.screenshot?.advisory)} | ${text(evaluated.screenshot.judge, evaluated.screenshot.advisory)} |`,
+      ]),
+  ]
+}
+
 const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string =>
   ended === undefined ? 'open'
   : ended.why === 'pass' ? `pass at submit ${String(ended.submit)}`
@@ -209,6 +231,12 @@ const reportOf = (o: {
     ...evaluated.slots.map((slot) => slotRow(slot, prior, o.raw.get(slot.slot))),
     '',
     `Set score: ${score(priorSet)} at submit, ${score(evaluated.set)} at evaluation`,
+    '',
+    '## Animations and screenshot',
+    '',
+    '| judge | score at submit | score at evaluation |',
+    '| --- | --- | --- |',
+    ...judgeRows(evaluated, chosen.result ?? {}),
     '',
     '## Measures',
     '',
@@ -293,7 +321,7 @@ const summaryOf = (outcome: Outcome, n: number, evaluated: SubmitResult): string
 /**
  * The evaluation of a run: the final check on the frozen set of the passing submit, else of the last submit, else of
  * the current slot files frozen as submit 0. The check calls the model command of the run with the operator token, so
- * the limits of the run do not stop it. It writes `private/evaluation.json`, `private/report.md`, and the two sheets.
+ * the limits of the run do not stop it. It writes `private/evaluation.json`, `private/report.md`, and the contact sheets.
  * Earlier `evaluation.json` and `report.md` move to numbered names. It rejects with a `RunError` when the judge cannot
  * run, and writes no report then. The measures of the report come after the check, so they include its model lines.
  */
@@ -305,7 +333,12 @@ export const evaluateRun = async (
   const clock = options.clock ?? realClock
   const facts = await readRun(run)
   const { thresholds } = facts
-  if (thresholds.picture === null || thresholds.set === null) {
+  if (
+    thresholds.picture === null ||
+    thresholds.animation === null ||
+    thresholds.screenshot === null ||
+    thresholds.set === null
+  ) {
     throw new RunError('the run has no thresholds.')
   }
   const names = await slotNames(facts)
@@ -397,10 +430,7 @@ export const evaluateRun = async (
     )}\n`,
     { mode: 0o600 },
   )
-  const manifest = (await readAssetSlots(facts.project)).slots.filter(({ name }) => names.includes(name))
-  const sheets = drawSheets(manifest, files)
-  await writeFile(join(folder, 'sheet.png'), sheets.one, { mode: 0o600 })
-  await writeFile(join(folder, 'sheet-2x.png'), sheets.two, { mode: 0o600 })
+  await writeContactSheets(folder, await readAssetSlots(facts.project), new Map([...gateFiles, ...files]))
   const { ended } = await runStatus(run, { clock })
   const measures = formatMeasures(await measureRun(run))
   const scan = await readScanCount(run)

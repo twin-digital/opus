@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { loadJudge, type ModelCall } from '@thrashplay/wishem-image-pipeline/node'
+import { sceneOf } from '@thrashplay/wishem-trial-game'
 import { ModelCommandError } from '@thrashplay/wishem-scripts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { finalCheck, finalCheckGates, gateOnlySlots, seamPairs } from './final-check.js'
 import { madeInWishem, type Made } from './made.js'
+import { drawScreenshot } from './scene.js'
 import type { RunFacts } from './run.js'
 
 vi.mock('./made.js', () => ({ madeInWishem: vi.fn() }))
@@ -158,7 +160,7 @@ const runFacts = (over: Partial<RunFacts> = {}): RunFacts => ({
   gatewayPort: 1,
   limits: { runUsd: 1, slotUsd: 1, minutes: 1, modelCalls: 100 },
   slots: 'all',
-  thresholds: { picture: 60, set: 50 },
+  thresholds: { picture: 60, animation: 60, screenshot: 60, set: 50 },
   gates: GATES,
   judge: { samples: 1, model: 'm', checkModel: 'c' },
   designerModel: 'd',
@@ -178,19 +180,54 @@ interface Calls {
   asks: string[]
   sets: { names: string[]; images: number }[]
   checks: number
+  animations: { text: string; images: number }[]
+  screenshots: { text: string; images: Uint8Array[] }[]
+  order: string[]
 }
+
+interface Scores {
+  animation?: Readonly<Record<string, number>> | number
+  screenshot?: number
+  // A text in place of the answer, by the kind of the call.
+  broken?: 'animation' | 'screenshot'
+}
+
+const answer = (score: number, note = 'The shape is clear.') =>
+  Promise.resolve({ text: JSON.stringify({ score, notes: [note] }), tokens: 1 })
 
 /**
  * A model call: the pictures get `scores` in order, the set gets `setScore`, a leak check says no leak.
  */
-const fakeCall = (scores: readonly number[], setScore: number): { call: ModelCall; calls: Calls } => {
-  const calls: Calls = { pictures: 0, asks: [], sets: [], checks: 0 }
+const fakeCall = (
+  scores: readonly number[],
+  setScore: number,
+  more: Scores = {},
+): { call: ModelCall; calls: Calls } => {
+  const calls: Calls = { pictures: 0, asks: [], sets: [], checks: 0, animations: [], screenshots: [], order: [] }
   const call: ModelCall = (request) => {
     if (request.images.length === 0) {
       calls.checks += 1
       return Promise.resolve({ text: JSON.stringify({ leak: false, reason: '' }), tokens: 1 })
     }
+    if (request.text.startsWith('Animation: ')) {
+      const name = /^Animation: ([^.]+)\./.exec(request.text)?.[1] ?? ''
+      calls.animations.push({ text: request.text, images: request.images.length })
+      calls.order.push(`animation:${name}`)
+      if (more.broken === 'animation') {
+        return Promise.resolve({ text: 'not json', tokens: 1 })
+      }
+      const given = more.animation
+      return answer(typeof given === 'number' ? given : (given?.[name] ?? 80), 'The frames keep one body.')
+    }
+    if (request.text.startsWith('Screenshot: ')) {
+      calls.screenshots.push({ text: request.text, images: [...request.images] })
+      calls.order.push('screenshot')
+      return more.broken === 'screenshot' ?
+          Promise.resolve({ text: 'not json', tokens: 1 })
+        : answer(more.screenshot ?? 80, 'The stage is readable.')
+    }
     if (request.text.includes('a.png:')) {
+      calls.order.push('set')
       calls.sets.push({
         names: [...request.text.matchAll(/^(?:.|p\d+)\.png: (.*)$/gm)].map((m) => m[1]),
         images: request.images.length,
@@ -199,6 +236,7 @@ const fakeCall = (scores: readonly number[], setScore: number): { call: ModelCal
     }
     const score = scores[calls.pictures] ?? 0
     calls.pictures += 1
+    calls.order.push('picture')
     calls.asks.push(request.text)
     expect(request.images).toHaveLength(1)
     return Promise.resolve({ text: JSON.stringify({ score, notes: ['The shape is clear.'] }), tokens: 1 })
@@ -228,8 +266,10 @@ const run = async (o: {
   gateFiles?: Map<string, Uint8Array>
   scores?: number[]
   setScore?: number
+  more?: Scores
+  criteria?: string
 }) => {
-  const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70)
+  const { call, calls } = fakeCall(o.scores ?? NAMES.map(() => 80), o.setScore ?? 70, o.more)
   const result = await finalCheck({
     run: o.run ?? runFacts(),
     folder,
@@ -237,6 +277,7 @@ const run = async (o: {
     ...(o.gateFiles === undefined ? {} : { gateFiles: o.gateFiles }),
     call,
     criteriaMark: 'mark-1',
+    ...(o.criteria === undefined ? {} : { criteria: o.criteria }),
   })
   return { result, calls }
 }
@@ -294,7 +335,7 @@ describe('finalCheck', () => {
     expect(result.slots.map((s) => s.slot)).toEqual(NAMES)
     expect(result.slots.every((s) => s.pass && s.made === 'ok' && s.judge?.score === 80)).toBe(true)
     expect(result.set?.score).toBe(70)
-    expect(result.thresholds).toEqual({ picture: 60, set: 50 })
+    expect(result.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 50 })
     expect(result.criteriaReachable).toEqual([])
     expect(result.judge).toBe((await loadJudge()).judgeVersion(runFacts().judge, 'mark-1'))
     expect(calls.pictures).toBe(NAMES.length)
@@ -661,9 +702,148 @@ describe('finalCheck', () => {
     expect(result.result).toBe('pass')
   })
 
-  it('refuses a run with no thresholds', async () => {
-    const facts = runFacts({ thresholds: { picture: null, set: 50 } })
-    await expect(run({ run: facts })).rejects.toThrow('the run has no thresholds')
+  it.each([
+    ['picture', { picture: null, animation: 60, screenshot: 60, set: 50 }],
+    ['animation', { picture: 60, animation: null, screenshot: 60, set: 50 }],
+    ['screenshot', { picture: 60, animation: 60, screenshot: null, set: 50 }],
+    ['set', { picture: 60, animation: 60, screenshot: 60, set: null }],
+  ])('refuses a run with no %s threshold', async (_name, thresholds) => {
+    await expect(run({ run: runFacts({ thresholds }) })).rejects.toThrow('the run has no thresholds')
+  })
+})
+
+describe('finalCheck animations and screenshot', () => {
+  const PICTURE_CALLS = NAMES.length
+
+  it('runs the judges in the order of D6: the pictures, the animations, the screenshot, the set', async () => {
+    const { calls } = await run({})
+    expect(calls.order).toEqual([
+      ...NAMES.map(() => 'picture'),
+      'animation:enemy-a',
+      'animation:enemy-b',
+      'animation:enemy-c',
+      'animation:explosion',
+      'screenshot',
+      'set',
+    ])
+  })
+
+  it('judges each animation of a run of all slots with its four frames, its play, and its frame time', async () => {
+    const { result, calls } = await run({})
+    expect(result.animations.map(({ name, pass }) => [name, pass])).toEqual([
+      ['enemy-a', true],
+      ['enemy-b', true],
+      ['enemy-c', true],
+      ['explosion', true],
+    ])
+    expect(result.animations[0].judge.score).toBe(80)
+    expect(calls.animations.map(({ images }) => images)).toEqual([4, 4, 4, 4])
+    expect(calls.animations[0].text).toContain(
+      'Animation: enemy-a. It plays in a loop. Each frame shows for one step of the game.',
+    )
+    expect(calls.animations[3].text).toContain('Animation: explosion. It plays one time. Each frame shows for 100 ms.')
+    expect(calls.animations[3].text).toContain('d.png: explosion-4')
+    expect(calls.pictures).toBe(PICTURE_CALLS)
+  })
+
+  it('judges no animation whose frame is not in the run', async () => {
+    const { result, calls } = await run({ run: runFacts({ slots: ['player-ship', 'enemy-a'] }), scores: [80, 80] })
+    expect(result.animations).toEqual([])
+    expect(calls.animations).toEqual([])
+  })
+
+  it('judges no animation with a frame that is not a PNG file', async () => {
+    const files = goodFiles()
+    files.set('explosion-3', new Uint8Array([1, 2, 3]))
+    const { result } = await run({ files })
+    expect(result.animations.map(({ name }) => name)).toEqual(['enemy-a', 'enemy-b', 'enemy-c'])
+  })
+
+  it('gives the screenshot judge the picture of the scene from the files of the run and the gate files', async () => {
+    const all = goodFiles()
+    const runSlots = ['player-ship', 'enemy-a']
+    const gateFiles = new Map(NAMES.filter((n) => !runSlots.includes(n)).map((n) => [n, all.get(n) as Uint8Array]))
+    const { result, calls } = await run({
+      run: runFacts({ slots: runSlots }),
+      files: new Map(runSlots.map((n) => [n, all.get(n) as Uint8Array])),
+      gateFiles,
+      scores: [80, 80],
+    })
+    expect(calls.screenshots).toHaveLength(1)
+    const sent = readPng(calls.screenshots[0].images[0])
+    const expected = drawScreenshot(
+      sceneOf(MANIFEST),
+      new Map(NAMES.map((n) => [n, readPng(all.get(n) as Uint8Array)])),
+    )
+    expect([sent.width, sent.height]).toEqual([608, 688])
+    expect(Buffer.from(sent.data).equals(Buffer.from(expected.data))).toBe(true)
+    expect(calls.screenshots[0].text).toContain('Screenshot: 608 x 688 pixels. Slots in it: floor-base,')
+    expect(calls.screenshots[0].text).toContain('lives-icon')
+    expect(result.screenshot).toMatchObject({ pass: true, advisory: true })
+  })
+
+  it('draws no piece of a slot with a file that is not a PNG file, and judges the screenshot', async () => {
+    const all = goodFiles()
+    all.set('lives-icon', new Uint8Array([1, 2, 3]))
+    const { result, calls } = await run({ files: all })
+    expect(calls.screenshots[0].text).not.toContain('lives-icon')
+    expect(result.screenshot?.judge.score).toBe(80)
+  })
+
+  it('does not give an advisory screenshot to a run of all slots', async () => {
+    const { result } = await run({ more: { screenshot: 58 } })
+    expect(result.screenshot).toMatchObject({ pass: false })
+    expect(result.screenshot?.advisory).toBeUndefined()
+    expect(result.result).toBe('fail')
+  })
+
+  it('does not count an advisory screenshot of a dry run in the result', async () => {
+    const { result } = await run({
+      run: runFacts({ slots: ['player-ship', 'enemy-a'] }),
+      scores: [80, 80],
+      more: { screenshot: 40 },
+    })
+    expect(result.screenshot).toMatchObject({ advisory: true })
+    expect(result.screenshot?.judge.score).toBe(40)
+    expect(result.result).toBe('pass')
+  })
+
+  it('fails the result for an animation below its threshold, and gives the score of each call (step 4)', async () => {
+    const { result } = await run({ more: { animation: { 'enemy-c': 50 } }, scores: NAMES.map(() => 90) })
+    expect(result.animations.map(({ name, judge, pass }) => [name, judge.score, pass])).toEqual([
+      ['enemy-a', 80, true],
+      ['enemy-b', 80, true],
+      ['enemy-c', 50, false],
+      ['explosion', 80, true],
+    ])
+    expect(result.slots.every((one) => one.pass)).toBe(true)
+    expect(result.result).toBe('fail')
+  })
+
+  it('passes an animation at exactly its threshold', async () => {
+    const { result } = await run({ more: { animation: 60 } })
+    expect(result.animations.every(({ pass }) => pass)).toBe(true)
+    expect(result.result).toBe('pass')
+  })
+
+  it('records the four thresholds and the version j3', async () => {
+    const { result } = await run({})
+    expect(result.thresholds).toEqual({ picture: 60, animation: 60, screenshot: 60, set: 50 })
+    expect(result.judge.startsWith('j3/')).toBe(true)
+  })
+
+  it.each(['animation', 'screenshot'] as const)('gives no-result for a problem of the %s judge', async (broken) => {
+    const { result } = await run({ more: { broken } })
+    expect(result.result).toBe('no-result')
+    const judge = broken === 'animation' ? result.animations[0].judge : result.screenshot?.judge
+    expect(judge?.problem).toBeDefined()
+  })
+
+  it('scrubs the notes of the animation judge and the screenshot judge', async () => {
+    const criteria = 'the frames keep one body and the stage is readable'
+    const { result } = await run({ criteria })
+    expect(result.animations[0].judge.notes).toEqual(['[removed].'])
+    expect(result.screenshot?.judge.notes).toEqual(['The stage is readable.'])
   })
 })
 
@@ -693,22 +873,18 @@ describe('seamPairs', () => {
 })
 
 describe('gateOnlySlots', () => {
-  it('gives the members of the set gates that the manifest has and the run has not, in the order of the manifest', () => {
-    const own = ['player-ship', 'enemy-a', 'player-shot', 'enemy-shot', 'lives-icon']
-    expect(gateOnlySlots(['player-ship', 'enemy-a'], MANIFEST)).toEqual(NAMES.filter((name) => !own.includes(name)))
+  it('gives each slot of the manifest that the run has not, in the order of the manifest', () => {
+    const own = ['player-ship', 'enemy-a']
+    expect(gateOnlySlots(own, MANIFEST)).toEqual(NAMES.filter((name) => !own.includes(name)))
+    expect(gateOnlySlots(own, MANIFEST)).toContain('lives-icon')
+    expect(gateOnlySlots(own, MANIFEST)).toContain('player-shot')
   })
 
-  it('gives nothing for a run of all slots, and no non-member slot for a run of one floor tile', () => {
+  it('gives nothing for a run of all slots, and no slot of the run for a run of one floor tile', () => {
     expect(gateOnlySlots(NAMES, MANIFEST)).toEqual([])
     const floorOnly = gateOnlySlots(['floor-base'], MANIFEST)
     expect(floorOnly).not.toContain('floor-base')
-    expect(floorOnly).not.toContain('player-ship')
-    expect(floorOnly).toContain('floor-base-2')
-  })
-
-  it('leaves out a member that the manifest does not have', () => {
-    const slots = MANIFEST.slots.filter(({ name }) => name !== 'enemy-a-3')
-    expect(gateOnlySlots(['player-ship'], { ...MANIFEST, slots })).not.toContain('enemy-a-3')
+    expect(floorOnly).toHaveLength(NAMES.length - 1)
   })
 })
 

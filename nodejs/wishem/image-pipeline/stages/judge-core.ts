@@ -55,6 +55,8 @@ const MAX_SIDE = 512
 const MAX_FACTOR = 16
 const NOTES_LIMIT_PICTURE = 3
 const NOTES_LIMIT_SET = 5
+const NOTES_LIMIT_ANIMATION = 3
+const NOTES_LIMIT_SCREENSHOT = 5
 
 const ANSWER_FORM = '{"score": <0 to 100>, "notes": [<text>]}'
 
@@ -72,6 +74,26 @@ export const judgeSystemText = (criteria: string): string =>
 export const setJudgeSystemText = (criteria: string): string =>
   `You are an art director. Score how well the set of pictures meets the criteria, from 0 to 100. ` +
   `Talk about the pictures only, and name a picture by its file name when a note is about one picture. ` +
+  `Do not quote the criteria. Answer with the JSON answer form and no other text.\n` +
+  `Criteria: ${criteria}`
+
+/**
+ * The fixed system text of the judge of an animation.
+ */
+export const animationJudgeSystemText = (criteria: string): string =>
+  `You are an art director. The pictures are the frames of one animation, in the order of play. ` +
+  `Score how well the animation meets the criteria as one creature or one effect in motion, from 0 to 100. ` +
+  `Talk about the frames only, and name a frame by its file name when a note is about one frame. ` +
+  `Do not quote the criteria. Answer with the JSON answer form and no other text.\n` +
+  `Criteria: ${criteria}`
+
+/**
+ * The fixed system text of the judge of a screenshot of the game.
+ */
+export const screenshotJudgeSystemText = (criteria: string): string =>
+  `You are an art director. The picture is a screenshot of the game, with each piece of art at its place in play. ` +
+  `Score how well the art in the game meets the criteria, from 0 to 100. ` +
+  `Talk about the picture only, and name a slot when a note is about one piece. ` +
   `Do not quote the criteria. Answer with the JSON answer form and no other text.\n` +
   `Criteria: ${criteria}`
 
@@ -107,10 +129,10 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
- * The note `judge`: `j2/<model>/<checkModel>/<samples>/<criteria mark>`.
+ * The note `judge`: `j3/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
-  `j2/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
+  `j3/${s.model ?? DEFAULT_MODEL}/${s.checkModel ?? DEFAULT_CHECK_MODEL}/${samplesOf(s)}/${criteriaMark}`
 
 interface Sample {
   score: number
@@ -277,6 +299,61 @@ export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise
       system: setJudgeSystemText(CRITERIA_MARKER),
       text: `${names}\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_SET} notes.`,
       images: set.map(({ picture }) => o.encode(scaleUp(picture))),
+    },
+    o,
+  )
+}
+
+export interface JudgedAnimation {
+  name: string
+  /**
+   * The frames, in the order of play.
+   */
+  frames: readonly NamedPicture[]
+  loop: boolean
+  /**
+   * The time of one frame, or `null` for one step of the game.
+   */
+  frameMs: number | null
+}
+
+export interface JudgedScreenshot {
+  picture: Rgba
+  /**
+   * The slots in the screenshot, each one time.
+   */
+  slots: readonly string[]
+}
+
+/**
+ * The result for one animation. One ask has each frame, in the order of play, with its file name and slot in the text.
+ */
+export const judgeAnimation = (animation: JudgedAnimation, o: JudgeOptions): Promise<JudgeResult> => {
+  const play = animation.loop ? 'It plays in a loop.' : 'It plays one time.'
+  const time = animation.frameMs === null ? 'one step of the game' : `${String(animation.frameMs)} ms`
+  const names = animation.frames.map(({ name }, index) => `${pictureFileName(index)}: ${name}`).join('\n')
+  return judgeOne(
+    {
+      model: o.settings.model ?? DEFAULT_MODEL,
+      system: animationJudgeSystemText(CRITERIA_MARKER),
+      text: `Animation: ${animation.name}. ${play} Each frame shows for ${time}.\n${names}\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_ANIMATION} notes.`,
+      images: animation.frames.map(({ picture }) => o.encode(scaleUp(picture))),
+    },
+    o,
+  )
+}
+
+/**
+ * The result for one screenshot. One ask has one picture, and its text gives the size and the slots.
+ */
+export const judgeScreenshot = (screenshot: JudgedScreenshot, o: JudgeOptions): Promise<JudgeResult> => {
+  const { picture, slots } = screenshot
+  return judgeOne(
+    {
+      model: o.settings.model ?? DEFAULT_MODEL,
+      system: screenshotJudgeSystemText(CRITERIA_MARKER),
+      text: `Screenshot: ${String(picture.width)} x ${String(picture.height)} pixels. Slots in it: ${slots.join(', ')}.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_SCREENSHOT} notes.`,
+      images: [o.encode(scaleUp(picture))],
     },
     o,
   )
