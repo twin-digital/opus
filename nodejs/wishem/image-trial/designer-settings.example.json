@@ -9,7 +9,9 @@
       "Bash(wishem-image-trial submit /PATH/TO/RUN)",
       "Bash(wishem-image-trial status /PATH/TO/RUN)",
       "Bash(wishem-image-trial pictures /PATH/TO/RUN)",
-      "Bash(ls *)"
+      "Bash(ls)",
+      "Bash(ls /PATH/TO/RUN/work)",
+      "Bash(ls /PATH/TO/RUN/work/*)"
     ],
     "deny": [
       "Read(//PATH/TO/RUN/private/**)",
@@ -26,7 +28,12 @@
       "Bash(*/PATH/TO/PIN)",
       "Bash(*/PATH/TO/PIN *)",
       "Bash(*/PATH/TO/SECRET-STORE/secrets.json)",
-      "Bash(*/PATH/TO/SECRET-STORE/secrets.json *)"
+      "Bash(*/PATH/TO/SECRET-STORE/secrets.json *)",
+      "Bash(ls * *)",
+      "Bash(ls *..*)",
+      "Bash(ls *~*)",
+      "Bash(ls *$*)",
+      "Bash(ls *`*)"
     ]
   }
 }

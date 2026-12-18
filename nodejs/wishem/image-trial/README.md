@@ -88,7 +88,7 @@ Its `image` is `http://127.0.0.1:<gatewayPort>/v2`. A `Generate` stage with no `
 `init` makes `<run>/work/` (mode 0700) and writes `private/designer-settings.json` (mode 0600), a settings file of
 Claude Code (see "The example files"). The file sets the permission mode `dontAsk`, gives the copy and `work/` as
 additional working folders, allows `Read` on both, and allows `wishem-driver *`, `wishem-image-trial submit <run>`,
-`wishem-image-trial status <run>`, `wishem-image-trial pictures <run>`, and `ls *`. These are all the allowed shell commands. The deny rules win over `ls *`, so `ls` of a private place is refused. It refuses `Read` and each shell command
+`wishem-image-trial status <run>`, `wishem-image-trial pictures <run>`, and `ls` in three forms: `ls` (in `work/`), `ls <run>/work`, and `ls <run>/work/<path>`. These are all the allowed shell commands. `ls` takes no flag and one path. Deny rules refuse `ls` with a second argument, `..`, `~`, `$`, or a backquote. It refuses `Read` and each shell command
 that names a private place, in this order: `<run>/private`, the folders of `--config`, `--brief`, `--criteria`, and `--vision`, the
 folder of the pin, the secret store of the user, and the store of `WISHEM_SECRETS_FILE` when it is set.
 

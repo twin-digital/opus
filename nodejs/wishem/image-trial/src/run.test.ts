@@ -969,7 +969,9 @@ describe('init makes the work folder and the designer settings', () => {
           `Bash(wishem-image-trial submit ${made.run})`,
           `Bash(wishem-image-trial status ${made.run})`,
           `Bash(wishem-image-trial pictures ${made.run})`,
-          'Bash(ls *)',
+          'Bash(ls)',
+          `Bash(ls ${work})`,
+          `Bash(ls ${work}/*)`,
         ],
         deny: [
           `Read(/${join(made.run, 'private')}/**)`,
@@ -982,6 +984,11 @@ describe('init makes the work folder and the designer settings', () => {
             `Bash(*${folder} *)`,
           ]),
           ...stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
+          'Bash(ls * *)',
+          'Bash(ls *..*)',
+          'Bash(ls *~*)',
+          'Bash(ls *$*)',
+          'Bash(ls *`*)',
         ],
       },
     }
@@ -1023,11 +1030,28 @@ describe('init makes the work folder and the designer settings', () => {
       await init(made, { run })
       const settings = await settingsOf(run)
 
-      expect(bashAllowed(settings, `ls ${join(run, 'work')}`)).toBe(true)
-      expect(bashAllowed(settings, `ls -la ${join(run, 'work', 'pictures')}`)).toBe(true)
-      for (const folder of [join(run, 'private'), join(made.base, 'kit'), pin.folder]) {
-        expect(bashAllowed(settings, `ls ${folder}`), folder).toBe(false)
-        expect(bashAllowed(settings, `ls ${folder}/sub`), folder).toBe(false)
+      const work = join(run, 'work')
+      for (const command of ['ls', `ls ${work}`, `ls ${work}/pictures`, `ls ${work}/`]) {
+        expect(bashAllowed(settings, command), command).toBe(true)
+      }
+      for (const command of [
+        'ls ..',
+        'ls ../private',
+        'ls ../../kit',
+        `ls ${work}/../private`,
+        `ls ${join(run, 'private')}/`,
+        `ls ${run}/priv*`,
+        'ls ~',
+        'ls $HOME',
+        `ls -la ${join(run, 'private')}`,
+        `ls ${work} ${join(run, 'private')}`,
+        `ls ${work}/a ${join(run, 'private')}`,
+        `ls ${work}/$X`,
+        `ls ${work}/\`x\``,
+        `ls ${join(made.base, 'kit')}/`,
+        `ls ${pin.folder}`,
+      ]) {
+        expect(bashAllowed(settings, command), command).toBe(false)
       }
     },
     TEST_TIMEOUT_MS,

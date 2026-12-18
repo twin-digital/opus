@@ -639,6 +639,30 @@ describe('the end of the designer process', () => {
     expect((await stateOf(world)).ended?.why).toBe('time')
   })
 
+  it(
+    'keeps a pass that the run gets while the process runs when the process ends with code 0',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      behave(world, { waitBefore: world.go })
+      const { io } = capture()
+
+      const running = startDesigner(world.run, { prompt: 'p', transcript: world.transcript, watch: true, io })
+      await waitForFile(world.record)
+      const ended = { why: 'pass', at: 'earlier', submit: 2 }
+      await writeFile(
+        join(world.run, 'private', 'state.json'),
+        JSON.stringify({ startedAt: new Date().toISOString(), ended }),
+      )
+      await writeFile(world.go, '')
+      const result = await within(running, WAIT_MS, 'the designer')
+
+      expect(result.code).toBe(0)
+      expect((await stateOf(world)).ended).toEqual(ended)
+      expect(JSON.stringify(await stateOf(world))).not.toContain('designer-exit')
+    },
+  )
+
   it('does not end the run for a process that is not watched', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({ started: false })
     behave(world, {})
