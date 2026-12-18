@@ -245,7 +245,10 @@ test('each UI part job raises the limit of file watchers before the tests', () =
     const part = job('ui-part', text)
     const step = part.indexOf('- name: Raise the limit of file watchers\n')
     assert.ok(step !== -1, `${name} has the step`)
-    assert.match(part.slice(step), /sudo sysctl -w fs\.inotify\.max_user_watches=524288 fs\.inotify\.max_user_instances=1024/)
+    assert.match(
+      part.slice(step),
+      /sudo sysctl -w fs\.inotify\.max_user_watches=524288 fs\.inotify\.max_user_instances=1024/,
+    )
     assert.ok(step < part.indexOf('Pull the Playwright image'), `${name}: the step is before the pull`)
   }
 })
