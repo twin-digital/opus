@@ -7,6 +7,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statfsSync,
   renameSync,
   statSync,
   writeFileSync,
@@ -51,9 +52,18 @@ if (!(Number.isFinite(intervalMs) && intervalMs > 0)) {
   process.exit(2)
 }
 const MB = 1024 * 1024
+const GB = 1024 * MB
+// WISHEM_DISK_DIR sets the folder whose file system the disk columns give. Only a test sets it.
+const DISK_DIR = process.env.WISHEM_DISK_DIR || '/workspace'
+const disk = () => {
+  const { blocks, bfree, bavail, bsize } = statfsSync(DISK_DIR)
+  const used = ((blocks - bfree) * bsize) / GB
+  const avail = (bavail * bsize) / GB
+  return [used.toFixed(1), avail.toFixed(1), ((100 * used) / (used + avail)).toFixed(1)]
+}
 // Add a column only at the end: readers use the names or the positions of the columns.
 const HEADER =
-  'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,cpu_psi_some10,mem_max_events,oom_kills,heavy_lock_held,heavy_procs,node_procs,cpu_psi_some60,cpu_psi_full60,mem_psi_some60,mem_psi_full60'
+  'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,cpu_psi_some10,mem_max_events,oom_kills,heavy_lock_held,heavy_procs,node_procs,cpu_psi_some60,cpu_psi_full60,mem_psi_some60,mem_psi_full60,disk_used_gb,disk_avail_gb,disk_pct'
 
 if (!existsSync(out)) {
   if (!existsSync(dir) && !existsSync(dirname(dir))) {
@@ -162,6 +172,7 @@ const sample = () => {
       psi('cpu.pressure', 'full', 'avg60'),
       psi('memory.pressure', 'some', 'avg60'),
       psi('memory.pressure', 'full', 'avg60'),
+      ...disk(),
     ].join(',') + '\n',
   )
   lastMaxEvents = events

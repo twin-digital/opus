@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --stage-select | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --code-check | --tool-tabs | --project-build] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--hold-code-check] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --type-edit | --code-edit | --new-code | --input-map | --run-keys | --stage-keys | --stage-select | --packages | --agent-packages | --session-errors | --secrets | --project-views | --tasks | --task-wish | --names | --problems | --bad-model | --problem-selection | --problem-filters | --view-problems | --run-problems | --code-check | --tool-tabs | --project-build | --guide-walk] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone|motion|run-asset] [--names-root <folder>] [--build-root <folder>] [--hold-build <file>] [--hold-code-check] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -131,6 +131,11 @@
 // each build waits until the file exists before it starts. An export uses a fake Electron release and a cache of its own,
 // in a new folder `.e2e-project-build-electron-<id>/`. `playwright.config.ts` starts no server of this mode: each spec
 // starts its own.
+// With `--guide-walk`, the workbench runs a new project `my-game` in `<root>/my-game`, with `<root>` a new folder
+// `.e2e-guide-walk-<id>/`. The server copies the fixture `tests/fixtures/guide-walk/my-game` (the product model that
+// `wishem new` writes, with no entity), makes the folders `product/scripts` and `product/views/react`, and copies the
+// model of the base workbench to `workbench/model`. The workbench runs no script. `playwright.config.ts` starts no server
+// of this mode: `tests/guide-walk.guide.spec.ts` starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -151,7 +156,7 @@
 // `/__run-problems-folders` answers the four folders.
 // Each server has its own folder of workbench views, empty except with `--tool-tabs`, in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `stage-select`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `type-edit`, `code-edit`, `new-code`, `input-map`, `run-keys`, `stage-keys`, `stage-select`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, `problems`, `bad-model`, `problem-selection`, `problem-filters`, `view-problems`, `run-problems`, `tool-tabs`, `project-build`, `guide-walk`, or `run`.
 // The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -220,6 +225,7 @@ const { values } = parseArgs({
     'problem-filters': { type: 'boolean' },
     'names-root': { type: 'string' },
     'project-build': { type: 'boolean' },
+    'guide-walk': { type: 'boolean' },
     'build-root': { type: 'string' },
     'hold-build': { type: 'string' },
     port: { type: 'string' },
@@ -265,6 +271,7 @@ const withBadModel = values['bad-model'] === true
 const withProblemSelection = values['problem-selection'] === true
 const withProblemFilters = values['problem-filters'] === true
 const withProjectBuild = values['project-build'] === true
+const withGuideWalk = values['guide-walk'] === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
@@ -401,6 +408,14 @@ const projectBuildFolders = {
   product: resolve(projectBuildRoot, 'product', 'model'),
   productScripts: resolve(projectBuildRoot, 'product', 'scripts'),
   productViews: resolve(projectBuildRoot, 'product', 'views', 'react'),
+}
+// The folder of the project `my-game` of `--guide-walk`.
+const guideWalkRoot = !withGuideWalk ? '' : resolve(owned(await mkdtemp(resolve(root, '.e2e-guide-walk-'))), 'my-game')
+const guideWalkFolders = {
+  model: resolve(guideWalkRoot, 'workbench', 'model'),
+  product: resolve(guideWalkRoot, 'product', 'model'),
+  productScripts: resolve(guideWalkRoot, 'product', 'scripts'),
+  productViews: resolve(guideWalkRoot, 'product', 'views', 'react'),
 }
 // The export of `--project-build` uses a fake release and its own cache, so that no test downloads Electron.
 if (withProjectBuild) {
@@ -573,6 +588,7 @@ const copy = resolve(
   : withTasks ? tasksFolders.model
   : withNames ? namesFolders.model
   : withProjectBuild ? projectBuildFolders.model
+  : withGuideWalk ? guideWalkFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withViewProblems ? viewProblemsFolders.model
@@ -669,6 +685,7 @@ const modeName =
   withTasks ? 'tasks'
   : withNames ? 'names'
   : withProjectBuild ? 'project-build'
+  : withGuideWalk ? 'guide-walk'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
@@ -757,6 +774,11 @@ if (withTaskWish) {
   if (!existsSync(resolve(projectBuildFolders.model, 'state.json'))) {
     await cp(modelFolder, projectBuildFolders.model, { recursive: true, force: false })
   }
+} else if (withGuideWalk) {
+  await cp(resolve(root, 'tests', 'fixtures', 'guide-walk', 'my-game'), guideWalkRoot, { recursive: true })
+  await mkdir(guideWalkFolders.productScripts, { recursive: true })
+  await mkdir(guideWalkFolders.productViews, { recursive: true })
+  await cp(modelFolder, guideWalkFolders.model, { recursive: true })
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
@@ -1341,6 +1363,15 @@ const workbench = await startWorkbench({
       productViews: projectBuildFolders.productViews,
       project: { root: projectBuildRoot },
       ...(values['hold-build'] === undefined ? {} : { build: holdBuild(resolve(values['hold-build'])) }),
+    }
+  : {}),
+  ...(withGuideWalk ?
+    {
+      noScripts: true,
+      product: guideWalkFolders.product,
+      productScripts: guideWalkFolders.productScripts,
+      productViews: guideWalkFolders.productViews,
+      project: { root: guideWalkRoot },
     }
   : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),

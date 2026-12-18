@@ -16,7 +16,20 @@ The order of the entities, of the assets, and of the components of an entity is 
 
 A component takes part in the product only when the component and its entity are both enabled. The flag `enabled` is `true` or `false`.
 
+## The files of a model
+
+A model is stored in the model folder of a product:
+
+<!-- shared: model-files -->
+
+- `definitions/<ID>.json`: one component type. The name of the file is the ID of the type. The file holds the `id`, the `label`, and the list `fields` of the type.
+- `state.json`: the entities with their components and the values of their fields, in the list `entities`. It can also hold the list `assets`.
+
+<!-- /shared -->
+
 ## The IDs
+
+<!-- shared: ids -->
 
 Each ID has a prefix, an underscore, and a UUID in lowercase.
 
@@ -28,6 +41,8 @@ Each ID has a prefix, an underscore, and a UUID in lowercase.
 | Asset          | `a`    |
 | Component      | `c`    |
 
+<!-- /shared -->
+
 The tools make each new ID. Never give a new ID to a tool. Read each existing ID from the result of `query`, or from the result of the tool that made it.
 
 The ID of a component is unique in the whole model.
@@ -35,6 +50,8 @@ The ID of a component is unique in the whole model.
 ## The field types
 
 A field has one of eleven types. The type of the field decides which values the field can hold.
+
+<!-- shared: field-types -->
 
 | Type             | Value                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------- |
@@ -49,6 +66,8 @@ A field has one of eleven types. The type of the field decides which values the 
 | `image-list`     | A list of items with the keys `image`, `candidate`, and `notes`. See "The image-list field". |
 | `component`      | The ID of a component of an entity or of an asset.                                           |
 | `component-list` | A list of component IDs, with no ID two times. The order is a value.                         |
+
+<!-- /shared -->
 
 A `reference-list` value of `[]` is a correct value. It is different from a field with no value. The same is true for an `asset-list` value of `[]` and for a `component-list` value of `[]`.
 

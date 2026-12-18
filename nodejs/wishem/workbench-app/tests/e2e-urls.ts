@@ -36,6 +36,7 @@ export const E2E_SERVERS = [
   'code-check',
   'names',
   'project-build',
+  'guide-walk',
   'project-export',
   'problems',
   'bad-model',

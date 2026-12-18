@@ -527,6 +527,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'guide-walk',
+      testMatch: 'guide-walk.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server, of the mode `--guide-walk`, on this port.
+        baseURL: e2eUrl('guide-walk'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'project-export',
       testMatch: 'project-export.guide.spec.ts',
       use: {

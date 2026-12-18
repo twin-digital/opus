@@ -10,6 +10,7 @@ import {
   validateModel,
   type ComponentTypeDefinition,
 } from '@thrashplay/wishem-core'
+import { PROJECT_GUIDE_FILE } from '@thrashplay/wishem-agent/project-guide'
 import { imageType } from '@thrashplay/wishem-image-pipeline'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -72,6 +73,7 @@ describe('newProject', () => {
     expect(own).toEqual(
       [
         '.gitignore',
+        'PROJECT-GUIDE.md',
         'README.txt',
         'pnpm-workspace.yaml',
         'product/',
@@ -156,6 +158,8 @@ describe('newProject', () => {
     expect(await readFile(join(target, 'README.txt'), 'utf8')).toBe(
       [
         'This is a Wishem project.',
+        'Read PROJECT-GUIDE.md: how to make a game in the page, and the format of each file of the project.',
+        'Make a new ID for a file that you write by hand: wishem id <entity|component|component-type|field|asset>',
         '',
         'Start the workbench:',
         `  cd ${target}`,
@@ -173,6 +177,46 @@ describe('newProject', () => {
         '',
       ].join('\n'),
     )
+  })
+
+  it('writes PROJECT-GUIDE.md with the bytes of the guide of the agent package', async () => {
+    const target = join(await temp(), 'my-game')
+    await newProject(target)
+    const written = await readFile(join(target, 'PROJECT-GUIDE.md'))
+    expect(written.equals(await readFile(PROJECT_GUIDE_FILE))).toBe(true)
+  })
+
+  it('writes the two lines about the guide and wishem id after the first line of README.txt', async () => {
+    const target = join(await temp(), 'my-game')
+    await newProject(target)
+    const text = (await readFile(join(target, 'README.txt'), 'utf8')).split('\n')
+    expect(text[0]).toBe('This is a Wishem project.')
+    expect(text[1]).toBe(
+      'Read PROJECT-GUIDE.md: how to make a game in the page, and the format of each file of the project.',
+    )
+    expect(text[2]).toBe(
+      'Make a new ID for a file that you write by hand: wishem id <entity|component|component-type|field|asset>',
+    )
+  })
+
+  it('takes the guide path as a parameter of writeLayout', async () => {
+    const folder = await temp()
+    const guide = join(folder, 'other.md')
+    await writeFile(guide, 'other guide')
+    const staging = join(folder, 'staging')
+    await writeLayout(staging, '/root', guide)
+    expect(await readFile(join(staging, 'PROJECT-GUIDE.md'), 'utf8')).toBe('other guide')
+  })
+
+  it('leaves no folder my-game when the guide file does not exist', async () => {
+    const base = await temp()
+    const target = join(base, 'my-game')
+    const missing = join(base, 'no-such-guide.md')
+    await expect(newProjectWith((staging, root) => writeLayout(staging, root, missing), target)).rejects.toThrow(
+      /ENOENT/,
+    )
+    expect(existsSync(target)).toBe(false)
+    expect(await readdir(base)).toEqual([])
   })
 
   it('copies the model folder of the workbench', async () => {

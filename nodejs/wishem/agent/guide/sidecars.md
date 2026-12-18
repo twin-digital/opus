@@ -31,6 +31,8 @@ A stored wish with `by: "designer"` is never changed by the agent. The workbench
 
 The file is `<name>.view.json`, next to the view file of the renderer.
 
+<!-- shared: view-sidecar -->
+
 ```json
 {
   "kind": "react",
@@ -39,9 +41,14 @@ The file is `<name>.view.json`, next to the view file of the renderer.
 }
 ```
 
-The entry `kind` names the renderer: `react`, `pixi`, or `godot`. A renderer ignores a sidecar of a different kind. See the topic `renderers`.
+The entry `kind` names the renderer: `react`, `pixi`, or `godot`. A renderer ignores a sidecar of a different kind.
+<!-- /shared -->
+
+See the topic `renderers`.
 
 ## The prop map
+
+<!-- shared: prop-map -->
 
 The entry `props` is the prop map. It maps the name of each prop to the ID of a field of the component type.
 
@@ -51,6 +58,8 @@ The entry `props` is the prop map. It maps the name of each prop to the ID of a 
 - A sidecar with no prop map is an error.
 - A view cannot use the names `wishem` and `key`.
 - A name whose field the component type does not have gives a prop with no value, and a warning.
+
+<!-- /shared -->
 
 A script or a view gets one prop for each name of the map. A field that the map does not name gives no prop. To give a field to a script or a view, add a name for the field to `props`. The check gives no warning for a field with no name.
 
@@ -99,9 +108,12 @@ A change tool changes the model only. It never changes a sidecar. After `removeC
 
 ## The input map
 
+<!-- shared: input-map -->
+
 An input map gives the keys and the gamepad sources of the player. The file is `views/<Name>.input.json`, in the folder of the React views of the product. The name `<Name>` matches `^[A-Za-z][A-Za-z0-9]*$`. The workbench has no input map.
 
 When a key changes a value, the game sends the custom event of the map to each enabled component of the component type. The handler of that event in the script of the type changes the fields. No view reads the keys.
+<!-- /shared -->
 
 ```json
 {
@@ -116,11 +128,15 @@ When a key changes a value, the game sends the custom event of the map to each e
 }
 ```
 
+<!-- shared: input-map-properties -->
+
 The object has these properties. A different property is a problem, also in an action.
 
 - `componentType`: the ID of the component type.
 - `event`: the custom name of the event.
 - `actions`: one action or more, by name. Each action has one of `button`, `axis`, or `direction`.
+
+<!-- /shared -->
 
 ### The actions
 

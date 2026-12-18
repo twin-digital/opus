@@ -141,6 +141,8 @@
 .e2e-names-wb-views/
 .e2e-project-build-*/
 .e2e-project-build-wb-views/
+.e2e-guide-walk-*/
+.e2e-guide-walk-wb-views/
 .e2e-problems-model-*/
 .e2e-problems-product-*/
 .e2e-problems-edit-*/

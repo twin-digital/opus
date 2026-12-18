@@ -31,6 +31,7 @@ import { createBuildState } from '@thrashplay/wishem-product-build/part'
 import { attachBuildRunner, type BuildRunner, type BuildRunnerOptions } from './build-runner.ts'
 import { createExportState, EXPORT_ID, type ExportPart } from '@thrashplay/wishem-windows-export/part'
 import { exportPlugin } from './export-routes.ts'
+import { guidePlugin } from './guide-routes.ts'
 import { attachExportRunner, type ExportRunner } from './export-runner.ts'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
@@ -1765,6 +1766,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
                 readPart: () => construct.hub.read()[EXPORT_ID] as ExportPart | undefined,
               }),
             ]),
+          guidePlugin({ file: () => (project === undefined ? undefined : join(project.root, 'PROJECT-GUIDE.md')) }),
           secretsPlugin(secretStore, {
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
