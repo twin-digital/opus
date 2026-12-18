@@ -86,6 +86,10 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup
 
+      # Many parallel projects exhaust the default inotify limits (ENOSPC).
+      - name: Raise the limit of file watchers
+        run: sudo sysctl -w fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=1024
+
       # A pull during the tests can stall their file writes.
       - name: Pull the Playwright image
         run: node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs
