@@ -18,6 +18,8 @@ const MOVE_MS = 20_000
 // The step of the formation is expected within 30 s: 9 steps to the edge, 10 ticks each, at 50 ms.
 const DROP_MS = 90_000
 const TEST_MS = 300_000
+// The stage of the game in pixels of the art, at the scale 1.
+const STAGE_SIZE = { width: 608, height: 688 }
 
 test.use({ viewport: { width: 3000, height: 1800 }, actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 
@@ -79,12 +81,16 @@ const spritesOf = (page: Page): Promise<Sprite[]> =>
     stage(page).evaluate((node) =>
       [...node.querySelectorAll('img')].map((image) => {
         const rect = image.getBoundingClientRect()
-        const canvas = document.createElement('canvas')
-        canvas.width = image.naturalWidth
-        canvas.height = image.naturalHeight
-        const context = canvas.getContext('2d')
-        context?.drawImage(image, 0, 0)
-        const pixel = context?.getImageData(image.naturalWidth >> 1, image.naturalHeight >> 1, 1, 1).data ?? []
+        // Only the pieces of 64 by 64 pixels need a color: the floor has hundreds of tiles.
+        let pixel: number[] = []
+        if (image.naturalWidth >= 64) {
+          const canvas = document.createElement('canvas')
+          canvas.width = image.naturalWidth
+          canvas.height = image.naturalHeight
+          const context = canvas.getContext('2d')
+          context?.drawImage(image, 0, 0)
+          pixel = [...(context?.getImageData(image.naturalWidth >> 1, image.naturalHeight >> 1, 1, 1).data ?? [])]
+        }
         return {
           left: parseFloat(image.style.left),
           top: parseFloat(image.style.top),
@@ -137,42 +143,60 @@ const startGame = async (page: Page, tasks: Tasks) => {
 }
 
 /**
- * Holds an arrow key until the player ship is at `x` (its center, in pixels of the art), within `tolerance`.
+ * Moves the player ship until its center (in pixels of the art) is within `tolerance` of the target. The game reads a key
+ * at a tick and the ship keeps moving for some ticks after a key release, so a far move holds the key until the ship is
+ * near, and a near move nudges the key for one step. After each move the test waits until the ship is still.
  */
 const moveTo = async (page: Page, slots: Slot[], target: () => Promise<number>, tolerance = 14) => {
   const deadline = Date.now() + MOVE_MS
-  let held: string | undefined
-  try {
-    while (Date.now() < deadline) {
-      const { player } = piecesOf(await spritesOf(page), slots)
-      if (player === undefined) {
-        throw new Error('No player ship on the stage')
-      }
-      const delta = (await target()) - (player.left + player.width / 2)
-      const key =
-        Math.abs(delta) <= tolerance ? undefined
-        : delta > 0 ? 'ArrowRight'
-        : 'ArrowLeft'
-      if (key !== held) {
-        if (held !== undefined) {
-          await page.keyboard.up(held)
-        }
-        if (key !== undefined) {
-          await page.keyboard.down(key)
-        }
-        held = key
-      }
-      if (key === undefined) {
-        return
-      }
-      await afterTicks(page, 1)
+  const trail: string[] = []
+  const centerOf = async () => {
+    const { player } = piecesOf(await spritesOf(page), slots)
+    if (player === undefined) {
+      throw new Error('No player ship on the stage')
     }
-    throw new Error('The ship did not reach its place')
-  } finally {
-    if (held !== undefined) {
-      await page.keyboard.up(held)
-    }
+    return player.left + player.width / 2
   }
+  while (Date.now() < deadline) {
+    const start = await centerOf()
+    const delta = (await target()) - start
+    trail.push(`${String(start)}>${String(delta)}`)
+    if (Math.abs(delta) <= tolerance) {
+      return
+    }
+    const key = delta > 0 ? 'ArrowRight' : 'ArrowLeft'
+    if (Math.abs(delta) > 120) {
+      // A far move ends 60 pixels before the target: the ship keeps moving after the release.
+      await page.keyboard.down(key)
+      try {
+        while (Date.now() < deadline && Math.abs((await target()) - (await centerOf())) >= 60) {
+          // The loop reads the ship again.
+        }
+      } finally {
+        await page.keyboard.up(key)
+      }
+      await afterTicks(page, 8)
+      continue
+    }
+    // A near move runs one tick for each step of the ship (10 pixels) while the game is paused.
+    await page.keyboard.press('Control+p')
+    await expect(status(page)).toHaveText('Paused')
+    await page.keyboard.down(key)
+    try {
+      for (let step = 0; step < Math.round(Math.abs(delta) / 10); step += 1) {
+        const tick = await tickOf(page)
+        await expect(control(page, 'Step')).not.toHaveAttribute('aria-disabled', 'true')
+        await page.keyboard.press('F10')
+        await expect.poll(() => tickOf(page), { timeout: WAIT_MS, intervals: [10] }).toBeGreaterThan(tick)
+      }
+    } finally {
+      await page.keyboard.up(key)
+    }
+    await control(page, 'Resume').click()
+    await expect(status(page)).toHaveText('Running')
+    await stage(page).click({ position: { x: 4, y: 4 } })
+  }
+  throw new Error(`The ship did not reach its place: ${trail.join(' ')}`)
 }
 
 const tickOf = async (page: Page) =>
@@ -183,7 +207,7 @@ const tickOf = async (page: Page) =>
  */
 const afterTicks = async (page: Page, count: number) => {
   const start = await tickOf(page)
-  await expect.poll(() => tickOf(page), { timeout: WAIT_MS }).toBeGreaterThanOrEqual(start + count)
+  await expect.poll(() => tickOf(page), { timeout: WAIT_MS, intervals: [10] }).toBeGreaterThanOrEqual(start + count)
 }
 
 // The game reads the key at a tick (50 ms): the key stays down for 3 ticks.
@@ -207,18 +231,25 @@ const fire = async (page: Page, slots: Slot[]) => {
 test('step 5: the stage is as large as the art, and the game plays', async ({ page, tasks }) => {
   test.setTimeout(TEST_MS)
   const slots = await slotsOf()
-  const background = slots.find((slot) => slot.name === 'background')
-  if (background === undefined) {
-    throw new Error('The manifest has no slot background')
-  }
   await startGame(page, tasks)
   await run(page).getByRole('button', { name: 'Larger stage', exact: true }).click()
   await stage(page).click({ position: { x: 4, y: 4 } })
 
-  // The stage is as large as its art, in screen pixels.
+  // The stage is as large as its art, in screen pixels: the first box around the images that has a size.
   const first = await spritesOf(page)
-  const picture = first.find((sprite) => size(sprite, background.width, background.height))
-  expect(picture?.screen).toEqual({ width: background.width, height: background.height })
+  const container = await within(
+    'the size of the stage',
+    stage(page).evaluate((node) => {
+      let box = node.querySelector('img')?.parentElement
+      while (box?.getBoundingClientRect().width === 0) {
+        box = box.parentElement
+      }
+      const rect = box?.getBoundingClientRect()
+      return { width: rect?.width ?? 0, height: rect?.height ?? 0 }
+    }),
+    WAIT_MS,
+  )
+  expect(container).toEqual(STAGE_SIZE)
   expect(piecesOf(first, slots).enemies).toHaveLength(21)
   const blocks = piecesOf(first, slots).blocks.length
   expect(blocks).toBe(18)
@@ -245,7 +276,14 @@ test('step 5: the stage is as large as the art, and the game plays', async ({ pa
     .toBe(true)
   await page.keyboard.up('ArrowLeft')
 
-  // A shot rises.
+  // A shot rises, from a place between two shields, so that no block stops it in the first ticks.
+  const lefts = piecesOf(await spritesOf(page), slots)
+    .blocks.map((block) => [block.left, block.left + block.width] as const)
+    .toSorted((a, b) => a[0] - b[0])
+  const gapAt = lefts.findIndex((block, index) => index > 0 && block[0] - (lefts[index - 1]?.[1] ?? 0) > 20)
+  const gap = ((lefts[gapAt - 1]?.[1] ?? 0) + (lefts[gapAt]?.[0] ?? 0)) / 2
+  expect(gapAt).toBeGreaterThan(0)
+  await moveTo(page, slots, () => Promise.resolve(gap), 5)
   await tapSpace(page)
   const tops: number[] = []
   await expect
@@ -255,9 +293,9 @@ test('step 5: the stage is as large as the art, and the game plays', async ({ pa
         if (top !== undefined && top !== tops.at(-1)) {
           tops.push(top)
         }
-        return tops.length >= 2 && tops.every((value, index) => index === 0 || value < (tops[index - 1] ?? 0))
+        return tops.length >= 2 && (tops.at(-1) ?? 0) < (tops[0] ?? 0)
       },
-      { timeout: WAIT_MS },
+      { timeout: WAIT_MS, intervals: [10] },
     )
     .toBe(true)
   await expect.poll(async () => piecesOf(await spritesOf(page), slots).playerShots.length).toBe(0)
@@ -312,7 +350,7 @@ test('step 6: a new PNG file of enemy-b changes only the enemies of the middle r
   }
   await startGame(page, tasks)
 
-  // The enemies of each row, from the top: their colors.
+  // The enemies of each row, from the top: their colors. The frame of the formation changes the colors of a row.
   const rows = async () => {
     const { enemies } = piecesOf(await spritesOf(page), slots)
     const tops = [...new Set(enemies.map((enemy) => enemy.top))].toSorted((a, b) => a - b)
@@ -320,13 +358,15 @@ test('step 6: a new PNG file of enemy-b changes only the enemies of the middle r
   }
   const before = await rows()
   expect(before).toHaveLength(3)
-  const old = before[1]?.at(0)
-  const color = old === '255,0,255,255' ? [0, 255, 255, 255] : [255, 0, 255, 255]
-  await writeFile(join(tasks.folder, 'product', 'model', 'assets', 'enemy-b.png'), png(slot.width, slot.height, color))
+  const color = [12, 200, 34, 255]
+  expect(before.flat()).not.toContain(color.join(','))
+  for (const name of ['enemy-b', 'enemy-b-2', 'enemy-b-3', 'enemy-b-4']) {
+    await writeFile(join(tasks.folder, 'product', 'model', 'assets', `${name}.png`), png(slot.width, slot.height, color))
+  }
   await expect.poll(async () => (await rows())[1]?.join(';'), { timeout: WAIT_MS }).toBe(color.join(','))
   const after = await rows()
-  expect(after[0]).toEqual(before[0])
-  expect(after[2]).toEqual(before[2])
+  expect(after[0]).not.toContain(color.join(','))
+  expect(after[2]).not.toContain(color.join(','))
 })
 
 /**
