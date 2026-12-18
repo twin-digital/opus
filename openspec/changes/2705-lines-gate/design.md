@@ -28,7 +28,7 @@ The gate runs on each slot of the run that is not a floor tile and not `player-s
 
 ### D4: The settings
 
-Defaults: `minRun` 8, `thick` 2, `step` 20, `sides` 8, `share` 20. The calibration is in `/workspace/.agent/wishem/reports/2705/calibration.txt`:
+Defaults: `minRun` 8, `thick` 2, `step` 20, `sides` 8, `share` 20. The calibration gives:
 
 - Good set (trial 2, 4-frame animations): 3 of 4 fail (`enemy-a`, `enemy-b`, `enemy-c`). `explosion` holds no line and passes.
 - Dry run 3 (`player-ship`, `enemy-a`): 2 of 2 pass.
