@@ -1,4 +1,4 @@
-T1-I1 | I | tab-stop test never focuses Coin first, so it cannot fail | escalated | the dispatch gate G2 needs a ruling report; the sublead has no ruling agent
+T1-I1 | I | tab-stop test never focuses Coin first, so it cannot fail | fixed | fixer commit 60be9072a, re-review clean
 T1-M1 | M | no-tab-stop test asserts only that no row exists | deferred | follow-up (logged by the reviewer)
 T1-M2 | M | ProductPanel test repeats the typeInto helper inline | deferred | follow-up (logged by the reviewer)
 T1-M3 | M | no fixer report shows the failing run of the new focus line | deferred | follow-up (logged by the reviewer); reviewer reproduced the failure
