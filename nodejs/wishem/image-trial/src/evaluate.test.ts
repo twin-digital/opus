@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -113,6 +113,8 @@ const makeWorld = async (
     slots?: readonly string[]
     manifestSlots?: readonly string[]
     animations?: readonly unknown[]
+    floor?: unknown
+    leakCheck?: 'on' | 'off'
     baseline?: boolean
     vision?: boolean
     raws?: Buffer[]
@@ -137,7 +139,7 @@ const makeWorld = async (
       width: 8,
       height: 8,
     })),
-    { animations: options.animations },
+    { animations: options.animations, floor: options.floor },
   )
   const driver = join(base, 'driver.sh')
   await writeFile(driver, '#!/bin/sh\necho "agent: idle"\n', { mode: 0o755 })
@@ -151,6 +153,7 @@ const makeWorld = async (
     thresholds: { picture: PICTURE_LIMIT, animation: PICTURE_LIMIT, screenshot: PICTURE_LIMIT, set: SET_LIMIT },
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
+    ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
     ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
     ...(options.vision === true ? { visionSha256: 'v' } : {}),
     designerModel: 'designer-model',
@@ -190,6 +193,149 @@ const assertClean = (text: string) => {
   expect(text).not.toContain(CRITERIA_TEXT)
   expect(text).not.toContain(BRIEF_TEXT)
 }
+
+const FLOOR_NAMES = [
+  'floor-base',
+  'floor-base-2',
+  'floor-patch',
+  'floor-patch-2',
+  'floor-edge-n',
+  'floor-edge-e',
+  'floor-edge-s',
+  'floor-edge-w',
+  'floor-corner-nw',
+  'floor-corner-ne',
+  'floor-corner-se',
+  'floor-corner-sw',
+]
+const FLOOR = {
+  tile: 8,
+  columns: 2,
+  rows: 1,
+  patch: { column: 0, row: 0, size: 1 },
+  tiles: Object.fromEntries(FLOOR_NAMES.map((name, index) => [String.fromCharCode(97 + index), name])),
+  layout: ['ab'],
+}
+const FULL_NAMES = [
+  'player-ship',
+  ...['enemy-a', 'enemy-b', 'enemy-c'].flatMap((name) => [name, `${name}-2`, `${name}-3`, `${name}-4`]),
+  'player-shot',
+  'enemy-shot',
+  'explosion',
+  'explosion-2',
+  'explosion-3',
+  'explosion-4',
+  'shield-block',
+  'shield-block-2',
+  'shield-block-3',
+  'lives-icon',
+  ...FLOOR_NAMES,
+]
+const FULL_ANIMATIONS = [
+  ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ({
+    name,
+    frames: [name, `${name}-2`, `${name}-3`, `${name}-4`],
+    loop: true,
+    frameTicks: null,
+  })),
+  { name: 'explosion', frames: ['explosion', 'explosion-2', 'explosion-3', 'explosion-4'], loop: false, frameTicks: 2 },
+]
+const FRAME_NAMES = FULL_ANIMATIONS.flatMap(({ frames }) => frames)
+const SHEET_FILES = [
+  'sheet.png',
+  'sheet-2x.png',
+  'animation-enemy-a.png',
+  'animation-enemy-b.png',
+  'animation-enemy-c.png',
+  'animation-explosion.png',
+  'screenshot.png',
+]
+
+// A model command that keeps the picture of each screenshot request, then runs the fake command.
+const recorder = async (base: string): Promise<{ command: string; folder: string }> => {
+  const folder = join(base, 'screens')
+  await mkdir(folder)
+  const command = join(base, 'record-claude.mjs')
+  await writeFile(
+    command,
+    `#!/usr/bin/env node
+import { copyFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+const args = process.argv.slice(2)
+if (args[1].startsWith('Screenshot: ')) {
+  copyFileSync('a.png', ${JSON.stringify(folder)} + '/' + process.pid + '.png')
+}
+const done = spawnSync(process.execPath, [${JSON.stringify(fakeClaude)}, ...args], { stdio: 'inherit' })
+process.exitCode = done.status ?? 1
+`,
+  )
+  await chmod(command, 0o755)
+  return { command, folder }
+}
+
+describe('the judges of trial 2 and the sheets of an evaluation', () => {
+  const fullWorld = () =>
+    makeWorld({
+      slots: FRAME_NAMES,
+      manifestSlots: FULL_NAMES,
+      animations: FULL_ANIMATIONS,
+      floor: FLOOR,
+      leakCheck: 'off',
+    })
+
+  it(
+    'writes the section of the animations and the screenshot, and the sheets with mode 0600',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await fullWorld()
+      await doSubmit(world)
+
+      const done = await evaluate(world)
+
+      const rows = done.report.split('\n')
+      const start = rows.indexOf('## Animations and screenshot')
+      expect(start).toBeGreaterThan(rows.indexOf('## Slots'))
+      expect(start).toBeLessThan(rows.indexOf('## Measures'))
+      expect(rows.slice(start + 2, start + 4)).toEqual([
+        '| judge | score at submit | score at evaluation |',
+        '| --- | --- | --- |',
+      ])
+      expect(rows.slice(start + 4, start + 9)).toEqual([
+        '| animation enemy-a | 80.0 | 80.0 |',
+        '| animation enemy-b | 80.0 | 80.0 |',
+        '| animation enemy-c | 80.0 | 80.0 |',
+        '| animation explosion | 80.0 | 80.0 |',
+        '| screenshot | 50.0 (advisory) | 50.0 (advisory) |',
+      ])
+      expect(await readFile(join(world.privateFolder, 'report.md'), 'utf8')).toBe(done.report)
+      const files = await readdir(world.privateFolder)
+      for (const name of SHEET_FILES) {
+        expect(files).toContain(name)
+        expect((await stat(join(world.privateFolder, name))).mode & 0o777).toBe(0o600)
+      }
+    },
+  )
+
+  it(
+    'writes a screenshot.png with the pixels of the picture of the screenshot judge',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await fullWorld()
+      await doSubmit(world)
+      const { command, folder } = await recorder(world.base)
+      process.env.WISHEM_IMAGE_TRIAL_CLAUDE = command
+
+      await evaluate(world)
+
+      const seen = await readdir(folder)
+      expect(seen).toHaveLength(1)
+      const judged = readPng(await readFile(join(folder, seen[0])))
+      const written = readPng(await readFile(join(world.privateFolder, 'screenshot.png')))
+      expect([written.width, written.height]).toEqual([judged.width, judged.height])
+      expect(Buffer.from(written.data).equals(Buffer.from(judged.data))).toBe(true)
+    },
+  )
+})
 
 describe('evaluate of a run with a passing submit', () => {
   it('passes, and writes the evaluation, the report, and the sheets', { timeout: TEST_TIMEOUT_MS }, async () => {

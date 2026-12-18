@@ -11,6 +11,7 @@ import {
   type SlotFloor,
 } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
+import { writeContactSheets } from './sheet.js'
 import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './final-check.js'
 import { readJsonLines, readKey } from './gateway.js'
 import { ensureOperatorToken } from './model-command.js'
@@ -927,6 +928,7 @@ export const runBaseline = async (
     if (problem !== undefined) {
       throw new RunError(`the judge could not run: ${designerProblem(problem.problem ?? '')}`)
     }
+    await writeContactSheets(join(run, PRIVATE, FOLDER), manifest, new Map([...gateFiles, ...files]))
     const record = await readBaselineRecord(run)
     const result: BaselineResult = {
       at: new Date(clock()).toISOString(),

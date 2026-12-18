@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runCli } from './cli.js'
 import { compareRuns } from './compare.js'
+import { compareBaseline } from './compare-baseline.js'
 import type { Measure } from './measures.js'
 import type { RunFacts } from './run.js'
 
@@ -227,5 +228,54 @@ describe('compare command', () => {
     expect(await runCli(['compare', one], { io })).toBe(2)
 
     expect(err.join('')).toContain('usage:')
+  })
+})
+
+describe('compareBaseline with the judges of trial 2', () => {
+  const judge = (score: number) => ({ score, notes: [], held: false })
+  const arm = (animation: number, screenshot: number, extra: object = {}) => ({
+    judge: 'j3/m',
+    slots: [{ slot: 'enemy-a', judge: judge(60), gates: [], pass: true }],
+    animations: [
+      { name: 'enemy-a', judge: judge(animation), pass: true },
+      { name: 'explosion', judge: judge(animation + 1), pass: true },
+    ],
+    screenshot: { judge: judge(screenshot), pass: true, ...extra },
+    set: judge(70),
+    setGates: [],
+    cost: { usd: 1.5, requests: 8, failed: 0 },
+  })
+
+  const makeArms = async (evaluation: object, baseline: object): Promise<string> => {
+    const base = await mkdtemp(join(tmpdir(), 'image-trial-compare-baseline-'))
+    folders.push(base)
+    await mkdir(join(base, 'private', 'baseline'), { recursive: true })
+    await writeFile(join(base, 'private', 'evaluation.json'), JSON.stringify(evaluation))
+    await writeFile(join(base, 'private', 'baseline', 'result.json'), JSON.stringify(baseline))
+    return base
+  }
+
+  it('has a row for each animation and for the screenshot after the slots and before the set', async () => {
+    const run = await makeArms(arm(81.5, 55, { advisory: true }), arm(62.5, 48.5))
+
+    const rows = (await compareBaseline(run)).split('\n')
+
+    const at = (start: string) => rows.findIndex((row) => row.startsWith(start))
+    expect([at('enemy-a'), at('animation enemy-a'), at('animation explosion'), at('screenshot'), at('set')]).toEqual([
+      1, 2, 3, 4, 5,
+    ])
+    expect(rows[2]).toMatch(/^animation enemy-a\s+81\.5\s+62\.5$/)
+    expect(rows[3]).toMatch(/^animation explosion\s+82\.5\s+63\.5$/)
+    expect(rows[4]).toMatch(/^screenshot\s+55\.0 \(advisory\)\s+48\.5$/)
+  })
+
+  it('shows no animation score and no screenshot score when the judge versions differ', async () => {
+    const run = await makeArms(arm(81.5, 55), { ...arm(62.5, 48.5), judge: 'other' })
+
+    const text = await compareBaseline(run)
+
+    expect(text).toContain('scores are not compared')
+    expect(text).toMatch(/^screenshot\s+-\s+-$/m)
+    expect(text).not.toContain('81.5')
   })
 })

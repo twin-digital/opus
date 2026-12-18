@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readPng } from '@thrashplay/wishem-art-judge'
@@ -538,6 +538,27 @@ describe('the baseline arm with an animation', () => {
       const rows = lines(report)
       expect(rows.find((row) => row.includes('player-ship'))).not.toContain('via')
       expect(rows.find((row) => row.includes('enemy-a-3'))?.endsWith('via animate-with-text-v3')).toBe(true)
+    },
+  )
+
+  it(
+    'writes the contact sheets of the picked set into private/baseline with mode 0600',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService()
+
+      await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const folder = join(world.privateFolder, 'baseline')
+      const files = await readdir(folder)
+      for (const name of ['sheet.png', 'sheet-2x.png', 'animation-enemy-a.png', 'screenshot.png']) {
+        expect(files).toContain(name)
+        expect((await stat(join(folder, name))).mode & 0o777).toBe(0o600)
+      }
+      const one = readPng(new Uint8Array(await readFile(join(folder, 'sheet.png'))))
+      const two = readPng(new Uint8Array(await readFile(join(folder, 'sheet-2x.png'))))
+      expect([two.width, two.height]).toEqual([one.width * 2, one.height * 2])
     },
   )
 
