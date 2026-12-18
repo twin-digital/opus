@@ -262,8 +262,10 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     const images = Array.from({ length: 35 }, (_, index) => new TextEncoder().encode(`pic${index}`))
     await within(argvHost().ask(request({ images })), ASK_WAIT_MS, 'ask')
     const [line] = await argvLines()
-    const names = [...'abcdefghijklmnopqrstuvwxyz'].map((letter) => `${letter}.png`)
-    for (let number = 27; number <= 35; number += 1) names.push(`p${number}.png`)
+    const names = 'abcdefghijklmnopqrstuvwxyz'.split('').map((letter) => `${letter}.png`)
+    for (let number = 27; number <= 35; number += 1) {
+      names.push(`p${number}.png`)
+    }
     expect(line.files).toEqual([...names].sort())
     expect(new Set(line.files).size).toBe(35)
     expect(line.contents).toEqual(images.map((_, index) => `pic${index}`))
