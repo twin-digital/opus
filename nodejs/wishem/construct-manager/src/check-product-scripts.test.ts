@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recordingLimitTimer } from './limit-timer-support.js'
 import { checkProductScripts } from './node.js'
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -114,21 +115,30 @@ describe('checkProductScripts', () => {
         'Thing.script.json': SIDECAR,
         'Thing.ts': 'console.log(`pid ${process.pid}`)\nawait new Promise(() => undefined)\nexport default {}\n',
       })
+      const timer = recordingLimitTimer()
       let pid = 0
-      const began = Date.now()
-      const result = await within(
+      let printed: () => void = () => undefined
+      const reached = new Promise<void>((resolve) => {
+        printed = resolve
+      })
+      const checking = within(
         checkProductScripts(folder, {
+          limitTimer: timer,
           onLine: (line) => {
             if (line.startsWith('pid ')) {
               pid = Number(line.slice(4))
               pids.push(pid)
+              printed()
             }
           },
         }),
       )
-      // The limit of the check is 5 s. The process start adds to it.
-      expect(Date.now() - began).toBeLessThan(15000)
-      expect(result).toMatchObject({ ok: false, reason: 'load' })
+      await within(reached)
+      await within(timer.pending(5000))
+      timer.fire(5000)
+      const result = await checking
+      expect(timer.calls).toEqual([20000, 5000])
+      expect(result).toEqual({ ok: false, reason: 'load', message: 'The check did not end in 5 seconds.' })
       expect(pid).toBeGreaterThan(0)
       await untilGone(pid)
     },

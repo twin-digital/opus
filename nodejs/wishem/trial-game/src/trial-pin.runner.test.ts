@@ -5,18 +5,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { defaultRunner } from './index.js'
 
 const TEST_TIMEOUT_MS = 30_000
-const START_DELAY_MS = 1_500
-const TIMEOUT_LIMIT_MS = 4 * START_DELAY_MS
+const TIMEOUT_LIMIT_MS = 2_000
 const PID_WAIT_MS = 10_000
 const DEAD_WAIT_MS = 5_000
 
-// A child that prints its pid after a start delay, then runs until killed.
+// A child that prints its pid at its start, then runs until killed.
 const hang = (pidFile?: string): string =>
-  `setTimeout(() => {
-    ${pidFile === undefined ? '' : `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`}
-    console.log(process.pid)
-    setInterval(() => undefined, 1000)
-  }, ${String(START_DELAY_MS)})`
+  `${pidFile === undefined ? '' : `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid))`}
+  console.log(process.pid)
+  setInterval(() => undefined, 1000)`
 
 const isAlive = (pid: number): boolean => {
   try {

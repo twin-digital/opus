@@ -229,7 +229,7 @@ const fakeCall = (
     if (request.text.includes('a.png:')) {
       calls.order.push('set')
       calls.sets.push({
-        names: [...request.text.matchAll(/^.\.png: (.*)$/gm)].map((m) => m[1]),
+        names: [...request.text.matchAll(/^(?:.|p\d+)\.png: (.*)$/gm)].map((m) => m[1]),
         images: request.images.length,
       })
       return Promise.resolve({ text: JSON.stringify({ score: setScore, notes: ['The set is even.'] }), tokens: 1 })

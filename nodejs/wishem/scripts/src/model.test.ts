@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ModelCommandError, criteriaMarkOf } from './model.js'
+import { ModelCommandError, criteriaMarkOf, pictureFileName } from './model.js'
 
 describe('criteriaMarkOf', () => {
   it('gives the first 12 hexadecimal digits of the FNV-1a hash of 64 bits', () => {
@@ -38,5 +38,19 @@ describe('ModelCommandError', () => {
     expect(error).toBeInstanceOf(Error)
     expect(error.message).toBe('The command failed.')
     expect(error.name).toBe('ModelCommandError')
+  })
+})
+
+describe('pictureFileName', () => {
+  it('gives a.png to z.png for the first 26 and p27.png on', () => {
+    expect([0, 1, 25, 26, 27, 34, 98].map(pictureFileName)).toEqual([
+      'a.png',
+      'b.png',
+      'z.png',
+      'p27.png',
+      'p28.png',
+      'p35.png',
+      'p99.png',
+    ])
   })
 })

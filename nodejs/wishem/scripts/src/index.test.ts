@@ -32,6 +32,7 @@ describe('the root entry', () => {
         'parseScriptSidecar',
         'parseSecretNames',
         'parseStoredWish',
+        'pictureFileName',
         'scrubNote',
         'task',
         'taskNames',
