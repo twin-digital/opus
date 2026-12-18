@@ -9,8 +9,25 @@
     "minutes": 300,
     "modelCalls": null,
     "groups": {
-      "enemy-a": ["enemy-a", "enemy-a-2"],
-      "shield-block": ["shield-block", "shield-block-2", "shield-block-3"]
+      "enemy-a": ["enemy-a", "enemy-a-2", "enemy-a-3", "enemy-a-4"],
+      "enemy-b": ["enemy-b", "enemy-b-2", "enemy-b-3", "enemy-b-4"],
+      "enemy-c": ["enemy-c", "enemy-c-2", "enemy-c-3", "enemy-c-4"],
+      "explosion": ["explosion", "explosion-2", "explosion-3", "explosion-4"],
+      "shield-block": ["shield-block", "shield-block-2", "shield-block-3"],
+      "floor": [
+        "floor-base",
+        "floor-base-2",
+        "floor-patch",
+        "floor-patch-2",
+        "floor-edge-n",
+        "floor-edge-e",
+        "floor-edge-s",
+        "floor-edge-w",
+        "floor-corner-nw",
+        "floor-corner-ne",
+        "floor-corner-se",
+        "floor-corner-sw"
+      ]
     }
   },
   "slots": "all",

@@ -34,7 +34,7 @@
     },
     {
       "advance": {
-        "ticks": 6
+        "ticks": 8
       }
     }
   ],
@@ -91,7 +91,7 @@
       "step": 5,
       "component": "c_9f80ebda-1e5f-4203-8ca1-14440c98c901",
       "field": "fld_54637823-6f9c-4a84-8b0a-5990d2431773",
-      "value": 6
+      "value": 8
     },
     {
       "step": 5,

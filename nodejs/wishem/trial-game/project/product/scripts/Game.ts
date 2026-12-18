@@ -6,7 +6,6 @@ interface Props {
   readonly lives: number | undefined
   readonly wave: number | undefined
   readonly state: string | undefined
-  readonly background: string | undefined
   readonly livesIcon: string | undefined
   readonly sprites: readonly string[] | undefined
 }
