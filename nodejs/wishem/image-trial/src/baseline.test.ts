@@ -25,7 +25,7 @@ import {
   sizeProblem,
 } from './baseline.js'
 import { runCli } from './cli.js'
-import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, NO_FLOOR, writePipelineCopy } from './made-fixture.js'
 import type { RunFacts } from './run.js'
 import { goodPicture } from './baseline.fixture.js'
 
@@ -239,6 +239,7 @@ describe('the baseline arm', () => {
           { name: 'enemy-a-2', width: 16, height: 16 },
         ],
         ['enemy-a'],
+        undefined,
         ENEMY_A_ANIMATIONS,
       )
       const service = await startService()
@@ -252,7 +253,7 @@ describe('the baseline arm', () => {
       const frames = result.setGates.find(({ check, on }) => check === 'frames' && on === 'enemy-a')
       expect(frames?.verdict).not.toBe('skipped')
       expect(frames?.advisory).toBe(true)
-      expect(service.requests()).toHaveLength(8)
+      expect(posts(service)).toHaveLength(16)
     },
   )
 
@@ -468,7 +469,7 @@ const makeAnimWorld = async (
   }))
   await writeFile(
     join(copy, 'asset-slots.json'),
-    JSON.stringify({ slots: described, animations: [animation], floor: undefined }),
+    JSON.stringify({ slots: described, animations: [animation], floor: NO_FLOOR }),
   )
   return world
 }
@@ -790,7 +791,7 @@ const makeFloorWorld = async (
   }))
   await writeFile(
     join(copy, 'asset-slots.json'),
-    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor }),
+    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor: floor ?? NO_FLOOR }),
   )
   return world
 }
