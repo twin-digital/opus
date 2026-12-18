@@ -77,6 +77,17 @@ export const refusedListLine = (id: string): string =>
 export const missingResultLine = (id: string): string => resultLine(id, MISSING_TEXT, true)
 
 /**
+ * A `user` line: a Bash call ended with exit code 0.
+ */
+export const bashOkLine = (id: string, text = 'ok'): string => resultLine(id, text, false)
+
+/**
+ * A `user` line: a Bash call ended with a non-zero exit code (an error result).
+ */
+export const bashFailedLine = (id: string, code = 1): string =>
+  resultLine(id, `Exit code ${String(code)}\nfailed`, true)
+
+/**
  * A `user` line with an error of a Bash call that holds a word of a refusal.
  */
 export const bashDeniedLine = (id: string): string => resultLine(id, REFUSED_TEXT, true)
@@ -105,7 +116,8 @@ export const answerLine = (text: string): string =>
 /**
  * A fake Claude command for tests: a Node.js script. `FAKE_CLAUDE_BEHAVIOR` (JSON) gives its behavior:
  * `record` (a file for the arguments, the standard input, the working folder, the environment, and the pid),
- * `child` (a file for the pid of a child in the same process group), `ignoreTerm`, `waitBefore` (a file that the test
+ * `commandRecord` and `commandLines` (the same for a call whose input holds `wishem-driver --help`: the command probe
+ * of the preflight), `child` (a file for the pid of a child in the same process group), `ignoreTerm`, `waitBefore` (a file that the test
  * makes to release the lines: the hold point), `lines` (the lines for the standard output), `hold` (stays alive until
  * killed), and `code`.
  */
@@ -118,8 +130,10 @@ const env = {}
 for (const name of ['WISHEM_DRIVER_PROJECT', 'WISHEM_IMAGE_TRIAL_OPERATOR', 'WISHEM_SECRETS_FILE', 'WISHEM_JUDGE_CRITERIA']) {
   env[name] = process.env[name] ?? null
 }
-if (behavior.record !== undefined) {
-  writeFileSync(behavior.record, JSON.stringify({ args: process.argv.slice(2), input, cwd: process.cwd(), env, pid: process.pid }))
+const commands = input.includes('wishem-driver --help')
+const recordFile = commands ? behavior.commandRecord : behavior.record
+if (recordFile !== undefined) {
+  writeFileSync(recordFile, JSON.stringify({ args: process.argv.slice(2), input, cwd: process.cwd(), env, pid: process.pid }))
 }
 if (behavior.ignoreTerm) process.on('SIGTERM', () => undefined)
 if (behavior.child !== undefined) {
@@ -130,7 +144,7 @@ if (behavior.child !== undefined) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 ;(async () => {
   while (behavior.waitBefore !== undefined && !existsSync(behavior.waitBefore)) await sleep(25)
-  for (const line of behavior.lines ?? []) process.stdout.write(line + '\\n')
+  for (const line of (commands ? behavior.commandLines : behavior.lines) ?? []) process.stdout.write(line + '\\n')
   if (behavior.hold) {
     setInterval(() => undefined, 1000)
     return

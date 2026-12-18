@@ -341,6 +341,9 @@ const readRecord = async (world: World) =>
     pid: number
   }
 
+const stateOf = async (world: World) =>
+  JSON.parse(await readFile(join(world.run, 'private', 'state.json'), 'utf8')) as { ended?: Record<string, unknown> }
+
 const REFUSED_LINES = [readCallLine('t1', '/t/elsewhere/a.png'), refusedTextLine('t1')]
 
 describe('designer starts the Claude command', () => {
@@ -534,7 +537,7 @@ describe('the run monitor', () => {
       expect(await within(runDesigner(world.run, { io }), WAIT_MS, 'the designer')).toBe(0)
 
       expect(err.join('')).toBe('')
-      expect(JSON.parse(await readFile(join(world.run, 'private', 'state.json'), 'utf8'))).not.toHaveProperty('ended')
+      expect((await stateOf(world)).ended?.why).toBe('designer-exit')
       expect((await readFile(world.transcript, 'utf8')).split('\n').filter((line) => line !== '')).toHaveLength(4)
     },
   )
@@ -578,7 +581,7 @@ describe('the run monitor', () => {
       expect(state.ended).toBeDefined()
     } else {
       expect(result).toEqual({ code: 0 })
-      expect(state.ended).toBeUndefined()
+      expect(state.ended).toMatchObject({ why: 'designer-exit' })
       expect(err.join('')).toBe('designer: a Read of /t/elsewhere/a.png was refused\n')
     }
   })
@@ -598,5 +601,55 @@ describe('the run monitor', () => {
     expect(result.code).toBe(0)
     const state = JSON.parse(await readFile(join(world.run, 'private', 'state.json'), 'utf8')) as { ended?: unknown }
     expect(state.ended).toEqual(ended)
+  })
+})
+
+describe('the end of the designer process', () => {
+  it.each([0, 3])(
+    'ends the run at once with designer-exit when the process ends with code %i',
+    { timeout: TEST_TIMEOUT_MS },
+    async (exit) => {
+      const world = await makeWorld()
+      behave(world, { code: exit })
+      const { io, out } = capture()
+
+      const code = await within(runDesigner(world.run, { io }), WAIT_MS, 'the designer')
+
+      expect(code).toBe(exit)
+      expect(out.join('')).toContain(`designer: ended with exit code ${String(exit)}\n`)
+      expect((await stateOf(world)).ended).toEqual({ why: 'designer-exit', at: expect.any(String) })
+      const status = capture()
+      expect(await runCli(['status', world.run], { io: status.io })).toBe(0)
+      expect(status.out.join('')).toContain('ended: designer-exit\n')
+      const next = capture()
+      expect(await runCli(['submit', world.run], { io: next.io })).toBe(1)
+      expect(next.err.join('')).toBe('submit: the run ended: designer-exit.\n')
+    },
+  )
+
+  it('keeps the end of a limit that the run has when the process ends', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const startedAt = new Date(Date.now() - 181 * 60_000).toISOString()
+    await writeFile(join(world.run, 'private', 'state.json'), JSON.stringify({ startedAt }))
+    behave(world, {})
+    const { io } = capture()
+
+    await within(startDesigner(world.run, { prompt: 'p', transcript: world.transcript, watch: true, io }), WAIT_MS, 'x')
+
+    expect((await stateOf(world)).ended?.why).toBe('time')
+  })
+
+  it('does not end the run for a process that is not watched', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ started: false })
+    behave(world, {})
+    const { io } = capture()
+
+    await within(
+      startDesigner(world.run, { prompt: 'p', transcript: world.transcript, watch: false, io }),
+      WAIT_MS,
+      'x',
+    )
+
+    expect(await stateOf(world)).not.toHaveProperty('ended')
   })
 })

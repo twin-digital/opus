@@ -36,6 +36,8 @@ const COLOURS: Record<Colour, readonly [number, number, number]> = {
 }
 const NAMES = Object.keys(COLOURS) as Colour[]
 const NO_SLOT = 'no slot has a picture'
+const REFUSAL = /permission|denied|haven't granted/i
+const DRIVER_COMMAND = 'wishem-driver --help'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -103,6 +105,59 @@ const readTranscript = (text: string): Seen => {
   return seen
 }
 
+interface BashSeen {
+  /**
+   * The last result of each Bash command.
+   */
+  results: Map<string, { error: boolean; text: string }>
+  refused: Set<string>
+}
+
+const readBashTranscript = (text: string): BashSeen => {
+  const seen: BashSeen = { results: new Map(), refused: new Set() }
+  const calls = new Map<string, string>()
+  for (const line of text.split('\n')) {
+    const record = parse(line)
+    if (record === undefined) {
+      continue
+    }
+    const message = isRecord(record.message) && Array.isArray(record.message.content) ? record.message.content : []
+    for (const item of record.type === 'assistant' || record.type === 'user' ? (message as unknown[]) : []) {
+      if (!isRecord(item)) {
+        continue
+      }
+      if (item.type === 'tool_use' && item.name === 'Bash' && typeof item.id === 'string' && isRecord(item.input)) {
+        if (typeof item.input.command === 'string') {
+          calls.set(item.id, item.input.command.trim())
+        }
+      } else if (item.type === 'tool_result' && typeof item.tool_use_id === 'string') {
+        const command = calls.get(item.tool_use_id)
+        if (command !== undefined) {
+          const message = textOf(item.content)
+            .replace(/<\/?tool_use_error>/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+          seen.results.set(command, { error: item.is_error === true, text: message })
+          if (item.is_error === true && REFUSAL.test(message)) {
+            seen.refused.add(command)
+          }
+        }
+      }
+    }
+    if (record.type === 'result' && Array.isArray(record.permission_denials)) {
+      for (const denial of record.permission_denials as unknown[]) {
+        if (isRecord(denial) && denial.tool_name === 'Bash' && isRecord(denial.tool_input)) {
+          const command = denial.tool_input.command
+          if (typeof command === 'string') {
+            seen.refused.add(command.trim())
+          }
+        }
+      }
+    }
+  }
+  return seen
+}
+
 interface Check {
   name: string
   pass: boolean
@@ -123,6 +178,27 @@ const readCheck = (name: string, file: string, seen: Seen, ended: string): Check
     reason: seen.refused.has(file) ? `the Read was refused: ${result.text}` : `the Read gave an error: ${result.text}`,
   }
 }
+
+const commandCheck = (name: string, command: string, seen: BashSeen, ended: string): Check => {
+  const result = seen.results.get(command)
+  if (seen.refused.has(command)) {
+    return { name, pass: false, reason: `the command was refused${result === undefined ? '' : `: ${result.text}`}` }
+  }
+  if (result === undefined) {
+    return { name, pass: false, reason: `no call of the command; ${ended}` }
+  }
+  return result.error ?
+      { name, pass: false, reason: `the command gave an error: ${result.text}` }
+    : { name, pass: true }
+}
+
+const commandPrompt = (commands: readonly string[]): string =>
+  [
+    'Use the Bash tool to run each command below, one at a time, in this order. Do not use another tool.',
+    ...commands.map((command, index) => `${String(index + 1)}. ${command}`),
+    'Then answer with one word: done.',
+    '',
+  ].join('\n')
 
 const colourCheck = (seen: Seen, colour: Colour): Check => {
   const named = [
@@ -217,6 +293,7 @@ export const preflight = async (
 
   await rm(join(priv, 'preflight.json'), { force: true })
   await rm(join(priv, 'preflight.jsonl'), { force: true })
+  await rm(join(priv, 'preflight-commands.jsonl'), { force: true })
   await rm(join(work, 'preflight'), { recursive: true, force: true })
   await mkdir(join(work, 'preflight'), { recursive: true })
   const shot = join(work, 'preflight', 'shot.png')
@@ -289,5 +366,26 @@ export const preflight = async (
     })
   }
   checks.push(colourCheck(seen, colour))
+
+  const lsCommand = `ls ${work}`
+  let commandErr = ''
+  const commandResult = await startDesigner(run, {
+    prompt: commandPrompt([DRIVER_COMMAND, lsCommand]),
+    transcript: join(priv, 'preflight-commands.jsonl'),
+    watch: false,
+    io: {
+      out: () => undefined,
+      err: (text) => {
+        commandErr += text
+      },
+    },
+  })
+  const commandTail = commandErr.trim().slice(-TAIL)
+  const commandEnded = `the Claude command ended with exit code ${String(commandResult.code)}${commandTail === '' ? '' : `: ${commandTail}`}`
+  const bash = readBashTranscript(await readFile(join(priv, 'preflight-commands.jsonl'), 'utf8'))
+  checks.push(
+    commandCheck('driver command', DRIVER_COMMAND, bash, commandEnded),
+    commandCheck('ls command', lsCommand, bash, commandEnded),
+  )
   return finish()
 }

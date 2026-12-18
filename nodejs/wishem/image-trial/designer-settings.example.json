@@ -8,7 +8,8 @@
       "Bash(wishem-driver *)",
       "Bash(wishem-image-trial submit /PATH/TO/RUN)",
       "Bash(wishem-image-trial status /PATH/TO/RUN)",
-      "Bash(wishem-image-trial pictures /PATH/TO/RUN)"
+      "Bash(wishem-image-trial pictures /PATH/TO/RUN)",
+      "Bash(ls *)"
     ],
     "deny": [
       "Read(//PATH/TO/RUN/private/**)",

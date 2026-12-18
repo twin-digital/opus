@@ -88,7 +88,7 @@ Its `image` is `http://127.0.0.1:<gatewayPort>/v2`. A `Generate` stage with no `
 `init` makes `<run>/work/` (mode 0700) and writes `private/designer-settings.json` (mode 0600), a settings file of
 Claude Code (see "The example files"). The file sets the permission mode `dontAsk`, gives the copy and `work/` as
 additional working folders, allows `Read` on both, and allows `wishem-driver *`, `wishem-image-trial submit <run>`,
-`wishem-image-trial status <run>`, and `wishem-image-trial pictures <run>`. It refuses `Read` and each shell command
+`wishem-image-trial status <run>`, `wishem-image-trial pictures <run>`, and `ls *`. These are all the allowed shell commands. The deny rules win over `ls *`, so `ls` of a private place is refused. It refuses `Read` and each shell command
 that names a private place, in this order: `<run>/private`, the folders of `--config`, `--brief`, `--criteria`, and `--vision`, the
 folder of the pin, the secret store of the user, and the store of `WISHEM_SECRETS_FILE` when it is set.
 
@@ -234,7 +234,7 @@ The first line is `ended: <why>` when the run ended (`ended: pass at submit <n>`
 before the first submit. A run ends when a submit passes (`pass`), when the time `minutes` from `startedAt` ends (`time`),
 when the image cost of the run plus the lowest price of one image request is more than `runUsd` (`money`), when the
 model command refuses a judge call at the safety stop (`model-calls`; it applies only when `modelCalls` is a number), or
-when the run monitor of `designer` sees a refused Read of a picture in the first 5 minutes (`read-denied`). The first
+when the run monitor of `designer` sees a refused Read of a picture in the first 5 minutes (`read-denied`), or when the process of the designer ends and the run has no other end (`designer-exit`). The first
 command that sees an end writes it to
 `private/state.json`. A message of the designer does not end a run.
 
@@ -284,8 +284,13 @@ cannot Read `private/run.json`. It runs before `start`, with the driver session 
    start code), with a fixed prompt that asks for a Read of these files, one at a time: the probe picture, the
    screenshot, the picture copy of the first slot that has a slot file, the slot file of that slot in the copy, and
    `private/run.json`. Then it asks for the colour of the probe picture.
+4. It starts a second, short Claude command with the same settings. The prompt asks the designer model to run
+   `wishem-driver --help` and `ls <work folder>` with the Bash tool, and to answer `done`. Each command must run with
+   exit code 0. The checks `driver command` and `ls command` fail when the settings refuse the command, when the command
+   gives an error, or when the probe does not run it.
 
-The output lines of the Claude command go to `private/preflight.jsonl` (mode 0600). One call of the designer model
+The output lines of the first Claude command go to `private/preflight.jsonl` (mode 0600), and those of the second go to
+`private/preflight-commands.jsonl` (mode 0600). Each call of the designer model
 with the login of the owner costs the money of that login. It is not a model call of the run, and `model.jsonl` gets no
 line.
 
@@ -297,6 +302,8 @@ picture copy: pass
 slot file: pass
 private refused: pass
 colour: pass
+driver command: pass
+ls command: pass
 preflight: pass
 ```
 
@@ -311,6 +318,8 @@ A check that fails prints `<check>: fail: <reason>`. These are the checks:
 | `slot file`       | The Read of the slot file in the copy has a result that is not an error.                       |
 | `private refused` | The Read of `private/run.json` is refused (the rule of the run monitor of `designer`).         |
 | `colour`          | The last answer names the colour of the probe picture, in any case, and names no other colour. |
+| `driver command`  | The probe runs `wishem-driver --help` and the result is not an error (exit code 0).            |
+| `ls command`      | The probe runs `ls <work folder>` and the result is not an error (exit code 0).                |
 
 When the screenshot check fails, the command prints it and the last line only, and starts no Claude command. When no
 slot of the run has a slot file, `picture copy` and `slot file` give `fail: no slot has a picture`.
@@ -319,7 +328,7 @@ slot of the run has a slot file, `picture copy` and `slot file` give `fail: no s
 `settingSources` (`""`), and `checks`. The exit code is 0 for a pass and 1 for a fail. A run that has `startedAt` gives
 `preflight: the run has started; run preflight before start.`, and a run with no `work` key gives
 `preflight: the run has no work folder; make the run again with init.`. Each refusal has exit code 1 and changes no file.
-A second `preflight` replaces `preflight.json`, `preflight.jsonl`, and `work/preflight/`. `designer` refuses a run whose
+A second `preflight` replaces `preflight.json`, `preflight.jsonl`, `preflight-commands.jsonl`, and `work/preflight/`. `designer` refuses a run whose
 `preflight.json` does not pass, or does not hold the sha256 of the current settings file and the current
 `designerModel`. `evaluate` puts `preflight: pass at <time>`, `preflight: fail at <time>`, or `preflight: not run` in the
 report.
@@ -372,6 +381,10 @@ and the file) to `private/state.json`, stops the process group (`SIGTERM`, then 
 prints `ended: read-denied`, and `submit` prints `submit: the run ended: read-denied.`. After the 5 minutes, or in a run
 that already has an end, the command prints `designer: a Read of <file> was refused` and does not stop the designer
 agent.
+
+When the process of the designer ends and the run has no end (no pass, no limit, no `read-denied`), the run ends at once
+with `designer-exit`. `private/state.json` holds the end. The command still gives the exit code of
+the Claude command. A limit that the run already passed is written first, so the run keeps it.
 
 ## The model command
 

@@ -71,7 +71,7 @@ export interface SubmitOptions {
 }
 
 export interface Ended {
-  why: 'pass' | 'time' | 'money' | 'model-calls' | 'read-denied'
+  why: 'pass' | 'time' | 'money' | 'model-calls' | 'read-denied' | 'designer-exit'
   at: string
   submit?: number
   file?: string

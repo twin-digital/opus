@@ -162,6 +162,7 @@ export const designerSettings = (facts: {
         `Bash(wishem-image-trial submit ${facts.run})`,
         `Bash(wishem-image-trial status ${facts.run})`,
         `Bash(wishem-image-trial pictures ${facts.run})`,
+        'Bash(ls *)',
       ],
       deny: [
         ...folders.map((folder) => `Read(/${folder}/**)`),

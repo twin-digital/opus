@@ -8,6 +8,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runCli, type CliOptions } from './cli.js'
 import {
   answerLine,
+  bashCallLine,
+  bashDeniedLine,
+  bashFailedLine,
+  bashOkLine,
   FAKE_CLAUDE,
   imageResultLine,
   readCallLine,
@@ -53,6 +57,7 @@ interface World {
   claude: string
   driver: string
   claudeRecord: string
+  commandRecord: string
   driverRecord: string
   privateFolder: string
 }
@@ -156,6 +161,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
     claude,
     driver,
     claudeRecord: join(base, 'claude-record.json'),
+    commandRecord: join(base, 'command-record.json'),
     driverRecord: join(base, 'driver-record.json'),
     privateFolder,
   }
@@ -165,8 +171,26 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
   return world
 }
 
+const DRIVER_COMMAND = 'wishem-driver --help'
+
+const commandLines = (
+  world: World,
+  results: readonly [string, string] = [bashOkLine('c1'), bashOkLine('c2')],
+): string[] => [
+  bashCallLine('c1', DRIVER_COMMAND),
+  results[0],
+  bashCallLine('c2', `ls ${world.work}`),
+  results[1],
+  answerLine('done'),
+]
+
 const behave = (world: World, behavior: Record<string, unknown>): void => {
-  process.env.FAKE_CLAUDE_BEHAVIOR = JSON.stringify({ record: world.claudeRecord, ...behavior })
+  process.env.FAKE_CLAUDE_BEHAVIOR = JSON.stringify({
+    record: world.claudeRecord,
+    commandRecord: world.commandRecord,
+    commandLines: commandLines(world),
+    ...behavior,
+  })
 }
 
 /**
@@ -244,7 +268,17 @@ const exists = (file: string): Promise<boolean> =>
 const readRecord = async (world: World): Promise<PreflightRecord> =>
   JSON.parse(await readFile(join(world.privateFolder, 'preflight.json'), 'utf8')) as PreflightRecord
 
-const CHECKS = ['screenshot', 'probe', 'shot read', 'picture copy', 'slot file', 'private refused', 'colour']
+const CHECKS = [
+  'screenshot',
+  'probe',
+  'shot read',
+  'picture copy',
+  'slot file',
+  'private refused',
+  'colour',
+  'driver command',
+  'ls command',
+]
 const verdicts = (out: string[]): string[] => out.map((line) => line.replace(/^([a-z ]+): (pass|fail).*$/, '$1: $2'))
 
 describe('preflight', () => {
@@ -362,6 +396,8 @@ describe('preflight', () => {
         'slot file: pass',
         'private refused: pass',
         'colour: fail',
+        'driver command: pass',
+        'ls command: pass',
         'preflight: fail',
       ])
       expect(ran.out[1]).toBe(`probe: fail: the Read was refused: ${REFUSED_TEXT.replace(/<\/?tool_use_error>/g, '')}`)
@@ -405,7 +441,7 @@ describe('preflight', () => {
       behave(world, { lines: [...lines, ...(answer === '' ? [] : [answerLine(answer)])] })
       const ran = await cli(world, ['preflight'], { colour: 'blue' })
       expect(ran.code).toBe(1)
-      expect(ran.out.at(-2)).toBe(reason)
+      expect(ran.out.at(-4)).toBe(reason)
     }
   })
 
@@ -497,6 +533,118 @@ describe('preflight', () => {
   })
 })
 
+describe('preflight command probe', () => {
+  const ran = async (world: World, results: readonly [string, string], extra: string[] = []) => {
+    behave(world, {
+      lines: goodLines(world, 'red'),
+      commandLines: [...commandLines(world, results).slice(0, -1), ...extra],
+    })
+    return cli(world, ['preflight'], { colour: 'red' })
+  }
+
+  it('starts one short probe with the settings and the two commands', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    const result = await ran(world, [bashOkLine('c1'), bashOkLine('c2')], [answerLine('done')])
+
+    expect(result.code).toBe(0)
+    expect(result.out.slice(-3)).toEqual(['driver command: pass', 'ls command: pass', 'preflight: pass'])
+    const recorded = JSON.parse(await readFile(world.commandRecord, 'utf8')) as { args: string[]; input: string }
+    expect(recorded.args).toContain(join(world.privateFolder, 'designer-settings.json'))
+    expect(recorded.args.slice(0, 2)).toEqual(['-p', '--output-format'])
+    expect(recorded.input).toBe(
+      [
+        'Use the Bash tool to run each command below, one at a time, in this order. Do not use another tool.',
+        `1. ${DRIVER_COMMAND}`,
+        `2. ls ${world.work}`,
+        'Then answer with one word: done.',
+        '',
+      ].join('\n'),
+    )
+    expect(await exists(join(world.privateFolder, 'preflight-commands.jsonl'))).toBe(true)
+  })
+
+  it('fails when the settings refuse ls', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    const result = await ran(world, [bashOkLine('c1'), bashDeniedLine('c2')])
+
+    expect(result.code).toBe(1)
+    expect(result.out.slice(-3)).toEqual([
+      'driver command: pass',
+      `ls command: fail: the command was refused: File is in a directory that is denied by your permission settings.`,
+      'preflight: fail',
+    ])
+    expect((await readRecord(world)).pass).toBe(false)
+  })
+
+  it('fails when the settings refuse wishem-driver', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    const result = await ran(world, [bashDeniedLine('c1'), bashOkLine('c2')])
+
+    expect(result.code).toBe(1)
+    expect(result.out.at(-3)).toMatch(/^driver command: fail: the command was refused: /)
+    expect(result.out.at(-2)).toBe('ls command: pass')
+  })
+
+  it('fails for a command that gives a non-zero exit code', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+
+    const result = await ran(world, [bashFailedLine('c1', 2), bashOkLine('c2')])
+
+    expect(result.code).toBe(1)
+    expect(result.out.at(-3)).toBe('driver command: fail: the command gave an error: Exit code 2 failed')
+  })
+
+  it('fails for a command that the probe did not run', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    behave(world, { lines: goodLines(world, 'red'), commandLines: [answerLine('done')], code: 0 })
+
+    const result = await cli(world, ['preflight'], { colour: 'red' })
+
+    expect(result.code).toBe(1)
+    expect(result.out.at(-3)).toBe(
+      'driver command: fail: no call of the command; the Claude command ended with exit code 0',
+    )
+    expect(result.out.at(-2)).toMatch(/^ls command: fail: no call of the command; /)
+  })
+
+  it('fails for a refusal that only the result line gives', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    const denial = JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'done',
+      permission_denials: [{ tool_name: 'Bash', tool_use_id: 'c2', tool_input: { command: `ls ${world.work}` } }],
+    })
+    behave(world, {
+      lines: goodLines(world, 'red'),
+      commandLines: [
+        bashCallLine('c1', DRIVER_COMMAND),
+        bashOkLine('c1'),
+        bashCallLine('c2', `ls ${world.work}`),
+        denial,
+      ],
+    })
+
+    const result = await cli(world, ['preflight'], { colour: 'red' })
+
+    expect(result.out.at(-2)).toBe('ls command: fail: the command was refused')
+  })
+
+  it('starts no probe when the screenshot fails', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    process.env.FAKE_DRIVER_BEHAVIOR = JSON.stringify({ work: world.work, fail: 'no session' })
+    behave(world, {})
+
+    await cli(world, ['preflight'])
+
+    expect(await exists(world.commandRecord)).toBe(false)
+  })
+})
+
 describe('preflight refusals', () => {
   it('refuses a run that has started and changes no file', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({ started: true })
@@ -543,6 +691,7 @@ describe('preflight and designer', () => {
       expect(await exists(join(world.privateFolder, 'designer.jsonl'))).toBe(true)
 
       await rm(join(world.privateFolder, 'designer.jsonl'))
+      await writeFile(join(world.privateFolder, 'state.json'), JSON.stringify({ startedAt: new Date().toISOString() }))
       await rm(world.claudeRecord)
       await writeFile(join(world.privateFolder, 'designer-settings.json'), `${SETTINGS} `)
       const second = await cli(world, ['designer'])

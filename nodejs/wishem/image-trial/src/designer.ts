@@ -174,9 +174,24 @@ const groupAlive = (pid: number): boolean => {
 }
 
 /**
+ * The process of a watched designer has ended. A run with no end gets the end `designer-exit`. A limit end is written
+ * first, so a run past a limit keeps it.
+ */
+const endAtExit = async (run: string, clock: Clock, io: CliIo): Promise<void> => {
+  try {
+    if ((await runStatus(run, { clock })).ended === undefined) {
+      await endRun(run, { why: 'designer-exit', at: new Date(clock.now()).toISOString() }, { clock })
+    }
+  } catch (error) {
+    io.err(`designer: the end was not written: ${error instanceof Error ? error.message : String(error)}\n`)
+  }
+}
+
+/**
  * Starts the Claude command for the designer agent in its own process group and waits for its end. Writes each output
  * line to `transcript` (mode 0600, new file). With `watch`, the first refused Read of a picture in the first
  * `windowMs` ends the run (`read-denied`), stops the process group, and gives the code 4 and the file in `refused`.
+ * With `watch`, the end of the process ends a run that has no end (`designer-exit`).
  * Rejects with a `RunError` when the run has no work folder or the transcript exists.
  */
 export const startDesigner = async (
@@ -319,6 +334,9 @@ export const startDesigner = async (
   onLine(pending)
   closeSync(fd)
   await Promise.all(queue)
+  if (stopped === undefined && !endFailed && options.watch) {
+    await endAtExit(run, clock, io)
+  }
   if (stopped === undefined) {
     return { code: endFailed ? 1 : code }
   }
