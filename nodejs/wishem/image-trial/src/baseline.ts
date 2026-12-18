@@ -17,6 +17,7 @@ import { readJsonLines, readKey } from './gateway.js'
 import { createJudgeCache } from './judge-cache.js'
 import { ensureOperatorToken } from './model-command.js'
 import { createPricer, usdText, type Pricer } from './price.js'
+import { hasOneShape } from './one-shape.js'
 import { readRun } from './run.js'
 import { designerProblem, designerRefusal, modelBin } from './submit.js'
 
@@ -50,6 +51,12 @@ const FRAMES = 4
 const DEFAULT_SERVICE = 'https://api.pixellab.ai'
 const SERVICE_TIMEOUT_MS = 300_000
 const PROMPT_LIMIT = 2000
+
+/**
+ * The reason that the record gives for a first frame with more than one shape.
+ */
+export const ONE_SHAPE_REASON = 'one-shape'
+const ONE_SHAPE_ANIMATIONS: readonly string[] = ['enemy-a', 'enemy-b', 'enemy-c']
 const MIN_SIDE = 16
 const MAX_SIDE = 768
 const MAX_AREA = 512 * 512
@@ -738,6 +745,19 @@ export const runBaseline = async (
     return { ...answer, ok: error === undefined }
   }
   const onePicture = ({ images }: ServiceAnswer) => (images.length === 0 ? 'The answer holds no picture.' : undefined)
+  const refused = new Map<string, number>()
+  const firstFrame = (unit: Unit) => (answer: ServiceAnswer) => {
+    const problem = onePicture(answer)
+    if (problem !== undefined || !ONE_SHAPE_ANIMATIONS.includes(unit.name)) {
+      return problem
+    }
+    const picture = readable(answer.images[0])
+    if (picture === undefined || hasOneShape(picture)) {
+      return undefined
+    }
+    refused.set(unit.name, (refused.get(unit.name) ?? 0) + 1)
+    return ONE_SHAPE_REASON
+  }
   const fourFrames = ({ images }: ServiceAnswer) =>
     images.length < FRAMES ? `The answer holds ${String(images.length)} frames.` : undefined
   const tileOf = (unit: Unit, tiles: ServiceAnswer['tiles'], slot: string) => {
@@ -811,7 +831,7 @@ export const runBaseline = async (
       }
       let firstPng: Uint8Array | undefined = await readBytes(firstFile)
       if (firstPng === undefined) {
-        const sent = await ask(unit, option, PLAIN, plainBody, onePicture, unit.resized ? unit.size : undefined)
+        const sent = await ask(unit, option, PLAIN, plainBody, firstFrame(unit), unit.resized ? unit.size : undefined)
         const png = sent.images[0] as Uint8Array | undefined
         if (png === undefined || !sent.ok) {
           continue
@@ -886,7 +906,11 @@ export const runBaseline = async (
       })
       const named = unit.members.filter(({ name }) => inRun.has(name))
       if (complete.length === 0) {
-        skipped.push(...named.map(({ name }) => ({ slot: name, reason: 'the service gave no picture' })))
+        const reason =
+          (refused.get(unit.name) ?? 0) >= BASELINE_OPTIONS ?
+            `${ONE_SHAPE_REASON}: each first frame has more than one shape`
+          : 'the service gave no picture'
+        skipped.push(...named.map(({ name }) => ({ slot: name, reason })))
         continue
       }
       const scoreOf = new Map<string, Map<number, number>>()

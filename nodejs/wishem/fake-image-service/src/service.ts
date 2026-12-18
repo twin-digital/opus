@@ -61,6 +61,10 @@ export interface FakeImageServiceOptions {
    */
   readonly images?: 'same' | 'sequence'
   /**
+   * The mode `sequence` gives these PNG files (base64), in order, then starts again, in place of `FAKE_PNGS`.
+   */
+  readonly files?: readonly string[]
+  /**
    * The mode `plain`: a picture is plain base64 with `format`, not a `data:` URL.
    */
   readonly plain?: boolean
@@ -235,6 +239,7 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
     key,
     port = 0,
     images = 'same',
+    files = FAKE_PNGS_BASE64,
     plain = false,
     job: jobReads,
     pictures = 1,
@@ -281,7 +286,7 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
   }
 
   const nextImage = (): string =>
-    images === 'sequence' ? (FAKE_PNGS_BASE64[given++ % FAKE_PNGS_BASE64.length] ?? FAKE_PNG_BASE64) : FAKE_PNG_BASE64
+    images === 'sequence' ? (files[given++ % files.length] ?? FAKE_PNG_BASE64) : FAKE_PNG_BASE64
 
   const readJob = (job: Job): Reply => {
     if (job.processing > 0) {
