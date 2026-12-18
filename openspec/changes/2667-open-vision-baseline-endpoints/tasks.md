@@ -49,5 +49,5 @@ Interfaces: consumes the units and `requestService` of Task 3, the fake tileset 
 ## Workflow follow-up
 
 - Add one changeset for each distinct change: `@thrashplay/wishem-image-trial` minor (an open vision: `init --vision`, the vision in the designer prompt and in the baseline arm), `@thrashplay/wishem-image-trial` minor (the baseline arm uses the animate and the tileset endpoints), and `@thrashplay/wishem-fake-image-service` minor (the animate path, the tileset path, and the read of a tileset).
-- Test guide step 7 is the work of #2671.
+- The owner step of the test guide is the work of #2671. The lead adds its text as a comment on #2671 and to the PR body.
 - Archive the change after the final review.

@@ -372,7 +372,7 @@ No breaking change: a run with no `--vision` and a manifest with no animation or
 
 ## The architecture document
 
-The baseline arm already calls the image service. The change adds endpoints of the same external system, and no container, store, package, or dependency. No task changes `docs/architecture/README.md` or runs `render.mjs`.
+The baseline arm of the image trial command calls the image service. The change adds endpoints of the same external system, and no container, store, package, or dependency. The fix wave adds the relationship "Image trial command -> Image service [HTTPS]" to `docs/architecture/README.md` and `render.mjs`, which did not show it.
 
 ## Rules of the tests
 
@@ -401,7 +401,7 @@ The 8 owner decisions, with the options, are in design-record.md. Each D names t
 
 ## Risks / Trade-offs
 
-- [The answer shape of `animate-with-text-v3` and of `GET /tilesets/<id>` is from the OpenAPI document, not from a recorded answer.] → Test guide step 7 (#2671) checks it on the first real baseline. A different shape gives failed lines, not wrong pictures.
+- [The answer shape of `animate-with-text-v3` and of `GET /tilesets/<id>` is from the OpenAPI document, not from a recorded answer.] → The owner step of the test guide (#2671) checks it on the first real baseline. A different shape gives failed lines, not wrong pictures.
 - [The arm is slower: an animate or tileset job takes 30 to 180 s, and the arm sends its requests one at a time.] → 40 jobs at about 2 minutes is about 80 minutes. The arm runs after the run, and a repeated `baseline` reuses each complete option.
 - [The judge sees 12 floor pictures and 4 frames for each option: about 2.5 times the judge calls of trial 1.] → The judge calls use the login of the owner, not the image budget. The report gives the count of model calls.
 - [#2665 and #2666 also change `baseline.ts` (the `gateOnlySlots` call, the sheet).] → This change keeps the final check call as it is. The change that merges second resolves the text.
