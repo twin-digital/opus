@@ -507,6 +507,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'trial-game',
+      testMatch: 'trial-game.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Each test starts its own server, on its own port (`baseURL` of `tests/tasks-support.ts`).
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'task-wish',
       testMatch: 'task-wish.guide.spec.ts',
       use: {

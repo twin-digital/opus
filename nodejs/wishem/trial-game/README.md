@@ -272,6 +272,8 @@ The folder `project/product/tests/` holds one kept play-test for each rule of th
 
 ## The tests of the package
 
+The browser test of the game is the project `trial-game` of `@thrashplay/wishem-workbench-app` (`tests/trial-game.guide.spec.ts`). It plays a copy of the project in the workbench, and it checks that a new PNG file of `enemy-b` changes only the middle row.
+
 `pnpm test --filter @thrashplay/wishem-trial-game` runs these tests. They need no build and no browser.
 
 - `src/play-tests.test.ts` runs each kept play-test in a product construct in the test process.
