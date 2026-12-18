@@ -316,7 +316,7 @@ export const writeCopy = async (copy: string, png: Buffer, edited = false): Prom
   return frozen
 }
 
-const NO_FLOOR = { tile: 8, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] }
+export const NO_FLOOR = { tile: 8, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] }
 
 export interface CopySlot {
   name: string

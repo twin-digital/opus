@@ -42,6 +42,10 @@ export interface RunFacts extends RunConfig {
    * The baseline arm that `evaluate` made: the time, the options for each slot, and its cost apart from the run cost.
    */
   baselineArm?: { at: string; options: number; requests: number; failed: number; usd: number }
+  /**
+   * The sha256 of the vision file. Present only for a run with an open vision.
+   */
+  visionSha256?: string
 }
 
 const PRIVATE = 'private'
@@ -114,6 +118,10 @@ export interface InitOptions {
   config: string
   brief: string
   criteria: string
+  /**
+   * The vision file of an open vision. Absent: a hidden vision.
+   */
+  vision?: string
   repo?: string
 }
 
@@ -186,18 +194,40 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     }
   }
   const { run, project } = options
-  for (const name of ['config', 'brief', 'criteria'] as const) {
-    if (isInside(run, options[name]) || isInside(project, options[name])) {
+  if (options.vision !== undefined && !isAbsolute(options.vision)) {
+    throw new RunError('the vision must be an absolute path')
+  }
+  for (const name of ['config', 'brief', 'criteria', 'vision'] as const) {
+    const file = options[name]
+    if (file === undefined) {
+      continue
+    }
+    if (isInside(run, file) || isInside(project, file)) {
       throw new RunError(`the ${name} must be outside the run folder and the project`)
     }
   }
   const configText = await read('config', options.config)
   const briefText = await read('brief', options.brief)
   const criteriaText = await read('criteria', options.criteria)
+  const visionText =
+    options.vision === undefined ?
+      undefined
+    : await readFile(options.vision).catch(() => {
+        throw new RunError('the vision does not exist')
+      })
   const { config, checkSlots } = parseConfig(configText, options.config, async () =>
     (await readAssetSlots(project)).slots.map(({ name }) => name),
   )
-  const kit = [...new Set([options.config, options.brief, options.criteria].map((file) => dirname(file)))]
+  if (visionText !== undefined && config.leakCheck !== 'off') {
+    throw new RunError('an open vision needs leakCheck off')
+  }
+  const kit = [
+    ...new Set(
+      [options.config, options.brief, options.criteria, ...(options.vision === undefined ? [] : [options.vision])].map(
+        (file) => dirname(file),
+      ),
+    ),
+  ]
   for (const folder of [...kit, config.pin]) {
     for (const [name, path] of [
       ['run folder', run],
@@ -253,6 +283,7 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
     createdAt: new Date().toISOString(),
     work: join(run, WORK),
     startSlots,
+    ...(visionText === undefined ? {} : { visionSha256: sha256Of(visionText) }),
   }
   const token = randomBytes(16).toString('hex')
 
@@ -260,7 +291,7 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   const folder = join(run, PRIVATE)
   await mkdir(folder, { mode: 0o700 })
   await chmod(folder, 0o700)
-  const put = async (name: string, text: string): Promise<void> => {
+  const put = async (name: string, text: string | Uint8Array): Promise<void> => {
     await writeFile(join(folder, name), text, { mode: 0o600 })
     await chmod(join(folder, name), 0o600)
   }
@@ -268,6 +299,9 @@ export const initRun = async (options: InitOptions): Promise<RunFacts> => {
   await put('brief.md', briefText)
   await put('secrets.json', `${JSON.stringify({ version: 1, secrets: { pixellab: token } }, null, 2)}\n`)
   await put('criteria.txt', criteria)
+  if (visionText !== undefined) {
+    await put('vision.md', visionText)
+  }
   const work = join(run, WORK)
   await mkdir(work, { mode: 0o700 })
   await chmod(work, 0o700)
@@ -310,6 +344,12 @@ const addServices = async (project: string, image: string): Promise<void> => {
   })
   await writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`)
 }
+
+/**
+ * The text of `private/vision.md`, or `undefined` for a run with a hidden vision.
+ */
+export const readVision = async (run: string, facts: RunFacts): Promise<string | undefined> =>
+  facts.visionSha256 === undefined ? undefined : await readFile(join(run, PRIVATE, 'vision.md'), 'utf8')
 
 /**
  * Reads the facts of a run.

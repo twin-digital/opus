@@ -76,6 +76,7 @@ const PARTS: readonly Part[] = [
   ['limits', ({ facts }) => facts.limits],
   ['designer model', ({ facts }) => facts.designerModel],
   ['agent model', ({ facts }) => facts.agentModel],
+  ['vision', ({ facts }) => facts.visionSha256 ?? null],
 ]
 
 const valueText = (value: Measure['value'] | undefined): string =>
