@@ -268,7 +268,8 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     }
     expect(line.files).toEqual([...names].sort())
     expect(new Set(line.files).size).toBe(35)
-    expect(line.contents).toEqual(images.map((_, index) => `pic${index}`))
+    const content = (name: string) => line.contents[line.files.indexOf(name)]
+    expect(names.map(content)).toEqual(images.map((_, index) => `pic${index}`))
     expect(valueAfter(line.argv, '-p')).toContain(`the files ${names.join(', ')} in this order.`)
   })
 
