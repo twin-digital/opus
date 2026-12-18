@@ -19,7 +19,7 @@
   ],
   "pixelScale": 1,
   "outline": { "rule": "required" },
-  "light": "top-left",
+  "light": "top",
   "mood": "tense and cold, a small ship against a dark sky",
   "background": "floor-base",
   "slots": {

@@ -7,7 +7,7 @@ import { IMAGE_BYTES_FIELD, IMAGE_TYPE, modelFolderOf, readProductModel, readSlo
 import type { SlotAsset } from './test-support.js'
 import type { Model } from '@thrashplay/wishem-core'
 import { BLOCK, ENEMY, FORMATION, PLAYER, STAGE } from '../project/product/scripts/rules.ts'
-import { FLOOR } from '../project/product/views/react/floor.tsx'
+import { FLOOR } from '../project/product/views/react/floor-layout.tsx'
 
 /**
  * The slots of the issue, with the size of each one in pixels.

@@ -104,7 +104,7 @@ describe('readBrief', () => {
     expect(brief.palette).toHaveLength(16)
     expect(brief.pixelScale).toBe(1)
     expect(brief.outline.rule).toBe('required')
-    expect(brief.light).toBe('top-left')
+    expect(brief.light).toBe('top')
     expect(Object.keys(brief.slots)).toHaveLength(35)
   })
 

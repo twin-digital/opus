@@ -1,5 +1,5 @@
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
-import { FLOOR } from './floor.tsx'
+import { FLOOR } from './floor-layout.tsx'
 import { Picture } from './picture.tsx'
 
 type Props = Partial<Record<string, string>> & { wishem: ViewTools }
