@@ -1537,6 +1537,42 @@ describe('ProductPanel', () => {
       })
     })
 
+    describe('the filter of the component types', () => {
+      const box = () => section()?.querySelector<HTMLInputElement>('input[aria-label="Filter component types"]')
+      const type = (text: string) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        act(() => {
+          setter?.call(box(), text)
+          box()?.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+      }
+
+      it('orders the section: title row, New component type, the box, the rows', () => {
+        draw()
+        const parts = Array.from(
+          (section() as Element).querySelectorAll(
+            '[data-type-count], [data-new-type], input[type="search"], [data-type-row]',
+          ),
+        ).map((element) => (element.tagName === 'INPUT' ? 'box' : Object.keys((element as HTMLElement).dataset)[0]))
+        expect(parts).toEqual(['typeCount', 'newType', 'box', 'typeRow', 'typeRow', 'typeRow'])
+      })
+
+      it('filters the rows by the label', () => {
+        draw()
+        type('count')
+        expect(section()?.querySelectorAll('[data-type-row]')).toHaveLength(1)
+        expect(section()?.querySelector(`[data-type-row="${COUNTER_TYPE}"]`)).not.toBeNull()
+      })
+
+      it('clears the text when the source changes', () => {
+        draw()
+        type('count')
+        draw({ source: 'workbench' })
+        expect(box()?.value).toBe('')
+        expect(section()?.querySelectorAll('[data-type-row]')).toHaveLength(3)
+      })
+    })
+
     it('sends the new label through newType and shows its form', async () => {
       const create = vi.fn(() => Promise.resolve({ ok: true as const }))
       draw({ newType: { create, labelError: () => undefined } })
