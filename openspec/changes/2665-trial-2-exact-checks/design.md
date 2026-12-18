@@ -296,7 +296,7 @@ The results are the results after the change. Steps 1 to 5 are automated tests (
 3. A final check of a floor with a black right column in `floor-base`. Result: the line `set` has `seams` and names `floor-base` and `floor-base-2` (`right`) (`final-check.test.ts`).
 4. A submit of the run slots `player-ship` and `enemy-a`. Result: the folder of the submit has at least `enemy-a-2.png` to `enemy-a-4.png` and the four floor tiles of `contrast`; `frames` of `enemy-a` and `contrast` of both slots are advisory (`submit.test.ts`).
 5. `calibrate` with three labels of synthetic pictures and a fake model command. Result: one `gate` line for each setting of D10, and `calibration.json` has `gates` (`calibrate.test.ts`).
-6. After #2671 makes the calibration pictures: `wishem-image-trial calibrate <run> --pictures <folder>`. Result: a proposed number for each gate setting. The owner approves the numbers. (Done in #2671, not in this change.)
+Owner step. After #2671 makes the calibration pictures: `wishem-image-trial calibrate <run> --pictures <folder>`. Result: a proposed number for each gate setting. The owner approves the numbers. (Done in #2671, not in this change.)
 
 ## Owner decisions (recommendations)
 
