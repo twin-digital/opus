@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto'
 import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE, FAKE_PNGS } from './fake-png.js'
-import { FAKE_IMAGE_PATH, startFakeImageService } from './service.js'
+import {
+  FAKE_ANIMATE_PATH,
+  FAKE_IMAGE_PATH,
+  FAKE_TILESET_PATH,
+  FAKE_TILESETS_PATH,
+  startFakeImageService,
+} from './service.js'
 import type { FakeImageService, FakeImageServiceOptions, FakeRequest } from './service.js'
 
 const KEY = 'fake-key-5f2c'
@@ -731,6 +737,211 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(unknown.status).toBe(404)
       expect(await unknown.json()).toEqual({ detail: 'Not Found' })
       expect((await postTo(running, `/v2/background-jobs/${id}`)).status).toBe(405)
+    })
+  })
+
+  describe('the animate and tileset endpoints', () => {
+    const FIRST_FRAME = { type: 'base64', base64: PNG_BASE64, format: 'png' }
+    const ANIMATE = { first_frame: FIRST_FRAME, action: 'walks. A loop of 4 frames.', frame_count: 4 }
+    const TILESET = { lower_description: 'grass', upper_description: 'sand', tile_size: { width: 32, height: 32 } }
+    const BIT = { NW: 8, NE: 4, SW: 2, SE: 1 } as const
+
+    interface Tile {
+      id: string
+      name: string
+      corners: Record<keyof typeof BIT, 'lower' | 'upper'>
+      image: { type: string; base64: string; format: string }
+    }
+    interface TilesetRead {
+      tileset: { total_tiles: number; tile_size: unknown; tiles: Tile[] }
+      metadata: unknown
+    }
+
+    const readTileset = (target: FakeImageService, id: string, key = KEY) =>
+      within(
+        fetch(`${target.url}${FAKE_TILESETS_PATH}/${id}`, { headers: { authorization: `Bearer ${key}` } }),
+        'the tileset read',
+      )
+
+    const startTileset = async (options: Partial<FakeImageServiceOptions> = {}) => {
+      const running = await start(KEY, 'same', options)
+      const answer = (await (await postTo(running, FAKE_TILESET_PATH, TILESET)).json()) as {
+        background_job_id: string
+        tileset_id: string
+      }
+      return { running, ...answer }
+    }
+
+    const indexOf = (corners: Tile['corners']) =>
+      (Object.keys(BIT) as (keyof typeof BIT)[]).reduce(
+        (sum, name) => sum + (corners[name] === 'upper' ? BIT[name] : 0),
+        0,
+      )
+
+    it('exports the paths', () => {
+      expect([FAKE_ANIMATE_PATH, FAKE_TILESET_PATH, FAKE_TILESETS_PATH]).toEqual([
+        '/v2/animate-with-text-v3',
+        '/v2/create-tileset',
+        '/v2/tilesets',
+      ])
+    })
+
+    it('answers an animate request with 202 and a job, processing for the first reads, then 4 pictures', async () => {
+      const running = await start(KEY, 'sequence', { job: 2 })
+      const response = await postTo(running, FAKE_ANIMATE_PATH, ANIMATE)
+      expect(response.status).toBe(202)
+      const json = (await response.json()) as { background_job_id: string }
+      expect(json).toEqual({ background_job_id: expect.any(String) as unknown })
+      const reads = []
+      for (let index = 0; index < 3; index++) {
+        reads.push(await (await readJob(running, json.background_job_id)).json())
+      }
+      expect(reads.slice(0, 2)).toEqual([{ status: 'processing' }, { status: 'processing' }])
+      const done = reads[2] as { status: string; usage: unknown; last_response: { images: { base64: string }[] } }
+      expect(done.status).toBe('completed')
+      expect(done.usage).toEqual(USAGE)
+      expect(done.last_response.images.map(({ base64 }) => base64)).toEqual(
+        FAKE_PNGS.slice(0, 4).map((png) => Buffer.from(png).toString('base64')),
+      )
+    })
+
+    it('gives the number of the option frames in a completed animate job', async () => {
+      const running = await start(KEY, 'same', { frames: 6 })
+      const id = await jobIdOf(await postTo(running, FAKE_ANIMATE_PATH, ANIMATE))
+      const json = (await (await readJob(running, id)).json()) as { last_response: { images: unknown[] } }
+      expect(json.last_response.images).toHaveLength(6)
+    })
+
+    it('answers a tileset request with 202, a job, and a tileset id', async () => {
+      const running = await start(KEY, 'same', { job: 1 })
+      const response = await postTo(running, FAKE_TILESET_PATH, TILESET)
+      expect(response.status).toBe(202)
+      const json = (await response.json()) as { background_job_id: string; tileset_id: string }
+      expect(json).toEqual({
+        background_job_id: expect.any(String) as unknown,
+        tileset_id: expect.any(String) as unknown,
+      })
+      expect(await (await readJob(running, json.background_job_id)).json()).toEqual({ status: 'processing' })
+      expect(await (await readJob(running, json.background_job_id)).json()).toMatchObject({ status: 'completed' })
+    })
+
+    it('gives the 16 patterns in index order with their corners', async () => {
+      const { running, tileset_id: id } = await startTileset()
+      const read = await readTileset(running, id)
+      expect(read.status).toBe(200)
+      const json = (await read.json()) as TilesetRead
+      expect(json.tileset.total_tiles).toBe(16)
+      expect(json.tileset.tile_size).toEqual({ width: 32, height: 32 })
+      expect(json.metadata).toEqual({})
+      expect(json.tileset.tiles.map((tile) => indexOf(tile.corners))).toEqual(Array.from({ length: 16 }, (_, i) => i))
+      expect(json.tileset.tiles[0]?.corners).toEqual({ NW: 'lower', NE: 'lower', SW: 'lower', SE: 'lower' })
+      expect(json.tileset.tiles[15]?.corners).toEqual({ NW: 'upper', NE: 'upper', SW: 'upper', SE: 'upper' })
+      expect(json.tileset.tiles[2]?.corners).toEqual({ NW: 'lower', NE: 'lower', SW: 'upper', SE: 'lower' })
+      expect(json.tileset.tiles[1]?.image).toEqual({ type: 'base64', base64: PNG_BASE64, format: 'png' })
+      expect(new Set(json.tileset.tiles.map((tile) => tile.id)).size).toBe(16)
+    })
+
+    it('uses the next file of images for each tile', async () => {
+      const running = await start(KEY, 'sequence')
+      const { tileset_id: id } = (await (await postTo(running, FAKE_TILESET_PATH, TILESET)).json()) as {
+        tileset_id: string
+      }
+      const json = (await (await readTileset(running, id)).json()) as TilesetRead
+      expect(json.tileset.tiles.map((tile) => tile.image.base64).slice(0, 9)).toEqual(
+        [...FAKE_PNGS, FAKE_PNGS[0] ?? new Uint8Array()].map((png) => Buffer.from(png).toString('base64')),
+      )
+    })
+
+    it('leaves out the pattern of dropTile', async () => {
+      const { running, tileset_id: id } = await startTileset({ dropTile: 6 })
+      const json = (await (await readTileset(running, id)).json()) as TilesetRead
+      expect(json.tileset.total_tiles).toBe(15)
+      const indexes = json.tileset.tiles.map((tile) => indexOf(tile.corners))
+      expect(indexes).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+    })
+
+    it('ends each animate and tileset job as failed with jobEnd failed', async () => {
+      const running = await start(KEY, 'same', { jobEnd: 'failed' })
+      for (const [path, body] of [
+        [FAKE_ANIMATE_PATH, ANIMATE],
+        [FAKE_TILESET_PATH, TILESET],
+      ] as const) {
+        const id = await jobIdOf(await postTo(running, path, body))
+        expect(await (await readJob(running, id)).json()).toMatchObject({ status: 'failed' })
+      }
+    })
+
+    it('does not change a job of an image request with jobEnd failed', async () => {
+      const running = await start(KEY, 'same', { job: 0, jobEnd: 'failed' })
+      const id = await jobIdOf(await postTo(running, FAKE_IMAGE_PATH))
+      expect(await (await readJob(running, id)).json()).toMatchObject({ status: 'completed' })
+    })
+
+    it('gives 422 for an animate body with no action or no first frame', async () => {
+      const running = await start()
+      const noAction = await postTo(running, FAKE_ANIMATE_PATH, { first_frame: FIRST_FRAME })
+      expect(noAction.status).toBe(422)
+      expect(await noAction.json()).toEqual({
+        detail: [{ loc: ['body', 'action'], msg: 'Field required', type: 'missing' }],
+      })
+      const noFrame = await postTo(running, FAKE_ANIMATE_PATH, { action: 'walks', first_frame: { type: 'base64' } })
+      expect(noFrame.status).toBe(422)
+      expect(await noFrame.json()).toEqual({
+        detail: [{ loc: ['body', 'first_frame', 'base64'], msg: 'Field required', type: 'missing' }],
+      })
+    })
+
+    it('gives 422 for a tileset body with no upper_description or no lower_description', async () => {
+      const running = await start()
+      const noUpper = await postTo(running, FAKE_TILESET_PATH, { lower_description: 'grass' })
+      expect(noUpper.status).toBe(422)
+      expect(await noUpper.json()).toEqual({
+        detail: [{ loc: ['body', 'upper_description'], msg: 'Field required', type: 'missing' }],
+      })
+      const noLower = await postTo(running, FAKE_TILESET_PATH, { upper_description: 'sand' })
+      expect(noLower.status).toBe(422)
+      expect(running.requests().map((entry) => entry.status)).toEqual([422, 422])
+    })
+
+    it('gives 401 before 422, and 422 for a body that is not JSON', async () => {
+      const running = await start()
+      expect((await postTo(running, FAKE_ANIMATE_PATH, {}, OTHER_KEY)).status).toBe(401)
+      expect((await postTo(running, FAKE_TILESET_PATH, 'not json')).status).toBe(422)
+    })
+
+    it('gives 404 for a tileset that does not exist, 401 with a wrong key, and 405 for a POST', async () => {
+      const { running, tileset_id: id } = await startTileset()
+      const unknown = await readTileset(running, 'no-such-tileset')
+      expect(unknown.status).toBe(404)
+      expect(await unknown.json()).toEqual({ detail: 'Not Found' })
+      expect((await readTileset(running, id, OTHER_KEY)).status).toBe(401)
+      expect((await postTo(running, `${FAKE_TILESETS_PATH}/${id}`)).status).toBe(405)
+    })
+
+    it('logs each request and read with the body and no key', async () => {
+      const { running, background_job_id: jobId, tileset_id: id } = await startTileset()
+      await readJob(running, jobId)
+      await readTileset(running, id)
+      await postTo(running, FAKE_ANIMATE_PATH, ANIMATE)
+      expect(
+        running
+          .requests()
+          .map(({ seq, method, path, auth, body, status }) => ({ seq, method, path, auth, body, status })),
+      ).toEqual([
+        { seq: 1, method: 'POST', path: FAKE_TILESET_PATH, auth: 'ok', body: TILESET, status: 202 },
+        { seq: 2, method: 'GET', path: `/v2/background-jobs/${jobId}`, auth: 'ok', body: '', status: 200 },
+        { seq: 3, method: 'GET', path: `${FAKE_TILESETS_PATH}/${id}`, auth: 'ok', body: '', status: 200 },
+        { seq: 4, method: 'POST', path: FAKE_ANIMATE_PATH, auth: 'ok', body: ANIMATE, status: 202 },
+      ])
+      expect(JSON.stringify(running.requests())).not.toContain(KEY)
+    })
+
+    it('counts a tileset read as a request for failAt and failNext', async () => {
+      const { running, tileset_id: id } = await startTileset({ failAt: 2 })
+      expect((await readTileset(running, id)).status).toBe(500)
+      running.failNext(503, { detail: 'busy' })
+      expect((await readTileset(running, id)).status).toBe(503)
+      expect((await readTileset(running, id)).status).toBe(200)
     })
   })
 

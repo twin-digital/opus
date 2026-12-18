@@ -132,6 +132,13 @@ describe('compareRuns', () => {
     )
   })
 
+  it('names only the vision for an open and a hidden vision', async () => {
+    const one = await makeRun('one')
+    const two = await makeRun('two', { facts: { visionSha256: 'vision-1', run: 2 } })
+
+    expect(diffLine(await compareRuns([one, two]))).toBe('differs: vision')
+  })
+
   it('prints no score row and the line about the scores when the criteria differ', async () => {
     const one = await makeRun('one')
     const two = await makeRun('two', {
