@@ -169,6 +169,40 @@ describe('ComponentTypeList', () => {
     draw()
     expect(buttonOf(view.container, 'New component type')?.disabled).toBe(false)
   })
+  describe('openNewType', () => {
+    const labelBox = () => view.container.querySelector<HTMLInputElement>('form input')
+
+    it('opens the form and focuses Label at a new value', () => {
+      draw({ openNewType: 1 })
+      expect(labelBox()).not.toBeNull()
+      expect(document.activeElement).toBe(labelBox())
+    })
+
+    it('does nothing again for the same value', () => {
+      draw({ openNewType: 1 })
+      act(() => {
+        pressElement(buttonOf(view.container, 'Cancel') as HTMLElement)
+      })
+      expect(labelBox()).toBeNull()
+      draw({ openNewType: 1 })
+      expect(labelBox()).toBeNull()
+    })
+
+    it('only focuses Label when the form is open, at the next value', () => {
+      draw({ openNewType: 1 })
+      typeInto(labelBox() as HTMLInputElement, 'Pla')
+      ;(buttonOf(view.container, 'Create') as HTMLElement).focus()
+      draw({ openNewType: 2 })
+      expect(labelBox()?.value).toBe('Pla')
+      expect(document.activeElement).toBe(labelBox())
+    })
+
+    it('does nothing with no newType', () => {
+      draw({ newType: undefined, openNewType: 1 })
+      expect(labelBox()).toBeNull()
+    })
+  })
+
   describe('the filter', () => {
     const box = () => view.container.querySelector<HTMLInputElement>('input[aria-label="Filter component types"]')
     const count = () => view.container.querySelector('[data-type-count]')?.textContent

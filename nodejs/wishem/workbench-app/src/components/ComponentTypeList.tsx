@@ -15,6 +15,10 @@ export interface ComponentTypeListProps {
    */
   newType?: NewType
   /**
+   * A count. Each new value opens the form of `New component type`.
+   */
+  openNewType?: number
+  /**
    * Opens the component type panel of the type. With no value, a row opens nothing.
    */
   onOpen?: (type: Id) => void
@@ -35,6 +39,7 @@ export const ComponentTypeList = ({
   rows,
   loose,
   newType,
+  openNewType,
   onOpen,
   initialFilter = '',
 }: ComponentTypeListProps): ReactNode => {
@@ -68,7 +73,7 @@ export const ComponentTypeList = ({
           {filtering ? `${String(shown.length)} of ${String(rows.length)}` : String(rows.length)}
         </span>
       </div>
-      <NewTypeForm newType={newType} />
+      <NewTypeForm newType={newType} {...(openNewType !== undefined && { openRequest: openNewType })} />
       {rows.length > 0 && (
         <ListFilter
           label='Filter component types'

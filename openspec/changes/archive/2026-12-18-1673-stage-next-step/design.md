@@ -197,7 +197,7 @@ In `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, after "Make a scr
 ### The same steps as a program
 
 6. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code`. Result: `11 passed` (the step 0 and the steps 1 to 10 of "Make a script and a view in the workbench"). Change the count `10 passed` of that section to `11 passed`.
-7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `8 passed` (a screenshot test and an accessibility test of the groups `run` and `forms`, in each theme). A run on a computer with no `CI` variable compares no screenshot.
+7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `4 passed` (an accessibility test of the groups `run` and `forms`, in each theme). The 4 screenshot tests do not run with no `CI` variable. A run with the variable `CI` runs them too and gives `8 passed`.
 
 ## Risks / Trade-offs
 

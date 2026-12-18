@@ -127,6 +127,10 @@ export interface ProductToolProps {
    * Called by the button `Show problems` of the message of a product model that is not correct.
    */
   onShowProblems?: () => void
+  /**
+   * A new `n` sets the select Model to `Game` and opens the form of `New component type`.
+   */
+  newTypeRequest?: { n: number }
 }
 
 const STRUCTURE = new Set(['add-entity', 'add-component', 'remove-entity', 'remove-component', 'remove-asset'])
@@ -258,6 +262,7 @@ export const ProductTool = ({
   reveal,
   pick,
   onShowProblems,
+  newTypeRequest,
 }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
@@ -280,6 +285,9 @@ export const ProductTool = ({
   const [seen, setSeen] = useState<number>()
   // The last `n` of `pick` that the tool read.
   const [seenPick, setSeenPick] = useState<number>()
+  // The last `n` of `newTypeRequest` that the tool read, and the count that opens the form.
+  const [seenNewType, setSeenNewType] = useState<number>()
+  const [openNewType, setOpenNewType] = useState<number>()
   const picked = useRef<Id>(undefined)
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
@@ -428,6 +436,20 @@ export const ProductTool = ({
     picked.current = pick.entity
   }
 
+  // A new request of the stage sets the select Model to `Game` and opens the form of `New component type`.
+  if (newTypeRequest === undefined) {
+    if (seenNewType !== undefined) {
+      setSeenNewType(undefined)
+    }
+  } else if (newTypeRequest.n !== seenNewType) {
+    setSeenNewType(newTypeRequest.n)
+    setSource('product')
+    setCreated(undefined)
+    setMark(undefined)
+    setSelected(undefined)
+    setOpenNewType(newTypeRequest.n)
+  }
+
   // The new entity or the copy is selected when the model holds it, whether the outcome or the part arrives first.
   if (created !== undefined && model?.entities.some((entity) => entity.id === created.id)) {
     setSelected({ kind: 'entity', id: created.id })
@@ -569,6 +591,7 @@ export const ProductTool = ({
         marks={marks}
         onSource={(next) => {
           setMark(undefined)
+          setOpenNewType(undefined)
           setSource(next)
           setSelected(undefined)
           setCreated(undefined)
@@ -626,6 +649,7 @@ export const ProductTool = ({
             onOpenType({ target: source, type, origin: 'list' })
           })
         }
+        {...(openNewType !== undefined && { openNewType })}
         newType={
           input && {
             create: async (label) => {

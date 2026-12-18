@@ -13,7 +13,19 @@ import { packageImports } from '@thrashplay/wishem-scripts'
 import { INSTALL_ARGS } from '../src/launcher/pnpm.ts'
 import { startRegistry } from './local-registry.ts'
 import type { Registry } from './local-registry.ts'
-import { cleanup, holdPoint, launcherEnv, PACKAGE, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
+import {
+  cleanup,
+  holdPoint,
+  launcherEnv,
+  PACKAGE,
+  REPO,
+  run,
+  start,
+  tempFolder,
+  waitFor,
+  waitForAsync,
+  within,
+} from './support.ts'
 import type { Proc } from './support.ts'
 
 // The expected time is in brackets. Each limit is at least 3 times its expected time.
@@ -194,17 +206,20 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
   }
 
   /**
-   * The process ID of the child of the workbench that runs the product scripts (`play`).
+   * The process IDs of the children of the workbench that run the product scripts (`play`), sorted.
+   *
+   * A restart forks a candidate process before it freezes the earlier one. A candidate that cannot load, or that gives way, ends soon. So a check waits for the expected list.
    */
-  const playProcess = async (): Promise<number | undefined> => {
+  const playProcesses = async (): Promise<number[]> => {
     const ps = await run('the process list', 'ps', ['-eo', 'pid=,ppid=,args='], COMMAND_MS)
+    const pids: number[] = []
     for (const line of ps.lines) {
       const match = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)
       if (match !== null && Number(match[2]) === workbench.child.pid && match[3].includes(PLAY_PROCESS)) {
-        return Number(match[1])
+        pids.push(Number(match[1]))
       }
     }
-    return undefined
+    return pids.sort((a, b) => a - b)
   }
 
   const finished = () => status() === 'installed' || status() === 'failed'
@@ -306,9 +321,16 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       START_MS,
     )
     play = await connect(`${address}constructs/play/link`)
-    const pid = await waitFor('the process of play', playProcess, START_MS).catch(async () => playProcess())
-    assert.ok(pid !== undefined)
-    return pid
+    const pids = await waitForAsync(
+      'the process of play',
+      async () => {
+        const found = await playProcesses()
+        return found.length > 0 ? found : undefined
+      },
+      START_MS,
+    )
+    assert.equal(pids.length, 1, `the processes of play: ${pids.join(', ')}`)
+    return pids[0]
   }
 
   await t.test(
@@ -368,7 +390,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
 
       playPid = await startPlay()
       await waitFor('the first count', () => (Number.isNaN(numberOf(play, COUNT_FIELD)) ? undefined : true), TICK_MS)
-      assert.equal(await playProcess(), playPid)
+      assert.deepEqual(await playProcesses(), [playPid])
     },
   )
 
@@ -393,6 +415,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     { timeout: budget(START_MS, STOP_MS, START_MS, TICK_MS * 4) },
     async () => {
       const links = workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length
+      const restartedLines = workbench.lines.filter((line) => line.startsWith(PLAY_RESTARTED_LINE)).length
       const countBefore = numberOf(play, COUNT_FIELD)
       assert.ok(!Number.isNaN(countBefore))
       const countScript = join(product, 'scripts', 'Count.ts')
@@ -404,7 +427,33 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       assert.equal(rest, 'noise.', restarted)
       assert.notEqual(Number(newPid), playPid)
       await waitFor('the end of the earlier process of play', processGone(playPid), STOP_MS)
-      assert.equal(await playProcess(), Number(newPid))
+      const restartedPid = Number(newPid)
+      const seenLists: number[][] = []
+      const listsText = async (error: unknown) => {
+        let last: string
+        try {
+          last = JSON.stringify(await playProcesses())
+        } catch (psError) {
+          last = `ps failed: ${String(psError)}`
+        }
+        return `${String(error)}\nlists seen: ${JSON.stringify(seenLists)}\nlast list: ${last}\n${workbench.lines.join('\n')}`
+      }
+      await waitForAsync(
+        'the restarted process as the only process of play',
+        async () => {
+          const found = await playProcesses()
+          seenLists.push(found)
+          return found.length === 1 && found[0] === restartedPid ? true : undefined
+        },
+        START_MS,
+      ).catch(async (error: unknown) => {
+        throw new Error(await listsText(error), { cause: error })
+      })
+      assert.equal(
+        workbench.lines.filter((line) => line.startsWith(PLAY_RESTARTED_LINE)).length,
+        restartedLines + 1,
+        await listsText('the lines of the restart'),
+      )
       playPid = Number(newPid)
       assert.equal(workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length, links)
       play = await connect(`${address}constructs/play/link`)
@@ -414,19 +463,49 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
         found.every((delta) => delta > 0 && delta % 2 === 0),
         JSON.stringify(found),
       )
-      assert.equal(await playProcess(), playPid)
+      assert.deepEqual(await playProcesses(), [playPid])
     },
   )
 
   await t.test(
     'step 3b: a product script that reads the lockfile of the virtual store does not load',
-    { timeout: budget(TICK_MS, TICK_MS) },
+    { timeout: budget(TICK_MS, TICK_MS, TICK_MS, TICK_MS) },
     async () => {
       const countScript = join(product, 'scripts', 'Count.ts')
       const original = await readFile(countScript, 'utf8')
       const lines = workbench.lines.length
       const read = `readFileSync(${JSON.stringify(join(project, 'node_modules', '.pnpm', 'lock.yaml'))})`
       const printed = () => workbench.lines.slice(lines)
+      const onlyPlay = async () => {
+        const seenLists: number[][] = []
+        let last: string
+        try {
+          await waitForAsync(
+            'the earlier process as the only process of play',
+            async () => {
+              const found = await playProcesses()
+              seenLists.push(found)
+              return found.length === 1 && found[0] === playPid ? true : undefined
+            },
+            TICK_MS,
+          )
+        } catch (error) {
+          try {
+            last = JSON.stringify(await playProcesses())
+          } catch (psError) {
+            last = `ps failed: ${String(psError)}`
+          }
+          throw new Error(
+            `${String(error)}\nlists seen: ${JSON.stringify(seenLists)}\nlast list: ${last}\n${printed().join('\n')}`,
+            { cause: error },
+          )
+        }
+        assert.ok(
+          seenLists.every((found) => found.includes(playPid)),
+          `the earlier process ended: ${JSON.stringify(seenLists)}`,
+        )
+        assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
+      }
       try {
         await writeFile(countScript, `import { readFileSync } from 'node:fs'\n${read}\n${original}`)
         const line = await waitFor(
@@ -440,8 +519,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
           line,
           `${PLAY_NOT_LOADED_LINE}Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
         )
-        assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
-        assert.equal(await playProcess(), playPid)
+        await onlyPlay()
       } finally {
         await writeFile(countScript, original)
       }
@@ -451,8 +529,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
         () => printed().find((entry) => entry.startsWith(PLAY_LOADED_LINE)),
         TICK_MS,
       )
-      assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
-      assert.equal(await playProcess(), playPid)
+      await onlyPlay()
     },
   )
 
