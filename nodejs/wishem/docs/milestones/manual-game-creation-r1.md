@@ -514,7 +514,7 @@ Stop the workbench with Ctrl+C.
 
 ### The views as a program
 
-10. Run:
+9. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
@@ -739,7 +739,7 @@ Stop the server with Ctrl+C.
 
 ### The same steps as a program
 
-10. Run:
+9. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
@@ -1101,7 +1101,7 @@ Stop the server with Ctrl+C.
 
 ### The filters as a program
 
-10. Run:
+9. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
@@ -1415,13 +1415,14 @@ Open `http://127.0.0.1:4799/`. Port 4799 is an example. Use a free port. The ser
 6. Press Ctrl+Z one time (`x` is `20`). Set `y` to `130`. Result: `Redo` is disabled, and the line does not name a step.
 7. Click in the box `x`, type `5` after the value, and press Ctrl+Z. Result: only the text of the box changes. The bar does not change, and `state.json` does not change.
 8. Press `Stop`, and then `Run`. Result: `Undo` is disabled, and the line is `Undo stops at the start of the run.`. Both buttons show no step name.
-9. Wish path (this needs the Claude command): send a wish that changes a field, and wait for `Done`. Result: the button reads `Undo: wish "<text>"`. Press it. Result: the dock shows the wish as `Undone`, and `Redo` names the wish. Press `Redo`. Result: the changes of the wish are back. Press `Undo last wish` in the dock. Result: the wish is undone as before.
+
+Owner step (this needs the Claude command and the login of the owner): the wish path. Send a wish that changes a field, and wait for `Done`. Result: the button reads `Undo: wish "<text>"`. Press it. Result: the dock shows the wish as `Undone`, and `Redo` names the wish. Press `Redo`. Result: the changes of the wish are back. Press `Undo last wish` in the dock. Result: the wish is undone as before.
 
 Stop the server with Ctrl+C.
 
 ### Undo and redo as a program
 
-10. Run:
+9. Run:
 
     ```bash
     pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=undo-keys
@@ -1429,7 +1430,7 @@ Stop the server with Ctrl+C.
 
     Result: `2 passed`. The test `tests/undo-keys.guide.spec.ts` does the steps 1, 2, 3, 6, and 7 on the server `--stage-select`. It also reads `x` in the part of the product and the drawn place of the coin.
 
-11. Run each test of the layers below. Each one is an automated test of the same change:
+10. Run each test of the layers below. Each one is an automated test of the same change:
 
     ```bash
     node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/hub exec vitest run src/hub.rewind.test.ts
@@ -1438,7 +1439,7 @@ Stop the server with Ctrl+C.
     node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "undo-bar"
     ```
 
-    Result: no test fails. `hub.rewind.test.ts` is the mark of an undo control. The tests in `agent/src/changes/` are the walks, the labels, and the runner (undo, redo, three undos and three redos, a new change that drops `next`, the redo of a wish undo, and each refusal). The steps 4, 5, and 9 are in these tests. `start.change-undo.guide.test.ts` runs a real workbench: `x` from 10 to 20 with undo and redo in `state.json` and in the construct `play`, an added entity, a code save through `/@wishem/code/save`, and three changes with three undos and three redos. The run of the style guide compares no screenshot on a computer with no `CI` variable.
+    Result: no test fails. `hub.rewind.test.ts` is the mark of an undo control. The tests in `agent/src/changes/` are the walks, the labels, and the runner (undo, redo, three undos and three redos, a new change that drops `next`, the redo of a wish undo, and each refusal). The steps 4 and 5 and the wish path are in these tests. `start.change-undo.guide.test.ts` runs a real workbench: `x` from 10 to 20 with undo and redo in `state.json` and in the construct `play`, an added entity, a code save through `/@wishem/code/save`, and three changes with three undos and three redos. The run of the style guide compares no screenshot on a computer with no `CI` variable.
 
 ## What the milestone did not build
 
