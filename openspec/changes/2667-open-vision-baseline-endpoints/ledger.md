@@ -6,3 +6,4 @@ T1 done: implementer, task-review (1 Important fixed text-only, 3 Minor deferred
 T2 done: implementer, task-review (2 Minor deferred). Next: Tasks 3 and 4 after #2664 merges.
 T3 started after merge of main (conflict in examples.test.ts resolved, both tests kept).
 T3 done (3 Minor deferred).
+T4 done (4 Minor deferred). All 4 tasks built; PR retitle after push.

@@ -3,7 +3,13 @@ import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, loadJudge, type JudgeResult, type ModelCall } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots, slotFile, type AssetSlot, type SlotAnimation } from '@thrashplay/wishem-trial-game'
+import {
+  readAssetSlots,
+  slotFile,
+  type AssetSlot,
+  type SlotAnimation,
+  type SlotFloor,
+} from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
 import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './final-check.js'
 import { readJsonLines, readKey } from './gateway.js'
@@ -24,6 +30,11 @@ const RESULT = 'result.json'
 const REPORT = 'report.md'
 const PLAIN: BaselineEndpoint = 'create-image-pixen'
 const ANIMATE = 'animate-with-text-v3' as const
+const TILESET = 'create-tileset' as const
+const TILE_SIDES = [16, 32, 64]
+const TILE_SIDE_REASON = 'the tileset endpoint takes only tiles of 16, 32, or 64 pixels'
+const FLOOR_UNIT = 'floor'
+const CORNER_NAMES = ['NW', 'NE', 'SW', 'SE'] as const
 const DEFAULT_JOB_WAIT_MS = 5000
 const FRAMES = 4
 const DEFAULT_SERVICE = 'https://api.pixellab.ai'
@@ -95,7 +106,7 @@ export interface BaselinePick {
   /**
    * The endpoint of an animation or floor slot. Absent for a plain slot.
    */
-  via?: 'animate-with-text-v3' | 'create-tileset'
+  via?: typeof ANIMATE | typeof TILESET
 }
 
 /**
@@ -247,6 +258,49 @@ export const plainPrompt = (art: string, slot: AssetSlot): string =>
 export const actionText = (animation: SlotAnimation, first: AssetSlot): string =>
   `${first.description} ${animation.loop ? 'A loop of 4 frames.' : '4 frames, played one time.'}`
 
+/**
+ * The terrain of one corner of a floor tile: the base floor is `lower` and the patch floor is `upper`.
+ */
+export type Terrain = 'lower' | 'upper'
+
+/**
+ * The terrain of the four corners of a floor tile.
+ */
+export interface Corners {
+  NW: Terrain
+  NE: Terrain
+  SW: Terrain
+  SE: Terrain
+}
+
+/**
+ * The corners of each floor slot, from the layout and the patch of the floor. A vertex of the grid is upper when it is
+ * inside the patch. Throws a `RunError` for a slot whose cells have two corner patterns.
+ */
+export const floorCorners = (floor: SlotFloor): ReadonlyMap<string, Corners> => {
+  const { column: left, row: top, size } = floor.patch
+  const terrain = (x: number, y: number): Terrain =>
+    x > left && x < left + size && y > top && y < top + size ? 'upper' : 'lower'
+  const found = new Map<string, Corners>()
+  for (const [row, text] of floor.layout.entries()) {
+    for (const [column, character] of Array.from(text).entries()) {
+      const slot = floor.tiles[character]
+      const corners: Corners = {
+        NW: terrain(column, row),
+        NE: terrain(column + 1, row),
+        SW: terrain(column, row + 1),
+        SE: terrain(column + 1, row + 1),
+      }
+      const known = found.get(slot)
+      if (known !== undefined && CORNER_NAMES.some((name) => known[name] !== corners[name])) {
+        throw new RunError(`the floor slot ${slot} has two corner patterns.`)
+      }
+      found.set(slot, corners)
+    }
+  }
+  return found
+}
+
 const optionFile = (run: string, slot: string, option: number): string =>
   join(run, PRIVATE, FOLDER, 'options', slot, `${String(option)}.png`)
 
@@ -273,6 +327,10 @@ export const readBaseline = async (run: string): Promise<BaselineResult | undefi
  */
 export interface ServiceAnswer {
   images: Uint8Array[]
+  /**
+   * The tiles of the tileset of a completed `create-tileset` job.
+   */
+  tiles: { corners: Record<string, unknown>; image: Uint8Array }[]
   line: Omit<BaselineLine, 'at' | 'slot' | 'option'> & { endpoint: BaselineEndpoint }
   deadline: number
 }
@@ -298,6 +356,18 @@ const imagesOf = (value: unknown): Uint8Array[] =>
       isTable(item) && typeof item.base64 === 'string' ? [decode(item.base64)] : [],
     )
   : []
+
+const tilesOf = (table: Record<string, unknown>): ServiceAnswer['tiles'] => {
+  const tiles = isTable(table.tileset) ? table.tileset.tiles : undefined
+  return Array.isArray(tiles) ?
+      (tiles as unknown[]).flatMap((tile) => {
+        const image = isTable(tile) && isTable(tile.image) ? tile.image.base64 : undefined
+        return isTable(tile) && isTable(tile.corners) && typeof image === 'string' ?
+            [{ corners: tile.corners, image: decode(image) }]
+          : []
+      })
+    : []
+}
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -344,8 +414,13 @@ export const requestService = async (
 ): Promise<ServiceAnswer> => {
   const deadline = Date.now() + service.timeoutMs
   const price = service.price(endpoint, body)
-  const done = (line: Omit<ServiceAnswer['line'], 'endpoint'>, images: Uint8Array[] = []): ServiceAnswer => ({
+  const done = (
+    line: Omit<ServiceAnswer['line'], 'endpoint'>,
+    images: Uint8Array[] = [],
+    tiles: ServiceAnswer['tiles'] = [],
+  ): ServiceAnswer => ({
     images,
+    tiles,
     deadline,
     line: { endpoint, ...line },
   })
@@ -375,10 +450,24 @@ export const requestService = async (
     }
     if (read.table.status === 'completed') {
       const response = isTable(read.table.last_response) ? read.table.last_response : {}
-      return done(
-        { status: first.status, price, cost: usdOf(first.table) ?? usdOf(read.table) ?? price },
-        imagesOf(response.images),
-      )
+      const line = { status: first.status, price, cost: usdOf(first.table) ?? usdOf(read.table) ?? price }
+      const tilesetId = first.table.tileset_id
+      if (endpoint !== TILESET || typeof tilesetId !== 'string') {
+        return done(line, imagesOf(response.images))
+      }
+      const tileset = await exchange(service, `tilesets/${tilesetId}`, undefined, deadline)
+      if (tileset === 'timeout') {
+        return done(timedOut)
+      }
+      if (!tileset.ok) {
+        return done({
+          status: tileset.status,
+          price,
+          cost: line.cost,
+          error: `The image service answered ${String(tileset.status)}.`,
+        })
+      }
+      return done(line, [], tilesOf(tileset.table))
     }
     if (read.table.status === 'failed') {
       return done({
@@ -405,6 +494,13 @@ interface Unit {
   description: string
   size: { width: number; height: number }
   resized: boolean
+  floor?: {
+    corners: ReadonlyMap<string, Corners>
+    lower: string
+    upper: string
+    upperSlot: string
+    tile: number
+  }
 }
 
 const readable = (bytes: Uint8Array) => {
@@ -463,6 +559,8 @@ export const runBaseline = async (
   const inRun = new Set(
     manifest.slots.filter(({ name }) => facts.slots === 'all' || facts.slots.includes(name)).map(({ name }) => name),
   )
+  const floor = (manifest as { floor?: SlotFloor }).floor
+  const floorSlots = new Set(floor === undefined ? [] : Object.values(floor.tiles))
   const animationOf = new Map<string, SlotAnimation>()
   for (const animation of (manifest as { animations?: SlotAnimation[] }).animations ?? []) {
     for (const frame of animation.frames) {
@@ -472,15 +570,18 @@ export const runBaseline = async (
   const skipped: { slot: string; reason: string }[] = []
   const scaled: { slot: string; width: number; height: number }[] = []
   const units: Unit[] = []
+  const seen = new Set<string>()
   for (const slot of manifest.slots) {
-    const animation = animationOf.get(slot.name)
-    const name = animation?.name ?? slot.name
-    if (units.some((unit) => unit.name === name)) {
+    const isFloor = floor !== undefined && floorSlots.has(slot.name)
+    const animation = isFloor ? undefined : animationOf.get(slot.name)
+    const name = isFloor ? FLOOR_UNIT : (animation?.name ?? slot.name)
+    if (seen.has(name)) {
       continue
     }
+    seen.add(name)
     const members =
-      animation === undefined ?
-        [slot]
+      isFloor ? manifest.slots.filter((one) => floorSlots.has(one.name))
+      : animation === undefined ? [slot]
       : animation.frames.map(
           (frame) =>
             manifest.slots.find((one) => one.name === frame) ??
@@ -489,6 +590,50 @@ export const runBaseline = async (
             })(),
         )
     if (!members.some((member) => inRun.has(member.name))) {
+      continue
+    }
+    if (isFloor) {
+      const corners = floorCorners(floor)
+      if (!TILE_SIDES.includes(floor.tile)) {
+        skipped.push(
+          ...members
+            .filter(({ name: one }) => inRun.has(one))
+            .map(({ name: one }) => ({ slot: one, reason: TILE_SIDE_REASON })),
+        )
+        continue
+      }
+      const withTerrain = (terrain: Terrain) =>
+        members.find(({ name: one }) => {
+          const found = corners.get(one)
+          return found !== undefined && CORNER_NAMES.every((corner) => found[corner] === terrain)
+        })
+      const lowerSlot = withTerrain('lower')
+      const upperSlot = withTerrain('upper')
+      if (lowerSlot === undefined || upperSlot === undefined) {
+        throw new RunError('the floor has no slot with four lower corners and no slot with four upper corners.')
+      }
+      const [lower, upper] = [plainPrompt(art, lowerSlot), plainPrompt(art, upperSlot)]
+      for (const [slotName, text] of [
+        [lowerSlot.name, lower],
+        [upperSlot.name, upper],
+      ] as const) {
+        if (text.length > PROMPT_LIMIT) {
+          throw new RunError(
+            `the plain prompt of the slot ${slotName} has ${String(text.length)} characters. The limit is ${String(PROMPT_LIMIT)}.`,
+          )
+        }
+      }
+      units.push({
+        name,
+        animation: undefined,
+        members,
+        first: lowerSlot,
+        transparent: false,
+        description: lower,
+        size: { width: floor.tile, height: floor.tile },
+        resized: false,
+        floor: { corners, lower, upper, upperSlot: upperSlot.name, tile: floor.tile },
+      })
       continue
     }
     const first = members[0]
@@ -518,9 +663,13 @@ export const runBaseline = async (
   }
   const key = options.key ?? (await readKey())
   const factsFile = join(run, PRIVATE, 'run.json')
-  const baselinePromptLength = Object.fromEntries(
-    units.map(({ first, description }) => [first.name, description.length]),
-  )
+  const baselinePromptLength: Record<string, number> = {}
+  for (const { first, description, floor: tiled } of units) {
+    baselinePromptLength[first.name] = description.length
+    if (tiled !== undefined) {
+      baselinePromptLength[tiled.upperSlot] = tiled.upper.length
+    }
+  }
   await writeFile(
     factsFile,
     `${JSON.stringify({ ...JSON.parse(await readFile(factsFile, 'utf8')), baselinePromptLength }, null, 2)}\n`,
@@ -540,11 +689,11 @@ export const runBaseline = async (
     option: number,
     endpoint: BaselineEndpoint,
     body: object,
-    check: (images: readonly Uint8Array[]) => string | undefined,
+    check: (answer: ServiceAnswer) => string | undefined,
     size?: { width: number; height: number },
   ): Promise<ServiceAnswer & { ok: boolean }> => {
     const answer = await requestService(service, endpoint, body)
-    const error = answer.line.error ?? (answer.line.status < 300 ? check(answer.images) : undefined)
+    const error = answer.line.error ?? (answer.line.status < 300 ? check(answer) : undefined)
     const line: BaselineLine = {
       at: new Date(clock()).toISOString(),
       slot: unit.name,
@@ -559,10 +708,27 @@ export const runBaseline = async (
     }
     return { ...answer, ok: error === undefined }
   }
-  const onePicture = (images: readonly Uint8Array[]) =>
-    images.length === 0 ? 'The answer holds no picture.' : undefined
-  const fourFrames = (images: readonly Uint8Array[]) =>
+  const onePicture = ({ images }: ServiceAnswer) => (images.length === 0 ? 'The answer holds no picture.' : undefined)
+  const fourFrames = ({ images }: ServiceAnswer) =>
     images.length < FRAMES ? `The answer holds ${String(images.length)} frames.` : undefined
+  const tileOf = (unit: Unit, tiles: ServiceAnswer['tiles'], slot: string) => {
+    const corners = unit.floor?.corners.get(slot)
+    return corners === undefined ? undefined : (
+        tiles.find(({ corners: given }) => CORNER_NAMES.every((name) => given[name] === corners[name]))
+      )
+  }
+  const missingTile = (unit: Unit, { tiles }: ServiceAnswer) => {
+    const slot = unit.members.find(({ name }) => tileOf(unit, tiles, name) === undefined)
+    return slot === undefined ? undefined : `The tileset has no tile for ${slot.name}.`
+  }
+  const keep = async (member: AssetSlot, option: number, png: Uint8Array): Promise<void> => {
+    const picture = readable(png)
+    const bytes =
+      picture === undefined || (picture.width === member.width && picture.height === member.height) ?
+        png
+      : writePng(scaleNearest(picture, member.width, member.height))
+    await writeFile(optionFile(run, member.name, option), bytes, { mode: 0o600 })
+  }
 
   await mkdir(join(run, PRIVATE, FOLDER), { recursive: true, mode: 0o700 })
   for (const unit of units) {
@@ -581,6 +747,27 @@ export const runBaseline = async (
         no_background: unit.transparent,
       }
       const firstFile = join(run, PRIVATE, FOLDER, 'options', unit.name, `${String(option)}.first.png`)
+      if (unit.floor !== undefined) {
+        const sent = await ask(
+          unit,
+          option,
+          TILESET,
+          {
+            lower_description: unit.floor.lower,
+            upper_description: unit.floor.upper,
+            tile_size: unit.size,
+            mode: 'pro',
+            transition_size: 0,
+          },
+          (answer) => missingTile(unit, answer),
+        )
+        if (sent.ok) {
+          for (const member of unit.members) {
+            await keep(member, option, tileOf(unit, sent.tiles, member.name)?.image ?? new Uint8Array())
+          }
+        }
+        continue
+      }
       if (unit.animation === undefined) {
         const sent = await ask(unit, option, PLAIN, plainBody, onePicture, unit.resized ? unit.size : undefined)
         const png = sent.images[0] as Uint8Array | undefined
@@ -619,13 +806,7 @@ export const runBaseline = async (
         continue
       }
       for (const [index, member] of unit.members.entries()) {
-        const png = sent.images[index]
-        const picture = readable(png)
-        const bytes =
-          picture === undefined || (picture.width === member.width && picture.height === member.height) ?
-            png
-          : writePng(scaleNearest(picture, member.width, member.height))
-        await writeFile(optionFile(run, member.name, option), bytes, { mode: 0o600 })
+        await keep(member, option, sent.images[index])
       }
     }
   }
@@ -717,7 +898,9 @@ export const runBaseline = async (
             { length: BASELINE_OPTIONS },
             (_, at): number | null => scoreOf.get(member.name)?.get(at + 1) ?? null,
           ),
-          ...(unit.animation === undefined ? {} : { via: ANIMATE }),
+          ...(unit.floor !== undefined ? { via: TILESET }
+          : unit.animation === undefined ? {}
+          : { via: ANIMATE }),
         })
         files.set(member.name, bytes)
         await mkdir(join(run, PRIVATE, FOLDER, 'set'), { recursive: true, mode: 0o700 })

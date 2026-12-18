@@ -42,9 +42,9 @@ Read: design.md "Context", D5, D7, D8, D9, D10, "Interfaces", "Failure Modes", "
 Files: `nodejs/wishem/image-trial/src/baseline.ts`, `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes the units and `requestService` of Task 3, the fake tileset paths and `dropTile` of Task 2, and `AssetSlots.floor` and `floorSlotAt` of #2664; produces `floorCorners`, `Corners`, and `Terrain`
 
-- [ ] 4.1 Add tests and show the failing run: `floorCorners` of a manifest object with the layout of #2664 gives the table of D7, and a slot with two corner patterns throws; in `baseline.test.ts`, the scenarios "The tiles of the floor", "A tileset with a missing tile", "A floor tile size that the service does not take", and "The line of a floor tile"; the body of each tileset request (D7); test guide step 4 with one plain slot, one animation, and the floor
-- [ ] 4.2 Change `baseline.ts` (D7: the floor unit, the tileset request, the read of the tileset, `floorCorners`, the tile of each slot); verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 4.3 Change the section `baseline` of `image-trial/README.md` (the tileset request, the corners of each floor slot, the second base and patch tiles); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
+- [x] 4.1 Add tests and show the failing run: `floorCorners` of a manifest object with the layout of #2664 gives the table of D7, and a slot with two corner patterns throws; in `baseline.test.ts`, the scenarios "The tiles of the floor", "A tileset with a missing tile", "A floor tile size that the service does not take", and "The line of a floor tile"; the body of each tileset request (D7); test guide step 4 with one plain slot, one animation, and the floor
+- [x] 4.2 Change `baseline.ts` (D7: the floor unit, the tileset request, the read of the tileset, `floorCorners`, the tile of each slot); verify each test of `image-trial` passes (`heavy.mjs`)
+- [x] 4.3 Change the section `baseline` of `image-trial/README.md` (the tileset request, the corners of each floor slot, the second base and patch tiles); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
 
 ## Workflow follow-up
 

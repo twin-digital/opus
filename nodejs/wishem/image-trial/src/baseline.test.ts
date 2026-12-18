@@ -10,11 +10,14 @@ import {
   type FakeImageService,
   type FakeImageServiceOptions,
 } from '@thrashplay/wishem-fake-image-service'
-import type { AssetSlot, SlotAnimation } from '@thrashplay/wishem-trial-game'
+import type { AssetSlot, SlotAnimation, SlotFloor } from '@thrashplay/wishem-trial-game'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   actionText,
+  artDirection,
   BASELINE_OPTIONS,
+  floorCorners,
+  plainPrompt,
   requestSize,
   readBaseline,
   readBaselineRecord,
@@ -676,6 +679,266 @@ describe('the baseline arm with an animation', () => {
     expect(result.picks).toHaveLength(1)
     expect(service.requests().filter(({ method }) => method === 'GET').length).toBeGreaterThanOrEqual(24)
     expect((await readBaselineRecord(world.run)).every(({ status }) => status === 202)).toBe(true)
+  })
+})
+
+const FLOOR: SlotFloor = {
+  tile: 32,
+  columns: 19,
+  rows: 22,
+  patch: { column: 12, row: 9, size: 4 },
+  tiles: {
+    '.': 'floor-base',
+    ':': 'floor-base-2',
+    p: 'floor-patch',
+    q: 'floor-patch-2',
+    n: 'floor-edge-n',
+    e: 'floor-edge-e',
+    s: 'floor-edge-s',
+    w: 'floor-edge-w',
+    A: 'floor-corner-nw',
+    B: 'floor-corner-ne',
+    C: 'floor-corner-se',
+    D: 'floor-corner-sw',
+  },
+  layout: [
+    '....:..:.......:..:',
+    '.........:.........',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '............AnnB...',
+    '..:.........wpqe...',
+    '....:..:....wqpe..:',
+    '.........:..DssC...',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '...................',
+    '..:..........:.....',
+  ],
+}
+const FLOOR_NAMES = Object.values(FLOOR.tiles)
+const TILESET = '/v2/create-tileset'
+
+describe('floorCorners', () => {
+  it('gives the upper corners of each floor slot from the layout', () => {
+    const corners = floorCorners(FLOOR)
+    const upper = (slot: string): string =>
+      Object.entries(corners.get(slot) ?? {})
+        .filter(([, terrain]) => terrain === 'upper')
+        .map(([name]) => name)
+        .join(',')
+
+    expect(corners.size).toBe(12)
+    expect(upper('floor-base')).toBe('')
+    expect(upper('floor-base-2')).toBe('')
+    expect(upper('floor-patch')).toBe('NW,NE,SW,SE')
+    expect(upper('floor-patch-2')).toBe('NW,NE,SW,SE')
+    expect(upper('floor-edge-n')).toBe('SW,SE')
+    expect(upper('floor-edge-e')).toBe('NW,SW')
+    expect(upper('floor-edge-s')).toBe('NW,NE')
+    expect(upper('floor-edge-w')).toBe('NE,SE')
+    expect(upper('floor-corner-nw')).toBe('SE')
+    expect(upper('floor-corner-ne')).toBe('SW')
+    expect(upper('floor-corner-se')).toBe('NW')
+    expect(upper('floor-corner-sw')).toBe('NE')
+  })
+
+  it('throws for a slot with two corner patterns', () => {
+    const layout = [...FLOOR.layout]
+    layout[0] = `n${layout[0].slice(1)}`
+
+    expect(() => floorCorners({ ...FLOOR, layout })).toThrow('the floor slot floor-edge-n has two corner patterns.')
+  })
+})
+
+// A manifest of the floor, with a plain slot and the animation `enemy-a` when asked.
+const makeFloorWorld = async (
+  options: { plain?: boolean; animation?: boolean; floor?: SlotFloor; side?: number; runSlots?: string[] } = {},
+): Promise<World> => {
+  const { plain = false, animation = false, floor = FLOOR, side = 32, runSlots } = options
+  const names = [...(plain ? ['player-ship'] : []), ...(animation ? FRAME_NAMES : []), ...FLOOR_NAMES]
+  const slots = names.map((name) => ({
+    name,
+    width: name.startsWith('floor') ? side : 32,
+    height: name.startsWith('floor') ? side : 32,
+  }))
+  const world = await makeWorld(BRIEF, slots, runSlots)
+  const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
+  const described: AssetSlot[] = slots.map((slot) => ({
+    ...slot,
+    description: slot.name === 'enemy-a' ? ENEMY_TEXT : `the picture ${slot.name}`,
+  }))
+  await writeFile(
+    join(copy, 'asset-slots.json'),
+    JSON.stringify({ slots: described, animations: animation ? [ENEMY] : [], floor }),
+  )
+  return world
+}
+
+const FAKE_TILE = (index: number): Buffer => Buffer.from(FAKE_PNGS[index % FAKE_PNGS.length])
+
+describe('the baseline arm with a floor', () => {
+  it(
+    'sends one tileset request for each option and gives each floor slot its tile',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld()
+      const service = await startService()
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const sent = posts(service)
+      expect(sent.map(({ path }) => path)).toEqual(Array.from({ length: 8 }, () => TILESET))
+      const art = artDirection(BRIEF)
+      const base = plainPrompt(art, {
+        name: 'floor-base',
+        width: 32,
+        height: 32,
+        description: 'the picture floor-base',
+      })
+      const patch = plainPrompt(art, {
+        name: 'floor-patch',
+        width: 32,
+        height: 32,
+        description: 'the picture floor-patch',
+      })
+      expect(sent[0].body).toEqual({
+        lower_description: base,
+        upper_description: patch,
+        tile_size: { width: 32, height: 32 },
+        mode: 'pro',
+        transition_size: 0,
+      })
+      // Option 1 gets the tiles in the order of the pattern index (NW 8, NE 4, SW 2, SE 1; a set bit is upper).
+      const expected: Record<string, number> = {
+        'floor-base': 0,
+        'floor-base-2': 0,
+        'floor-patch': 15,
+        'floor-patch-2': 15,
+        'floor-edge-n': 3,
+        'floor-edge-e': 10,
+        'floor-edge-s': 12,
+        'floor-edge-w': 5,
+        'floor-corner-nw': 1,
+        'floor-corner-ne': 2,
+        'floor-corner-se': 8,
+        'floor-corner-sw': 4,
+      }
+      for (const [slot, index] of Object.entries(expected)) {
+        const bytes = await readFile(join(world.privateFolder, 'baseline', 'options', slot, '1.png'))
+        expect(bytes.equals(FAKE_TILE(index)), slot).toBe(true)
+        expect(await optionNames(world, slot), slot).toHaveLength(8)
+      }
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(8)
+      expect(record.every(({ slot, endpoint }) => slot === 'floor' && endpoint === 'create-tileset')).toBe(true)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(FLOOR_NAMES)
+      expect(new Set(result.picks.map(({ option }) => option)).size).toBe(1)
+    },
+  )
+
+  it(
+    'records a tileset with a missing tile as a failed request and gives no floor option',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld()
+      const service = await startService({ dropTile: 1 })
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const record = await readBaselineRecord(world.run)
+      expect(record).toHaveLength(8)
+      expect(
+        record.every(
+          ({ endpoint, error }) =>
+            endpoint === 'create-tileset' && error === 'The tileset has no tile for floor-corner-nw.',
+        ),
+      ).toBe(true)
+      expect(await optionNames(world, 'floor-base')).toEqual([])
+      expect(result.picks).toEqual([])
+      expect(result.skipped).toHaveLength(12)
+      expect(lines(report).find((row) => row.startsWith('- floor-base '))).toContain('no option')
+    },
+  )
+
+  it(
+    'sends no tileset request for a tile size that the service does not take',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeFloorWorld({ floor: { ...FLOOR, tile: 40 }, side: 40 })
+      const service = await startService()
+
+      const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      expect(service.requests()).toHaveLength(0)
+      expect(result.picks).toEqual([])
+      expect(result.skipped.map(({ slot }) => slot)).toEqual(FLOOR_NAMES)
+      const reason = 'the tileset endpoint takes only tiles of 16, 32, or 64 pixels'
+      expect(result.skipped.every((one) => one.reason === reason)).toBe(true)
+      expect(lines(report).filter((row) => row.includes(`no option (${reason})`))).toHaveLength(12)
+    },
+  )
+
+  it('stops before the first request for a slot with two corner patterns', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const layout = [...FLOOR.layout]
+    layout[0] = `n${layout[0].slice(1)}`
+    const world = await makeFloorWorld({ floor: { ...FLOOR, layout } })
+    const service = await startService()
+
+    await expect(runBaseline(world.run, options(service))).rejects.toThrow(
+      'the floor slot floor-edge-n has two corner patterns.',
+    )
+    expect(service.requests()).toHaveLength(0)
+  })
+
+  it('ends the line of a floor slot with the endpoint', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeFloorWorld({ runSlots: ['floor-edge-n', 'floor-base'] })
+    const service = await startService()
+
+    const { result, report } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const pick = result.picks.find(({ slot }) => slot === 'floor-edge-n')
+    expect(result.picks.map(({ slot }) => slot)).toEqual(['floor-base', 'floor-edge-n'])
+    const row = lines(report).find((one) => one.includes('floor-edge-n'))
+    expect(row).toContain(`option ${String(pick?.option)}`)
+    expect(row?.endsWith('via create-tileset')).toBe(true)
+  })
+
+  it('makes one plain slot, the animation, and the floor', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeFloorWorld({ plain: true, animation: true })
+    const service = await startService()
+
+    const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    const sent = posts(service)
+    expect(sent.filter(({ path }) => path === POSTS)).toHaveLength(16)
+    expect(sent.filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+    expect(sent.filter(({ path }) => path === TILESET)).toHaveLength(8)
+    for (const name of [...FRAME_NAMES, ...FLOOR_NAMES]) {
+      const files = await optionNames(world, name)
+      expect(files, name).toHaveLength(8)
+      const picture = readPng(
+        new Uint8Array(await readFile(join(world.privateFolder, 'baseline', 'options', name, files[0]))),
+      )
+      expect([picture.width, picture.height]).toEqual([32, 32])
+    }
+    const animation = result.picks.filter(({ via }) => via === 'animate-with-text-v3')
+    const floor = result.picks.filter(({ via }) => via === 'create-tileset')
+    expect(animation).toHaveLength(4)
+    expect(new Set(animation.map(({ option }) => option)).size).toBe(1)
+    expect(floor).toHaveLength(12)
+    expect(new Set(floor.map(({ option }) => option)).size).toBe(1)
+    expect(result.picks).toHaveLength(17)
   })
 })
 
