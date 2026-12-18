@@ -171,7 +171,9 @@ describe('the test guide: a start with a product model that is not correct', () 
         () => JSON.stringify([port.read()['product-load'], rows(port)]),
         LOAD_LIMIT_MS,
       )
-      expect(run.output()).toContain('wishem: product: the model is correct: 2 component types, 2 entities')
+      // The line comes over the pipe of the process, apart from the link.
+      const LOADED_LINE = 'wishem: product: the model is correct: 2 component types, 2 entities'
+      await until(() => run.output().includes(LOADED_LINE), run.output, LOAD_LIMIT_MS)
       expect(await port.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
       await until(
         () => (port.read().constructs as ConstructList).constructs.play.status === 'running',
