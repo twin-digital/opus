@@ -23,8 +23,9 @@ test.setTimeout(TEST_MS)
 const expect = baseExpect.configure({ timeout: WAIT })
 
 const BROKEN = 'const Count = () => {\n  const x = 1\n  return <div>{x</div>\n}\n\nexport default Count\n'
+// The type of the view is correct, so the code check gives no row; the row is the one of the fault at run time.
 const UNDEFINED_READ =
-  'const Count = (props: { missing?: { value: string } }) => <p>{props.missing!.value}</p>\n\nexport default Count\n'
+  'const Count = (props: object) => <p>{(props as { missing?: { value: string } }).missing!.value}</p>\n\nexport default Count\n'
 const BOOM = "throw new Error('boom')\n\nexport default () => null\n"
 const MISSING_TYPE = 'ct_missing'
 
@@ -120,7 +121,7 @@ test('step 2: a sidecar whose props is not a map: the stage and the panel say it
   await writeFile(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\n`)
   await expect(stageOf(page)).toContainText('The views of the product are not correct.')
   await openProblems(page)
-  const row = rowOf(page, 'Count.view.json')
+  const row = rowOf(page, 'No view is drawn.')
   await expect(row).toHaveCount(1)
   await expect(cells(row).nth(0)).toHaveText('Error')
   await expect(cells(row).nth(1)).toContainText(
@@ -135,7 +136,7 @@ test('step 3: a component type that does not exist: the other views draw', async
   await writeFile(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\n`)
   await loaded
   await openProblems(page)
-  const row = rowOf(page, 'Count.view.json')
+  const row = rowOf(page, 'which does not exist')
   await expect(row).toHaveCount(1)
   await expect(cells(row).nth(0)).toHaveText('Error')
   await expect(cells(row).nth(1)).toHaveText(
@@ -154,7 +155,7 @@ test('steps 4, 5: a syntax error gives a row, no overlay, and an error box; the 
   const row = rowOf(page, 'Count.tsx')
   await expect(row).toHaveCount(1)
   await expect(cells(row).nth(0)).toHaveText('Error')
-  await expect(cells(row).nth(3)).toHaveText('3:18')
+  await expect(cells(row).nth(3)).toHaveText('3:17')
   await expect(errorBox(page, 'Count.tsx')).toBeVisible()
   await expect(page.locator('vite-error-overlay')).toHaveCount(0)
   await expect(picture(page)).toBeVisible()

@@ -68,7 +68,7 @@ describe('the ports of the browser tests', () => {
   it('are the same in the command of a server, its URL, and its projects', { timeout: 90_000 }, async () => {
     const { servers, bases, ports } = await startRun()
     for (const { command, url } of servers) {
-      expect(command).toMatch(new RegExp(` --port ${new URL(url).port}$`))
+      expect(command).toMatch(new RegExp(` --port ${new URL(url).port}( |$)`))
     }
     // The static server of the style guide runs in the browser container.
     const known = ['http://127.0.0.1:4173', ...ports.map((port) => `http://127.0.0.1:${String(port)}`)]

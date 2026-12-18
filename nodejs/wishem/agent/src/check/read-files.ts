@@ -149,6 +149,10 @@ export const createFileReader = (input: FileReaderInput): FileReader => {
       if (text === null) {
         return null
       }
+      if (kind === 'view' && isAssetPath(path)) {
+        count(path, 0)
+        return true
+      }
       if (Buffer.byteLength(text) > FILE_LIMITS.fileBytes) {
         throw new FolderError(`The file ${path} has more than ${String(FILE_LIMITS.fileBytes)} bytes.`)
       }

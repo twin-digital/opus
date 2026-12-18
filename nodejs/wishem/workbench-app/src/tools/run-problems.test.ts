@@ -346,6 +346,22 @@ describe('withRunFailure', () => {
     expect(withRunFailure(problems, 'Count.ts: the code file cannot be loaded: X')).toHaveLength(2)
   })
 
+  it('leaves the row out when a check row reports the same syntax error', () => {
+    const problems = [
+      row({ file: 'Count.ts', line: 6, column: 1, message: 'TS1128 Declaration or statement expected.' }),
+    ]
+    const failure = 'Count.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected'
+    expect(withRunFailure(problems, failure)).toBe(problems)
+  })
+
+  it('adds the row when the check row of a syntax error is of a different file', () => {
+    const problems = [
+      row({ file: 'Color.ts', line: 6, column: 1, message: 'TS1128 Declaration or statement expected.' }),
+    ]
+    const failure = 'Count.ts: the code file cannot be loaded: ERR_INVALID_TYPESCRIPT_SYNTAX: Expression expected'
+    expect(withRunFailure(problems, failure)).toHaveLength(2)
+  })
+
   it('compares the last names of the paths', () => {
     const problems = [row({ file: '../node_modules/p/x.js', message: 'cannot load ../node_modules/p/x.js' })]
     const same = withRunFailure(problems, 'The scripts failed: cannot load /a/node_modules/p/x.js')

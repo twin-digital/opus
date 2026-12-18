@@ -15,12 +15,14 @@ import {
   attachChangeUndo,
   createChangeList,
   createClaudeAdapter,
+  createCodeChecker,
   createWishList,
   isWishId,
   startToolServer,
   type AgentAdapter,
   type AgentRunner,
   type ChangeUndoRunner,
+  type CodeChecker,
   type CodeCheckerOptions,
   type PackageView,
   type ToolServer,
@@ -94,6 +96,7 @@ import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { ByteIndexPart, ProblemList } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { startCodeCheckProblems } from './code-check-problems.ts'
 import { startScriptProblems } from './script-problems.ts'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { startModelService } from './model-service.ts'
@@ -288,6 +291,11 @@ export interface WorkbenchOptions {
    * For tests: the options of the code checker of the tool server.
    */
   checker?: CodeCheckerOptions
+  /**
+   * The code check of the product files. Default: a new checker with the default limits.
+   * `checker` is the checker of the problems source only, not the checker of the tool server.
+   */
+  codeCheck?: { checker?: CodeChecker; checkerOptions?: CodeCheckerOptions }
   /**
    * For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result.
    */
@@ -1828,6 +1836,43 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   log(`wishem: secret store at ${secretStore.file}`)
   log(`wishem: workbench at ${pageUrl}`)
   sessionState.printed = true
+  const codeCheckFolders = {
+    ...(productScripts === undefined ? {} : { scripts: resolve(productScripts) }),
+    ...(productViews === undefined ? {} : { views: resolve(productViews) }),
+  }
+  const codeCheck =
+    product !== undefined && construct.problems !== undefined && Object.keys(codeCheckFolders).length > 0 ?
+      startCodeCheckProblems({
+        hub: construct.hub,
+        list: construct.problems,
+        checker: options.codeCheck?.checker ?? createCodeChecker(options.codeCheck?.checkerOptions),
+        folders: codeCheckFolders,
+        log: (line: string) => {
+          log(`wishem: check: ${line}`)
+        },
+        ...(process.env.WISHEM_TEST_CODE_CHECK_LOG === '1' ?
+          {
+            testLog: (line: string) => {
+              log(line)
+            },
+          }
+        : {}),
+      })
+    : undefined
+  if (codeCheck !== undefined) {
+    if (stopSignal?.aborted === true) {
+      codeCheck.close().catch(() => undefined)
+    } else {
+      stopSignal?.addEventListener(
+        'abort',
+        () => {
+          codeCheck.close().catch(() => undefined)
+        },
+        { once: true },
+      )
+    }
+    codeCheck.start()
+  }
   attachSessionWhenReady()
 
   const keeper =
@@ -1852,6 +1897,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     ...(construct.problems === undefined ? {} : { problems: construct.problems }),
     fatal,
     close: async () => {
+      await codeCheck?.close()
       viewProblems?.close()
       sessionState.detach?.()
       try {

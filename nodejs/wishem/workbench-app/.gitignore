@@ -167,6 +167,11 @@
 .e2e-view-problems-scripts/
 .e2e-view-problems-views/
 .e2e-view-problems-wb-views/
+.e2e-code-check-model/
+.e2e-code-check-product/
+.e2e-code-check-scripts/
+.e2e-code-check-views/
+.e2e-code-check-wb-views/
 .e2e-run-problems-model-*/
 .e2e-run-problems-product-*/
 .e2e-run-problems-scripts-*/

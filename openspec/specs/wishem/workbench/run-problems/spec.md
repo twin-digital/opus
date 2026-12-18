@@ -46,7 +46,7 @@ For each script that waits for a field, the panel SHALL show one row with the se
 #### Scenario: A field that the component type does not have
 
 - **WHEN** the product runs, and the sidecar of the script `Wait` names a field that the component type `Wait` does not have
-- **THEN** the panel shows a row with `Warning`, the text that names the field, `Wait.script.json`, and `Wait`, and the tab counts one warning
+- **THEN** the panel shows a row with `Warning`, the text that names the field, `Wait.script.json`, and `Wait`; the code check adds its own warning row for the same sidecar, so the tab counts two warnings
 
 #### Scenario: The field comes back
 
