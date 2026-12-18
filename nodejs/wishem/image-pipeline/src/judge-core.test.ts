@@ -2,12 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import { ModelCommandError, type ModelAnswer, type ModelRequest } from '@thrashplay/wishem-scripts'
 import {
+  animationJudgeSystemText,
   CRITERIA_MARKER,
+  judgeAnimation,
   judgePictures,
+  judgeScreenshot,
   judgeSet,
   judgeSystemText,
   judgeVersion,
   scaleUp,
+  screenshotJudgeSystemText,
   setJudgeSystemText,
   type ModelCall,
   type NamedPicture,
@@ -92,27 +96,29 @@ describe('scaleUp', () => {
 
 describe('the system texts', () => {
   it('end with Criteria: and the criteria, and hold no other criteria', () => {
-    for (const make of [judgeSystemText, setJudgeSystemText]) {
+    for (const make of [judgeSystemText, setJudgeSystemText, animationJudgeSystemText, screenshotJudgeSystemText]) {
       expect(make(CRITERIA_MARKER).endsWith(`Criteria: ${CRITERIA_MARKER}`)).toBe(true)
       expect(make(CRITERIA_MARKER).split(CRITERIA_MARKER)).toHaveLength(2)
       expect(make('some criteria').endsWith('Criteria: some criteria')).toBe(true)
     }
   })
 
-  it('are two different texts', () => {
-    const texts = [judgeSystemText, setJudgeSystemText].map((make) => make(CRITERIA_MARKER))
-    expect(new Set(texts).size).toBe(2)
+  it('are four different texts', () => {
+    const texts = [judgeSystemText, setJudgeSystemText, animationJudgeSystemText, screenshotJudgeSystemText].map(
+      (make) => make(CRITERIA_MARKER),
+    )
+    expect(new Set(texts).size).toBe(4)
     expect(CRITERIA_MARKER).toBe('{{criteria}}')
   })
 })
 
 describe('judgeVersion', () => {
-  it('is j2, the models, the samples, and the criteria mark', () => {
-    expect(judgeVersion({ samples: 3, model: 'm1', checkModel: 'm2' }, MARK)).toBe(`j2/m1/m2/3/${MARK}`)
+  it('is j3, the models, the samples, and the criteria mark', () => {
+    expect(judgeVersion({ samples: 3, model: 'm1', checkModel: 'm2' }, MARK)).toBe(`j3/m1/m2/3/${MARK}`)
   })
 
   it('uses the defaults', () => {
-    expect(judgeVersion({}, MARK)).toBe(`j2/claude-opus-5-5/claude-haiku-5-5/3/${MARK}`)
+    expect(judgeVersion({}, MARK)).toBe(`j3/claude-opus-5-5/claude-haiku-5-5/3/${MARK}`)
   })
 })
 
@@ -134,7 +140,7 @@ describe('judgePictures', () => {
       held: false,
       refused: 0,
       tokens: 1280,
-      judge: `j2/claude-opus-5-5/claude-haiku-5-5/1/${MARK}`,
+      judge: `j3/claude-opus-5-5/claude-haiku-5-5/1/${MARK}`,
       rawRefused: [],
     })
     expect(result.problem).toBeUndefined()
@@ -345,6 +351,73 @@ describe('judgeSet', () => {
     const result = await judgeSet(set, { call, criteriaMark: MARK, settings: {}, encode })
     expect(result.score).toBeUndefined()
     expect(result.problem).toBe('2 of 3 samples are valid.')
+  })
+})
+
+describe('judgeAnimation', () => {
+  const frames: NamedPicture[] = ['explosion', 'explosion-2', 'explosion-3', 'explosion-4'].map((name, i) => ({
+    name,
+    picture: picture(16, 16, i + 1),
+  }))
+  const opts = (call: ModelCall) => ({ call, criteriaMark: MARK, settings: {}, encode })
+
+  it('asks one time per sample with each frame in order, and the text of a one-time animation', async () => {
+    const { call, requests } = fake([answer(60, ['a']), answer(70, ['b']), answer(80, ['c'])])
+    const result = await judgeAnimation({ name: 'explosion', frames, loop: false, frameMs: 100 }, opts(call))
+    expect(requests).toHaveLength(3)
+    expect(requests[0].system).toBe(animationJudgeSystemText(CRITERIA_MARKER))
+    expect(requests[0].images.map(decodeBytes)).toEqual(['256x256:1', '256x256:2', '256x256:3', '256x256:4'])
+    expect(requests[0].text).toBe(
+      'Animation: explosion. It plays one time. Each frame shows for 100 ms.\n' +
+        'a.png: explosion\nb.png: explosion-2\nc.png: explosion-3\nd.png: explosion-4\n' +
+        'Answer form: {"score": <0 to 100>, "notes": [<text>]}. Give at most 3 notes.',
+    )
+    expect(result).toMatchObject({ score: 70, notes: ['b'], tokens: 300 })
+    expect(result.judge).toBe(judgeVersion({}, MARK))
+  })
+
+  it('says a loop, and one step of the game for a null frame time', async () => {
+    const { call, requests } = fake([answer(60), answer(60), answer(60)])
+    await judgeAnimation({ name: 'enemy-a', frames, loop: true, frameMs: null }, opts(call))
+    expect(requests[0].text.split('\n')[0]).toBe(
+      'Animation: enemy-a. It plays in a loop. Each frame shows for one step of the game.',
+    )
+  })
+
+  it('has a problem with too few valid samples', async () => {
+    const bad = { text: '{}', tokens: 0 }
+    const { call } = fake([bad, bad, answer(60), answer(70)])
+    const result = await judgeAnimation({ name: 'x', frames, loop: true, frameMs: 50 }, opts(call))
+    expect(result.score).toBeUndefined()
+    expect(result.problem).toBe('2 of 3 samples are valid.')
+  })
+})
+
+describe('judgeScreenshot', () => {
+  const opts = (call: ModelCall) => ({ call, criteriaMark: MARK, settings: {}, encode })
+
+  it('asks with one picture of 608 x 688 and the slot list', async () => {
+    const { call, requests } = fake([answer(55, ['x']), answer(55, ['x']), answer(55, ['x'])])
+    const result = await judgeScreenshot(
+      { picture: picture(608, 688, 9), slots: ['floor-base', 'floor-base-2', 'lives-icon'] },
+      opts(call),
+    )
+    expect(requests).toHaveLength(3)
+    expect(requests[0].system).toBe(screenshotJudgeSystemText(CRITERIA_MARKER))
+    expect(requests[0].images.map(decodeBytes)).toEqual(['608x688:9'])
+    expect(requests[0].text).toBe(
+      'Screenshot: 608 x 688 pixels. Slots in it: floor-base, floor-base-2, lives-icon.\n' +
+        'Answer form: {"score": <0 to 100>, "notes": [<text>]}. Give at most 5 notes.',
+    )
+    expect(result).toMatchObject({ score: 55, notes: ['x'] })
+    expect(result.judge).toBe(judgeVersion({}, MARK))
+  })
+
+  it('has a problem with too few valid samples', async () => {
+    const bad = { text: 'no', tokens: 0 }
+    const { call } = fake([bad, bad, bad, bad, answer(1), answer(2)])
+    const result = await judgeScreenshot({ picture: picture(608, 688), slots: ['a'] }, opts(call))
+    expect(result.problem).toBe('1 of 3 samples are valid.')
   })
 })
 
