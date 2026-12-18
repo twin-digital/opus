@@ -78,7 +78,7 @@ const items = (page: Page) => row(page).locator('[data-item]')
  */
 const snapOf = (page: Page) =>
   page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Step/ }).first()
-const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images' })
+const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images', exact: true })
 const inputsOf = (client: Client, type: string) => client.applied.filter((input) => input.type === type)
 
 /**

@@ -17,7 +17,20 @@ export interface RewindPayload {
    * The target. The joined state becomes the state after this input. 0 is the first state.
    */
   seq: number
+  /**
+   * The mark of an undo control. The hub keeps it in the record and uses only `seq` for the state.
+   */
+  step?: 'undo' | 'redo'
+  /**
+   * Only with `step: 'undo'`. The target that gives the state before the undo request.
+   */
+  redo?: number
 }
+
+/**
+ * The mark that `hubInputs.rewind` adds to the rewind of an undo or of a redo.
+ */
+export type RewindMark = { step: 'undo'; redo: number } | { step: 'redo' }
 
 export interface RecordedInput {
   /**

@@ -2,44 +2,52 @@ import { UndoBar } from '../../../components/UndoBar.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
+const actions = { onUndo: noop, onRedo: noop }
 
 /**
- * The undo bar in each state: a step, no step, a wish that runs, busy, a refusal line, and five items in a narrow column.
+ * The undo bar in each state: both steps, one step, no step, a limit, a reason, busy, a done line, a refusal line, and
+ * two long labels in a narrow column.
  */
 export const UndoBarSpecimens = () => (
   <div className='grid gap-4'>
     <Specimen label='Undo bar'>
-      <UndoBar items={['the model of the product']} busy={false} onUndo={noop} />
+      <UndoBar undo='set x' redo='add Hero' {...actions} />
+    </Specimen>
+    <Specimen label='Undo bar, undo only'>
+      <UndoBar undo='set x' {...actions} />
+    </Specimen>
+    <Specimen label='Undo bar, redo only'>
+      <UndoBar redo='add Hero' line={{ text: 'Undone: set x.', tone: 'done' }} {...actions} />
     </Specimen>
     <Specimen label='Undo bar, no step'>
-      <UndoBar busy={false} onUndo={noop} />
+      <UndoBar {...actions} />
+    </Specimen>
+    <Specimen label='Undo bar, a limit'>
+      <UndoBar note='Undo stops at the start of the run.' {...actions} />
     </Specimen>
     <Specimen label='Undo bar, a wish runs'>
-      <UndoBar items={['the model of the product']} disabledReason='A wish runs.' busy={false} onUndo={noop} />
+      <UndoBar undo='set x' redo='add Hero' disabledReason='A wish runs.' {...actions} />
+    </Specimen>
+    <Specimen label='Undo bar, not connected'>
+      <UndoBar undo='set x' redo='add Hero' disabledReason='Not connected.' {...actions} />
     </Specimen>
     <Specimen label='Undo bar, busy'>
-      <UndoBar items={['the model of the product']} busy onUndo={noop} />
+      <UndoBar undo='set x' redo='add Hero' busy='undo' {...actions} />
     </Specimen>
     <Specimen label='Undo bar, refused'>
       <UndoBar
-        items={['the model of the product']}
-        busy={false}
-        line='Not undone. The last change is not the same now.'
-        onUndo={noop}
+        undo='set x'
+        line={{ text: 'Not undone. The last change is not the same now.', tone: 'refused' }}
+        {...actions}
       />
     </Specimen>
-    <Specimen label='Undo bar, five items, narrow'>
-      <div className='w-80 max-w-full' data-testid='undo-bar-narrow'>
+    <Specimen label='Undo bar, long labels, narrow'>
+      <div className='w-[20rem]' data-testid='undo-bar-narrow'>
         <UndoBar
-          items={[
-            'the model of the product',
-            'the script Counter',
-            'the view Note',
-            'the asset Ring',
-            'the entity Hero',
-          ]}
-          busy={false}
-          onUndo={noop}
+          undo='set the name of the entity Hero to Zeds'
+          redo='add the entity Hero to the scene Town123'
+          line={{ text: 'Undone: set the name of the entity Hero to Zeds.', tone: 'done' }}
+          {...actions}
         />
       </div>
     </Specimen>

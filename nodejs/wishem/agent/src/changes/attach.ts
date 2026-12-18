@@ -4,9 +4,13 @@ import { liveInputs } from '../runner/undo.js'
 import { AGENT_ID } from '../wishes/ids.js'
 import type { AgentPart } from '../wishes/wish-list.js'
 import { changesInputs } from './change-list.js'
-import type { ChangesPart, ChangeStep } from './change-list.js'
+import type { ChangeAction, ChangesPart, ChangeStep, RedoStep } from './change-list.js'
+import type { StepLimit } from './classes.js'
 import { CHANGE_RUNNER_ID, CHANGES_ID } from './ids.js'
 import { lastStep } from './last-step.js'
+import type { FoundStep } from './last-step.js'
+import { nextStep } from './next-step.js'
+import { createNames } from './step-label.js'
 
 /**
  * The ID of the output port of the change runner.
@@ -33,19 +37,20 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const problemsOf = (result: Extract<SubmitResult, { ok: false }>): string =>
   result.problems.length === 0 ? result.reason : result.problems.map((problem) => problem.message).join('; ')
 
-const sameStep = (a: ChangeStep | undefined, b: ChangeStep | undefined): boolean =>
-  a === undefined || b === undefined ?
-    a === b
-  : a.seq === b.seq &&
-    a.first === b.first &&
-    a.source === b.source &&
-    a.items.length === b.items.length &&
-    a.items.every((item, index) => item === b.items[index])
+interface View {
+  last?: ChangeStep
+  limit?: StepLimit
+  next?: RedoStep
+}
+
+const sameView = (a: View, b: View): boolean =>
+  JSON.stringify([a.last ?? null, a.limit ?? null, a.next ?? null]) ===
+  JSON.stringify([b.last ?? null, b.limit ?? null, b.next ?? null])
 
 /**
- * Attaches the input `change-runner` and the output `change-runner-reader` to the hub. The runner reports the last
- * change that no wish made, and it sends one `hub/rewind` for each `changes/undo` that the part holds as pending.
- * Throws when an ID is in use.
+ * Attaches the input `change-runner` and the output `change-runner-reader` to the hub. The runner reports `last`,
+ * `limit`, and `next` of the part `changes`, and it sends one `hub/rewind` for each `changes/undo` and `changes/redo`
+ * that the part holds as pending. Throws when an ID is in use.
  */
 export const attachChangeUndo = (options: ChangeUndoOptions): ChangeUndoRunner => {
   const { hub } = options
@@ -67,77 +72,119 @@ export const attachChangeUndo = (options: ChangeUndoOptions): ChangeUndoRunner =
   let closed = false
   let closing: Promise<void> | undefined
 
-  const partOf = (): ChangesPart => reader.read()[CHANGES_ID] as ChangesPart
+  const names = createNames()
 
-  const stepNow = (): ChangeStep | undefined => lastStep(liveInputs(hub.record()), hub.recordStart().seq)
+  const partOf = (): ChangesPart => reader.read()[CHANGES_ID] as ChangesPart
 
   const wishRuns = (): boolean => {
     const agent = reader.read()[AGENT_ID] as AgentPart | undefined
     return agent?.wishes.some((entry) => entry.status === 'running' || entry.status === 'stopping') ?? false
   }
 
-  const reportLast = async (): Promise<void> => {
-    const last = stepNow()
-    if (closed || sameStep(last, partOf().last)) {
+  const stepOf = (found: FoundStep): ChangeStep => ({
+    kind: found.kind,
+    seq: found.seq,
+    first: found.first,
+    source: found.source,
+    label: names.labelOf(found, reader.read()),
+    ...(found.kind === 'wish' ? { wish: found.wish } : {}),
+  })
+
+  /**
+   * The step of the undo, the limit that stops it, and the step of the redo, from the live inputs of the record.
+   */
+  const viewNow = (): View => {
+    const record = hub.record()
+    const start = hub.recordStart().seq
+    names.see(reader.read())
+    const found = lastStep(liveInputs(record), start)
+    const next = nextStep(record, start)
+    let redo: RedoStep | undefined
+    if (next !== undefined) {
+      const at = lastStep(liveInputs(record.filter((entry) => entry.seq <= next.target)), start).step
+      redo = { seq: next.seq, target: next.target, label: at === undefined ? 'the last undo' : stepOf(at).label }
+    }
+    return {
+      ...(found.step === undefined ? {} : { last: stepOf(found.step) }),
+      ...(found.limit === undefined ? {} : { limit: found.limit }),
+      ...(redo === undefined ? {} : { next: redo }),
+    }
+  }
+
+  const reportState = async (): Promise<void> => {
+    if (closed) {
       return
     }
-    const result = await input.submit(changesInputs.report({ kind: 'last', ...(last === undefined ? {} : { last }) }))
+    const view = viewNow()
+    if (sameView(view, partOf())) {
+      return
+    }
+    const result = await input.submit(changesInputs.report({ kind: 'state', ...view }))
     if (!result.ok) {
       log(`wishem: changes: the report was refused: ${problemsOf(result)}`)
     }
   }
 
-  const reportUndo = async (
-    undo: { seq: number; step: number },
+  const reportAction = async (
+    action: ChangeAction,
     result: { status: 'done'; rewind: number } | { status: 'refused'; problem: string },
   ): Promise<void> => {
     if (closed) {
       return
     }
-    const sent = await input.submit(changesInputs.report({ kind: 'undo', seq: undo.seq, step: undo.step, ...result }))
+    const sent = await input.submit(
+      changesInputs.report({ kind: action.kind, seq: action.seq, step: action.step, ...result }),
+    )
     if (!sent.ok) {
       log(`wishem: changes: the report was refused: ${problemsOf(sent)}`)
     }
   }
 
-  const handleUndo = async (recorded: RecordedInput): Promise<void> => {
-    const { undo } = partOf()
-    if (closed || undo?.status !== 'pending' || undo.seq !== recorded.seq) {
+  const handleAction = async (recorded: RecordedInput): Promise<void> => {
+    const { action } = partOf()
+    if (closed || action?.status !== 'pending' || action.seq !== recorded.seq) {
       return
     }
-    const refuse = (problem: string): Promise<void> => reportUndo(undo, { status: 'refused', problem })
+    const undo = action.kind === 'undo'
+    const refuse = (problem: string): Promise<void> => reportAction(action, { status: 'refused', problem })
     if (wishRuns()) {
-      await refuse('Stop the wish before you undo a change.')
+      await refuse(`Stop the wish before you ${action.kind} a change.`)
       return
     }
-    const step = stepNow()
-    if (step?.seq !== undo.step) {
-      await refuse('The last change is not the same now.')
+    const record = hub.record()
+    const start = hub.recordStart().seq
+    const step = undo ? lastStep(liveInputs(record), start).step : undefined
+    const next = undo ? undefined : nextStep(record, start)
+    if (undo ? step?.seq !== action.step : next?.seq !== action.step) {
+      await refuse(undo ? 'The last change is not the same now.' : 'The next change is not the same now.')
       return
     }
-    const rewind = await input.submit(hubInputs.rewind(step.first - 1))
+    const rewind = await input.submit(
+      step === undefined ?
+        hubInputs.rewind((next as { target: number }).target, { step: 'redo' })
+      : hubInputs.rewind(step.first - 1, { step: 'undo', redo: recorded.seq - 1 }),
+    )
     if (!rewind.ok) {
       await refuse(problemsOf(rewind))
       return
     }
-    log(`wishem: changes: undid the change ${step.seq}`)
-    await reportUndo(undo, { status: 'done', rewind: rewind.seq })
+    log(`wishem: changes: ${undo ? 'undid' : 'redid'} the change ${action.step}`)
+    await reportAction(action, { status: 'done', rewind: rewind.seq })
   }
 
   const handle = async (recorded: RecordedInput): Promise<void> => {
-    if (recorded.type === 'changes/undo') {
-      await handleUndo(recorded)
-      return
+    if (recorded.type === 'changes/undo' || recorded.type === 'changes/redo') {
+      await handleAction(recorded)
     }
-    await reportLast()
+    await reportState()
   }
 
   const start = async (): Promise<void> => {
-    const { undo } = partOf()
-    if (undo?.status === 'pending') {
-      await reportUndo(undo, { status: 'refused', problem: 'The workbench restarted.' })
+    const { action } = partOf()
+    if (action?.status === 'pending') {
+      await reportAction(action, { status: 'refused', problem: 'The workbench restarted.' })
     }
-    await reportLast()
+    await reportState()
   }
 
   const enqueue = (task: () => Promise<void>): void => {

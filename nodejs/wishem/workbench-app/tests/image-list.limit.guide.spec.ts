@@ -118,7 +118,7 @@ const row = (page: Page) => page.getByRole('list', { name: 'images' })
 const items = (page: Page) => row(page).locator('[data-item]')
 const snapOf = (page: Page) =>
   page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Step/ }).first()
-const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images' })
+const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images', exact: true })
 const showAllOf = (page: Page, count: number) => page.getByRole('button', { name: `Show all ${String(count)} images` })
 const lastOf = (page: Page) => page.getByRole('button', { name: 'Show the last 8 images' })
 const countText = (page: Page, text: string) => page.getByText(text, { exact: true })

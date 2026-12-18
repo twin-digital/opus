@@ -116,7 +116,7 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
 ## 4. Restore the old picture
 
-1. On the page of the workbench, select **Undo last change**. The bar `Changes` shows the line `Last change: ...` before the press.
+1. On the page of the workbench, select **Undo: set image**. The bar `Changes` names the step on the button before the press.
 
    Result: the thumbnail, the stage, and the PixiJS page show a red square. The file `gem.png` has the red content again. Terminal 1 says `wishem: product: the rewind replaced hand edits of assets/gem.png.` and names the folder that keeps the green file.
 

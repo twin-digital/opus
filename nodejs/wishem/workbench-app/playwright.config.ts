@@ -336,6 +336,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'undo-keys',
+      testMatch: 'undo-keys.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('stage-select'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'problems',
       testMatch: 'problems.guide.spec.ts',
       use: {

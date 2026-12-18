@@ -77,7 +77,8 @@ const rows: StateRow[] = [
   { state: 'prompt box working status', foreground: 'spirit-text', background: 'ground' },
   { state: 'prompt box waiting status', foreground: 'warning-text', background: 'ground' },
   { state: 'disabled prompt box reason', foreground: 'fg-muted', background: 'ground' },
-  { state: 'undo bar line, on ground', foreground: 'fg-muted', background: 'ground' },
+  { state: 'undo bar note, on ground', foreground: 'fg-muted', background: 'ground' },
+  { state: 'undo bar done line, on ground', foreground: 'fg-muted', background: 'ground' },
   { state: 'undo bar disabled reason, on ground', foreground: 'fg-muted', background: 'ground' },
   { state: 'undo bar refusal line, on ground', foreground: 'danger-text', background: 'ground' },
   ...(['ground', 'surface'] as const).flatMap((base): StateRow[] => [

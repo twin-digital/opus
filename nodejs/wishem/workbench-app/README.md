@@ -741,21 +741,32 @@ When the port reads the part `agent`, the page shows the region `Wishes` as the 
 
 The browser tests of the region are in `tests/workbench.spec.ts`, `tests/product.spec.ts` (also at 320 px wide), and `tests/run.guide.spec.ts`. The test guide of the wish box is in `tests/wish-box.guide.spec.ts` (mode `--wish-box`) and `src/start.wish-box.guide.test.ts` (the Claude adapter with the fake command).
 
-## The undo of the last change
+## The undo and redo of the page
 
-`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the app bar line and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the items of `last`. It is disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`. The button sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). The bar is busy from the press until the part `changes` shows `undo` with the `seq` of that input and a status other than `pending`. A second press while busy sends no input. A refusal of the input, or `undo.status` `refused` for the own input, shows `Not undone. <problem>`. The `undo` of another page shows nothing. After a done undo, the focus stays on the button when it is enabled, else it goes to the section. The start script runs the runner of the undo (`attachChangeUndo`).
+`ChangeUndoTool` (`src/tools/ChangeUndoTool.tsx`) is the tool of the bar `Changes`. `Page` draws it after `ScriptFault`, below the app bar line and above the main area. It reads the parts `changes` and `agent` and draws nothing when the port reads no part `changes`. The bar gets the label of `last` for `Undo`, the label of `next` for `Redo`, and the text of `limit` when there is no `last` (`Undo stops at the start of the run.`, `Undo stops at a change of the packages.`, `Undo stops at the result of a script or a task.`, `Undo stops at a wish.`, `The record no longer holds the change before.`, or `A change is in progress.`). Both buttons are disabled with `Not connected.` when the page has no input port, and with `A wish runs.` while an entry of the part `agent` is `running` or `stopping`.
+
+- `Undo` sends `changes/undo` with the `seq` of `last` (`changesInputs.undo`, imported from `@thrashplay/wishem-agent/changes/change-list`). For a wish step (`last.kind` is `wish`) it sends `agent/undo` with the wish (`agentInputs.undo`). `Redo` sends `changes/redo` with the `seq` of `next`.
+- The tool keeps the input of its press (`key`, `seq`, `label`). A button is busy from the press until the part shows the result of that input: `changes.action` with the same `seq` (`agent.undo` for a wish step) and a status other than `pending`. A press or a key while busy sends no input. The `action` of another page shows nothing.
+- A done action shows `Undone: <label>.` or `Redone: <label>.` until the next press. A refusal of the input, or an `action` with the status `refused`, shows `Not undone. <problem>` or `Not redone. <problem>`.
+- After a done press of a button, the focus stays on that button when it is enabled, else it goes to the section. A key does not move the focus.
+- `useUndoKeys` (`src/tools/undo-keys.ts`) presses the buttons for Ctrl+Z (`Undo`), and Ctrl+Shift+Z and Ctrl+Y (`Redo`). `undoKeyOf` gives no key for Alt, Meta, and a composition. The listener is on `window` in the capture phase. In a text box, a select, a `contentEditable` element (the code editor), or an element in `[role="dialog"]`, it keeps the default action and presses nothing. Elsewhere it prevents the default action, and presses nothing for a repeated key. `takesText` is in this file, and `run-keys.ts` imports it.
+- `runGroupedPlan(plan, input, label?)` (`src/tools/pipeline-host.ts`) runs a plan of the image pipeline. A plan of two inputs or more goes between `changes/group` open (with the label) and `changes/group` closed, so one undo removes the whole plan. The close mark also goes after a failure. A refused mark does not stop the plan. `ProductTool` and `ImageTabTool` call it with the name of the action.
+
+The start script runs the runner of the undo (`attachChangeUndo`). The test guide of the keys is in `tests/undo-keys.guide.spec.ts` (project `undo-keys`, server `--stage-select`).
 
 ## The undo bar
 
-`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the last change: a `section` with the label `Changes`, the border `border-b border-line`, the button `Undo last change`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
+`UndoBar` (`src/components/UndoBar.tsx`) is the bar of the changes: a `section` with the label `Changes`, the border `border-b border-line`, the neutral buttons `Undo` and `Redo`, and a line in `text-small text-fg-muted`. It takes all its content as props (`UndoBarProps`):
 
-- `items`: the items of the last step. With items, the line is `Last change: <items joined with ", ">.` and the button is enabled. With no value or an empty list, the line is `No change to undo.` and the button is disabled.
-- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the line and the button is disabled.
-- `busy`: the button shows its loading state.
-- `line`: the refusal line, `Not undone. <problem>`. It shows below the first line in `text-danger-text`.
-- `onUndo`: the press of the button calls it one time. A disabled or busy button calls nothing.
+- `undo`: the label of the last step. With a label, the button reads `Undo: <label>` and is enabled. With no value, it reads `Undo` and is disabled, and the line is `note`, or `No change to undo.`.
+- `redo`: the label of the next step. With a label, the button reads `Redo: <label>` and is enabled. With no value, it reads `Redo` and is disabled.
+- `note`: the text of a limit, for example `Undo stops at the start of the run.` It shows only while `undo` has no value.
+- `disabledReason`: for example `A wish runs.` or `Not connected.` The reason replaces the note, and both buttons are disabled.
+- `busy`: `undo` or `redo`. The pressed button shows its loading state, and the other button is disabled.
+- `line`: the line of an outcome, `{ text, tone }`. It shows below the first line. The tone `done` is `text-fg-muted`, and the tone `refused` is `text-danger-text`.
+- `onUndo` and `onRedo`: the press of a button calls its handler one time. A disabled or busy button calls nothing.
 
-The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the line goes below the button, and a long word breaks. The style guide shows the group `undo-bar` (a step, no step, `A wish runs.`, busy, a refusal line, and five items in a narrow column).
+`Undo` has `aria-keyshortcuts` `Control+Z`, and `Redo` has `Control+Shift+Z Control+Y`. The lines are in one element with `aria-live='polite'`. The section has `tabIndex` -1, so that a caller can move the focus to it. Below 640 pixels the buttons and the line wrap, and a long word breaks. The style guide shows the group `undo-bar` (both steps, one step, no step, a limit, `A wish runs.`, `Not connected.`, busy, a done line, a refusal line, and two labels of 40 characters in a narrow column).
 
 ## The problems panel
 

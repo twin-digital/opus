@@ -298,11 +298,33 @@ export const createHub = (options: HubOptions): Hub => {
     limitRecord()
   }
 
+  const markProblem = (mark: Partial<RewindPayload> | null): { message: string; path: string[] } | undefined => {
+    const step: unknown = mark?.step
+    if (step !== undefined && step !== 'undo' && step !== 'redo') {
+      return { message: "The step of a rewind is 'undo' or 'redo'.", path: ['payload', 'step'] }
+    }
+    if (step === 'undo') {
+      const redo: unknown = mark?.redo
+      if (typeof redo !== 'number' || !Number.isInteger(redo) || redo < checkpoints[0].seq || redo > lastSeq) {
+        const message = `The redo target must be an integer from ${checkpoints[0].seq} to ${lastSeq}.`
+        return { message, path: ['payload', 'redo'] }
+      }
+    } else if (mark?.redo !== undefined) {
+      return { message: 'Only an undo rewind has a redo target.', path: ['payload', 'redo'] }
+    }
+    return undefined
+  }
+
   const rewind = (recorded: RecordedInput): Applied => {
-    const target = (recorded.payload as Partial<RewindPayload> | null)?.seq
+    const mark = recorded.payload as Partial<RewindPayload> | null
+    const target = mark?.seq
     if (typeof target !== 'number' || !Number.isInteger(target) || target < checkpoints[0].seq || target > lastSeq) {
       const message = `The target must be an integer from ${checkpoints[0].seq} to ${lastSeq}.`
       return { ok: false, reason: 'invalid', problems: [{ message, path: ['payload', 'seq'] }] }
+    }
+    const problem = markProblem(mark)
+    if (problem) {
+      return { ok: false, reason: 'invalid', problems: [problem] }
     }
     const checkpoint = checkpoints.findLast((c) => c.seq <= target) as Checkpoint
     const start = checkpoints[0].seq

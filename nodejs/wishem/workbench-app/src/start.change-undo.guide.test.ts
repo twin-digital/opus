@@ -1,9 +1,10 @@
 // @vitest-environment node
 /**
- * Step 3 of the test guide of the change 1591: a real workbench undoes the last change that no wish made. A saved image,
- * a code file, and a field of the page each go back to the old content through `changes/undo`.
+ * Step 4 of the test guide of the change 1655 (and step 3 of the change 1591): a real workbench undoes and redoes the
+ * last change that no wish made. A saved image, a code file, a field of the page, and an added entity go back to the
+ * old content through `changes/undo` and forward through `changes/redo`. The construct `play` follows both.
  * Limits: start 20 s (expected 4 s), connect 10 s, each tool call 10 s, each wait 10 s (under 3 s), close 15 s.
- * The timeout of each test is 90 s.
+ * The timeout of each test is 120 s.
  */
 import {
   existsSync,
@@ -15,16 +16,28 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { changesInputs, newWishId, type ChangesPart } from '@thrashplay/wishem-agent'
-import { codeInputs, storeInputs } from '@thrashplay/wishem-core'
+import { codeInputs, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
 import { cpSync } from 'node:fs'
 import { startWorkbench, type Workbench } from '../scripts/start.js'
 import { RING2 } from './test/start-bytes-guide.js'
+import {
+  countOf,
+  drive,
+  makeGuideFolders,
+  read,
+  removeGuideFolders,
+  startGuide,
+  untilNoProcess,
+  type Guide,
+  type GuideFolders,
+} from './test/code-guide.js'
 
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 
@@ -32,13 +45,18 @@ const START_LIMIT_MS = 20_000
 const STEP_LIMIT_MS = 10_000
 const CLOSE_LIMIT_MS = 15_000
 const HOOK_MS = 30_000
-const TEST_LIMIT_MS = 90_000
+const TEST_LIMIT_MS = 120_000
 
 const PAGE = 'page-0123456789abcdef-input'
 const CODE_PAGE = 'page-fedcba9876543210-input'
 const NOTE = 'views/Note.tsx'
 const NOTE_FIRST = 'export const Note = () => null\n'
 const NOTE_SECOND = 'export const Note = () => "second"\n'
+
+const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const FIRST_COLOR = '#1d4ed8'
+const SECOND_COLOR = '#b91c1c'
 
 const RED = { palette: { '.': 'transparent', a: '#cc2222' }, rows: ['.a.', 'a.a', '.a.'] }
 
@@ -167,20 +185,39 @@ describe('the test guide: the undo of the last change in a real workbench', () =
       return result as { ok: true; seq: number }
     }
     /**
-     * Waits for the report of the last change, then sends the undo of it and waits for `done`.
+     * Waits for the report of the last change, then sends the undo of it and waits for `done` and for `next`.
      */
     const undoLast = async () => {
       await until(() => changes().last !== undefined, 'the report of the last change')
       const last = changes().last
-      await submit(changesInputs.undo(last?.seq as number))
-      await until(() => changes().undo?.status === 'done', 'the done of the undo')
-      expect(changes().undo).toMatchObject({ step: last?.seq, status: 'done' })
+      const sent = await submit(changesInputs.undo(last?.seq as number))
+      await until(
+        () => changes().action?.seq === sent.seq && changes().action?.status === 'done',
+        'the done of the undo',
+      )
+      expect(changes().action).toMatchObject({ kind: 'undo', step: last?.seq, status: 'done' })
+      await until(() => changes().next?.seq === changes().action?.rewind, 'the next step after the undo')
       return last
     }
-    return { workbench, call, port, submit, undoLast, hub: workbench.hub }
+    /**
+     * Waits for `next`, then sends the redo of it and waits for `done` and for the next step to change.
+     */
+    const redoNext = async () => {
+      await until(() => changes().next !== undefined, 'the report of the next step')
+      const next = changes().next
+      const sent = await submit(changesInputs.redo(next?.seq as number))
+      await until(
+        () => changes().action?.seq === sent.seq && changes().action?.status === 'done',
+        'the done of the redo',
+      )
+      expect(changes().action).toMatchObject({ kind: 'redo', step: next?.seq, status: 'done' })
+      await until(() => changes().next?.seq !== next?.seq, 'the next step after the redo')
+      return next
+    }
+    return { workbench, call, port, submit, undoLast, redoNext, changes, hub: workbench.hub }
   }
 
-  const addCounter = async (call: Awaited<ReturnType<typeof start>>['call']) => {
+  const addCounter = async (call: Awaited<ReturnType<typeof start>>['call'], initial = 10) => {
     const type = await call('addComponentType', {
       target: 'workbench',
       label: 'Counter',
@@ -190,9 +227,9 @@ describe('the test guide: the undo of the last change in a real workbench', () =
     const field = (type.fields as string[])[0]
     const entity = await call('addEntity', {
       target: 'workbench',
-      components: [{ type: typeId, fields: { [field]: 10 } }],
+      components: [{ type: typeId, fields: { [field]: initial } }],
     })
-    return { entity: entity.entity as string, component: (entity.components as string[])[0], field }
+    return { entity: entity.entity as string, component: (entity.components as string[])[0], field, typeId }
   }
 
   it(
@@ -258,7 +295,7 @@ describe('the test guide: the undo of the last change in a real workbench', () =
     await until(() => readFileSync(note, 'utf8') === NOTE_FIRST, 'the first text in the file')
   })
 
-  it('undoes a field that a page source set', { timeout: TEST_LIMIT_MS }, async () => {
+  it('undoes and redoes a field that a page source set', { timeout: TEST_LIMIT_MS }, async () => {
     const started = await start()
     const { entity, component, field } = await addCounter(started.call)
     const value = () =>
@@ -272,5 +309,189 @@ describe('the test guide: the undo of the last change in a real workbench', () =
 
     await started.undoLast()
     await until(() => value() === 10, 'the first value after the undo')
+    await started.redoNext()
+    await until(() => value() === 20, 'the second value after the redo')
+  })
+
+  it('undoes and redoes three changes of a page source, one press at a time', { timeout: TEST_LIMIT_MS }, async () => {
+    const started = await start()
+    const { entity, component, field } = await addCounter(started.call, 0)
+    const value = () =>
+      stateOf()
+        .entities.find((item) => item.id === entity)
+        ?.components.find((item) => item.id === component)?.fields[field]
+    await until(() => value() === 0, 'the start value in state.json')
+
+    for (const next of [10, 20, 30]) {
+      await started.submit(storeInputs('store').setField({ component, field, value: next }))
+      await until(() => value() === next, `the value ${String(next)} in state.json`)
+    }
+    for (const expected of [20, 10, 0]) {
+      await started.undoLast()
+      await until(() => value() === expected, `the value ${String(expected)} after an undo`)
+    }
+    for (const expected of [10, 20, 30]) {
+      await started.redoNext()
+      await until(() => value() === expected, `the value ${String(expected)} after a redo`)
+    }
+    await until(() => started.changes().next === undefined, 'no next step after the last redo')
+  })
+
+  it('undoes and redoes an entity that a page source added', { timeout: TEST_LIMIT_MS }, async () => {
+    const started = await start()
+    const { typeId, field } = await addCounter(started.call)
+    const id = `e_${randomUUID()}`
+    const has = () => stateOf().entities.some((item) => item.id === id)
+    await started.submit(
+      storeInputs('store').addEntity({
+        id,
+        components: [{ id: `c_${randomUUID()}`, type: typeId, enabled: true, fields: { [field]: 5 } }],
+      }),
+    )
+    await until(has, 'the new entity in state.json')
+
+    await started.undoLast()
+    await until(() => !has(), 'no new entity after the undo')
+    await started.redoNext()
+    await until(has, 'the new entity after the redo')
+  })
+})
+
+describe('the test guide: undo and redo with a product and a code save', () => {
+  let folders: GuideFolders
+  let guide: Guide | undefined
+
+  beforeEach(() => {
+    folders = makeGuideFolders()
+  })
+
+  afterEach(async () => {
+    try {
+      await within(guide?.close() ?? Promise.resolve(), CLOSE_LIMIT_MS, 'the close of the workbench')
+    } finally {
+      guide = undefined
+      const left = await untilNoProcess(folders.root)
+      removeGuideFolders(folders)
+      expect(left).toEqual([])
+    }
+  }, HOOK_MS)
+
+  const startProduct = async () => {
+    const pending = startGuide(folders)
+    try {
+      guide = await within(pending, START_LIMIT_MS, 'the start of the workbench')
+    } catch (error) {
+      // A start that ends late still has to close.
+      guide = await pending.catch(() => undefined)
+      throw error
+    }
+    return guide
+  }
+
+  const waitFor = (started: Guide, check: () => boolean, what: string) => started.until(check, what, STEP_LIMIT_MS)
+
+  it('undoes and redoes a field while the construct play runs', { timeout: TEST_LIMIT_MS }, async () => {
+    const started = await startProduct()
+    const driven = await within(drive(started), STEP_LIMIT_MS, 'the start of play')
+    const colorIn = (model: Model) =>
+      model.entities.flatMap((entity) => entity.components).find((item) => item.id === COLOR_COMPONENT)?.fields[
+        COLOR_FIELD
+      ]
+    const inPlay = () => colorIn(driven.play.output.read().store as Model)
+    const inProduct = () => colorIn(driven.workbench.output.read().product as Model)
+    const inFile = () => (read(join(folders.model, 'state.json')).includes(SECOND_COLOR) ? SECOND_COLOR : FIRST_COLOR)
+    const changes = () => driven.workbench.output.read().changes as ChangesPart
+    const press = async (kind: 'undo' | 'redo') => {
+      await waitFor(
+        started,
+        () => (kind === 'undo' ? changes().last : changes().next) !== undefined,
+        `the step of the ${kind}`,
+      )
+      const step = kind === 'undo' ? changes().last : changes().next
+      const lastBefore = changes().last
+      const input = kind === 'undo' ? changesInputs.undo(step?.seq as number) : changesInputs.redo(step?.seq as number)
+      const sent = await within(driven.workbench.input.submit(input), STEP_LIMIT_MS, `the input ${kind}`)
+      expect(sent).toMatchObject({ ok: true })
+      await waitFor(
+        started,
+        () => changes().action?.seq === (sent as { seq: number }).seq && changes().action?.status === 'done',
+        `the done of the ${kind}`,
+      )
+      await waitFor(
+        started,
+        () =>
+          kind === 'undo' ?
+            changes().next?.seq === changes().action?.rewind
+          : changes().last?.seq !== lastBefore?.seq && changes().next?.seq !== step?.seq,
+        `the report after the ${kind}`,
+      )
+    }
+    expect(inPlay()).toBe(FIRST_COLOR)
+
+    const sent = await within(
+      driven.workbench.input.submit({
+        type: 'product/set-field',
+        payload: { component: COLOR_COMPONENT, field: COLOR_FIELD, value: SECOND_COLOR },
+      }),
+      STEP_LIMIT_MS,
+      'the change of the color',
+    )
+    expect(sent).toMatchObject({ ok: true })
+    await waitFor(started, () => inPlay() === SECOND_COLOR, 'the second color in play')
+
+    await press('undo')
+    await waitFor(started, () => inPlay() === FIRST_COLOR, 'the first color in play after the undo')
+    await waitFor(started, () => inFile() === FIRST_COLOR, 'the first color in state.json after the undo')
+    await press('redo')
+    await waitFor(started, () => inPlay() === SECOND_COLOR, 'the second color in play after the redo')
+    await waitFor(started, () => inFile() === SECOND_COLOR, 'the second color in state.json after the redo')
+
+    // The time of the run does not go back.
+    expect(await driven.advance()).toBe(1)
+    const count = countOf(driven.play)
+    await press('undo')
+    await waitFor(started, () => inProduct() === FIRST_COLOR, 'the first color in the product after the undo')
+    expect(countOf(driven.play)).toBe(count)
+    await press('redo')
+    await waitFor(started, () => inProduct() === SECOND_COLOR, 'the second color in the product after the redo')
+    expect(countOf(driven.play)).toBe(count)
+    expect(await driven.advance()).toBe(1)
+  })
+
+  it('undoes and redoes a code save through the route of the page', { timeout: TEST_LIMIT_MS }, async () => {
+    const started = await startProduct()
+    const file = join(folders.scripts, 'Count.ts')
+    const base = read(file)
+    const code = `${base}\n// saved by the route\n`
+    const page = new URL(started.workbench.pageUrl)
+    const answer = await within(
+      fetch(`${page.origin}/@wishem/code/save`, {
+        method: 'POST',
+        headers: { Origin: page.origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: 'product', path: 'scripts/Count.ts', code, base }),
+      }),
+      STEP_LIMIT_MS,
+      'the save',
+    )
+    expect(answer.status).toBe(200)
+    await waitFor(started, () => read(file) === code, 'the saved text')
+
+    const client = await started.connect(started.pageLink, 'undo-guide')
+    const changes = () => client.output.read().changes as ChangesPart
+    await waitFor(started, () => changes().last !== undefined, 'the report of the save')
+    const last = changes().last
+    expect(last?.label).toBe('save scripts/Count.ts')
+    expect(await client.input.submit(changesInputs.undo(last?.seq as number))).toMatchObject({ ok: true })
+    await waitFor(started, () => changes().action?.status === 'done', 'the done of the undo')
+    await waitFor(started, () => read(file) === base, 'the text before the save')
+
+    await waitFor(started, () => changes().next !== undefined, 'the next step')
+    expect(await client.input.submit(changesInputs.redo(changes().next?.seq as number))).toMatchObject({ ok: true })
+    await waitFor(
+      started,
+      () => changes().action?.kind === 'redo' && changes().action?.status === 'done',
+      'the done of the redo',
+    )
+    await waitFor(started, () => read(file) === code, 'the saved text after the redo')
   })
 })

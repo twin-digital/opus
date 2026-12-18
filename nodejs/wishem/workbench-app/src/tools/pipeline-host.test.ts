@@ -2,7 +2,8 @@ import { storeInputs } from '@thrashplay/wishem-core'
 import { runPlan, type Input, type Plan } from '@thrashplay/wishem-image-pipeline'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { describe, expect, it } from 'vitest'
-import { pagePipelineHost } from './pipeline-host.js'
+import { changesInputs } from '@thrashplay/wishem-agent/changes/change-list'
+import { pagePipelineHost, runGroupedPlan } from './pipeline-host.js'
 
 const first = storeInputs('product').removeEntity('e_1')
 const second = storeInputs('product').removeEntity('e_2')
@@ -116,5 +117,56 @@ describe('pagePipelineHost', () => {
       problem: 'No bytes for this hash.',
     })
     expect(sent).toEqual([])
+  })
+})
+
+describe('runGroupedPlan', () => {
+  const open = changesInputs.group({ open: true, label: 'remove the picture' })
+  const close = changesInputs.group({ open: false })
+
+  it('sends the open mark, the inputs, and the close mark for a plan of two inputs', async () => {
+    const { input, sent } = fakePort()
+    expect(await runGroupedPlan(planOf([first, second]), input, 'remove the picture')).toEqual({ ok: true, seq: 13 })
+    expect(sent).toEqual([open, first, second, close])
+  })
+
+  it('sends the open mark with no label when it has none', async () => {
+    const { input, sent } = fakePort()
+    await runGroupedPlan(planOf([first, second]), input)
+    expect(sent[0]).toEqual(changesInputs.group({ open: true }))
+  })
+
+  it('sends no mark for a plan of one input', async () => {
+    const { input, sent } = fakePort()
+    expect(await runGroupedPlan(planOf([first]), input, 'x')).toEqual({ ok: true, seq: 11 })
+    expect(sent).toEqual([first])
+  })
+
+  it('sends no mark for a plan that is not ok', async () => {
+    const { input, sent } = fakePort()
+    expect(await runGroupedPlan({ ok: false, problem: 'No.' }, input, 'x')).toEqual({ ok: false, problem: 'No.' })
+    expect(sent).toEqual([])
+  })
+
+  it('sends the close mark after a refused input', async () => {
+    const { input, sent } = fakePort(3)
+    expect(await runGroupedPlan(planOf([first, second, third]), input, 'x')).toMatchObject({
+      ok: false,
+      problem: 'The stage is gone. The number of applied inputs: 1.',
+    })
+    expect(sent.at(-1)).toEqual(close)
+    expect(sent).toEqual([changesInputs.group({ open: true, label: 'x' }), first, second, close])
+  })
+
+  it('does not stop the plan after a refused open mark', async () => {
+    const { input, sent } = fakePort(1)
+    expect(await runGroupedPlan(planOf([first, second]), input, 'x')).toMatchObject({ ok: true })
+    expect(sent.slice(1, 3)).toEqual([first, second])
+    expect(sent).toHaveLength(4)
+  })
+
+  it('does not change the result after a refused close mark', async () => {
+    const { input } = fakePort(4)
+    expect(await runGroupedPlan(planOf([first, second]), input, 'x')).toEqual({ ok: true, seq: 13 })
   })
 })

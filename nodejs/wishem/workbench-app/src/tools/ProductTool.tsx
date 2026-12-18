@@ -18,7 +18,6 @@ import {
   GENERATE_TYPE,
   projectCost,
   readPipelines,
-  runPlan,
   type NewId,
   type Plan,
 } from '@thrashplay/wishem-image-pipeline'
@@ -47,7 +46,7 @@ import type { IdPrefix } from './new-id.js'
 import { problemMarks } from '../components/problem-place.js'
 import { PagePartsContext } from './page-parts.js'
 import type { PagePort } from './page-port.js'
-import { pagePipelineHost } from './pipeline-host.js'
+import { runGroupedPlan } from './pipeline-host.js'
 import { runState } from './run-state.js'
 import { faultText, NO_PORT, stagePortOf, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
@@ -156,7 +155,7 @@ const NewImage = ({
 }) => {
   const state = usePipelineState()
   const run = async (plan: Plan) => {
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'add a picture')
     return outcome.ok ? undefined : outcome.problem
   }
   return state ? <NewImageDialog state={state} run={run} onCreated={onCreated} onClose={onClose} /> : null
@@ -202,7 +201,7 @@ const CollectAll = ({ input, onClose }: { input: InputPort | undefined; onClose:
   }, [state])
 
   const run = async (plan: Plan) => {
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'collect garbage')
     return outcome.ok ? undefined : outcome.problem
   }
 
@@ -335,7 +334,7 @@ export const ProductTool = ({
       stageTypes: [],
     }
     const plan = actions.newImageAsset(state, { source: 'generate' }, newPlanId)
-    const outcome = await runPlan(plan, pagePipelineHost(input))
+    const outcome = await runGroupedPlan(plan, input, 'generate a picture')
     if (!outcome.ok) {
       setGenerateProblem(outcome.problem)
     } else if (plan.ok) {

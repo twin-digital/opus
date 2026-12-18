@@ -15,6 +15,7 @@ export type {
   RecordedInput,
   RemotePort,
   RejectionReason,
+  RewindMark,
   RewindPayload,
   SubmitResult,
 } from './types.js'

@@ -858,12 +858,17 @@ describe('ProductTool and Page, New image asset', () => {
     })
     await openDialog()
     await create()
-    expect(sent.map(({ type }) => type)).toEqual(['store/add-entity', 'product/add-asset'])
+    expect(sent.map(({ type }) => type)).toEqual([
+      'changes/group',
+      'store/add-entity',
+      'product/add-asset',
+      'changes/group',
+    ])
     expect(onEditImage).not.toHaveBeenCalled()
     await act(async () => {
-      await input.submit(sent[1])
+      await input.submit(sent[2])
     })
-    const added = (sent[1].payload as { asset: { id: string } }).asset.id
+    const added = (sent[2].payload as { asset: { id: string } }).asset.id
     expect(onEditImage).toHaveBeenCalledExactlyOnceWith(added)
   })
 
