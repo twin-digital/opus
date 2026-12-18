@@ -430,7 +430,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const restartedPid = Number(newPid)
       const seenLists: number[][] = []
       const listsText = async (error: unknown) => {
-        let last = 'unknown'
+        let last: string
         try {
           last = JSON.stringify(await playProcesses())
         } catch (psError) {
@@ -478,7 +478,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const printed = () => workbench.lines.slice(lines)
       const onlyPlay = async () => {
         const seenLists: number[][] = []
-        let last = 'unknown'
+        let last: string
         try {
           await waitForAsync(
             'the earlier process as the only process of play',
