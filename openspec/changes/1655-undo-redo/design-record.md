@@ -20,7 +20,8 @@ Only the merge order applies: the change that merges second merges the code of t
 
 - #2070 (Task, R1 Tech Debt): this change covers FR-M2 (one input for each step, no join over a rewind). FR-M3 is covered for `update/send`, `tasks/`, and `packages/install`. `packages/lock` and `packages/report` stay quiet (D2 gives the reason). The comment that closes #2070 gives this ruling. Close #2070 with the merge.
 - #2056 (Task, R1 Tech Debt): not covered. The runner keeps the gap for a raw rewind into the window of a pending action. The field is `action` after this change, so the text of #2056 needs that name.
-- No open issue of the type `Bug` touches these files or this behavior.
+- #2174 (Bug): the focus race of `tests/structure.guide.spec.ts`. This change edits that file only to make the button names exact. It does not fix the race.
+- No other open issue of the type `Bug` touches these files or this behavior.
 
 ## Alternatives
 

@@ -470,4 +470,31 @@ describe('the redo of a wish undo', () => {
     },
     TEST_TIMEOUT,
   )
+
+  it(
+    'names the wish in next.label after a wish undo that follows a hand edit',
+    async () => {
+      const code = await readFile(wishemPath('sample-product/scripts/Color.ts'), 'utf8')
+      const adapter = createScriptedAdapter({
+        calls: [{ tool: 'writeScript', arguments: { target: 'product', name: 'Color', code: `${code}// warm\n` } }],
+        reply: 'ok',
+      })
+      fixture = await startAgentFixture({ adapter, subsystems: [createChangeList()] })
+      const f = fixture
+      const runner = attachChangeUndo({ hub: f.hub, log: () => undefined })
+      closers.push(runner.close)
+      const part = () => f.hub.read()[CHANGES_ID] as ChangesPart
+      await addTryType(f.page)
+      const text = 'Make it warm.'
+      const wish = await f.wish(text)
+      await f.ended(wish)
+      expect((await f.page.submit(agentInputs.undo({ wish }))).ok).toBe(true)
+      await within(
+        waitFor(f.page, () => (f.part().undo?.status === 'done' && part().next ? true : undefined), LIMIT),
+        LIMIT,
+      )
+      expect(part().next?.label).toBe(`wish "${text}"`)
+    },
+    TEST_TIMEOUT,
+  )
 })
