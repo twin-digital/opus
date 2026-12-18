@@ -306,6 +306,16 @@ describe('Page, the stage buttons', () => {
       expect(document.activeElement).toBe(labelBox())
     })
 
+    it('keeps the form of New component type closed after the select Model goes to Workbench (tools) and back to Game', async () => {
+      await setup({ empty: true })
+      press(stageButton())
+      expect(labelBox()).not.toBeNull()
+      choose('Workbench (tools)')
+      choose('Game')
+      expect(modelTrigger().textContent).toBe('Game')
+      expect(labelBox()).toBeNull()
+    })
+
     it('shows the check first for an open panel with text that is not saved', async () => {
       const { hub } = await setup()
       dirtyPlayer()
