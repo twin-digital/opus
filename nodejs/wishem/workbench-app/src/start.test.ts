@@ -200,46 +200,6 @@ describe('the start script of the workbench', () => {
     expect(await response.text()).toContain('<div id="root">')
   })
 
-  it('serves a link through the address of the page, and an input changes state.json', { timeout: 30000 }, async () => {
-    const { page } = await startReady()
-    const { link, tester, reader } = await openTestLink(new URL('link', page.replace('http:', 'ws:')).href)
-
-    try {
-      expect(JSON.stringify(reader.read().store)).toContain('"Wishem"')
-      const result = await tester.submit(
-        storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Through the page' }),
-      )
-
-      expect(result.ok).toBe(true)
-      await vi.waitFor(() => {
-        expect(readFileSync(join(model, 'state.json'), 'utf8')).toContain('Through the page')
-      })
-    } finally {
-      link.close()
-    }
-  })
-
-  it('sends an applied event after a change to state.json', { timeout: 30000 }, async () => {
-    const { link: address } = await startReady()
-    const { link, reader } = await openTestLink(address)
-
-    try {
-      const first = reader.read().store
-      const file = join(model, 'state.json')
-      writeFileSync(file, readFileSync(file, 'utf8').replace('"Wishem"', '"Changed"'))
-      await vi.waitFor(
-        () => {
-          expect(JSON.stringify(reader.read().store)).toContain('"Changed"')
-        },
-        { timeout: 20000 },
-      )
-
-      expect(reader.read().store).not.toBe(first)
-    } finally {
-      link.close()
-    }
-  })
-
   it('stops with exit code 0 on an interrupt and closes both addresses', { timeout: 30000 }, async () => {
     const { run, page, link } = await startReady()
 
@@ -292,18 +252,6 @@ describe('the start script of the workbench', () => {
     expect(run.output()).toContain('wishem: problem in state.json:1:3: the text is not valid JSON')
     expect(run.output()).toContain('wishem: the model is not correct, so the workbench did not start')
     expect(run.output()).not.toContain('workbench at')
-  })
-
-  it('names the port and fails when the page port is in use', { timeout: 30000 }, async () => {
-    const blocker = createServer()
-    blockers.push(blocker)
-    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
-    const pagePort = (blocker.address() as { port: number }).port
-
-    const run = start(['--port', String(pagePort), '--hub-port', '0'])
-
-    expect(await run.exit).toBe(1)
-    expect(run.output()).toContain(`wishem: port ${pagePort} is in use`)
   })
 
   it('closes the construct when the page server cannot be created', { timeout: 30000 }, async () => {
@@ -423,15 +371,6 @@ describe('the start script of the workbench', () => {
     })
   })
 
-  it('does not pass a path that only starts with /link to the construct', { timeout: 30000 }, async () => {
-    const { page } = await startReady()
-
-    const response = await fetch(new URL('linkx', page))
-
-    expect(response.headers.get('content-type') ?? '').not.toContain('json')
-    expect(await response.text()).not.toContain('No such path')
-  })
-
   it(
     'reports the failure of the page and closes the construct when the page server also cannot close',
     { timeout: 30000 },
@@ -499,19 +438,6 @@ describe('the start script of the workbench', () => {
     }
     expect(config.configLoader).toBe('runner')
     expect(config.server.fs?.allow?.length).toBeGreaterThan(0)
-  })
-
-  it('names the port and fails when the hub port is in use', { timeout: 30000 }, async () => {
-    const blocker = createServer()
-    blockers.push(blocker)
-    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
-    const hubPort = (blocker.address() as { port: number }).port
-
-    const run = start(['--port', '0', '--hub-port', String(hubPort)])
-
-    expect(await run.exit).toBe(1)
-    expect(run.output()).toContain(`wishem: port ${hubPort} is in use`)
-    expect(run.output()).not.toContain('workbench at')
   })
 
   const external = Object.values(networkInterfaces())
@@ -826,15 +752,6 @@ describe('the start script of the workbench', () => {
     expect(run.output()).toBe('wishem: --port must be a number from 0 to 65535\n')
   })
 
-  it('prints the reason only one time when the model is not correct', { timeout: 30000 }, async () => {
-    writeFileSync(join(model, 'state.json'), '{ not json')
-    const run = start(['--port', '0', '--hub-port', '0'])
-
-    await run.exit
-
-    expect(run.output().match(/wishem: the model is not correct/g)).toHaveLength(1)
-  })
-
   describe('a mounted product', () => {
     let product = ''
     const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -843,79 +760,6 @@ describe('the start script of the workbench', () => {
       product = join(folder, 'product')
       cpSync(sampleProduct, product, { recursive: true })
     })
-
-    it(
-      'prints the product folder after the model folder and gives the link the parts store, product, and constructs',
-      { timeout: 30000 },
-      async () => {
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product])
-        await until(
-          () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
-          () => run.output(),
-        )
-        const page = /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())?.[1] ?? ''
-        const { link, reader } = await openTestLink(new URL('link', page.replace('http:', 'ws:')).href)
-
-        try {
-          expect(run.output()).toMatch(
-            new RegExp(
-              `^wishem: model ${escaped(model)}\\nwishem: workbench views \\S+\\nwishem: product ${escaped(product)}\\n`,
-            ),
-          )
-          expect(Object.keys(reader.read()).sort()).toEqual([
-            'agent',
-            'asset-files',
-            'bytes',
-            'changes',
-            'code',
-            'constructs',
-            'problems',
-            'product',
-            'product-asset-files',
-            'product-bytes',
-            'product-load',
-            'store',
-          ])
-          expect(JSON.stringify(reader.read().product)).toContain('#1d4ed8')
-        } finally {
-          link.close()
-        }
-      },
-    )
-
-    it('gives the link no part product when no product is mounted', { timeout: 30000 }, async () => {
-      const { page, run } = await startReady()
-      const { link, reader } = await openTestLink(new URL('link', page.replace('http:', 'ws:')).href)
-
-      try {
-        expect('product' in reader.read()).toBe(false)
-        expect(run.output()).not.toContain('wishem: product')
-      } finally {
-        link.close()
-      }
-    })
-
-    it(
-      'names the absolute path and serves the page when the product is not valid JSON',
-      { timeout: 30000 },
-      async () => {
-        writeFileSync(join(product, 'state.json'), '{ not json')
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product])
-        await until(
-          () => run.output().includes('workbench at') || run.child.exitCode !== null,
-          () => run.output(),
-        )
-
-        expect(run.output()).toContain(
-          `wishem: problem in ${join(product, 'state.json')}:1:3: the text is not valid JSON`,
-        )
-        expect(run.output()).toContain(
-          'wishem: product: the model is not correct, so the product is empty until its files are correct',
-        )
-        expect(run.output()).toContain('workbench at')
-        expect(run.output()).not.toContain('did not start')
-      },
-    )
 
     it('holds the product and starts no construct when the product is not valid JSON', { timeout: 30000 }, async () => {
       writeFileSync(join(product, 'state.json'), '{ not json')
@@ -1318,19 +1162,6 @@ describe('the start script of the workbench', () => {
       expect(servers.open()).toEqual([])
     })
 
-    it(
-      'prints that --product-scripts needs --product with the script, and stops with exit code 1',
-      {
-        timeout: 30000,
-      },
-      async () => {
-        const run = start(['--product-scripts', SAMPLE_SCRIPTS, '--port', '0', '--hub-port', '0'])
-
-        expect(await run.exit).toBe(1)
-        expect(run.output()).toBe('wishem: --product-scripts needs --product\n')
-      },
-    )
-
     it('rejects the removed option --product-code', { timeout: 30000 }, async () => {
       const run = start(['--product', product, '--product-code', './code.mjs', '--port', '0', '--hub-port', '0'])
 
@@ -1361,28 +1192,6 @@ describe('the start script of the workbench', () => {
         expect(() => process.kill(id, 0)).toThrow()
         expect(lines.findIndex((line) => line.startsWith('wishem: check: '))).toBeLessThan(
           lines.findIndex((line) => line.startsWith('wishem: workbench at')),
-        )
-      },
-    )
-
-    it(
-      'prints the reason for scripts that are not correct with the script, and starts the workbench',
-      { timeout: 30000 },
-      async () => {
-        const target = scriptsFolder('bad-scripts', {
-          'Thing.script.json': JSON.stringify({ componentType: COUNTER_TYPE }),
-          'Thing.ts': SCRIPT_CODE,
-        })
-        const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-scripts', target])
-        await until(
-          () => run.output().includes('wishem: workbench at') || run.child.exitCode !== null,
-          () => run.output(),
-        )
-
-        expect(run.child.exitCode).toBeNull()
-        expect(run.output()).toMatch(/^wishem: the product scripts are not correct: .*Thing\.script\.json/m)
-        expect(run.output()).toMatch(
-          /Thing\.script\.json.*\nwishem: the workbench starts with this problem; the problems panel shows it\n(.*\n)*wishem: workbench at /,
         )
       },
     )
@@ -2414,71 +2223,6 @@ describe('the start script of the workbench', () => {
       expect(parts).toContain('update')
       expect(parts).toContain('store')
       expect(parts).not.toContain('time')
-      await stop(run)
-    })
-
-    it('runs no script with --model and no --scripts', { timeout: 40000 }, async () => {
-      const run = startRaw(['--model', model])
-      const address = await ready(run)
-
-      expect(run.output()).not.toContain('wishem: scripts')
-      expect(await partsOf(address)).not.toContain('update')
-      await stop(run)
-    })
-
-    it('runs the scripts of a copy', { timeout: 40000 }, async () => {
-      const run = startRaw(['--model', model, '--scripts', scriptsCopy])
-      const address = await ready(run)
-
-      expect(run.output()).toContain(`wishem: scripts ${scriptsCopy}\n`)
-      const { link, tester, reader } = await openTestLink(address)
-      try {
-        const result = await tester.submit(
-          storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE, value: 'Renamed' }),
-        )
-        expect(result.ok).toBe(true)
-        expect(JSON.stringify(reader.read().store)).toContain(`"${RENAMES}":1`)
-      } finally {
-        link.close()
-      }
-      await stop(run)
-    })
-
-    it('runs no script with --no-scripts', { timeout: 40000 }, async () => {
-      const run = startRaw(['--no-scripts'])
-      const address = await ready(run)
-
-      expect(run.output()).not.toContain('wishem: scripts')
-      expect(run.output()).not.toContain('workbench scripts run')
-      expect(await partsOf(address)).not.toContain('update')
-      await stop(run)
-    })
-
-    it('refuses --scripts and --no-scripts together', { timeout: 30000 }, async () => {
-      const run = startRaw(['--model', model, '--scripts', './s', '--no-scripts'])
-
-      expect(await run.exit).not.toBe(0)
-      expect(run.output()).toContain('wishem: --scripts and --no-scripts cannot be used together')
-      expect(run.output()).not.toContain('wishem: workbench at')
-    })
-
-    it('names a scripts folder that does not exist, and serves no page', { timeout: 30000 }, async () => {
-      const run = startRaw(['--model', model, '--scripts', './missing'])
-
-      expect(await run.exit).not.toBe(0)
-      expect(run.output()).toContain(`wishem: the scripts folder ${join(folder, 'missing')} does not exist`)
-      expect(run.output()).not.toContain('wishem: workbench at')
-    })
-
-    it('prints the line that a script writes after wishem: scripts:', { timeout: 40000 }, async () => {
-      writeFileSync(
-        join(scriptsCopy, 'AppBar.ts'),
-        "export default { start: () => { console.log('hello'); return undefined } }\n",
-      )
-      const run = startRaw(['--model', model, '--scripts', scriptsCopy])
-      await ready(run)
-
-      expect(run.output()).toContain('wishem: scripts: hello\n')
       await stop(run)
     })
   })

@@ -21,12 +21,12 @@ Read: design.md "Context", D2, D3, "Rules of the tests", "Interfaces"
 
 Files: `nodejs/wishem/workbench-app/src/test/start-in-process.ts` (new), `nodejs/wishem/workbench-app/src/start.in-process.test.ts` (new), `nodejs/wishem/workbench-app/src/start.test.ts`, `.changeset/2650-start-tests-in-process.md` (new)
 
-- [ ] 2.1 Write `src/test/start-in-process.ts` with `runInProcess` as D2 and "Interfaces" say.
-- [ ] 2.2 Write `src/start.in-process.test.ts` with each case of D3 that moves, mapped by the table of D2. Keep each check. Run the file until it passes. A case whose check needs a line that does not come through `log` stays in `start.test.ts`; record it in the report.
-- [ ] 2.3 For each moved case, break the code that it checks, run the case, record the failing line, and put the code back.
-- [ ] 2.4 Remove the moved cases from `start.test.ts`. Check that K1 to K11 of D3 stay in it (K12 stays from Task 1). Run `start.test.ts` and `start.in-process.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`.
-- [ ] 2.5 Run `start.in-process.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run, and the sum of the times of `start.test.ts` and `start.in-process.test.ts`.
-- [ ] 2.6 Add the patch changeset `2650-start-tests-in-process.md` for `@thrashplay/wishem-workbench-app`.
+- [x] 2.1 Write `src/test/start-in-process.ts` with `runInProcess` as D2 and "Interfaces" say.
+- [x] 2.2 Write `src/start.in-process.test.ts` with each case of D3 that moves, mapped by the table of D2. Keep each check. Run the file until it passes. A case whose check needs a line that does not come through `log` stays in `start.test.ts`; record it in the report.
+- [x] 2.3 For each moved case, break the code that it checks, run the case, record the failing line, and put the code back.
+- [x] 2.4 Remove the moved cases from `start.test.ts`. Check that K1 to K11 of D3 stay in it (K12 stays from Task 1). Run `start.test.ts` and `start.in-process.test.ts` (one file in each command), and typecheck and lint of `@thrashplay/wishem-workbench-app`.
+- [x] 2.5 Run `start.in-process.test.ts` 5 times: 3 plain runs and 2 runs with `under-load.mjs`. Record the result line of each run, and the sum of the times of `start.test.ts` and `start.in-process.test.ts`.
+- [x] 2.6 Add the patch changeset `2650-start-tests-in-process.md` for `@thrashplay/wishem-workbench-app`.
 
 ## Task 3: The view cases in the test process
 
