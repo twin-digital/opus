@@ -28,7 +28,7 @@ Image trial 2 tests art that moves and art that tiles. The fixture game `@thrash
 
 ### Modified Capabilities
 
-- `wishem/asset-trial/image-trial-procedure`: the example configuration holds one slot group for each animation, for the shield blocks, and for the floor.
+- `wishem/asset-trial/image-trial-procedure`: the example configuration holds one slot group for each animation, one for the shield blocks, and one for the floor (a new requirement).
 
 ## Impact
 
