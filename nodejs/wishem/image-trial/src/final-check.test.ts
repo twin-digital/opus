@@ -141,6 +141,7 @@ const GATES = {
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
 
 /**
@@ -151,6 +152,7 @@ const SET_GATES: [string, string | undefined][] = [
   ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['frames', name]),
   ['growth', 'explosion'],
   ['series', 'shield-block'],
+  ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name): [string, string] => ['artifacts.lines', name]),
   ['seams', undefined],
   ...NAMES.filter((name) => !FLOOR_NAMES.includes(name)).map((name): [string, string] => ['contrast', name]),
 ]
@@ -364,17 +366,25 @@ describe('finalCheck', () => {
   it('runs the gates of a slot of D7', async () => {
     const { result } = await run({})
     const checks = (name: string) => slot(result, name).gates.map((g) => g.check)
-    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'body'])
-    expect(checks('enemy-a-3')).toEqual(['size', 'alpha', 'palette', 'body'])
-    expect(checks('lives-icon')).toEqual(['size', 'alpha', 'palette', 'body'])
+    expect(checks('player-ship')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
+    expect(checks('enemy-a-3')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
+    expect(checks('lives-icon')).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
   })
 
   it('leaves the body gate off the shots, the explosion frames, and the floor tiles', async () => {
     const { result } = await run({})
     const off = ['player-shot', 'enemy-shot', ...FRAMES('explosion'), ...FLOOR_NAMES]
     for (const name of off) {
-      expect(slot(result, name).gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette'])
+      expect(slot(result, name).gates.map((g) => g.check)).not.toContain('body')
     }
+  })
+
+  it('leaves the lines gate off the shots and the floor tiles', async () => {
+    const { result } = await run({})
+    for (const name of ['player-shot', 'enemy-shot', ...FLOOR_NAMES]) {
+      expect(slot(result, name).gates.map((g) => g.check)).not.toContain('artifacts.lines')
+    }
+    expect(slot(result, FRAMES('explosion')[0]).gates.map((g) => g.check)).toContain('artifacts.lines')
   })
 
   it('gives alpha with opaque to a floor tile only, and passes a fully opaque tile', async () => {
@@ -479,7 +489,9 @@ describe('finalCheck', () => {
     const { result } = await run({ run: runFacts({ gates }), files })
     const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
     expect(verdict('enemy-a')).toMatchObject({ pass: false })
-    expect(verdict('enemy-a')?.reason).toContain('has a box of 30 pixels, not within 10 percent of the 36 of enemy-a')
+    expect((verdict('enemy-a') as { reason?: string } | undefined)?.reason).toContain(
+      'has a box of 30 pixels, not within 10 percent of the 36 of enemy-a',
+    )
     expect(verdict('enemy-b')).toMatchObject({ pass: true })
   })
 
@@ -526,7 +538,7 @@ describe('finalCheck', () => {
     await expect(
       finalCheck({ run: runFacts({ gates: {} }), folder, files: goodFiles(), call, criteriaMark: 'm' }),
     ).rejects.toThrow(
-      'the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast',
+      'the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast, artifacts.lines',
     )
     expect(calls).toMatchObject({ pictures: 0, sets: [], checks: 0 })
   })
@@ -536,7 +548,13 @@ describe('finalCheck', () => {
     const files = goodFiles()
     files.set('enemy-a', picture(6, 6, block(6, 6)))
     const { result } = await run({ run: runFacts({ gates }), files })
-    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body'])
+    expect(slot(result, 'enemy-a').gates.map((g) => g.check)).toEqual([
+      'size',
+      'alpha',
+      'palette',
+      'body',
+      'artifacts.lines',
+    ])
     expect(slot(result, 'enemy-a').gates.find((g) => g.check === 'size')?.verdict.pass).toBe(false)
   })
 
@@ -629,6 +647,7 @@ describe('finalCheck', () => {
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name, 'skipped']),
       ['growth', 'explosion', 'skipped'],
       ['series', 'shield-block', 'skipped'],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name, 'skipped']),
       ['seams', undefined, 'skipped'],
       ['contrast', 'enemy-a', 'skipped'],
       ['contrast', 'shield-block', 'skipped'],
@@ -932,12 +951,13 @@ describe('finalCheckGates', () => {
       gatePictures: pictures.filter(({ name }) => name !== 'enemy-a'),
     })
     expect(done.slots).toHaveLength(1)
-    expect(done.slots[0].gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body'])
+    expect(done.slots[0].gates.map((g) => g.check)).toEqual(['size', 'alpha', 'palette', 'body', 'artifacts.lines'])
     expect(done.setGates.map((g) => [g.check, g.on])).toEqual([
       ['setPalette', undefined],
       ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['frames', name]),
       ['growth', 'explosion'],
       ['series', 'shield-block'],
+      ...['enemy-a', 'enemy-b', 'enemy-c', 'explosion'].map((name) => ['artifacts.lines', name]),
       ['seams', undefined],
       ['contrast', 'enemy-a'],
     ])

@@ -62,6 +62,7 @@ describe('run-config.example.json', () => {
       series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
       seams: { ratio: 3 },
       contrast: { lightness: 13.5 },
+      'artifacts.lines': { minRun: 8, thick: 2, step: 20, sides: 8, share: 20 },
     })
   })
 

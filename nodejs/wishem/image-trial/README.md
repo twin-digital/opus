@@ -203,11 +203,15 @@ refuses at the safety stop (`The safety stop of the model calls is <n>.`), the r
 `model-calls` applies only when `modelCalls` is a number. With `modelCalls` `null`, no count of model calls stops a
 submit.
 
+### The gate `artifacts.lines`
+
+The gate finds thin lines on a sprite. It runs on each slot of the run that is not a floor tile and not a shot, and on each animation (a set gate on the first frame). A thin run is a horizontal or vertical run of 1 or 2 pixels thickness inside the opaque shape. Its pixels are transparent, or differ from the pixels on both sides by more than `step` (OKLab distance times 100). With opaque pixels, the pixels on the two sides differ from each other by less than `sides`. A thin run is a line when it is at least `max(minRun, share percent of the width or height of the shape)` pixels long. A picture with a line fails, and the reason names the row or the column. An animation fails when a frame differs from frame 1 only on lines. The example configuration has `minRun` 8, `thick` 2, `step` 20, `sides` 8, and `share` 20.
+
 ### The record of a submit
 
 `result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that are not in the run), each gate verdict with its
 measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens (each slot, each animation with its `name`, the screenshot with `advisory: true` when it is advisory, and the set), the set
-gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds` (`picture`, `animation`, `screenshot`, `set`), `result`, and `judge` (the judge
+gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `artifacts.lines`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds` (`picture`, `animation`, `screenshot`, `set`), `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status

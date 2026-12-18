@@ -87,6 +87,7 @@ const GATES = {
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
 
 interface World {
