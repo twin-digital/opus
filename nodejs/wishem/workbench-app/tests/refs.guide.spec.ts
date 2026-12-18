@@ -232,7 +232,7 @@ test('does the steps 7 to 14: a component field shows its options and its reason
   })
 
   // Step 13: Clear removes the value.
-  await page.getByRole('button', { name: 'Clear target' }).click()
+  await page.getByRole('button', { name: 'Clear target', exact: true }).click()
   await settled(async () => {
     await expect(
       page.getByRole('group', { name: /^Generator/ }).locator('span', { hasText: /^no value$/ }),
