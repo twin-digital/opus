@@ -11,7 +11,7 @@ See proposal.md, "Why". The facts below come from the code on `main` and from th
 - `trial-game/project/product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` is the older type, with `bytes` only. Each slot asset has one `Image` component and no name. `trial-game/README.md` says that `project/` has the layout that `wishem new` writes, and that each piece of art is one image asset. Neither is true on `main`.
 - `image-trial/src/made-fixture.ts` (the test model of `made`) has an `Image` type with `width` and `height`. So the tests of `image-trial` did not see the fault of the real fixture.
 - `image-trial/src/made.ts`: `assetOfSlot` finds the asset of a slot by its file `assets/<slot>.png`, and `readCopy` reads the product model, the workbench model, and the stage types of a copy.
-- What the dry runs did: at the first wish for an image asset, the agent added `width` and `height` to the type `Image` with new random field IDs (`addField`), and the image pipeline then adopted all 13 slot assets. The agent also made a new asset with the name of the slot and a new file, which is not the slot asset. In dry run 2 the designer used one more wish to move the pipelines to the slot assets after the final check said `from a file`. In dry run 3 the agent reported two assets named `player-ship`, and the next wish removed the duplicate.
+- The dry runs: at the first image wish, the agent added `width` and `height` to the type `Image` with new random field IDs, and the pipeline adopted all 13 slot assets. The agent also made a duplicate asset for a slot. Detail: design-record.md.
 
 ## Goals / Non-Goals
 
@@ -20,7 +20,7 @@ Goals: a fresh copy of the fixture is an image project with a named image asset 
 Non-goals:
 
 - A change of the in-app agent, of its guide, or of the image pipeline. The agent did the correct thing for a product with no image type. See D1.
-- A refusal of a duplicate asset name in `newImageAsset`. See "Findings outside the scope".
+- A refusal of a duplicate asset name in `newImageAsset`. See design-record.md, "Findings outside the scope".
 - Pipelines in the fixture. See D3.
 - The slots, the frames, and the floor of image trial 2: change 2664 owns them. This change works on the slot list of the manifest, whatever its length.
 
@@ -30,16 +30,9 @@ Non-goals:
 
 The fixture is the fault: it is not what `wishem new` writes, and its README says that it is. With the fixed fixture, the agent has no reason to change a type.
 
-Alternatives:
-
-- Make `width` and `height` optional in `IMAGE_REQUIRES`. This changes the contract of the image pipeline for all products, and the pipeline writes the size to those fields at a restore (`restore.ts`).
-- Tell the agent in its guide to ask before it changes a type. This adds a question to each first image wish of each project with an older type, and it does not make the slot assets image assets.
-
 ### D2: The slot assets get the names of their slots
 
 Each slot asset gets a `Name` component with the slot name. The type `Name` has the shape that `setAssetName` makes: label `Name`, one `string` field with label `Name`. Its IDs are new fixed IDs of the fixture. So the agent and the designer find the slot asset by the name that the brief and the manifest use, and `setAssetName` uses this type for each later name.
-
-Alternative: no names, and the agent finds a slot by its file. The query tools of the agent list assets by name, and the dry runs show that the agent made a duplicate when the slot had no name.
 
 ### D3: The fixture holds no pipeline
 
@@ -55,9 +48,7 @@ The `Image` components of the slot assets hold no `width` and no `height` value.
 
 ### D5: The measure `product type changes`
 
-`measures` reads the product definitions of the copy and of the fixture project (`projectFolder` of `trial-game`, at the commit of the pin) and compares them by ID. A type is changed when its JSON differs after a parse (so a change of the format of the file is not a change). The value is a table `{ added, changed, removed }`. The measure holds no label and no wish text. A copy whose product model cannot be read gives `not recorded (product/model/definitions)`.
-
-Alternative: a gate at submit that refuses a run with a type change. The designer may have a reason to add a type, and a gate stops a paid run. A measure shows the change and stops nothing.
+`measures` reads the product definitions of the copy and of the fixture project (`projectFolder` of `trial-game` in the checkout that runs `measures`; the operator runs `measures` from the checkout of the pin, as each harness command) and compares them by ID. A type is changed when its JSON differs after a parse (so a change of the format of the file is not a change). The value is a table `{ added, changed, removed }`. The measure holds no label and no wish text. A copy whose product model cannot be read gives `not recorded (product/model/definitions)`.
 
 ## Interfaces
 
@@ -106,7 +97,7 @@ classDiagram
 product type changes                added 0, changed 0, removed 0  product/model/definitions of the copy and of the fixture
 ```
 
-After a run of the copy of dry run 3 (two new field IDs on `Image`; the type `Name` that the agent made): `added 1, changed 1, removed 0`. After the fix, the fixture has the type `Name`, so a later name adds no type.
+After a run of the copy of dry run 3, measured from the checkout of its pin (the fixture before the fix: `Image` with `bytes` only, no type `Name`): `added 1, changed 1, removed 0`.
 
 The test of the fixture, before the fix:
 
@@ -142,7 +133,7 @@ The results are the results after the change. Steps 1 to 3 are automated tests.
 
 1. `pnpm --filter @thrashplay/wishem-trial-game test`. Result: each test passes, and the slot test checks the type `Image`, the type `Name`, and one named asset for each slot.
 2. `pnpm --filter @thrashplay/wishem-image-trial test`. Result: `fixture.test.ts` passes: the product has an image type, each slot has one named image asset, and `actions.adopt` gives each slot asset a pipeline with one `File` stage of its placeholder.
-3. `measures.test.ts`: a copy with one added type and one changed type gives `added 1, changed 1, removed 0`; a copy with no product model gives `not recorded (product/model/definitions)`.
+3. `pnpm --filter @thrashplay/wishem-image-trial test -- src/measures.test.ts`. Result: a copy with one added type and one changed type gives `added 1, changed 1, removed 0`; a copy with no product model gives `not recorded (product/model/definitions)`.
 4. `fresh-copy /t/c`, then `wishem workbench /t/c`, and make the wish `Give the slot player-ship a Generate step.` with a fake image service. Result: the agent changes the pipeline of the asset `player-ship`, the type `Image` stays as in the fixture, and no second asset with the name `player-ship` exists. This step needs a workbench and the model of the in-app agent; the dry run of #2671 does it, and its measure `product type changes` is `added 0, changed 0, removed 0` when the designer adds no type.
 
 ## Owner decisions (recommendations)
@@ -160,10 +151,3 @@ These are open. The plan uses the recommendation of each. The lead records the a
 - [Changes 2668, 2665, 2666, and 2667 change `image-trial/README.md` and `measures.ts`] → The change that merges second resolves the text. This change adds one row to the table of measures and one entry to the list of `measureRun`.
 - [R5 gives each of the 35 slot assets a pipeline at the start] → Each pipeline has one `File` stage that costs no money. The dry runs did the same with 13 slot assets, after the type change.
 - [The trial 1 copies of the dry runs] → A trial run uses the commit of its pin. This change has no effect on a finished run.
-
-## Findings outside the scope
-
-These are for the lead. This change does not do them.
-
-- `newImageAsset` accepts a name that another asset has. In dry run 3 the agent made a second asset `player-ship`. With D2 the agent sees the slot name, but the action still permits a duplicate.
-- In dry run 2 the agent moved a paid `Generate` picture to another pipeline with its price and run record (wish replies, "I copied in the picture you already paid for … with its prompt, settings, price and run record"). The measure `image cost of a result` can then count one paid picture two times.
