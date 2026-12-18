@@ -472,6 +472,17 @@ describe('finalCheck', () => {
     expect(verdict('explosion')).toMatchObject({ pass: true })
   })
 
+  it('fails an enemy frame whose box is outside the default silhouette of 10 percent', async () => {
+    const files = goodFiles()
+    files.set('enemy-a-2', picture(8, 8, block(8, 8, true, 5)))
+    const gates = { ...GATES, frames: { differMin: 0, differMax: 100 } }
+    const { result } = await run({ run: runFacts({ gates }), files })
+    const verdict = (on: string) => result.setGates.find((g) => g.check === 'frames' && g.on === on)?.verdict
+    expect(verdict('enemy-a')).toMatchObject({ pass: false })
+    expect(verdict('enemy-a')?.reason).toContain('has a box of 30 pixels, not within 10 percent of the 36 of enemy-a')
+    expect(verdict('enemy-b')).toMatchObject({ pass: true })
+  })
+
   it('refuses a gate set of trial 1 with pair before any model call', async () => {
     const { call, calls } = fakeCall([], 0)
     await expect(
