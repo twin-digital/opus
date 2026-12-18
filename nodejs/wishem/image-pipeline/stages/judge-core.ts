@@ -331,7 +331,7 @@ export interface JudgedScreenshot {
 export const judgeAnimation = (animation: JudgedAnimation, o: JudgeOptions): Promise<JudgeResult> => {
   const play = animation.loop ? 'It plays in a loop.' : 'It plays one time.'
   const time = animation.frameMs === null ? 'one step of the game' : `${String(animation.frameMs)} ms`
-  const names = animation.frames.map(({ name }, index) => `${fileName(index)}: ${name}`).join('\n')
+  const names = animation.frames.map(({ name }, index) => `${pictureFileName(index)}: ${name}`).join('\n')
   return judgeOne(
     {
       model: o.settings.model ?? DEFAULT_MODEL,
