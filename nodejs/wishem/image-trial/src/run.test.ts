@@ -787,14 +787,64 @@ describe('init makes the work folder and the designer settings', () => {
           `Read(/${kit}/**)`,
           `Read(/${pin.folder}/**)`,
           ...stores.map((file) => `Read(/${file})`),
-          `Bash(*${join(made.run, 'private')}*)`,
-          `Bash(*${kit}*)`,
-          `Bash(*${pin.folder}*)`,
-          ...stores.map((file) => `Bash(*${file}*)`),
+          ...[join(made.run, 'private'), kit, pin.folder].flatMap((folder) => [
+            `Bash(*${folder}/*)`,
+            `Bash(*${folder})`,
+            `Bash(*${folder} *)`,
+          ]),
+          ...stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
         ],
       },
     }
   }
+
+  const bashDenied = (settings: { permissions: Record<string, unknown> }, command: string): boolean =>
+    (settings.permissions.deny as string[])
+      .filter((rule) => rule.startsWith('Bash(') && rule.endsWith(')'))
+      .some((rule) =>
+        new RegExp(
+          `^${rule
+            .slice(5, -1)
+            .split('*')
+            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+            .join('.*')}$`,
+        ).test(command),
+      )
+
+  it(
+    'denies a shell command that names a private place, and none that only shares its start',
+    async () => {
+      delete process.env.WISHEM_SECRETS_FILE
+      const made = await setup()
+      const kit = join(made.base, 'kit')
+      const run = join(made.base, 'kit-run')
+      await init(made, { run })
+      const settings = await settingsOf(run)
+      const store = join(homedir(), '.config', 'wishem', 'secrets.json')
+
+      for (const command of [
+        `wishem-image-trial submit ${run}`,
+        `wishem-image-trial status ${run}`,
+        `wishem-image-trial pictures ${run}`,
+        'wishem-driver shot a.png',
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(false)
+      }
+      for (const command of [
+        `cat ${kit}/x`,
+        `cat ${kit}`,
+        `ls ${kit}`,
+        `cat ${kit}/brief.md`,
+        `cat ${join(run, 'private')}/state.json`,
+        `cat ${pin.folder}/a`,
+        `cat ${store}`,
+        `cat ${store} | x`,
+      ]) {
+        expect(bashDenied(settings, command), command).toBe(true)
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
 
   it(
     'makes work/ (mode 0700), writes work to run.json, and writes the settings (mode 0600) with the user store',

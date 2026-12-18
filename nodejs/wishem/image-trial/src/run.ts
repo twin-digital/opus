@@ -158,8 +158,8 @@ export const designerSettings = (facts: {
       deny: [
         ...folders.map((folder) => `Read(/${folder}/**)`),
         ...facts.stores.map((file) => `Read(/${file})`),
-        ...folders.map((folder) => `Bash(*${folder}*)`),
-        ...facts.stores.map((file) => `Bash(*${file}*)`),
+        ...folders.flatMap((folder) => [`Bash(*${folder}/*)`, `Bash(*${folder})`, `Bash(*${folder} *)`]),
+        ...facts.stores.flatMap((file) => [`Bash(*${file})`, `Bash(*${file} *)`]),
       ],
     },
   }

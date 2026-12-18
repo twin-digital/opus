@@ -15,10 +15,17 @@
       "Read(//PATH/TO/TRIAL-KIT/**)",
       "Read(//PATH/TO/PIN/**)",
       "Read(//PATH/TO/SECRET-STORE/secrets.json)",
-      "Bash(*/PATH/TO/RUN/private*)",
-      "Bash(*/PATH/TO/TRIAL-KIT*)",
-      "Bash(*/PATH/TO/PIN*)",
-      "Bash(*/PATH/TO/SECRET-STORE/secrets.json*)"
+      "Bash(*/PATH/TO/RUN/private/*)",
+      "Bash(*/PATH/TO/RUN/private)",
+      "Bash(*/PATH/TO/RUN/private *)",
+      "Bash(*/PATH/TO/TRIAL-KIT/*)",
+      "Bash(*/PATH/TO/TRIAL-KIT)",
+      "Bash(*/PATH/TO/TRIAL-KIT *)",
+      "Bash(*/PATH/TO/PIN/*)",
+      "Bash(*/PATH/TO/PIN)",
+      "Bash(*/PATH/TO/PIN *)",
+      "Bash(*/PATH/TO/SECRET-STORE/secrets.json)",
+      "Bash(*/PATH/TO/SECRET-STORE/secrets.json *)"
     ]
   }
 }

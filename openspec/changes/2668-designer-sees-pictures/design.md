@@ -68,16 +68,23 @@ The file:
       "Read(//k/**)",
       "Read(//p/pin/**)",
       "Read(//home/u/.config/wishem/secrets.json)",
-      "Bash(*/t/run/private*)",
-      "Bash(*/k*)",
-      "Bash(*/p/pin*)",
-      "Bash(*/home/u/.config/wishem/secrets.json*)"
+      "Bash(*/t/run/private/*)",
+      "Bash(*/t/run/private)",
+      "Bash(*/t/run/private *)",
+      "Bash(*/k/*)",
+      "Bash(*/k)",
+      "Bash(*/k *)",
+      "Bash(*/p/pin/*)",
+      "Bash(*/p/pin)",
+      "Bash(*/p/pin *)",
+      "Bash(*/home/u/.config/wishem/secrets.json)",
+      "Bash(*/home/u/.config/wishem/secrets.json *)"
     ]
   }
 }
 ```
 
-A Read rule of a folder ends in `/**`. A Read rule of a file has no `/**`. A Bash rule is `Bash(*<absolute path>*)`. The order of the `deny` list is: private folder, trial kit folders, pin, secret stores.
+A Read rule of a folder ends in `/**`. A Read rule of a file has no `/**`. A private folder has three Bash rules: `Bash(*<path>/*)`, `Bash(*<path>)`, and `Bash(*<path> *)`. A secret store file has two: `Bash(*<path>)` and `Bash(*<path> *)`. No Bash rule matches a path that only starts with the text of a private path (for example `<kit>-run`). The order of the `deny` list is: private folder, trial kit folders, pin, secret stores.
 
 `init` refuses a run folder or a copy inside a trial kit folder or inside the pin (`init: the run folder must be outside <folder>`, `init: the project must be outside <folder>`). A deny rule wins over an allow rule, so a copy inside the kit makes each Read of the copy a refusal. Dry run 1 had this fault (the run folder was moved out of the kit by hand).
 
