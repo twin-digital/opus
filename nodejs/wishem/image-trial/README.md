@@ -635,13 +635,35 @@ use the model command of the run with the operator token.
 It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
 picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
 picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
-`middle` set scores. Both have one decimal. The last line ends with `the owner approves the thresholds`.
+`middle` set scores. Both have one decimal.
+
+`calibrate` also proposes the gate settings. It runs the gates of the final check (`finalCheckGates`) on the pictures of
+each label, with no model call. It reads `animations` and `floor` from the manifest of the copy of the run. For each
+setting, it keeps the lowest and the highest measured value of each label. A gate whose member slots are not all in a
+label gives no value for that label. The settings are, in this order: `palette.colours`, `body.share`,
+`setPalette.colours`, `frames.differMin`, `frames.differMax`, `growth.grow` (the growth in percent of each step to the
+next frame), `series.keep2Min`, `series.keep2Max`, `series.keep3Min`, `series.keep3Max`, `seams.ratio`, and
+`contrast.lightness`.
+
+The proposal comes from the `good` pictures only. A lower limit is the lowest `good` value rounded down to one decimal.
+An upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates.
+The `middle` and `bad` values show how many weak pictures each number stops. `none` means that `good` has no value.
+
+`calibration.json` has `gates`: for each setting `<check>.<setting>`, the keys `good`, `middle`, and `bad` (each
+`{ low, high }` or `null`) and `proposed` (a number or `null`). The output has one `gate` line for each setting, after
+the label lines. The last line ends with `the owner approves the thresholds`.
 
 ```
 good    mean 85.1  low 80.0  high 90.3  set 85.0
 middle  mean 62.4  low 55.0  high 70.0  set 60.0
 bad     mean 21.7  low 10.2  high 35.5
+gate palette.colours: good 3 to 9, middle 5 to 14, bad 7 to 31, proposed 9
+gate growth.grow: good no value, middle no value, bad no value, proposed none
+gate seams.ratio: good 0.84 to 1.62, middle 1.1 to 3.9, bad 2.2 to 9.4, proposed 1.7
+gate contrast.lightness: good 18.46 to 41.3, middle 9.2 to 30.1, bad 1.05 to 12, proposed 18.4
 picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
 ```
 
-`calibrate` writes no threshold into a configuration. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.
+(The example shows four of the twelve `gate` lines.)
+
+`calibrate` writes no threshold and no gate setting into a configuration. The owner approves the numbers. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.

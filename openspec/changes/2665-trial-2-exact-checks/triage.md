@@ -3,3 +3,5 @@ T1-M2 | M | no seams test for an inner step under 1 | deferred | follow-up, logg
 T2-M1 | M | JSDoc of ENEMY_A_ANIMATIONS sits after JSDoc of writePipelineCopy | deferred | follow-up, logged by the reviewer
 T3-M1 | M | not-in-run test uses on enemy-c, not the spec scenario | deferred | follow-up, logged by the reviewer
 T3-M2 | M | two of four new tests passed in the red run | deferred | follow-up, logged by the reviewer
+T4-I1 | I | no test tells ceil from round for an upper limit | escalated | the dispatch hook needs a ruling report for the fixer; the sublead has no ruling agent
+T4-M1 | M | finalCheckGates runs before the judge calls, D10 says after | deferred | follow-up, logged by the reviewer

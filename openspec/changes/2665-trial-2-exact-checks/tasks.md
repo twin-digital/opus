@@ -42,9 +42,9 @@ Read: design.md D10, "Interfaces", "Examples", "Rules of the tests", "The test g
 Files: `nodejs/wishem/image-trial/src/calibrate.ts`, `nodejs/wishem/image-trial/src/calibrate.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `finalCheckGates` of Task 2 and `readAssetSlots`; produces `Calibration.gates`, `GateProposal`, `GateRange`, and the `gate` lines of `formatCalibration`
 
-- [ ] 4.1 Add tests to `calibrate.test.ts` with synthetic pictures and the fake model command of the existing tests, and show the failing run: the ranges of each label in `calibration.json`, a lower limit rounded down (scenario "The proposal of a lower limit"), an upper limit rounded up (scenario "The proposal of an upper limit"), a gate with no full set (scenario "A gate with no full set of good pictures"), the order of the lines of D10 before the last line, and no write to a configuration
-- [ ] 4.2 Change `calibrate.ts` and `formatCalibration` (D10); verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 4.3 Change the section of `calibrate` in `image-trial/README.md` (the gate lines, `gates` of `calibration.json`, the owner approves the numbers); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`); do step 5 of "The test guide"
+- [x] 4.1 Add tests to `calibrate.test.ts` with synthetic pictures and the fake model command of the existing tests, and show the failing run: the ranges of each label in `calibration.json`, a lower limit rounded down (scenario "The proposal of a lower limit"), an upper limit rounded up (scenario "The proposal of an upper limit"), a gate with no full set (scenario "A gate with no full set of good pictures"), the order of the lines of D10 before the last line, and no write to a configuration
+- [x] 4.2 Change `calibrate.ts` and `formatCalibration` (D10); verify each test of `image-trial` passes (`heavy.mjs`)
+- [x] 4.3 Change the section of `calibrate` in `image-trial/README.md` (the gate lines, `gates` of `calibration.json`, the owner approves the numbers); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`); do step 5 of "The test guide"
 
 ## Workflow follow-up
 

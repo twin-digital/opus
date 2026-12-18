@@ -2,8 +2,9 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
-import { judgeFixedTexts, loadJudge, type NamedPicture } from '@thrashplay/wishem-image-pipeline/node'
+import { judgeFixedTexts, loadJudge, type NamedPicture, type Verdict } from '@thrashplay/wishem-image-pipeline/node'
 import { readAssetSlots } from '@thrashplay/wishem-trial-game'
+import { finalCheckGates } from './final-check.js'
 import { RunError } from './config.js'
 import { ensureOperatorToken } from './model-command.js'
 import { readRun } from './run.js'
@@ -21,11 +22,110 @@ export interface LabelScores {
   set?: number
 }
 
+export interface GateRange {
+  low: number
+  high: number
+}
+
+export interface GateProposal {
+  good: GateRange | null
+  middle: GateRange | null
+  bad: GateRange | null
+  proposed: number | null
+}
+
 export interface Calibration {
   picture: number
   set: number | null
   labels: Readonly<Record<Label, LabelScores>>
+  /**
+   * Keyed `<check>.<setting>`, in the order of `SETTINGS`.
+   */
+  gates: Readonly<Record<string, GateProposal>>
 }
+
+type Gates = Awaited<ReturnType<typeof finalCheckGates>>
+
+interface Setting {
+  key: string
+  limit: 'lower' | 'upper'
+  /**
+   * The values of one label, from its gate verdicts.
+   */
+  values: (gates: Gates) => number[]
+}
+
+const verdicts = (gates: Gates, check: string): Verdict[] => [
+  ...gates.slots.flatMap((slot) => slot.gates.filter((gate) => gate.check === check).map(({ verdict }) => verdict)),
+  ...gates.setGates.flatMap((gate) => (gate.check === check && gate.verdict !== 'skipped' ? [gate.verdict] : [])),
+]
+
+const measure = (check: string, name: string) => (gates: Gates) =>
+  verdicts(gates, check).flatMap(({ measures }) => (name in measures ? [measures[name]] : []))
+
+const measuresWith = (check: string, prefix: string) => (gates: Gates) =>
+  verdicts(gates, check).flatMap(({ measures }) =>
+    Object.entries(measures)
+      .filter(([key]) => key.startsWith(prefix))
+      .map(([, value]) => value),
+  )
+
+/**
+ * The growth in percent of each step from one frame area to the next. A step from an area of 0 gives no value.
+ */
+const growthSteps = (gates: Gates): number[] =>
+  verdicts(gates, 'growth').flatMap(({ measures }) => {
+    const areas = Object.entries(measures)
+      .filter(([key]) => key.startsWith('area.'))
+      .map(([, area]) => area)
+    return areas.flatMap((area, index) =>
+      index === 0 || areas[index - 1] === 0 ? [] : [Math.round((area / areas[index - 1] - 1) * 10_000) / 100],
+    )
+  })
+
+/**
+ * The gate settings of D10, in the order of their lines.
+ */
+const SETTINGS: readonly Setting[] = [
+  { key: 'palette.colours', limit: 'upper', values: measure('palette', 'colours') },
+  { key: 'body.share', limit: 'lower', values: measure('body', 'share') },
+  { key: 'setPalette.colours', limit: 'upper', values: measure('setPalette', 'colours') },
+  { key: 'frames.differMin', limit: 'lower', values: measuresWith('frames', 'differ.') },
+  { key: 'frames.differMax', limit: 'upper', values: measuresWith('frames', 'differ.') },
+  { key: 'growth.grow', limit: 'lower', values: growthSteps },
+  { key: 'series.keep2Min', limit: 'lower', values: measure('series', 'keep2') },
+  { key: 'series.keep2Max', limit: 'upper', values: measure('series', 'keep2') },
+  { key: 'series.keep3Min', limit: 'lower', values: measure('series', 'keep3') },
+  { key: 'series.keep3Max', limit: 'upper', values: measure('series', 'keep3') },
+  { key: 'seams.ratio', limit: 'upper', values: measure('seams', 'ratio') },
+  { key: 'contrast.lightness', limit: 'lower', values: measure('contrast', 'lightness') },
+]
+
+const rangeOf = (values: readonly number[]): GateRange | null =>
+  values.length === 0 ? null : { low: Math.min(...values), high: Math.max(...values) }
+
+/**
+ * A value to one decimal, down or up. The value has two decimals at most, so it goes through hundredths.
+ */
+const roundTenth = (value: number, direction: 'lower' | 'upper'): number => {
+  const hundredths = Math.round(value * 100)
+  return (direction === 'lower' ? Math.floor(hundredths / 10) : Math.ceil(hundredths / 10)) / 10
+}
+
+const proposeGates = (byLabel: ReadonlyMap<Label, Gates>): Record<string, GateProposal> =>
+  Object.fromEntries(
+    SETTINGS.map(({ key, limit, values }) => {
+      const [good, middle, bad] = LABELS.map((label) => {
+        const gates = byLabel.get(label)
+        return rangeOf(gates === undefined ? [] : values(gates))
+      })
+      const edge =
+        good === null ? null
+        : limit === 'lower' ? good.low
+        : good.high
+      return [key, { good, middle, bad, proposed: edge === null ? null : roundTenth(edge, limit) }]
+    }),
+  )
 
 const oneDecimal = (value: number): number => Math.round(value * 10) / 10
 
@@ -51,8 +151,8 @@ const pictureNames = async (folder: string): Promise<string[]> =>
  */
 export const calibrate = async (run: string, pictures: string): Promise<Calibration> => {
   const facts = await readRun(run)
-  const names =
-    facts.slots === 'all' ? (await readAssetSlots(facts.project)).slots.map(({ name }) => name) : facts.slots
+  const manifest = await readAssetSlots(facts.project)
+  const names = facts.slots === 'all' ? manifest.slots.map(({ name }) => name) : facts.slots
   const found = new Map<Label, string[]>()
   for (const label of LABELS) {
     const list = await pictureNames(join(pictures, label))
@@ -82,6 +182,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
     encode: writePng,
   }
   const scores = new Map<Label, { pictures: number[]; set?: number }>()
+  const gateResults = new Map<Label, Gates>()
   const problems: (string | undefined)[] = []
   try {
     for (const label of LABELS) {
@@ -95,6 +196,10 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
           throw new RunError(`${pictures}/${label}/${name}.png is not a PNG file`)
         }
       }
+      gateResults.set(
+        label,
+        await finalCheckGates({ manifest, slots: names, gates: facts.gates, pictures: named, gatePictures: [] }),
+      )
       const results = await judge.judgePictures(named, options)
       const full = names.every((name) => list.includes(name))
       const set =
@@ -143,6 +248,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
     picture: oneDecimal((labels.good.low + labels.middle.high) / 2),
     set: good?.set === undefined || middle?.set === undefined ? null : oneDecimal((good.set + middle.set) / 2),
     labels,
+    gates: proposeGates(gateResults),
   }
   await mkdir(join(run, PRIVATE), { recursive: true })
   await writeFile(join(run, PRIVATE, 'calibration.json'), `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 })
@@ -151,13 +257,20 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
 
 const fixed = (value: number): string => value.toFixed(1)
 
+const bounds = (range: GateRange | null): string =>
+  range === null ? 'no value' : `${String(range.low)} to ${String(range.high)}`
+
 /**
- * The lines of the result: one for each label, then the proposed thresholds.
+ * The lines of the result: one for each label, one for each gate setting, then the proposed thresholds.
  */
 export const formatCalibration = (result: Calibration): string[] => [
   ...LABELS.map((label) => {
     const { mean: average, low, high, set } = result.labels[label]
     return `${label.padEnd(7)} mean ${fixed(average)}  low ${fixed(low)}  high ${fixed(high)}${set === undefined ? '' : `  set ${fixed(set)}`}`
   }),
+  ...Object.entries(result.gates).map(
+    ([key, { good, middle, bad, proposed }]) =>
+      `gate ${key}: good ${bounds(good)}, middle ${bounds(middle)}, bad ${bounds(bad)}, proposed ${proposed === null ? 'none' : String(proposed)}`,
+  ),
   `picture threshold ${fixed(result.picture)}, ${result.set === null ? 'no set threshold' : `set threshold ${fixed(result.set)}`}: the owner approves the thresholds`,
 ]

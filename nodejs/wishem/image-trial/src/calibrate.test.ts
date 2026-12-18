@@ -4,10 +4,45 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writePng } from '@thrashplay/wishem-art-judge'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { calibrate } from './calibrate.js'
+import type { AssetSlots } from '@thrashplay/wishem-trial-game'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { calibrate, formatCalibration } from './calibrate.js'
 import { runCli } from './cli.js'
 import type { RunFacts } from './run.js'
+
+const FLOOR_TILES = { '.': 'floor-base', ':': 'floor-base-2', p: 'floor-patch', q: 'floor-patch-2' }
+const FRAMES = (name: string, count: number): string[] => [
+  name,
+  ...Array.from({ length: count - 1 }, (_, i) => `${name}-${String(i + 2)}`),
+]
+const MANIFEST: AssetSlots = {
+  slots: [
+    ...['enemy-a', 'enemy-a-2', 'explosion', 'explosion-2', 'explosion-3'].map((name) => ({
+      name,
+      width: 8,
+      height: 8,
+      description: '',
+    })),
+    ...Object.values(FLOOR_TILES).map((name) => ({ name, width: 4, height: 4, description: '' })),
+  ],
+  animations: [
+    { name: 'enemy-a', frames: FRAMES('enemy-a', 2), loop: true, frameTicks: null },
+    { name: 'explosion', frames: FRAMES('explosion', 3), loop: false, frameTicks: 2 },
+  ],
+  floor: {
+    tile: 4,
+    columns: 2,
+    rows: 2,
+    patch: { column: 1, row: 0, size: 1 },
+    tiles: FLOOR_TILES,
+    layout: ['.:', 'pq'],
+  },
+}
+
+vi.mock('@thrashplay/wishem-trial-game', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@thrashplay/wishem-trial-game')>()),
+  readAssetSlots: () => Promise.resolve(MANIFEST),
+}))
 
 // A calibration of 10 pictures takes about 10 s. Each one waits at most 90 s, and a test at most 240 s.
 const WAIT_MS = 90_000
@@ -86,7 +121,8 @@ const FACTS: Omit<RunFacts, 'project'> = {
   createdAt: '2026-12-16T00:00:00.000Z',
 }
 
-type Labels = Partial<Record<'good' | 'middle' | 'bad', readonly string[]>>
+type Pictures = Readonly<Record<string, Uint8Array>>
+type Labels = Partial<Record<'good' | 'middle' | 'bad', readonly string[] | Pictures>>
 
 interface World {
   base: string
@@ -94,18 +130,25 @@ interface World {
   pictures: string
 }
 
-const makeWorld = async (labels: Labels): Promise<World> => {
+const picturesOf = (names: readonly string[] | Pictures): [string, Uint8Array][] =>
+  Array.isArray(names) ?
+    (names as readonly string[]).map((one): [string, Uint8Array] => [one, picture()])
+  : Object.entries(names as Pictures)
+
+const makeWorld = async (labels: Labels, facts: Partial<RunFacts> = {}, keep = false): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-calibrate-'))
-  folders.push(base)
+  if (!keep) {
+    folders.push(base)
+  }
   const run = join(base, 'cal')
   const pictures = join(base, 'pictures')
   await mkdir(join(run, 'private'), { recursive: true, mode: 0o700 })
-  await writeFile(join(run, 'private', 'run.json'), JSON.stringify({ ...FACTS, project: join(base, 'copy') }))
+  await writeFile(join(run, 'private', 'run.json'), JSON.stringify({ ...FACTS, ...facts, project: join(base, 'copy') }))
   await writeFile(join(run, 'private', 'criteria.txt'), CRITERIA_TEXT)
   for (const [label, names] of Object.entries(labels)) {
     await mkdir(join(pictures, label), { recursive: true })
-    for (const name of names) {
-      await writeFile(join(pictures, label, `${name}.png`), picture())
+    for (const [name, bytes] of picturesOf(names)) {
+      await writeFile(join(pictures, label, `${name}.png`), bytes)
     }
   }
   return { base, run, pictures }
@@ -193,6 +236,218 @@ describe('calibrate', () => {
   })
 })
 
+type Colour = readonly [number, number, number, number]
+type Cell = readonly [number, number]
+
+const WHITE: Colour = [255, 255, 255, 255]
+const BLACK: Colour = [0, 0, 0, 255]
+const RED: Colour = [255, 0, 0, 255]
+const BLUE: Colour = [0, 0, 255, 255]
+
+const draw = (size: number, cells: readonly (readonly [number, number, Colour])[]): Uint8Array => {
+  const data = new Uint8Array(size * size * 4)
+  for (const [x, y, colour] of cells) {
+    data.set(colour, (y * size + x) * 4)
+  }
+  return writePng({ width: size, height: size, data })
+}
+
+const square = (x0: number, y0: number, n: number): Cell[] =>
+  Array.from({ length: n * n }, (_, i): Cell => [x0 + (i % n), y0 + Math.floor(i / n)])
+
+const tile = (colour: Colour): Uint8Array =>
+  draw(
+    4,
+    square(0, 0, 4).map(([x, y]) => [x, y, colour]),
+  )
+
+const burst = (n: number): Uint8Array =>
+  draw(
+    8,
+    square(0, 0, n).map(([x, y]) => [x, y, WHITE]),
+  )
+
+/**
+ * A body of 4 x 4 pixels at (2, 2) without the cells of `drop`, the cells of `paint` in their colour, and the lone
+ * pixels `lone`.
+ */
+const enemy = (o: {
+  drop?: readonly Cell[]
+  paint?: readonly (readonly [number, number, Colour])[]
+  lone: readonly Cell[]
+}) => {
+  const same = (a: Cell, b: Cell): boolean => a[0] === b[0] && a[1] === b[1]
+  const body = square(2, 2, 4).filter((cell) => !(o.drop ?? []).some((gone) => same(gone, cell)))
+  return draw(8, [
+    ...body.map(([x, y]): [number, number, Colour] => [x, y, WHITE]),
+    ...o.lone.map(([x, y]): [number, number, Colour] => [x, y, WHITE]),
+    ...(o.paint ?? []),
+  ])
+}
+
+const range = (low: number, high: number) => ({ low, high })
+
+describe('the gate settings of calibrate', () => {
+  let world: World
+  let before: string
+  let done: Awaited<ReturnType<typeof calibrate>>
+
+  beforeAll(async () => {
+    const floor = (patch: Colour): Pictures => ({
+      'floor-base': tile(BLACK),
+      'floor-base-2': tile(BLACK),
+      'floor-patch': tile(patch),
+      'floor-patch-2': tile(BLACK),
+    })
+    world = await makeWorld(
+      {
+        good: {
+          'enemy-a': enemy({ lone: [[7, 7]] }),
+          'enemy-a-2': enemy({
+            drop: [
+              [2, 2],
+              [3, 2],
+              [4, 2],
+            ],
+            lone: [[7, 7]],
+          }),
+          explosion: burst(3),
+          'explosion-2': burst(4),
+          'explosion-3': burst(5),
+          ...floor(BLACK),
+        },
+        middle: {
+          'enemy-a': enemy({ lone: [[7, 7]] }),
+          'enemy-a-2': enemy({ drop: [[2, 2]], lone: [[7, 7]] }),
+          explosion: burst(3),
+          'explosion-2': burst(4),
+          ...floor(WHITE),
+        },
+        bad: {
+          'enemy-a': enemy({ lone: [[7, 7]] }),
+          'enemy-a-2': enemy({
+            paint: [
+              [2, 2, RED],
+              [3, 2, BLUE],
+            ],
+            lone: [
+              [7, 7],
+              [0, 7],
+            ],
+          }),
+        },
+      },
+      { slots: 'all' },
+      true,
+    )
+    before = await readFile(join(world.run, 'private', 'run.json'), 'utf8')
+    done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+  }, TEST_TIMEOUT_MS)
+
+  afterAll(async () => {
+    await rm(world.base, { recursive: true, force: true })
+  })
+
+  it('writes the lowest and the highest value of each label to calibration.json', async () => {
+    const saved = JSON.parse(await readFile(join(world.run, 'private', 'calibration.json'), 'utf8')) as {
+      gates: Record<string, unknown>
+    }
+
+    expect(Object.keys(saved.gates)).toEqual([
+      'palette.colours',
+      'body.share',
+      'setPalette.colours',
+      'frames.differMin',
+      'frames.differMax',
+      'growth.grow',
+      'series.keep2Min',
+      'series.keep2Max',
+      'series.keep3Min',
+      'series.keep3Max',
+      'seams.ratio',
+      'contrast.lightness',
+    ])
+    expect(saved.gates['palette.colours']).toEqual({
+      good: range(1, 1),
+      middle: range(1, 1),
+      bad: range(1, 3),
+      proposed: 1,
+    })
+    expect(saved.gates['body.share']).toEqual({
+      good: range(92.86, 94.12),
+      middle: range(93.75, 94.12),
+      bad: range(88.89, 94.12),
+      proposed: 92.8,
+    })
+    expect(saved.gates['setPalette.colours']).toEqual({ good: range(2, 2), middle: null, bad: null, proposed: 2 })
+    expect(saved.gates['frames.differMax']).toEqual({
+      good: range(4.69, 14.06),
+      middle: range(1.56, 1.56),
+      bad: range(4.69, 4.69),
+      proposed: 14.1,
+    })
+    expect(saved.gates['growth.grow']).toEqual({ good: range(56.25, 77.78), middle: null, bad: null, proposed: 56.2 })
+    expect(saved.gates['series.keep2Min']).toEqual({ good: null, middle: null, bad: null, proposed: null })
+    expect(saved.gates['seams.ratio']).toEqual({ good: range(0, 0), middle: range(255, 255), bad: null, proposed: 0 })
+    expect(saved.gates['contrast.lightness']).toEqual({
+      good: range(100, 100),
+      middle: range(0, 0),
+      bad: null,
+      proposed: 100,
+    })
+    expect(done.gates).toEqual(saved.gates)
+  })
+
+  it('proposes a lower limit rounded down to one decimal', () => {
+    const lines = formatCalibration(done)
+
+    expect(lines).toContain(
+      'gate frames.differMin: good 4.69 to 14.06, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 4.6',
+    )
+    expect(lines).toContain('gate growth.grow: good 56.25 to 77.78, middle no value, bad no value, proposed 56.2')
+    expect(lines).toContain(
+      'gate body.share: good 92.86 to 94.12, middle 93.75 to 94.12, bad 88.89 to 94.12, proposed 92.8',
+    )
+  })
+
+  it('proposes an upper limit rounded up to one decimal', () => {
+    const lines = formatCalibration(done)
+
+    expect(lines).toContain(
+      'gate frames.differMax: good 4.69 to 14.06, middle 1.56 to 1.56, bad 4.69 to 4.69, proposed 14.1',
+    )
+    expect(lines).toContain('gate seams.ratio: good 0 to 0, middle 255 to 255, bad no value, proposed 0')
+  })
+
+  it('prints a line for each setting, in the order of the table, before the last line', () => {
+    const lines = formatCalibration(done)
+
+    expect(lines.slice(0, 3).map((line) => line.split(' ')[0])).toEqual(['good', 'middle', 'bad'])
+    expect(lines.slice(3, -1).map((line) => /^gate (\S+):/.exec(line)?.[1])).toEqual(Object.keys(done.gates))
+    expect(lines.at(-1)).toMatch(/: the owner approves the thresholds$/)
+    expect(lines).toContain('gate series.keep3Max: good no value, middle no value, bad no value, proposed none')
+  })
+
+  it('writes no setting into the configuration of the run', async () => {
+    expect(await readFile(join(world.run, 'private', 'run.json'), 'utf8')).toBe(before)
+  })
+})
+
+describe('the gate settings of a label with no full set', () => {
+  it('gives no value to the gates of the animation with a missing frame', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const some = { explosion: burst(3), 'explosion-2': burst(4) }
+    const world = await makeWorld({ good: some, middle: some, bad: some }, { slots: 'all' })
+
+    const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+    const lines = formatCalibration(done)
+    for (const setting of ['frames.differMin', 'frames.differMax', 'growth.grow']) {
+      expect(lines).toContain(`gate ${setting}: good no value, middle no value, bad no value, proposed none`)
+    }
+    expect(done.gates['frames.differMin']).toEqual({ good: null, middle: null, bad: null, proposed: null })
+  })
+})
+
 describe('calibrate command', () => {
   const capture = () => {
     const out: string[] = []
@@ -209,12 +464,15 @@ describe('calibrate command', () => {
 
     expect(code).toBe(0)
     const lines = out.join('').trimEnd().split('\n')
-    expect(lines.map((line) => line.split(/\s+/).join(' '))).toEqual([
+    const normal = lines.map((line) => line.split(/\s+/).join(' '))
+    expect(normal.slice(0, 3)).toEqual([
       'good mean 85.0 low 80.0 high 90.0 set 85.0',
       'middle mean 62.5 low 55.0 high 70.0 set 60.0',
       'bad mean 10.0 low 10.0 high 10.0',
-      'picture threshold 75.0, set threshold 72.5: the owner approves the thresholds',
     ])
+    expect(normal.slice(3, -1)).toHaveLength(12)
+    expect(normal.slice(3, -1).every((line) => line.startsWith('gate '))).toBe(true)
+    expect(normal.at(-1)).toBe('picture threshold 75.0, set threshold 72.5: the owner approves the thresholds')
     expect(out.join('')).not.toContain(CRITERIA_TEXT)
   })
 
