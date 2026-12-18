@@ -54,7 +54,7 @@ jobs:
           # The style guide project of workbench-app. It uses no e2e server.
           - part: style-guide
             args: --filter=@thrashplay/wishem-workbench-app -- --project=style-guide
-          # The other tests of workbench-app, in two parts of about the same time. Each project is in one part.
+          # The other tests of workbench-app, in three parts. Each project is in one part.
           - part: workbench-a
             args: >-
               --filter=@thrashplay/wishem-workbench-app --
@@ -74,8 +74,12 @@ jobs:
               --project=refs --project=refs-write --project=refs-play --project=refs-fault
               --project=bytes --project=import --project=agent-ring --project=write-tools
               --project=wish-box --project=stage-fit --project=type-edit --project=input-map
-              --project=run-keys --project=run-problems --project=stage-keys --project=problems --project=problem-selection --project=problem-filters
-              --project=type-panel --project=code-edit
+              --project=run-keys
+          - part: workbench-c
+            args: >-
+              --filter=@thrashplay/wishem-workbench-app --
+              --project=run-problems --project=stage-keys --project=problems --project=problem-selection
+              --project=problem-filters --project=type-panel --project=code-edit
               --project=asset-list --project=image-list --project=packages --project=session-errors --project=undo-keys
               --project=secrets --project=agent-packages --project=project-build --project=bad-model
           # Each other package.
@@ -97,7 +101,7 @@ jobs:
       # No turbo cache is restored, so each test runs. `shell: bash` sets `pipefail`.
       - name: Test
         shell: bash
-        run: pnpm exec turbo run test:ui --continue $PART_ARGS 2>&1 | tee "ui-part-$PART.log"
+        run: pnpm exec turbo run test:ui --continue --log-order=stream $PART_ARGS 2>&1 | tee "ui-part-$PART.log"
         env:
           PART: ${{ matrix.part }}
           PART_ARGS: ${{ matrix.args }}
