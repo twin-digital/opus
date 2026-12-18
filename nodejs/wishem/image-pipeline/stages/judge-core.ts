@@ -2,7 +2,13 @@
  * The judge of the image pipeline: the samples, the mean, and the notes. The stage scripts and `loadJudge()` of
  * `./node` use this one file. The file uses no Node.js API and no random value.
  */
-import { ModelCommandError, type ModelAnswer, type ModelRequest, type PictureNotes } from '@thrashplay/wishem-scripts'
+import {
+  ModelCommandError,
+  pictureFileName,
+  type ModelAnswer,
+  type ModelRequest,
+  type PictureNotes,
+} from '@thrashplay/wishem-scripts'
 import type { NamedPicture, Rgba } from './image-checks.ts'
 
 export type { NamedPicture, Rgba } from './image-checks.ts'
@@ -260,13 +266,11 @@ export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeO
   return results
 }
 
-const fileName = (index: number): string => `${String.fromCharCode(97 + index)}.png`
-
 /**
  * The result for a set of pictures. Each ask has each picture of the set, with its file name in the text.
  */
 export const judgeSet = (set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult> => {
-  const names = set.map(({ name }, index) => `${fileName(index)}: ${name}`).join('\n')
+  const names = set.map(({ name }, index) => `${pictureFileName(index)}: ${name}`).join('\n')
   return judgeOne(
     {
       model: o.settings.model ?? DEFAULT_MODEL,

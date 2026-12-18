@@ -657,7 +657,7 @@ const library = await recordedLibrary({ record: productRecord, code: workbenchRe
 
 `createModelHost(options)` (entry `node`) runs the Claude command for the model asks of a stage task. It gives `{ criteriaMark, ask(request, signal?), stop() }`.
 
-For each ask, the host makes a new temporary folder, writes the images as `a.png`, `b.png`, and so on in their order (at most 26), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
+For each ask, the host makes a new temporary folder, writes the images as `a.png` to `z.png`, then `p27.png`, `p28.png`, and so on in their order (at most 40), and runs the command in that folder, in its own process group, with the login of the user. It removes the folder after each ask, also after a failure or a stop. The command is called with these arguments:
 
 ```
 -p <text and the line of the files> --model <model> --system-prompt <system> --output-format json
