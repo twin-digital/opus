@@ -361,7 +361,10 @@ test('step 6: a new PNG file of enemy-b changes only the enemies of the middle r
   const color = [12, 200, 34, 255]
   expect(before.flat()).not.toContain(color.join(','))
   for (const name of ['enemy-b', 'enemy-b-2', 'enemy-b-3', 'enemy-b-4']) {
-    await writeFile(join(tasks.folder, 'product', 'model', 'assets', `${name}.png`), png(slot.width, slot.height, color))
+    await writeFile(
+      join(tasks.folder, 'product', 'model', 'assets', `${name}.png`),
+      png(slot.width, slot.height, color),
+    )
   }
   await expect.poll(async () => (await rows())[1]?.join(';'), { timeout: WAIT_MS }).toBe(color.join(','))
   const after = await rows()
