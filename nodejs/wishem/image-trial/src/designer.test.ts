@@ -258,7 +258,7 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 },
     slots: 'all',
-    thresholds: { picture: null, set: null },
+    thresholds: { picture: null, animation: null, screenshot: null, set: null },
     gates: {},
     judge: { samples: 3, model: 'judge-model', checkModel: 'check-model' },
     designerModel: MODEL,

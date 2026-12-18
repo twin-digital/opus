@@ -25,6 +25,9 @@ const gatesPass = (slot: SlotResult | undefined): string =>
 const cell = (score: number | undefined, gates: string, show: boolean): string =>
   `${show && score !== undefined ? score.toFixed(1) : '-'}  ${gates}`
 
+const scoreCell = (score: number | undefined, advisory: boolean | undefined, show: boolean): string =>
+  show && score !== undefined ? `${score.toFixed(1)}${advisory === true ? ' (advisory)' : ''}` : '-'
+
 /**
  * The table of the Wishem run against the baseline arm: the picture score and the gates of each slot, the set score and
  * the set gates, and the image cost of each arm. The scores are not compared when the judge versions differ. Rejects
@@ -38,6 +41,7 @@ export const compareBaseline = async (run: string): Promise<string> => {
   }
   const comparable = evaluation.judge === baseline.judge
   const names = [...new Set([...evaluation.slots, ...baseline.slots].map(({ slot }) => slot))]
+  const animationNames = [...new Set([...evaluation.animations, ...baseline.animations].map(({ name }) => name))]
   const setGates = (result: SubmitResult | BaselineResult): string =>
     result.setGates.every(({ verdict, advisory }) => advisory === true || verdict === 'skipped' || verdict.pass) ?
       'gates pass'
@@ -57,6 +61,16 @@ export const compareBaseline = async (run: string): Promise<string> => {
         cell(plain?.judge?.score, gatesPass(plain), comparable),
       ]
     }),
+    ...animationNames.map((name) => [
+      `animation ${name}`,
+      scoreCell(evaluation.animations.find((one) => one.name === name)?.judge.score, undefined, comparable),
+      scoreCell(baseline.animations.find((one) => one.name === name)?.judge.score, undefined, comparable),
+    ]),
+    [
+      'screenshot',
+      scoreCell(evaluation.screenshot?.judge.score, evaluation.screenshot?.advisory, comparable),
+      scoreCell(baseline.screenshot?.judge.score, baseline.screenshot?.advisory, comparable),
+    ],
     [
       'set',
       cell(evaluation.set?.score, setGates(evaluation), comparable),

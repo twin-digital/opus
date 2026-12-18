@@ -17,6 +17,8 @@ const SUBMIT_WAIT_MS = 90_000
 const TEST_TIMEOUT_MS = 240_000
 const CRITERIA_TEXT = 'fake-criteria-2b9e'
 const PICTURE_LIMIT = 41.5
+const ANIMATION_LIMIT = 44.5
+const SCREENSHOT_LIMIT = 55.5
 const SET_LIMIT = 43.5
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -156,7 +158,12 @@ const makeWorld = async (options: WorldOptions = {}): Promise<World> => {
     gatewayPort: 40999,
     limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200, ...options.limits },
     slots,
-    thresholds: options.thresholds ?? { picture: PICTURE_LIMIT, set: SET_LIMIT },
+    thresholds: options.thresholds ?? {
+      picture: PICTURE_LIMIT,
+      animation: ANIMATION_LIMIT,
+      screenshot: SCREENSHOT_LIMIT,
+      set: SET_LIMIT,
+    },
     gates: options.gates ?? GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
     ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
@@ -211,6 +218,8 @@ const readJson = async (file: string): Promise<Record<string, unknown>> =>
 
 const assertClean = (world: World, text: string) => {
   expect(text).not.toContain(String(PICTURE_LIMIT))
+  expect(text).not.toContain(String(ANIMATION_LIMIT))
+  expect(text).not.toContain(String(SCREENSHOT_LIMIT))
   expect(text).not.toContain(String(SET_LIMIT))
   expect(text).not.toContain(CRITERIA_TEXT)
   expect(text).not.toContain(world.privateFolder)
@@ -239,7 +248,7 @@ describe('submit of a copy whose slots hold their placeholders', () => {
     expect(saved).toMatchObject({
       n: 1,
       result: 'fail',
-      thresholds: { picture: PICTURE_LIMIT, set: SET_LIMIT },
+      thresholds: { picture: PICTURE_LIMIT, animation: ANIMATION_LIMIT, screenshot: SCREENSHOT_LIMIT, set: SET_LIMIT },
       criteriaReachable: [],
     })
     expect(typeof saved.at).toBe('string')
@@ -365,7 +374,7 @@ describe('submit of a dry run whose slots omit the gate slots', () => {
 describe('submit of a copy that passes', () => {
   it('fails, then passes, and then ends the run', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
-    const high = { picture: 99, set: 99 }
+    const high = { picture: 99, animation: 99, screenshot: 99, set: 99 }
     const facts = (await readJson(join(world.privateFolder, 'run.json'))) as unknown as RunFacts
     await writeFacts(world, { ...facts, thresholds: high })
 
@@ -431,12 +440,23 @@ describe('submit of a copy that passes', () => {
 
 describe('the refusals of submit', () => {
   it('refuses a run with no thresholds and counts no submit', async () => {
-    const world = await makeWorld({ thresholds: { picture: null, set: null } })
+    const world = await makeWorld({ thresholds: { picture: null, animation: null, screenshot: null, set: null } })
 
     const result = await cli(world, ['submit'])
 
     expect(result).toEqual({ code: 1, out: '', err: 'submit: the run has no thresholds.\n' })
     await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
+    expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
+  })
+
+  it('refuses a run with a null screenshot threshold and counts no submit', async () => {
+    const world = await makeWorld({
+      thresholds: { picture: PICTURE_LIMIT, animation: ANIMATION_LIMIT, screenshot: null, set: SET_LIMIT },
+    })
+
+    const result = await cli(world, ['submit'])
+
+    expect(result).toEqual({ code: 1, out: '', err: 'submit: the run has no thresholds.\n' })
     expect(await runStatus(world.run)).toMatchObject({ submits: 0 })
   })
 
@@ -747,6 +767,109 @@ describe('the lock of submit', () => {
   })
 })
 
+const FULL_NAMES = [
+  'player-ship',
+  ...['enemy-a', 'enemy-b', 'enemy-c'].flatMap((name) => [name, `${name}-2`, `${name}-3`, `${name}-4`]),
+  'player-shot',
+  'enemy-shot',
+  'explosion',
+  'explosion-2',
+  'explosion-3',
+  'explosion-4',
+  'shield-block',
+  'shield-block-2',
+  'shield-block-3',
+  'lives-icon',
+  ...FLOOR_NAMES,
+]
+const FULL_ANIMATIONS = [
+  ...['enemy-a', 'enemy-b', 'enemy-c'].map((name) => ({
+    name,
+    frames: [name, `${name}-2`, `${name}-3`, `${name}-4`],
+    loop: true,
+    frameTicks: null,
+  })),
+  { name: 'explosion', frames: ['explosion', 'explosion-2', 'explosion-3', 'explosion-4'], loop: false, frameTicks: 2 },
+]
+
+describe('submit with the animation judge and the screenshot judge', () => {
+  it('has 35 slots in the full list', () => {
+    expect(FULL_NAMES).toHaveLength(35)
+  })
+
+  it(
+    'scores each animation of a run of the animation frames and records the judges',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const frames = FULL_ANIMATIONS.flatMap(({ frames: one }) => one)
+      const world = await makeWorld({
+        slots: frames,
+        manifestSlots: FULL_NAMES,
+        animations: FULL_ANIMATIONS,
+        floor: FLOOR,
+        leakCheck: 'off',
+      })
+
+      const result = await cli(world, ['submit'])
+
+      expect(result.err).toBe('')
+      expect(result.code).toBe(0)
+      const rows = lines(result.out)
+      expect(rows.find((one) => one.startsWith('explosion '))).toMatch(/ {2}animation 80\.0: fake note$/)
+      expect(rows.find((one) => one.startsWith('enemy-a '))).toContain('animation 80.0: fake note')
+      expect(rows.find((one) => one.startsWith('enemy-a-2'))).not.toContain('animation')
+      const screenshot = rows.findIndex((one) => one.startsWith('screenshot'))
+      expect(rows[screenshot]).toBe('screenshot    advisory  judge 50.0: fake note')
+      expect(rows[screenshot + 1]).toMatch(/^set {11}/)
+      assertClean(world, result.out + result.err)
+      const saved = await readJson(join(world.privateFolder, 'submits', '1', 'result.json'))
+      expect((saved.animations as { name: string }[]).map(({ name }) => name)).toEqual([
+        'enemy-a',
+        'enemy-b',
+        'enemy-c',
+        'explosion',
+      ])
+      expect(saved.screenshot).toMatchObject({ advisory: true, judge: { score: 50 } })
+      expect(saved.thresholds).toEqual({
+        picture: PICTURE_LIMIT,
+        animation: ANIMATION_LIMIT,
+        screenshot: SCREENSHOT_LIMIT,
+        set: SET_LIMIT,
+      })
+      expect(String(saved.judge)).toMatch(/^j3\//)
+    },
+  )
+
+  it(
+    'freezes 35 files, judges no animation, and gives an advisory screenshot to a dry run',
+    {
+      timeout: TEST_TIMEOUT_MS,
+    },
+    async () => {
+      const world = await makeWorld({
+        slots: SLOT_NAMES,
+        manifestSlots: FULL_NAMES,
+        animations: FULL_ANIMATIONS,
+        floor: FLOOR,
+      })
+
+      const result = await cli(world, ['submit'])
+
+      expect(result.err).toBe('')
+      expect(result.code).toBe(0)
+      const record = join(world.privateFolder, 'submits', '1')
+      expect((await readdir(join(record, 'set'))).filter((name) => name.endsWith('.png'))).toHaveLength(35)
+      const rows = lines(result.out)
+      expect(rows.find((one) => one.startsWith('enemy-a '))).not.toContain('animation')
+      expect(rows.find((one) => one.startsWith('screenshot'))).toBe('screenshot    advisory  judge 50.0: fake note')
+      expect(rows.at(-1)).toBe('submit 1: pass')
+      const saved = await readJson(join(record, 'result.json'))
+      expect(saved.animations).toEqual([])
+      expect(saved.screenshot).toMatchObject({ advisory: true })
+    },
+  )
+})
+
 describe('the text of a result', () => {
   const verdict = (pass: boolean, reason = '', measures: Record<string, number> = {}) => ({ pass, reason, measures })
   const judge = (score: number, notes: string[], held = false) => ({
@@ -788,7 +911,8 @@ describe('the text of a result', () => {
     set: judge(66, ['enemy-b does not match the others.']),
     criteriaReachable: ['workbench/scripts/Wish.ts'],
     setGates: [{ check: 'seams', verdict: 'skipped' }],
-    thresholds: { picture: 77.7, set: 66.6 },
+    thresholds: { picture: 77.7, animation: 55.5, screenshot: 44.4, set: 66.6 },
+    animations: [],
     result: 'fail',
     judge: 'j',
   })
@@ -895,6 +1019,53 @@ describe('the text of a result', () => {
       'set           frames (advisory): enemy-c-2 differs in 0%.  judge 66.0: enemy-b does not match the others.',
     )
     expect(rows.join('\n')).not.toContain('enemy-c  ')
+  })
+
+  it('puts the animation score at the end of the line of its first frame, and fails the line below the threshold', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
+      animations: [{ name: 'enemy-a', judge: judge(58.5, ['c.png is a different creature.']), pass: false }],
+    })
+
+    expect(rows[0]).toBe(
+      'enemy-a       fail  judge 61.0: The notes were held back.  animation 58.5: c.png is a different creature.',
+    )
+  })
+
+  it('keeps the line pass for an animation that passes', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      slots: [{ ...result.slots[1], slot: 'explosion' }],
+      animations: [{ name: 'explosion', judge: judge(69.2, []), pass: true }],
+    })
+
+    expect(rows[0]).toBe('explosion     pass  judge 61.0: The notes were held back.  animation 69.2')
+  })
+
+  it('prints the line screenshot after the slot lines and before the line set', () => {
+    const result = base()
+    const failed = formatResult({
+      ...result,
+      screenshot: { judge: judge(61, ['The enemies are hard to see.']), pass: false },
+    })
+    expect(failed.slice(-3)).toEqual([
+      'screenshot    fail  judge 61.0: The enemies are hard to see.',
+      'set           judge 66.0: enemy-b does not match the others.',
+      'submit 3: fail',
+    ])
+    expect(formatResult({ ...result, screenshot: { judge: judge(72, []), pass: true } }).at(-3)).toBe(
+      'screenshot    pass  judge 72.0',
+    )
+    expect(formatResult({ ...result, screenshot: { judge: judge(40, []), pass: false, advisory: true } }).at(-3)).toBe(
+      'screenshot    advisory  judge 40.0',
+    )
+  })
+
+  it('prints no screenshot line when the result has none', () => {
+    expect(formatResult(base()).join('\n')).not.toContain('screenshot')
   })
 })
 

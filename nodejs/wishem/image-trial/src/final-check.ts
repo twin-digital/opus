@@ -11,10 +11,11 @@ import {
   type SeamPair,
   type Verdict,
 } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots, type AssetSlots, type SlotFloor } from '@thrashplay/wishem-trial-game'
+import { readAssetSlots, sceneOf, type AssetSlots, type SlotFloor } from '@thrashplay/wishem-trial-game'
 import type { Made } from './made.js'
 import { madeInWishem } from './made.js'
 import type { RunFacts } from './run.js'
+import { drawScreenshot, sceneSlots } from './scene.js'
 import { scanScripts } from './scan-scripts.js'
 import { scrubNote } from '@thrashplay/wishem-scripts'
 
@@ -39,14 +40,31 @@ export interface SetGate {
   advisory?: true
 }
 
+export interface AnimationResult {
+  name: string
+  judge: JudgeResult
+  pass: boolean
+}
+
+export interface ScreenshotResult {
+  judge: JudgeResult
+  pass: boolean
+  /**
+   * True when the scene holds a slot that is not a slot of the run. The score does not count.
+   */
+  advisory?: true
+}
+
 export interface SubmitResult {
   n: number
   at: string
   slots: readonly SlotResult[]
+  animations: readonly AnimationResult[]
+  screenshot?: ScreenshotResult
   set?: JudgeResult
   criteriaReachable: readonly string[]
   setGates: readonly SetGate[]
-  thresholds: { picture: number; set: number }
+  thresholds: { picture: number; animation: number; screenshot: number; set: number }
   result: 'pass' | 'fail' | 'no-result'
   judge: string
   /**
@@ -55,6 +73,7 @@ export interface SubmitResult {
   gateSlots?: readonly { slot: string; sha256: string }[]
 }
 
+export const TICK_MS = 50
 const NOT_PNG = 'The picture is not a PNG file.'
 const NO_PIPELINE: Made = 'not the result of a pipeline'
 const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']
@@ -139,17 +158,11 @@ const setEntries = (manifest: AssetSlots, names: readonly string[]): SetEntry[] 
 }
 
 /**
- * The member slots of the set gates (but `setPalette`) that the manifest has and the run has not. A submit freezes
- * them, and the gates read them, so the gates run for a run of a few slots. The judges and the gates of a slot skip them.
+ * Each slot of the manifest that the run has not, in the order of the manifest. A submit freezes them: the set gates
+ * and the screenshot read them. The judges and the gates of a slot skip them.
  */
-export const gateOnlySlots = (runSlots: readonly string[], manifest: AssetSlots): string[] => {
-  const members = new Set(
-    setEntries(manifest, runSlots)
-      .slice(1)
-      .flatMap((entry) => entry.members),
-  )
-  return manifest.slots.map(({ name }) => name).filter((name) => members.has(name) && !runSlots.includes(name))
-}
+export const gateOnlySlots = (runSlots: readonly string[], manifest: AssetSlots): string[] =>
+  manifest.slots.map(({ name }) => name).filter((name) => !runSlots.includes(name))
 
 type Settings = Record<string, number | boolean>
 
@@ -227,8 +240,9 @@ export const gateSetProblem = (gates: RunFacts['gates']): string | undefined => 
 const reaches = (score: number | undefined, threshold: number): boolean => score !== undefined && score >= threshold
 
 /**
- * The final check of a submit: the gates, the made-in-Wishem check, the picture judge, and the set judge. The `folder`
- * is the copy; `files` holds the frozen PNG file of each slot of the run.
+ * The final check of a submit: the gates, the made-in-Wishem check, the picture judge, the animation judge, the
+ * screenshot judge, and the set judge. The `folder` is the copy; `files` holds the frozen PNG file of each slot of the
+ * run.
  */
 export const finalCheck = async (o: {
   run: RunFacts
@@ -240,8 +254,13 @@ export const finalCheck = async (o: {
   criteria?: string
 }): Promise<Omit<SubmitResult, 'n' | 'at'>> => {
   const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark, criteria } = o
-  const { picture: pictureLimit, set: setLimit } = run.thresholds
-  if (pictureLimit === null || setLimit === null) {
+  const {
+    picture: pictureLimit,
+    animation: animationLimit,
+    screenshot: screenshotLimit,
+    set: setLimit,
+  } = run.thresholds
+  if (pictureLimit === null || animationLimit === null || screenshotLimit === null || setLimit === null) {
     throw new Error('the run has no thresholds')
   }
   const gateProblem = gateSetProblem(run.gates)
@@ -266,13 +285,43 @@ export const finalCheck = async (o: {
     : { ...one, notes: one.notes.map((note) => scrubNote(note, criteria)) }
   const pictureJudges = (await judge.judgePictures(judged, options)).map(scrub)
   const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
-  const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
-  const set = judgedSet === undefined ? undefined : scrub(judgedSet)
-
   const gatePictures = [...gateFiles].flatMap(([name, bytes]) => {
     const picture = names.includes(name) ? undefined : readPicture(bytes)
     return picture === undefined ? [] : [{ name, picture }]
   })
+
+  const animations: AnimationResult[] = []
+  for (const { name, frames, loop, frameTicks } of manifest.animations) {
+    const pieces = frames.map((frame) => judged.find((one) => one.name === frame))
+    if (pieces.some((piece) => piece === undefined)) {
+      continue
+    }
+    const one = scrub(
+      await judge.judgeAnimation(
+        { name, frames: pieces as NamedPicture[], loop, frameMs: frameTicks === null ? null : frameTicks * TICK_MS },
+        options,
+      ),
+    )
+    animations.push({ name, judge: one, pass: reaches(one.score, animationLimit) })
+  }
+
+  const scene = sceneOf(manifest)
+  const drawn = new Map([...gatePictures, ...judged].map(({ name, picture }) => [name, picture]))
+  const shot = scrub(
+    await judge.judgeScreenshot(
+      { picture: drawScreenshot(scene, drawn), slots: sceneSlots(scene).filter((slot) => drawn.has(slot)) },
+      options,
+    ),
+  )
+  const screenshot: ScreenshotResult = {
+    judge: shot,
+    pass: reaches(shot.score, screenshotLimit),
+    ...(sceneSlots(scene).some((slot) => !names.includes(slot)) ? { advisory: true as const } : {}),
+  }
+
+  const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
+  const set = judgedSet === undefined ? undefined : scrub(judgedSet)
+
   const { slots: slotGates, setGates } = await finalCheckGates({
     manifest,
     slots: names,
@@ -294,20 +343,26 @@ export const finalCheck = async (o: {
     }
   })
 
-  const problem = [...judgeOf.values(), set].some((one) => one?.problem !== undefined)
+  const problem = [...judgeOf.values(), ...animations.map((one) => one.judge), shot, set].some(
+    (one) => one?.problem !== undefined,
+  )
   const passed =
     results.every(({ pass }) => pass) &&
     setGates.every(({ verdict, advisory }) => advisory === true || verdict === 'skipped' || verdict.pass) &&
+    animations.every(({ pass }) => pass) &&
+    (screenshot.advisory === true || screenshot.pass) &&
     reaches(set?.score, setLimit)
   return {
     slots: results,
+    animations,
+    screenshot,
     ...(set === undefined ? {} : { set }),
     ...(gateFiles.size === 0 ?
       {}
     : { gateSlots: [...gateFiles].map(([slot, bytes]) => ({ slot, sha256: sha256Of(bytes) })) }),
     criteriaReachable,
     setGates,
-    thresholds: { picture: pictureLimit, set: setLimit },
+    thresholds: { picture: pictureLimit, animation: animationLimit, screenshot: screenshotLimit, set: setLimit },
     result:
       problem ? 'no-result'
       : passed ? 'pass'

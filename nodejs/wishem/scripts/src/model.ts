@@ -68,3 +68,10 @@ export const criteriaMarkOf = (criteria: string): string => {
   }
   return hash.toString(16).padStart(16, '0').slice(0, 12)
 }
+
+/**
+ * The file name of the picture at an index of a model ask: `a.png` to `z.png` for the first 26, then `p27.png`,
+ * `p28.png`, and so on. The names are unique and keep the order of the pictures.
+ */
+export const pictureFileName = (index: number): string =>
+  index < 26 ? `${String.fromCharCode(97 + index)}.png` : `p${String(index + 1).padStart(2, '0')}.png`

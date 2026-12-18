@@ -23,6 +23,7 @@ import {
 } from '@thrashplay/wishem-sample-product'
 import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { recordingLimitTimer } from './limit-timer-support.js'
 import { childProcessLauncher } from './node.js'
 import type { ChildProcessLauncherOptions, LaunchedConstruct, RestartResult } from './node.js'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
@@ -959,13 +960,28 @@ export default {
 
   it('thaws the old process when it does not freeze in the start limit', { timeout: TEST_MS }, async () => {
     await makeProject()
-    const opened = await open({ startMs: SHORT_START_MS, holdFreeze: () => new Promise<never>(() => undefined) })
+    const timer = recordingLimitTimer()
+    let frozen: () => void = () => undefined
+    const reached = new Promise<void>((resolve) => {
+      frozen = resolve
+    })
+    const opened = await open({
+      limitTimer: timer,
+      holdFreeze: () => {
+        frozen()
+        return new Promise<never>(() => undefined)
+      },
+    })
     const old = opened.construct
     await prepare(old)
 
-    const result = await restart(old, SLOW_RESTART_MS)
+    const restarting = restart(old, SLOW_RESTART_MS)
+    await within(reached, 'the freeze hold')
+    await within(timer.pending(10_000), 'the start timer')
+    timer.fire(10_000)
+    const result = await restarting
 
-    expect(result).toEqual({ ok: false, message: 'The construct did not start in 4 seconds.' })
+    expect(result).toEqual({ ok: false, message: 'The construct did not start in 10 seconds.' })
     expect(processesOf(root)).toEqual([old.pid])
     expect((await within(fetch(`http://127.0.0.1:${String(portOf(old))}/`), 'the request')).status).toBe(404)
     await submit(old, timeInputs.setRunning(true))
@@ -978,14 +994,20 @@ export default {
     await makeProject()
     let port = 0
     let oldPid = 0
+    const timer = recordingLimitTimer()
+    let held: () => void = () => undefined
+    const reached = new Promise<void>((resolve) => {
+      held = resolve
+    })
     const opened = await open({
-      startMs: SHORT_START_MS,
+      limitTimer: timer,
       answerMs: 60_000,
       holdRestart: async (point) => {
         if (point === 'serve') {
           servers.push(await occupy(port))
         } else if (point === 'thaw') {
           process.kill(oldPid, 'SIGSTOP')
+          held()
         }
       },
     })
@@ -993,14 +1015,18 @@ export default {
     port = portOf(old)
     oldPid = old.pid
 
-    const result = await restart(old, SLOW_RESTART_MS)
+    const restarting = restart(old, SLOW_RESTART_MS)
+    await within(reached, 'the thaw hold')
+    await within(timer.pending(10_000), 'the thaw timer')
+    timer.fire(10_000)
+    const result = await restarting
 
     expect(result).toMatchObject({
       ok: false,
       message: expect.stringContaining('EADDRINUSE') as string,
       ended: true,
     })
-    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 4 seconds.')
+    expect(await within(old.ended, 'the end')).toBe('The construct did not start again in 10 seconds.')
     expect(await untilNone(root, 9000)).toEqual([])
   })
 
