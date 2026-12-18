@@ -901,6 +901,32 @@ Stop the workbench with Ctrl+C.
 
    Result: `1 passed`.
 
+## The filter of the list of the component types
+
+The section `Component types` of the product panel has a box `Filter component types` below `New component type`. A row of a type shows when the label of the type holds the text. Upper case and lower case are equal.
+
+1. Start the workbench on copies of the fixture and of the workbench model, as step 1 of "The filters of the entity list and the asset list". Type `co` in `Filter component types`. Result: the list shows only the row `Coin`, and the count shows `1 of 3`.
+
+2. Press `Clear filter`. Result: the list shows the rows `Coin`, `Image`, and `Item`, the count shows `3`, and the focus is in the box.
+
+3. Type `zzz`. Result: the section shows `No component type matches the filter.`, and no row of a type.
+
+4. Press Escape. Result: the box is empty, and the list shows the 3 rows.
+
+5. Type `co`. Open the row `Coin`. Press `Back to the product panel`. Result: the box has the text `co`, and the list shows only `Coin`.
+
+Stop the workbench with Ctrl+C.
+
+### The filter as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `2 passed` (on main: `1 passed`).
+
 ## The live values of the inspector
 
 Start the e2e server on a free port. The server mounts a copy of the sample product and removes it when it stops.
