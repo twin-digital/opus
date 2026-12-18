@@ -2,12 +2,12 @@ import { spawn } from 'node:child_process'
 import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ModelCommandError, criteriaMarkOf, scrubNote } from '@thrashplay/wishem-scripts'
+import { ModelCommandError, criteriaMarkOf, pictureFileName, scrubNote } from '@thrashplay/wishem-scripts'
 import type { ModelAnswer, ModelRequest } from '@thrashplay/wishem-scripts'
 
 const MARKER = '{{criteria}}'
 const LIMIT_MS = 120_000
-const MAX_IMAGES = 26
+const MAX_IMAGES = 40
 const TAIL = 300
 const REFUSAL_EXIT = 3
 
@@ -70,8 +70,6 @@ interface Outcome {
 
 const tail = (text: string): string => text.trim().slice(-TAIL)
 
-const imageName = (index: number): string => `${String.fromCharCode(97 + index)}.png`
-
 const claudeArguments = (prompt: string, request: ModelRequest): string[] => [
   '-p',
   prompt,
@@ -98,7 +96,7 @@ const promptOf = (text: string, count: number): string => {
   if (count === 0) {
     return text
   }
-  const names = Array.from({ length: count }, (_, index) => imageName(index)).join(', ')
+  const names = Array.from({ length: count }, (_, index) => pictureFileName(index)).join(', ')
   return `${text}\n\nThe pictures are the files ${names} in this order. Read each one.`
 }
 
@@ -272,7 +270,7 @@ export const createModelHost = (options: ModelHostOptions = {}): ModelHost => {
     const system = await resolveSystem(request)
     const folder = await mkdtemp(join(tmpdir(), 'wishem-model-'))
     try {
-      await Promise.all(request.images.map((bytes, index) => writeFile(join(folder, imageName(index)), bytes)))
+      await Promise.all(request.images.map((bytes, index) => writeFile(join(folder, pictureFileName(index)), bytes)))
       if (stopped || signal?.aborted === true) {
         throw new Error(STOPPED)
       }

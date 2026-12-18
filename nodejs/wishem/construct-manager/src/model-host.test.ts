@@ -258,9 +258,21 @@ describe('the model host', { timeout: TEST_TIMEOUT }, () => {
     expect(line.files).toEqual([])
   })
 
-  it('fails an ask of more than 26 images and runs no command', async () => {
-    const images = Array.from({ length: 27 }, () => new Uint8Array([1]))
-    await expect(argvHost().ask(request({ images }))).rejects.toThrow('A model ask holds at most 26 pictures.')
+  it('writes 35 images with unique names in order and refuses nothing', async () => {
+    const images = Array.from({ length: 35 }, (_, index) => new TextEncoder().encode(`pic${index}`))
+    await within(argvHost().ask(request({ images })), ASK_WAIT_MS, 'ask')
+    const [line] = await argvLines()
+    const names = [...'abcdefghijklmnopqrstuvwxyz'].map((letter) => `${letter}.png`)
+    for (let number = 27; number <= 35; number += 1) names.push(`p${number}.png`)
+    expect(line.files).toEqual([...names].sort())
+    expect(new Set(line.files).size).toBe(35)
+    expect(line.contents).toEqual(images.map((_, index) => `pic${index}`))
+    expect(valueAfter(line.argv, '-p')).toContain(`the files ${names.join(', ')} in this order.`)
+  })
+
+  it('fails an ask of more than 40 images and runs no command', async () => {
+    const images = Array.from({ length: 41 }, () => new Uint8Array([1]))
+    await expect(argvHost().ask(request({ images }))).rejects.toThrow('A model ask holds at most 40 pictures.')
     expect(await argvLines()).toEqual([])
   })
 

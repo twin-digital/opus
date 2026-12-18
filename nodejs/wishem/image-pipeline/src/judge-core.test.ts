@@ -339,6 +339,30 @@ describe('judgeSet', () => {
     expect(result.judge).toBe(judgeVersion({}, MARK))
   })
 
+  it('names 35 pictures with unique names in order', async () => {
+    const many = Array.from({ length: 35 }, (_, index) => ({ name: `slot-${index}`, picture: picture(4, 4, index) }))
+    const { call, requests } = fake([answer(60), answer(70), answer(80)])
+    await judgeSet(many, { call, criteriaMark: MARK, settings: {}, encode })
+    expect(requests[0].images).toHaveLength(35)
+    const lines = requests[0].text.split('\n').slice(0, 35)
+    const files = lines.map((line) => line.split(': ')[0])
+    expect(new Set(files).size).toBe(35)
+    expect(files.slice(0, 3)).toEqual(['a.png', 'b.png', 'c.png'])
+    expect(files.slice(25)).toEqual([
+      'z.png',
+      'p27.png',
+      'p28.png',
+      'p29.png',
+      'p30.png',
+      'p31.png',
+      'p32.png',
+      'p33.png',
+      'p34.png',
+      'p35.png',
+    ])
+    expect(lines[34]).toBe('p35.png: slot-34')
+  })
+
   it('has no score when a sample stays invalid', async () => {
     const bad = { text: '{}', tokens: 0 }
     const { call } = fake([bad, bad, answer(60), answer(70)])
