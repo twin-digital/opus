@@ -42,6 +42,11 @@ export interface RunConfig {
    * `off` turns off the word-for-word scrub of the judge notes in the final check and in the model host. Absent means `on`.
    */
   leakCheck?: 'on' | 'off'
+  /**
+   * The absolute path of the JSON file with the prompts of the baseline arm: `groups.<group>` and `tileset.lower`,
+   * `tileset.upper`, `tileset.transition`.
+   */
+  baselinePrompts?: string
   designerModel: string
   agentModel: string
 }
@@ -214,6 +219,16 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     data.leakCheck === undefined ?
       'on'
     : need(file, 'leakCheck', data.leakCheck, (v): v is 'on' | 'off' => v === 'on' || v === 'off', 'is not on or off')
+  const baselinePrompts =
+    data.baselinePrompts === undefined ?
+      undefined
+    : need(
+        file,
+        'baselinePrompts',
+        data.baselinePrompts,
+        (v): v is string => isText(v) && isAbsolute(v),
+        'is not an absolute path',
+      )
   const designerModel = need(file, 'designerModel', data.designerModel, isText, 'is not a text')
   const agentModel =
     data.agentModel === undefined ?
@@ -238,6 +253,7 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
     judge,
     baseline,
     leakCheck,
+    ...(baselinePrompts === undefined ? {} : { baselinePrompts }),
     designerModel,
     agentModel,
   }

@@ -149,13 +149,21 @@ const makeWorld = async (
     run: 1,
     pin: 'pin-folder',
     gatewayPort: 40999,
-    limits: { runUsd: 10, slotUsd: 5, minutes: 90, modelCalls: 200, ...options.limits },
+    limits: {
+      runUsd: 10,
+      slotUsd: 5,
+      minutes: 90,
+      modelCalls: 200,
+      ...(options.baseline === true ? { groups: Object.fromEntries(slots.map((name) => [name, [name]])) } : {}),
+      ...options.limits,
+    },
     slots,
     thresholds: { picture: PICTURE_LIMIT, animation: PICTURE_LIMIT, screenshot: PICTURE_LIMIT, set: SET_LIMIT },
     gates: GATES,
     judge: { samples: 1, model: 'judge-model', checkModel: 'check-model' },
     ...(options.leakCheck === undefined ? {} : { leakCheck: options.leakCheck }),
     ...(options.baseline === undefined ? {} : { baseline: options.baseline }),
+    ...(options.baseline === true ? { baselinePrompts: join(base, 'prompts.json') } : {}),
     ...(options.vision === true ? { visionSha256: 'v' } : {}),
     designerModel: 'designer-model',
     agentModel: 'agent-model',
@@ -166,6 +174,14 @@ const makeWorld = async (
     pinCommit: 'commit-1',
     pinSha256: 'sha-pin-1',
     createdAt: new Date().toISOString(),
+  }
+  if (options.baseline === true) {
+    await writeFile(
+      join(base, 'prompts.json'),
+      JSON.stringify({
+        groups: Object.fromEntries(slots.map((name) => [name, `prompt-text-${name}: a small lantern.`])),
+      }),
+    )
   }
   await writeFile(join(privateFolder, 'run.json'), JSON.stringify(facts))
   await writeFile(join(privateFolder, 'criteria.txt'), CRITERIA_TEXT)
