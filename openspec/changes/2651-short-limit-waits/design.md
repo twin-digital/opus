@@ -158,7 +158,7 @@ Changesets: one for `construct-manager`, one for `product-build`, and one for `b
 
 The results are the results after the change. All steps are automated.
 
-1. `pnpm --filter @thrashplay/wishem-construct-manager test src/launchers.restart.test.ts src/script-host/host.restart.test.ts src/check-product-scripts.test.ts` passes. Each of the four tests of D2 takes less than 3 s (expected below 1 s).
+1. `pnpm --filter @thrashplay/wishem-construct-manager test src/launchers.restart.test.ts src/script-host/host.restart.test.ts src/check-product-scripts.test.ts` passes. Each of the four tests of D2 takes less than 3 s (measured 1.0 to 1.4 s).
 2. `pnpm --filter @thrashplay/wishem-product-build test src/run/main.godot.test.ts src/run/main.usage.test.ts` passes. The SIGKILL test takes less than 2 s.
 3. `pnpm --filter @thrashplay/wishem-browser-server test src/idle-watcher.test.ts` and `pnpm --filter @thrashplay/wishem-trial-game test src/trial-pin.runner.test.ts` pass: the `idle-watcher` file in less than 6 s (expected about 4.2 s), and the `trial-pin.runner` file in less than 5 s (expected about 2.5 s).
 
