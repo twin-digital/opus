@@ -1327,7 +1327,7 @@ When the product has no React view or no component type, the stage shows the nex
 ### The same steps as a program
 
 6. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code`. Result: `11 passed` (the step 0 and the steps 1 to 10 of "Make a script and a view in the workbench").
-7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `8 passed` (a screenshot test and an accessibility test of the groups `run` and `forms`, in each theme). A run on a computer with no `CI` variable compares no screenshot.
+7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `4 passed` (an accessibility test of the groups `run` and `forms`, in each theme). The 4 screenshot tests do not run with no `CI` variable. A run with the variable `CI` runs them too and gives `8 passed`.
 
 ## The code check of the scripts and the views
 
