@@ -1304,7 +1304,7 @@ The tab `Code` of a component type of the product makes the script and the view 
     pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code
     ```
 
-    Result: `10 passed`. The test does the steps 1 to 10 (step 9 only in the test). The server `--new-code` runs the server `--type-edit` with a copy of the fixture and empty folders for the scripts and the views.
+    Result: `11 passed`. The test does the step 0 (the stage goes to `New view of Player`, then `Stop` and `Back to the product panel`) and the steps 1 to 10 (step 9 only in the test). The server `--new-code` runs the server `--type-edit` with a copy of the fixture and empty folders for the scripts and the views.
 
 13. Run the style guide test of the panel:
 
@@ -1313,6 +1313,21 @@ The tab `Code` of a component type of the product makes the script and the view 
     ```
 
     Result: `2 passed`. A run on a computer with no `CI` variable compares no screenshot.
+
+## The stage names the next step
+
+When the product has no React view or no component type, the stage shows the next step as a button. The steps use the fixture of "Make a script and a view in the workbench". Each result is the result after the change.
+
+1. Make the copy of the fixture of "Make a script and a view in the workbench", step 1, and start the workbench with it. Select the entity `Player`, and press `Run`. Result: the stage shows `The product has no React views. A view draws a component on the stage. Select New view in the tab Code of a component type to make one, or make a wish in Wishes.` and the button `Go to New view of Player`.
+2. Press `Go to New view of Player`. Result: the panel of `Player` shows with the tab `Code`, and the focus is on `New view`.
+3. Press `New view`. Result: the page reloads. The stage shows the view of each `Player` entity, and the stage button is gone. Stop the server.
+4. Run `wishem new no-type` in an empty folder, and remove the files of `no-type/product/model/definitions/`. Start `wishem workbench` in `no-type`, open the page, and press `Run`. Result: the stage shows `The product has no component type. A view draws a component on the stage. Select New component type in the product panel to make a type and then its view, or make a wish in Wishes.` and the button `Go to New component type`.
+5. Press `Go to New component type`. Result: the form of `New component type` is open, and the focus is in `Label`. Type `Player`, and press `Create`. Result: the stage shows the text of step 1 and the button `Go to New view of Player`. Stop the server.
+
+### The same steps as a program
+
+6. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=new-code`. Result: `11 passed` (the step 0 and the steps 1 to 10 of "Make a script and a view in the workbench").
+7. Run `pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=style-guide --grep "components-(run|forms)-"`. Result: `8 passed` (a screenshot test and an accessibility test of the groups `run` and `forms`, in each theme). A run on a computer with no `CI` variable compares no screenshot.
 
 ## The code check of the scripts and the views
 
