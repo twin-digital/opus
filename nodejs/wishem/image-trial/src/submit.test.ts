@@ -787,7 +787,7 @@ describe('the text of a result', () => {
     ],
     set: judge(66, ['enemy-b does not match the others.']),
     criteriaReachable: ['workbench/scripts/Wish.ts'],
-    setGates: [{ check: 'pair', verdict: 'skipped' }],
+    setGates: [{ check: 'seams', verdict: 'skipped' }],
     thresholds: { picture: 77.7, set: 66.6 },
     result: 'fail',
     judge: 'j',
@@ -838,34 +838,63 @@ describe('the text of a result', () => {
     const rows = formatResult({
       ...result,
       slots: [{ ...result.slots[1], slot: 'enemy-a' }],
-      setGates: [{ check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88%.'), advisory: true }],
-    })
-
-    expect(rows[0]).toBe(
-      'enemy-a       pass  pair (advisory): The pictures differ in 4.88%.  judge 61.0: The notes were held back.',
-    )
-  })
-
-  it('puts the failed set gate of a pair on the first slot of the pair', () => {
-    const result = base()
-    const rows = formatResult({
-      ...result,
-      slots: [{ ...result.slots[1], slot: 'enemy-a' }],
       setGates: [
-        { check: 'pair', verdict: verdict(false, 'The pictures differ in 4.88% of the pixels, less than 8%.') },
-        {
-          check: 'setPalette',
-          verdict: verdict(false, 'The set has 30 colours.', { colours: 30, 'colours.enemy-a': 12 }),
-        },
+        { check: 'frames', on: 'enemy-a', verdict: verdict(false, 'enemy-a-3 differs in 0%.'), advisory: true },
       ],
     })
 
     expect(rows[0]).toBe(
-      'enemy-a       fail  pair: The pictures differ in 4.88% of the pixels, less than 8%.  judge 61.0: The notes were held back.',
+      'enemy-a       pass  frames (advisory): enemy-a-3 differs in 0%.  judge 61.0: The notes were held back.',
     )
+  })
+
+  it('puts a failed seams gate with no on on the line set', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        { check: 'seams', verdict: verdict(false, 'The seam is 4.12 times the steps.', { ratio: 4.12, pairs: 31 }) },
+      ],
+    })
+
+    expect(rows.at(-2)).toBe(
+      'set           seams: The seam is 4.12 times the steps. (measured: ratio 4.12, pairs 31)  judge 66.0: enemy-b does not match the others.',
+    )
+    expect(rows[1]).toBe('enemy-b       pass  judge 61.0: The notes were held back.')
+  })
+
+  it('puts a failed frames gate on the line of its on slot', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        {
+          check: 'frames',
+          on: 'enemy-b',
+          verdict: verdict(false, 'enemy-b-2 differs in 2.4%.', { 'differ.enemy-b-2': 2.4 }),
+        },
+      ],
+    })
+
     expect(rows[1]).toBe(
-      'set           setPalette: The set has 30 colours. (measured: colours 30, colours.enemy-a 12)  judge 66.0: enemy-b does not match the others.',
+      'enemy-b       fail  frames: enemy-b-2 differs in 2.4%. (measured: differ.enemy-b-2 2.4)  judge 61.0: The notes were held back.',
     )
+    expect(rows.at(-2)).toBe('set           judge 66.0: enemy-b does not match the others.')
+  })
+
+  it('puts a failed set gate of a slot that is not in the run on the line set', () => {
+    const result = base()
+    const rows = formatResult({
+      ...result,
+      setGates: [
+        { check: 'frames', on: 'enemy-c', verdict: verdict(false, 'enemy-c-2 differs in 0%.'), advisory: true },
+      ],
+    })
+
+    expect(rows.at(-2)).toBe(
+      'set           frames (advisory): enemy-c-2 differs in 0%.  judge 66.0: enemy-b does not match the others.',
+    )
+    expect(rows.join('\n')).not.toContain('enemy-c  ')
   })
 })
 

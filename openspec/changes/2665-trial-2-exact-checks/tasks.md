@@ -31,9 +31,9 @@ Read: design.md "Context", D8, "Interfaces", "Examples", "Rules of the tests", "
 Files: `nodejs/wishem/image-trial/src/submit.ts`, `nodejs/wishem/image-trial/src/submit.test.ts`, `nodejs/wishem/image-trial/src/compare-baseline.ts` (only when the type of `setGates` needs it), `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `SetGate` (with `on`) and `gateOnlySlots` of Task 2; produces `formatResult` with the line of `on`, and no `ATTACHED`
 
-- [ ] 3.1 Add tests to `submit.test.ts` and show the failing run: the scenarios "A failed seam", "A failed frames gate", "A failed set gate of a slot that is not in the run", and "A failed advisory gate"
-- [ ] 3.2 Change `formatResult` of `submit.ts` (D8): a failed set gate on the line of `on` when `on` is a slot of the run, else on the line `set`; remove `ATTACHED`; verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 3.3 Change `image-trial/README.md` ("submit" step 4, the output, "The record of a submit": the gates of trial 2, the gate files, `on`, and no `pair`); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
+- [x] 3.1 Add tests to `submit.test.ts` and show the failing run: the scenarios "A failed seam", "A failed frames gate", "A failed set gate of a slot that is not in the run", and "A failed advisory gate"
+- [x] 3.2 Change `formatResult` of `submit.ts` (D8): a failed set gate on the line of `on` when `on` is a slot of the run, else on the line `set`; remove `ATTACHED`; verify each test of `image-trial` passes (`heavy.mjs`)
+- [x] 3.3 Change `image-trial/README.md` ("submit" step 4, the output, "The record of a submit": the gates of trial 2, the gate files, `on`, and no `pair`); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
 
 ## Task 4: The calibration proposes the gate settings
 

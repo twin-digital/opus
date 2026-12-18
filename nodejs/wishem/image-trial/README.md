@@ -168,10 +168,11 @@ wishem-image-trial submit <run>
 3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
    does not come, it prints the reason, exits with code 2, and counts no submit.
 4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
-   the final check on these copies only. It also copies the PNG file of each slot of the pair (`enemy-a`, `enemy-a-2`)
-   and of the series (`shield-block`, `shield-block-2`, `shield-block-3`) that is in the manifest and not in the run.
-   The set gates `pair` and `series` use these copies, so they run for a run of a few slots. The judges and the
-   gates of a slot do not use them. A pair or series slot that has no PNG file gives a `skipped` gate.
+   the final check on these copies only. It also copies the PNG file of each slot that a set gate (not `setPalette`)
+   reads, that is in the manifest, and that is not in the run: the frames of each animation, the series
+   (`shield-block`, `shield-block-2`, `shield-block-3`), the 12 floor tiles, and the four grounds of `contrast`.
+   The set gates use these copies, so they run for a run of a few slots. The judges and the gates of a slot do not use
+   them. A member slot that has no PNG file gives a `skipped` gate.
    A set gate with a member slot that is not in the run is advisory: the designer sees its verdict with the word
    `advisory`, and the result does not depend on it. The baseline arm uses the same gate files and the same rule.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
@@ -182,8 +183,9 @@ Each picture and the set get `judge.samples` samples (default 5), one after the 
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
 name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes.
-A failed set gate of `pair` or `series` is on the line of its first slot
-(`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
+A failed set gate is on the line of the slot that its `on` names, when that slot is in the run (for example `frames` of
+`enemy-a`, `contrast` of a slot). A failed set gate with no `on` (`setPalette`, `seams`), or with an `on` that is not a
+slot of the run, is on the line `set`. The line `set` also has the set score and its notes. The last line is
 `submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
 `criteria reachable`, and no path of the private folder. A pass ends the run.
 
@@ -196,9 +198,9 @@ submit.
 
 ### The record of a submit
 
-`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the pair and series slots that are not in the run), each gate verdict with its
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that the set gates read and that are not in the run), each gate verdict with its
 measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens, the set
-gates (an advisory set gate has `advisory: true`), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status
