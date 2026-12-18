@@ -345,8 +345,11 @@ or no `--path`, gives exit code 2.
 
 ## The example files
 
-- `run-config.example.json`: a configuration for `init` with the gate set of the final check, `runUsd` 10, `slotUsd`
-  1.5, `minutes` 180, `thresholds` `null`, and `judge.samples` 5. It has no `pin` path. The operator adds `pin`, the
+- `run-config.example.json`: a configuration for `init` with the gate set of the final check, the limits of image
+  trial 2 (25 USD for the run, 3 USD for one slot group and for one slot, 300 minutes, `modelCalls` `null` for no safety
+  stop), `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
+  `limits.groups` of each run configuration. The example holds the groups `enemy-a` and `shield-block`. It has no `pin`
+  path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
 - `designer-settings.example.json`: the permission settings of the designer agent. The `Read` deny

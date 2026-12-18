@@ -2,7 +2,17 @@
   "trial": "example-trial",
   "run": 1,
   "gatewayPort": 40213,
-  "limits": { "runUsd": 10, "slotUsd": 1.5, "minutes": 180, "modelCalls": 200 },
+  "limits": {
+    "runUsd": 25,
+    "slotUsd": 3,
+    "groupUsd": 3,
+    "minutes": 300,
+    "modelCalls": null,
+    "groups": {
+      "enemy-a": ["enemy-a", "enemy-a-2"],
+      "shield-block": ["shield-block", "shield-block-2", "shield-block-3"]
+    }
+  },
   "slots": "all",
   "thresholds": { "picture": null, "set": null },
   "gates": {
