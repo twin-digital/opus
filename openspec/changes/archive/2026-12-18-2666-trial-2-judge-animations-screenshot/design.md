@@ -118,7 +118,7 @@ The line of the first frame of a judged animation ends with `animation <score>: 
 `writeContactSheets(folder, manifest, files)` of `sheet.ts` writes these files with mode 0600:
 
 - `sheet.png` and `sheet-2x.png`: `drawSheets` with each cell filled with the `floor-base` picture, repeated from the left top corner of the cell, in place of the slot `background`. With no readable `floor-base`, the cell is black. A floor tile is drawn as each other slot. See owner decision 7.
-- `animation-<name>.png`: for each animation whose frames are all in `files`, the frames left to right, a gap of 2 black pixels, each frame on the `floor-base` ground, at scale 2.
+- `animation-<name>.png`: for each animation whose frames are all in `files`, the frames left to right with a gap of 2 black pixels between frames, each frame on the `floor-base` ground; the whole strip is at scale 2, so the gap is 4 pixels in the file, as in `sheet-2x.png`.
 - `screenshot.png`: `drawScreenshot(sceneOf(manifest), pictures)`. It has the pixels of the screenshot of the judge because both come from the same function and the same files.
 
 `evaluate` writes them into `private/`, `baseline` into `private/baseline/`, and `calibrate` into `private/calibration/<label>/` for each label. See owner decision 8.
@@ -370,7 +370,7 @@ No task adds a command, a store, a package, a process, or a dependency between p
 
 ## The test guide
 
-The results are the results after the change. Steps 1 to 6 are automated tests (named in each step).
+The results are the results after the change. Steps 1 to 6 are automated tests (named in each step). The owner step after them is not a numbered step.
 
 1. `pnpm --filter @thrashplay/wishem-image-pipeline test`. Result: each test passes; `judge-core.test.ts` has the tests of `judgeAnimation` and `judgeScreenshot`, and `judge-fixed-texts.test.ts` expects four texts.
 2. `pnpm --filter @thrashplay/wishem-trial-game test`. Result: `scene.test.ts` passes: the scene agrees with the start state.
@@ -378,7 +378,7 @@ The results are the results after the change. Steps 1 to 6 are automated tests (
 4. A final check of all 35 slots with a fake judge that gives 50 to the animation of `enemy-c` and 90 to each other call, with `thresholds.animation` 60. Result: the line of `enemy-c` is `fail` with `animation 50.0`, and the result is `fail` (`final-check.test.ts`, `submit.test.ts`).
 5. A submit of the run slots `player-ship` and `enemy-a`. Result: the submit folder has 35 PNG files, no animation is judged, and the line `screenshot` has `advisory` (`submit.test.ts`).
 6. `calibrate` with three labels of synthetic pictures and a fake model command. Result: the last line names the four thresholds, and `private/calibration/good/` has `screenshot.png` (`calibrate.test.ts`).
-7. After #2671 makes the calibration pictures: `wishem-image-trial calibrate <run> --pictures <folder>`. Open `private/calibration/<label>/screenshot.png` and the animation files. Result: the owner sees each label in the game and approves the four thresholds. (Done in #2671, not in this change.)
+   Owner step (not numbered; done in #2671, not in this change): after #2671 makes the calibration pictures, run `wishem-image-trial calibrate <run> --pictures <folder>`. Open `private/calibration/<label>/screenshot.png` and the animation files. Result: the owner sees each label in the game and approves the four thresholds.
 
 ## Owner decisions (recommendations)
 

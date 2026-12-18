@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { createModelHost, ModelRefusedError, readCriteriaFile } from '@thrashplay/wishem-construct-manager/node'
 import { judgeFixedTexts, loadJudge, type NamedPicture, type Verdict } from '@thrashplay/wishem-image-pipeline/node'
-import { readAssetSlots } from '@thrashplay/wishem-trial-game'
-import { finalCheckGates } from './final-check.js'
+import { readAssetSlots, sceneOf } from '@thrashplay/wishem-trial-game'
+import { finalCheckGates, TICK_MS } from './final-check.js'
 import { RunError } from './config.js'
 import { ensureOperatorToken } from './model-command.js'
 import { readRun } from './run.js'
+import { drawScreenshot, sceneSlots } from './scene.js'
+import { writeContactSheets } from './sheet.js'
 import { designerProblem, designerRefusal, modelBin } from './submit.js'
 
 type Label = 'good' | 'middle' | 'bad'
@@ -20,6 +22,8 @@ export interface LabelScores {
   low: number
   high: number
   set?: number
+  animation?: { low: number; high: number }
+  screenshot?: number
 }
 
 export interface GateRange {
@@ -37,6 +41,8 @@ export interface GateProposal {
 export interface Calibration {
   picture: number
   set: number | null
+  animation: number | null
+  screenshot: number | null
   labels: Readonly<Record<Label, LabelScores>>
   /**
    * Keyed `<check>.<setting>`, in the order of `SETTINGS`.
@@ -146,10 +152,11 @@ const pictureNames = async (folder: string): Promise<string[]> =>
     .sort()
 
 /**
- * Scores the pictures of the folders `good`, `middle`, and `bad` of `pictures` with the judges of the run, through the
- * model command of the run with the operator token. Writes `private/calibration.json` and proposes the thresholds. It
- * writes no threshold into a configuration. Rejects with a `RunError` when a label has no picture or the judge cannot
- * run.
+ * Scores the pictures, the animations, the screenshot, and the set of the folders `good`, `middle`, and `bad` of
+ * `pictures` with the judges of the run, through the model command of the run with the operator token. Writes
+ * `private/calibration.json` and the contact sheets of each label into `private/calibration/<label>/`, and proposes the
+ * thresholds. It writes no threshold into a configuration. Rejects with a `RunError` when a label has no picture or the
+ * judge cannot run.
  */
 export const calibrate = async (run: string, pictures: string): Promise<Calibration> => {
   const facts = await readRun(run)
@@ -183,7 +190,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
     settings: facts.judge,
     encode: writePng,
   }
-  const scores = new Map<Label, { pictures: number[]; set?: number }>()
+  const scores = new Map<Label, { pictures: number[]; set?: number; animations: number[]; screenshot?: number }>()
   const gateResults = new Map<Label, Gates>()
   const problems: (string | undefined)[] = []
   try {
@@ -203,19 +210,53 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
         await finalCheckGates({ manifest, slots: names, gates: facts.gates, pictures: named, gatePictures: [] }),
       )
       const results = await judge.judgePictures(named, options)
-      const full = names.every((name) => list.includes(name))
-      const set =
-        full ?
-          await judge.judgeSet(
-            names.flatMap((name) => named.filter((one) => one.name === name)),
-            options,
+      const animations = []
+      for (const { name, frames, loop, frameTicks } of manifest.animations) {
+        const pieces = frames.map((frame) => named.find((one) => one.name === frame))
+        if (pieces.every((piece) => piece !== undefined)) {
+          animations.push(
+            await judge.judgeAnimation(
+              { name, frames: pieces, loop, frameMs: frameTicks === null ? null : frameTicks * TICK_MS },
+              options,
+            ),
           )
-        : undefined
-      problems.push(...results.map(({ problem }) => problem), set?.problem)
+        }
+      }
+      const full = names.every((name) => list.includes(name))
+      let screenshot
+      let set
+      if (full) {
+        const scene = sceneOf(manifest)
+        const drawn = new Map(named.map(({ name, picture }) => [name, picture]))
+        screenshot = await judge.judgeScreenshot(
+          { picture: drawScreenshot(scene, drawn), slots: sceneSlots(scene).filter((slot) => drawn.has(slot)) },
+          options,
+        )
+        set = await judge.judgeSet(
+          names.flatMap((name) => named.filter((one) => one.name === name)),
+          options,
+        )
+      }
+      problems.push(
+        ...results.map(({ problem }) => problem),
+        ...animations.map(({ problem }) => problem),
+        screenshot?.problem,
+        set?.problem,
+      )
       scores.set(label, {
         pictures: results.map(({ score }) => score ?? 0),
+        animations: animations.map(({ score }) => score ?? 0),
         ...(set?.score === undefined ? {} : { set: set.score }),
+        ...(screenshot?.score === undefined ? {} : { screenshot: screenshot.score }),
       })
+      const files = new Map(
+        await Promise.all(
+          list.map(async (name) => [name, await readFile(join(pictures, label, `${name}.png`))] as const),
+        ),
+      )
+      const sheets = join(run, PRIVATE, 'calibration', label)
+      await mkdir(sheets, { recursive: true })
+      await writeContactSheets(sheets, manifest, files)
     }
   } catch (error) {
     if (error instanceof ModelRefusedError) {
@@ -232,7 +273,7 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
 
   const labels = Object.fromEntries(
     LABELS.map((label) => {
-      const one = scores.get(label) ?? { pictures: [] }
+      const one = scores.get(label) ?? { pictures: [], animations: [] }
       return [
         label,
         {
@@ -240,6 +281,10 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
           low: Math.min(...one.pictures),
           high: Math.max(...one.pictures),
           ...(one.set === undefined ? {} : { set: one.set }),
+          ...(one.animations.length === 0 ?
+            {}
+          : { animation: { low: Math.min(...one.animations), high: Math.max(...one.animations) } }),
+          ...(one.screenshot === undefined ? {} : { screenshot: one.screenshot }),
         },
       ]
     }),
@@ -248,6 +293,14 @@ export const calibrate = async (run: string, pictures: string): Promise<Calibrat
   const middle = scores.get('middle')
   const result: Calibration = {
     picture: oneDecimal((labels.good.low + labels.middle.high) / 2),
+    animation:
+      labels.good.animation === undefined || labels.middle.animation === undefined ?
+        null
+      : oneDecimal((labels.good.animation.low + labels.middle.animation.high) / 2),
+    screenshot:
+      good?.screenshot === undefined || middle?.screenshot === undefined ?
+        null
+      : oneDecimal((good.screenshot + middle.screenshot) / 2),
     set: good?.set === undefined || middle?.set === undefined ? null : oneDecimal((good.set + middle.set) / 2),
     labels,
     gates: proposeGates(gateResults),
@@ -267,12 +320,22 @@ const bounds = (range: GateRange | null): string =>
  */
 export const formatCalibration = (result: Calibration): string[] => [
   ...LABELS.map((label) => {
-    const { mean: average, low, high, set } = result.labels[label]
-    return `${label.padEnd(7)} mean ${fixed(average)}  low ${fixed(low)}  high ${fixed(high)}${set === undefined ? '' : `  set ${fixed(set)}`}`
+    const { mean: average, low, high, set, animation, screenshot } = result.labels[label]
+    return [
+      `${label.padEnd(7)} mean ${fixed(average)}  low ${fixed(low)}  high ${fixed(high)}`,
+      set === undefined ? '' : `  set ${fixed(set)}`,
+      animation === undefined ? '' : `  animation ${fixed(animation.low)} to ${fixed(animation.high)}`,
+      screenshot === undefined ? '' : `  screenshot ${fixed(screenshot)}`,
+    ].join('')
   }),
   ...Object.entries(result.gates).map(
     ([key, { good, middle, bad, proposed }]) =>
       `gate ${key}: good ${bounds(good)}, middle ${bounds(middle)}, bad ${bounds(bad)}, proposed ${proposed === null ? 'none' : String(proposed)}`,
   ),
-  `picture threshold ${fixed(result.picture)}, ${result.set === null ? 'no set threshold' : `set threshold ${fixed(result.set)}`}: the owner approves the thresholds`,
+  `${[
+    `picture threshold ${fixed(result.picture)}`,
+    result.animation === null ? 'no animation threshold' : `animation threshold ${fixed(result.animation)}`,
+    result.screenshot === null ? 'no screenshot threshold' : `screenshot threshold ${fixed(result.screenshot)}`,
+    result.set === null ? 'no set threshold' : `set threshold ${fixed(result.set)}`,
+  ].join(', ')}: the owner approves the thresholds`,
 ]

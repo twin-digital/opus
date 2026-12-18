@@ -31,7 +31,7 @@ export interface RunConfig {
   gatewayPort: number
   limits: RunLimits
   slots: readonly string[] | 'all'
-  thresholds: { picture: number | null; set: number | null }
+  thresholds: { picture: number | null; animation: number | null; screenshot: number | null; set: number | null }
   gates: Readonly<Record<string, Readonly<Record<string, number | boolean>>>>
   judge: { samples: number; model: string; checkModel: string }
   /**
@@ -184,6 +184,8 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
   const thresholdsTable = section('thresholds')
   const thresholds = {
     picture: inner(thresholdsTable, 'thresholds', 'picture', isPercent, 'is not a number from 0 to 100 or null'),
+    animation: inner(thresholdsTable, 'thresholds', 'animation', isPercent, 'is not a number from 0 to 100 or null'),
+    screenshot: inner(thresholdsTable, 'thresholds', 'screenshot', isPercent, 'is not a number from 0 to 100 or null'),
     set: inner(thresholdsTable, 'thresholds', 'set', isPercent, 'is not a number from 0 to 100 or null'),
   }
   const gatesTable = section('gates')

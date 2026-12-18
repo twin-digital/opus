@@ -74,7 +74,7 @@ With `--vision`, the run has an open vision. `init` copies the vision file, byte
 An open vision needs `leakCheck` `off` in the configuration. The scrub of the judge notes hides the words of the criteria, and a designer that has the vision gains nothing from it. With `leakCheck` `on`, `init` prints `init: an open vision needs leakCheck off` and ends with exit code 1. `designer` adds the vision to its prompt, `baseline` uses it as its art text, `evaluate` gives the line `- Vision: open` (or `- Vision: hidden`) after the line `- Leak check`, and `compare` names the part `vision` when one run has a vision and the other has none.
 
 The configuration file is JSON with `trial`, `run`, `pin`, `gatewayPort`, `limits`, `slots`, `thresholds`, `gates`,
-`judge`, `designerModel`, and `agentModel`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). The key `leakCheck` (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host: with `off`, each note goes to the designer as the judge wrote it, cut to 500 characters. `init` also records `startSlots` in `run.json`: the sha256 of the slot file of each slot at the start. `submit` stops before any judge call, with no submit counted, when the slot file of a slot of the run has the same bytes as at the start. The text names each such slot and says to make the slot asset itself produce the picture. `run.json` holds the value of each key, and the report of `evaluate` has the line `- Leak check: <value>`. The workbench
+`judge`, `designerModel`, and `agentModel`. The key `thresholds` has `picture`, `animation`, `screenshot`, and `set`: each is a number from 0 to 100, or `null` before the calibration, and each is required. A configuration of trial 1 with no `thresholds.animation` ends `init` with `init: <file>: thresholds.animation is missing`. A configuration with no `agentModel` gets `claude-opus-5-5`. A configuration with no `judge.samples` gets 5. The key `baseline` (`true` or `false`, default `false`) says if `evaluate` also makes the baseline arm (see `evaluate`). The key `leakCheck` (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host: with `off`, each note goes to the designer as the judge wrote it, cut to 500 characters. `init` also records `startSlots` in `run.json`: the sha256 of the slot file of each slot at the start. `submit` stops before any judge call, with no submit counted, when the slot file of a slot of the run has the same bytes as at the start. The text names each such slot and says to make the slot asset itself produce the picture. `run.json` holds the value of each key, and the report of `evaluate` has the line `- Leak check: <value>`. The workbench
 passes `WISHEM_AGENT_MODEL` to `claude` of the in-app agent with `--model`. The four models (`designerModel`, `agentModel`, `judge.model`, and
 `judge.checkModel`) are texts, and `run.json` and the report hold them. The text `none` records a role with no model
 call. A missing key or a wrong value ends `init` with
@@ -176,21 +176,20 @@ wishem-image-trial submit <run>
 3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
    does not come, it prints the reason, exits with code 2, and counts no submit.
 4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
-   the final check on these copies only. It also copies the PNG file of each slot that a set gate (not `setPalette`)
-   reads, that is in the manifest, and that is not in the run: the frames of each animation, the series
-   (`shield-block`, `shield-block-2`, `shield-block-3`), the 12 floor tiles, and the four grounds of `contrast`.
-   The set gates use these copies, so they run for a run of a few slots. The judges and the gates of a slot do not use
-   them. A member slot that has no PNG file gives a `skipped` gate.
+   the final check on these copies only. It also copies the PNG file of each slot of the manifest that is not in the
+   run, so the folder has a file of each of the 35 slots. The set gates and the screenshot use these copies, so the
+   set gates run for a run of a few slots. The judges and the gates of a slot do not use them. A member slot that has no PNG file gives a `skipped` gate.
    A set gate with a member slot that is not in the run is advisory: the designer sees its verdict with the word
    `advisory`, and the result does not depend on it. The baseline arm uses the same gate files and the same rule.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
 
 The judge runs through the model host with the model command of the run (`wishem-image-trial-model`), the criteria of
 `private/criteria.txt`, and the fixed texts of the judge. Each judge call counts as a model call of the run.
-Each picture and the set get `judge.samples` samples (default 5), one after the other. The judge holds back no note. The notes of each judge pass through a scrub. The scrub replaces each run of 5 or more words that a note shares with the criteria by `[removed]`, and keeps the rest of the note. A scrubbed note counts as passed, not as refused. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
+Each picture, each animation, the screenshot, and the set get `judge.samples` samples (default 5), one after the other. The animation judge sees the frames of one animation in each call, and it runs for each animation whose frames are all slots of the run. The screenshot judge sees the screenshot of the game (608 x 688 pixels, drawn from the frozen files of the run and the gate files) one time in each submit. The screenshot is advisory when the scene holds a slot that is not in the run. The judge holds back no note. The notes of each judge pass through a scrub. The scrub replaces each run of 5 or more words that a note shares with the criteria by `[removed]`, and keeps the rest of the note. A scrubbed note counts as passed, not as refused. The in-app judge of the image pipeline reads its own setting `samples` (default 3) and does not share `judge.samples`.
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
-name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes.
+name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes. The line of the first frame of a judged animation ends with `animation <score>: <notes>`, and the line is `fail` when that score is below `thresholds.animation`.
+The line `screenshot` comes after the slot lines and before the line `set`. It has `pass`, `fail`, or `advisory`, then `judge <score>: <notes>`. An advisory score does not change the result.
 A failed set gate is on the line of the slot that its `on` names, when that slot is in the run (for example `frames` of
 `enemy-a`, `contrast` of a slot). A failed set gate with no `on` (`setPalette`, `seams`), or with an `on` that is not a
 slot of the run, is on the line `set`. The line `set` also has the set score and its notes. The last line is
@@ -206,9 +205,9 @@ submit.
 
 ### The record of a submit
 
-`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that the set gates read and that are not in the run), each gate verdict with its
-measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens, the set
-gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that are not in the run), each gate verdict with its
+measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens (each slot, each animation with its `name`, the screenshot with `advisory: true` when it is advisory, and the set), the set
+gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds` (`picture`, `animation`, `screenshot`, `set`), `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status
@@ -467,11 +466,15 @@ The calls use the model command of the run with the operator token (`private/ope
 
 `evaluate` writes these files in `private/`:
 
-| File                        | Content                                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).                         |
-| `report.md`                 | The run facts, the `preflight` line, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
-| `sheet.png`, `sheet-2x.png` | The slots at their game size, in the order of the manifest, at scale 1 and at scale 2. No slot `background` gives a black ground.                |
+| File                        | Content                                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).                                                                                                        |
+| `report.md`                 | The run facts, the `preflight` line, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, the section `## Animations and screenshot`, and the measures.                                    |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size, in the order of the manifest, at scale 1 and at scale 2. Each cell has the `floor-base` picture as ground, repeated from the left top corner. With no readable `floor-base`, the ground is black. |
+| `animation-<name>.png`      | One file for each animation whose frames are all in the set: the frames from left to right at scale 2, with a gap of 4 pixels in the file, each on the `floor-base` ground.                                                     |
+| `screenshot.png`            | The screenshot that the screenshot judge scored: the same pixels as its picture.                                                                                                                                                |
+
+All the sheet files have mode 0600. The section `## Animations and screenshot` of `report.md` follows the slots. It is a table `| judge | score at submit | score at evaluation |` with one row `animation <name>` for each animation and one row `screenshot`. An advisory screenshot has the text `(advisory)` after its score.
 
 The outcome is one of these:
 
@@ -510,7 +513,7 @@ or no `--path`, gives exit code 2.
 
 - `run-config.example.json`: a configuration for `init` with the gate set of the final check, the limits of image
   trial 2 (25 USD for the run, 3 USD for one slot group and for one slot, 300 minutes, `modelCalls` `null` for no safety
-  stop), `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
+  stop), the four `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
   `limits.groups` of each run configuration. The example holds the groups of the fixture: `enemy-a`, `enemy-b`,
   `enemy-c`, and `explosion` (the four frames of each animation), `shield-block` (3 slots), and `floor` (the 12 floor
   tiles). It has no `pin` path. The operator adds `pin`, the
@@ -590,7 +593,7 @@ the gap. The reviewer records the way of the designer as a finding of the trial.
 wishem-image-trial baseline <run> [--image-service <url>]
 ```
 
-`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The art text of a run with an open vision is the full text of `private/vision.md`. The art text of a run with a hidden vision is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped). The prompt of a slot is the art text, then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. `baseline` groups the slots of the manifest into units. Each animation of the manifest is one unit, the slots of `floor.tiles` are one unit (`floor`), and each other slot is one unit with one slot. A unit takes part when one of its slots is in the run. The arm makes the whole unit and gives a pick and the final check only to the slots of the run. Each unit has 8 options. A plain slot gets 8 requests to `create-image-pixen`. The judge scores each option of each slot of a unit with the picture judge. The floor unit gets 8 requests to `create-tileset`, one for each option, with `mode` `pro`, `transition_size` 0, the tile size of the floor, the plain prompt of the slot with four lower corners (the base floor) as `lower_description`, and the plain prompt of the slot with four upper corners (the patch floor) as `upper_description`. The arm reads the tileset after the job completes, and gives each floor slot the tile whose corners match the slot. `floorCorners` finds the corners of each slot from the layout and the patch of the manifest, not from the names of the slots. A vertex of the grid is upper when it is inside the patch. A slot whose cells have two corner patterns stops the command before the first request: `the floor slot <slot> has two corner patterns.` The second base slot and the second patch slot get the same tile as the first. The pick of a plain slot is its best option. The pick of an animation is the option with the highest mean score of its 4 frame slots (the lower option number on a tie), and each frame slot gets the picture of that option. The pick of the floor is the option with the highest mean score of its floor slots, and the 12 floor slots get the tiles of that option. The picks then get the final check of a submit: the gates, the picture judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
+`baseline` makes the baseline arm of a run. The art direction of the brief and the slot list of the run go straight to the image service with a plain prompt, with no Wishem stage. The art text of a run with an open vision is the full text of `private/vision.md`. The art text of a run with a hidden vision is the sections `The world` and `Requirements` of `private/brief.md` (the title line and each other section are dropped). The prompt of a slot is the art text, then the name, the size, and the description (the role) of the slot. `baseline` writes `baselinePromptLength` to `private/run.json`: the length of the prompt of each slot, in characters. `baseline` groups the slots of the manifest into units. Each animation of the manifest is one unit, the slots of `floor.tiles` are one unit (`floor`), and each other slot is one unit with one slot. A unit takes part when one of its slots is in the run. The arm makes the whole unit and gives a pick and the final check only to the slots of the run. Each unit has 8 options. A plain slot gets 8 requests to `create-image-pixen`. The judge scores each option of each slot of a unit with the picture judge. The floor unit gets 8 requests to `create-tileset`, one for each option, with `mode` `pro`, `transition_size` 0, the tile size of the floor, the plain prompt of the slot with four lower corners (the base floor) as `lower_description`, and the plain prompt of the slot with four upper corners (the patch floor) as `upper_description`. The arm reads the tileset after the job completes, and gives each floor slot the tile whose corners match the slot. `floorCorners` finds the corners of each slot from the layout and the patch of the manifest, not from the names of the slots. A vertex of the grid is upper when it is inside the patch. A slot whose cells have two corner patterns stops the command before the first request: `the floor slot <slot> has two corner patterns.` The second base slot and the second patch slot get the same tile as the first. The pick of a plain slot is its best option. The pick of an animation is the option with the highest mean score of its 4 frame slots (the lower option number on a tie), and each frame slot gets the picture of that option. The pick of the floor is the option with the highest mean score of its floor slots, and the 12 floor slots get the tiles of that option. The picks then get the final check of a submit: the gates, the picture judge, the animation judge, the screenshot judge, and the set judge. The judge calls use the model command of the run with the operator token, so the limits of the run do not stop them.
 
 The requests do not go through the gateway. Their cost counts apart from the budget of the run. The command prints the cost of the arm in its last line.
 
@@ -613,6 +616,7 @@ baseline/options/<animation>/<n>.first.png  the plain picture of the first frame
 baseline/set/<slot>.png    the picked pictures
 baseline/result.json       the picks, the scores, the final check, and the cost
 baseline/report.md         the lines that the command prints
+baseline/sheet.png, sheet-2x.png, animation-<name>.png, screenshot.png  the contact sheets of the picked set (as for `evaluate`)
 ```
 
 The line of a slot in the output ends with `via animate-with-text-v3` for a slot of an animation, and with `via create-tileset` for a floor slot. A line of a record that has no `endpoint` is a `create-image-pixen` line. An option of a unit is complete when each slot of the unit has its option file, and the arm does not request a complete option again. After a fault of the judge, run `baseline` again: it reuses the options.
@@ -633,7 +637,7 @@ A run with no `measures.json` gives `compare: <run> has no measures; run measure
 wishem-image-trial compare <run> --baseline
 ```
 
-This form shows the run against its baseline arm. It reads `private/evaluation.json` and `private/baseline/result.json`. The table has one row for each slot, one row for the set, and one row for the image cost. Each score cell has the picture score and `gates pass` or `gates fail`. The run column of the cost row is the image cost of the gateway. The baseline column is the cost of the baseline arm. When the judge versions differ, the cells have no score, and the last line is `scores are not compared: the judge version or the criteria differ`. A run with no evaluation gives `compare: <run> has no evaluation; run evaluate first`. A run with no baseline gives `compare: <run> has no baseline; run baseline first`. Both give exit code 1.
+This form shows the run against its baseline arm. It reads `private/evaluation.json` and `private/baseline/result.json`. The table has one row for each slot, one row `animation <name>` for each animation, one row `screenshot`, one row for the set, and one row for the image cost. Each slot cell and set cell has the score and `gates pass` or `gates fail`. Each animation cell and the screenshot cell has the score only, and an advisory screenshot has `(advisory)` after it. The run column of the cost row is the image cost of the gateway. The baseline column is the cost of the baseline arm. When the judge versions differ, the cells have no score, and the last line is `scores are not compared: the judge version or the criteria differ`. A run with no evaluation gives `compare: <run> has no evaluation; run evaluate first`. A run with no baseline gives `compare: <run> has no baseline; run baseline first`. Both give exit code 1.
 
 ## calibrate
 
@@ -645,13 +649,22 @@ wishem-image-trial calibrate <run> --pictures <folder>
 criteria of the trial. Its gateway, its model command, and its tokens are apart from each trial run.
 
 The folder has the subfolders `good`, `middle`, and `bad`. Each one has PNG files named `<slot>.png`. `calibrate` scores
-each picture with the picture judge. It scores each subfolder that has all slots of the run with the set judge. The calls
-use the model command of the run with the operator token.
+each picture with the picture judge. It scores each animation whose frames are all in the subfolder with the animation
+judge. It scores each subfolder that has all slots of the run with the screenshot judge and the set judge. The calls use
+the model command of the run with the operator token. Per label, the calls go in this order: the pictures, the
+animations in the order of the manifest, the screenshot, and the set.
 
 It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
-picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
-picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
-`middle` set scores. Both have one decimal.
+picture score, then the set score, the lowest and the highest animation score, and the screenshot score when the label
+has them. The proposed picture threshold is the mean of the lowest `good` picture score and the highest `middle` picture
+score. The proposed animation threshold is the mean of the lowest `good` animation score and the highest `middle`
+animation score. The proposed screenshot threshold is the mean of the `good` and the `middle` screenshot scores. The
+proposed set threshold is the mean of the `good` and the `middle` set scores. Each has one decimal. A threshold has no
+proposal when `good` or `middle` has no score for it. The last line then has `no <name> threshold`.
+
+`calibrate` also writes the contact sheets of each label (`sheet.png`, `sheet-2x.png`, `animation-<name>.png` for each
+animation whose frames are all in the label, and `screenshot.png`) into `private/calibration/<label>/`, with mode 0600.
+The owner opens them to see each label in the game.
 
 `calibrate` also proposes the gate settings. It runs the gates of the final check (`finalCheckGates`) on the pictures of
 each label, with no model call. It reads `animations` and `floor` from the manifest of the copy of the run. For each
@@ -665,19 +678,20 @@ The proposal comes from the `good` pictures only. A lower limit is the lowest `g
 An upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates.
 The `middle` and `bad` values show how many weak pictures each number stops. `none` means that `good` has no value.
 
-`calibration.json` has `gates`: for each setting `<check>.<setting>`, the keys `good`, `middle`, and `bad` (each
+`calibration.json` has `picture`, `animation`, `screenshot`, `set` (each a number or `null`), `labels`, and `gates`. In `gates`, each setting `<check>.<setting>` has the keys `good`, `middle`, and `bad` (each
 `{ low, high }` or `null`) and `proposed` (a number or `null`). The output has one `gate` line for each setting, after
-the label lines. The last line ends with `the owner approves the thresholds`.
+the label lines. The last line names the four thresholds in the order picture, animation, screenshot, set, each as
+`<name> threshold <n>` or `no <name> threshold`, and ends with `the owner approves the thresholds`.
 
 ```
-good    mean 85.1  low 80.0  high 90.3  set 85.0
-middle  mean 62.4  low 55.0  high 70.0  set 60.0
-bad     mean 21.7  low 10.2  high 35.5
+good    mean 85.1  low 80.0  high 90.3  set 85.0  animation 70.0 to 82.0  screenshot 80.0
+middle  mean 62.4  low 55.0  high 70.0  set 60.0  animation 50.0 to 62.0  screenshot 64.0
+bad     mean 21.7  low 10.2  high 35.5  animation 12.0 to 30.5
 gate palette.colours: good 3 to 9, middle 5 to 14, bad 7 to 31, proposed 9
 gate growth.grow: good no value, middle no value, bad no value, proposed none
 gate seams.ratio: good 0.84 to 1.62, middle 1.1 to 3.9, bad 2.2 to 9.4, proposed 1.7
 gate contrast.lightness: good 18.46 to 41.3, middle 9.2 to 30.1, bad 1.05 to 12, proposed 18.4
-picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
+picture threshold 75.0, animation threshold 66.0, screenshot threshold 72.0, set threshold 72.5: the owner approves the thresholds
 ```
 
 (The example shows four of the twelve `gate` lines.)

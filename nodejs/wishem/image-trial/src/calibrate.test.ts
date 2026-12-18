@@ -1,12 +1,12 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writePng } from '@thrashplay/wishem-art-judge'
 import type { AssetSlots } from '@thrashplay/wishem-trial-game'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { calibrate, formatCalibration } from './calibrate.js'
+import { calibrate, formatCalibration, type Calibration } from './calibrate.js'
 import { runCli } from './cli.js'
 import type { RunFacts } from './run.js'
 
@@ -108,7 +108,7 @@ const FACTS: Omit<RunFacts, 'project'> = {
   gatewayPort: 40999,
   limits: { runUsd: 10, slotUsd: 5, minutes: 180, modelCalls: 50 },
   slots: ['enemy-a', 'enemy-b'],
-  thresholds: { picture: null, set: null },
+  thresholds: { picture: null, animation: null, screenshot: null, set: null },
   gates: {},
   judge: { samples: 1, model: 'judge-m', checkModel: 'check-m' },
   designerModel: 'd',
@@ -171,14 +171,16 @@ const BOTH = ['enemy-a', 'enemy-b']
 describe('calibrate', () => {
   it('proposes the thresholds of the scores', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({ good: BOTH, middle: BOTH, bad: ['enemy-a'] })
-    await answer(world, [80, 90, 85, 55, 70, 60, 10])
+    await answer(world, [80, 90, 75, 85, 55, 70, 65, 60, 10])
 
     const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
 
     expect(done.picture).toBe(75)
     expect(done.set).toBe(72.5)
-    expect(done.labels.good).toEqual({ mean: 85, low: 80, high: 90, set: 85 })
-    expect(done.labels.middle).toEqual({ mean: 62.5, low: 55, high: 70, set: 60 })
+    expect(done.screenshot).toBe(70)
+    expect(done.animation).toBeNull()
+    expect(done.labels.good).toEqual({ mean: 85, low: 80, high: 90, set: 85, screenshot: 75 })
+    expect(done.labels.middle).toEqual({ mean: 62.5, low: 55, high: 70, set: 60, screenshot: 65 })
     expect(done.labels.bad).toEqual({ mean: 10, low: 10, high: 10 })
     const saved = JSON.parse(await readFile(join(world.run, 'private', 'calibration.json'), 'utf8')) as Record<
       string,
@@ -186,7 +188,7 @@ describe('calibrate', () => {
     >
     expect(saved).toMatchObject({ picture: 75, set: 72.5 })
     const facts = JSON.parse(await readFile(join(world.run, 'private', 'run.json'), 'utf8')) as RunFacts
-    expect(facts.thresholds).toEqual({ picture: null, set: null })
+    expect(facts.thresholds).toEqual({ picture: null, animation: null, screenshot: null, set: null })
     expect(JSON.stringify(saved)).not.toContain(CRITERIA_TEXT)
     const record = await readFile(join(world.run, 'private', 'model.jsonl'), 'utf8')
     expect(record).toContain('"phase":"operator"')
@@ -204,11 +206,12 @@ describe('calibrate', () => {
 
   it('gives no set threshold when a label has no full set', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({ good: BOTH, middle: ['enemy-b'], bad: ['enemy-a'] })
-    await answer(world, [80, 90, 85, 60, 10])
+    await answer(world, [80, 90, 75, 85, 60, 10])
 
     const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
 
     expect(done.set).toBeNull()
+    expect(done.screenshot).toBeNull()
     expect(done.labels.middle.set).toBeUndefined()
   })
 
@@ -444,6 +447,115 @@ describe('the gate settings of calibrate', () => {
   })
 })
 
+describe('the animations and the screenshot of calibrate', () => {
+  const ALL = [
+    'enemy-a',
+    'enemy-a-2',
+    'explosion',
+    'explosion-2',
+    'explosion-3',
+    'floor-base',
+    'floor-base-2',
+    'floor-patch',
+    'floor-patch-2',
+  ]
+  // The 9 picture scores of a full label, then 2 animation scores, the screenshot score, and the set score.
+  const full = (low: number, high: number, animations: [number, number], screenshot: number, set: number) => [
+    low,
+    high,
+    ...Array.from({ length: 7 }, () => (low + high) / 2),
+    ...animations,
+    screenshot,
+    set,
+  ]
+  const FRAME_FILES = ['animation-enemy-a.png', 'animation-explosion.png']
+  const SHEET_FILES = ['sheet.png', 'sheet-2x.png', ...FRAME_FILES, 'screenshot.png']
+
+  it('proposes the thresholds of the animations and the screenshot', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ good: ALL, middle: ALL, bad: ALL }, { slots: 'all' })
+    await answer(world, [
+      ...full(80, 90, [70, 82], 80, 85),
+      ...full(55, 70, [50, 62], 64, 60),
+      ...full(10, 35.5, [12, 30.5], 20, 15),
+    ])
+
+    const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+    expect(done.picture).toBe(75)
+    expect(done.animation).toBe(66)
+    expect(done.screenshot).toBe(72)
+    expect(done.set).toBe(72.5)
+    expect(done.labels.good).toMatchObject({ animation: { low: 70, high: 82 }, screenshot: 80, set: 85 })
+    expect(done.labels.middle).toMatchObject({ animation: { low: 50, high: 62 }, screenshot: 64, set: 60 })
+    expect(done.labels.bad).toMatchObject({ animation: { low: 12, high: 30.5 }, screenshot: 20 })
+    const lines = formatCalibration(done).map((line) => line.split(/\s+/).join(' '))
+    expect(lines[0]).toMatch(/ set 85\.0 animation 70\.0 to 82\.0 screenshot 80\.0$/)
+    expect(lines[1]).toMatch(/ set 60\.0 animation 50\.0 to 62\.0 screenshot 64\.0$/)
+    expect(lines[2]).toMatch(/ set 15\.0 animation 12\.0 to 30\.5 screenshot 20\.0$/)
+    expect(lines.at(-1)).toBe(
+      'picture threshold 75.0, animation threshold 66.0, screenshot threshold 72.0, set threshold 72.5: the owner approves the thresholds',
+    )
+    const saved = JSON.parse(await readFile(join(world.run, 'private', 'calibration.json'), 'utf8')) as Calibration
+    expect(saved).toMatchObject({ animation: 66, screenshot: 72, set: 72.5 })
+    const facts = JSON.parse(await readFile(join(world.run, 'private', 'run.json'), 'utf8')) as RunFacts
+    expect(facts.thresholds).toEqual({ picture: null, animation: null, screenshot: null, set: null })
+  })
+
+  it('writes the contact sheets of each label', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ good: ALL, middle: ALL, bad: ALL }, { slots: 'all' })
+    await answer(world, [
+      ...full(80, 90, [70, 82], 80, 85),
+      ...full(55, 70, [50, 62], 64, 60),
+      ...full(10, 35.5, [12, 30.5], 20, 15),
+    ])
+
+    await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+    for (const label of ['good', 'middle', 'bad']) {
+      const folder = join(world.run, 'private', 'calibration', label)
+      expect((await readdir(folder)).sort()).toEqual([...SHEET_FILES].sort())
+      for (const name of SHEET_FILES) {
+        expect((await stat(join(folder, name))).mode & 0o777).toBe(0o600)
+      }
+    }
+  })
+
+  it(
+    'gives no screenshot threshold and no set threshold without a full set',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld({ good: ALL, middle: ['enemy-a', 'enemy-a-2'], bad: ALL }, { slots: 'all' })
+      await answer(world, [...full(80, 90, [70, 82], 80, 85), 55, 70, 62, ...full(10, 35.5, [12, 30.5], 20, 15)])
+
+      const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+      expect(done.labels.middle.screenshot).toBeUndefined()
+      expect(done.labels.middle.set).toBeUndefined()
+      expect(done.labels.middle.animation).toEqual({ low: 62, high: 62 })
+      expect(done.animation).toBe(66)
+      const lines = formatCalibration(done)
+      expect(lines.at(-1)).toBe(
+        'picture threshold 75.0, animation threshold 66.0, no screenshot threshold, no set threshold: the owner approves the thresholds',
+      )
+    },
+  )
+
+  it('gives no animation threshold when a label has no full animation', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld({ good: ALL, middle: ['enemy-a', 'explosion'], bad: ALL }, { slots: 'all' })
+    await answer(world, [...full(80, 90, [70, 82], 80, 85), 55, 70, ...full(10, 35.5, [12, 30.5], 20, 15)])
+
+    const done = await within(calibrate(world.run, world.pictures), WAIT_MS, 'the calibration')
+
+    expect(done.animation).toBeNull()
+    expect(done.labels.middle.animation).toBeUndefined()
+    const lines = formatCalibration(done)
+    expect(lines[1]).not.toContain('animation')
+    expect(lines.at(-1)).toBe(
+      'picture threshold 75.0, no animation threshold, no screenshot threshold, no set threshold: the owner approves the thresholds',
+    )
+  })
+})
+
 describe('the growth steps of calibrate', () => {
   const bar = (width: number, height: number): Uint8Array =>
     draw(
@@ -510,7 +622,7 @@ describe('calibrate command', () => {
 
   it('prints the scores and the proposed thresholds', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld({ good: BOTH, middle: BOTH, bad: ['enemy-a'] })
-    await answer(world, [80, 90, 85, 55, 70, 60, 10])
+    await answer(world, [80, 90, 75, 85, 55, 70, 65, 60, 10])
     const { out, io } = capture()
 
     const code = await within(runCli(['calibrate', world.run, '--pictures', world.pictures], { io }), WAIT_MS, 'cli')
@@ -519,13 +631,15 @@ describe('calibrate command', () => {
     const lines = out.join('').trimEnd().split('\n')
     const normal = lines.map((line) => line.split(/\s+/).join(' '))
     expect(normal.slice(0, 3)).toEqual([
-      'good mean 85.0 low 80.0 high 90.0 set 85.0',
-      'middle mean 62.5 low 55.0 high 70.0 set 60.0',
+      'good mean 85.0 low 80.0 high 90.0 set 85.0 screenshot 75.0',
+      'middle mean 62.5 low 55.0 high 70.0 set 60.0 screenshot 65.0',
       'bad mean 10.0 low 10.0 high 10.0',
     ])
     expect(normal.slice(3, -1)).toHaveLength(12)
     expect(normal.slice(3, -1).every((line) => line.startsWith('gate '))).toBe(true)
-    expect(normal.at(-1)).toBe('picture threshold 75.0, set threshold 72.5: the owner approves the thresholds')
+    expect(normal.at(-1)).toBe(
+      'picture threshold 75.0, no animation threshold, screenshot threshold 70.0, set threshold 72.5: the owner approves the thresholds',
+    )
     expect(out.join('')).not.toContain(CRITERIA_TEXT)
   })
 
