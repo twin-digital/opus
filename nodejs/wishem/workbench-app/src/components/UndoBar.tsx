@@ -49,7 +49,9 @@ export const UndoBar = ({ undo, redo, note, disabledReason, busy, line, onUndo, 
           loading={busy === 'undo'}
           onClick={onUndo}
         >
-          {undo === undefined ? 'Undo' : `Undo: ${undo}`}
+          <span className='min-w-0 text-left break-words whitespace-normal'>
+            {undo === undefined ? 'Undo' : `Undo: ${undo}`}
+          </span>
         </Button>
         <Button
           aria-keyshortcuts='Control+Shift+Z Control+Y'
@@ -57,7 +59,9 @@ export const UndoBar = ({ undo, redo, note, disabledReason, busy, line, onUndo, 
           loading={busy === 'redo'}
           onClick={onRedo}
         >
-          {redo === undefined ? 'Redo' : `Redo: ${redo}`}
+          <span className='min-w-0 text-left break-words whitespace-normal'>
+            {redo === undefined ? 'Redo' : `Redo: ${redo}`}
+          </span>
         </Button>
         <div aria-live='polite' className='grid min-w-0 flex-1 basis-64 gap-1 text-small break-words'>
           {first !== undefined && <p className='text-fg-muted'>{first}</p>}

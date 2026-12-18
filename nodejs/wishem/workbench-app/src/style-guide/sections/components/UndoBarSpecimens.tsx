@@ -42,7 +42,7 @@ export const UndoBarSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Undo bar, long labels, narrow'>
-      <div className='w-[30rem] max-w-full' data-testid='undo-bar-narrow'>
+      <div className='w-[20rem]' data-testid='undo-bar-narrow'>
         <UndoBar
           undo='set the name of the entity Hero to Zeds'
           redo='add the entity Hero to the scene Town123'

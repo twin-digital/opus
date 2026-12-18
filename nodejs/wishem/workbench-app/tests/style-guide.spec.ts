@@ -3493,11 +3493,22 @@ test.describe('undo bar group', only('components-undo-bar'), () => {
 
     test(`${theme}: two long labels wrap and need no horizontal scroll`, async ({ page }) => {
       const box = specimen(page, 'Undo bar, long labels, narrow').getByTestId('undo-bar-narrow')
+      const frame = await box.boundingBox()
+      expect(frame?.width).toBe(320)
       expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+      const region = box.getByRole('region', { name: 'Changes' })
+      expect(await region.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
       const [first, second] = await Promise.all([
         box.getByRole('button').nth(0).boundingBox(),
         box.getByRole('button').nth(1).boundingBox(),
       ])
+      for (const button of [first, second]) {
+        expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual((frame?.x ?? 0) + 320)
+      }
+      const plain = await specimen(page, 'Undo bar, no step')
+        .getByRole('button', { name: 'Undo', exact: true })
+        .boundingBox()
+      expect(first?.height ?? 0).toBeGreaterThan(plain?.height ?? 0)
       const line = await box.locator('[aria-live="polite"]').boundingBox()
       expect(second?.y ?? 0).toBeGreaterThanOrEqual((first?.y ?? 0) + (first?.height ?? 0))
       expect(line?.y ?? 0).toBeGreaterThanOrEqual((second?.y ?? 0) + (second?.height ?? 0))
