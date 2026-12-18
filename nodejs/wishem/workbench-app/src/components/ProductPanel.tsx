@@ -258,15 +258,17 @@ const NO_CODE: CodePart = {}
  */
 export const ComponentTypesSection = ({
   list,
+  source,
   newType,
   onOpen,
 }: {
   list: TypeList
+  source?: PanelModel
   newType?: NewType
   onOpen?: (type: Id) => void
 }) => (
   <section aria-label='Component types' data-component-types className='border-t border-line'>
-    <ComponentTypeList rows={list.rows} loose={list.loose} newType={newType} onOpen={onOpen} />
+    <ComponentTypeList key={source} rows={list.rows} loose={list.loose} newType={newType} onOpen={onOpen} />
   </section>
 )
 
@@ -739,7 +741,7 @@ export const ProductPanel = ({
                 })
               }
             />
-            <ComponentTypesSection list={types} newType={newType} onOpen={onOpenListType} />
+            <ComponentTypesSection list={types} source={source} newType={newType} onOpen={onOpenListType} />
             <section aria-label='Assets' data-assets className='border-t border-line'>
               <AssetList
                 key={source}
