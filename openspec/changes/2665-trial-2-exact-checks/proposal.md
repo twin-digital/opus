@@ -19,7 +19,7 @@ Image trial 2 tests art that moves and art that tiles (#2664). The final check o
   - **BREAKING** (private package): the gate `pair` is removed. The `frames` gate of `enemy-a` checks the same frames. A gate set that names `pair` is refused.
   - A submit freezes each member slot of a set gate that the manifest has and the run has not. A set gate with such a member is advisory, as before.
   - The result line of a failed set gate is on the line of the slot that the gate names (`on`).
-- The source of each picture stays the made-in-Wishem check, now with tests for frame slots and floor tiles. `result.json` records the endpoint of the `Generate` source of each slot.
+- The source of each picture is the made-in-Wishem check. Its rule does not change. New tests show it on a frame slot that follows the pipeline of another frame, and on a floor tile.
 - `calibrate` also runs the exact checks on the calibration pictures, and proposes a number for each gate setting. It writes no gate setting into a configuration. The owner approves the numbers. The calibration run itself is #2671.
 - `run-config.example.json` gets the gate set of trial 2.
 
@@ -31,12 +31,12 @@ None.
 
 ### Modified Capabilities
 
-- `wishem/asset-trial/image-trial-submit`: the gates of the final check for animations, the explosion, the floor, and contrast; the gate files of a submit; the source record; the line of a failed set gate.
+- `wishem/asset-trial/image-trial-submit`: the gates of the final check for animations, the explosion, the floor, and contrast; the gate files of a submit; the line of a failed set gate.
 - `wishem/asset-trial/image-trial-measures`: `calibrate` proposes the gate settings from the calibration pictures.
 
 ## Impact
 
 - `nodejs/wishem/image-pipeline`: `stages/image-checks.ts`, `src/node.ts` (`Checks`), the tests, and `README.md`.
-- `nodejs/wishem/image-trial`: `src/final-check.ts`, `src/submit.ts`, `src/baseline.ts`, `src/evaluate.ts`, `src/made.ts`, `src/calibrate.ts`, `run-config.example.json`, the tests, and `README.md`.
+- `nodejs/wishem/image-trial`: `src/final-check.ts`, `src/submit.ts`, `src/baseline.ts`, `src/evaluate.ts`, `src/calibrate.ts`, `run-config.example.json`, the tests, and `README.md`.
 - The change needs the manifest keys `animations` and `floor` of #2664. Its apply starts after the change of #2664 merges.
 - No package is added or removed. No change at the C4 context or container level, and no new store.
