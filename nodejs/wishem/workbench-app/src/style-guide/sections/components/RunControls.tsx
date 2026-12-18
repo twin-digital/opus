@@ -2,7 +2,13 @@ import type { CSSProperties } from 'react'
 import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
-import { KEYLESS_NOTE, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../../../components/StageFrame.js'
+import {
+  goToViewName,
+  KEYLESS_NOTE,
+  NO_TYPE_MESSAGE,
+  NO_VIEWS_MESSAGE,
+  StageFrame,
+} from '../../../components/StageFrame.js'
 import { HELD_RUN_REASON } from '../../../tools/run-state.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Forced } from '../../Forced.js'
@@ -158,7 +164,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Stage, no views'>
       <div className='w-[672px] p-4'>
-        <StageFrame message={NO_VIEWS_MESSAGE} />
+        <StageFrame message={NO_VIEWS_MESSAGE} action={<Button variant='maker'>{goToViewName('Player')}</Button>} />
       </div>
     </Specimen>
     <Specimen label='Stage, no component type'>

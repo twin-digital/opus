@@ -88,9 +88,9 @@ const views: ViewTable = new Map([
 const withViews: ProductViews = { views, problems: [], loadFailed: new Set() }
 const noViews: ProductViews = { views: new Map(), problems: [], loadFailed: new Set() }
 const NO_VIEWS =
-  'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
+  'The product has no React views. A view draws a component on the stage. Select New view in the tab Code of a component type to make one, or make a wish in Wishes.'
 const NO_TYPE =
-  'The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.'
+  'The product has no component type. A view draws a component on the stage. Select New component type in the product panel to make a type and then its view, or make a wish in Wishes.'
 
 const time = (ticks: number, running: boolean, stepMs?: number) => ({
   now: ticks * 50,
@@ -103,7 +103,7 @@ interface HarnessProps {
   port: Port
   input: InputPort | undefined
   productViews: ProductViews | undefined
-  extra?: Pick<RunToolProps, 'outline' | 'onPick'>
+  extra?: Pick<RunToolProps, 'outline' | 'onPick' | 'selected' | 'onGoToView'>
   /**
    * With a value, the harness gives this stage to the tool and not the stage link.
    */
@@ -466,6 +466,60 @@ describe('RunTool', () => {
     await welcome(time(0, false))
     expect(stage()?.textContent).toContain(NO_VIEWS)
     expect(stage()?.textContent).not.toContain(NO_TYPE)
+  })
+
+  describe('the next step of the zero state', () => {
+    const PLAYER = 'ct_00000000-0000-4000-8000-000000000002'
+    const IMAGE = 'ct_00000000-0000-4000-8000-000000000001'
+    const PLAYER_ENTITY = 'e_00000000-0000-4000-8000-0000000000a1'
+    const typed: Model = {
+      assets: [],
+      definitions: [
+        { id: PLAYER, label: 'Player', fields: [] },
+        { id: IMAGE, label: 'Image', fields: [] },
+      ],
+      entities: [{ id: PLAYER_ENTITY, enabled: true, components: [comp(PLAYER_ENTITY, PLAYER, {})] }],
+    }
+    const next = () => container.querySelector('[data-stage-next]')
+
+    it('shows the maker button with the type, and a press gives the type ID', async () => {
+      const onGoToView = vi.fn()
+      useProduct(typed)
+      draw(input, noViews, undefined, { onGoToView })
+      await running()
+      await welcome(time(0, false))
+      expect(next()?.textContent).toBe('Go to New view of Image')
+      expect(next()?.tagName).toBe('BUTTON')
+      await press('Go to New view of Image')
+      expect(onGoToView).toHaveBeenCalledExactlyOnceWith(IMAGE)
+    })
+
+    it('follows the selected entity', async () => {
+      useProduct(typed)
+      draw(input, noViews, undefined, { onGoToView: vi.fn(), selected: PLAYER_ENTITY })
+      await running()
+      await welcome(time(0, false))
+      expect(next()?.textContent).toBe('Go to New view of Player')
+      draw(input, noViews, undefined, { onGoToView: vi.fn() })
+      expect(next()?.textContent).toBe('Go to New view of Image')
+    })
+
+    it('shows no button with no onGoToView', async () => {
+      useProduct(typed)
+      draw(input, noViews)
+      await running()
+      await welcome(time(0, false))
+      expect(stage()?.textContent).toContain(NO_VIEWS)
+      expect(next()).toBeNull()
+    })
+
+    it('shows no button with a picture', async () => {
+      useProduct(typed)
+      draw(input, withViews, undefined, { onGoToView: vi.fn() })
+      await running()
+      await welcome(time(0, false))
+      expect(next()).toBeNull()
+    })
   })
 
   it('shows connecting, not the no-views line, while the product views are not loaded', async () => {

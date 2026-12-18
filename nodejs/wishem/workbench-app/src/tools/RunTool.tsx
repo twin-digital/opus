@@ -11,12 +11,14 @@ import {
   type PortReader,
 } from '@thrashplay/wishem-renderer-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
-import { NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../components/StageFrame.js'
+import { goToViewName, NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../components/StageFrame.js'
 import { StageRefusal } from '../components/StageRefusal.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
+import { viewTypeOf } from './stage-next-step.js'
 import { runState } from './run-state.js'
 import { faultLine, NO_PORT, reloadErrorLine, stagePortOf, useUpdatePart } from './script-fault.js'
 import type { StageState } from './use-stage-link.js'
@@ -47,6 +49,14 @@ export interface RunToolProps {
    * Gets the entity ID of each Alt+click on a view of the stage.
    */
   onPick?: (entity: Id) => void
+  /**
+   * The product entity ID of the first item of the selection. It picks the type of `Go to New view of <type>`.
+   */
+  selected?: Id
+  /**
+   * Gets the type ID of a press of `Go to New view of <type>`. With no value, the stage has no such button.
+   */
+  onGoToView?: (type: Id) => void
 }
 
 const CONSTRUCT = 'play'
@@ -79,7 +89,16 @@ const useInputMaps = (code: CodePart | undefined) =>
 /**
  * The run controls and the stage of the product construct `play`. The stage takes the keys of the input maps.
  */
-export const RunTool = ({ port, input, productViews, stage, outline, onPick }: RunToolProps): ReactNode => {
+export const RunTool = ({
+  port,
+  input,
+  productViews,
+  stage,
+  outline,
+  onPick,
+  selected,
+  onGoToView,
+}: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const product = usePart(port, 'product') as Model | undefined
   const entry = constructs?.constructs[CONSTRUCT]
@@ -180,7 +199,28 @@ export const RunTool = ({ port, input, productViews, stage, outline, onPick }: R
       return <StageFrame message={productViews.error} />
     }
     if (productViews.views.size === 0) {
-      return <StageFrame message={product?.definitions.length === 0 ? NO_TYPE_MESSAGE : NO_VIEWS_MESSAGE} />
+      if (product?.definitions.length === 0) {
+        return <StageFrame message={NO_TYPE_MESSAGE} />
+      }
+      const type = product && onGoToView ? viewTypeOf(product, selected) : undefined
+      return (
+        <StageFrame
+          message={NO_VIEWS_MESSAGE}
+          action={
+            type && onGoToView ?
+              <Button
+                variant='maker'
+                data-stage-next=''
+                onClick={() => {
+                  onGoToView(type.id)
+                }}
+              >
+                {goToViewName(type.label)}
+              </Button>
+            : undefined
+          }
+        />
+      )
     }
     if (!stagePort) {
       return <StageFrame message='The product is not reachable. The page tries again.' />

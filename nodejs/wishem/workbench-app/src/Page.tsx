@@ -91,7 +91,11 @@ interface OpenType {
    * The component of the inspector that opened the type. Only the origin `component` has one.
    */
   component?: Id
-  origin: 'component' | 'new' | 'problem' | 'list'
+  origin: 'component' | 'new' | 'problem' | 'list' | 'stage'
+  /**
+   * A count. Each new value selects the tab `Code` and moves the focus to `New view`.
+   */
+  code?: number
 }
 
 interface BelowProps {
@@ -168,6 +172,7 @@ const Below = ({
           problems={problems}
           {...(reveal && { reveal })}
           {...(restore !== undefined && { restore })}
+          {...(open.code !== undefined && { code: open.code })}
           closeGuard={closeGuard}
           onClose={() => {
             onOpen(undefined)
@@ -203,6 +208,14 @@ interface ContentProps extends BelowProps {
    * The entity ID that the stage outlines.
    */
   outline: Id | undefined
+  /**
+   * The product entity ID of the first item of the selection, with no regard to the outline toggle.
+   */
+  selected: Id | undefined
+  /**
+   * Gets the type ID of a press of `Go to New view of <type>` on the stage.
+   */
+  onGoToView: (type: Id) => void
 }
 
 /**
@@ -260,6 +273,8 @@ const Content = ({
   pick,
   onPick,
   outline,
+  selected,
+  onGoToView,
 }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -386,6 +401,8 @@ const Content = ({
         productViews={productViews}
         stage={stage}
         {...(outline !== undefined && { outline })}
+        {...(selected !== undefined && { selected })}
+        onGoToView={onGoToView}
         onPick={onPick}
       />
     </aside>
@@ -740,6 +757,7 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
   const scope = useMemo(() => entityScope(selection, { product, code: productCode }), [selection, product, productCode])
   const revealCount = useRef(0)
   const pickCount = useRef(0)
+  const codeCount = useRef(0)
   const [pick, setPick] = useState<{ n: number; entity: Id }>()
   const [showProblems, setShowProblems] = useState(0)
   const root = useRef<HTMLDivElement>(null)
@@ -751,7 +769,8 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       const { component, origin, type } = closed.current
       closed.current = undefined
       const button =
-        origin === 'new' ? root.current?.querySelector<HTMLElement>('[data-new-type]')
+        origin === 'stage' ? root.current?.querySelector<HTMLElement>('[data-stage-next]')
+        : origin === 'new' ? root.current?.querySelector<HTMLElement>('[data-new-type]')
         : origin === 'list' ?
           (Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-row]') ?? []).find(
             (element) => element.dataset.typeRow === type,
@@ -834,8 +853,25 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
       closeGuard.current(show)
     }
   }
+  // The button of the stage opens the tab `Code` of the type, after the check of an open panel of another type.
+  const onGoToView = (type: Id) => {
+    codeCount.current += 1
+    const n = codeCount.current
+    const show = () => {
+      setRestore(undefined)
+      setReveal(undefined)
+      onTab(GAME_TAB)
+      setOpen({ target: 'product', type, origin: 'stage', code: n })
+    }
+    if (open === undefined || (open.target === 'product' && open.type === type) || closeGuard.current === undefined) {
+      show()
+    } else {
+      closeGuard.current(show)
+    }
+  }
   const first = layout.hideOutline ? undefined : selection[0]
   const outline = first?.startsWith(PRODUCT_PREFIX) ? first.slice(PRODUCT_PREFIX.length) : undefined
+  const selected = selection[0]?.startsWith(PRODUCT_PREFIX) ? selection[0].slice(PRODUCT_PREFIX.length) : undefined
   return (
     <PaidPortContext value={port}>
       <div ref={root} className='flex h-screen flex-col'>
@@ -877,6 +913,8 @@ export const Page = ({ port, input, views, builtInTypes, productViews, viewFailu
             pick={pick}
             onPick={onPick}
             outline={outline}
+            selected={selected}
+            onGoToView={onGoToView}
           />
         : <main className='min-h-48 flex-1 overflow-y-auto'>
             <ZeroState label='Workbench' message='Nothing to show yet.' />
