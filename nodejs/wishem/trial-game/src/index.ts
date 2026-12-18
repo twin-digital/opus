@@ -114,5 +114,7 @@ export const floorSlotAt = (floor: SlotFloor, column: number, row: number): stri
 export const readAssetSlots = async (project: string = projectFolder): Promise<AssetSlots> =>
   JSON.parse(await readFile(join(project, ASSET_SLOTS_FILE), 'utf8')) as AssetSlots
 
+export { sceneOf } from './scene.js'
+export type { Scene, ScenePiece } from './scene.js'
 export { checkPin, defaultRunner, pinTrial, TrialPinError } from './trial-pin.js'
 export type { CommandResult, PinCheck, PinOptions, Runner, TrialPin, TrialPinReason } from './trial-pin.js'

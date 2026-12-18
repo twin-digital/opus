@@ -20,9 +20,9 @@ Read: design.md "Context", D4, "Interfaces", "Rules of the tests", "The test gui
 Files: `nodejs/wishem/trial-game/src/scene.ts` (new), `nodejs/wishem/trial-game/src/scene.test.ts` (new), `nodejs/wishem/trial-game/src/index.ts`, `nodejs/wishem/trial-game/README.md`
 Interfaces: consumes `AssetSlots`, `SlotFloor`, and `floorSlotAt` of #2664; produces `sceneOf`, `Scene`, and `ScenePiece` for Task 3
 
-- [ ] 2.1 Add `scene.test.ts` and show the failing run: the floor pieces come first with one piece for each cell at `32 c`, `32 r`; each enemy, the player, and each shield block is at the place of its entity in the start state (read with the helpers of `test-support.ts`); the replaced enemy, the two shots, the shield series, and the three lives of D4; each slot of the scene is in the manifest (scenarios "The scene agrees with the start state" and "The scene uses only slots of the manifest")
-- [ ] 2.2 Add `src/scene.ts` (D4) and export it from `src/index.ts`; verify each test of `trial-game` passes (`heavy.mjs`)
-- [ ] 2.3 Add a section on the scene of the screenshot to `trial-game/README.md`; run Prettier on each changed file, and the type check and lint of `trial-game` (`heavy.mjs`)
+- [x] 2.1 Add `scene.test.ts` and show the failing run: the floor pieces come first with one piece for each cell at `32 c`, `32 r`; each enemy, the player, and each shield block is at the place of its entity in the start state (read with the helpers of `test-support.ts`); the replaced enemy, the two shots, the shield series, and the three lives of D4; each slot of the scene is in the manifest (scenarios "The scene agrees with the start state" and "The scene uses only slots of the manifest")
+- [x] 2.2 Add `src/scene.ts` (D4) and export it from `src/index.ts`; verify each test of `trial-game` passes (`heavy.mjs`)
+- [x] 2.3 Add a section on the scene of the screenshot to `trial-game/README.md`; run Prettier on each changed file, and the type check and lint of `trial-game` (`heavy.mjs`)
 
 ## Task 3: The screenshot and the contact sheets as pictures
 
