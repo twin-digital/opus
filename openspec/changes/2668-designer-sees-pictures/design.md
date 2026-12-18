@@ -434,6 +434,7 @@ The results are the results after the change. Steps 1 to 6 are also automated te
 4. `wishem-image-trial pictures /t/run` with a copy whose pipeline has a stage with 2 output pictures in the hidden byte store. Result: `<work>/pictures/<slot>.png` and `<work>/pictures/<slot>/<n>-generate-1.png`, each a PNG file (`pictures.test.ts`).
 5. `wishem-image-trial preflight /t/run` with the fake Claude command that gives a refused Read of `probe.png`. Result: `probe: fail: ...` and `preflight: fail`; then `designer /t/run` after `start` gives `designer: the run has no passing preflight; run preflight first.` (`preflight.test.ts`).
 6. `wishem-image-trial designer /t/run` with a passing preflight and the fake Claude command that gives a refused Read of a PNG file. Result: exit code 4, `status` gives `ended: read-denied`, and no fake process stays (`designer.test.ts`).
+
 Owner step (#2671, needs the real login): with the real login: steps 1 and 3, then `preflight`. Result: `preflight: pass`. Then add `Read(//<run>/work/**)` to the `deny` list of the settings file and run `preflight` again. Result: `preflight: fail`, with `probe`, `shot read`, and `picture copy` at `fail`.
 
 ## Owner decisions (recommendations)
