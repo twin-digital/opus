@@ -30,9 +30,9 @@ Read: design.md D1, D4, D5, "Rules of the tests", "The test guide"
 
 Files: `nodejs/wishem/browser-server/src/idle-watcher.test.ts`, `nodejs/wishem/trial-game/src/trial-pin.runner.test.ts`
 
-- [ ] 3.1 Change the two `idle-watcher` tests to `limitSeconds` 1 and `stepSeconds` 1 with a run of 3000 ms (D4); show the failing line of each with a wrong expected value first, then verify the file passes in less than 6 s (expected about 4.2 s)
-- [ ] 3.2 Change the child of `trial-pin.runner.test.ts` to print its pid at its start and the limit test to `timeoutMs` 2000 (D5); show a failing line first, then verify the file passes in less than 5 s (expected about 2.5 s)
-- [ ] 3.3 Run each changed test 10 times (`-t <name>`) with all runs passed, and verify `lint` and `typecheck` of both packages pass (one command each, through `heavy.mjs`)
+- [x] 3.1 Change the two `idle-watcher` tests to `limitSeconds` 1 and `stepSeconds` 1 with a run of 3000 ms (D4); show the failing line of each with a wrong expected value first, then verify the file passes in less than 6 s (expected about 4.2 s)
+- [x] 3.2 Change the child of `trial-pin.runner.test.ts` to print its pid at its start and the limit test to `timeoutMs` 2000 (D5); show a failing line first, then verify the file passes in less than 5 s (expected about 2.5 s)
+- [x] 3.3 Run each changed test 10 times (`-t <name>`) with all runs passed, and verify `lint` and `typecheck` of both packages pass (one command each, through `heavy.mjs`)
 
 ## Task 4: The measure and the issues
 
