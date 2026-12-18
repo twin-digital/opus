@@ -50,7 +50,7 @@ export const ComponentTypeList = ({
       event.key === 'ArrowDown' ? index + 1
       : event.key === 'ArrowUp' ? index - 1
       : event.key === 'Home' ? 0
-      : event.key === 'End' ? rows.length - 1
+      : event.key === 'End' ? shown.length - 1
       : undefined
     if (target === undefined) {
       return

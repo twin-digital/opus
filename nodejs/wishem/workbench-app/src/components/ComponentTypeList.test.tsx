@@ -263,6 +263,9 @@ describe('ComponentTypeList', () => {
 
     it('gives the tab stop to the first shown row when the filter hides its row', () => {
       draw({ rows: withItem })
+      act(() => {
+        byId('ct_coin').focus()
+      })
       expect(byId('ct_coin').tabIndex).toBe(0)
       type('m')
       expect(buttons().map((button) => [button.dataset.typeRow, button.tabIndex])).toEqual([
