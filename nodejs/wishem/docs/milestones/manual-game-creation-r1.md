@@ -516,13 +516,13 @@ Stop the workbench with Ctrl+C.
 
 9. Run:
 
-    ```bash
-    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
-    ```
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=view-problems
+   ```
 
-    Result: `9 passed`.
+   Result: `9 passed`.
 
-    Run on the branch: not run: UI run.
+   Run on the branch: not run: UI run.
 
 ## The problems of the run
 
@@ -741,11 +741,11 @@ Stop the server with Ctrl+C.
 
 9. Run:
 
-    ```bash
-    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
-    ```
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=code-edit
+   ```
 
-    Result: `9 passed`. The test does the steps 1 to 9. It has no wish of the Claude command: the server `--code-edit` runs a scripted adapter. It also checks that the tab `Code` has no violation of axe.
+   Result: `9 passed`. The test does the steps 1 to 9. It has no wish of the Claude command: the server `--code-edit` runs a scripted adapter. It also checks that the tab `Code` has no violation of axe.
 
 ## Import a JPEG file and a WebP file
 
@@ -1103,11 +1103,11 @@ Stop the server with Ctrl+C.
 
 9. Run:
 
-    ```bash
-    pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
-    ```
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=problem-filters
+   ```
 
-    Result: `1 passed`. The test does steps 1 to 9.
+   Result: `1 passed`. The test does steps 1 to 9.
 
 ## Duplicate an entity, the menu, and the keys
 
@@ -1424,11 +1424,11 @@ Stop the server with Ctrl+C.
 
 9. Run:
 
-    ```bash
-    pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=undo-keys
-    ```
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui -- --project=undo-keys
+   ```
 
-    Result: `2 passed`. The test `tests/undo-keys.guide.spec.ts` does the steps 1, 2, 3, 6, and 7 on the server `--stage-select`. It also reads `x` in the part of the product and the drawn place of the coin.
+   Result: `2 passed`. The test `tests/undo-keys.guide.spec.ts` does the steps 1, 2, 3, 6, and 7 on the server `--stage-select`. It also reads `x` in the part of the product and the drawn place of the coin.
 
 10. Run each test of the layers below. Each one is an automated test of the same change:
 
