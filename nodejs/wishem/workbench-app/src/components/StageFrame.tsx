@@ -17,6 +17,10 @@ export interface StageFrameProps {
    */
   message?: string
   /**
+   * With `message`, a control below the text of the zero state.
+   */
+  action?: ReactNode
+  /**
    * Lines below the picture, such as the text of a link that is down.
    */
   notes?: readonly string[]
@@ -218,6 +222,7 @@ const OutlineLayer = ({ layerRef, outline }: OutlineLayerProps) => {
  */
 export const StageFrame = ({
   message,
+  action,
   notes = [],
   takesKeys = false,
   frameRef,
@@ -426,7 +431,7 @@ export const StageFrame = ({
           )}
         </>
       : <div className='h-[180px]'>
-          <ZeroState label='Stage' message={message} />
+          <ZeroState label='Stage' message={message} action={action} />
         </div>
       }
     </section>
