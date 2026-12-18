@@ -122,6 +122,7 @@ export const ChangeUndoTool = ({ port, input }: { port: PagePort; input: InputPo
     <div ref={wrap} className='contents'>
       <UndoBar
         undo={last?.label}
+        lastSeq={last?.seq}
         redo={next?.label}
         note={part.limit === undefined ? undefined : LIMIT_TEXT[part.limit]}
         disabledReason={disabledReason}

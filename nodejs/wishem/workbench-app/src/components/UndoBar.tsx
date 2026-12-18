@@ -6,6 +6,10 @@ export interface UndoBarProps {
    */
   undo?: string
   /**
+   * The seq of the last step. It shows as `data-last-seq` on the section, and it is not drawn.
+   */
+  lastSeq?: number
+  /**
    * The label of the next step. With no value, `Redo` is disabled.
    */
   redo?: string
@@ -33,7 +37,7 @@ export interface UndoBarProps {
  * The bar of the changes: the buttons `Undo` and `Redo` that name their step, and a line with a reason, a limit, or a
  * result. The lines are in a polite live region. Below 640 px the line goes below the buttons.
  */
-export const UndoBar = ({ undo, redo, note, disabledReason, busy, line, onUndo, onRedo }: UndoBarProps) => {
+export const UndoBar = ({ undo, lastSeq, redo, note, disabledReason, busy, line, onUndo, onRedo }: UndoBarProps) => {
   const blocked = disabledReason !== undefined
   const first =
     blocked ? disabledReason
@@ -41,7 +45,7 @@ export const UndoBar = ({ undo, redo, note, disabledReason, busy, line, onUndo, 
     : undefined
   const shown = line !== undefined && line.text !== '' ? line : undefined
   return (
-    <section aria-label='Changes' tabIndex={-1} className='border-b border-line px-4 py-2 outline-none'>
+    <section aria-label='Changes' data-last-seq={lastSeq} tabIndex={-1} className='border-b border-line px-4 py-2 outline-none'>
       <div className='flex flex-wrap items-start gap-x-3 gap-y-2'>
         <Button
           aria-keyshortcuts='Control+Z'

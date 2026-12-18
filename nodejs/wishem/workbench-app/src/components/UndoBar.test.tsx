@@ -41,6 +41,13 @@ describe('UndoBar', () => {
     expect(section?.className).toContain('border-line')
   })
 
+  it('shows the seq of the last step as data-last-seq, and no attribute without it', () => {
+    draw({ undo: 'set x', lastSeq: 9 })
+    expect(container.querySelector('section')?.getAttribute('data-last-seq')).toBe('9')
+    draw({})
+    expect(container.querySelector('section')?.hasAttribute('data-last-seq')).toBe(false)
+  })
+
   it('with both labels shows both named buttons enabled and no line', () => {
     draw({ undo: 'set x', redo: 'add Hero' })
     expect(buttons().map((button) => button.textContent)).toEqual(['Undo: set x', 'Redo: add Hero'])

@@ -89,6 +89,13 @@ describe('ChangeUndoTool', () => {
     expect(redoButton().disabled).toBe(false)
   })
 
+  it('gives the seq of last to the bar as data-last-seq', () => {
+    draw(changes({ last: LAST }))
+    expect(container.querySelector('section')?.getAttribute('data-last-seq')).toBe(String(LAST.seq))
+    update(changes({}))
+    expect(container.querySelector('section')?.hasAttribute('data-last-seq')).toBe(false)
+  })
+
   it('disables Redo with no next step', () => {
     draw(changes({ last: LAST }))
     expect(undoButton().disabled).toBe(false)

@@ -72,6 +72,8 @@ const setField = async (page: Page, name: string, value: number) => {
   await field(page, name).press('Enter')
   await field(page, name).blur()
   await expect.poll(() => changes().last?.seq).not.toBe(before)
+  const seq = changes().last?.seq as number
+  await expect(page.locator('[data-last-seq]')).toHaveAttribute('data-last-seq', String(seq))
   await expect(undoButton(page)).toHaveText('Undo: set ' + name)
   await expect(undoButton(page)).toBeEnabled()
 }
@@ -153,10 +155,13 @@ test('Ctrl+Z and Ctrl+Shift+Z after a field edit, Ctrl+Y, and Ctrl+Z in the box'
     await expect(bar(page)).not.toContainText('Not undone.')
     expect(errors).toEqual([])
   } finally {
-    await field(page, 'x').fill(String(COIN_X))
-    await field(page, 'x').press('Enter')
-    await expect.poll(partX).toBe(COIN_X)
-    await control(page, 'Stop').click()
+    try {
+      await field(page, 'x').fill(String(COIN_X))
+      await field(page, 'x').press('Enter')
+      await expect.poll(partX).toBe(COIN_X)
+    } finally {
+      await control(page, 'Stop').click()
+    }
   }
 })
 
@@ -188,10 +193,13 @@ test('a new change after an undo disables Redo, and an undo of a new entity remo
     await press(page, 'Control+Z', 'Undone: add ')
     await expect(entities(page)).toHaveCount(count)
   } finally {
-    await entities(page).filter({ hasText: COIN_ROW }).click()
-    await field(page, 'y').fill('120')
-    await field(page, 'y').press('Enter')
-    await expect.poll(partY).toBe(120)
-    await control(page, 'Stop').click()
+    try {
+      await entities(page).filter({ hasText: COIN_ROW }).click()
+      await field(page, 'y').fill('120')
+      await field(page, 'y').press('Enter')
+      await expect.poll(partY).toBe(120)
+    } finally {
+      await control(page, 'Stop').click()
+    }
   }
 })
