@@ -1,0 +1,11 @@
+{
+  "id": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+  "label": "Name",
+  "fields": [
+    {
+      "id": "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c",
+      "label": "Name",
+      "type": "string"
+    }
+  ]
+}

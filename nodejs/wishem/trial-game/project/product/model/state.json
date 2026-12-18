@@ -1138,6 +1138,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-ff546b3ee4ab30242d753e6f4e75fe8cffb53bbfde9eb8ac610ded33df42f726"
           }
+        },
+        {
+          "id": "c_4180a600-abed-4bd4-b733-c0978d1bee44",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "player-ship"
+          }
         }
       ]
     },
@@ -1151,6 +1159,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-5c7e480efca89cd68afcb79183c864ee0280eb1e371c2e44d9306ce58d65c70c"
+          }
+        },
+        {
+          "id": "c_0eecdfd2-4b2b-440c-8064-3c5945fa5ae0",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-a"
           }
         }
       ]
@@ -1166,6 +1182,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-5c7e480efca89cd68afcb79183c864ee0280eb1e371c2e44d9306ce58d65c70c"
           }
+        },
+        {
+          "id": "c_495a281e-b446-4461-817c-134951663c3c",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-a-2"
+          }
         }
       ]
     },
@@ -1179,6 +1203,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-5c7e480efca89cd68afcb79183c864ee0280eb1e371c2e44d9306ce58d65c70c"
+          }
+        },
+        {
+          "id": "c_9f4f914c-d112-4d30-b73f-416655d0f1a1",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-a-3"
           }
         }
       ]
@@ -1194,6 +1226,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-5c7e480efca89cd68afcb79183c864ee0280eb1e371c2e44d9306ce58d65c70c"
           }
+        },
+        {
+          "id": "c_42946f20-be4e-42a5-b711-e937c591d459",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-a-4"
+          }
         }
       ]
     },
@@ -1207,6 +1247,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-3758510fb339baaed4590b038c83ab3d614426c52add667d1fb9abc2883572cc"
+          }
+        },
+        {
+          "id": "c_a3849495-4fcd-4039-b6d6-9ec9888abd00",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-b"
           }
         }
       ]
@@ -1222,6 +1270,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-3758510fb339baaed4590b038c83ab3d614426c52add667d1fb9abc2883572cc"
           }
+        },
+        {
+          "id": "c_1bfd7c4c-32a2-4a16-945c-a28513ec1b9e",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-b-2"
+          }
         }
       ]
     },
@@ -1235,6 +1291,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-3758510fb339baaed4590b038c83ab3d614426c52add667d1fb9abc2883572cc"
+          }
+        },
+        {
+          "id": "c_9472d242-282c-42c5-a8ea-cca55d458cb0",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-b-3"
           }
         }
       ]
@@ -1250,6 +1314,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-3758510fb339baaed4590b038c83ab3d614426c52add667d1fb9abc2883572cc"
           }
+        },
+        {
+          "id": "c_aa4b7bdc-d8f7-4836-8c4f-0186976b6f82",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-b-4"
+          }
         }
       ]
     },
@@ -1263,6 +1335,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-9da163f1ddfae6c063b647e385817d2ff77f125927ef02fa057acabcda997e92"
+          }
+        },
+        {
+          "id": "c_aad76dce-86eb-447b-90be-e03a7e3d555e",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-c"
           }
         }
       ]
@@ -1278,6 +1358,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-9da163f1ddfae6c063b647e385817d2ff77f125927ef02fa057acabcda997e92"
           }
+        },
+        {
+          "id": "c_a37a6fe1-b21c-4b82-b5d7-ffa26d8bdc76",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-c-2"
+          }
         }
       ]
     },
@@ -1291,6 +1379,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-9da163f1ddfae6c063b647e385817d2ff77f125927ef02fa057acabcda997e92"
+          }
+        },
+        {
+          "id": "c_19be3c16-3d16-4d33-875a-75cc38f9c81c",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-c-3"
           }
         }
       ]
@@ -1306,6 +1402,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-9da163f1ddfae6c063b647e385817d2ff77f125927ef02fa057acabcda997e92"
           }
+        },
+        {
+          "id": "c_87909c6f-fe7d-4e9d-b641-5ddb0369eb44",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-c-4"
+          }
         }
       ]
     },
@@ -1319,6 +1423,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-21ebdc058e28da0a095d7009f357a1a793903521ef9519100c1dab969f3a05a5"
+          }
+        },
+        {
+          "id": "c_b1f230d1-a9de-4af3-869c-8036094d1421",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "player-shot"
           }
         }
       ]
@@ -1334,6 +1446,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-d2b41e0c6f2e9054c06d1a5267b983685d332703a6cc3ac9aadf13396a31b0fa"
           }
+        },
+        {
+          "id": "c_6d5a81bb-2b60-4fe1-a999-09a509fa7e98",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "enemy-shot"
+          }
         }
       ]
     },
@@ -1347,6 +1467,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-431a5425ecde79982095156ecc8553a838807408b38d273643608ada3b9f0683"
+          }
+        },
+        {
+          "id": "c_831d3192-09d9-4640-bbc2-1795a2002902",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "explosion"
           }
         }
       ]
@@ -1362,6 +1490,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-431a5425ecde79982095156ecc8553a838807408b38d273643608ada3b9f0683"
           }
+        },
+        {
+          "id": "c_85a58931-7448-4d55-8282-0467face4939",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "explosion-2"
+          }
         }
       ]
     },
@@ -1375,6 +1511,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-431a5425ecde79982095156ecc8553a838807408b38d273643608ada3b9f0683"
+          }
+        },
+        {
+          "id": "c_a846dbf2-512a-4f77-8ca2-4505718a96e4",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "explosion-3"
           }
         }
       ]
@@ -1390,6 +1534,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-431a5425ecde79982095156ecc8553a838807408b38d273643608ada3b9f0683"
           }
+        },
+        {
+          "id": "c_722e32a2-6657-42f3-903b-10096622333e",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "explosion-4"
+          }
         }
       ]
     },
@@ -1403,6 +1555,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-763e249c80094fbbd4fbaf37270b2cf77d3de52475634f504439b12559b4bc92"
+          }
+        },
+        {
+          "id": "c_10d9c922-2ce6-4a2d-8926-2af35d0a77cb",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "shield-block"
           }
         }
       ]
@@ -1418,6 +1578,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-763e249c80094fbbd4fbaf37270b2cf77d3de52475634f504439b12559b4bc92"
           }
+        },
+        {
+          "id": "c_de3f0220-a9c2-4dd6-84da-90e2e812296e",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "shield-block-2"
+          }
         }
       ]
     },
@@ -1431,6 +1599,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-763e249c80094fbbd4fbaf37270b2cf77d3de52475634f504439b12559b4bc92"
+          }
+        },
+        {
+          "id": "c_e505d3ae-5730-40a8-9340-f744b911e19b",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "shield-block-3"
           }
         }
       ]
@@ -1446,6 +1622,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-648273ab44366fd82a9232810cd3f51a1e14c366f190e7be5e3e64c211d8d279"
           }
+        },
+        {
+          "id": "c_d37fcee5-fc74-4af0-bc00-35d29d93459d",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "lives-icon"
+          }
         }
       ]
     },
@@ -1459,6 +1643,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-558489be87a40c131f3daa15cff59978fc1e38bf39c4a51dd59d085886ba606a"
+          }
+        },
+        {
+          "id": "c_cbee0adf-684f-4c69-90fa-81d487912cb7",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-base"
           }
         }
       ]
@@ -1474,6 +1666,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-558489be87a40c131f3daa15cff59978fc1e38bf39c4a51dd59d085886ba606a"
           }
+        },
+        {
+          "id": "c_2f8b3152-5ad2-4cc2-b395-15c20a0932c1",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-base-2"
+          }
         }
       ]
     },
@@ -1487,6 +1687,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
+          }
+        },
+        {
+          "id": "c_27dc3cd2-06eb-4f4d-acac-d7ca62af4e9c",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-patch"
           }
         }
       ]
@@ -1502,6 +1710,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
           }
+        },
+        {
+          "id": "c_8c098fd9-1861-48ca-acde-3874374edc7d",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-patch-2"
+          }
         }
       ]
     },
@@ -1515,6 +1731,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
+          }
+        },
+        {
+          "id": "c_38d50d39-f653-41e8-b1d3-67d5b2bf8262",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-edge-n"
           }
         }
       ]
@@ -1530,6 +1754,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
           }
+        },
+        {
+          "id": "c_b5fee95c-8671-4036-a3d4-08a3a6c69ecf",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-edge-e"
+          }
         }
       ]
     },
@@ -1543,6 +1775,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
+          }
+        },
+        {
+          "id": "c_ce9f62c5-db85-42f9-a81d-7b6b03416c0f",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-edge-s"
           }
         }
       ]
@@ -1558,6 +1798,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
           }
+        },
+        {
+          "id": "c_7286aff4-b8d8-4142-aa4a-32c814ae5350",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-edge-w"
+          }
         }
       ]
     },
@@ -1571,6 +1819,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
+          }
+        },
+        {
+          "id": "c_95c40059-81e4-4d00-9d9f-31a7ecc4046f",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-corner-nw"
           }
         }
       ]
@@ -1586,6 +1842,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
           }
+        },
+        {
+          "id": "c_2d26f4ee-ff4f-4aaf-a813-7141ad3d2dd0",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-corner-ne"
+          }
         }
       ]
     },
@@ -1600,6 +1864,14 @@
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
           }
+        },
+        {
+          "id": "c_a83bf0c5-4b72-4863-b755-6f1e9f29b5d9",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-corner-se"
+          }
         }
       ]
     },
@@ -1613,6 +1885,14 @@
           "enabled": true,
           "fields": {
             "fld_88820135-b958-4773-8066-73a2691fafa5": "sha256-6bac5c6c4842b54f70a5f64b29f379890979abe5af52e4ef81218be78e570447"
+          }
+        },
+        {
+          "id": "c_6b41c5a2-2ca7-4ec8-9f59-c8994af0c99e",
+          "type": "ct_7e1b4d92-3c58-4a06-b9f1-52d8a0c6e347",
+          "enabled": true,
+          "fields": {
+            "fld_c06a39e5-8d24-4f71-a3b8-19e5d7f20b6c": "floor-corner-sw"
           }
         }
       ]
