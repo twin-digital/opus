@@ -15,7 +15,7 @@ import {
   sizeProblem,
 } from './baseline.js'
 import { runCli } from './cli.js'
-import { writePipelineCopy } from './made-fixture.js'
+import { ENEMY_A_ANIMATIONS, writePipelineCopy } from './made-fixture.js'
 import type { RunFacts } from './run.js'
 import { goodPicture } from './baseline.fixture.js'
 
@@ -51,8 +51,11 @@ const GATES = {
   palette: { colours: 24 },
   body: { share: 80 },
   setPalette: { colours: 24 },
-  pair: { differ: 8 },
+  frames: { differMin: 8, differMax: 60 },
+  growth: { grow: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+  seams: { ratio: 3 },
+  contrast: { lightness: 15 },
 }
 const JUDGE = { samples: 1, model: 'judge-model', checkModel: 'check-model' }
 // The fake judge scores a picture by the red channel of its first opaque pixel.
@@ -104,7 +107,12 @@ const SLOTS = [
   { name: 'strip', width: 2, height: 2000 },
 ]
 
-const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ name }) => name)): Promise<World> => {
+const makeWorld = async (
+  brief = BRIEF,
+  slots = SLOTS,
+  runSlots = slots.map(({ name }) => name),
+  animations: readonly unknown[] = [],
+): Promise<World> => {
   const base = await mkdtemp(join(tmpdir(), 'image-trial-baseline-'))
   folders.push(base)
   const run = join(base, 'run')
@@ -115,6 +123,7 @@ const makeWorld = async (brief = BRIEF, slots = SLOTS, runSlots = slots.map(({ n
   await writePipelineCopy(
     copy,
     slots.map((slot) => ({ ...slot, png: goodPicture(slot.width, slot.height) })),
+    { animations },
   )
   const facts: RunFacts = {
     trial: 'asset-trial-1',
@@ -205,7 +214,7 @@ describe('the baseline arm', () => {
   )
 
   it(
-    'runs the pair gate on the frozen file of a slot that is not in the run, and marks the gate advisory',
+    'runs the frames gate on the frozen file of a frame that is not in the run, and marks the gate advisory',
     { timeout: TEST_TIMEOUT_MS },
     async () => {
       const world = await makeWorld(
@@ -215,6 +224,7 @@ describe('the baseline arm', () => {
           { name: 'enemy-a-2', width: 16, height: 16 },
         ],
         ['enemy-a'],
+        ENEMY_A_ANIMATIONS,
       )
       const service = await startService()
 
@@ -224,9 +234,9 @@ describe('the baseline arm', () => {
         'baseline',
       )
 
-      const pair = result.setGates.find(({ check }) => check === 'pair')
-      expect(pair?.verdict).not.toBe('skipped')
-      expect(pair?.advisory).toBe(true)
+      const frames = result.setGates.find(({ check, on }) => check === 'frames' && on === 'enemy-a')
+      expect(frames?.verdict).not.toBe('skipped')
+      expect(frames?.advisory).toBe(true)
       expect(service.requests()).toHaveLength(8)
     },
   )
@@ -317,7 +327,11 @@ describe('the baseline arm', () => {
       const copy = (JSON.parse(await readFile(join(world.privateFolder, 'run.json'), 'utf8')) as RunFacts).project
       await writeFile(
         join(copy, 'asset-slots.json'),
-        JSON.stringify({ slots: [{ name: 'player-ship', width: 32, height: 32, description: 'the ship' }] }),
+        JSON.stringify({
+          slots: [{ name: 'player-ship', width: 32, height: 32, description: 'the ship' }],
+          animations: [],
+          floor: { tile: 32, columns: 0, rows: 0, patch: { column: 0, row: 0, size: 0 }, tiles: {}, layout: [] },
+        }),
       )
       const service = await startService()
 

@@ -8,16 +8,25 @@ interface Props {
   frame: number | undefined
   image: string | undefined
   image2: string | undefined
+  image3: string | undefined
+  image4: string | undefined
   wishem: ViewTools
 }
 
 /**
- * The art slot enemy-a, enemy-b, or enemy-c: 64 by 64 pixels. A removed enemy draws nothing. At the odd steps of the
- * formation (frame 1) an enemy draws `image2`. For the top row it is the art slot enemy-a-2.
+ * The art slots enemy-a, enemy-b, or enemy-c: 64 by 64 pixels. A removed enemy draws nothing. An enemy draws
+ * `image` to `image4` at the frames 0 to 3 of the formation, and `image` when the asset of the frame is empty.
  */
-const Enemy = ({ x, y, alive, frame, image, image2, wishem }: Props) =>
+const Enemy = ({ x, y, alive, frame, image, image2, image3, image4, wishem }: Props) =>
   alive === true ?
-    <Picture image={frame === 1 ? (image2 ?? image) : image} x={x} y={y} width={64} height={64} wishem={wishem} />
+    <Picture
+      image={[image, image2, image3, image4][frame ?? 0] ?? image}
+      x={x}
+      y={y}
+      width={64}
+      height={64}
+      wishem={wishem}
+    />
   : null
 
 export default Enemy

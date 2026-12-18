@@ -320,13 +320,22 @@ const FocusedRow = ({ type, children }: { type: string; children: ReactNode }) =
   }, [type])
   return <div ref={ref}>{children}</div>
 }
-const typeListSpecimen = (list: ReturnType<typeof typeList>, withNewType = true) => (
+const ITEM_LIST_TYPE = 'ct_0c01ce00-0000-4000-8000-000000000004'
+const filterList = typeList(
+  {
+    ...listModel,
+    definitions: [listModel.definitions[0], imageType, { id: ITEM_LIST_TYPE, label: 'Item', fields: [] }],
+  },
+  { 'scripts/Orphan.script.json': looseCode['scripts/Orphan.script.json'] },
+)
+const typeListSpecimen = (list: ReturnType<typeof typeList>, withNewType = true, initialFilter?: string) => (
   <div className='w-[288px] max-w-full bg-surface'>
     <ComponentTypeList
       rows={list.rows}
       loose={list.loose}
       newType={withNewType ? newType : undefined}
       onOpen={select}
+      initialFilter={initialFilter}
     />
   </div>
 )
@@ -970,6 +979,10 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Component type list, no component type'>
       {typeListSpecimen(typeList({ ...listModel, definitions: listModel.definitions.slice(0, 2) }, looseCode))}
     </Specimen>
+    <Specimen label='Component type list, filter'>
+      {typeListSpecimen({ rows: filterList.rows, loose: [] }, true, 'co')}
+    </Specimen>
+    <Specimen label='Component type list, filter, no match'>{typeListSpecimen(filterList, true, 'zzz')}</Specimen>
     <Specimen label='Product panel'>
       <div className='w-[720px] max-w-full'>
         <ProductPanel

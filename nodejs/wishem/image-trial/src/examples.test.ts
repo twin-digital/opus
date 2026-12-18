@@ -43,6 +43,44 @@ describe('run-config.example.json', () => {
     expect(gateSetProblem(config.gates)).toBeUndefined()
   })
 
+  it('has the gate set of trial 2 with the defaults, and no pair', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as { gates: Record<string, unknown> }
+
+    expect(data.gates).toEqual({
+      palette: { colours: 24 },
+      body: { share: 80 },
+      setPalette: { colours: 24 },
+      frames: { differMin: 8, differMax: 60 },
+      growth: { grow: 10 },
+      series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
+      seams: { ratio: 3 },
+      contrast: { lightness: 15 },
+    })
+  })
+
+  it('has the groups of the fixture: each animation, the shield block, and the floor', async () => {
+    const data = JSON.parse(await readExample('run-config.example.json')) as {
+      limits: { groups: Record<string, string[]> }
+    }
+    const { slots, animations, floor } = await readAssetSlots()
+
+    expect(data.limits.groups).toEqual({
+      ...Object.fromEntries(animations.map(({ name, frames }) => [name, frames])),
+      'shield-block': slots.map(({ name }) => name).filter((name) => name.startsWith('shield-block')),
+      floor: Object.values(floor.tiles),
+    })
+    expect(Object.keys(data.limits.groups)).toEqual([
+      'enemy-a',
+      'enemy-b',
+      'enemy-c',
+      'explosion',
+      'shield-block',
+      'floor',
+    ])
+    expect(data.limits.groups['shield-block']).toHaveLength(3)
+    expect(data.limits.groups.floor).toHaveLength(12)
+  })
+
   it('holds no path of a machine and no text of the trial', async () => {
     const text = await readExample('run-config.example.json')
     const strings = [...text.matchAll(/"([^"]*)"/g)].map(([, value]) => value)

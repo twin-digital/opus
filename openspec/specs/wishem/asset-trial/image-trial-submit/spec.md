@@ -24,12 +24,14 @@ Defines the formal submit of an image trial run: the freeze of the set, the fina
 
 The final check SHALL pass when each of these passes:
 
-- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for `background`); `palette` and `body` on the slots that the gate set names; `setPalette` on all slots; `pair` on `enemy-a` and `enemy-a-2`; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`, with the settings of `gates` of the run. The gates run only in the final check: no stage type of Wishem is a gate, and the in-app agent cannot offer or add one;
+- each gate of the gate set of the run on its slots: `size` with the size of the manifest; `alpha` (with `opaque` for each floor tile of the manifest); `palette` on each slot; `body` on each slot that is not a floor tile and not a frame of the animation `explosion`, and not `player-shot` or `enemy-shot`; `setPalette` on all slots; `frames` on each animation of the manifest; `growth` on each animation that does not loop; `series` on `shield-block`, `shield-block-2`, and `shield-block-3`; `seams` on the floor; `contrast` on each slot of the run that is not a floor tile; with the settings of `gates` of the run. The gates run only in the final check: no stage type of Wishem is a gate, and the in-app agent cannot offer or add one;
 - the made-in-Wishem check of each slot;
 - the picture judge on each slot: its score is at least `thresholds.picture`;
 - the set judge on all slots, named by slot: its score is at least `thresholds.set`.
 
-`submit` SHALL also freeze the PNG file of each slot of the pair and of the series that the manifest has and the run has not, and `pair` and `series` SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A pair or series slot with no readable PNG file SHALL give the verdict `skipped`. A set gate with a member slot that is not a slot of the run SHALL be advisory: `setGates` SHALL record it as `{ check, verdict, advisory: true }`, the gate SHALL NOT count in the result, and the line to the designer SHALL name it `<check> (advisory)`. A set gate with all member slots in the run SHALL count. The final check of the baseline arm SHALL use the same gate files and the same rule.
+The gate set of the run SHALL name `palette`, `body`, `setPalette`, `frames`, `growth`, `series`, `seams`, and `contrast`, and MAY name `size` and `alpha`. A gate set with another name, `pair` included, SHALL be refused with `the gate set of the run has an unknown check: <names>`.
+
+`submit` SHALL also freeze the PNG file of each member slot of a set gate (`frames`, `growth`, `series`, `seams`, and the floor tiles of `contrast`) that the manifest has and the run has not, and the set gates SHALL run on these files and on the files of the run. These files SHALL have no judge call and no other gate. A member slot with no readable PNG file SHALL give the verdict `skipped`. A set gate with a member slot that is not a slot of the run SHALL be advisory: `setGates` SHALL record it as `{ check, on, verdict, advisory: true }`, the gate SHALL NOT count in the result, and the line to the designer SHALL name it `<check> (advisory)`. A set gate with all member slots in the run SHALL count. The final check of the baseline arm SHALL use the same gate files and the same rule.
 
 The notes of each slot judge and of the set judge SHALL pass through a scrub before they go to the designer or to a file that the designer can read. The scrub SHALL replace each run of 5 or more consecutive words of a note that is also a run of consecutive words of the criteria with `[removed]`. Words are runs of letters and digits, without case. The scrub SHALL keep the rest of the note, and SHALL NOT drop, hold back, or count as refused a note.
 
@@ -54,6 +56,26 @@ The judge SHALL be `loadJudge()` of `image-pipeline/node`, with the settings `ju
 
 - **WHEN** the model command fails for the judge calls of a slot, so that the judge has too few valid samples
 - **THEN** `submit` prints `submit: the judge could not run: <k> of <n> samples are valid.` with at most one fixed text of the model command, ends with exit code 1, records the submit as `no-result`, and the run stays open
+
+#### Scenario: A floor tile
+
+- **WHEN** `floor-base` is fully opaque and has one body of all its pixels
+- **THEN** its gates are `size`, `alpha` with `opaque`, and `palette`, and it has no `body` gate
+
+#### Scenario: A floor tile with a transparent pixel
+
+- **WHEN** `floor-patch` has one fully transparent pixel
+- **THEN** the line of `floor-patch` names the `alpha` gate with `1 pixel is not fully opaque.`
+
+#### Scenario: A gate set of trial 1
+
+- **WHEN** the gate set of the run names `pair`
+- **THEN** `submit` prints `submit: the gate set of the run has an unknown check: pair.`, ends with exit code 1, and counts no submit
+
+#### Scenario: The gate files of a dry run
+
+- **WHEN** the run has the slots `player-ship` and `enemy-a`
+- **THEN** the folder of the submit has at least `enemy-a-2.png` to `enemy-a-4.png` and the four floor tiles of `contrast`, and the `frames` gate of `enemy-a` and the `contrast` gate of each slot are advisory
 
 ### Requirement: The made-in-Wishem check
 
@@ -83,6 +105,21 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 - **WHEN** the path of the result is `Generate`, a wished stage that changes the pixels of its input, and a `Judge`
 - **THEN** the slot passes the check
+
+#### Scenario: A frame that follows the pipeline of the first frame
+
+- **WHEN** the pipeline of `enemy-b-3` starts with an `Asset` stage that follows the pipeline of `enemy-b`, and that pipeline has a `Generate` stage with four output pictures
+- **THEN** `enemy-b-3` passes the check
+
+#### Scenario: A floor tile cut from a sheet
+
+- **WHEN** the pipeline of `floor-edge-n` has a `Generate` stage that makes one sheet, then a step that the designer wrote that cuts the tile from the sheet
+- **THEN** `floor-edge-n` passes the check
+
+#### Scenario: A floor tile drawn by code
+
+- **WHEN** the first stage with an output of the pipeline of `floor-base-2` is a wished stage with an empty input
+- **THEN** `floor-base-2` fails with `drawn by code`
 
 ### Requirement: The scripts that can reach the criteria
 
@@ -114,13 +151,13 @@ A fail SHALL give the outcome `drawn by code`, `from a file`, `from outside the 
 
 #### Scenario: A failed advisory gate
 
-- **WHEN** the run has `player-ship` and `enemy-a`, the frozen `enemy-a-2` fails `pair`, and each other check passes
-- **THEN** the verdict of `pair` is a fail with `advisory` true, the line of `enemy-a` has `pair (advisory)`, and the result is `pass`
+- **WHEN** the run has `player-ship` and `enemy-a`, the frozen `enemy-a-3` is the same picture as the frozen `enemy-a-2`, and each other check passes
+- **THEN** the verdict of `frames` of `enemy-a` is a fail with `advisory` true, the line of `enemy-a` has `frames (advisory)`, and the result is `pass`
 
 #### Scenario: A dry run of two slots
 
 - **WHEN** the run has the slots `player-ship` and `enemy-a`, and the manifest has `enemy-a-2`
-- **THEN** the folder of the submit has `enemy-a-2.png`, and the verdict of `pair` is not `skipped`
+- **THEN** the folder of the submit has `enemy-a-2.png`, and the verdict of `frames` of `enemy-a` is not `skipped`
 
 ### Requirement: The end of a run
 
@@ -149,3 +186,88 @@ Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha
 
 - **WHEN** the designer submits two times
 - **THEN** `private/submits/1/` and `private/submits/2/` each hold `set/` and `result.json`, and `submits.jsonl` has two lines
+
+### Requirement: The line of a failed set gate
+
+A failed set gate SHALL be on the line of the slot that it names in `on`. A failed set gate with no `on`, or with an `on` that is not a slot of the run, SHALL be on the line `set`.
+
+#### Scenario: A failed seam
+
+- **WHEN** the run has all slots and the `seams` gate fails
+- **THEN** the line `set` has `seams`, its reason, and its measured values
+
+#### Scenario: A failed frames gate
+
+- **WHEN** the `frames` gate of `enemy-b` fails, and its members are slots of the run
+- **THEN** the line of `enemy-b` is `fail` and has `frames`, its reason, and its measured values
+
+#### Scenario: A failed set gate of a slot that is not in the run
+
+- **WHEN** the run has `player-ship` and `enemy-a`, and the frozen `enemy-b-2` is the same picture as the frozen `enemy-b`
+- **THEN** the line `set` has `frames (advisory)` with its reason, and no line of `enemy-b` is printed
+
+### Requirement: The frames gate
+
+The `frames` gate of an animation SHALL measure, for each frame after the first, the percent of the pixels whose RGBA value differs from the frame before it, and for an animation that loops, also from the last frame to the first frame. It SHALL pass when the frames have one size and each value is at least `differMin` and at most `differMax`. The gate SHALL name the first frame in `on`, and SHALL record each value as `differ.<frame>`.
+
+#### Scenario: A frame that does not move
+
+- **WHEN** `enemy-c-3` has the same pixels as `enemy-c-2`
+- **THEN** `frames` of `enemy-c` fails with `enemy-c-3 differs from enemy-c-2 in 0 percent of the pixels, not <differMin> to <differMax> percent.`
+
+#### Scenario: A loop that jumps
+
+- **WHEN** each step of `enemy-a` differs in 12 percent of the pixels, `enemy-a-4` differs from `enemy-a` in 90 percent, and `differMax` is 60
+- **THEN** `frames` of `enemy-a` fails, and its measures have `differ.enemy-a` 90
+
+#### Scenario: The explosion does not loop
+
+- **WHEN** `explosion-4` and `explosion` differ in 100 percent of the pixels, and each step of the explosion is in the range
+- **THEN** `frames` of `explosion` passes, and its measures have no `differ.explosion`
+
+### Requirement: The growth gate
+
+The `growth` gate of an animation that does not loop SHALL measure the area of the smallest rectangle that holds each opaque pixel of each frame. It SHALL pass when the area of each frame after the first is at least the area of the frame before it times `1 + grow / 100`. The gate SHALL name the first frame in `on`, and SHALL record each area as `area.<frame>`.
+
+#### Scenario: An explosion that grows
+
+- **WHEN** the areas of `explosion` to `explosion-4` are 400, 900, 1600, and 2500 pixels, and `grow` is 10
+- **THEN** `growth` of `explosion` passes
+
+#### Scenario: An explosion that stops
+
+- **WHEN** the area of `explosion-3` is the area of `explosion-2`
+- **THEN** `growth` of `explosion` fails, and the reason names `explosion-3` and `explosion-2`
+
+#### Scenario: An empty frame
+
+- **WHEN** `explosion-4` has no opaque pixel
+- **THEN** `growth` of `explosion` fails, and its measures have `area.explosion-4` 0
+
+### Requirement: The seams gate
+
+The `seams` gate SHALL take each different pair of neighbouring cells of the floor layout, to the right and below. For each pair, it SHALL divide the mean colour step across the shared edge by the mean step of neighbouring pixels inside the two tiles in that direction (at least 1). A colour step is the mean absolute difference of red, green, and blue. It SHALL pass when each ratio is at most `ratio`. With equal ratios, the reason SHALL name the first pair in the order of the layout.
+
+#### Scenario: Tiles that join
+
+- **WHEN** each of the 12 floor tiles is the same one colour
+- **THEN** `seams` passes, and its measures have `ratio` 0 and the count of pairs in `pairs`
+
+#### Scenario: A seam that shows
+
+- **WHEN** the right column of `floor-base` is black and each other pixel of the 12 floor tiles is the same light grey
+- **THEN** `seams` fails, and the reason names the pair `floor-base` and `floor-base-2` with the side `right`
+
+### Requirement: The contrast gate
+
+The `contrast` gate of a slot SHALL measure the mean OKLab lightness, times 100, of the opaque pixels of the picture and of each of `floor-base`, `floor-base-2`, `floor-patch`, and `floor-patch-2`. It SHALL pass when the difference to each of these four tiles is at least `lightness`. The gate SHALL name the slot in `on`, and SHALL record the smallest difference as `lightness` and each difference as `lightness.<tile>`.
+
+#### Scenario: A dark enemy on a dark floor
+
+- **WHEN** the lightness of `enemy-b` differs from `floor-patch` by 4, and `lightness` is 15
+- **THEN** `contrast` of `enemy-b` fails, the reason names `floor-patch`, and the line of `enemy-b` has `contrast`
+
+#### Scenario: A sprite with no opaque pixel
+
+- **WHEN** `enemy-shot` has no opaque pixel
+- **THEN** `contrast` of `enemy-shot` fails with `The picture has no opaque pixel.`

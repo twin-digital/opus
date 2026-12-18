@@ -28,9 +28,10 @@ export const BLOCK = { width: 20, height: 20, hits: 3 }
 export const FORMATION = { startX: 44, startY: 64, step: 4, drop: 20, minX: 8, maxX: 600 }
 
 /**
- * The ticks that the explosion shows.
+ * The ticks that the explosion shows, and the ticks of each of its four frames.
  */
-export const EXPLOSION_TICKS = 6
+export const EXPLOSION_TICKS = 8
+export const EXPLOSION_FRAME_TICKS = 2
 
 export interface Box {
   readonly x: number

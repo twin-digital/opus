@@ -690,7 +690,7 @@ The section `Component types` of the product panel shows one row for each compon
    Open the page address that the command prints. Result: the section `Component types` shows the count `2` and the rows `Image` and `Position`, each with `0 entities` and no badge. The group `No component type` shows `Coin.ts` with the badge `Script`.
 
 2. Click the row `Image`. Result: the component type panel of `Image` shows `No entity`. Press `Back to the product panel`. Result: the focus is on the row `Image`.
-3. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
+3. Press Shift+Tab. Result: the focus is on the box `Filter component types`. Press Shift+Tab. Result: the focus is on `New component type`. Press Tab two times, then ArrowDown. Result: the focus is on the row `Position`. Press Enter. Result: the panel of `Position` shows. Press `Back to the product panel`. Result: the focus is on the row `Position`. Press Home, then Enter. Result: the panel of `Image` shows. Press `Back to the product panel`.
 4. Run `cp "$F/coin.json" "$D/model/definitions/"`. Result: in 5 seconds or less, with no reload, the row `Coin` shows first with the badge `Script`, the count shows `3`, and the group `No component type` is gone.
 5. Select `Workbench (tools)` in the select `Model`. Result: the list shows the types of the workbench, and the row `AppBar` has the badge `Script`.
 
@@ -900,6 +900,32 @@ Stop the workbench with Ctrl+C.
    ```
 
    Result: `1 passed`.
+
+## The filter of the list of the component types
+
+The section `Component types` of the product panel has a box `Filter component types` below `New component type`. A row of a type shows when the label of the type holds the text. Upper case and lower case are equal.
+
+1. Start the workbench on copies of the fixture and of the workbench model, as step 1 of "The filters of the entity list and the asset list". Type `co` in `Filter component types`. Result: the list shows only the row `Coin`, and the count shows `1 of 3`.
+
+2. Press `Clear filter`. Result: the list shows the rows `Coin`, `Image`, and `Item`, the count shows `3`, and the focus is in the box.
+
+3. Type `zzz`. Result: the section shows `No component type matches the filter.`, and no row of a type.
+
+4. Press Escape. Result: the box is empty, and the list shows the 3 rows.
+
+5. Type `co`. Open the row `Coin`. Press `Back to the product panel`. Result: the box has the text `co`, and the list shows only `Coin`.
+
+Stop the workbench with Ctrl+C.
+
+### The filter as a program
+
+6. Run:
+
+   ```bash
+   pnpm --dir nodejs/wishem/workbench-app run test:ui --project=list-filter
+   ```
+
+   Result: `2 passed` (on main: `1 passed`).
 
 ## The live values of the inspector
 

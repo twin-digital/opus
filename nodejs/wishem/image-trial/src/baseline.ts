@@ -472,9 +472,9 @@ export const runBaseline = async (
     }
 
     const gateFiles = new Map<string, Uint8Array>()
-    const everySlot = (await readAssetSlots(facts.project)).slots.map(({ name }) => name)
-    const runSlots = facts.slots === 'all' ? everySlot : facts.slots
-    for (const name of gateOnlySlots(runSlots, everySlot)) {
+    const manifest = await readAssetSlots(facts.project)
+    const runSlots = facts.slots === 'all' ? manifest.slots.map(({ name }) => name) : facts.slots
+    for (const name of gateOnlySlots(runSlots, manifest)) {
       const bytes = await readBytes(join(facts.project, slotFile(name)))
       if (bytes !== undefined) {
         gateFiles.set(name, bytes)

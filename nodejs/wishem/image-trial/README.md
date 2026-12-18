@@ -168,10 +168,11 @@ wishem-image-trial submit <run>
 3. It waits for the quiet state of the copy (`waitQuiet` of `change-check`; the driver is `wishem-driver`). When the state
    does not come, it prints the reason, exits with code 2, and counts no submit.
 4. It counts the submit (`<n>` from 1), copies the PNG file of each slot of the run to `private/submits/<n>/set/`, and runs
-   the final check on these copies only. It also copies the PNG file of each slot of the pair (`enemy-a`, `enemy-a-2`)
-   and of the series (`shield-block`, `shield-block-2`, `shield-block-3`) that is in the manifest and not in the run.
-   The set gates `pair` and `series` use these copies, so they run for a run of a few slots. The judges and the
-   gates of a slot do not use them. A pair or series slot that has no PNG file gives a `skipped` gate.
+   the final check on these copies only. It also copies the PNG file of each slot that a set gate (not `setPalette`)
+   reads, that is in the manifest, and that is not in the run: the frames of each animation, the series
+   (`shield-block`, `shield-block-2`, `shield-block-3`), the 12 floor tiles, and the four grounds of `contrast`.
+   The set gates use these copies, so they run for a run of a few slots. The judges and the gates of a slot do not use
+   them. A member slot that has no PNG file gives a `skipped` gate.
    A set gate with a member slot that is not in the run is advisory: the designer sees its verdict with the word
    `advisory`, and the result does not depend on it. The baseline arm uses the same gate files and the same rule.
 5. It writes `private/submits/<n>/result.json` and one line to `private/submits.jsonl`.
@@ -182,8 +183,9 @@ Each picture and the set get `judge.samples` samples (default 5), one after the 
 
 The output has one line for each slot, in the order of the manifest, with `pass` or `fail`, each failed gate with its
 name, its reason, and its measured values, the made-in-Wishem outcome when it is not `ok`, the picture score with one decimal, and the scrubbed notes.
-A failed set gate of `pair` or `series` is on the line of its first slot
-(`enemy-a`, `shield-block`). The line `set` has the other failed set gates, the set score, and its notes. The last line is
+A failed set gate is on the line of the slot that its `on` names, when that slot is in the run (for example `frames` of
+`enemy-a`, `contrast` of a slot). A failed set gate with no `on` (`setPalette`, `seams`), or with an `on` that is not a
+slot of the run, is on the line `set`. The line `set` also has the set score and its notes. The last line is
 `submit <n>: pass` or `submit <n>: fail`. The output has no threshold, no criteria, no refused note, no mark of
 `criteria reachable`, and no path of the private folder. A pass ends the run.
 
@@ -196,9 +198,9 @@ submit.
 
 ### The record of a submit
 
-`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the pair and series slots that are not in the run), each gate verdict with its
+`result.json` has `n`, `at`, the `sha256` of each frozen file (hexadecimal, with no prefix; `gateSlots` has the files of the slots that the set gates read and that are not in the run), each gate verdict with its
 measures, the made-in-Wishem outcome of each slot, each judge result with its scrubbed notes and the tokens, the set
-gates (an advisory set gate has `advisory: true`), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
+gates of trial 2 (`setPalette`, `frames`, `growth`, `series`, `seams`, `contrast`; each has `check`, `on` when the gate has a slot, the verdict, and `advisory: true` when a member slot is not in the run), `criteriaReachable` (the script paths that can reach the criteria), `thresholds`, `result`, and `judge` (the judge
 version). A line of `submits.jsonl` has `n`, `at`, `result`, `judge`, and `line` (the last line of the output).
 
 ## status
@@ -416,26 +418,27 @@ wishem-image-trial measures <run>
 ```
 
 `measures` writes `private/measures.json` (a list of `name`, `value`, and `source`) and prints one line for each measure:
-the name, the value, and the source. It only reads the run folder and the copy. A value is a number, a text, or a table
+the name, the value, and the source. It reads the run folder, the copy, and the fixture project of `trial-game` in the checkout that runs it. Run it from the checkout of the pin. A value is a number, a text, or a table
 of numbers (printed as `key value, key value`).
 
-| Measure                                                                                   | Source                                                                            |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`           | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
-| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage) | the pipelines of the copy                                                         |
-| `image cost of a slot`, `image cost of the run`, `image requests of a slot`               | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
-| `judge runs of a slot`, `set judge runs`, `judge runs`                                    | the field `run` of the stages of the pipelines                                    |
-| `stock steps and written steps`                                                           | the stages of the pipelines (a stock step has a type of Wishem)                   |
-| `runs of stages that cost money` (also the judge stages), `... cost no money`             | the field `run` of the stages of the pipelines                                    |
-| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                    | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
-| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`             | the session logs `.wishem/sessions/*.jsonl`                                       |
-| `words of the wishes`                                                                     | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
-| `clicks`, `keys`                                                                          | `.wishem/driver/commands.jsonl`                                                   |
-| `designer actions per passing slot`                                                       | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
-| `judge tokens`                                                                            | `private/model.jsonl`, `tokens` of each line                                      |
-| `criteria refusals`                                                                       | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
-| `refused bundles` (always 0: the judge refuses no bundle)                                 | the note `refused` of the judge stages, and `result.json` of each submit          |
-| `criteria reachable`                                                                      | `criteriaReachable` of each submit and of `evaluation.json`                       |
+| Measure                                                                                     | Source                                                                            |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `wish output tokens`, `wish api time ms` (for each wish), `in-app agent tokens`             | `workbench/model/.wishem/wish-times/*.json` of the copy                           |
+| `image cost of a result` (the price note of each picture in `runs` of a `Generate` stage)   | the pipelines of the copy                                                         |
+| `image cost of a slot`, `image cost of the run`, `image requests of a slot`                 | `private/gateway.jsonl` (a request is a `POST` line with no `refused`)            |
+| `judge runs of a slot`, `set judge runs`, `judge runs`                                      | the field `run` of the stages of the pipelines                                    |
+| `stock steps and written steps`                                                             | the stages of the pipelines (a stock step has a type of Wishem)                   |
+| `product type changes` (counts `added`, `changed`, `removed`; the target is 0 for each key) | `product/model/definitions` of the copy and of the fixture                        |
+| `runs of stages that cost money` (also the judge stages), `... cost no money`               | the field `run` of the stages of the pipelines                                    |
+| `submits`, `gate passes`, `gate fails`, `picture scores`, `set scores`                      | `private/submits.jsonl`, `private/submits/<n>/result.json`                        |
+| `wishes`, `selects`, `runs a person started`, `pictures outside the pipeline`               | the session logs `.wishem/sessions/*.jsonl`                                       |
+| `words of the wishes`                                                                       | `.wishem/driver/wishes.jsonl` (one count for each `wishAt`)                       |
+| `clicks`, `keys`                                                                            | `.wishem/driver/commands.jsonl`                                                   |
+| `designer actions per passing slot`                                                         | wishes plus clicks plus keys, divided by the slots that pass in `evaluation.json` |
+| `judge tokens`                                                                              | `private/model.jsonl`, `tokens` of each line                                      |
+| `criteria refusals`                                                                         | `private/model.jsonl`, the lines with `refused` `criteria-refused`                |
+| `refused bundles` (always 0: the judge refuses no bundle)                                   | the note `refused` of the judge stages, and `result.json` of each submit          |
+| `criteria reachable`                                                                        | `criteriaReachable` of each submit and of `evaluation.json`                       |
 
 A missing source gives the value `not recorded (<source>)`. A line that is not correct is skipped, and the source names the
 count (`<file> (2 lines skipped)`). The measures hold no criteria and no text of a wish. `evaluation.json` needs
@@ -460,7 +463,7 @@ The calls use the model command of the run with the operator token (`private/ope
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `evaluation.json`           | `n` (the submit), `outcome`, the result of the final check (`slots` with `slot` and `pass`, `set`, `criteriaReachable`).                         |
 | `report.md`                 | The run facts, the `preflight` line, the outcome, the end of the run, `criteria reachable`, `scan`, the slots, the set scores, and the measures. |
-| `sheet.png`, `sheet-2x.png` | The slots at their game size on the `background` slot, in the order of the manifest, at scale 1 and at scale 2.                                  |
+| `sheet.png`, `sheet-2x.png` | The slots at their game size, in the order of the manifest, at scale 1 and at scale 2. No slot `background` gives a black ground.                |
 
 The outcome is one of these:
 
@@ -500,8 +503,9 @@ or no `--path`, gives exit code 2.
 - `run-config.example.json`: a configuration for `init` with the gate set of the final check, the limits of image
   trial 2 (25 USD for the run, 3 USD for one slot group and for one slot, 300 minutes, `modelCalls` `null` for no safety
   stop), `thresholds` `null`, and `judge.samples` 5. The operator writes the slot groups of the fixture of the trial into
-  `limits.groups` of each run configuration. The example holds the groups `enemy-a` and `shield-block`. It has no `pin`
-  path. The operator adds `pin`, the
+  `limits.groups` of each run configuration. The example holds the groups of the fixture: `enemy-a`, `enemy-b`,
+  `enemy-c`, and `explosion` (the four frames of each animation), `shield-block` (3 slots), and `floor` (the 12 floor
+  tiles). It has no `pin` path. The operator adds `pin`, the
   thresholds that the owner approved, and the real names. The file holds no criteria, no brief text, and no path of a
   machine.
 - `designer-settings.example.json`: the form of `private/designer-settings.json`, with `/PATH/TO/...` places. `init`
@@ -527,7 +531,7 @@ harness runs from a checkout of the same commit. A change of the tools between r
 2. Make the calibration pictures. (`agent`) A calibration agent, which may read the criteria file, makes the `good`,
    `middle`, and `bad` pictures of each slot with the image service. It uses a calibration run (`init` with `runUsd`
    set to the image budget of the owner, then `start`) in a fresh copy with the workbench of the pin: Generate through
-   the gateway of the calibration run, and a wished scale stage for the 6 slots that the image service cannot make at
+   the gateway of the calibration run, and a wished scale stage for the 5 slots that the image service cannot make at
    slot size (see "The size gap"). Each request names its asset. The `bad` pictures come from prompts with no art
    direction. The pictures stay in the trial kit folder.
 3. Approve the calibration pictures. (`owner`)
@@ -565,7 +569,6 @@ store, or the pin, and `private/designer-settings.json` refuses each read of the
 The image service cannot make these slots at slot size:
 
 - `player-shot`, `enemy-shot`, and `shield-block` 1-3 (a side below 32).
-- `background` (sides above 400, area above 65,536).
 
 The Pipeline crops or pads. Wishem has no built-in scale stage. The designer reaches these slots with a wished stage
 that scales its input. The made-in-Wishem check allows this stage. The designer brief does not tell the designer about
@@ -633,13 +636,35 @@ use the model command of the run with the operator token.
 It writes `private/calibration.json` and prints one line for each label with the mean, the lowest, and the highest
 picture score, and the set score when the label has one. The proposed picture threshold is the mean of the lowest `good`
 picture score and the highest `middle` picture score. The proposed set threshold is the mean of the `good` and the
-`middle` set scores. Both have one decimal. The last line ends with `the owner approves the thresholds`.
+`middle` set scores. Both have one decimal.
+
+`calibrate` also proposes the gate settings. It runs the gates of the final check (`finalCheckGates`) on the pictures of
+each label, with no model call. It reads `animations` and `floor` from the manifest of the copy of the run. For each
+setting, it keeps the lowest and the highest measured value of each label. A gate whose member slots are not all in a
+label gives no value for that label. The settings are, in this order: `palette.colours`, `body.share`,
+`setPalette.colours`, `frames.differMin`, `frames.differMax`, `growth.grow` (the growth in percent of each step to the
+next frame), `series.keep2Min`, `series.keep2Max`, `series.keep3Min`, `series.keep3Max`, `seams.ratio`, and
+`contrast.lightness`.
+
+The proposal comes from the `good` pictures only. A lower limit is the lowest `good` value rounded down to one decimal.
+An upper limit is the highest `good` value rounded up to one decimal. So each `good` picture passes the proposed gates.
+The `middle` and `bad` values show how many weak pictures each number stops. `none` means that `good` has no value.
+
+`calibration.json` has `gates`: for each setting `<check>.<setting>`, the keys `good`, `middle`, and `bad` (each
+`{ low, high }` or `null`) and `proposed` (a number or `null`). The output has one `gate` line for each setting, after
+the label lines. The last line ends with `the owner approves the thresholds`.
 
 ```
 good    mean 85.1  low 80.0  high 90.3  set 85.0
 middle  mean 62.4  low 55.0  high 70.0  set 60.0
 bad     mean 21.7  low 10.2  high 35.5
+gate palette.colours: good 3 to 9, middle 5 to 14, bad 7 to 31, proposed 9
+gate growth.grow: good no value, middle no value, bad no value, proposed none
+gate seams.ratio: good 0.84 to 1.62, middle 1.1 to 3.9, bad 2.2 to 9.4, proposed 1.7
+gate contrast.lightness: good 18.46 to 41.3, middle 9.2 to 30.1, bad 1.05 to 12, proposed 18.4
 picture threshold 75.0, set threshold 72.5: the owner approves the thresholds
 ```
 
-`calibrate` writes no threshold into a configuration. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.
+(The example shows four of the twelve `gate` lines.)
+
+`calibrate` writes no threshold and no gate setting into a configuration. The owner approves the numbers. A label with no picture gives `calibrate: <folder>/<label> has no picture` and exit code 1. A judge that cannot run gives exit code 1.

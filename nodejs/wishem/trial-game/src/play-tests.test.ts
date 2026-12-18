@@ -31,7 +31,8 @@ const RULES = [
   'game-ends-when-the-formation-lands',
   'next-wave',
   'formation-steps',
-  'enemy-picture-alternates',
+  'enemy-frames-loop',
+  'explosion-frames',
 ]
 
 let model: Model
