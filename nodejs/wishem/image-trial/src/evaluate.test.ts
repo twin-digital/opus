@@ -572,6 +572,26 @@ describe('evaluate of a run with no submit', () => {
     expect(await readdir(world.privateFolder)).not.toContain('submits.jsonl')
   })
 
+  it(
+    'uses the driver of preflight.json when the options give none and the PATH has none',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      await writeFile(
+        join(world.privateFolder, 'preflight.json'),
+        JSON.stringify({ at: '2026-01-01T00:00:00.000Z', pass: true, driver: world.driver }),
+      )
+      const originalPath = process.env.PATH
+      process.env.PATH = dirname(process.execPath)
+      try {
+        const done = await within(evaluateRun(world.run, { quietMs: 0 }), WAIT_MS, 'the evaluation')
+        expect(done.report).toContain('preflight: pass at 2026-01-01T00:00:00.000Z')
+      } finally {
+        process.env.PATH = originalPath
+      }
+    },
+  )
+
   it('ends with NotQuiet for a submit 0 when the copy is not quiet', { timeout: TEST_TIMEOUT_MS }, async () => {
     const world = await makeWorld()
     await writeFile(world.driver, '#!/bin/sh\necho "agent: busy"\n', { mode: 0o755 })

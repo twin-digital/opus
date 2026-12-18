@@ -278,7 +278,9 @@ wishem-image-trial preflight <run>
 cannot Read `private/run.json`. It runs before `start`, with the driver session of the copy open with
 `--work <run>/work`. It does these steps:
 
-1. It takes a screenshot with `wishem-driver shot preflight/shot.png --project <copy>`.
+1. It finds `wishem-driver` on the `PATH` and records its absolute path as `driver` in `private/preflight.json`. When the
+   `PATH` has no such file, the `screenshot` check fails with `wishem-driver is not on the PATH`, and no Claude command
+   starts. It takes a screenshot with `wishem-driver shot preflight/shot.png --project <copy>`.
 2. It runs `pictures`, and writes `work/preflight/probe.png`: 16 x 16 pixels of one colour that it picks at random from
    `red`, `green`, `blue`, and `yellow`.
 3. It starts the Claude command as `designer` does (the same settings file, permission mode, model, working folders, and
@@ -326,12 +328,12 @@ When the screenshot check fails, the command prints it and the last line only, a
 slot of the run has a slot file, `picture copy` and `slot file` give `fail: no slot has a picture`.
 
 `private/preflight.json` holds `at`, `pass`, `settingsSha256` (the sha256 of `designer-settings.json`), `model`,
-`settingSources` (`""`), and `checks`. The exit code is 0 for a pass and 1 for a fail. A run that has `startedAt` gives
+`driver` (the absolute path of the driver; absent when the `PATH` has none), `settingSources` (`""`), and `checks`. The exit code is 0 for a pass and 1 for a fail. A run that has `startedAt` gives
 `preflight: the run has started; run preflight before start.`, and a run with no `work` key gives
 `preflight: the run has no work folder; make the run again with init.`. Each refusal has exit code 1 and changes no file.
 A second `preflight` replaces `preflight.json`, `preflight.jsonl`, `preflight-commands.jsonl`, and `work/preflight/`. `designer` refuses a run whose
 `preflight.json` does not pass, or does not hold the sha256 of the current settings file and the current
-`designerModel`. `evaluate` puts `preflight: pass at <time>`, `preflight: fail at <time>`, or `preflight: not run` in the
+`designerModel`. `evaluate` waits for the quiet state with `wishem-driver` from the `driver` of `preflight.json` (a run with no `driver` uses the `PATH`). It puts `preflight: pass at <time>`, `preflight: fail at <time>`, or `preflight: not run` in the
 report.
 
 ## designer
@@ -569,10 +571,10 @@ harness runs from a checkout of the same commit. A change of the tools between r
 6. Prepare the dry run. (`agent`) Run `fresh-copy`. Run `init` with `slots` `["player-ship", "enemy-a"]`, `runUsd` 2,
    `slotUsd` 1.5, and `minutes` 45. Start the gateway. Open the driver session with `--work <run>/work` and the environment of the
    workbench of the run (`WISHEM_SECRETS_FILE`, `WISHEM_JUDGE_CRITERIA`, `WISHEM_MODEL_LOG`, `WISHEM_MODEL_COMMAND`, and
-   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder"). End the preparation with `preflight <run>`. When it prints
+   `WISHEM_IMAGE_TRIAL_RUN`; see "The run folder"). Run `preflight`, `designer`, and `evaluate` with `wishem-driver` and `wishem-image-trial` of the checkout of the pin on the `PATH` (the bins of `designer-driver` and `image-trial`, built as in the `designer-driver` README "Start the workbench"). `preflight` records the absolute path of the driver, and `evaluate` uses it. End the preparation with `preflight <run>`. When it prints
    `preflight: fail`, stop and report the lines of the preflight; the run does not start.
 7. Approve the start of the dry run. (`owner`)
-8. Run the dry run. (`agent`) Run `start <run>`, and then `designer <run>`, which starts the designer agent with the
+8. Run the dry run. (`agent`) Keep the `PATH` of step 6. Run `start <run>`, and then `designer <run>`, which starts the designer agent with the
    text of the designer brief, the settings `private/designer-settings.json` (`init` writes it), and the two slots only.
    Run `status` at least every 5 minutes. Stop the designer agent when `status` prints `ended`. Then run `evaluate` and
    `measures`, and run `scan` with `--transcript <run>/private/designer.jsonl`.
