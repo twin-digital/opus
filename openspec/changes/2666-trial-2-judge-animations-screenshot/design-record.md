@@ -11,7 +11,7 @@ The text that an implementer does not need. design.md is the design.
 
 ## Owner decisions, with options
 
-These are open. The plan uses the recommendation of each. The lead records the answer of the owner.
+The lead decided each by its recommendation (rule "When to ask the owner"; ruling 2666-r1 P-5). The owner can change one in the review issue of the milestone.
 
 1. **The source of the screenshot.** Recommendation: a scene drawn in Node.js from the frozen files (D3). Option: a browser shot of a fresh copy with the frozen art, through `wishem-driver` (`open`, `click Run`, a wait, `shot`), cut to the stage. It shows the real view, and it costs a browser at each submit, at the baseline, and at each calibration label.
 2. **The moment of the scene.** Recommendation: the scene of D4. Options: each enemy at its second frame; the text of the score and the wave drawn in a fixed font; more than one explosion.
@@ -25,6 +25,7 @@ These are open. The plan uses the recommendation of each. The lead records the a
 
 ## Risks
 
+- #2668 (the designer sees its own pictures and screenshots): no change. Decision 9 keeps the screenshot out of `work/`.
 - The drawn scene does not show a fault of the views (for example, a piece drawn at the wrong scale). Such a fault is a fault of the fixture game, and the kept play-tests and the view tests of #2664 cover the views.
 - The animation judge sees each frame scaled up to 512 pixels apart. It does not see the frames at game size. The screenshot shows the first frames at game size.
 - The change 2667 (the baseline endpoints) changes `baseline.ts`. This change edits only the thresholds check and the call of `writeContactSheets` in it. The second change to merge resolves the text.

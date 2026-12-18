@@ -4,7 +4,7 @@ The apply starts after the changes of #2664 and #2665 merge: the tasks read `ani
 
 ## Task 1: The animation judge and the screenshot judge
 
-Read: design.md "Context", D1, D2, "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-submit` requirements "The animation judge", "The screenshot judge", "The judge version names the judges of trial 2"
+Read: design.md "Context", D1, D2, "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-submit` requirements "The animation judge", "The screenshot judge"; spec `wishem/image-pipeline/judge-stages` requirements "The judge version", "The judge in a Node.js process"
 
 Files: `nodejs/wishem/image-pipeline/stages/judge-core.ts`, `nodejs/wishem/image-pipeline/src/node.ts`, `nodejs/wishem/image-pipeline/src/judge-core.test.ts`, `nodejs/wishem/image-pipeline/src/judge-fixed-texts.test.ts`, `nodejs/wishem/image-pipeline/src/judge-stages.test.ts` (only the judge version), `nodejs/wishem/image-pipeline/README.md`, `nodejs/wishem/workbench-app/scripts/model-service.test.ts` (only when a test expects two fixed texts)
 Interfaces: produces `judgeAnimation`, `judgeScreenshot`, `animationJudgeSystemText`, `screenshotJudgeSystemText`, `JudgedAnimation`, `JudgedScreenshot` (exported from `./node`), and `judgeFixedTexts()` with four texts, for Task 4 and Task 6
@@ -15,7 +15,7 @@ Interfaces: produces `judgeAnimation`, `judgeScreenshot`, `animationJudgeSystemT
 
 ## Task 2: The scene of the fixture game
 
-Read: design.md "Context", D4, "Interfaces", "Rules of the tests", "The test guide" step 2; spec `wishem/asset-trial/trial-game` requirement "The scene of the screenshot"
+Read: design.md "Context", D4, "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/trial-game` requirement "The scene of the screenshot"
 
 Files: `nodejs/wishem/trial-game/src/scene.ts` (new), `nodejs/wishem/trial-game/src/scene.test.ts` (new), `nodejs/wishem/trial-game/src/index.ts`, `nodejs/wishem/trial-game/README.md`
 Interfaces: consumes `AssetSlots`, `SlotFloor`, and `floorSlotAt` of #2664; produces `sceneOf`, `Scene`, and `ScenePiece` for Task 3
@@ -26,7 +26,7 @@ Interfaces: consumes `AssetSlots`, `SlotFloor`, and `floorSlotAt` of #2664; prod
 
 ## Task 3: The screenshot and the contact sheets as pictures
 
-Read: design.md "Context", D3, D9, "Interfaces", "Rules of the tests", "The test guide" step 3; spec `wishem/asset-trial/image-trial-measures` requirement "The owner sees the contact sheets"
+Read: design.md "Context", D3, D9, "Interfaces", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-measures` requirement "The owner sees the contact sheets"
 
 Files: `nodejs/wishem/image-trial/src/scene.ts` (new), `nodejs/wishem/image-trial/src/scene.test.ts` (new), `nodejs/wishem/image-trial/src/sheet.ts`, `nodejs/wishem/image-trial/src/sheet.test.ts`
 Interfaces: consumes `sceneOf` and `Scene` of Task 2; produces `drawScreenshot`, `sceneSlots`, and `writeContactSheets` for Task 4, Task 5, and Task 6
@@ -37,7 +37,7 @@ Interfaces: consumes `sceneOf` and `Scene` of Task 2; produces `drawScreenshot`,
 
 ## Task 4: The judges of trial 2 in the final check and the submit
 
-Read: design.md "Context", D5, D6, D7, D8, "Interfaces", "Examples", "Failure Modes", "Rules of the tests", "The test guide" steps 4 and 5; spec `wishem/asset-trial/image-trial-submit` (each requirement of the delta)
+Read: design.md "Context", D5, D6, D7, D8, "Interfaces", "Examples", "Failure Modes", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-submit` requirements "The final check", "The result for the designer", "The record of a submit", "The animation judge", "The screenshot judge", "The thresholds of the judges"; spec `wishem/asset-trial/image-trial-run` requirement "The run configuration"
 
 Files: `nodejs/wishem/image-trial/src/config.ts`, `nodejs/wishem/image-trial/src/final-check.ts`, `nodejs/wishem/image-trial/src/final-check.test.ts`, `nodejs/wishem/image-trial/src/submit.ts`, `nodejs/wishem/image-trial/src/submit.test.ts`, `nodejs/wishem/image-trial/src/run.test.ts`, `nodejs/wishem/image-trial/src/evaluate.ts` (only the thresholds check), `nodejs/wishem/image-trial/src/baseline.ts` (only the thresholds check), the test files of `image-trial` whose fixtures have `thresholds` (only the two new keys), `nodejs/wishem/image-trial/run-config.example.json`, `nodejs/wishem/image-trial/src/examples.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes the judges of Task 1 and `drawScreenshot` and `sceneSlots` of Task 3; produces `AnimationResult`, `ScreenshotResult`, `SubmitResult.animations`, `SubmitResult.screenshot`, the four thresholds, and `gateOnlySlots` with each slot that the run has not, for Task 5 and Task 6
@@ -48,23 +48,23 @@ Interfaces: consumes the judges of Task 1 and `drawScreenshot` and `sceneSlots` 
 
 ## Task 5: The sheets and the rows of the evaluation and of the baseline
 
-Read: design.md D9, D10, "Interfaces", "Rules of the tests"; spec `wishem/asset-trial/image-trial-measures` requirements "The evaluation of a run", "The compare of a run with its baseline", "The owner sees the contact sheets"
+Read: design.md D9, D10, "Interfaces", "Rules of the tests"; spec `wishem/asset-trial/image-trial-measures` requirements "The evaluation of a run", "The baseline arm", "The compare of a run with its baseline", "The owner sees the contact sheets"
 
-Files: `nodejs/wishem/image-trial/src/evaluate.ts`, `nodejs/wishem/image-trial/src/evaluate.test.ts`, `nodejs/wishem/image-trial/src/baseline.ts`, `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/src/compare-baseline.ts`, `nodejs/wishem/image-trial/src/compare.test.ts`, `nodejs/wishem/image-trial/README.md`
+Files: `nodejs/wishem/image-trial/src/evaluate.ts`, `nodejs/wishem/image-trial/src/evaluate.test.ts`, `nodejs/wishem/image-trial/src/baseline.ts`, `nodejs/wishem/image-trial/src/baseline.test.ts`, `nodejs/wishem/image-trial/src/compare-baseline.ts`, `nodejs/wishem/image-trial/src/compare.test.ts`, `nodejs/wishem/image-trial/README.md`, `nodejs/wishem/docs/architecture/README.md`
 Interfaces: consumes `writeContactSheets` of Task 3 and `SubmitResult.animations` and `SubmitResult.screenshot` of Task 4
 
 - [ ] 5.1 Add tests and show the failing run: in `evaluate.test.ts`, the section `## Animations and screenshot` (scenario "The judges of trial 2 in the report"), the files of scenario "The sheets of an evaluation", and `screenshot.png` equal to the image of the recorded screenshot request (scenario "The screenshot is the picture of the judge"); in `baseline.test.ts`, the contact sheets in `private/baseline/`; in `compare.test.ts`, the rows of each animation and of the screenshot (scenario "The run against the baseline")
 - [ ] 5.2 Change `evaluate.ts` (D9, D10; `writeContactSheets` in place of `drawSheets`), `baseline.ts` (`writeContactSheets`), and `compare-baseline.ts` (D10); verify each test of `image-trial` passes (`heavy.mjs`)
-- [ ] 5.3 Change the README sections of `evaluate`, `baseline`, and `compare` (the files of the sheets, the new rows); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
+- [ ] 5.3 Change the README sections of `evaluate`, `baseline`, and `compare` (the files of the sheets, the new rows); in `docs/architecture/README.md`, add `animation-<name>.png`, `screenshot.png`, `baseline/` (the sheets), and `calibration/<label>/` to the row "Image trial run folder" and to the file list of the prose of the image trial harness (`render.mjs` and the alt text need no edit); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`)
 
 ## Task 6: The calibration of the two new thresholds
 
-Read: design.md D9, D11, "Interfaces", "Examples", "Rules of the tests", "The test guide" step 6; spec `wishem/asset-trial/image-trial-measures` requirements "The calibration of the thresholds", "The owner sees the contact sheets"
+Read: design.md D9, D11, "Interfaces", "Examples", "Rules of the tests", "The test guide"; spec `wishem/asset-trial/image-trial-measures` requirements "The calibration of the thresholds", "The owner sees the contact sheets"
 
 Files: `nodejs/wishem/image-trial/src/calibrate.ts`, `nodejs/wishem/image-trial/src/calibrate.test.ts`, `nodejs/wishem/image-trial/README.md`
 Interfaces: consumes `judgeAnimation` and `judgeScreenshot` of Task 1 and `drawScreenshot`, `sceneSlots`, and `writeContactSheets` of Task 3; produces `Calibration.animation`, `Calibration.screenshot`, and the lines of `formatCalibration`
 
-- [ ] 6.1 Add tests with synthetic pictures and the fake model command of the existing tests, and show the failing run: the scenarios "The thresholds of the animations and the screenshot", "No full set for the set threshold", "A label with no full animation", and "The sheets of a calibration"; the label lines and the last line of "Examples"; no write to a configuration
+- [ ] 6.1 Add tests with synthetic pictures and the fake model call (`ModelCall`) of the existing tests, and show the failing run: the scenarios "The thresholds of the animations and the screenshot", "No full set for the set threshold", "A label with no full animation", and "The sheets of a calibration"; the label lines and the last line of "Examples"; no write to a configuration
 - [ ] 6.2 Change `calibrate.ts` and `formatCalibration` (D11); verify each test of `image-trial` passes (`heavy.mjs`)
 - [ ] 6.3 Change the section of `calibrate` in `image-trial/README.md` (the new scores, the two thresholds, the sheets of each label); run Prettier on each changed file, and the type check and lint of `image-trial` (`heavy.mjs`); do step 6 of "The test guide"
 

@@ -107,6 +107,11 @@ Each submit SHALL write `private/submits/<n>/result.json` with the time, the sha
 - **WHEN** a submit of all slots ends with a result
 - **THEN** `result.json` has four animation results named `enemy-a`, `enemy-b`, `enemy-c`, and `explosion`, one screenshot result, and the four thresholds
 
+#### Scenario: The version in the record
+
+- **WHEN** a submit ends with a result
+- **THEN** `judge` of `result.json` starts with `j3/`
+
 ## ADDED Requirements
 
 ### Requirement: The animation judge
@@ -144,28 +149,9 @@ The screenshot judge SHALL score one screenshot of the game: the stage of 608 x 
 
 ### Requirement: The thresholds of the judges
 
-The run configuration SHALL have the keys `picture`, `animation`, `screenshot`, and `set` in `thresholds`, each a number from 0 to 100 or `null`. A configuration with no such key SHALL be refused with `<file>: thresholds.<key> is missing`. `submit`, `evaluate`, and `baseline` SHALL refuse a run with a `null` threshold with `the run has no thresholds.`
-
-#### Scenario: A configuration of trial 1
-
-- **WHEN** `init` reads a configuration whose `thresholds` has only `picture` and `set`
-- **THEN** `init` ends with `<file>: thresholds.animation is missing` and exit code 1
+`submit`, `evaluate`, and `baseline` SHALL refuse a run with a `null` value in `thresholds.picture`, `thresholds.animation`, `thresholds.screenshot`, or `thresholds.set` with `the run has no thresholds.`
 
 #### Scenario: A threshold that is not set
 
 - **WHEN** the run has `thresholds.screenshot` `null`
 - **THEN** `submit` prints `submit: the run has no thresholds.`, ends with exit code 1, and counts no submit
-
-### Requirement: The judge version names the judges of trial 2
-
-The judge version of a submit SHALL be `j3/<model>/<checkModel>/<samples>/<criteria mark>`. The fixed texts of the judge SHALL be the four system texts: the picture judge, the set judge, the animation judge, and the screenshot judge, each with the place of the criteria.
-
-#### Scenario: The version in the record
-
-- **WHEN** a submit ends with a result
-- **THEN** `judge` of `result.json` starts with `j3/`
-
-#### Scenario: A fixed text that is not of the judge
-
-- **WHEN** a call to the model host has a system text with the place of the criteria, and the text is not one of the four fixed texts
-- **THEN** the model host refuses the call

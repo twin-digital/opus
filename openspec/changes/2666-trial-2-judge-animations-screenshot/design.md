@@ -357,14 +357,14 @@ The major bump of a private package changes no published consumer.
 
 ## The architecture document
 
-No task adds a command, a store, a package, a process, or a dependency between packages: `image-trial` already depends on `trial-game` and `image-pipeline`. The new files go in `private/` of the run, which is the run folder of the existing command. No task changes `docs/architecture/README.md` or `render.mjs`.
+No task adds a command, a store, a package, a process, or a dependency between packages: `image-trial` already depends on `trial-game` and `image-pipeline`. The new files go in `private/` of the run, which is the run folder of the existing command. Task 5 adds the new files of `private/` to the row "Image trial run folder" and to the file list of the prose in `docs/architecture/README.md`. No task changes `render.mjs` or the alt text: there is no new container and no new relation.
 
 ## Rules of the tests
 
 - Run the type check, lint, and the tests of each package through `heavy.mjs`, one package for each command.
 - The judge tests use a fake `call` that records each request. No test calls a real model.
 - Each picture test uses synthetic pictures that the test makes (filled rectangles of distinct colours). No test reads a picture of a trial or of the calibration.
-- The final check, submit, evaluate, baseline, and calibrate tests use the fake model command of the existing tests and a manifest with the keys of #2664.
+- The final check, submit, evaluate, baseline, and calibrate tests use the fake model call (`ModelCall`) of the existing tests and a manifest with the keys of #2664.
 - A test that the screenshot of `evaluate` is the picture of the judge decodes `screenshot.png` and the image of the recorded screenshot request, and compares the pixels.
 - No new test starts a process that the existing tests do not start, or uses a port.
 
