@@ -48,7 +48,7 @@ A new component type `Floor` has 12 asset fields, one for each floor slot (label
 
 ### D5: The layout
 
-`views/react/floor.tsx` exports `FLOOR`: `tile` 32, `columns` 19, `rows` 22, `patch` `{ column: 12, row: 9, size: 4 }`, the map `tiles` from a character to the prop of the view and the slot, and `layout`. `Floor.tsx` draws cell (c, r) at x `32 c` and y `32 r`. Row 21 starts at y 672, and the stage `div` cuts its lower 16 pixels.
+`views/react/floor-layout.tsx` exports `FLOOR`: `tile` 32, `columns` 19, `rows` 22, `patch` `{ column: 12, row: 9, size: 4 }`, the map `tiles` from a character to the prop of the view and the slot, and `layout`. `Floor.tsx` draws cell (c, r) at x `32 c` and y `32 r`. Row 21 starts at y 672, and the stage `div` cuts its lower 16 pixels.
 
 The characters: `.` `floor-base`, `:` `floor-base-2`, `p` `floor-patch`, `q` `floor-patch-2`, `n` `e` `s` `w` the edges, `A` `floor-corner-nw`, `B` `-ne`, `C` `-se`, `D` `-sw`. Outside the patch, a cell is `:` when `(3 c² + 5 r² + c r) mod 11 = 4`, else `.` (40 cells). In the patch, the inner cell is `p` when `c + r` is odd, else `q`. The layout:
 
@@ -136,7 +136,7 @@ export const floorSlotAt = (floor: SlotFloor, column: number, row: number): stri
 The views of the project (not package exports):
 
 ```ts
-// views/react/floor.tsx
+// views/react/floor-layout.tsx
 export const FLOOR: {
   tile: number
   columns: number
@@ -246,7 +246,7 @@ No task adds a command, a store, a read or a write of a store, a package, or a d
 The results are the results after the change. Steps 1 to 4 are automated tests (named in each step).
 
 1. `pnpm --filter @thrashplay/wishem-trial-game test`. Result: each test passes, with 13 kept play-tests (`play-tests.test.ts`).
-2. `fresh-copy /t/c`, then `wishem test /t/c`. Result: `13 play-tests: 13 passed` (`play-tests.test.ts` runs the play-tests of the package project, and `fresh-copy.test.ts` checks that a fresh copy equals that project).
+2. `fresh-copy /t/c`, then `wishem test --product /t/c/product/model --product-scripts /t/c/product/scripts --tests /t/c/product/tests`. Result: `wishem: 13 passed, 0 failed` (`play-tests.test.ts` runs the play-tests of the package project, and `fresh-copy.test.ts` checks that a fresh copy equals that project).
 3. Draw the view of the floor, then give `floor-corner-ne` a new image. Result: only the cell at x 480, y 288 changes (`views.test.ts`).
 4. `fresh-copy /t/d --art /t/art` with a 64 x 64 `background.png`. Result: `fresh-copy: background.png is not an art slot` and exit code 1 (`fresh-copy.test.ts`).
 5. `fresh-copy /t/e`, then `wishem workbench /t/e`, press `Run`, and look at the stage. Result: a base-colour floor with one 4 x 4 square of the patch colour at x 384 to 511 and y 288 to 415; the enemies move and the formation turns at the edges; a shot that removes an enemy shows the explosion for about 400 ms.

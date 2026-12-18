@@ -13,6 +13,11 @@ const SCRIPT = fileURLToPath(new URL('../scripts/fresh-copy.ts', import.meta.url
 const folders: string[] = []
 
 /**
+ * The time limit of a child process: 3 times the time of a run, and less than the test timeout.
+ */
+const CHILD_TIMEOUT = 15_000
+
+/**
  * The bytes of a PNG file of one color, in a made-up size.
  */
 const picture = (width: number, height: number, grey = 77): Uint8Array =>
@@ -233,6 +238,18 @@ describe('The script fresh-copy', () => {
     const failed = await run(process.execPath, [SCRIPT, target, '--art', art]).catch((error: unknown) => error)
 
     expect(failed).toMatchObject({ code: 1, stdout: '', stderr: 'fresh-copy: enemy-z.png is not an art slot\n' })
+  })
+
+  it('prints one line and ends with exit code 1 for background.png, which is not a slot', async () => {
+    const art = await artFolder({ 'background.png': picture(64, 64) })
+    const target = join(await temporary(), 'run-1')
+
+    const failed = await run(process.execPath, [SCRIPT, target, '--art', art], { timeout: CHILD_TIMEOUT }).catch(
+      (error: unknown) => error,
+    )
+
+    expect(failed).toMatchObject({ code: 1, stdout: '', stderr: 'fresh-copy: background.png is not an art slot\n' })
+    await expect(readdir(target)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('prints the usage and ends with exit code 2 for --art with no folder', async () => {
