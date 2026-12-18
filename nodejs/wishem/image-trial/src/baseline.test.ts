@@ -66,6 +66,7 @@ const GATES = {
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },
+  'artifacts.lines': {},
 }
 const JUDGE = { samples: 1, model: 'judge-model', checkModel: 'check-model' }
 // The fake judge scores a picture by the red channel of its first opaque pixel.

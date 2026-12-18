@@ -40,7 +40,8 @@
     "growth": { "grow": 10 },
     "series": { "keep2Min": 65, "keep2Max": 85, "keep3Min": 30, "keep3Max": 50 },
     "seams": { "ratio": 3 },
-    "contrast": { "lightness": 15 }
+    "contrast": { "lightness": 15 },
+    "artifacts.lines": { "minRun": 8, "thick": 2, "step": 20, "sides": 8, "share": 20 }
   },
   "judge": { "samples": 5, "model": "judge-model", "checkModel": "check-model" },
   "leakCheck": "off",

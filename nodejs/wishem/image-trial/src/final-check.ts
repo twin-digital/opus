@@ -78,6 +78,7 @@ const NOT_PNG = 'The picture is not a PNG file.'
 const NO_PIPELINE: Made = 'not the result of a pipeline'
 const SERIES = ['shield-block', 'shield-block-2', 'shield-block-3']
 const GROUNDS = ['floor-base', 'floor-base-2', 'floor-patch', 'floor-patch-2']
+const LINES = 'artifacts.lines'
 const NO_BODY = new Set(['player-shot', 'enemy-shot'])
 
 const floorTiles = (manifest: AssetSlots): string[] => Object.values(manifest.floor.tiles)
@@ -138,6 +139,12 @@ const setEntries = (manifest: AssetSlots, names: readonly string[]): SetEntry[] 
         run: (checks, set, s) => checks.growth(set, s),
       })),
     { check: 'series', on: SERIES[0], members: SERIES, run: (checks, set, s) => checks.series(set, s) },
+    ...manifest.animations.map(({ name, frames }): SetEntry => ({
+      check: LINES,
+      on: frames[0] ?? name,
+      members: frames,
+      run: (checks, set, s) => checks.linesFrames(set, s),
+    })),
   ]
   if (tiles.length > 0) {
     entries.push({
@@ -205,6 +212,9 @@ const slotChecks = (
   if (!floor && !explosion && !NO_BODY.has(slot.name)) {
     entries.push(['body', (p) => checks.body(p, settings('body'))])
   }
+  if (!floor && !NO_BODY.has(slot.name)) {
+    entries.push([LINES, (p) => checks.lines(p, settings(LINES))])
+  }
   return entries
 }
 
@@ -222,6 +232,7 @@ const KNOWN_CHECKS = [
   'series',
   'seams',
   'contrast',
+  LINES,
 ]
 const REQUIRED_CHECKS = KNOWN_CHECKS.filter((name) => name !== 'size' && name !== 'alpha')
 

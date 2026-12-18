@@ -53,9 +53,41 @@ export interface Checks {
    */
   contrast(p: Rgba, grounds: readonly NamedPicture[], s?: { lightness?: number }): Verdict
   /**
+   * The thin lines of one picture: gate `artifacts.lines`.
+   */
+  lines(p: Rgba, s?: LinesSettings): Verdict
+  /**
+   * The frames of one animation, in order: a frame that differs from frame 1 only on thin lines fails.
+   */
+  linesFrames(set: readonly NamedPicture[], s?: LinesSettings): Verdict
+  /**
    * The opaque RGB colours of a picture as `#rrggbb`, sorted.
    */
   coloursOf(p: Rgba): readonly string[]
+}
+
+export interface LinesSettings {
+  /**
+   * The least length of a run in pixels. Default 8.
+   */
+  minRun?: number
+  /**
+   * The most thickness of a run in pixels, 1 or 2. Default 2.
+   */
+  thick?: number
+  /**
+   * A run pixel differs from the pixel on each side by more than this OKLab distance times 100. Default 20.
+   */
+  step?: number
+  /**
+   * The pixels on the two sides of a run differ by less than this OKLab lightness times 100. Default 8.
+   */
+  sides?: number
+  /**
+   * A run is a line when it is at least this percent of the width (horizontal) or height (vertical) of the opaque
+   * shape. Default 20.
+   */
+  share?: number
 }
 
 const pass = (measures: Record<string, number>): Verdict => ({ pass: true, reason: '', measures })
@@ -491,6 +523,152 @@ const contrast: Checks['contrast'] = (p, grounds, s) => {
       )
 }
 
+interface Run {
+  /**
+   * `row` for a horizontal run, `column` for a vertical run.
+   */
+  kind: 'row' | 'column'
+  first: number
+  last: number
+}
+
+const runText = (run: Run): string =>
+  `${run.kind}${run.last > run.first ? 's' : ''} ${String(run.first)}${run.last > run.first ? ` to ${String(run.last)}` : ''}`
+
+/**
+ * The OKLab values of the picture, 3 numbers for each pixel.
+ */
+const oklabOf = (p: Rgba): Float64Array => {
+  const out = new Float64Array(total(p) * 3)
+  for (let i = 0; i < total(p); i += 1) {
+    const r = linear(p.data[i * 4] ?? 0)
+    const g = linear(p.data[i * 4 + 1] ?? 0)
+    const b = linear(p.data[i * 4 + 2] ?? 0)
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    out[i * 3] = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+    out[i * 3 + 1] = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+    out[i * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  }
+  return out
+}
+
+/**
+ * Each thin run of the picture and the mask of the pixels that the runs cover.
+ */
+const findLines = (p: Rgba, s: LinesSettings | undefined): { runs: Run[]; mask: Uint8Array } => {
+  const minRun = s?.minRun ?? 8
+  const thick = s?.thick ?? 2
+  const step = (s?.step ?? 20) / 100
+  const sides = (s?.sides ?? 8) / 100
+  const lab = oklabOf(p)
+  let [x0, y0, x1, y1] = [p.width, p.height, -1, -1]
+  for (let i = 0; i < total(p); i += 1) {
+    if (isOpaque(p, i)) {
+      x0 = Math.min(x0, i % p.width)
+      x1 = Math.max(x1, i % p.width)
+      y0 = Math.min(y0, Math.floor(i / p.width))
+      y1 = Math.max(y1, Math.floor(i / p.width))
+    }
+  }
+  const share = (s?.share ?? 20) / 100
+  const distance = (a: number, b: number): number =>
+    Math.hypot(
+      (lab[a * 3] ?? 0) - (lab[b * 3] ?? 0),
+      (lab[a * 3 + 1] ?? 0) - (lab[b * 3 + 1] ?? 0),
+      (lab[a * 3 + 2] ?? 0) - (lab[b * 3 + 2] ?? 0),
+    )
+  const mask = new Uint8Array(total(p))
+  const runs: Run[] = []
+  for (const kind of ['row', 'column'] as const) {
+    const across = kind === 'row' ? p.height : p.width
+    const along = kind === 'row' ? p.width : p.height
+    const extent = kind === 'row' ? x1 - x0 + 1 : y1 - y0 + 1
+    const least = Math.max(minRun, extent * share)
+    const at = (line: number, k: number): number => (kind === 'row' ? line * p.width + k : k * p.width + line)
+    for (let t = 1; t <= thick; t += 1) {
+      for (let line = 1; line + t < across; line += 1) {
+        let start = -1
+        for (let k = 0; k <= along; k += 1) {
+          let hit = false
+          if (k < along) {
+            const above = at(line - 1, k)
+            const below = at(line + t, k)
+            hit = isOpaque(p, above) && isOpaque(p, below)
+            const band = Array.from({ length: t }, (_, j) => at(line + j, k))
+            if (hit && band.every((one) => !isOpaque(p, one))) {
+              hit = true
+            } else {
+              hit =
+                hit &&
+                Math.abs((lab[above * 3] ?? 0) - (lab[below * 3] ?? 0)) < sides &&
+                band.every((one) => isOpaque(p, one) && distance(one, above) > step && distance(one, below) > step)
+            }
+          }
+          if (hit && start < 0) {
+            start = k
+          } else if (!hit && start >= 0) {
+            if (k - start >= least) {
+              runs.push({ kind, first: line, last: line + t - 1 })
+              for (let j = 0; j < t; j += 1) {
+                for (let m = start; m < k; m += 1) {
+                  mask[at(line + j, m)] = 1
+                }
+              }
+            }
+            start = -1
+          }
+        }
+      }
+    }
+  }
+  return { runs, mask }
+}
+
+const listRuns = (runs: readonly Run[]): string => [...new Set(runs.map(runText))].join(', ')
+
+const lines: Checks['lines'] = (p, s) => {
+  const { runs } = findLines(p, s)
+  const measures = { runs: runs.length }
+  return runs.length === 0 ? pass(measures) : fail(`The picture has thin lines on ${listRuns(runs)}.`, measures)
+}
+
+const linesFrames: Checks['linesFrames'] = (set, s) => {
+  const [first, ...rest] = set
+  if (first === undefined) {
+    return pass({ frames: 0 })
+  }
+  const firstLines = findLines(first.picture, s)
+  for (const { name, picture } of rest) {
+    if (picture.width !== first.picture.width || picture.height !== first.picture.height) {
+      continue
+    }
+    const own = findLines(picture, s)
+    let differ = 0
+    let off = 0
+    for (let i = 0; i < total(picture); i += 1) {
+      const same = [0, 1, 2, 3].every((c) => picture.data[i * 4 + c] === first.picture.data[i * 4 + c])
+      if (!same) {
+        differ += 1
+        if (own.mask[i] === 0 && firstLines.mask[i] === 0) {
+          off += 1
+        }
+      }
+    }
+    if (differ > 0 && off === 0) {
+      return fail(
+        `${name} differs from ${first.name} only on thin lines: ${listRuns([...own.runs, ...firstLines.runs])}.`,
+        {
+          frames: set.length,
+          differ,
+        },
+      )
+    }
+  }
+  return pass({ frames: set.length })
+}
+
 export const checks: Checks = {
   size,
   alpha,
@@ -502,5 +680,7 @@ export const checks: Checks = {
   series,
   seams,
   contrast,
+  lines,
+  linesFrames,
   coloursOf,
 }

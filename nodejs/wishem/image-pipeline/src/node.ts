@@ -92,6 +92,17 @@ export interface SeamPair {
 }
 
 /**
+ * The settings of the gate `artifacts.lines`. See `LinesSettings` of `stages/image-checks.ts`.
+ */
+export interface LinesSettings {
+  minRun?: number
+  thick?: number
+  step?: number
+  sides?: number
+  share?: number
+}
+
+/**
  * The checks of `stages/image-checks.ts`.
  */
 export interface Checks {
@@ -120,6 +131,14 @@ export interface Checks {
    * One picture against each ground picture.
    */
   contrast(p: Rgba, grounds: readonly NamedPicture[], s?: { lightness?: number }): Verdict
+  /**
+   * The thin lines of one picture.
+   */
+  lines(p: Rgba, s?: LinesSettings): Verdict
+  /**
+   * The frames of one animation, in order: a frame that differs from frame 1 only on thin lines fails.
+   */
+  linesFrames(set: readonly NamedPicture[], s?: LinesSettings): Verdict
   /**
    * The opaque RGB colours of a picture as `#rrggbb`, sorted.
    */

@@ -18,6 +18,7 @@ const GATES = {
   series: {},
   seams: {},
   contrast: {},
+  'artifacts.lines': {},
 }
 
 const facts = {
