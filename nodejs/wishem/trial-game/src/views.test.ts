@@ -8,6 +8,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import Enemy from '../project/product/views/react/Enemy.js'
 import EnemyShot from '../project/product/views/react/EnemyShot.js'
 import Explosion from '../project/product/views/react/Explosion.js'
+import Floor from '../project/product/views/react/Floor.js'
+import { FLOOR } from '../project/product/views/react/floor.js'
 import Game from '../project/product/views/react/Game.js'
 import Player from '../project/product/views/react/Player.js'
 import PlayerShot from '../project/product/views/react/PlayerShot.js'
@@ -25,7 +27,7 @@ import type { SlotAsset, ViewSidecar } from './test-support.js'
 
 type View = ComponentType<Record<string, unknown> & { wishem: ViewTools }>
 
-const VIEWS = { Enemy, EnemyShot, Explosion, Game, Player, PlayerShot, ShieldBlock } as unknown as Partial<
+const VIEWS = { Enemy, EnemyShot, Explosion, Floor, Game, Player, PlayerShot, ShieldBlock } as unknown as Partial<
   Record<string, View>
 >
 const NAMES = Object.keys(VIEWS)
@@ -34,6 +36,8 @@ const NAMES = Object.keys(VIEWS)
  * The screen pixels of one pixel of the art.
  */
 const SCALE = 1
+
+const NEW_HASH = `sha256-${'ab'.repeat(32)}`
 
 const PRELOAD = /<link rel="preload"[^>]*\/>/g
 
@@ -245,12 +249,20 @@ describe('Each piece draws the image of its slot', () => {
 describe('The view of the game', () => {
   const nested: ReactNode[] = [createElement('i', { key: 'a' }, 'first'), createElement('i', { key: 'b' }, 'second')]
 
-  it('draws the stage at 608 by 688 screen pixels with the background, and then the pieces in their order', () => {
-    const markup = drawFirst('Game', { sprites: nested })
+  it('draws the stage at 608 by 688 screen pixels with no background, and then the pieces in their order', () => {
+    const markup = drawFirst('Game', { sprites: nested, lives: 0 })
     expect(markup).toContain('width:608px;height:688px')
-    const background = markup.indexOf(imageOf(slotOf('background'), 0, 0))
-    expect(background).toBeGreaterThan(-1)
-    expect(markup.indexOf('<i>first</i><i>second</i>')).toBeGreaterThan(background)
+    expect(markup.indexOf('<i>first</i><i>second</i>')).toBeGreaterThan(-1)
+    expect(markup.indexOf('<img')).toBe(-1)
+  })
+
+  it('lists the floor entity first, so that the floor is under each other piece', () => {
+    const game = componentsOfType(model, sidecars.Game?.componentType ?? '').at(0)
+    const listed = game?.component.fields[sidecars.Game?.props.sprites ?? ''] as string[]
+    expect(listed[0]).toBe(componentsOfType(model, sidecars.Floor?.componentType ?? '').at(0)?.entity.id)
+    expect(model.entities.findIndex((entity) => entity.id === listed[0])).toBeGreaterThan(
+      model.entities.findIndex((entity) => entity.id === listed[1]),
+    )
   })
 
   it('shows the score, the wave, and one icon for each life', () => {
@@ -277,9 +289,61 @@ describe('The view of the game', () => {
   })
 })
 
-describe('A new image of one slot', () => {
-  const NEW_HASH = `sha256-${'ab'.repeat(32)}`
+describe('The view of the floor', () => {
+  const floorSlot = (char: string) => slotOf(FLOOR.tiles[char].slot)
+  const images = (markup: string) => markup.match(/<img[^>]*\/>/g) ?? []
 
+  it('draws 418 pictures, one for each cell, from the left top corner', () => {
+    const drawn = images(drawFirst('Floor'))
+    expect(drawn).toHaveLength(19 * 22)
+    expect(drawn[0]).toBe(imageOf(floorSlot('.'), 0, 0))
+    expect(drawn[2 * 19 + 3]).toBe(imageOf(floorSlot('.'), 96, 64))
+    expect(drawn[21 * 19 + 18]).toBe(imageOf(floorSlot('.'), 576, 672))
+  })
+
+  it('draws the tile of the layout in each cell', () => {
+    const drawn = images(drawFirst('Floor'))
+    FLOOR.layout.forEach((row, line) => {
+      Array.from(row).forEach((char, column) => {
+        expect(drawn[line * 19 + column], `${String(column)}, ${String(line)}`).toBe(
+          imageOf(floorSlot(char), 32 * column, 32 * line),
+        )
+      })
+    })
+  })
+
+  it('draws the cell (15, 9) with floor-corner-ne', () => {
+    expect(images(drawFirst('Floor'))[9 * 19 + 15]).toBe(imageOf(slotOf('floor-corner-ne'), 480, 288))
+  })
+
+  it('draws nothing for a cell whose tile has no image', () => {
+    expect(images(drawFirst('Floor', { base: undefined }))).toHaveLength(418 - 362)
+  })
+
+  it('a new image of floor-corner-ne changes only the cell at x 480, y 288', () => {
+    const slot = slotOf('floor-corner-ne')
+    const before = images(drawFirst('Floor'))
+    const after = images(drawFirst('Floor', {}, withNewArt(slot.asset, NEW_HASH)))
+    const changed = before.flatMap((image, at) => (image === after[at] ? [] : [at]))
+    expect(changed).toEqual([9 * 19 + 15])
+    expect(after[9 * 19 + 15]).toBe(
+      imageOf(slot, 480, 288).replace(`/bytes/${hashOf(model, slot.asset)}`, `/bytes/${NEW_HASH}`),
+    )
+  })
+
+  it.each(Object.values(FLOOR.tiles).map(({ slot }) => slot))('a new image of %s changes only its cells', (name) => {
+    const slot = slotOf(name)
+    const cells = FLOOR.layout.flatMap((row, line) =>
+      Array.from(row).flatMap((char, column) => (FLOOR.tiles[char].slot === name ? [line * 19 + column] : [])),
+    )
+    const before = images(drawFirst('Floor'))
+    const after = images(drawFirst('Floor', {}, withNewArt(slot.asset, NEW_HASH)))
+    expect(cells.length).toBeGreaterThan(0)
+    expect(before.flatMap((image, at) => (image === after[at] ? [] : [at]))).toEqual(cells)
+  })
+})
+
+describe('A new image of one slot', () => {
   it.each(['player-ship', 'enemy-a', 'enemy-b', 'enemy-c', 'player-shot', 'enemy-shot', 'explosion', 'shield-block'])(
     '%s changes each piece of that slot and no other piece',
     (name) => {
@@ -333,7 +397,7 @@ describe('A new image of one slot', () => {
     },
   )
 
-  it.each(['background', 'lives-icon'])('%s changes only that image of the view of the game', (name) => {
+  it.each(['lives-icon'])('%s changes only that image of the view of the game', (name) => {
     const slot = slotOf(name)
     const before = drawAll(model)
     const after = drawAll(withNewArt(slot.asset, NEW_HASH))

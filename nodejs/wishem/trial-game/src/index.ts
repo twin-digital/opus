@@ -48,7 +48,31 @@ export interface SlotAnimation {
 }
 
 /**
- * The manifest of the art slots. The slot `background` has the size of the stage.
+ * The tiled floor of the stage.
+ */
+export interface SlotFloor {
+  /**
+   * The side of one square tile, in pixels.
+   */
+  tile: number
+  columns: number
+  rows: number
+  /**
+   * The left top cell of the patch and its side in cells.
+   */
+  patch: { column: number; row: number; size: number }
+  /**
+   * The slot of each character of `layout`.
+   */
+  tiles: Record<string, string>
+  /**
+   * One text of `columns` characters for each row, from the top.
+   */
+  layout: string[]
+}
+
+/**
+ * The manifest of the art slots.
  */
 export interface AssetSlots {
   slots: AssetSlot[]
@@ -56,12 +80,33 @@ export interface AssetSlots {
    * The animations, each with its frame slots in order.
    */
   animations: SlotAnimation[]
+  /**
+   * The tiled floor of the stage.
+   */
+  floor: SlotFloor
 }
 
 /**
  * The path of the PNG file of a slot, relative to the root of the project.
  */
 export const slotFile = (name: string): string => `product/model/assets/${name}.png`
+
+/**
+ * The slot of the floor cell (column, row), counted from 0. Throws a `RangeError` for a cell outside the layout.
+ */
+export const floorSlotAt = (floor: SlotFloor, column: number, row: number): string => {
+  if (
+    !Number.isInteger(column) ||
+    !Number.isInteger(row) ||
+    column < 0 ||
+    column >= floor.columns ||
+    row < 0 ||
+    row >= floor.rows
+  ) {
+    throw new RangeError(`The floor has no cell (${String(column)}, ${String(row)}).`)
+  }
+  return floor.tiles[floor.layout[row].charAt(column)]
+}
 
 /**
  * Reads the manifest of the art slots of a copy of the project. Default: the project of this package.

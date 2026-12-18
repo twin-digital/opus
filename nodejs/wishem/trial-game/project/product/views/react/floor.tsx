@@ -1,0 +1,48 @@
+/**
+ * The fixed floor of the stage: 19 by 22 cells of 32 by 32 pixels from the left top corner. The last row shows its top
+ * 16 pixels. `tiles` maps each character of `layout` to the prop of the view and to the art slot.
+ */
+export const FLOOR = {
+  tile: 32,
+  columns: 19,
+  rows: 22,
+  patch: { column: 12, row: 9, size: 4 },
+  tiles: {
+    '.': { prop: 'base', slot: 'floor-base' },
+    ':': { prop: 'base2', slot: 'floor-base-2' },
+    p: { prop: 'patch', slot: 'floor-patch' },
+    q: { prop: 'patch2', slot: 'floor-patch-2' },
+    n: { prop: 'edgeN', slot: 'floor-edge-n' },
+    e: { prop: 'edgeE', slot: 'floor-edge-e' },
+    s: { prop: 'edgeS', slot: 'floor-edge-s' },
+    w: { prop: 'edgeW', slot: 'floor-edge-w' },
+    A: { prop: 'cornerNw', slot: 'floor-corner-nw' },
+    B: { prop: 'cornerNe', slot: 'floor-corner-ne' },
+    C: { prop: 'cornerSe', slot: 'floor-corner-se' },
+    D: { prop: 'cornerSw', slot: 'floor-corner-sw' },
+  } as Record<string, { prop: string; slot: string }>,
+  layout: [
+    '....:..:.......:..:',
+    '.........:.........',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '............AnnB...',
+    '..:.........wpqe...',
+    '....:..:....wqpe..:',
+    '.........:..DssC...',
+    '...................',
+    '...:...:......:...:',
+    '...................',
+    ':.:........:.:.....',
+    ':........:.:.......',
+    '...................',
+    '....:...:......:...',
+    '...................',
+    '..:..........:.....',
+  ] as readonly string[],
+}

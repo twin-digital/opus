@@ -603,11 +603,11 @@ describe('the run configuration', () => {
   it(
     'accepts a list of slots of the manifest and numbers for the thresholds',
     async () => {
-      const made = await setup({ slots: ['background'], thresholds: { picture: 60, set: 70 } })
+      const made = await setup({ slots: ['floor-base'], thresholds: { picture: 60, set: 70 } })
 
       const facts = await init(made)
 
-      expect(facts.slots).toEqual(['background'])
+      expect(facts.slots).toEqual(['floor-base'])
       expect(facts.thresholds).toEqual({ picture: 60, set: 70 })
     },
     TEST_TIMEOUT_MS,

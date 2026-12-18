@@ -21,7 +21,7 @@
   "outline": { "rule": "required" },
   "light": "top-left",
   "mood": "tense and cold, a small ship against a dark sky",
-  "background": "background",
+  "background": "floor-base",
   "slots": {
     "player-ship": "a small blue fighter ship that points up",
     "enemy-a": "a round green alien drone",
@@ -46,6 +46,17 @@
     "shield-block-2": "one block of a grey stone shield, after one hit",
     "shield-block-3": "one block of a grey stone shield, after two hits",
     "lives-icon": "a tiny copy of the player ship",
-    "background": "a dark blue sky with a few single-pixel stars"
+    "floor-base": "a plain dark ground of stone, to tile in every direction",
+    "floor-base-2": "the same dark ground of stone, with a few small cracks",
+    "floor-patch": "a worn, lighter ground of stone, to tile in every direction",
+    "floor-patch-2": "the same lighter ground of stone, with a few small cracks",
+    "floor-edge-n": "a ground tile that changes from the dark ground above to the lighter ground below",
+    "floor-edge-e": "a ground tile that changes from the lighter ground on the left to the dark ground on the right",
+    "floor-edge-s": "a ground tile that changes from the lighter ground above to the dark ground below",
+    "floor-edge-w": "a ground tile that changes from the dark ground on the left to the lighter ground on the right",
+    "floor-corner-nw": "a ground tile with the dark ground at the top and on the left, and the lighter ground at the bottom right",
+    "floor-corner-ne": "a ground tile with the dark ground at the top and on the right, and the lighter ground at the bottom left",
+    "floor-corner-se": "a ground tile with the dark ground at the bottom and on the right, and the lighter ground at the top left",
+    "floor-corner-sw": "a ground tile with the dark ground at the bottom and on the left, and the lighter ground at the top right"
   }
 }

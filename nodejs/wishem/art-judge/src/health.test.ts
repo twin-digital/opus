@@ -121,12 +121,12 @@ describe('runHealth', () => {
       expect(result.levels.map((level) => level.level)).toEqual([0, 2, 4])
       expect(result.rankStability).toBe(1)
       expect(result.hSpread).toBe(0)
-      // The set total of each level is one level lower in one of the two repeats: 1.0417 on the S total.
-      expect(result.levels[0]?.s).toEqual({ mean: 74.4792, sd: 0.5209 })
-      expect(result.levels.map((level) => level.s.sd)).toEqual([0.5209, 0.5208, 0.5208])
+      // The set total of each level is one level lower in one of the two repeats: 0.7143 on the S total.
+      expect(result.levels[0]?.s).toEqual({ mean: 74.6429, sd: 0.3571 })
+      expect(result.levels.map((level) => level.s.sd)).toEqual([0.3571, 0.3572, 0.3572])
       expect(result.levels[0].s.mean).toBeGreaterThan(result.levels[1].s.mean)
       expect(result.levels[1].s.mean).toBeGreaterThan(result.levels[2].s.mean)
-      expect(result.minDiff).toBe(1.0417)
+      expect(result.minDiff).toBe(0.7143)
       const pooled = Math.sqrt(result.levels.reduce((sum, level) => sum + level.rating.sd ** 2, 0) / 3)
       expect(pooled).toBeGreaterThan(0)
       expect(result.ratingMinDiff).toBeCloseTo(2 * pooled, 3)

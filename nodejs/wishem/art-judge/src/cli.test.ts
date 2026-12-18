@@ -140,7 +140,7 @@ const writeSet = async (name: string, options: { inside?: string; shipSize?: Slo
   await mkdir(dir, { recursive: true })
   for (const slot of slots) {
     const shape = slot.name === 'player-ship' && options.shipSize !== undefined ? options.shipSize : slot
-    const image = spriteImage(shape, '#1a1c2c', slot.name === 'background' ? '#1a1c2c' : (options.inside ?? '#73eff7'))
+    const image = spriteImage(shape, '#1a1c2c', slot.name === 'floor-base' ? '#1a1c2c' : (options.inside ?? '#73eff7'))
     await writeFile(join(dir, `${slot.name}.png`), writePng(image))
   }
   return dir
@@ -218,11 +218,11 @@ describe('wishem-art-judge measure', () => {
         SHORT.wait,
       )
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 24 slots\) · H /)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 35 slots\) · H /)
       const measured = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as {
         slots: { name: string; size: { width: number; height: number; expected: { width: number; height: number } } }[]
       }
-      expect(measured.slots).toHaveLength(24)
+      expect(measured.slots).toHaveLength(35)
       for (const slot of measured.slots) {
         expect(slot.size, slot.name).toEqual({
           width: slot.size.expected.width,
@@ -241,7 +241,7 @@ describe('wishem-art-judge measure', () => {
       const off = await writeSet('off', { inside: '#ff00ff' })
       const result = await run(args(off, join(folder, 'off-out')), SHORT.wait)
       expect(result.code).toBe(0)
-      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 23 slots\) · H \d+\.\d{2} · judge h2-/)
+      expect(result.stdout.split('\n')[0]).toMatch(/^floors fail \(palette: 34 slots\) · H \d+\.\d{2} · judge h2-/)
     },
     SHORT.timeout,
   )
@@ -420,7 +420,7 @@ describe('wishem-art-judge judge', () => {
       )
       const json = JSON.parse(await readFile(join(out, 'result.json'), 'utf8')) as Scored
       const sprites = Object.entries(json.s.sprites)
-      expect(sprites.map(([name]) => name)).toEqual(slots.filter((s) => s.name !== 'background').map((s) => s.name))
+      expect(sprites.map(([name]) => name)).toEqual(slots.filter((s) => s.name !== 'floor-base').map((s) => s.name))
       for (const [, score] of [...sprites, ['set', json.s.set] as const]) {
         expect(score.valid).toBe(3)
         for (const criterion of Object.values(score.criteria)) {

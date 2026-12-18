@@ -139,10 +139,76 @@
       "description": "The icon of one life, at the top right of the stage."
     },
     {
-      "name": "background",
-      "width": 608,
-      "height": 688,
-      "description": "The background of the whole stage: a dark field for stars."
+      "name": "floor-base",
+      "width": 32,
+      "height": 32,
+      "description": "The base floor tile that covers the stage."
+    },
+    {
+      "name": "floor-base-2",
+      "width": 32,
+      "height": 32,
+      "description": "A second base floor tile, set among the base tiles."
+    },
+    {
+      "name": "floor-patch",
+      "width": 32,
+      "height": 32,
+      "description": "A floor tile inside the patch."
+    },
+    {
+      "name": "floor-patch-2",
+      "width": 32,
+      "height": 32,
+      "description": "A second floor tile inside the patch, next to the first in a checker."
+    },
+    {
+      "name": "floor-edge-n",
+      "width": 32,
+      "height": 32,
+      "description": "A floor tile of the top edge of the patch: base floor to the north, patch floor to the south."
+    },
+    {
+      "name": "floor-edge-e",
+      "width": 32,
+      "height": 32,
+      "description": "A floor tile of the right edge of the patch: patch floor to the west, base floor to the east."
+    },
+    {
+      "name": "floor-edge-s",
+      "width": 32,
+      "height": 32,
+      "description": "A floor tile of the bottom edge of the patch: patch floor to the north, base floor to the south."
+    },
+    {
+      "name": "floor-edge-w",
+      "width": 32,
+      "height": 32,
+      "description": "A floor tile of the left edge of the patch: base floor to the west, patch floor to the east."
+    },
+    {
+      "name": "floor-corner-nw",
+      "width": 32,
+      "height": 32,
+      "description": "The top left corner tile of the patch: base floor to the north and west, patch floor to the south and east."
+    },
+    {
+      "name": "floor-corner-ne",
+      "width": 32,
+      "height": 32,
+      "description": "The top right corner tile of the patch: base floor to the north and east, patch floor to the south and west."
+    },
+    {
+      "name": "floor-corner-se",
+      "width": 32,
+      "height": 32,
+      "description": "The bottom right corner tile of the patch: base floor to the south and east, patch floor to the north and west."
+    },
+    {
+      "name": "floor-corner-sw",
+      "width": 32,
+      "height": 32,
+      "description": "The bottom left corner tile of the patch: base floor to the south and west, patch floor to the north and east."
     }
   ],
   "animations": [
@@ -170,5 +236,53 @@
       "loop": false,
       "frameTicks": 2
     }
-  ]
+  ],
+  "floor": {
+    "tile": 32,
+    "columns": 19,
+    "rows": 22,
+    "patch": {
+      "column": 12,
+      "row": 9,
+      "size": 4
+    },
+    "tiles": {
+      ".": "floor-base",
+      ":": "floor-base-2",
+      "p": "floor-patch",
+      "q": "floor-patch-2",
+      "n": "floor-edge-n",
+      "e": "floor-edge-e",
+      "s": "floor-edge-s",
+      "w": "floor-edge-w",
+      "A": "floor-corner-nw",
+      "B": "floor-corner-ne",
+      "C": "floor-corner-se",
+      "D": "floor-corner-sw"
+    },
+    "layout": [
+      "....:..:.......:..:",
+      ".........:.........",
+      "...................",
+      "...:...:......:...:",
+      "...................",
+      ":.:........:.:.....",
+      ":........:.:.......",
+      "...................",
+      "....:...:......:...",
+      "............AnnB...",
+      "..:.........wpqe...",
+      "....:..:....wqpe..:",
+      ".........:..DssC...",
+      "...................",
+      "...:...:......:...:",
+      "...................",
+      ":.:........:.:.....",
+      ":........:.:.......",
+      "...................",
+      "....:...:......:...",
+      "...................",
+      "..:..........:....."
+    ]
+  }
 }
