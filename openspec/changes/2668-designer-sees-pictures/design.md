@@ -426,7 +426,7 @@ Each task runs `node nodejs/wishem/docs/architecture/render.mjs` and `--check`, 
 
 ## The test guide
 
-The results are the results after the change. Steps 1 to 6 are also automated tests (named in each step). Step 7 needs the login of the owner and is the owner step of #2671.
+The results are the results after the change. Steps 1 to 6 are also automated tests (named in each step). The owner step needs the login of the owner and is the owner step of #2671.
 
 1. `wishem-image-trial init /t/run --project /t/copy ...` with a fresh copy. Result: `/t/run/work/` exists, and `/t/run/private/designer-settings.json` has `defaultMode` `dontAsk` and the rules of D2 (`run.test.ts`).
 2. `init` with a run folder inside the folder of the brief. Result: `init: the run folder must be outside <folder>`, exit code 1, no folder (`run.test.ts`).
@@ -434,7 +434,7 @@ The results are the results after the change. Steps 1 to 6 are also automated te
 4. `wishem-image-trial pictures /t/run` with a copy whose pipeline has a stage with 2 output pictures in the hidden byte store. Result: `<work>/pictures/<slot>.png` and `<work>/pictures/<slot>/<n>-generate-1.png`, each a PNG file (`pictures.test.ts`).
 5. `wishem-image-trial preflight /t/run` with the fake Claude command that gives a refused Read of `probe.png`. Result: `probe: fail: ...` and `preflight: fail`; then `designer /t/run` after `start` gives `designer: the run has no passing preflight; run preflight first.` (`preflight.test.ts`).
 6. `wishem-image-trial designer /t/run` with a passing preflight and the fake Claude command that gives a refused Read of a PNG file. Result: exit code 4, `status` gives `ended: read-denied`, and no fake process stays (`designer.test.ts`).
-7. With the real login: steps 1 and 3, then `preflight`. Result: `preflight: pass`. Then add `Read(//<run>/work/**)` to the `deny` list of the settings file and run `preflight` again. Result: `preflight: fail`, with `probe`, `shot read`, and `picture copy` at `fail`.
+Owner step (#2671, needs the real login): with the real login: steps 1 and 3, then `preflight`. Result: `preflight: pass`. Then add `Read(//<run>/work/**)` to the `deny` list of the settings file and run `preflight` again. Result: `preflight: fail`, with `probe`, `shot read`, and `picture copy` at `fail`.
 
 ## Owner decisions (recommendations)
 

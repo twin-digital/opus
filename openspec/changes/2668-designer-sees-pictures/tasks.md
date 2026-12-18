@@ -64,5 +64,5 @@ Interfaces: consumes `copyPictures` (Task 3), `startDesigner` and `classifyReadR
 ## Workflow follow-up
 
 - Add one changeset for each distinct change: `@thrashplay/wishem-designer-driver` minor (`open --work` and `shot`), and `@thrashplay/wishem-image-trial` minor for each of the work folder and settings of `init`, `pictures`, `designer` with the run monitor, and `preflight` with the report line.
-- Step 7 of "The test guide" is the preflight of #2671 with the login of the owner.
+- The owner step of "The test guide" is the preflight of #2671 with the login of the owner.
 - Archive the change after the final review.
