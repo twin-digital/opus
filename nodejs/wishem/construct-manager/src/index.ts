@@ -12,3 +12,4 @@ export type {
 } from './construct-list.js'
 export { productChanges } from './product-changes.js'
 export type { PlayTestStep } from './play-test-step.js'
+export type { LimitTimer } from './limit-timer.js'

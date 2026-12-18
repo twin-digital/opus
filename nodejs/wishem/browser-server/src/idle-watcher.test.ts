@@ -23,9 +23,9 @@ describe('idleWatcher', () => {
     })
 
   it('stops the command when no client holds a connection for the limit', async () => {
-    const result = await run(idleWatcher('sleep 60', 59_999, 2, 1), 20_000)
+    const result = await run(idleWatcher('sleep 60', 59_999, 1, 1), 20_000)
     expect(result.timedOut).toBe(false)
-    expect(result.elapsedMs).toBeGreaterThanOrEqual(2000)
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(1000)
   }, 30_000)
 
   it('keeps the command while a client holds a connection', async () => {
@@ -35,7 +35,7 @@ describe('idleWatcher', () => {
     const client = connect(port, '127.0.0.1')
     await new Promise((resolve) => client.once('connect', resolve))
     try {
-      const result = await run(idleWatcher('sleep 60', port, 2, 1), 8000)
+      const result = await run(idleWatcher('sleep 60', port, 1, 1), 3000)
       expect(result.timedOut).toBe(true)
     } finally {
       client.destroy()

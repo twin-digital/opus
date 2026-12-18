@@ -146,6 +146,15 @@ const main = async () => {
     return usageError(`WISHEM_TEST_START_LIMIT_MS must be a positive integer, not "${limitText ?? ''}"`)
   }
 
+  const killText = process.env.WISHEM_TEST_GODOT_KILL_MS
+  const killAfterMs =
+    killText === undefined ? undefined
+    : /^[1-9]\d*$/.test(killText) ? Number(killText)
+    : NaN
+  if (killAfterMs !== undefined && !Number.isSafeInteger(killAfterMs)) {
+    return usageError(`WISHEM_TEST_GODOT_KILL_MS must be a positive integer, not "${killText ?? ''}"`)
+  }
+
   const root = import.meta.dirname
   const godotCommand = values.godot
   if (godotCommand !== undefined && (await readManifest(root))?.godot === false) {
@@ -192,7 +201,14 @@ const main = async () => {
     if (godotCommand === undefined || stopping) {
       return
     }
-    startGodot({ command: godotCommand, args: godotArgs, root, linkUrl, log: say }).then(
+    startGodot({
+      command: godotCommand,
+      args: godotArgs,
+      root,
+      linkUrl,
+      log: say,
+      ...(killAfterMs === undefined ? {} : { killAfterMs }),
+    }).then(
       (run) => {
         godot = run
         if (stopping) {
