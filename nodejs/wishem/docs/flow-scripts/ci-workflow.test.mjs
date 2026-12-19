@@ -184,28 +184,28 @@ test('the report job of the scheduled workflow runs after a failed or cancelled 
   )
 })
 
-test('the full run has the parts style-guide, workbench-a, workbench-b, and other, with no affected filter', () => {
+test('the full run has the parts style-guide, workbench-a, workbench-b, workbench-c, and other, with no affected filter', () => {
   const text = job('ui-part', SWEEP())
-  assert.deepEqual([...matrix(text).keys()], ['style-guide', 'workbench-a', 'workbench-b', 'other'])
-  assert.match(text, /turbo run test:ui --continue \$PART_ARGS/)
+  assert.deepEqual([...matrix(text).keys()], ['style-guide', 'workbench-a', 'workbench-b', 'workbench-c', 'other'])
+  assert.match(text, /turbo run test:ui --continue --log-order=stream \$PART_ARGS/)
   assert.doesNotMatch(text, /--affected/)
 })
 
 test('each project of workbench-app runs in exactly one part of the full run', () => {
   const projects = projectNames(read(APP_CONFIG))
   const parts = matrix(job('ui-part', SWEEP()))
-  const selected = ['style-guide', 'workbench-a', 'workbench-b'].flatMap((part) =>
+  const selected = ['style-guide', 'workbench-a', 'workbench-b', 'workbench-c'].flatMap((part) =>
     flags(parts.get(part).args, 'project'),
   )
   assert.ok(projects.length > 40, 'the config lists the projects')
   assert.deepEqual(selected.sort(), projects.sort())
 })
 
-test('the two parts of the workbench have a similar number of projects', () => {
+test('the parts workbench-b and workbench-c have a similar number of projects', () => {
   const parts = matrix(job('ui-part', SWEEP()))
-  const a = flags(parts.get('workbench-a').args, 'project').length
   const b = flags(parts.get('workbench-b').args, 'project').length
-  assert.ok(Math.abs(a - b) <= 10, `${String(a)} and ${String(b)} projects`)
+  const c = flags(parts.get('workbench-c').args, 'project').length
+  assert.ok(Math.abs(b - c) <= 2, `${String(b)} and ${String(c)} projects`)
 })
 
 test('only the part lint saves the turbo cache, with the key that publish and deploy restore', () => {
