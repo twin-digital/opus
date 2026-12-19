@@ -225,6 +225,10 @@ const logCommand = (parsed: ParsedCommand, project: string, exitCode: number, io
  * 0 done, 1 error or refusal, 2 the limit of `wait-reply`, 3 a question of `wait-reply`.
  */
 export const runCli = async (argv: string[], io: CliIo = processIo): Promise<number> => {
+  if (argv.length === 1 && (argv[0] === '--help' || argv[0] === 'help')) {
+    io.out(USAGE)
+    return 0
+  }
   let parsed: ParsedCommand
   try {
     parsed = parseCommand(argv)

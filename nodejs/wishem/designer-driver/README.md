@@ -15,6 +15,7 @@ wishem-driver key <key> [--hold <ms>] [--project <folder>]
 wishem-driver shot <file> [--project <folder>]
 wishem-driver state [--project <folder>]
 wishem-driver close [--project <folder>]
+wishem-driver --help
 ```
 
 - A command other than `open` finds the project from `--project`, else from `WISHEM_DRIVER_PROJECT`, else from the working folder.
@@ -23,6 +24,7 @@ wishem-driver close [--project <folder>]
 - One project has at most one session. The session file is `<project>/.wishem/driver/session.json` (mode 0600, in a folder with mode 0700).
 - `--work <folder>` gives the work folder of the session (see "Open a project"). `shot` saves a relative path in it.
 - `wish` takes the text as one argument. Quote it.
+- `--help` and `help` print the usage on the standard output and end with exit code 0. They need no session.
 
 ## Exit codes
 

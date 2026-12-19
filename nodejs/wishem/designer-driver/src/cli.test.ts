@@ -45,6 +45,14 @@ describe('runCli', () => {
     expect(result.err).toContain('wishem-driver open <project>')
   })
 
+  it.each([['--help'], ['help']])('prints the usage on stdout and exits with 0 for %s', async (word) => {
+    const result = await run([word])
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('usage:')
+    expect(result.out).toContain('wishem-driver open <project>')
+    expect(result.err).toBe('')
+  })
+
   it('prints the usage and exits with 1 for a bad option', async () => {
     const result = await run(['wait-reply', '--timeout', '0'])
     expect(result.code).toBe(1)
