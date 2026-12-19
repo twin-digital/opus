@@ -347,6 +347,16 @@ describe('frames', () => {
     expect(checks.frames(set, { loop: false, differMin: 0, differMax: 100, silhouette: 25 }).pass).toBe(true)
   })
 
+  it('gives the last step its own limit with differMaxLast', () => {
+    const set = framesOf(NAMES, [greens(0), greens(20), greens(70)])
+    expect(checks.frames(set, { loop: false, differMax: 25 }).pass).toBe(false)
+    expect(checks.frames(set, { loop: false, differMax: 25, differMaxLast: 50 }).pass).toBe(true)
+    const verdict = checks.frames(set, { loop: false, differMax: 25, differMaxLast: 49 })
+    expect(verdict.reason).toBe('a-3 differs from a-2 in 50 percent of the pixels, not 8 to 49 percent.')
+    const early = framesOf(NAMES, [greens(0), greens(50), greens(70)])
+    expect(checks.frames(early, { loop: false, differMax: 25, differMaxLast: 100 }).pass).toBe(false)
+  })
+
   it('fails frames of two sizes', () => {
     const verdict = checks.frames(framesOf(NAMES, [greens(0), make(5, 5), greens(40)]), { loop: false })
     expect(verdict.pass).toBe(false)
@@ -552,6 +562,105 @@ describe('coloursOf', () => {
       : [1, 2, 3, 255],
     )
     expect(checks.coloursOf(picture)).toEqual(['#010203', '#ff0010'])
+  })
+})
+
+describe('sizeSteady', () => {
+  /**
+   * A picture of 120 by 120 pixels with a shape of `count` opaque pixels in a box of `w` by `h` pixels.
+   */
+  const shape = (w: number, h: number, count: number): Rgba => {
+    let left = count - 2
+    return make(120, 120, (x, y) => {
+      if (x >= w || y >= h) {
+        return CLEAR
+      }
+      if ((x === 0 && y === 0) || (x === w - 1 && y === h - 1)) {
+        return RED
+      }
+      if (left > 0) {
+        left -= 1
+        return RED
+      }
+      return CLEAR
+    })
+  }
+  const NAMES = ['e', 'e-2', 'e-3', 'e-4']
+  const frames4 = (...parts: [number, number, number][]): NamedPicture[] =>
+    framesOf(
+      NAMES,
+      parts.map(([w, h, n]) => shape(w, h, n)),
+    )
+
+  it('passes the enemy-b data: ratio 1.20 and heights 55 to 59', () => {
+    const verdict = checks.sizeSteady(frames4([22, 55, 1200], [20, 59, 1100], [18, 56, 1000], [22, 57, 1150]))
+    expect(verdict.pass).toBe(true)
+    expect(verdict.reason).toBe('')
+    expect(verdict.measures).toMatchObject({ ratio: 1.2, 'opaque.e': 1200, 'height.e-2': 59 })
+  })
+
+  it('passes the enemy-c data: ratio 1.22 and heights 56 to 60', () => {
+    const verdict = checks.sizeSteady(frames4([22, 56, 1220], [20, 60, 1100], [18, 58, 1000], [22, 57, 1150]))
+    expect(verdict.pass).toBe(true)
+    expect(verdict.measures.ratio).toBe(1.22)
+  })
+
+  it('fails a frame with 935 opaque pixels against 1566 to 1685 and names the frame', () => {
+    const verdict = checks.sizeSteady(frames4([45, 61, 1600], [45, 61, 1685], [34, 47, 935], [45, 61, 1566]))
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('frame 3: 935 opaque pixels vs 1566-1685 in the others.')
+    expect(verdict.measures.ratio).toBe(1.8)
+  })
+
+  it('names the frame that is too large', () => {
+    const verdict = checks.sizeSteady(frames4([40, 40, 1000], [40, 40, 1000], [40, 40, 1000], [40, 40, 1400]))
+    expect(verdict.reason).toBe('frame 4: 1400 opaque pixels vs 1000 in the others.')
+  })
+
+  it('passes a ratio of 1.30 and fails 1.31 with the same heights', () => {
+    const at = (n: number) => frames4([40, 40, 1000], [40, 40, 1000], [40, 40, n], [40, 40, 1000])
+    expect(checks.sizeSteady(at(1300)).pass).toBe(true)
+    expect(checks.sizeSteady(at(1310)).pass).toBe(false)
+  })
+
+  it('passes a height spread of 10 percent of the largest height and fails a larger one', () => {
+    const at = (h: number) => frames4([20, 100, 1000], [20, 100, 1000], [20, h, 1000], [20, 100, 1000])
+    expect(checks.sizeSteady(at(90)).pass).toBe(true)
+    const verdict = checks.sizeSteady(at(89))
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('frame 3: box height 89 pixels vs 100 in the others.')
+    expect(verdict.measures.heightSpread).toBe(11)
+  })
+
+  it('checks the count before the height', () => {
+    const verdict = checks.sizeSteady(frames4([20, 100, 1000], [20, 100, 1000], [20, 50, 500], [20, 100, 1000]))
+    expect(verdict.reason).toBe('frame 3: 500 opaque pixels vs 1000 in the others.')
+  })
+
+  it('fails a frame with no opaque pixel', () => {
+    const empty = frames4([20, 50, 800], [20, 50, 800], [20, 50, 800]).concat({ name: 'e-4', picture: make(120, 120) })
+    const verdict = checks.sizeSteady(empty)
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('frame 4: 0 opaque pixels vs 800 in the others.')
+  })
+
+  it('reads the settings ratio and height', () => {
+    const set = frames4([40, 40, 1000], [40, 40, 1100], [40, 36, 1000], [40, 40, 1000])
+    expect(checks.sizeSteady(set, { ratio: 1.05 }).pass).toBe(false)
+    expect(checks.sizeSteady(set, { height: 5 }).pass).toBe(false)
+    expect(checks.sizeSteady(set, { ratio: 1.1, height: 10 }).pass).toBe(true)
+  })
+
+  it('fails frames of two sizes', () => {
+    const verdict = checks.sizeSteady(framesOf(NAMES, [make(8, 8), make(9, 8)]))
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reason).toBe('e-2 is 9 x 8 pixels, not 8 x 8 like e.')
+  })
+
+  it('is in the loaded checks', async () => {
+    const loaded = await loadChecks()
+    const set = frames4([40, 40, 1000], [40, 40, 1000], [40, 40, 1500], [40, 40, 1000])
+    expect(loaded.sizeSteady(set)).toEqual(checks.sizeSteady(set))
   })
 })
 

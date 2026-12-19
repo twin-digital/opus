@@ -15,6 +15,7 @@ const GATES = {
   setPalette: {},
   frames: {},
   growth: {},
+  sizeSteady: {},
   series: {},
   seams: {},
   contrast: {},

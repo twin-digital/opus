@@ -94,6 +94,7 @@ const GATES = {
   setPalette: { colours: 24 },
   frames: { differMin: 8, differMax: 60 },
   growth: { grow: 10 },
+  sizeSteady: { ratio: 1.3, height: 10 },
   series: { keep2Min: 65, keep2Max: 85, keep3Min: 30, keep3Max: 50 },
   seams: { ratio: 3 },
   contrast: { lightness: 15 },
@@ -470,7 +471,7 @@ describe('the refusals of submit', () => {
     expect(result).toEqual({
       code: 1,
       out: '',
-      err: 'submit: the gate set of the run has no check: palette, body, setPalette, frames, growth, series, seams, contrast, artifacts.lines.\n',
+      err: 'submit: the gate set of the run has no check: palette, body, setPalette, frames, growth, sizeSteady, series, seams, contrast, artifacts.lines.\n',
     })
     await expect(readdir(join(world.privateFolder, 'submits'))).rejects.toThrow()
     expect(await runStatus(world.run)).toMatchObject({ submits: 0 })

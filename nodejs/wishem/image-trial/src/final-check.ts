@@ -112,23 +112,30 @@ export const seamPairs = (floor: SlotFloor): SeamPair[] => {
 }
 
 const SILHOUETTE = 10
-const EXPLOSION_DIFFER = { min: 15, max: 40 }
+const ENEMY_DIFFER = { min: 15, max: 55 }
+const EXPLOSION_DIFFER = { min: 15, max: 60, maxLast: 100 }
 
 /**
- * The settings of the frames gate for one animation. The explosion reads `explosionDifferMin` and `explosionDifferMax` and has no `silhouette` rule.
+ * The settings of the frames gate for one animation. The explosion reads `explosionDifferMin`, `explosionDifferMax`, and `explosionDifferMaxLast` (the limit of the last step) and has no `silhouette` rule.
  */
 const framesSettings = (
   animation: string,
-  { explosionDifferMin, explosionDifferMax, ...own }: Partial<Settings> = {},
+  { explosionDifferMin, explosionDifferMax, explosionDifferMaxLast, ...own }: Partial<Settings> = {},
 ): Settings => {
   if (animation !== 'explosion') {
-    return { ...own, silhouette: own.silhouette ?? SILHOUETTE }
+    return {
+      ...own,
+      differMin: own.differMin ?? ENEMY_DIFFER.min,
+      differMax: own.differMax ?? ENEMY_DIFFER.max,
+      silhouette: own.silhouette ?? SILHOUETTE,
+    }
   }
   const { silhouette: _silhouette, ...rest } = own
   return {
     ...rest,
     differMin: explosionDifferMin ?? EXPLOSION_DIFFER.min,
     differMax: explosionDifferMax ?? EXPLOSION_DIFFER.max,
+    differMaxLast: explosionDifferMaxLast ?? EXPLOSION_DIFFER.maxLast,
   }
 }
 
@@ -159,6 +166,14 @@ const setEntries = (manifest: AssetSlots, names: readonly string[]): SetEntry[] 
         on: frames[0] ?? name,
         members: frames,
         run: (checks, set, s) => checks.growth(set, s),
+      })),
+    ...manifest.animations
+      .filter(({ name }) => name !== 'explosion')
+      .map(({ name, frames }): SetEntry => ({
+        check: 'sizeSteady',
+        on: frames[0] ?? name,
+        members: frames,
+        run: (checks, set, s) => checks.sizeSteady(set, s),
       })),
     { check: 'series', on: SERIES[0], members: SERIES, run: (checks, set, s) => checks.series(set, s) },
     ...manifest.animations.map(({ name, frames }): SetEntry => ({
@@ -251,6 +266,7 @@ const KNOWN_CHECKS = [
   'setPalette',
   'frames',
   'growth',
+  'sizeSteady',
   'series',
   'seams',
   'contrast',

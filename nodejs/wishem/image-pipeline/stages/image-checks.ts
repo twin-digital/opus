@@ -37,12 +37,17 @@ export interface Checks {
    */
   frames(
     set: readonly NamedPicture[],
-    s: { loop: boolean; differMin?: number; differMax?: number; silhouette?: number },
+    s: { loop: boolean; differMin?: number; differMax?: number; differMaxLast?: number; silhouette?: number },
   ): Verdict
   /**
    * The frames of one animation that does not loop, in order. The area grows from frame 1 to frame 3. Each later frame is smaller than the frame before it.
    */
   growth(set: readonly NamedPicture[], s?: { grow?: number }): Verdict
+  /**
+   * The frames of one animation, in order: the opaque pixel count (`ratio`) and the height of the opaque box (`height`)
+   * stay steady from frame to frame.
+   */
+  sizeSteady(set: readonly NamedPicture[], s?: SizeSteadySettings): Verdict
   series(
     set: readonly NamedPicture[],
     s?: { keep2Min?: number; keep2Max?: number; keep3Min?: number; keep3Max?: number },
@@ -67,6 +72,31 @@ export interface Checks {
    * The opaque RGB colours of a picture as `#rrggbb`, sorted.
    */
   coloursOf(p: Rgba): readonly string[]
+}
+
+/**
+ * The defaults of the gate `sizeSteady`.
+ */
+export const SIZE_STEADY = {
+  /**
+   * The most that the largest opaque pixel count is of the smallest.
+   */
+  ratio: 1.3,
+  /**
+   * The most that the opaque box height varies, in percent of the largest height.
+   */
+  height: 10,
+}
+
+export interface SizeSteadySettings {
+  /**
+   * Default `SIZE_STEADY.ratio`.
+   */
+  ratio?: number
+  /**
+   * Default `SIZE_STEADY.height`.
+   */
+  height?: number
 }
 
 export interface LinesSettings {
@@ -379,10 +409,11 @@ const frames: Checks['frames'] = (set, s) => {
   for (const { frame, value } of steps) {
     measures[`differ.${frame.name}`] = percent(value)
   }
-  const bad = steps.find(({ value }) => percent(value) < min || percent(value) > max)
+  const maxOf = (frame: NamedPicture): number => (frame === set[set.length - 1] ? (s.differMaxLast ?? max) : max)
+  const bad = steps.find(({ frame, value }) => percent(value) < min || percent(value) > maxOf(frame))
   if (bad !== undefined) {
     return fail(
-      `${bad.frame.name} differs from ${bad.before.name} in ${String(percent(bad.value))} percent of the pixels, not ${String(min)} to ${String(max)} percent.`,
+      `${bad.frame.name} differs from ${bad.before.name} in ${String(percent(bad.value))} percent of the pixels, not ${String(min)} to ${String(maxOf(bad.frame))} percent.`,
       measures,
     )
   }
@@ -397,6 +428,76 @@ const frames: Checks['frames'] = (set, s) => {
         `${off.name} has a box of ${String(boxArea(off.picture))} pixels, not within ${String(s.silhouette)} percent of the ${String(first)} of ${set[0].name}.`,
         measures,
       )
+}
+
+/**
+ * The height of the smallest rectangle that holds each opaque pixel, or 0.
+ */
+const boxHeight = (p: Rgba): number => {
+  let top = p.height
+  let bottom = -1
+  for (let i = 0; i < total(p); i += 1) {
+    if (isOpaque(p, i)) {
+      const y = Math.floor(i / p.width)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  }
+  return bottom < 0 ? 0 : bottom - top + 1
+}
+
+const middle = (values: readonly number[]): number =>
+  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
+
+/**
+ * The index of the value that is furthest from the middle value, the first on a tie.
+ */
+const outlier = (values: readonly number[]): number => {
+  const mid = middle(values)
+  const far = Math.max(...values.map((value) => Math.abs(value - mid)))
+  return values.findIndex((value) => Math.abs(value - mid) === far)
+}
+
+const rangeText = (values: readonly number[]): string => {
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  return low === high ? String(low) : `${String(low)}-${String(high)}`
+}
+
+const sizeSteady: Checks['sizeSteady'] = (set, s) => {
+  const ratio = s?.ratio ?? SIZE_STEADY.ratio
+  const height = s?.height ?? SIZE_STEADY.height
+  const fault = setFault(set, set.length)
+  if (fault !== undefined) {
+    return fail(fault, {})
+  }
+  const counts = set.map(({ picture }) => opaqueCount(picture))
+  const heights = set.map(({ picture }) => boxHeight(picture))
+  const low = Math.min(...counts)
+  const high = Math.max(...counts)
+  const tall = Math.max(...heights)
+  const spread = tall === 0 ? 0 : ((tall - Math.min(...heights)) / tall) * 100
+  const measures: Record<string, number> = { ratio: low === 0 ? 0 : percent(high / low), heightSpread: percent(spread) }
+  set.forEach(({ name }, index) => {
+    measures[`opaque.${name}`] = counts[index] ?? 0
+    measures[`height.${name}`] = heights[index] ?? 0
+  })
+  const others = (values: readonly number[], index: number): number[] => values.filter((_, i) => i !== index)
+  if (high > low * ratio + 1e-9) {
+    const index = outlier(counts)
+    return fail(
+      `frame ${String(index + 1)}: ${String(counts[index])} opaque pixels vs ${rangeText(others(counts, index))} in the others.`,
+      measures,
+    )
+  }
+  if ((tall - Math.min(...heights)) * 100 > tall * height) {
+    const index = outlier(heights)
+    return fail(
+      `frame ${String(index + 1)}: box height ${String(heights[index])} pixels vs ${rangeText(others(heights, index))} in the others.`,
+      measures,
+    )
+  }
+  return pass(measures)
 }
 
 /**
@@ -703,6 +804,7 @@ export const checks: Checks = {
   setPalette,
   frames,
   growth,
+  sizeSteady,
   series,
   seams,
   contrast,
