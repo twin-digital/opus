@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomInt } from 'node:crypto'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { access, constants, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { writePng } from '@thrashplay/wishem-art-judge'
 import { readAssetSlots } from '@thrashplay/wishem-trial-game'
 import type { CliIo } from './cli.js'
@@ -21,6 +21,10 @@ export interface PreflightRecord {
   pass: boolean
   settingsSha256: string
   model: string
+  /**
+   * The absolute path of the driver that the screenshot check used. Absent when no driver file was found.
+   */
+  driver?: string
   settingSources: string
   checks: { name: string; pass: boolean; reason?: string }[]
 }
@@ -37,6 +41,7 @@ const COLOURS: Record<Colour, readonly [number, number, number]> = {
 const NAMES = Object.keys(COLOURS) as Colour[]
 const NO_SLOT = 'no slot has a picture'
 const REFUSAL = /permission|denied|haven't granted/i
+const DRIVER_NAME = 'wishem-driver'
 const DRIVER_COMMAND = 'wishem-driver --help'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -225,6 +230,39 @@ const runDriver = (driver: string, args: string[]): Promise<{ code: number; text
     })
   })
 
+const isExecutableFile = async (file: string): Promise<boolean> => {
+  try {
+    if (!(await stat(file)).isFile()) {
+      return false
+    }
+    await access(file, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The absolute path of a driver command. A command with a slash is made absolute as given. A bare name is looked up in
+ * the folders of `PATH`. Gives `undefined` when no executable file is found.
+ */
+export const resolveDriver = async (command: string): Promise<string | undefined> => {
+  if (command.includes('/')) {
+    const file = resolve(command)
+    return (await isExecutableFile(file)) ? file : undefined
+  }
+  for (const folder of (process.env.PATH ?? '').split(delimiter)) {
+    if (folder === '' || !isAbsolute(folder)) {
+      continue
+    }
+    const file = join(folder, command)
+    if (await isExecutableFile(file)) {
+      return file
+    }
+  }
+  return undefined
+}
+
 const exists = (file: string): Promise<boolean> =>
   readFile(file).then(
     () => true,
@@ -272,12 +310,14 @@ export const preflight = async (
   const settings = await readFile(join(priv, 'designer-settings.json'))
   const colour = options.colour ?? NAMES[randomInt(NAMES.length)]
   const checks: Check[] = []
+  const found: { driver?: string } = {}
   const finish = async (): Promise<PreflightRecord> => {
     const record: PreflightRecord = {
       at: new Date().toISOString(),
       pass: checks.every(({ pass }) => pass),
       settingsSha256: createHash('sha256').update(settings).digest('hex'),
       model: facts.designerModel,
+      ...(found.driver === undefined ? {} : { driver: found.driver }),
       settingSources: '',
       checks,
     }
@@ -297,12 +337,18 @@ export const preflight = async (
   await rm(join(work, 'preflight'), { recursive: true, force: true })
   await mkdir(join(work, 'preflight'), { recursive: true })
   const shot = join(work, 'preflight', 'shot.png')
-  const driven = await runDriver(options.driver ?? 'wishem-driver', [
-    'shot',
-    'preflight/shot.png',
-    '--project',
-    facts.project,
-  ])
+  const driver = await resolveDriver(options.driver ?? DRIVER_NAME)
+  if (driver === undefined) {
+    const command = options.driver ?? DRIVER_NAME
+    checks.push({
+      name: 'screenshot',
+      pass: false,
+      reason: command.includes('/') ? `${command} is not an executable file` : `${DRIVER_NAME} is not on the PATH`,
+    })
+    return finish()
+  }
+  found.driver = driver
+  const driven = await runDriver(driver, ['shot', 'preflight/shot.png', '--project', facts.project])
   if (driven.code !== 0 || !(await exists(shot))) {
     checks.push({
       name: 'screenshot',

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { readPng } from '@thrashplay/wishem-art-judge'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runCli, type CliOptions } from './cli.js'
@@ -280,6 +280,80 @@ const CHECKS = [
   'ls command',
 ]
 const verdicts = (out: string[]): string[] => out.map((line) => line.replace(/^([a-z ]+): (pass|fail).*$/, '$1: $2'))
+
+describe('preflight driver on the PATH', () => {
+  const originalPath = process.env.PATH
+
+  afterEach(() => {
+    if (originalPath === undefined) {
+      delete process.env.PATH
+    } else {
+      process.env.PATH = originalPath
+    }
+  })
+
+  it('records the absolute path of wishem-driver from the PATH', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    process.env.FAKE_DRIVER_BEHAVIOR = JSON.stringify({ work: world.work })
+    behave(world, { lines: goodLines(world, 'red') })
+    const bin = join(world.base, 'bin')
+    await mkdir(bin)
+    await copyFile(world.driver, join(bin, 'wishem-driver'))
+    await chmod(join(bin, 'wishem-driver'), 0o755)
+    process.env.PATH = `${bin}${delimiter}${originalPath ?? ''}`
+
+    const ran = await cli(world, ['preflight'], { colour: 'red', driver: undefined })
+
+    expect(ran.code).toBe(0)
+    expect((await readRecord(world)).driver).toBe(join(bin, 'wishem-driver'))
+  })
+
+  it('records an explicit driver as an absolute path', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeWorld()
+    process.env.FAKE_DRIVER_BEHAVIOR = JSON.stringify({ work: world.work })
+    behave(world, { lines: goodLines(world, 'red') })
+
+    await cli(world, ['preflight'], { colour: 'red' })
+
+    expect((await readRecord(world)).driver).toBe(world.driver)
+  })
+
+  it(
+    'fails screenshot and starts no Claude command when no driver is on the PATH',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      behave(world, { lines: goodLines(world, 'red') })
+      const empty = join(world.base, 'empty')
+      await mkdir(empty)
+      process.env.PATH = empty
+
+      const ran = await cli(world, ['preflight'], { colour: 'red', driver: undefined })
+
+      expect(ran.code).toBe(1)
+      expect(ran.out).toEqual(['screenshot: fail: wishem-driver is not on the PATH', 'preflight: fail'])
+      expect(await exists(world.claudeRecord)).toBe(false)
+      expect((await readRecord(world)).driver).toBeUndefined()
+    },
+  )
+
+  it(
+    'fails screenshot and starts no Claude command when the explicit driver path does not exist',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      behave(world, { lines: goodLines(world, 'red') })
+      const missing = join(world.base, 'missing', 'wishem-driver')
+
+      const ran = await cli(world, ['preflight'], { colour: 'red', driver: missing })
+
+      expect(ran.code).toBe(1)
+      expect(ran.out).toEqual([`screenshot: fail: ${missing} is not an executable file`, 'preflight: fail'])
+      expect(await exists(world.claudeRecord)).toBe(false)
+      expect((await readRecord(world)).driver).toBeUndefined()
+    },
+  )
+})
 
 describe('preflight', () => {
   it('passes, and writes the record, the transcript, and the lines', { timeout: TEST_TIMEOUT_MS }, async () => {

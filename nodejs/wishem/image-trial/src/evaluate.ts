@@ -167,6 +167,19 @@ const endText = (ended: Awaited<ReturnType<typeof runStatus>>['ended']): string 
   : ended.why === 'pass' ? `pass at submit ${String(ended.submit)}`
   : ended.why
 
+const preflightDriver = async (run: string): Promise<string | undefined> => {
+  const text = await readOrNull(join(run, PRIVATE, 'preflight.json'))
+  if (text === null) {
+    return undefined
+  }
+  try {
+    const { driver } = JSON.parse(text) as { driver?: unknown }
+    return typeof driver === 'string' && driver !== '' ? driver : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const preflightText = async (run: string): Promise<string> => {
   const text = await readOrNull(join(run, PRIVATE, 'preflight.json'))
   if (text === null) {
@@ -347,7 +360,7 @@ export const evaluateRun = async (
   if (chosen === undefined) {
     const quiet = await waitQuiet(
       facts.project,
-      options.driver ?? 'wishem-driver',
+      options.driver ?? (await preflightDriver(run)) ?? 'wishem-driver',
       { quietMs: options.quietMs, quietLimitMs: options.quietLimitMs, pollMs: options.pollMs },
       clock,
     )

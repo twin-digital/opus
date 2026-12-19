@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import { startFakeImageService, type FakeImageService } from '@thrashplay/wishem-fake-image-service'
@@ -570,6 +570,58 @@ describe('evaluate of a run with no submit', () => {
     expect(await readJson(join(world.privateFolder, 'evaluation.json'))).toMatchObject({ n: 0, outcome: 'no submit' })
     expect(done.report).toContain('ended: time')
     expect(await readdir(world.privateFolder)).not.toContain('submits.jsonl')
+  })
+
+  it(
+    'uses the driver of preflight.json when the options give none and the PATH has none',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      await writeFile(
+        join(world.privateFolder, 'preflight.json'),
+        JSON.stringify({ at: '2026-01-01T00:00:00.000Z', pass: true, driver: world.driver }),
+      )
+      const originalPath = process.env.PATH
+      process.env.PATH = dirname(process.execPath)
+      try {
+        const done = await within(evaluateRun(world.run, { quietMs: 0 }), WAIT_MS, 'the evaluation')
+        expect(done.report).toContain('preflight: pass at 2026-01-01T00:00:00.000Z')
+      } finally {
+        if (originalPath === undefined) {
+          delete process.env.PATH
+        } else {
+          process.env.PATH = originalPath
+        }
+      }
+    },
+  )
+
+  it.each([
+    ['preflight.json is absent', undefined],
+    ['preflight.json has no driver key', JSON.stringify({ at: '2026-01-01T00:00:00.000Z', pass: true })],
+    ['preflight.json is malformed', '{"driver": '],
+    ['the driver of preflight.json is empty', JSON.stringify({ pass: true, driver: '' })],
+  ])('uses the driver on the PATH when %s', { timeout: TEST_TIMEOUT_MS }, async (_name, content) => {
+    const world = await makeWorld()
+    if (content !== undefined) {
+      await writeFile(join(world.privateFolder, 'preflight.json'), content)
+    }
+    const bin = join(world.base, 'bin')
+    await mkdir(bin)
+    await copyFile(world.driver, join(bin, 'wishem-driver'))
+    await chmod(join(bin, 'wishem-driver'), 0o755)
+    const originalPath = process.env.PATH
+    process.env.PATH = `${bin}${delimiter}${dirname(process.execPath)}`
+    try {
+      const done = await within(evaluateRun(world.run, { quietMs: 0 }), WAIT_MS, 'the evaluation')
+      expect(done.outcome).toBe('no submit')
+    } finally {
+      if (originalPath === undefined) {
+        delete process.env.PATH
+      } else {
+        process.env.PATH = originalPath
+      }
+    }
   })
 
   it('ends with NotQuiet for a submit 0 when the copy is not quiet', { timeout: TEST_TIMEOUT_MS }, async () => {
