@@ -1,5 +1,29 @@
 # @thrashplay/wishem-ui
 
+## 0.5.0
+
+### Minor Changes
+
+- 34b4dab: Add the prop `selection` of `Table`: selectable rows with a roving focus, and the type `TableSelection`.
+- b0682e1: Add the component `ToggleButton`, and the props `sort` and `sortable` of `Table` with the types `TableSort` and `SortDirection`.
+- b679c4d: The zero state shows an optional action below its text.
+
+### Patch Changes
+
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- bbbbea3: An open `Menu` adds no element beside its target, so a listbox that has a row menu holds only its options.
+- a26da2c: The tab row scrolls sideways in its column, the menu `More` scrolls when it is higher than the window, and a filled tool panel and the app bar line take the keyboard focus.
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+  - @thrashplay/wishem-core@0.6.0
+
 ## 0.4.0
 
 ### Minor Changes

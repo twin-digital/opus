@@ -1,5 +1,11 @@
 # @thrashplay/wishem-hub
 
+## 0.5.0
+
+### Minor Changes
+
+- 975c5b6: Add an optional mark to `hub/rewind`: `step: 'undo'` with a `redo` target, or `step: 'redo'`. `hubInputs.rewind(seq, mark?)` and the type `RewindMark` give it.
+
 ## 0.4.0
 
 ### Minor Changes

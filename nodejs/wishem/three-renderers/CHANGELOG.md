@@ -1,5 +1,117 @@
 # @thrashplay/wishem-three-renderers
 
+## 0.2.6
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Show the problems of the run in the problems panel of the workbench page: the fault of a script with its line, a script that waits, a task that fails, and the run state `Failed`.
+- b8275d8: Add the specimen "Problems, rows of the run" to the style guide, and document the rows of the run in the README, the designer guide, and the architecture document.
+- b8275d8: Add the e2e mode `--run-problems`, the fixture `run-problems`, and the project `run-problems` with the test guide of the rows of the run in the problems panel.
+- 34b4dab: Bump for the dependency changes of #1640.
+- b0682e1: Bump the dependents of `@thrashplay/wishem-workbench-app` for the filters and the sort of the problems panel.
+- 1edeff5: Bump for the dependency changes of #1642.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Use the new part `changes` of `@thrashplay/wishem-agent`.
+- 681537d: Update for the scope of the styles of a view in `@thrashplay/wishem-workbench-app`.
+- 690370a: Bump for the dependency changes of #1661.
+- bae6a32: Update for the code editor of the workbench and the save of code through the tool server (#1662).
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 71ade0d: Depend on the new `agent` and `workbench-app` with the buttons `New script` and `New view`. No code of these packages changes.
+- c59a862: The installed workbench selects an entity on the stage.
+- 31256af: Update the packages that depend on the changed Wishem packages.
+- b679c4d: Bump for the dependency changes of #1673.
+- 073b09a: Bump for the dependency changes of #1900.
+- bbbbea3: Dependents of `@thrashplay/wishem-agent` and `@thrashplay/wishem-workbench-app` take the asset row actions (#1907).
+- 335b210: Bump for the dependency changes of #1918.
+- 80efb42: Bump the version of each package that depends on a changed Wishem package.
+- 5d99560: Bump the version of each package that depends on a changed Wishem package.
+- a26da2c: Bump the version of each package that depends on a changed Wishem package.
+- 425a07a: Update the Wishem dependencies for stage types of a wish.
+- 15c8c80: Update to the new task option `partial` and the new stage type `Generate`.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- dae612e: Bump for the dependency change of #2391.
+- 1472bb8: Bump the version of each package that depends on a changed Wishem package.
+- d57a6f5: Bump the version of each package that depends on a changed Wishem package.
+- 1e56005: Update the workbench app dependency after the fix of its UI test run.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 1095875: Update the dependencies on the packages of the judge stages.
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+- c09ac7b: Bump the version of each package that depends on a changed Wishem package.
+- 815faad: Bump the version of each package that depends on a changed Wishem package.
+- f7d3733: Bump the version of each package that depends on a changed Wishem package.
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 6ebb1bc: Bump the version of each package that depends on a changed Wishem package.
+- a62afa0: Bump the version of each package that depends on a changed Wishem package.
+- fc78c02: Dependent of `@thrashplay/wishem-workbench-app`. No change of behavior.
+- 27d3024: Bump for the dependency changes of #2651.
+- 37af4e2: Bump for the dependency changes of #2665.
+- ef0308e: Dependency bump: the image pipeline, the trial game, and the image trial change.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- 3a45bbb: `Replace image` of an image asset sets `file` of the first stage of its pipeline when that stage is a `File` stage. The new picture is no longer lost when the pipeline has more stages.
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [27d3024]
+- Updated dependencies [23caeb9]
+- Updated dependencies [68f01fd]
+- Updated dependencies [a63dcad]
+- Updated dependencies [a4ecc04]
+- Updated dependencies [52a7eca]
+  - @thrashplay/wishem-construct-manager@0.7.0
+  - @thrashplay/wishem-sample-product@0.4.2
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-host-nodejs@0.6.0
+  - @thrashplay/wishem-renderer-react@0.5.2
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.2.5
 
 ### Patch Changes

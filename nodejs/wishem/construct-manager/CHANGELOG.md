@@ -1,5 +1,80 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.7.0
+
+### Minor Changes
+
+- b660b44: `checkProductScripts` takes the option `signal`, which stops the check and its child process.
+- 34ce665: Add the option `load` of `createConstructList`: the construct list refuses `constructs/start` while the load part is not loaded (`RUN_HELD_MESSAGE`).
+- 1095875: Add the model host `createModelHost`, which runs the Claude command for the model service of a task.
+- 1095875: Add the field `model` of a stage, the model service of a task over the task process, and the gate for a stage that asks a model.
+- 27d3024: Add the `limitTimer` option to the child process launcher, `checkProductScripts`, and the script host, so tests can control the time limits.
+
+### Patch Changes
+
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 425a07a: Update the Wishem dependencies for stage types of a wish.
+- 15c8c80: A task with the option `partial` can give its result after a stop and after its time limit.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 683d7f7: The context of a task reads the props of a component of each script of the loaded set (#2506).
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- a63dcad: The script host and the sync bridge take an option for the time before `SIGKILL` at a close. The default stays 5 seconds.
+- a4ecc04: Make the colour conversions of the art judge faster, and shorten one slow test of the construct manager. The results are the same.
+- 52a7eca: Add the `thawMs` option to the child process launcher. It sets the time limit of the thaw of the earlier process. The default is `startMs`, so the behavior is the same.
+- Updated dependencies [b8275d8]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [68f01fd]
+  - @thrashplay/wishem-update@0.7.0
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-clock@0.1.5
+  - @thrashplay/wishem-host-nodejs@0.6.0
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.6.1
 
 ### Patch Changes

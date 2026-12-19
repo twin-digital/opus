@@ -1,5 +1,284 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.7.0
+
+### Minor Changes
+
+- b660b44: Add `startScriptProblems`: it checks the product scripts after each change and sets the rows of the load faults under the key `scripts` of the problem list.
+- b660b44: Start the workbench when the product scripts cannot be loaded: the start prints the problem and shows it in the problems panel.
+- b8275d8: Show the problems of the run in the problems panel of the workbench page: the fault of a script with its line, a script that waits, a task that fails, and the run state `Failed`.
+- 34b4dab: A row of the Problems panel selects and goes to its place: the panel shows a line below the table and the button `Copy location`, and the page shows the thing in the product panel or the component type panel.
+- b0682e1: Add the filter bar and the sort of the problems panel: the severity buttons, the text box, `Selected entity only`, `Clear filters`, and the sort header. The page keeps the view while it is open.
+- 1edeff5: Add `startCodeCheckProblems`: it checks each product script and view with the code check and sets the rows under the key `check` of the problem list.
+- 1edeff5: The `start` script starts the code check of the product scripts and views after the page server listens. The option `codeCheck` gives the checker. The stop ends the check and its process before the construct closes.
+- 4795873: Add the action Duplicate to the product panel: it sends one add-entity input with the copy and selects the copy.
+- 4795873: Add a menu to each row of the entity list (Duplicate, Remove, Add component) and the keys of the list: the arrow keys, Home, and End move the selection, Delete removes, and Ctrl+D duplicates.
+- 975c5b6: Add the button `Redo` to the undo bar. The buttons `Undo` and `Redo` name their step, and the bar shows limits and the outcome of a press.
+- 975c5b6: Add the redo and the keys to the page. Ctrl+Z presses `Undo`, and Ctrl+Shift+Z and Ctrl+Y press `Redo`, outside a text box, the code editor, and a dialog. A wish step sends `agent/undo`. A plan of the image pipeline with two inputs or more is one step of undo (`runGroupedPlan`).
+- 690370a: The product panel lists the component types of the model, with their uses, scripts, and views, and opens a type from its row.
+- bae6a32: The workbench answers `POST /@wishem/code/save` for the page origin only. The route calls `ToolServer.saveCode` and gives the outcome as JSON. The page has `saveCode` to post a save.
+- 34ce665: Continue the start with a product model that is not correct. The product is empty and held, the problems panel shows the faults, and the product loads after a save that makes the files correct.
+- 34ce665: Show the message of a product model that is not correct in the product panel, and the reason in the run bar. The button `Show problems` opens the tab `Problems`, and `Run` is disabled until the model loads.
+- 4868ca5: The entity list, the inspector heading, the reference options, the owner of a component option, and the removal check show the text of `entityNames`: two entities with the same base text show `Coin` and `Coin 2`.
+- 4868ca5: F2 or a double click on a row of the entity list changes the row to a text box. Enter or a blur sends the name with `set-entity-name`. Escape keeps the name.
+- 71ade0d: Add the routes `POST /@wishem/code/new` and `POST /@wishem/code/props` of the workbench process, and `newCode` and `addProps` of the page.
+- 71ade0d: Add the buttons `New script` and `New view` to the tab `Code` of a component type of the product.
+- 71ade0d: Add `Add to the prop map` to the tab `Code`. A callout names the fields that have no prop in the sidecar of a script or a view, and one press adds them.
+- 71ade0d: The tab `Code` of a component type panel opens again with its file and its status line after a reload of the page.
+- c59a862: The stage frame gives the entity of an Alt+click on a view to `onPick`, and draws a ring around each view of the entity of `outline`.
+- c59a862: An Alt+click on the stage selects the entity in the product panel. The run area has the toggle `Selection outline`, and the page keeps its state in the layout record.
+- 31256af: The page server gives the guide of the project at `/@wishem/guide`.
+- b679c4d: The stage of a product with no view has the button Go to New view of <type>, which opens the tab Code of the type.
+- b679c4d: The stage of a product with no component type has the button Go to New component type, which opens the form of New component type.
+- 073b09a: The assets section of the product panel shows the assets that exist only in the running product, with the badge `Added in run`.
+- bbbbea3: The panel removes an asset with a check that names its uses (#1907).
+- bbbbea3: F2 on an asset of the assets section renames the asset in place. A double click does the same on an asset that has no image tab (#1907).
+- bbbbea3: `Replace image` sets a new picture on an asset (#1907).
+- bbbbea3: Each asset row has a menu with `Rename`, `Replace image`, and `Remove` (#1907).
+- 335b210: The list of the component types of the product panel has a filter box.
+- 15c8c80: Add the view of the stage type `Generate` with its settings, the price of a run, the refine of pictures, and `Generate more`.
+- 15c8c80: The panel of a stage has a control for each reference setting, and one row for each setting that its view does not map.
+- 15c8c80: Each picture shows its prompt, the pictures of its refine, its references, and its price.
+- 15c8c80: The panel says when the secret store has no key that the stage needs, and disables the run button.
+- 15c8c80: A stage type gives the names of the secrets of its script.
+- 15c8c80: The menu `Add image` has the item `Generate image...`.
+- 15c8c80: The head of an image tab and the assets section show the costs.
+- 3759c46: Add the route `GET /@wishem/pipeline-states`, the queries `ensure=1` and `to=product` of the route `POST /@wishem/pipeline-bytes`, and `ensure` and `copyToProduct` of the page host. The start attaches the history of the earlier states, gives it to the tool server, and ensures a hash in the two byte storages.
+- 3759c46: Add the section `Earlier states` to the image tab with `Restore`, the menu of a picture (`Make its own asset` and `Remove`), the badge `Picked`, and the confirm dialog for the removal of a kept picture and for the garbage collect of one image or of all images.
+- 1095875: Add the field `model` of a stage, the model service of a task over the task process, and the gate for a stage that asks a model.
+
+### Patch Changes
+
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- b8275d8: Add the specimen "Problems, rows of the run" to the style guide, and document the rows of the run in the README, the designer guide, and the architecture document.
+- b8275d8: Add the e2e mode `--run-problems`, the fixture `run-problems`, and the project `run-problems` with the test guide of the rows of the run in the problems panel.
+- 34b4dab: Add the specimen "Table, selectable" to the style guide.
+- 34b4dab: Add the place of a problem row on the page and the marks of the things with a problem.
+- 34b4dab: A go-to of the Problems panel selects the entity or the asset in the product panel and marks the field, the component, or the asset. An item of the entity list shows the badge `Error` or `Warning`.
+- 34b4dab: The tab `Code` of the component type panel shows each code file of the type with the select `File` and line numbers. A go-to of a code line marks the line, and the tab shows the badge `Error` or `Warning` for the problems of the type.
+- 34b4dab: Add `problems` to `Workbench`, the mode `--problem-selection` of the e2e server, and the project `problem-selection` with the guide of the go-to from a row of the tab `Problems`.
+- b0682e1: Add the specimens "Toggle button" and "Table, sortable" to the style guide.
+- b0682e1: Add the view of the problem rows: the severity, text, and entity filters and the sort by a column.
+- b0682e1: Add the e2e mode `--problem-filters` and the project `problem-filters`, and change step 9 of `problem-selection` to press Tab past the filter bar and the header buttons.
+- 1edeff5: The problems panel shows one row for a syntax error that the code check and the loader or the page server report: the row of the check, with the line. The browser test project `code-check` and its server check the panel. The run failure row of a failed play is not shown when a check row reports the same syntax error.
+- 1edeff5: The script `scripts/code-check-bench.ts` (`bench:code-check`) times the first pass of the code check of 20 scripts and 20 views.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 4795873: Ship the tool server with the new tool `duplicateEntity`.
+- 4795873: Add the UI test `tests/duplicate.guide.spec.ts` and the project `duplicate` for the menu, the keys, and Duplicate of the entity list.
+- 4795873: After a removal from the entity list and after its check, the focus follows the row of the list.
+- 975c5b6: Use the new part `changes` of `@thrashplay/wishem-agent`.
+- 681537d: The CSS of the workbench applies only outside the picture of the product.
+- 681537d: The style elements of a view apply only to the picture of the product.
+- 681537d: Each CSS file of the product views folder applies only to the picture of the product.
+- 681537d: Add the browser tests of the scope of the styles of a view and the steps of the test guide.
+- bae6a32: Add the component `CodeEditor` (CodeMirror 6) and its specimens in the style guide.
+- bae6a32: Edit and save the script and the views of a product type in the tab Code of the component type panel.
+- bae6a32: Show the check `Leave with text that is not saved?` before a close of the component type panel, and ask through the browser before a reload with text that is not saved.
+- bae6a32: The editor of the tab `Code` takes at least 15 lines of height, and its text region is a tab stop.
+- 34ce665: Add the e2e server mode `--bad-model` and the page test guide of a product model that is not correct at the start.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 4868ca5: Add the five specimens of the rename state of an entity row to the group `structure` of the style guide.
+- 71ade0d: Drop the text that is not saved of a file that leaves the code part, so an undo or a rewind leaves no draft of it.
+- c59a862: The browser test `stage-select` and its server mode `--stage-select` cover the selection on the stage.
+- 80efb42: A browser test plays the trial game in the workbench, and checks that a new PNG file of `enemy-b` changes only the middle row.
+- 5d99560: Change the text of the drop overlay to `Drop files to add assets to the product`. The page imports PNG, JPEG, and WebP files.
+- 425a07a: Add the guide topic `stage-types`, and tell the agent in the system prompt that a step of an image asset is a stage type.
+- 15c8c80: Give the cost of each pipeline and of the project, and the price in the question of a paid run.
+- 15c8c80: `deriveStageType` copies the helper files of the script and of the view, skips a file with the same content, and refuses a file with a different content.
+- 15c8c80: The guide no longer has the topics `generators` and `image-filters`. The topic `tasks` gives `eachImage` and its cache. The system prompt has no rule that names the removed topics. `call-tools.ts` has no option `--topic` and no option `--service`: give the calls with `--calls <file>`.
+  
+  This closes #1931.
+- dae612e: Bump for the dependency change of #2391.
+- 1472bb8: The count of a stage row no longer sits under its check box.
+- d57a6f5: Bump the version of each package that depends on a changed Wishem package.
+- 59c9e24: The test of the menu More moves the mouse away before the keyboard steps.
+- 1e56005: Update the screenshots of the paused run page: the page has the tab Problems.
+- 1e56005: Run the style screenshots of the stage before the wish test, and resume the product after the pause test.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+- c09ac7b: Keep the CSS of a view out of the error state of another view.
+- 815faad: A go-to from the Problems panel selects the left tab `Game`.
+- f7d3733: After a removal from a filtered entity list, the panel selects the next entity that the list shows.
+- b92b9e6: The UI test of the list control expects the default name with a number (`Card 2`) of an entity.
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 6ebb1bc: The code editor shows a text that a wish or an outside editor writes during a save.
+- fd71040: Make two UI tests of the workbench stable: the tests of the code editor wait for the file on the disk, and the style screenshots mask the line of the last change.
+- 3a2deb3: Raise the length limit of a judge note from 200 to 500 characters, so the leak check does not refuse each bundle of notes that only describe the pictures.
+- 700f5e5: Give the slot name and the size of a picture to the picture judge, in the in-app Judge stage and in the final check at submit.
+- 69d50e6: Remove the trial gates (size, alpha, palette, margin, body, set palette, pair, series) from the stage types of Wishem, so the in-app agent cannot offer or add them. The final check at submit runs the gates, and a failed gate gives its name, its slot, and its measured values. Remove the margin and fill gate and its setting `margin` from the final check. Add the measure of stock steps against written steps, and the four models of the run to the report.
+  
+  The in-app agent runs with the model of the run config (`agentModel`, default `claude-opus-5-5`). The Claude adapter gives it to `claude` with `--model`, and `run.json` records it with the other three models.
+- a62afa0: Keep the focus on the control in use when the code editor mounts again, and move the focus to the select File after Add to the prop map.
+- fc78c02: The checks and the fixture copy of the `--tasks` modes of `e2e-server` are in `scripts/e2e-server-tasks.ts`.
+- fc78c02: The start script of the workbench exports `optionsFromArgs` and `claudeAdapterOptions`.
+- fc78c02: The tests of the start script run 17 start cases in the test process.
+- 27d3024: Bump for the dependency changes of #2651.
+- 37af4e2: Bump for the dependency changes of #2665.
+- ef0308e: The model service accepts the two new fixed texts of the judge.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- 3ee8699: Make slow unit tests faster: the fake model converts each colour one time, and two tests wait for shorter time limits.
+- 0199be9: The pipeline history gets `ready()`. `listStates`, `removePictures`, and `collectGarbage` wait for the history file before they read the states.
+- b4f9a9d: The route of the earlier states waits for the open check of the history. The page reads the states again when the history can record the state, so a state that the history records now is in the list.
+- 9f02892: Add the test option `closeKillMs` to the start script of the workbench.
+- 3a45bbb: `Replace image` of an image asset sets `file` of the first stage of its pipeline when that stage is a `File` stage. The new picture is no longer lost when the pipeline has more stages.
+- 7c30c5b: The unit tests are faster: the art judge finds the second colour of an image sooner, and a view reload test waits less for a lost save.
+- fe98f14: The tests of `link-rewind` and of the check stop use short time limits. The default limits do not change.
+- f494525: The unit tests of the workbench start faster: the view tests share one Vite cache in each file, and the started processes share one Node.js compile cache.
+- a26da2c: The tab row scrolls sideways in its column, the menu `More` scrolls when it is higher than the window, and a filled tool panel and the app bar line take the keyboard focus.
+- Updated dependencies [b660b44]
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [1edeff5]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [bae6a32]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [31256af]
+- Updated dependencies [31256af]
+- Updated dependencies [b679c4d]
+- Updated dependencies [b679c4d]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [335b210]
+- Updated dependencies [a26da2c]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [dae612e]
+- Updated dependencies [d57a6f5]
+- Updated dependencies [a63cedd]
+- Updated dependencies [cdd308b]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [24283a6]
+- Updated dependencies [3a2deb3]
+- Updated dependencies [700f5e5]
+- Updated dependencies [69d50e6]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [37af4e2]
+- Updated dependencies [37af4e2]
+- Updated dependencies [37af4e2]
+- Updated dependencies [ef0308e]
+- Updated dependencies [ef0308e]
+- Updated dependencies [23caeb9]
+- Updated dependencies [268b760]
+- Updated dependencies [fa7b89d]
+- Updated dependencies [68f01fd]
+- Updated dependencies [d2a4c78]
+- Updated dependencies [43d6d03]
+- Updated dependencies [a63dcad]
+- Updated dependencies [3ee8699]
+- Updated dependencies [0199be9]
+- Updated dependencies [b4f9a9d]
+- Updated dependencies [3a45bbb]
+- Updated dependencies [bb94e63]
+- Updated dependencies [a4ecc04]
+- Updated dependencies [52a7eca]
+- Updated dependencies [fe98f14]
+- Updated dependencies [a26da2c]
+  - @thrashplay/wishem-construct-manager@0.7.0
+  - @thrashplay/wishem-agent@1.0.0
+  - @thrashplay/wishem-image-pipeline@1.0.0
+  - @thrashplay/wishem-product-build@0.5.2
+  - @thrashplay/wishem-windows-export@0.1.2
+  - @thrashplay/wishem-workbench@0.3.0
+  - @thrashplay/wishem-update@0.7.0
+  - @thrashplay/wishem-ui@0.5.0
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-clock@0.1.5
+  - @thrashplay/wishem-host-nodejs@0.6.0
+  - @thrashplay/wishem-renderer-react@0.5.2
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.6.0
 
 ### Minor Changes
