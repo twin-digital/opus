@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readPng } from '@thrashplay/wishem-art-judge'
+import { readPng, writePng } from '@thrashplay/wishem-art-judge'
 import type { ModelCall } from '@thrashplay/wishem-image-pipeline/node'
 import {
   FAKE_PNGS,
@@ -1196,5 +1196,84 @@ describe('requestService with a tileset of the mode standard', () => {
         expect(answer.line.error).toBe(`The image service answered 403: ${'x'.repeat(300)}`)
       },
     )
+  })
+})
+
+const ONE_SHAPE_REASON = 'one-shape'
+
+// A 32 by 32 transparent picture with filled boxes, as base64 PNG.
+const boxesPng = (boxes: readonly (readonly [number, number, number, number])[]): string => {
+  const data = new Uint8Array(32 * 32 * 4)
+  for (const [x, y, width, height] of boxes) {
+    for (let row = y; row < y + height; row += 1) {
+      for (let column = x; column < x + width; column += 1) {
+        data.set([180, 60, 60, 255], (row * 32 + column) * 4)
+      }
+    }
+  }
+  return Buffer.from(writePng({ width: 32, height: 32, data })).toString('base64')
+}
+const BLOB = boxesPng([[8, 8, 16, 16]])
+const FOUR_BLOBS = boxesPng([
+  [2, 2, 8, 8],
+  [20, 2, 8, 8],
+  [2, 20, 8, 8],
+  [20, 20, 8, 8],
+])
+const EXPLOSION_FRAMES = ['explosion', 'explosion-2', 'explosion-3', 'explosion-4']
+const EXPLOSION: SlotAnimation = { name: 'explosion', frames: EXPLOSION_FRAMES, loop: false, frameTicks: null }
+
+describe('runBaseline: the first frame of an enemy animation is one shape', () => {
+  it(
+    'refuses a first frame of four blobs, records one-shape, and uses the next option',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      // The plain requests of the options 1, 3, 5, and 7 get four blobs: each animate request takes 4 pictures.
+      const service = await startService({ files: [FOUR_BLOBS, BLOB] })
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      const sent = posts(service)
+      expect(sent.filter(({ path }) => path === ANIMATE)).toHaveLength(4)
+      const record = await readBaselineRecord(world.run)
+      const refused = record.filter(({ error }) => error === ONE_SHAPE_REASON)
+      expect(refused.map(({ option }) => option)).toEqual([1, 3, 5, 7])
+      expect(refused.every(({ endpoint, slot }) => endpoint === 'create-image-pixen' && slot === 'enemy-a')).toBe(true)
+      expect(result.cost.failed).toBe(4)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...FRAME_NAMES])
+      expect(result.picks.find(({ slot }) => slot === 'enemy-a')?.option).toBeGreaterThan(1)
+    },
+  )
+
+  it(
+    'records a clear failure for the animation when each option is refused, with no crash',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeAnimWorld()
+      const service = await startService({ files: [FOUR_BLOBS] })
+
+      const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+      expect(posts(service).filter(({ path }) => path === ANIMATE)).toHaveLength(0)
+      expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship'])
+      for (const name of FRAME_NAMES) {
+        expect(result.skipped.find(({ slot }) => slot === name)?.reason).toContain(ONE_SHAPE_REASON)
+      }
+      const record = await readBaselineRecord(world.run)
+      expect(record.filter(({ error }) => error === ONE_SHAPE_REASON)).toHaveLength(8)
+    },
+  )
+
+  it('does not check the first frame of the explosion', { timeout: TEST_TIMEOUT_MS }, async () => {
+    const world = await makeAnimWorld(undefined, { animation: EXPLOSION })
+    const service = await startService({ files: [FOUR_BLOBS] })
+
+    const { result } = await within(runBaseline(world.run, options(service)), WAIT_MS, 'baseline')
+
+    expect(posts(service).filter(({ path }) => path === ANIMATE)).toHaveLength(8)
+    const record = await readBaselineRecord(world.run)
+    expect(record.filter(({ error }) => error === ONE_SHAPE_REASON)).toHaveLength(0)
+    expect(result.picks.map(({ slot }) => slot)).toEqual(['player-ship', ...EXPLOSION_FRAMES])
   })
 })
