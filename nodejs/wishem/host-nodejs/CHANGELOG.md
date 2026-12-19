@@ -1,5 +1,27 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.6.0
+
+### Minor Changes
+
+- 34ce665: Add the option `holdProduct` of `startConstruct`: a product model that is not correct no longer stops the start. The construct holds the store `product` until the product loader reads a correct model. Add the option `held` of the storage subsystem.
+- 3759c46: Add `StoredBytes.ensure`. It gives the byte index entry of a hash and adds the entry from the hidden store when the index has none.
+
+### Patch Changes
+
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes

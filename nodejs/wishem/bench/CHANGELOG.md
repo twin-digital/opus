@@ -1,5 +1,73 @@
 # @thrashplay/wishem-bench
 
+## 0.2.3
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 425a07a: Update the Wishem dependencies for stage types of a wish.
+- 15c8c80: Update to the new task option `partial` and the new stage type `Generate`.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 1095875: Update the dependencies on the packages of the judge stages.
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 27d3024: Bump for the dependency changes of #2651.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [23caeb9]
+- Updated dependencies [68f01fd]
+- Updated dependencies [a63dcad]
+- Updated dependencies [a4ecc04]
+- Updated dependencies [52a7eca]
+  - @thrashplay/wishem-construct-manager@0.7.0
+  - @thrashplay/wishem-update@0.7.0
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-clock@0.1.5
+  - @thrashplay/wishem-renderer-react@0.5.2
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+  - @thrashplay/wishem-browser-server@0.3.1
+
 ## 0.2.2
 
 ### Patch Changes
