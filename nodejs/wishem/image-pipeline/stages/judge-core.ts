@@ -19,6 +19,34 @@ export interface JudgeSettings {
   samples?: number
   model?: string
   checkModel?: string
+  /**
+   * The most model asks open at one time: a whole number from 1 to 8, else 1.
+   */
+  concurrency?: number
+}
+
+/**
+ * The judge results of earlier asks. The host gives the key of an ask and keeps the results.
+ */
+export interface JudgeCache {
+  /**
+   * The key of an ask: the pictures, the texts, the model, and the judge version.
+   */
+  keyOf: (request: ModelRequest, judge: string) => string
+  get: (key: string) => Promise<JudgeResult | undefined>
+  put: (key: string, result: JudgeResult) => Promise<void>
+}
+
+/**
+ * A limit on the asks that are open at one time. A rate limit error lowers it.
+ */
+export interface Limiter {
+  readonly limit: number
+  run: <T>(task: () => Promise<T>) => Promise<T>
+  /**
+   * Halves the limit, to at least 1. It does nothing when the limit is no longer `from`.
+   */
+  lower: (from: number) => void
 }
 
 export interface Bundle {
@@ -30,6 +58,10 @@ export interface Bundle {
   tokens: number
   judge: string
   problem?: string
+  /**
+   * True when the result is from the cache: the judge made no model ask for it.
+   */
+  cached?: true
 }
 
 export interface JudgeResult extends Bundle {
@@ -41,6 +73,18 @@ interface JudgeOptions {
   criteriaMark: string
   settings: JudgeSettings
   encode: (p: Rgba) => Uint8Array
+  /**
+   * The limit on open asks. Default: a new limit of the setting `concurrency`.
+   */
+  limiter?: Limiter
+  /**
+   * Results of `judgePictures` that are kept.
+   */
+  cache?: JudgeCache
+  /**
+   * The wait of a retry after a rate limit error. Default: a timer.
+   */
+  sleep?: (ms: number) => Promise<void>
 }
 
 /**
@@ -57,6 +101,10 @@ const NOTES_LIMIT_PICTURE = 3
 const NOTES_LIMIT_SET = 5
 const NOTES_LIMIT_ANIMATION = 3
 const NOTES_LIMIT_SCREENSHOT = 5
+
+const MAX_CONCURRENCY = 8
+const RATE_LIMIT = /\b429\b|rate.?limit|too many requests/i
+const BACKOFF_MS = [2000, 5000, 10_000, 20_000]
 
 const ANSWER_FORM = '{"score": <0 to 100>, "notes": [<text>]}'
 
@@ -129,6 +177,57 @@ export const samplesOf = (settings: JudgeSettings): number => {
 }
 
 /**
+ * The concurrency of the settings: a whole number from 1 to 8, else 1.
+ */
+export const concurrencyOf = (settings: JudgeSettings): number => {
+  const { concurrency } = settings
+  return (
+      concurrency !== undefined && Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= MAX_CONCURRENCY
+    ) ?
+      concurrency
+    : 1
+}
+
+/**
+ * A limiter for at most `limit` open tasks. The tasks start in the order of the calls.
+ */
+export const createLimiter = (limit: number): Limiter => {
+  let max = limit
+  let open = 0
+  const waiting: (() => void)[] = []
+  const next = () => {
+    while (open < max && waiting.length > 0) {
+      open += 1
+      waiting.shift()?.()
+    }
+  }
+  return {
+    get limit() {
+      return max
+    },
+    lower: (from) => {
+      if (max === from) {
+        max = Math.max(1, Math.floor(max / 2))
+      }
+    },
+    run: async (task) => {
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve)
+        next()
+      })
+      try {
+        return await task()
+      } finally {
+        open -= 1
+        next()
+      }
+    },
+  }
+}
+
+const timer = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
  * The note `judge`: `j3/<model>/<checkModel>/<samples>/<criteria mark>`.
  */
 export const judgeVersion = (s: JudgeSettings, criteriaMark: string): string =>
@@ -181,13 +280,28 @@ interface Sampled {
 /**
  * One sample: the ask, with each bad answer tried one more time.
  */
-const sampleOne = async (asked: ModelRequest, call: ModelCall): Promise<Sampled> => {
+const sampleOne = async (asked: ModelRequest, o: JudgeOptions, limiter: Limiter): Promise<Sampled> => {
   let tokens = 0
   let commandProblem: string | undefined
+  const sleep = o.sleep ?? timer
+  const callWithBackoff = async (): Promise<ModelAnswer> => {
+    for (let retry = 0; ; retry += 1) {
+      const at = limiter.limit
+      try {
+        return await o.call(asked)
+      } catch (error) {
+        if (!(error instanceof ModelCommandError) || !RATE_LIMIT.test(error.message) || retry >= BACKOFF_MS.length) {
+          throw error
+        }
+        limiter.lower(at)
+        await sleep(BACKOFF_MS[retry])
+      }
+    }
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let answer: ModelAnswer
     try {
-      answer = await call(asked)
+      answer = await callWithBackoff()
     } catch (error) {
       if (error instanceof ModelCommandError) {
         commandProblem = error.message
@@ -224,16 +338,20 @@ const nearestOf = (samples: readonly Sample[], mean: number): Sample => {
 }
 
 /**
- * The result of one picture or set: the samples one after the other, the mean, and the notes of the nearest sample.
+ * The result of one picture or set: the samples, the mean, and the notes of the nearest sample. The samples run at the
+ * same time, within the limit of open asks. The order of the samples does not change the result.
  */
 const judgeOne = async (asked: ModelRequest, o: JudgeOptions): Promise<JudgeResult> => {
   const judge = judgeVersion(o.settings, o.criteriaMark)
   const count = samplesOf(o.settings)
+  const limiter = o.limiter ?? createLimiter(concurrencyOf(o.settings))
   const samples: Sample[] = []
   let tokens = 0
   let commandProblem: string | undefined
-  for (let i = 0; i < count; i += 1) {
-    const sampled = await sampleOne(asked, o.call)
+  const sampledAll = await Promise.all(
+    Array.from({ length: count }, () => limiter.run(() => sampleOne(asked, o, limiter))),
+  )
+  for (const sampled of sampledAll) {
     tokens += sampled.tokens
     commandProblem = sampled.commandProblem ?? commandProblem
     if (sampled.sample !== undefined) {
@@ -271,21 +389,32 @@ const judgeOne = async (asked: ModelRequest, o: JudgeOptions): Promise<JudgeResu
  * `ModelCommandError` is not caught.
  */
 export const judgePictures = async (pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]> => {
-  const results: JudgeResult[] = []
-  for (const { name, picture } of pictures) {
-    results.push(
-      await judgeOne(
-        {
-          model: o.settings.model ?? DEFAULT_MODEL,
-          system: judgeSystemText(CRITERIA_MARKER),
-          text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
-          images: [o.encode(scaleUp(picture))],
-        },
-        o,
-      ),
-    )
-  }
-  return results
+  const judge = judgeVersion(o.settings, o.criteriaMark)
+  const limited: JudgeOptions = { ...o, limiter: o.limiter ?? createLimiter(concurrencyOf(o.settings)) }
+  const asks = pictures.map(({ name, picture }): ModelRequest => ({
+    model: o.settings.model ?? DEFAULT_MODEL,
+    system: judgeSystemText(CRITERIA_MARKER),
+    text: `Slot: ${name}. Size: ${String(picture.width)} x ${String(picture.height)} pixels.\nAnswer form: ${ANSWER_FORM}. Give at most ${NOTES_LIMIT_PICTURE} notes.`,
+    images: [o.encode(scaleUp(picture))],
+  }))
+  const keys = o.cache === undefined ? undefined : asks.map((asked) => o.cache?.keyOf(asked, judge) ?? '')
+  const kept =
+    o.cache === undefined || keys === undefined ?
+      []
+    : await Promise.all(asks.map((_, at) => o.cache?.get(keys[at]) ?? Promise.resolve(undefined)))
+  return Promise.all(
+    asks.map(async (asked, at): Promise<JudgeResult> => {
+      const hit = kept[at]
+      if (hit !== undefined) {
+        return { ...hit, tokens: 0, cached: true }
+      }
+      const result = await judgeOne(asked, limited)
+      if (o.cache !== undefined && keys !== undefined && result.problem === undefined) {
+        await o.cache.put(keys[at], result)
+      }
+      return result
+    }),
+  )
 }
 
 /**

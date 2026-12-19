@@ -7,6 +7,7 @@ import { loadJudge, type ModelCall } from '@thrashplay/wishem-image-pipeline/nod
 import { sceneOf } from '@thrashplay/wishem-trial-game'
 import { ModelCommandError } from '@thrashplay/wishem-scripts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createJudgeCache } from './judge-cache.js'
 import { finalCheck, finalCheckGates, gateOnlySlots, seamPairs } from './final-check.js'
 import { madeInWishem, type Made } from './made.js'
 import { drawScreenshot } from './scene.js'
@@ -963,5 +964,87 @@ describe('finalCheckGates', () => {
     ])
     expect(done.setGates.find((g) => g.check === 'frames' && g.on === 'enemy-b')?.advisory).toBe(true)
     expect(done.setGates.find((g) => g.check === 'setPalette')?.advisory).toBeUndefined()
+  })
+})
+
+/**
+ * A model call that holds each ask open for a few turns and tracks the highest count of open asks.
+ */
+const holding = (inner: ModelCall): { call: ModelCall; state: { open: number; max: number; asks: number } } => {
+  const state = { open: 0, max: 0, asks: 0 }
+  const call: ModelCall = async (request) => {
+    state.open += 1
+    state.asks += 1
+    state.max = Math.max(state.max, state.open)
+    for (let i = 0; i < 5; i += 1) {
+      await Promise.resolve()
+    }
+    try {
+      return await inner(request)
+    } finally {
+      state.open -= 1
+    }
+  }
+  return { call, state }
+}
+
+describe('finalCheck concurrency', () => {
+  const check = async (concurrency: number | undefined) => {
+    const scores = NAMES.map((_n, i) => 60 + (i % 30))
+    const { call } = fakeCall(scores, 70)
+    const held = holding(call)
+    const judge = { samples: 2, model: 'm', checkModel: 'c', ...(concurrency === undefined ? {} : { concurrency }) }
+    const result = await finalCheck({
+      run: runFacts({ judge }),
+      folder,
+      files: goodFiles(),
+      call: held.call,
+      criteriaMark: 'mark-1',
+    })
+    return { result, state: held.state }
+  }
+
+  it('runs the pictures, the animations, the screenshot, and the set at the same time, within the limit', async () => {
+    const { state } = await check(4)
+    expect(state.max).toBe(4)
+  })
+
+  it('gives the same result for the concurrency 1 and 8, with the same number of asks', async () => {
+    const one = await check(1)
+    const eight = await check(8)
+    expect(one.state.max).toBe(1)
+    expect(eight.state.max).toBe(8)
+    expect(eight.state.asks).toBe(one.state.asks)
+    expect(eight.result).toEqual(one.result)
+  })
+})
+
+describe('finalCheck cache', () => {
+  it('judges only the slots with a new picture in a second check, and marks the cached results', async () => {
+    const cache = createJudgeCache(join(folder, 'judge-cache'))
+    const first = holding(
+      fakeCall(
+        NAMES.map(() => 80),
+        70,
+      ).call,
+    )
+    const files = goodFiles()
+    const options = { run: runFacts(), folder, call: first.call, criteriaMark: 'mark-1', cache }
+    const one = await finalCheck({ ...options, files })
+    expect(one.slots.every((s) => s.judge?.cached === undefined)).toBe(true)
+
+    const second = holding(fakeCall([80], 70).call)
+    const changed = new Map(files)
+    changed.set(
+      'player-ship',
+      picture(8, 8, () => BLUE),
+    )
+    const two = await finalCheck({ ...options, call: second.call, files: changed })
+    const fresh = two.slots.filter((s) => s.judge?.cached !== true).map((s) => s.slot)
+    expect(fresh).toEqual(['player-ship'])
+    expect(two.slots.filter((s) => s.judge?.cached === true).every((s) => s.judge?.tokens === 0)).toBe(true)
+    expect(two.slots.find((s) => s.slot === 'enemy-a')?.judge?.score).toBe(80)
+    // 1 picture + 4 animations + the screenshot + the set, each with 1 sample
+    expect(second.state.asks).toBe(1 + 4 + 1 + 1)
   })
 })

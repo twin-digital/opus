@@ -4,6 +4,7 @@ import {
   loadChecks,
   loadJudge,
   type Checks,
+  type JudgeCache,
   type JudgeResult,
   type ModelCall,
   type NamedPicture,
@@ -284,8 +285,9 @@ export const finalCheck = async (o: {
   call: ModelCall
   criteriaMark: string
   criteria?: string
+  cache?: JudgeCache
 }): Promise<Omit<SubmitResult, 'n' | 'at'>> => {
-  const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark, criteria } = o
+  const { run, folder, files, gateFiles = new Map<string, Uint8Array>(), call, criteriaMark, criteria, cache } = o
   const {
     picture: pictureLimit,
     animation: animationLimit,
@@ -310,48 +312,63 @@ export const finalCheck = async (o: {
     const picture = pictures.get(name)
     return picture === undefined ? [] : [{ name, picture }]
   })
-  const options = { call, criteriaMark, settings: run.judge, encode: writePng }
+  const options = {
+    call,
+    criteriaMark,
+    settings: run.judge,
+    encode: writePng,
+    limiter: judge.createLimiter(judge.concurrencyOf(run.judge)),
+    ...(cache === undefined ? {} : { cache }),
+  }
   const scrub = (one: JudgeResult): JudgeResult =>
     criteria === undefined || run.leakCheck === 'off' ?
       one
     : { ...one, notes: one.notes.map((note) => scrubNote(note, criteria)) }
-  const pictureJudges = (await judge.judgePictures(judged, options)).map(scrub)
-  const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
+  const pictureJob = judge.judgePictures(judged, options)
   const gatePictures = [...gateFiles].flatMap(([name, bytes]) => {
     const picture = names.includes(name) ? undefined : readPicture(bytes)
     return picture === undefined ? [] : [{ name, picture }]
   })
 
-  const animations: AnimationResult[] = []
-  for (const { name, frames, loop, frameTicks } of manifest.animations) {
+  const animationJobs = manifest.animations.flatMap(({ name, frames, loop, frameTicks }) => {
     const pieces = frames.map((frame) => judged.find((one) => one.name === frame))
     if (pieces.some((piece) => piece === undefined)) {
-      continue
+      return []
     }
-    const one = scrub(
-      await judge.judgeAnimation(
-        { name, frames: pieces as NamedPicture[], loop, frameMs: frameTicks === null ? null : frameTicks * TICK_MS },
-        options,
-      ),
+    const job = judge.judgeAnimation(
+      { name, frames: pieces as NamedPicture[], loop, frameMs: frameTicks === null ? null : frameTicks * TICK_MS },
+      options,
     )
-    animations.push({ name, judge: one, pass: reaches(one.score, animationLimit) })
-  }
+    return [{ name, job }]
+  })
 
   const scene = sceneOf(manifest)
   const drawn = new Map([...gatePictures, ...judged].map(({ name, picture }) => [name, picture]))
-  const shot = scrub(
-    await judge.judgeScreenshot(
-      { picture: drawScreenshot(scene, drawn), slots: sceneSlots(scene).filter((slot) => drawn.has(slot)) },
-      options,
-    ),
+  const shotJob = judge.judgeScreenshot(
+    { picture: drawScreenshot(scene, drawn), slots: sceneSlots(scene).filter((slot) => drawn.has(slot)) },
+    options,
   )
+  const setJob = judged.length === 0 ? undefined : judge.judgeSet(judged, options)
+
+  const [pictureRaw, animationRaw, shotRaw, judgedSet] = await Promise.all([
+    pictureJob,
+    Promise.all(animationJobs.map(({ job }) => job)),
+    shotJob,
+    setJob,
+  ])
+  const pictureJudges = pictureRaw.map(scrub)
+  const judgeOf = new Map(judged.map(({ name }, index) => [name, pictureJudges[index]]))
+  const animations: AnimationResult[] = animationJobs.map(({ name }, index) => {
+    const one = scrub(animationRaw[index])
+    return { name, judge: one, pass: reaches(one.score, animationLimit) }
+  })
+  const shot = scrub(shotRaw)
   const screenshot: ScreenshotResult = {
     judge: shot,
     pass: reaches(shot.score, screenshotLimit),
     ...(sceneSlots(scene).some((slot) => !names.includes(slot)) ? { advisory: true as const } : {}),
   }
 
-  const judgedSet = judged.length === 0 ? undefined : await judge.judgeSet(judged, options)
   const set = judgedSet === undefined ? undefined : scrub(judgedSet)
 
   const { slots: slotGates, setGates } = await finalCheckGates({

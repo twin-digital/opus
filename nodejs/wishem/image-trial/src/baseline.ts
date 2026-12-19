@@ -14,6 +14,7 @@ import { RunError } from './config.js'
 import { writeContactSheets } from './sheet.js'
 import { finalCheck, gateOnlySlots, gateSetProblem, type SubmitResult } from './final-check.js'
 import { readJsonLines, readKey } from './gateway.js'
+import { createJudgeCache } from './judge-cache.js'
 import { ensureOperatorToken } from './model-command.js'
 import { createPricer, usdText, type Pricer } from './price.js'
 import { readRun } from './run.js'
@@ -856,7 +857,13 @@ export const runBaseline = async (
   const criteriaMark = host?.criteriaMark ?? facts.criteriaMark
   try {
     const judge = await loadJudge()
-    const judgeOptions = { call, criteriaMark, settings: facts.judge, encode: writePng }
+    const judgeOptions = {
+      call,
+      criteriaMark,
+      settings: facts.judge,
+      encode: writePng,
+      cache: createJudgeCache(join(run, PRIVATE, FOLDER, 'judge-cache')),
+    }
     const picks: BaselinePick[] = []
     const files = new Map<string, Uint8Array>()
     for (const unit of units) {

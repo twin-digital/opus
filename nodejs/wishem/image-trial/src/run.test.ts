@@ -224,12 +224,30 @@ describe('init makes the run folder', () => {
       await init(made)
 
       const saved = JSON.parse(await readFile(join(made.run, 'private', 'run.json'), 'utf8')) as RunConfig
-      expect(saved.judge).toEqual({ samples: 5, model: 'judge-model', checkModel: 'check-model' })
+      expect(saved.judge).toEqual({ samples: 5, model: 'judge-model', checkModel: 'check-model', concurrency: 4 })
       expect((await readRun(made.run)).judge.samples).toBe(5)
 
       const other = await setup({ judge: { samples: 2, model: 'judge-model', checkModel: 'check-model' } })
       await init(other)
       expect((await readRun(other.run)).judge.samples).toBe(2)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'records the judge concurrency 4 when the config has none, and keeps a value from 1 to 8',
+    async () => {
+      const made = await setup()
+      await init(made)
+      expect((await readRun(made.run)).judge.concurrency).toBe(4)
+
+      for (const concurrency of [1, 8]) {
+        const other = await setup({
+          judge: { samples: 3, model: 'judge-model', checkModel: 'check-model', concurrency },
+        })
+        await init(other)
+        expect((await readRun(other.run)).judge.concurrency).toBe(concurrency)
+      }
     },
     TEST_TIMEOUT_MS,
   )
@@ -436,6 +454,21 @@ describe('the run configuration', () => {
     ['limits', { runUsd: -1, slotUsd: 2, minutes: 90, modelCalls: 5 }, 'runUsd is not a number above 0'],
     ['gates', { palette: { maxColors: 'x' } }, 'palette.maxColors is not a number or a flag'],
     ['judge', { samples: 0, model: 'm', checkModel: 'c' }, 'samples is not a whole number above 0'],
+    [
+      'judge',
+      { samples: 5, model: 'm', checkModel: 'c', concurrency: 0 },
+      'judge.concurrency is not a whole number from 1 to 8',
+    ],
+    [
+      'judge',
+      { samples: 5, model: 'm', checkModel: 'c', concurrency: 9 },
+      'judge.concurrency is not a whole number from 1 to 8',
+    ],
+    [
+      'judge',
+      { samples: 5, model: 'm', checkModel: 'c', concurrency: 2.5 },
+      'judge.concurrency is not a whole number from 1 to 8',
+    ],
     ['designerModel', 7, 'is not a text'],
     ['baseline', 'yes', 'is not true or false'],
     ['leakCheck', 'maybe', 'is not on or off'],

@@ -33,7 +33,7 @@ export interface RunConfig {
   slots: readonly string[] | 'all'
   thresholds: { picture: number | null; animation: number | null; screenshot: number | null; set: number | null }
   gates: Readonly<Record<string, Readonly<Record<string, number | boolean>>>>
-  judge: { samples: number; model: string; checkModel: string }
+  judge: { samples: number; model: string; checkModel: string; concurrency?: number }
   /**
    * True when `evaluate` also makes the baseline arm. Absent means false.
    */
@@ -60,6 +60,11 @@ export const DEFAULT_AGENT_MODEL = 'claude-opus-5-5'
  * The judge samples of a run when the configuration file has no `judge.samples`.
  */
 export const DEFAULT_JUDGE_SAMPLES = 5
+
+/**
+ * The most judge asks that are open at one time when the configuration file has no `judge.concurrency`.
+ */
+export const DEFAULT_JUDGE_CONCURRENCY = 4
 
 /**
  * A fault of a command. The text has no name of the command: the command puts it in front. A `raw` fault is a line of
@@ -110,6 +115,9 @@ const isCountOrNull = (value: unknown): value is number | null => value === null
 
 const isPercent = (value: unknown): value is number | null =>
   value === null || (isNumber(value) && value >= 0 && value <= 100)
+
+const isConcurrency = (value: unknown): value is number =>
+  isNumber(value) && Number.isInteger(value) && value >= 1 && value <= 8
 
 const isFlagOrNumber = (value: unknown): value is number | boolean => typeof value === 'boolean' || isNumber(value)
 
@@ -210,6 +218,10 @@ export const parseConfig = (text: string, file: string, slotNames: () => Promise
       : inner(judgeTable, 'judge', 'samples', isCount, 'is not a whole number above 0'),
     model: inner(judgeTable, 'judge', 'model', isText, 'is not a text'),
     checkModel: inner(judgeTable, 'judge', 'checkModel', isText, 'is not a text'),
+    concurrency:
+      judgeTable.concurrency === undefined ?
+        DEFAULT_JUDGE_CONCURRENCY
+      : inner(judgeTable, 'judge', 'concurrency', isConcurrency, 'is not a whole number from 1 to 8'),
   }
   const baseline =
     data.baseline === undefined ?

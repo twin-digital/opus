@@ -9,6 +9,7 @@ import { readAssetSlots, slotFile } from '@thrashplay/wishem-trial-game'
 import { RunError } from './config.js'
 import { finalCheck, gateOnlySlots, gateSetProblem, type SlotResult, type SubmitResult } from './final-check.js'
 import { readGatewayRecord } from './gateway.js'
+import { createJudgeCache } from './judge-cache.js'
 import { lowestPrice, usdText } from './price.js'
 import { readRun, type RunFacts } from './run.js'
 
@@ -443,6 +444,7 @@ const submitLocked = async (run: string, options: SubmitOptions, clock: Clock): 
       call: (request) => host.ask(request),
       criteriaMark: host.criteriaMark,
       criteria,
+      cache: createJudgeCache(join(run, PRIVATE, 'judge-cache')),
     })
     const problem = [
       ...done.slots.map((slot) => slot.judge),

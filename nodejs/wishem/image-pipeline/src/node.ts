@@ -169,6 +169,8 @@ export interface Judge {
   screenshotJudgeSystemText(criteria: string): string
   scaleUp(p: Rgba): Rgba
   samplesOf(settings: JudgeSettings): number
+  concurrencyOf(settings: JudgeSettings): number
+  createLimiter(limit: number): Limiter
   judgeVersion(settings: JudgeSettings, criteriaMark: string): string
   judgePictures(pictures: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult[]>
   judgeSet(set: readonly NamedPicture[], o: JudgeOptions): Promise<JudgeResult>
@@ -205,6 +207,28 @@ export interface JudgeSettings {
   samples?: number
   model?: string
   checkModel?: string
+  /**
+   * The most model asks open at one time: a whole number from 1 to 8, else 1.
+   */
+  concurrency?: number
+}
+
+/**
+ * The judge results of earlier asks. The host gives the key of an ask and keeps the results.
+ */
+export interface JudgeCache {
+  keyOf: (request: ModelRequest, judge: string) => string
+  get: (key: string) => Promise<JudgeResult | undefined>
+  put: (key: string, result: JudgeResult) => Promise<void>
+}
+
+/**
+ * A limit on the asks that are open at one time. A rate limit error lowers it.
+ */
+export interface Limiter {
+  readonly limit: number
+  run: <T>(task: () => Promise<T>) => Promise<T>
+  lower: (from: number) => void
 }
 
 export interface Bundle {
@@ -216,6 +240,10 @@ export interface Bundle {
   tokens: number
   judge: string
   problem?: string
+  /**
+   * True when the result is from the cache: the judge made no model ask for it.
+   */
+  cached?: true
 }
 
 export interface JudgeResult extends Bundle {
@@ -227,6 +255,9 @@ export interface JudgeOptions {
   criteriaMark: string
   settings: JudgeSettings
   encode: (p: Rgba) => Uint8Array
+  limiter?: Limiter
+  cache?: JudgeCache
+  sleep?: (ms: number) => Promise<void>
 }
 
 const loadJudgeFile = async (): Promise<Judge> => {
