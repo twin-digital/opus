@@ -248,7 +248,8 @@ const isExecutableFile = async (file: string): Promise<boolean> => {
  */
 export const resolveDriver = async (command: string): Promise<string | undefined> => {
   if (command.includes('/')) {
-    return resolve(command)
+    const file = resolve(command)
+    return (await isExecutableFile(file)) ? file : undefined
   }
   for (const folder of (process.env.PATH ?? '').split(delimiter)) {
     if (folder === '' || !isAbsolute(folder)) {
@@ -338,7 +339,12 @@ export const preflight = async (
   const shot = join(work, 'preflight', 'shot.png')
   const driver = await resolveDriver(options.driver ?? DRIVER_NAME)
   if (driver === undefined) {
-    checks.push({ name: 'screenshot', pass: false, reason: `${DRIVER_NAME} is not on the PATH` })
+    const command = options.driver ?? DRIVER_NAME
+    checks.push({
+      name: 'screenshot',
+      pass: false,
+      reason: command.includes('/') ? `${command} is not an executable file` : `${DRIVER_NAME} is not on the PATH`,
+    })
     return finish()
   }
   found.driver = driver

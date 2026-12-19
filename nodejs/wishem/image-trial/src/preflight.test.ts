@@ -285,7 +285,11 @@ describe('preflight driver on the PATH', () => {
   const originalPath = process.env.PATH
 
   afterEach(() => {
-    process.env.PATH = originalPath
+    if (originalPath === undefined) {
+      delete process.env.PATH
+    } else {
+      process.env.PATH = originalPath
+    }
   })
 
   it('records the absolute path of wishem-driver from the PATH', { timeout: TEST_TIMEOUT_MS }, async () => {
@@ -328,6 +332,23 @@ describe('preflight driver on the PATH', () => {
 
       expect(ran.code).toBe(1)
       expect(ran.out).toEqual(['screenshot: fail: wishem-driver is not on the PATH', 'preflight: fail'])
+      expect(await exists(world.claudeRecord)).toBe(false)
+      expect((await readRecord(world)).driver).toBeUndefined()
+    },
+  )
+
+  it(
+    'fails screenshot and starts no Claude command when the explicit driver path does not exist',
+    { timeout: TEST_TIMEOUT_MS },
+    async () => {
+      const world = await makeWorld()
+      behave(world, { lines: goodLines(world, 'red') })
+      const missing = join(world.base, 'missing', 'wishem-driver')
+
+      const ran = await cli(world, ['preflight'], { colour: 'red', driver: missing })
+
+      expect(ran.code).toBe(1)
+      expect(ran.out).toEqual([`screenshot: fail: ${missing} is not an executable file`, 'preflight: fail'])
       expect(await exists(world.claudeRecord)).toBe(false)
       expect((await readRecord(world)).driver).toBeUndefined()
     },
