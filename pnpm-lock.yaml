@@ -157,8 +157,8 @@ catalogs:
       specifier: ^7.0.6
       version: 7.0.6
     image-size:
-      specifier: 2.0.2
-      version: 2.0.2
+      specifier: 2.0.3
+      version: 2.0.3
     jsonc-parser:
       specifier: ^3.3.1
       version: 3.3.1
@@ -3361,7 +3361,7 @@ importers:
         version: 17.12.0
       image-size:
         specifier: 'catalog:'
-        version: 2.0.2
+        version: 2.0.3
       pngjs:
         specifier: 'catalog:'
         version: 7.0.0
@@ -4186,7 +4186,7 @@ importers:
         version: link:../hub
       image-size:
         specifier: 'catalog:'
-        version: 2.0.2
+        version: 2.0.3
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -11322,10 +11322,9 @@ packages:
     resolution: {integrity: sha512-BAg6QkE8W+TuQLrrw0Ugr7HegXduRuuj8/ti2kSOc+jz1dmx8/WNcjr6XGnq5YpDWxFwwaavqD0+jIUOKelTsw==}
     engines: {node: '>= 4'}
 
-  image-size@2.0.2:
-    resolution: {integrity: sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w==}
-    engines: {node: '>=16.x'}
-    deprecated: Use latest 2.x please
+  image-size@2.0.3:
+    resolution: {integrity: sha512-9BJAtVCBth+76NwqnEfWr3PiRnYhbquk6K/USuQ1GQajz5NgLzO7tNsnoNjHfO7LuftgkBf+CCH6j28hjMbIYQ==}
+    engines: {node: '>=18'}
     hasBin: true
 
   imapflow@1.7.6:
@@ -14458,18 +14457,6 @@ packages:
     resolution: {integrity: sha512-FdNA4RyH1L43TlvGG8qOMIfcEczwA5ij+zLXUy3Z83CjxhLvcV7/Q/8pk22wnCgYw7PJhtK+7lhO+qqyT4NdvQ==}
     engines: {node: '>=16.14'}
 
-  ws@8.21.2:
-    resolution: {integrity: sha512-54dMVAo4WIe6SKy3vBgN+9bJZqqQ8IMRevAkOLQALhi49qkkQDQfWdAZ8KQlXiEabw88ARXXdUrlvtbKQX+aKw==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.4:
     resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
@@ -15213,7 +15200,7 @@ snapshots:
       deepmerge: 4.3.1
       dotenv: 16.6.1
       openai: 6.42.0(ws@8.23.4)(zod@3.25.76)
-      ws: 8.21.2
+      ws: 8.23.4
       zod: 3.25.76
       zod-to-json-schema: 3.25.2(zod@3.25.76)
     transitivePeerDependencies:
@@ -15229,7 +15216,7 @@ snapshots:
       deepmerge: 4.3.1
       dotenv: 17.4.2
       openai: 6.42.0(ws@8.23.4)(zod@4.6.7)
-      ws: 8.21.2
+      ws: 8.23.4
       zod: 4.6.7
       zod-to-json-schema: 3.25.2(zod@4.6.7)
     transitivePeerDependencies:
@@ -20692,7 +20679,7 @@ snapshots:
 
   ignore@7.0.6: {}
 
-  image-size@2.0.2: {}
+  image-size@2.0.3: {}
 
   imapflow@1.7.6:
     dependencies:
@@ -23978,8 +23965,6 @@ snapshots:
     dependencies:
       js-yaml: 4.3.1
       write-file-atomic: 5.0.1
-
-  ws@8.21.2: {}
 
   ws@8.23.4: {}
 

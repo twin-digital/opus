@@ -52,7 +52,7 @@ catalog:
   '@modelcontextprotocol/server': ^2.4.0
   globals: ^17.0.0
   ignore: ^7.0.6
-  image-size: 2.0.2
+  image-size: 2.0.3
   jsonc-parser: ^3.3.1
   lodash-es: ^4.17.22
   '@playwright/test': 1.65.1
