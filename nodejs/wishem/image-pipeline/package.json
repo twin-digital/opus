@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-image-pipeline",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "The image pipeline of Wishem: the model, the stage types, and the mark of a stage. The root entry runs with no Node.js API.",
   "type": "module",
   "exports": {
