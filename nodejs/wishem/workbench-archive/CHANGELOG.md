@@ -1,5 +1,351 @@
 # @thrashplay/wishem
 
+## 0.7.0
+
+### Minor Changes
+
+- 31256af: Add the command `wishem id <kind>`: it prints a new ID.
+- 31256af: `wishem new` writes `PROJECT-GUIDE.md` into a new project, and `README.txt` names it and the command `wishem id`.
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- b8275d8: Show the problems of the run in the problems panel of the workbench page: the fault of a script with its line, a script that waits, a task that fails, and the run state `Failed`.
+- b8275d8: Add the specimen "Problems, rows of the run" to the style guide, and document the rows of the run in the README, the designer guide, and the architecture document.
+- b8275d8: Add the e2e mode `--run-problems`, the fixture `run-problems`, and the project `run-problems` with the test guide of the rows of the run in the problems panel.
+- 34b4dab: Add the section "A row goes to its thing" to the designer guide and to the test guide of the milestone Manual game creation R1.
+- b0682e1: Bump the dependents of `@thrashplay/wishem-workbench-app` for the filters and the sort of the problems panel.
+- 1edeff5: The workbench archive holds the start script that runs the code check of the product files.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 4795873: Ship the tool server with the new tool `duplicateEntity`.
+- 975c5b6: Use the new part `changes` of `@thrashplay/wishem-agent`.
+- 681537d: Update for the scope of the styles of a view in `@thrashplay/wishem-workbench-app`.
+- 681537d: The archive builds `scripts/stage-scope.js`, so that an installed workbench puts its CSS in the workbench scope.
+- 690370a: Bump for the dependency changes of #1661.
+- bae6a32: Update for the code editor of the workbench and the save of code through the tool server (#1662).
+- 34ce665: `wishem workbench` starts with a product model that is not correct.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 71ade0d: Depend on the new `agent` and `workbench-app` with the buttons `New script` and `New view`. No code of these packages changes.
+- c59a862: The installed workbench selects an entity on the stage.
+- b679c4d: Bump for the dependency changes of #1673.
+- 073b09a: Bump for the dependency changes of #1900.
+- bbbbea3: Dependents of `@thrashplay/wishem-agent` and `@thrashplay/wishem-workbench-app` take the asset row actions (#1907).
+- bbbbea3: Dependents of `@thrashplay/wishem-ui` take the Menu fix (#1907).
+- 335b210: Bump for the dependency changes of #1918.
+- 80efb42: Bump the version of each package that depends on a changed Wishem package.
+- 5d99560: Bump the version of each package that depends on a changed Wishem package.
+- a26da2c: Bump the version of each package that depends on a changed Wishem package.
+- 425a07a: Add the guide topic `stage-types`, and tell the agent in the system prompt that a step of an image asset is a stage type.
+- 15c8c80: Update to the new task option `partial` and the new stage type `Generate`.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- dae612e: Bump for the dependency change of #2391.
+- 1472bb8: Bump the version of each package that depends on a changed Wishem package.
+- d57a6f5: Bump the version of each package that depends on a changed Wishem package.
+- 1e56005: Update the workbench app dependency after the fix of its UI test run.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 1095875: Update the dependencies on the packages of the judge stages.
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+- c09ac7b: Bump the version of each package that depends on a changed Wishem package.
+- 815faad: Bump the version of each package that depends on a changed Wishem package.
+- f7d3733: Bump the version of each package that depends on a changed Wishem package.
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 6ebb1bc: Bump the version of each package that depends on a changed Wishem package.
+- 3a2deb3: Raise the length limit of a judge note from 200 to 500 characters, so the leak check does not refuse each bundle of notes that only describe the pictures.
+- 700f5e5: Set `judge.samples` of the example run configuration to 5, so the final check at submit judges each picture and the set with 5 samples.
+- 700f5e5: Give the slot name and the size of a picture to the picture judge, in the in-app Judge stage and in the final check at submit.
+- 69d50e6: Remove the trial gates (size, alpha, palette, margin, body, set palette, pair, series) from the stage types of Wishem, so the in-app agent cannot offer or add them. The final check at submit runs the gates, and a failed gate gives its name, its slot, and its measured values. Remove the margin and fill gate and its setting `margin` from the final check. Add the measure of stock steps against written steps, and the four models of the run to the report.
+  
+  The in-app agent runs with the model of the run config (`agentModel`, default `claude-opus-5-5`). The Claude adapter gives it to `claude` with `--model`, and `run.json` records it with the other three models.
+- a62afa0: Bump the version of each package that depends on a changed Wishem package.
+- 0baf975: The guide test of the installed workbench expects the part product-load in the link of the workbench.
+- fc78c02: Dependent of `@thrashplay/wishem-workbench-app`. No change of behavior.
+- 27d3024: Bump for the dependency changes of #2651.
+- 37af4e2: Bump for the dependency changes of #2665.
+- ef0308e: Dependency bump: the image pipeline, the trial game, and the image trial change.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- 3a45bbb: `Replace image` of an image asset sets `file` of the first stage of its pipeline when that stage is a `File` stage. The new picture is no longer lost when the pipeline has more stages.
+- Updated dependencies [b660b44]
+- Updated dependencies [b660b44]
+- Updated dependencies [b660b44]
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [b8275d8]
+- Updated dependencies [b8275d8]
+- Updated dependencies [b8275d8]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [34b4dab]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [b0682e1]
+- Updated dependencies [1edeff5]
+- Updated dependencies [1edeff5]
+- Updated dependencies [1edeff5]
+- Updated dependencies [1edeff5]
+- Updated dependencies [1edeff5]
+- Updated dependencies [1edeff5]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [681537d]
+- Updated dependencies [681537d]
+- Updated dependencies [681537d]
+- Updated dependencies [681537d]
+- Updated dependencies [681537d]
+- Updated dependencies [690370a]
+- Updated dependencies [690370a]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [bae6a32]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [71ade0d]
+- Updated dependencies [c59a862]
+- Updated dependencies [c59a862]
+- Updated dependencies [c59a862]
+- Updated dependencies [c59a862]
+- Updated dependencies [31256af]
+- Updated dependencies [31256af]
+- Updated dependencies [31256af]
+- Updated dependencies [31256af]
+- Updated dependencies [b679c4d]
+- Updated dependencies [b679c4d]
+- Updated dependencies [b679c4d]
+- Updated dependencies [b679c4d]
+- Updated dependencies [073b09a]
+- Updated dependencies [073b09a]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [335b210]
+- Updated dependencies [335b210]
+- Updated dependencies [80efb42]
+- Updated dependencies [80efb42]
+- Updated dependencies [5d99560]
+- Updated dependencies [5d99560]
+- Updated dependencies [a26da2c]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [dae612e]
+- Updated dependencies [dae612e]
+- Updated dependencies [1472bb8]
+- Updated dependencies [1472bb8]
+- Updated dependencies [d57a6f5]
+- Updated dependencies [d57a6f5]
+- Updated dependencies [a63cedd]
+- Updated dependencies [cdd308b]
+- Updated dependencies [59c9e24]
+- Updated dependencies [1e56005]
+- Updated dependencies [1e56005]
+- Updated dependencies [1e56005]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [c09ac7b]
+- Updated dependencies [c09ac7b]
+- Updated dependencies [815faad]
+- Updated dependencies [815faad]
+- Updated dependencies [f7d3733]
+- Updated dependencies [f7d3733]
+- Updated dependencies [b92b9e6]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [6ebb1bc]
+- Updated dependencies [6ebb1bc]
+- Updated dependencies [fd71040]
+- Updated dependencies [24283a6]
+- Updated dependencies [3a2deb3]
+- Updated dependencies [700f5e5]
+- Updated dependencies [69d50e6]
+- Updated dependencies [a62afa0]
+- Updated dependencies [a62afa0]
+- Updated dependencies [fc78c02]
+- Updated dependencies [fc78c02]
+- Updated dependencies [fc78c02]
+- Updated dependencies [fc78c02]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [37af4e2]
+- Updated dependencies [37af4e2]
+- Updated dependencies [37af4e2]
+- Updated dependencies [ef0308e]
+- Updated dependencies [ef0308e]
+- Updated dependencies [ef0308e]
+- Updated dependencies [23caeb9]
+- Updated dependencies [23caeb9]
+- Updated dependencies [268b760]
+- Updated dependencies [fa7b89d]
+- Updated dependencies [2ed65be]
+- Updated dependencies [68f01fd]
+- Updated dependencies [d2a4c78]
+- Updated dependencies [43d6d03]
+- Updated dependencies [a63dcad]
+- Updated dependencies [3ee8699]
+- Updated dependencies [0199be9]
+- Updated dependencies [054cf13]
+- Updated dependencies [96c7132]
+- Updated dependencies [b4f9a9d]
+- Updated dependencies [9f02892]
+- Updated dependencies [3a45bbb]
+- Updated dependencies [bb94e63]
+- Updated dependencies [a4ecc04]
+- Updated dependencies [52a7eca]
+- Updated dependencies [7c30c5b]
+- Updated dependencies [fe98f14]
+- Updated dependencies [f494525]
+- Updated dependencies [a26da2c]
+  - @thrashplay/wishem-construct-manager@0.7.0
+  - @thrashplay/wishem-workbench-app@0.7.0
+  - @thrashplay/wishem-agent@1.0.0
+  - @thrashplay/wishem-command@0.5.2
+  - @thrashplay/wishem-image-pipeline@1.0.0
+  - @thrashplay/wishem-pixi-page@0.1.7
+  - @thrashplay/wishem-product-build@0.5.2
+  - @thrashplay/wishem-renderer-godot@0.3.5
+  - @thrashplay/wishem-three-renderers@0.2.6
+  - @thrashplay/wishem-windows-export@0.1.2
+  - @thrashplay/wishem-workbench@0.3.0
+  - @thrashplay/wishem-update@0.7.0
+  - @thrashplay/wishem-sample-product@0.4.2
+  - @thrashplay/wishem-ui@0.5.0
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-clock@0.1.5
+  - @thrashplay/wishem-host-nodejs@0.6.0
+  - @thrashplay/wishem-renderer-pixi@0.3.3
+  - @thrashplay/wishem-renderer-react@0.5.2
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+  - @thrashplay/wishem-fake-image-service@0.2.0
+  - @thrashplay/wishem-browser-server@0.3.1
+
 ## 0.6.2
 
 ### Patch Changes
