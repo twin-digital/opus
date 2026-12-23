@@ -2302,10 +2302,10 @@ importers:
         version: link:../shared
       '@hono/node-server':
         specifier: ^2.0.0
-        version: 2.1.6(hono@4.13.16)
+        version: 2.1.6(hono@4.13.26)
       '@hono/zod-validator':
         specifier: ^0.9.0
-        version: 0.9.0(hono@4.13.16)(zod@4.6.7)
+        version: 0.9.0(hono@4.13.26)(zod@4.6.7)
       better-sqlite3:
         specifier: ^13.0.0
         version: 13.0.3
@@ -2317,7 +2317,7 @@ importers:
         version: 173.0.0(supports-color@8.1.1)
       hono:
         specifier: ^4.10.6
-        version: 4.13.16
+        version: 4.13.26
       imapflow:
         specifier: ^1.7.1
         version: 1.7.6
@@ -2496,7 +2496,7 @@ importers:
         version: 2.1.1
       hono:
         specifier: ^4.10.6
-        version: 4.13.16
+        version: 4.13.26
       lucide-react:
         specifier: ^1.17.0
         version: 1.37.0(react@19.2.8)
@@ -11231,8 +11231,12 @@ packages:
   hnswlib-node@3.0.0:
     resolution: {integrity: sha512-fypn21qvVORassppC8/qNfZ5KAOspZpm/IbUkAtlqvbtDNnF5VVk5RWF7O5V6qwr7z+T3s1ePej6wQt5wRQ4Cg==}
 
-  hono@4.13.16:
-    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
+    engines: {node: '>=16.9.0'}
+
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.0.1:
@@ -15706,13 +15710,17 @@ snapshots:
 
   '@gwhitney/detect-indent@7.0.1': {}
 
-  '@hono/node-server@2.1.6(hono@4.13.16)':
+  '@hono/node-server@2.1.6(hono@4.13.26)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.26
 
-  '@hono/zod-validator@0.9.0(hono@4.13.16)(zod@4.6.7)':
+  '@hono/node-server@2.1.6(hono@4.13.27)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.27
+
+  '@hono/zod-validator@0.9.0(hono@4.13.26)(zod@4.6.7)':
+    dependencies:
+      hono: 4.13.26
       zod: 4.6.7
 
   '@humanfs/core@0.19.2':
@@ -16171,9 +16179,9 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
-      '@hono/node-server': 2.1.6(hono@4.13.16)
+      '@hono/node-server': 2.1.6(hono@4.13.27)
       '@modelcontextprotocol/server': 2.4.0
-      hono: 4.13.16
+      hono: 4.13.27
 
   '@modelcontextprotocol/server@2.4.0':
     dependencies:
@@ -20575,7 +20583,9 @@ snapshots:
       bindings: 1.5.0
       node-addon-api: 8.5.0
 
-  hono@4.13.16: {}
+  hono@4.13.26: {}
+
+  hono@4.13.27: {}
 
   hookable@6.0.1: {}
 
