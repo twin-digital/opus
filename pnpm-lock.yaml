@@ -187,8 +187,8 @@ catalogs:
       specifier: ^7.7.3
       version: 7.8.5
     serverless:
-      specifier: 4.40.0
-      version: 4.40.0
+      specifier: 4.48.0
+      version: 4.48.0
     ts-node:
       specifier: ^10.9.2
       version: 10.9.2
@@ -246,7 +246,7 @@ importers:
         version: 3.9.6
       serverless:
         specifier: 'catalog:'
-        version: 4.40.0
+        version: 4.48.0
       sherif:
         specifier: ^1.11.1
         version: 1.13.0
@@ -371,7 +371,7 @@ importers:
         version: 2.8.0
       serverless:
         specifier: 'catalog:'
-        version: 4.40.0
+        version: 4.48.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -699,7 +699,7 @@ importers:
         version: 2.8.0
       serverless:
         specifier: 'catalog:'
-        version: 4.40.0
+        version: 4.48.0
       tsdown:
         specifier: 'catalog:'
         version: 0.18.3(typescript@6.0.3)
@@ -13365,8 +13365,8 @@ packages:
     resolution: {integrity: sha512-xRXBn0pPqQTVQiC8wyQrKs2MOlX24zQ0POGaj0kultvoOCstBQM5yvOhAVSUwOMjQtTvsPWoNCHfPGwaaQJhTw==}
     engines: {node: '>= 18'}
 
-  serverless@4.40.0:
-    resolution: {integrity: sha512-5PePQZRgJPbyfSjrZUWL7ys7U50t69EeBhokZnAe3CPedPsFGiVcn0aJHi91dYJDluWfYMDJY5zizkBPp1XHgA==}
+  serverless@4.48.0:
+    resolution: {integrity: sha512-F1FuxkZW4+hDJryZgbLe5eEcqw9ZBT0DG991SXvNsrnN8wRv2KkHvIeh7Wya7f9skfjOvyb97nwgq8a54GfKNQ==}
     engines: {node: '>=18.17.0'}
     hasBin: true
 
@@ -14078,12 +14078,12 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  undici@6.27.0:
-    resolution: {integrity: sha512-YmfV3YnEDzXRC5lZ2jWtWWHKGUm1zIt8AhesR1tens+HTNv+YZlN/dp6G727LOvMJ8xjP9Be7Y2Sdr96LDm+pg==}
-    engines: {node: '>=18.17'}
-
   undici@6.28.0:
     resolution: {integrity: sha512-LIY910g9TI13YS95lrMFrs8Rm/u/irgHeTWoKCoteeJ04CUJ92eEfj0rVn+7VKMPBpUPiUoBKfhNyLI23EE/KA==}
+    engines: {node: '>=18.17'}
+
+  undici@6.29.1:
+    resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
     engines: {node: '>=18.17'}
 
   undici@8.10.0:
@@ -22841,10 +22841,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  serverless@4.40.0:
+  serverless@4.48.0:
     dependencies:
-      rimraf: 5.0.10
-      undici: 6.27.0
+      undici: 6.29.1
 
   set-blocking@2.0.0: {}
 
@@ -23580,9 +23579,9 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  undici@6.27.0: {}
-
   undici@6.28.0: {}
+
+  undici@6.29.1: {}
 
   undici@8.10.0: {}
 
