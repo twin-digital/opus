@@ -61,7 +61,7 @@
     "@thrashplay/wishem-windows-export": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
-    "pnpm": "11.25.0",
+    "pnpm": "12.27.0",
     "semver": "catalog:",
     "vite": "catalog:"
   },
