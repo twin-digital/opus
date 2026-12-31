@@ -1,5 +1,47 @@
 # @thrashplay/wishem-scripts
 
+## 0.7.0
+
+### Minor Changes
+
+- 425a07a: Write the type `Settings` into the generated file of a script whose sidecar has the key `stage`.
+- 15c8c80: A task with the option `partial` can give its result after a stop and after its time limit.
+- 15c8c80: Each stage task has the option `partial`.
+- 15c8c80: Add the stage type `Asset`.
+- 1095875: Add the types of the model service of a task, `ModelCommandError`, and the score and sample logic of the judge.
+- 1095875: Add the field `model` of a stage, the model service of a task over the task process, and the gate for a stage that asks a model.
+- 1095875: Add `renote` to `StageOutcome`: the notes of `make` replace the notes of a picture that `runs` holds, and the reserved notes stay.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+
+### Patch Changes
+
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 445a64a: A picture that a stage dropped in an earlier run and that passes now gets the notes that `make` gives, for example `check` `pass` (#2504).
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 53e6843: A stage with a model service records the criteria mark of the service in the note `criteria`. A stage with `each` judges each input picture again when the criteria mark changes.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+  - @thrashplay/wishem-core@0.6.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -1,5 +1,69 @@
 # @thrashplay/wishem-workbench
 
+## 0.3.0
+
+### Minor Changes
+
+- 445a64a: The workbench model holds the definitions of the eight check stage types (#2504).
+- 1095875: Add the component types of the stage types Judge and Set judge.
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 425a07a: Update the Wishem dependencies for stage types of a wish.
+- 15c8c80: Update to the new task option `partial` and the new stage type `Generate`.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 683d7f7: Add the type `Services` with the field `image`, and let `Generate` read it and send the header `x-wishem-target` (#2506).
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 69d50e6: Remove the trial gates (size, alpha, palette, margin, body, set palette, pair, series) from the stage types of Wishem, so the in-app agent cannot offer or add them. The final check at submit runs the gates, and a failed gate gives its name, its slot, and its measured values. Remove the margin and fill gate and its setting `margin` from the final check. Add the measure of stock steps against written steps, and the four models of the run to the report.
+  
+  The in-app agent runs with the model of the run config (`agentModel`, default `claude-opus-5-5`). The Claude adapter gives it to `claude` with `--model`, and `run.json` records it with the other three models.
+- 27d3024: Bump for the dependency changes of #2651.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [27d3024]
+- Updated dependencies [23caeb9]
+- Updated dependencies [68f01fd]
+  - @thrashplay/wishem-command@0.5.2
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-scripts@0.7.0
+
 ## 0.2.5
 
 ### Patch Changes

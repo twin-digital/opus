@@ -1,5 +1,21 @@
 # @thrashplay/wishem-core
 
+## 0.6.0
+
+### Minor Changes
+
+- 4795873: The new function `duplicateEntity` gives the copy of an entity (#1654).
+- 34ce665: Add the load part (`createModelLoad`, `isModelLoaded`) and the held store (`holdStore`): a store that refuses each input until its loader replaces the model.
+- 4868ca5: Add `typeLabels` and `entityNames`. `entityNames` gives the text of each entity: the name, or the labels of its component types with a number for each repeat, or `No components`.
+- 4868ca5: The label of the thing of a model problem for an entity with a name is `<name> (<short ID>)`. An entity with no name keeps `Entity <short ID>`.
+- 4868ca5: Add the input `set-entity-name` and `storeInputs(id).setEntityName`. The input names an entity with each rule of `set-asset-name`.
+
+### Patch Changes
+
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- Updated dependencies [975c5b6]
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.5.0
 
 ### Minor Changes
