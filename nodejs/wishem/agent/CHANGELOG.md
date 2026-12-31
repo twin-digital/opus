@@ -1,5 +1,172 @@
 # @thrashplay/wishem-agent
 
+## 1.0.0
+
+### Major Changes
+
+- 975c5b6: Change the part `changes`: it holds `last` with a label, `limit`, `next`, and `action` in place of `undo`. Add the inputs `changes/redo` and `changes/group`, and the report `state`. The change runner sends a marked `hub/rewind` for `changes/redo`.
+
+### Minor Changes
+
+- 4795873: Add the agent tool `duplicateEntity`, which adds a copy of an entity with new IDs.
+- bae6a32: `ToolServer.saveCode` writes the code file of a script or a view for a person after a check, with the source `code-editor`. It writes also when the check finds problems, and gives `saved`, `unchanged`, `changed`, or `refused`.
+- 34ce665: Refuse the play tests (`playTest`, `keepPlayTest`, and `runPlayTests`) while the product model on the disk is not correct.
+- 4868ca5: Give `name` to each entity in the result of the tool `query`, after `id`. An entity with no name has no key `name`.
+- 4868ca5: Add the tool `setEntityName`. It gives a name to an entity in one call, and an empty name clears the name.
+- 71ade0d: Add `ToolServer.newCode` and `ToolServer.addProps`: they write a new script or view of a product type with its sidecar and its prop map, and add the props of fields to a sidecar. Add the templates `scriptTemplate` and `viewTemplate` and `addPropNames`.
+- 31256af: Add the guide of a project `project-guide/PROJECT-GUIDE.md` with the format of each file and one example game, `PROJECT_GUIDE_FILE` (subpath `project-guide`), and shared parts in the guide topics `model-contract`, `script-api`, `view-api`, and `sidecars`.
+- bbbbea3: The tool `setAssetName` sets the name of an asset (#1907).
+- 425a07a: The agent gets the tool `addStageType`, which adds a stage type to the project.
+- 425a07a: A stage script can import the value `stage` of `@thrashplay/wishem-scripts`, and the code check gives the problems of the stage.
+- 425a07a: `writeScript` accepts the key `stage` of the sidecar.
+- 425a07a: Add the tool `deriveStageType`, which copies a stage type of Wishem into the project.
+- 425a07a: Add the guide topic `stage-types`, and tell the agent in the system prompt that a step of an image asset is a stage type.
+- 15c8c80: Add reference pictures that follow an image asset or a stage, with the action and the agent tool `setReferences`.
+- 15c8c80: Record the real answers of PixelLab for `generate-image-v2` and `edit-images-v2` in the guide topic `pixellab`.
+- 15c8c80: Describe `Generate`, `setReferences`, and the costs in the guide topic `image-pipeline`.
+- 15c8c80: The guide no longer has the topics `generators` and `image-filters`. The topic `tasks` gives `eachImage` and its cache. The system prompt has no rule that names the removed topics. `call-tools.ts` has no option `--topic` and no option `--service`: give the calls with `--calls <file>`.
+  
+  This closes #1931.
+- 3759c46: Add the tools `listPipelineStates`, `restorePipelineState`, `removePictures`, `collectGarbage`, and `promotePicture`, the option `history` of `startToolServer`, and the guide text of the earlier states.
+- 445a64a: The image pipeline guide topic describes the check stage types, their settings, and the unit of each setting (#2504).
+- 445a64a: `readPipeline` gives the state fields of each stage that have a value as `state`, for example `result` of a check stage (#2504).
+- 1095875: Add the section of the stage types Judge and Set judge to the guide topic of the image pipeline.
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- 34b4dab: Bump for the dependency changes of #1640.
+- b0682e1: The toolkit table of the topic `view-api` lists `ToggleButton`.
+- 1edeff5: The code check of a view answers an asset that the code part holds (for example a CSS file) as a file, and parses no text of it.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Mark the `hub/rewind` of a wish undo with `step: 'undo'` and the `redo` target before the input `agent/undo`.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 71ade0d: Make each input of the source `code-new` one change step, so `Undo last change` removes only the last new file or the last added props.
+- 31256af: The guide of a project gives the steps of a first game in the page.
+- b679c4d: Bump for the dependency changes of #1673.
+- 335b210: Bump for the dependency changes of #1918.
+- a26da2c: Bump the version of each package that depends on a changed Wishem package.
+- 425a07a: `removeComponentType` refuses a stage type that a pipeline uses.
+- 15c8c80: `deriveStageType` copies the helper files of the script and of the view, skips a file with the same content, and refuses a file with a different content.
+- 3759c46: Add the route `GET /@wishem/pipeline-states`, the queries `ensure=1` and `to=product` of the route `POST /@wishem/pipeline-bytes`, and `ensure` and `copyToProduct` of the page host. The start attaches the history of the earlier states, gives it to the tool server, and ensures a hash in the two byte storages.
+- dae612e: Check an approved paid run after the hold before the send, so a setting that changes during the hold stops the run (#2391).
+- d57a6f5: `runStage` waits for the load of a new script until the call limit, and then runs the stage.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- fb054dd: The baseline arm of the image trial sends only the art direction of the brief (the sections `The world` and `Requirements`) and the name, size, and role of the slot. It records `baselinePromptLength` in `run.json`.
+- 7669796: The judge makes no leak check and holds back no note: it cuts a note to 500 characters and passes the notes of the nearest sample on. The configuration of an image trial gets `judge.samples` 5 as default and the key `baseline`. A submit freezes the pair and series slots, so the gates `pair` and `series` run for a run of a few slots. `evaluate` makes the baseline arm when `baseline` is true, and records it in `run.json`.
+  
+  A submit, an evaluate, and the baseline arm replace each run of 5 words that a note shares with the criteria with `[removed]`. A set gate with a member slot that is not in the run is advisory. The baseline arm uses the same gate files.
+  
+  The model host replaces each run of 5 words of the criteria in a model answer with `[removed]`, one JSON string at a time. `scrubNote` moves to `@thrashplay/wishem-scripts`.
+  
+  The key `leakCheck` of the run configuration (`on` or `off`, default `on`) turns off the word-for-word scrub of the judge notes in the final check and in the model host of the run. `run.json` records the value.
+  
+  `init` records the sha256 of each slot file in `run.json` (`startSlots`). `submit` refuses, with no submit counted and no judge call, a slot whose file still has the starting bytes.
+  
+  With the leak check off, the model host returns each answer unchanged. The made-in-Wishem check decides by the source stage of the asset: a hand edit or a step that the designer wrote after a `Generate` stage passes. `evaluate` records each written step in `run.json` (`writtenSteps`).
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 3a2deb3: Raise the length limit of a judge note from 200 to 500 characters, so the leak check does not refuse each bundle of notes that only describe the pictures.
+- 700f5e5: Give the slot name and the size of a picture to the picture judge, in the in-app Judge stage and in the final check at submit.
+- 69d50e6: Remove the trial gates (size, alpha, palette, margin, body, set palette, pair, series) from the stage types of Wishem, so the in-app agent cannot offer or add them. The final check at submit runs the gates, and a failed gate gives its name, its slot, and its measured values. Remove the margin and fill gate and its setting `margin` from the final check. Add the measure of stock steps against written steps, and the four models of the run to the report.
+  
+  The in-app agent runs with the model of the run config (`agentModel`, default `claude-opus-5-5`). The Claude adapter gives it to `claude` with `--model`, and `run.json` records it with the other three models.
+- 27d3024: Bump for the dependency changes of #2651.
+- 37af4e2: Bump for the dependency changes of #2665.
+- ef0308e: Dependency bump: the image pipeline, the trial game, and the image trial change.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+- 3ee8699: Make slow unit tests faster: the fake model converts each colour one time, and two tests wait for shorter time limits.
+- 0199be9: The pipeline history gets `ready()`. `listStates`, `removePictures`, and `collectGarbage` wait for the history file before they read the states.
+- 3a45bbb: `Replace image` of an image asset sets `file` of the first stage of its pipeline when that stage is a `File` stage. The new picture is no longer lost when the pipeline has more stages.
+- bb94e63: An approval of a run no longer fails only because the file path of an imported image appeared after the question.
+- fe98f14: The tests of `link-rewind` and of the check stop use short time limits. The default limits do not change.
+- Updated dependencies [b660b44]
+- Updated dependencies [b660b44]
+- Updated dependencies [b8275d8]
+- Updated dependencies [34b4dab]
+- Updated dependencies [b0682e1]
+- Updated dependencies [4795873]
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [b679c4d]
+- Updated dependencies [bbbbea3]
+- Updated dependencies [a26da2c]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [425a07a]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [15c8c80]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [3759c46]
+- Updated dependencies [cdd308b]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [445a64a]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [1095875]
+- Updated dependencies [683d7f7]
+- Updated dependencies [683d7f7]
+- Updated dependencies [fb054dd]
+- Updated dependencies [7669796]
+- Updated dependencies [53e6843]
+- Updated dependencies [53e6843]
+- Updated dependencies [24283a6]
+- Updated dependencies [3a2deb3]
+- Updated dependencies [700f5e5]
+- Updated dependencies [69d50e6]
+- Updated dependencies [27d3024]
+- Updated dependencies [27d3024]
+- Updated dependencies [37af4e2]
+- Updated dependencies [37af4e2]
+- Updated dependencies [ef0308e]
+- Updated dependencies [23caeb9]
+- Updated dependencies [268b760]
+- Updated dependencies [fa7b89d]
+- Updated dependencies [68f01fd]
+- Updated dependencies [d2a4c78]
+- Updated dependencies [43d6d03]
+- Updated dependencies [a63dcad]
+- Updated dependencies [0199be9]
+- Updated dependencies [b4f9a9d]
+- Updated dependencies [3a45bbb]
+- Updated dependencies [a4ecc04]
+- Updated dependencies [52a7eca]
+  - @thrashplay/wishem-construct-manager@0.7.0
+  - @thrashplay/wishem-image-pipeline@1.0.0
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-renderer-react@0.5.2
+  - @thrashplay/wishem-scripts@0.7.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.6.1
 
 ### Patch Changes

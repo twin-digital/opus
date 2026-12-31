@@ -1,5 +1,23 @@
 # @thrashplay/wishem-renderer-pixi
 
+## 0.3.3
+
+### Patch Changes
+
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- Updated dependencies [4795873]
+- Updated dependencies [975c5b6]
+- Updated dependencies [975c5b6]
+- Updated dependencies [34ce665]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+- Updated dependencies [4868ca5]
+  - @thrashplay/wishem-core@0.6.0
+  - @thrashplay/wishem-hub@0.5.0
+
 ## 0.3.2
 
 ### Patch Changes

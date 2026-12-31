@@ -1,5 +1,38 @@
 # @thrashplay/wishem-trial-game
 
+## 1.0.0
+
+### Major Changes
+
+- afe83c1: The enemies and the explosion of the trial game play four frames, and the manifest `asset-slots.json` has a new `animations` key.
+- afe83c1: The trial game has a tiled floor of 12 tile slots in place of the `background` slot, and the manifest has a new `floor` key.
+
+### Minor Changes
+
+- 86358c2: The fixture game has new slot sizes. The player and the enemies are 64 x 64 pixels. The stage is 608 x 688 pixels. The numbers of the game, the placeholder pictures, and the kept play-tests fit the new sizes. The fixture manifest and the tests of the art judge use the new sizes.
+- ef0308e: Add the scene of the screenshot (`sceneOf`).
+
+### Patch Changes
+
+- b660b44: Bump for the dependency changes of #1637.
+- b8275d8: Add `line` to the fault of a handler in the part `update`: the line of the first frame of the stack in the code file of the script.
+- 4795873: Dependents of `@thrashplay/wishem-core` take the new export `duplicateEntity` (#1654).
+- 975c5b6: Update the Wishem dependencies for the mark of `hub/rewind`.
+- 34ce665: Bump the version of each package that depends on a changed Wishem package.
+- 4868ca5: Core gives the text of each entity and the label of a named entity in a problem. `workbench-app` imports `typeLabels` from core.
+- 80efb42: A browser test plays the trial game in the workbench, and checks that a new PNG file of `enemy-b` changes only the middle row.
+- 425a07a: Update the Wishem dependencies for stage types of a wish.
+- 15c8c80: Update to the new task option `partial` and the new stage type `Generate`.
+- 3759c46: Update the documents of the image history and the dependents of the changed packages.
+- 445a64a: Update the packages that depend on the image pipeline check stage types (#2504).
+- 1095875: Update the dependencies on the packages of the judge stages.
+- 683d7f7: Update for the image trial gateway and the type `Services` in `@thrashplay/wishem-image-pipeline` and `@thrashplay/wishem-image-trial`.
+- 53e6843: Bump the version of each package that depends on a changed Wishem package.
+- 27d3024: Use short limits in the tests of the idle watcher and of the trial pin runner.
+- 23caeb9: Dependency bump: `@thrashplay/wishem-fake-image-service` answers the animate and tileset requests.
+- 0b055ca: The fixture is an image project with named slot assets.
+- 68f01fd: A model ask holds up to 40 pictures. The file names of the pictures stay unique and in order after `z.png` (`p27.png`, `p28.png`, and so on). The set judge works with 35 slots.
+
 ## 0.1.1
 
 ### Patch Changes

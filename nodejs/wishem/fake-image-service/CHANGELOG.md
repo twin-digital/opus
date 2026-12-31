@@ -1,5 +1,19 @@
 # @thrashplay/wishem-fake-image-service
 
+## 0.2.0
+
+### Minor Changes
+
+- 15c8c80: Answer `generate-image-v2`, `edit-images-v2`, and the read of a background job. Add the modes `plain`, `job`, `fail-at`, and `hold`.
+- 1095875: Add the bin `wishem-fake-claude`, a fake of the Claude command for tests.
+- 23caeb9: Answer the animate and tileset requests, and the read of a tileset, with the modes of the job.
+
+### Patch Changes
+
+- 15c8c80: A completed background job holds its pictures in `last_response.images`. The stage and the fake image service follow this form.
+- 15c8c80: The fake image service has the option `pictures`.
+- 2ed65be: The baseline arm refuses a first frame of `enemy-a`, `enemy-b`, or `enemy-c` that has more than one separate shape, records the refusal (`one-shape`), and uses the next option. The fake image service takes a list of PNG files for its mode `sequence` (`files`).
+
 ## 0.1.0
 
 ### Minor Changes

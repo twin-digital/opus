@@ -1,5 +1,11 @@
 # @thrashplay/wishem-browser-server
 
+## 0.3.1
+
+### Patch Changes
+
+- 27d3024: Use short limits in the tests of the idle watcher and of the trial pin runner.
+
 ## 0.3.0
 
 ### Minor Changes
