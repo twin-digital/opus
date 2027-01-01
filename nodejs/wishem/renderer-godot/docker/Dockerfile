@@ -1,5 +1,5 @@
 # Godot 4.7.2 with a virtual display and software OpenGL, and Node.js for the relay.
-FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
